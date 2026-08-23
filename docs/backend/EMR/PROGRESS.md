@@ -30,7 +30,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 2 | Patient Clinical Foundation | 🔵 backend done, migration pending (see below) |
 | 3 | Patient Chart UI | 🔵 IN PROGRESS — first vertical slice built |
 | 4 | Anatomical Body Mapping | ✅ DONE (backend+frontend, built+tested) — real E2E verification pending |
-| 5 | Clinical Documentation | ⬜ NOT STARTED |
+| 5 | Clinical Documentation | 🔵 backend DONE+tested, frontend NOT STARTED |
 | 6 | Allergies, Vitals, Assessments | ⬜ NOT STARTED |
 | 7 | Orders and Results | ⬜ NOT STARTED |
 | 8 | Medications | ⬜ NOT STARTED |
@@ -55,21 +55,36 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phase 4 is fully DONE** — backend (entities, EF configs + seeded 33-structure catalog, CQRS,
-permissions, controllers) and frontend (models/services, the Anatomical Map chart tab, the v1
-simplified SVG body map with front/back clickable regions + structure-picker fallback for
-internal organs). 177/177 backend tests + 6/6 frontend tests green, build/lint clean on both
-sides. See the two "Session Summary" log entries below for the exact file lists.
+**Phase 4 is fully DONE** (backend+frontend). **Phase 5 backend is fully DONE and tested**
+(blueprint, entities, EF configs, CQRS, timeline handlers, permissions, controllers — see the
+"Phase 5 Backend" session log entry below for the exact file list). Full backend suite:
+**91/91 Domain tests, 117/117 Application tests, all green.**
 
-**Phase 5 (Clinical Documentation) is the next task** — read Master EMR Spec §22-24
-(Clinical Documentation Engine, Note Life Cycle, Template Engine) before designing. This phase
-is a bigger jump than Phase 4: it needs a real draft/sign/amend workflow with signature
-integrity (spec §23 "once a legally finalized note is signed, modification must follow
-controlled amendment rules... never silently rewrite signed documentation") and a genuinely
-configurable template engine (spec §24), not just another CRUD-shaped entity. Write a
-`PHASE_5_CLINICAL_DOCUMENTATION_BLUEPRINT.md` first, same gate pattern as Phases 1 and 4, before
-implementing — the note lifecycle/versioning design deserves real thought, not a copy-paste of
-the Phase 2/4 shape.
+**Phase 5 frontend is the next task** — the only unbuilt piece of Phase 5:
+
+1. `clinical-note-templates/` and `clinical-notes/` models + services in `his-emr`, mirroring the
+   established pattern (`problems/problem.models.ts` + `.service.ts`).
+2. A new "Clinical Notes" chart tab: list of notes for the patient (filterable by type/status),
+   a create-draft form (optionally choosing a template — fetch its active version's
+   `FieldDefinitionsJson` and render fields dynamically, or fall back to a plain textarea for a
+   template-free note), and the lifecycle actions (Complete/Sign/Cosign/Amend/Mark Entered in
+   Error) gated by whether the current user's permissions include `emr:clinical-notes:sign`
+   (check `AuthService`'s decoded-permissions signal, same pattern `permissionGuard` uses).
+3. Rendering `FieldDefinitionsJson` into actual form controls is the one genuinely new frontend
+   problem here (a small dynamic-form renderer keyed by the field `type` from blueprint §2) —
+   don't over-build it; the spec's control list is long (Text, Numeric, Date, Time, Dropdown,
+   MultiSelect, Checkbox, Radio, CodedConcept, DiagnosisSearch, BodyLocation, Medication,
+   LaboratoryObservation, RepeatingSection, CalculatedValue, Signature) but a v1 can honestly
+   support the simple scalar types (Text/Numeric/Date/Time/Dropdown/Checkbox/Radio) and treat the
+   complex ones (RepeatingSection, CalculatedValue, cross-entity search types) as a documented gap
+   rather than faking them — matches how the body map handled internal organs in Phase 4.
+4. An admin-facing template management screen (create template, publish a version) is lower
+   priority than the clinician-facing note-taking flow — build the note flow first, template
+   admin can follow or even wait for a later pass if time-constrained, since templates aren't
+   required for the free-text note path to work end-to-end.
+
+Before starting Phase 5 frontend, re-read `PHASE_5_CLINICAL_DOCUMENTATION_BLUEPRINT.md` (§2 for
+the exact field/entity shapes, §7 for why field definitions are JSON not relational).
 
 **Note on PrimeNG**: the user has said a separate session/agent is converting the frontend to
 PrimeNG. Everything built through Phase 4 uses the existing hand-rolled `gl-*` component kit
@@ -86,6 +101,45 @@ that worktree still exists (`git worktree list` from the repo root) and reuse it
 `EnterWorktree({ path: ".claude/worktrees/emr" })` — do not `git checkout` a branch directly in
 the shared repo root, that caused real disruption once already. Commit each small batch of new
 files immediately regardless of which checkout you're in.
+
+## Session Summary (2026-08-23, continued) — Phase 5 Backend
+
+Same session, continued after Phase 4 was fully done. Wrote
+`PHASE_5_CLINICAL_DOCUMENTATION_BLUEPRINT.md` first (the design tension between
+immutable-once-signed content and amendable history, resolved via one canonical `ClinicalNote` +
+additive `ClinicalNoteAmendment` child rows), then built the full backend, committing in small
+batches on `feature/emr` throughout:
+
+1. Domain: `ClinicalNoteTemplate`/`ClinicalNoteTemplateVersion` (versioned, admin-managed
+   template catalog), `ClinicalNote` (lifecycle enforced by domain methods —
+   `UpdateDraftContent` only works while `Status == Draft`; `Complete`/`Sign`/`Cosign`/`Amend`/
+   `MarkEnteredInError` each guard their own required prior state), `ClinicalNoteAmendment` (the
+   only path to changing a finalized note's displayed content) + 3 enums + 2 domain events
+   (`ClinicalNoteSigned` — the exact event spec §91 names — and `ClinicalNoteAmended`).
+2. Persistence: 4 EF configurations under the `emr` schema. `FieldDefinitionsJson`/
+   `StructuredDataJson` map as plain `text`, not Postgres `jsonb` — no jsonb-specific operators
+   are used, and plain text keeps the SQLite test fixture portable (caught and fixed before it
+   became a problem, unlike the DateTimeOffset-ordering gap from Phase 2/4).
+3. Application: `ClinicalNoteTemplates` (Create/PublishVersion commands — publishing
+   auto-increments `VersionNumber` and supersedes the prior active version without touching notes
+   that already reference it; List/GetActiveVersion queries), `ClinicalNotes` (7 lifecycle
+   commands, one per transition rather than a generic status setter, per spec §90; 3 queries; 2
+   timeline event handlers).
+4. 5 new permissions, notably `emr:clinical-notes:sign` kept **separate** from
+   `emr:clinical-notes:write` — signing/cosigning/entering-in-error require the higher-trust
+   grant, matching real clinical workflows where a trainee can draft but not finalize.
+5. 2 controllers under `Controllers/Emr/`.
+6. Tests: 7 new Domain test files (heavy focus on the lifecycle guards — the safety-critical
+   piece), 5 new Application test files. **Caught and fixed a real bug via the test suite
+   itself**: `ClinicalNote.SignedBy`/`CosignedBy` and `ClinicalNoteAmendment.AmendedBy`
+   conceptually reference `AppUsers` but had no enforced FK configured (unlike `Author`, which
+   did) — an oversight, not a deliberate choice. Added the missing FK constraints, which then
+   correctly rejected the test fixtures' original unpersisted random GUIDs, so those were fixed
+   to create real `AppUser` rows too. Full backend suite after the fix: **91/91 Domain,
+   117/117 Application — all green.**
+
+Not yet built: the frontend (models/services/tab/dynamic template-field renderer) — see "Next
+Session Should Start Here" above.
 
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
