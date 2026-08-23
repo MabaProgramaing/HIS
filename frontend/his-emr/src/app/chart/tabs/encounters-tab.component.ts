@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { ENCOUNTER_TYPE_OPTIONS, Encounter, EncounterType } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
@@ -8,7 +10,7 @@ import { EncounterService } from '../../encounters/encounter.service';
 @Component({
   selector: 'his-emr-encounters-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule],
   template: `
     <div class="encounters-tab">
       <section class="encounters-tab__form">
@@ -16,11 +18,7 @@ import { EncounterService } from '../../encounters/encounter.service';
         <form [formGroup]="form" (ngSubmit)="openEncounter()">
           <label class="encounters-tab__field">
             Type
-            <select formControlName="encounterType">
-              @for (option of encounterTypeOptions; track option) {
-                <option [ngValue]="option">{{ option }}</option>
-              }
-            </select>
+            <p-select formControlName="encounterType" [options]="encounterTypeOptions" />
           </label>
           <gl-input label="Reason" formControlName="reason" />
           <gl-input label="Chief Complaint" formControlName="chiefComplaint" />
@@ -39,27 +37,25 @@ import { EncounterService } from '../../encounters/encounter.service';
         } @else if (encounters().length === 0) {
           <p class="encounters-tab__empty">No encounters recorded.</p>
         } @else {
-          <table class="encounters-tab__table">
-            <thead>
+          <p-table [value]="encounters()">
+            <ng-template #header>
               <tr><th>Date</th><th>Type</th><th>Reason</th><th>Status</th><th>Actions</th></tr>
-            </thead>
-            <tbody>
-              @for (encounter of encounters(); track encounter.id) {
-                <tr>
-                  <td>{{ encounter.startedAt | slice: 0 : 10 }}</td>
-                  <td>{{ encounter.encounterType }}</td>
-                  <td>{{ encounter.reason }}</td>
-                  <td>{{ encounter.status }}</td>
-                  <td>
-                    @if (encounter.status === 'InProgress' || encounter.status === 'Planned') {
-                      <gl-button variant="secondary" (pressed)="complete(encounter)">Complete</gl-button>
-                      <gl-button variant="danger" (pressed)="cancel(encounter)">Cancel</gl-button>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+            </ng-template>
+            <ng-template #body let-encounter>
+              <tr>
+                <td>{{ encounter.startedAt | slice: 0 : 10 }}</td>
+                <td>{{ encounter.encounterType }}</td>
+                <td>{{ encounter.reason }}</td>
+                <td>{{ encounter.status }}</td>
+                <td>
+                  @if (encounter.status === 'InProgress' || encounter.status === 'Planned') {
+                    <gl-button variant="secondary" (pressed)="complete(encounter)">Complete</gl-button>
+                    <gl-button variant="danger" (pressed)="cancel(encounter)">Cancel</gl-button>
+                  }
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
           @if (hasMore()) {
             <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
           }

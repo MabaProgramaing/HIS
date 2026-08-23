@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import {
   PROBLEM_CERTAINTY_OPTIONS,
@@ -14,7 +16,7 @@ import { ProblemService } from '../../problems/problem.service';
 @Component({
   selector: 'his-emr-problems-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule],
   template: `
     <div class="problems-tab">
       <section class="problems-tab__form">
@@ -24,20 +26,12 @@ import { ProblemService } from '../../problems/problem.service';
 
           <label class="problems-tab__field">
             Chronicity
-            <select formControlName="chronicity">
-              @for (option of chronicityOptions; track option) {
-                <option [ngValue]="option">{{ option }}</option>
-              }
-            </select>
+            <p-select formControlName="chronicity" [options]="chronicityOptions" />
           </label>
 
           <label class="problems-tab__field">
             Certainty
-            <select formControlName="certainty">
-              @for (option of certaintyOptions; track option) {
-                <option [ngValue]="option">{{ option }}</option>
-              }
-            </select>
+            <p-select formControlName="certainty" [options]="certaintyOptions" />
           </label>
 
           <label class="problems-tab__field">
@@ -57,26 +51,24 @@ import { ProblemService } from '../../problems/problem.service';
         } @else if (problems().length === 0) {
           <p class="problems-tab__empty">No problems recorded.</p>
         } @else {
-          <table class="problems-tab__table">
-            <thead>
+          <p-table [value]="problems()">
+            <ng-template #header>
               <tr><th>Description</th><th>Chronicity</th><th>Status</th><th>Onset</th><th>Actions</th></tr>
-            </thead>
-            <tbody>
-              @for (problem of problems(); track problem.id) {
-                <tr>
-                  <td>{{ problem.description }}</td>
-                  <td>{{ problem.chronicity }}</td>
-                  <td>{{ problem.status }}</td>
-                  <td>{{ problem.onsetDate || '—' }}</td>
-                  <td>
-                    @if (problem.status === 'Active') {
-                      <gl-button variant="secondary" (pressed)="resolve(problem)">Resolve</gl-button>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+            </ng-template>
+            <ng-template #body let-problem>
+              <tr>
+                <td>{{ problem.description }}</td>
+                <td>{{ problem.chronicity }}</td>
+                <td>{{ problem.status }}</td>
+                <td>{{ problem.onsetDate || '—' }}</td>
+                <td>
+                  @if (problem.status === 'Active') {
+                    <gl-button variant="secondary" (pressed)="resolve(problem)">Resolve</gl-button>
+                  }
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
         }
       </section>
     </div>
