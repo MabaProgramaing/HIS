@@ -9,6 +9,12 @@ every meaningful unit of work (not every file — every completed slice). If a s
 is interrupted, resume by reading this file top to bottom, then jump to the first
 `IN PROGRESS` or `NOT STARTED` item.
 
+**Branch**: as of 2026-08-23, EMR work happens on `feature/emr` (pushed to origin, tracking
+set up), not directly on `main` — this repo's working tree is shared with several other
+concurrent Claude Code sessions (see "Working Notes" below), and the user asked for EMR work to
+move to its own branch to stop colliding with them. Continue committing/pushing to `feature/emr`
+until told to merge it into `main`.
+
 Working rules for this effort: full autonomy, no stopping between tasks, real
 verification (build + test + push) before marking anything done, docs in English,
 commit after each completed vertical slice. See working-rules memory for full detail.
