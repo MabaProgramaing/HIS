@@ -7,6 +7,7 @@ import {
   InputComponent,
   ToastService,
 } from '@greenland/his-shared';
+import { EmptyStateComponent } from '../shared/empty-state.component';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { Warehouse, WarehouseLocation } from './warehouse.models';
 import { WarehouseService } from './warehouse.service';
@@ -14,7 +15,14 @@ import { WarehouseService } from './warehouse.service';
 @Component({
   selector: 'his-inventory-warehouse-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, InventoryNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    InventoryNavComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,59 +30,94 @@ import { WarehouseService } from './warehouse.service';
       </div>
 
       <div class="warehouse-page">
-        <section class="warehouse-page__panel">
-          <h1>Warehouses</h1>
+        <h1>Warehouses</h1>
 
-          <form [formGroup]="warehouseForm" (ngSubmit)="createWarehouse()" class="warehouse-page__inline-form">
-            <gl-input label="Code" formControlName="code" />
-            <gl-input label="Name" formControlName="name" />
-            <gl-button [loading]="creatingWarehouse()" [disabled]="warehouseForm.invalid">Add Warehouse</gl-button>
-          </form>
+        <div class="warehouse-page__grid">
+          <section class="warehouse-page__card">
+            <h2 class="warehouse-page__card-title">New Warehouse</h2>
 
-          <ul class="warehouse-page__list">
-            @for (warehouse of warehouses(); track warehouse.id) {
-              <li class="warehouse-page__list-row">
-                <button
-                  type="button"
-                  class="warehouse-page__list-item"
-                  [class.warehouse-page__list-item--selected]="selectedWarehouse()?.id === warehouse.id"
-                  (click)="selectWarehouse(warehouse)"
-                >
-                  {{ warehouse.code }} — {{ warehouse.name }}
-                </button>
-                <gl-button variant="ghost" (pressed)="deactivateWarehouse(warehouse)">Deactivate</gl-button>
-              </li>
-            } @empty {
-              <li>No warehouses yet.</li>
+            <form [formGroup]="warehouseForm" (ngSubmit)="createWarehouse()" class="warehouse-page__form">
+              <gl-input label="Code" formControlName="code" [required]="true" />
+              <gl-input label="Name" formControlName="name" [required]="true" />
+              <div class="warehouse-page__form-actions">
+                <gl-button [loading]="creatingWarehouse()" [disabled]="warehouseForm.invalid" (pressed)="createWarehouse()">
+                  Add Warehouse
+                </gl-button>
+              </div>
+            </form>
+          </section>
+
+          <section class="warehouse-page__card">
+            <h2 class="warehouse-page__card-title">Warehouses</h2>
+
+            @if (warehouses().length === 0) {
+              <his-inventory-empty-state icon="🏬" title="No warehouses yet" subtitle="Add one using the form on the left." />
+            } @else {
+              <ul class="warehouse-page__list">
+                @for (warehouse of warehouses(); track warehouse.id) {
+                  <li class="warehouse-page__list-row">
+                    <button
+                      type="button"
+                      class="warehouse-page__list-item"
+                      [class.warehouse-page__list-item--selected]="selectedWarehouse()?.id === warehouse.id"
+                      (click)="selectWarehouse(warehouse)"
+                    >
+                      <span class="warehouse-page__code">{{ warehouse.code }}</span>
+                      <span>{{ warehouse.name }}</span>
+                    </button>
+                    <gl-button variant="ghost" (pressed)="deactivateWarehouse(warehouse)">Deactivate</gl-button>
+                  </li>
+                }
+              </ul>
             }
-          </ul>
-        </section>
+          </section>
+        </div>
 
         @if (selectedWarehouse(); as warehouse) {
-          <section class="warehouse-page__panel">
-            <h2>Locations in {{ warehouse.name }}</h2>
+          <div class="warehouse-page__grid">
+            <section class="warehouse-page__card">
+              <h2 class="warehouse-page__card-title">New Location</h2>
 
-            <form [formGroup]="locationForm" (ngSubmit)="createLocation(warehouse.id)" class="warehouse-page__inline-form">
-              <gl-input label="Code" formControlName="code" />
-              <gl-input label="Name" formControlName="name" />
-              <gl-button [loading]="creatingLocation()" [disabled]="locationForm.invalid">Add Location</gl-button>
-            </form>
+              <form [formGroup]="locationForm" (ngSubmit)="createLocation(warehouse.id)" class="warehouse-page__form">
+                <gl-input label="Code" formControlName="code" [required]="true" />
+                <gl-input label="Name" formControlName="name" [required]="true" />
+                <div class="warehouse-page__form-actions">
+                  <gl-button
+                    [loading]="creatingLocation()"
+                    [disabled]="locationForm.invalid"
+                    (pressed)="createLocation(warehouse.id)"
+                  >
+                    Add Location
+                  </gl-button>
+                </div>
+              </form>
+            </section>
 
-            <ul class="warehouse-page__list">
-              @for (location of locations(); track location.id) {
-                <li class="warehouse-page__list-row">
-                  <span>{{ location.code }} — {{ location.name }}</span>
-                  <gl-button variant="ghost" (pressed)="deactivateLocation(warehouse.id, location)">Deactivate</gl-button>
-                </li>
-              } @empty {
-                <li>No locations yet.</li>
+            <section class="warehouse-page__card">
+              <h2 class="warehouse-page__card-title">Locations in {{ warehouse.name }}</h2>
+
+              @if (locations().length === 0) {
+                <his-inventory-empty-state icon="📍" title="No locations yet" subtitle="Add one using the form on the left." />
+              } @else {
+                <ul class="warehouse-page__list">
+                  @for (location of locations(); track location.id) {
+                    <li class="warehouse-page__list-row">
+                      <span class="warehouse-page__location-name">
+                        <span class="warehouse-page__code">{{ location.code }}</span>
+                        <span>{{ location.name }}</span>
+                      </span>
+                      <gl-button variant="ghost" (pressed)="deactivateLocation(warehouse.id, location)">Deactivate</gl-button>
+                    </li>
+                  }
+                </ul>
               }
-            </ul>
-          </section>
+            </section>
+          </div>
         }
       </div>
     </gl-app-shell-layout>
   `,
+  styleUrl: './warehouse-list.page.scss',
 })
 export class WarehouseListPage {
   private readonly warehouseService = inject(WarehouseService);

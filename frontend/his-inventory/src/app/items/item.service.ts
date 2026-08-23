@@ -35,7 +35,10 @@ export class ItemService {
     return this.apiClient.get<ItemCategory[]>('/inventory/item-categories');
   }
 
-  createCategory(request: { code: string; name: string }, idempotencyKey: string): Observable<{ id: string }> {
+  createCategory(
+    request: { code: string; name: string; arabicName: string | null },
+    idempotencyKey: string,
+  ): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/inventory/item-categories', request, idempotencyKey);
   }
 
@@ -47,7 +50,10 @@ export class ItemService {
     return this.apiClient.get<UnitOfMeasure[]>('/inventory/units-of-measure');
   }
 
-  createUnitOfMeasure(request: { code: string; name: string }, idempotencyKey: string): Observable<{ id: string }> {
+  createUnitOfMeasure(
+    request: { code: string; name: string; arabicName: string | null },
+    idempotencyKey: string,
+  ): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/inventory/units-of-measure', request, idempotencyKey);
   }
 

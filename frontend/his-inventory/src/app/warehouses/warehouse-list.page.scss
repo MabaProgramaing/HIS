@@ -1,0 +1,109 @@
+.warehouse-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.warehouse-page__grid {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) 1fr;
+  gap: var(--gl-space-6);
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.warehouse-page__card {
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.warehouse-page__card-title {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+}
+
+.warehouse-page__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.warehouse-page__form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.warehouse-page__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.warehouse-page__list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
+.warehouse-page__list-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-base);
+  color: var(--gl-color-text);
+  cursor: pointer;
+  border-radius: var(--gl-radius);
+
+  &--selected {
+    background: color-mix(in srgb, var(--gl-color-primary) 10%, transparent);
+    color: var(--gl-color-primary);
+    font-weight: 600;
+  }
+}
+
+.warehouse-page__location-name {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-2) var(--gl-space-3);
+}
+
+.warehouse-page__code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+  min-width: 4rem;
+}

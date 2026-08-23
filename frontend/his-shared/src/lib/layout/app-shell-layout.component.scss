@@ -54,9 +54,11 @@
 }
 
 .gl-shell__sidebar {
-  width: 15rem;
+  width: 16rem;
+  flex: none;
   border-right: 1px solid var(--gl-color-border);
   padding: var(--gl-space-4);
+  background: var(--gl-color-surface);
 }
 
 .gl-shell__main {
