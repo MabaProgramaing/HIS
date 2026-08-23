@@ -1,0 +1,5288 @@
+# Master Prompt: Design a Complete Enterprise-Grade Hospital HRMS / HCM / Clinical Workforce Management Platform
+
+Design and architect a **complete, enterprise-grade, production-ready Human Resources Management System specifically for hospitals and healthcare organizations**.
+
+This must NOT be a basic HR system limited to employees, attendance, leave, and payroll.
+
+The target system must be a comprehensive:
+
+**Hospital Human Resources Management System (HRMS) + Human Capital Management (HCM) + Clinical Workforce Management + Payroll + Credentialing + Clinical Privileging + Workforce Planning + Compliance Platform.**
+
+The system must be suitable for:
+
+* Small hospitals
+* Large hospitals
+* Multi-specialty hospitals
+* Hospital groups
+* Healthcare networks
+* Medical centers
+* Clinics
+* Laboratories
+* Pharmacies
+* Rehabilitation centers
+* Diagnostic centers
+* Long-term care facilities
+* Multi-branch healthcare organizations
+* Government hospitals
+* Private hospitals
+* International healthcare organizations
+
+The architecture must support growth from a single facility to a large healthcare group with thousands or tens of thousands of employees.
+
+The system must be:
+
+* Enterprise-grade
+* Modular
+* Scalable
+* Secure
+* Auditable
+* Highly configurable
+* Localization-ready
+* Multi-hospital
+* Multi-branch
+* Multi-company
+* Multi-language
+* Multi-currency where required
+* API-first
+* Integration-ready
+* Mobile-ready
+* Cloud-ready
+* On-premises-ready
+* High-availability-ready
+* Disaster-recovery-ready
+
+Do not omit functionality because it is complex.
+
+The goal is to design the **maximum practical and professional HR platform for a hospital environment**.
+
+---
+
+# 1. SYSTEM PHILOSOPHY
+
+Do not design the system as:
+
+Employee + Attendance + Payroll.
+
+Instead design it around the complete employee and clinical workforce lifecycle:
+
+**Workforce Planning → Recruitment → Hiring → Credential Verification → Onboarding → Employment → Scheduling → Attendance → Compensation → Performance → Development → Clinical Compliance → Career Progression → Employee Relations → Occupational Health → Offboarding → Historical Retention.**
+
+Clinical staff must receive additional workflows for:
+
+* Professional credentialing
+* Primary source verification
+* Clinical privileging
+* Competency validation
+* OPPE
+* FPPE
+* Mandatory healthcare training
+* Professional license monitoring
+* Clinical workforce scheduling
+* Safe staffing validation
+
+---
+
+# 2. CORE MODULES
+
+The system must include, at minimum:
+
+1. Organization Management
+2. Facility Management
+3. Department and Unit Management
+4. Cost Center Management
+5. Job Architecture
+6. Position Management
+7. Workforce Establishment Management
+8. Employee Core HR
+9. Employee Lifecycle Management
+10. Recruitment / ATS
+11. Candidate Management
+12. Offers and Pre-Employment
+13. Employee Onboarding
+14. Contract Management
+15. Probation Management
+16. Credentialing
+17. Primary Source Verification
+18. Professional License Management
+19. Clinical Privileging
+20. OPPE
+21. FPPE
+22. Competency Management
+23. Job Description Management
+24. Attendance Management
+25. Biometric Integration
+26. Shift Management
+27. Advanced E-Rostering
+28. Safe Staffing Management
+29. On-Call Management
+30. Call-Back Management
+31. Shift Marketplace and Swap Management
+32. Overtime Management
+33. Leave Management
+34. Absence Management
+35. Payroll
+36. Compensation Management
+37. Salary Structures
+38. Benefits
+39. Insurance
+40. Loans and Advances
+41. Employee Expenses and Claims
+42. Performance Management
+43. Goals and KPI Management
+44. 360-Degree Feedback
+45. Training Management
+46. Learning Management / LMS
+47. Career Development
+48. Succession Planning
+49. Talent Management
+50. Promotions
+51. Transfers
+52. Employee Relations
+53. Disciplinary Management
+54. Grievance Management
+55. Investigation Case Management
+56. Occupational Health
+57. Vaccination Management
+58. Workplace Exposure Management
+59. Employee Safety
+60. Workplace Injury Management
+61. Workforce Planning
+62. Headcount Planning
+63. Workforce Budgeting
+64. Employee Self Service
+65. Manager Self Service
+66. HR Service Desk
+67. Employee Document Management
+68. HR Letter Generation
+69. Asset Assignment
+70. Access Management Integration
+71. Employee Offboarding
+72. Final Settlement
+73. Clearance Management
+74. Generic Workflow Engine
+75. Business Rules Engine
+76. Notification Engine
+77. HR Calendar
+78. Reporting
+79. Executive Dashboards
+80. HR Analytics
+81. Workforce Analytics
+82. Predictive Analytics
+83. Audit and Compliance
+84. Security and Authorization
+85. Localization
+86. Integration Hub
+87. API Management
+88. Data Governance
+89. Configuration Management
+90. System Administration
+
+---
+
+# 3. ORGANIZATION MANAGEMENT
+
+Support complex healthcare organizational structures.
+
+Example hierarchy:
+
+Company / Healthcare Group
+→ Hospital
+→ Facility
+→ Campus
+→ Building
+→ Floor
+→ Division
+→ Department
+→ Section
+→ Unit
+→ Ward
+→ Cost Center
+→ Team.
+
+The system must support:
+
+* Multiple companies
+* Multiple hospitals
+* Multiple branches
+* Multiple facilities
+* Departments
+* Units
+* Wards
+* Sections
+* Divisions
+* Cost centers
+* Legal entities
+* Business units
+* Reporting structures
+* Matrix reporting
+* Functional managers
+* Administrative managers
+* Clinical managers
+* Department heads
+* Facility managers
+
+All structures should support:
+
+* Effective From
+* Effective To
+* Historical records
+* Activation
+* Deactivation
+* Reorganization history
+
+Never overwrite important organizational history.
+
+---
+
+# 4. JOB ARCHITECTURE
+
+Create a complete job architecture.
+
+Each job should contain:
+
+* Job Code
+* Arabic Name
+* English Name
+* Job Family
+* Job Function
+* Job Category
+* Job Level
+* Career Level
+* Job Grade
+* Job Description
+* Responsibilities
+* Required Qualifications
+* Required Education
+* Minimum Experience
+* Required Skills
+* Required Competencies
+* Required Licenses
+* Required Certifications
+* Clinical requirements
+* Risk classification
+* Working conditions
+* Physical requirements
+
+Examples:
+
+* Consultant Cardiologist
+* Resident Physician
+* ICU Registered Nurse
+* Senior Pharmacist
+* Medical Laboratory Technician
+* Radiology Technician
+* HR Specialist
+* Finance Manager
+
+---
+
+# 5. POSITION MANAGEMENT
+
+Employee and Position must be separate concepts.
+
+Example:
+
+Position:
+
+**ICU Registered Nurse #17**
+
+This position may exist even when vacant.
+
+Each position should include:
+
+* Position Code
+* Job
+* Department
+* Unit
+* Facility
+* Cost Center
+* Grade
+* FTE
+* Approved Headcount
+* Budgeted Salary
+* Employment Type
+* Required Skills
+* Required Credentials
+* Required Competencies
+* Reporting Manager
+* Functional Manager
+* Location
+* Shift Eligibility
+* Risk Level
+* Status
+* Vacancy Status
+* Effective Date
+
+Support:
+
+* Filled positions
+* Vacant positions
+* Frozen positions
+* Abolished positions
+* Temporary positions
+* Acting positions
+* Budgeted positions
+* Unbudgeted positions requiring approval
+
+---
+
+# 6. POSITION CONTROL AND WORKFORCE ESTABLISHMENT
+
+Example:
+
+ICU approved workforce:
+
+* 20 Registered Nurses
+* 4 Senior Nurses
+* 2 Charge Nurses
+* 2 Supervisors
+* 6 Physicians
+* 2 Respiratory Therapists
+
+Display:
+
+Approved Headcount
+Filled Headcount
+Vacant Headcount
+Pending Recruitment
+Budgeted Cost
+Actual Cost.
+
+Prevent unauthorized hiring beyond approved workforce establishment unless an exception workflow is approved.
+
+---
+
+# 7. EMPLOYEE MASTER PROFILE
+
+Create a comprehensive Employee 360 profile.
+
+Personal data:
+
+* Employee Number
+* Full Arabic Name
+* Full English Name
+* Preferred Name
+* Gender
+* Date of Birth
+* Nationality
+* National ID
+* Passport
+* Marital Status
+* Photograph
+
+Contact information:
+
+* Phone
+* Mobile
+* Personal Email
+* Work Email
+* Address
+* City
+* Country
+
+Employment information:
+
+* Hire Date
+* Original Hire Date
+* Employment Status
+* Employee Type
+* Employment Category
+* FTE
+* Facility
+* Department
+* Unit
+* Position
+* Job
+* Grade
+* Manager
+* Cost Center
+
+Financial:
+
+* Bank
+* Account Number
+* IBAN
+* Payroll Group
+* Currency
+
+Family:
+
+* Dependents
+* Spouse
+* Children
+* Emergency Contacts
+
+Professional:
+
+* Education
+* Qualifications
+* Previous Experience
+* Certifications
+* Professional Licenses
+* Skills
+* Competencies
+* Specialties
+* Subspecialties
+
+Additional:
+
+* Contracts
+* Documents
+* Assets
+* Training
+* Performance
+* Attendance
+* Leave
+* Payroll
+* Benefits
+* Loans
+* Occupational Health status
+* Disciplinary history according to authorization
+* Career history.
+
+---
+
+# 8. EMPLOYEE HISTORY
+
+Maintain historical records for:
+
+* Position
+* Department
+* Unit
+* Facility
+* Manager
+* Grade
+* Salary
+* Contract
+* Employment Status
+* FTE
+* Job
+* Cost Center
+* Work Location
+* Employment Type
+
+Never destroy historical information when changes occur.
+
+---
+
+# 9. EMPLOYEE TYPES
+
+Support:
+
+* Full-Time
+* Part-Time
+* Permanent
+* Temporary
+* Fixed-Term
+* Contractor
+* Consultant
+* Physician
+* Locum Physician
+* Resident
+* Fellow
+* Intern
+* Trainee
+* Student
+* Volunteer
+* Agency Staff
+* Agency Nurse
+* Outsourced Worker
+* Seasonal Worker
+
+Different employee categories may have different:
+
+* Payroll rules
+* Leave policies
+* Attendance rules
+* Credential requirements
+* Benefits
+* approval workflows.
+
+---
+
+# 10. RECRUITMENT / ATS
+
+Implement full Applicant Tracking System functionality.
+
+Workflow:
+
+Manpower Requirement
+→ Job Requisition
+→ Headcount Validation
+→ Budget Validation
+→ Approval
+→ Vacancy Publication
+→ Applications
+→ Screening
+→ Shortlisting
+→ Interviews
+→ Assessments
+→ Credential Check
+→ Offer
+→ Background Verification
+→ Pre-Employment Medical Check
+→ Hiring.
+
+---
+
+# 11. JOB REQUISITIONS
+
+Each requisition includes:
+
+* Position
+* Department
+* Number of vacancies
+* Replacement or new position
+* Replacement employee
+* Justification
+* Budget
+* Expected salary
+* Hiring manager
+* Recruiter
+* Priority
+* Required hire date
+* Recruitment channel
+
+Approval can include:
+
+Department Manager
+→ HR
+→ Finance
+→ CEO / Administration.
+
+---
+
+# 12. CANDIDATE MANAGEMENT
+
+Candidate profile should include:
+
+* Personal information
+* CV
+* Education
+* Employment history
+* Skills
+* Licenses
+* Certifications
+* Specialty
+* Expected Salary
+* Current Salary where legally permitted
+* Availability
+* Notice Period
+* Recruitment Source
+* Referral
+* Interview history
+* Assessments
+* Notes
+* Attachments
+* Consent records
+
+Support:
+
+* Candidate Pool
+* Talent Pool
+* Referrals
+* Rehire candidates
+* Previous applicants.
+
+---
+
+# 13. RECRUITMENT PIPELINE
+
+Configurable stages:
+
+Applied
+→ Screening
+→ Shortlisted
+→ HR Interview
+→ Technical Interview
+→ Department Interview
+→ Clinical Interview
+→ Assessment
+→ Credential Verification
+→ Reference Check
+→ Background Check
+→ Medical Examination
+→ Offer Pending
+→ Offer Sent
+→ Accepted
+→ Rejected
+→ Hired.
+
+---
+
+# 14. INTERVIEW MANAGEMENT
+
+Support:
+
+* Interview Panels
+* Interview Scheduling
+* Video interview links
+* Scorecards
+* Technical scoring
+* Behavioral scoring
+* Clinical assessment
+* Comments
+* Recommendation
+* Conflict-of-interest declaration
+
+Provide structured comparison between candidates.
+
+---
+
+# 15. RECRUITMENT ANALYTICS
+
+Track:
+
+* Time to Fill
+* Time to Hire
+* Cost per Hire
+* Candidate Conversion Rate
+* Offer Acceptance Rate
+* Recruitment Source Effectiveness
+* Hiring Manager Performance
+* Vacancy Age
+* Recruiter Workload
+* Diversity analytics where legally permitted.
+
+---
+
+# 16. OFFER MANAGEMENT
+
+Generate configurable offer letters.
+
+Include:
+
+* Position
+* Grade
+* Department
+* Salary
+* Allowances
+* Benefits
+* Contract Type
+* Joining Date
+* Probation
+* Conditions
+* Expiry Date
+
+Support:
+
+* Versioning
+* Approval
+* Electronic acceptance
+* Electronic signature
+* Offer withdrawal
+* Offer revision.
+
+---
+
+# 17. PRE-EMPLOYMENT
+
+Track mandatory pre-employment requirements:
+
+* Identity verification
+* Background checks
+* Reference checks
+* Credential verification
+* License verification
+* Medical fitness
+* Vaccination requirements
+* Police clearance where required
+* Education verification
+* Work eligibility
+* Visa/work permit where applicable.
+
+---
+
+# 18. ONBOARDING
+
+Create configurable onboarding templates by:
+
+* Job
+* Employee Type
+* Department
+* Facility
+* Clinical Role
+
+Example Nursing onboarding checklist:
+
+* Contract signed
+* Employee profile completed
+* Professional license verified
+* Medical clearance
+* Vaccination status checked
+* Employee badge issued
+* Access card issued
+* Email created
+* HIS account created
+* ERP access assigned
+* Department orientation
+* Infection control training
+* Patient safety training
+* BLS verified
+* Uniform issued
+* Locker assigned
+* Supervisor assigned
+* Policies acknowledged
+
+Each onboarding task needs:
+
+* Owner
+* Due Date
+* Status
+* Dependencies
+* Required evidence.
+
+Do not allow clinical assignment if mandatory requirements are incomplete when policy requires blocking.
+
+---
+
+# 19. CONTRACT MANAGEMENT
+
+Support:
+
+* Permanent Contracts
+* Fixed-Term Contracts
+* Temporary Contracts
+* Consultancy Agreements
+* Part-Time Agreements
+* Training Contracts
+* Locum Agreements
+
+Store:
+
+* Contract Number
+* Version
+* Start Date
+* End Date
+* Probation
+* Notice Period
+* Position
+* Salary
+* Allowances
+* Benefits
+* Work Hours
+* Clauses
+* Attachments
+* Signatures
+* Status
+
+Support:
+
+* Renewal
+* Extension
+* Amendment
+* Replacement
+* Suspension
+* Termination.
+
+Generate expiration alerts.
+
+---
+
+# 20. PROBATION MANAGEMENT
+
+Support structured probation:
+
+Joining
+→ Initial Review
+→ 30-Day Review
+→ 60-Day Review
+→ 90-Day Review or configurable period
+→ Final Decision.
+
+Possible outcomes:
+
+* Confirm Employment
+* Extend Probation
+* Improvement Plan
+* Terminate Employment.
+
+---
+
+# 21. CREDENTIALING
+
+This is a critical hospital-specific module.
+
+Manage credentials for:
+
+* Physicians
+* Nurses
+* Pharmacists
+* Laboratory staff
+* Radiology technicians
+* Allied health professionals
+* Other regulated professionals.
+
+Credential categories include:
+
+* Professional License
+* Professional Registration
+* University Degree
+* Board Certification
+* Residency
+* Fellowship
+* Specialty
+* Subspecialty
+* BLS
+* ACLS
+* PALS
+* ATLS
+* Professional Membership
+* Other certifications.
+
+---
+
+# 22. CREDENTIAL RECORD
+
+Each credential must include:
+
+* Credential Type
+* Credential Number
+* Employee
+* Issuing Authority
+* Issuing Country
+* Issue Date
+* Expiry Date
+* Document
+* Verification Status
+* Verified By
+* Verification Date
+* Verification Method
+* Verification Source
+* Primary Source Verification
+* Notes
+* Restrictions
+* Renewal Status.
+
+Statuses:
+
+* Draft
+* Pending Verification
+* Verified
+* Rejected
+* Expiring
+* Expired
+* Suspended
+* Revoked.
+
+---
+
+# 23. PRIMARY SOURCE VERIFICATION
+
+Support Primary Source Verification workflow:
+
+Credential Submitted
+→ Verification Requested
+→ Verification In Progress
+→ Verified / Failed
+→ Reviewer Approval.
+
+Maintain evidence and immutable verification history.
+
+---
+
+# 24. CREDENTIAL EXPIRY ENGINE
+
+Provide alerts:
+
+* 180 days
+* 120 days
+* 90 days
+* 60 days
+* 30 days
+* 14 days
+* 7 days
+* Expired
+
+All notification thresholds must be configurable.
+
+Recipients can include:
+
+* Employee
+* Direct Manager
+* Department Head
+* Medical Administration
+* HR
+* Credentialing Office.
+
+Policy may automatically prevent future clinical scheduling when a mandatory credential expires.
+
+---
+
+# 25. CLINICAL PRIVILEGING
+
+Credentialing and Privileging must be separate.
+
+A licensed physician does not automatically have authorization to perform every clinical procedure.
+
+Create a Privilege Catalog.
+
+Examples:
+
+* Admit patients
+* Perform appendectomy
+* Perform laparoscopic surgery
+* Perform cardiac catheterization
+* Perform endoscopy
+* Perform C-section
+* Prescribe restricted medication
+
+Privileges may depend on:
+
+* Specialty
+* Subspecialty
+* Facility
+* Department
+* Procedure
+* Experience
+* Training
+* Competencies
+* Credentials.
+
+---
+
+# 26. PRIVILEGE WORKFLOW
+
+Support:
+
+Privilege Request
+→ Credential Review
+→ Department Head Review
+→ Medical Director Review
+→ Credentials Committee
+→ Medical Executive Committee
+→ Final Approval.
+
+Configurable according to the hospital's governance structure.
+
+Privilege types:
+
+* Initial
+* Temporary
+* Emergency
+* Provisional
+* Permanent
+* Renewal
+* Restricted
+* Suspended
+* Revoked.
+
+Store:
+
+* Effective From
+* Effective To
+* Approval History
+* Restrictions
+* Conditions
+* Supporting Evidence.
+
+---
+
+# 27. OPPE
+
+Implement:
+
+**Ongoing Professional Practice Evaluation.**
+
+Potential data sources:
+
+* Patient outcomes
+* Complications
+* Mortality reviews
+* Readmissions
+* Clinical documentation quality
+* Medication errors
+* Patient complaints
+* Peer review
+* Procedure outcomes
+* Infection indicators
+* Clinical KPIs
+* Professional behavior
+* Policy compliance.
+
+Create configurable evaluation periods.
+
+---
+
+# 28. FPPE
+
+Implement:
+
+**Focused Professional Practice Evaluation.**
+
+FPPE may be triggered by:
+
+* New physician
+* New privilege
+* New procedure
+* Performance concern
+* Adverse event
+* Peer review
+* Credentialing committee request.
+
+Track:
+
+* FPPE Reason
+* Evaluation Period
+* Reviewer
+* Cases Reviewed
+* Required Cases
+* Results
+* Conditions
+* Final Decision.
+
+---
+
+# 29. JOB DESCRIPTION MANAGEMENT
+
+Each job description should be version-controlled.
+
+Include:
+
+* Purpose
+* Duties
+* Responsibilities
+* Authorities
+* Reporting Relationships
+* Required Education
+* Experience
+* Skills
+* Certifications
+* Licenses
+* Competencies
+* KPIs
+* Physical Requirements
+* Working Conditions
+* Risk Exposure.
+
+Employees should acknowledge their current job description electronically.
+
+Store:
+
+* Version
+* Acknowledgement Date
+* Signature
+* Employee
+* Job.
+
+---
+
+# 30. COMPETENCY MANAGEMENT
+
+Build configurable Competency Frameworks.
+
+Competency types:
+
+* Clinical
+* Technical
+* Behavioral
+* Leadership
+* Administrative
+* Safety
+* Regulatory.
+
+Example ICU Nurse competencies:
+
+* Medication administration
+* Ventilator management
+* IV therapy
+* CPR
+* Patient identification
+* Blood transfusion
+* Infection prevention
+* Critical care assessment.
+
+Link competencies to:
+
+* Job
+* Position
+* Department
+* Specialty
+* Procedure.
+
+---
+
+# 31. COMPETENCY ASSESSMENTS
+
+Track:
+
+* Competency
+* Employee
+* Assessor
+* Assessment Date
+* Assessment Method
+* Score
+* Result
+* Evidence
+* Expiry
+* Reassessment Date.
+
+Statuses:
+
+* Not Assessed
+* In Training
+* Competent
+* Needs Improvement
+* Failed
+* Expired.
+
+---
+
+# 32. ATTENDANCE MANAGEMENT
+
+Support:
+
+* Fingerprint devices
+* Face Recognition
+* RFID
+* NFC
+* Access control terminals
+* Mobile attendance
+* Web attendance
+* Manual attendance
+* Imported attendance.
+
+Important architectural requirement:
+
+**Raw attendance transactions must remain separate from calculated attendance records.**
+
+Do not modify original biometric punches.
+
+---
+
+# 33. RAW ATTENDANCE
+
+Store:
+
+* Device
+* Device Serial
+* Employee
+* Punch Timestamp
+* Punch Type
+* Source
+* Location
+* Raw Data
+* Import Batch
+* Received Timestamp.
+
+---
+
+# 34. ATTENDANCE ENGINE
+
+Calculate:
+
+* Check-In
+* Check-Out
+* Working Hours
+* Required Hours
+* Late Minutes
+* Early Leave
+* Missing Punch
+* Absence
+* Overtime
+* Break Duration
+* Night Hours
+* Weekend Hours
+* Holiday Hours
+* Shift Differential
+* Attendance Exceptions.
+
+---
+
+# 35. ATTENDANCE ADJUSTMENTS
+
+Support:
+
+* Missing Punch Request
+* Attendance Correction
+* Manual Adjustment
+* Manager Approval
+* HR Approval.
+
+Never overwrite historical raw transactions.
+
+Maintain complete adjustment audit trail.
+
+---
+
+# 36. SHIFT MANAGEMENT
+
+Support:
+
+* Morning
+* Evening
+* Night
+* 8-hour
+* 10-hour
+* 12-hour
+* 24-hour duty
+* Flexible
+* Split
+* Custom.
+
+Each shift includes:
+
+* Start Time
+* End Time
+* Cross Midnight
+* Break
+* Grace Period
+* Minimum Hours
+* Maximum Hours
+* Night Differential
+* Weekend Rules
+* Holiday Rules
+* Overtime Rules.
+
+---
+
+# 37. ADVANCED E-ROSTERING
+
+Do not implement rostering as a simple calendar.
+
+The system must understand staffing requirements.
+
+Example ICU Night Requirement:
+
+* 1 Charge Nurse
+* 2 Senior Nurses
+* 5 Registered Nurses
+* 1 Respiratory Therapist
+
+The roster engine must evaluate:
+
+* Headcount
+* Skill mix
+* Seniority
+* Credentials
+* Competencies
+* Licenses
+* Specialty
+* Availability
+* Rest periods
+* Employment limits.
+
+---
+
+# 38. ROSTER REQUIREMENTS
+
+Allow staffing templates by:
+
+* Hospital
+* Department
+* Unit
+* Ward
+* Shift
+* Day
+* Patient Volume
+* Bed Occupancy
+* Acuity level.
+
+---
+
+# 39. ROSTER RULE ENGINE
+
+Support rules such as:
+
+* Minimum Rest Between Shifts
+* Maximum Weekly Hours
+* Maximum Monthly Hours
+* Maximum Consecutive Days
+* Maximum Consecutive Nights
+* Required Weekend Distribution
+* Required Skill Mix
+* Minimum Senior Staff
+* Minimum Coverage
+* Credential Validity
+* Competency Validity
+* No Overlapping Shifts
+* Approved Leave Exclusion
+* Training Exclusion
+* Employee Availability
+* Contract Hour Limits
+* Part-Time Limits
+* Fatigue Management
+* Fairness Rules.
+
+---
+
+# 40. ROSTER CONFLICT DETECTION
+
+Before publishing a roster, detect:
+
+* Understaffing
+* Overstaffing
+* Missing required skill
+* Invalid credential
+* Expired competency
+* Double booking
+* Leave conflict
+* Training conflict
+* Rest violation
+* Excessive overtime
+* Maximum consecutive shift violation.
+
+Severity:
+
+* Information
+* Warning
+* Critical
+* Blocking.
+
+---
+
+# 41. ROSTER LIFECYCLE
+
+Support:
+
+Draft
+→ Review
+→ Approval
+→ Published
+→ Modified
+→ Locked
+→ Closed.
+
+Track all changes after publishing.
+
+Employees must receive notifications when published schedules change.
+
+---
+
+# 42. SHIFT MARKETPLACE
+
+Employees can:
+
+* Request Shift Swap
+* Offer Shift
+* Pick Available Shift
+* Request Open Shift.
+
+Before accepting a swap, validate:
+
+* Qualification
+* Specialty
+* Competency
+* License
+* Working Hours
+* Rest Period
+* Department authorization
+* Overtime impact.
+
+Then send for approval if required.
+
+---
+
+# 43. ON-CALL MANAGEMENT
+
+Support:
+
+* Primary On-Call
+* Secondary On-Call
+* Backup On-Call
+* Home On-Call
+* Hospital On-Call.
+
+Track:
+
+* Scheduled Start
+* Scheduled End
+* Actual Call
+* Call Time
+* Response Time
+* Arrival Time
+* Work Duration
+* Allowance.
+
+---
+
+# 44. CALL-BACK MANAGEMENT
+
+Track emergency call-back:
+
+* Employee
+* Call Time
+* Called By
+* Reason
+* Arrival
+* Departure
+* Worked Hours
+* Compensation
+* Approval.
+
+Integrate automatically with payroll.
+
+---
+
+# 45. OVERTIME MANAGEMENT
+
+Support:
+
+* Planned Overtime
+* Unplanned Overtime
+* Emergency Overtime
+* Roster Overtime
+* Holiday Overtime
+* Night Overtime.
+
+Workflow:
+
+Employee / Manager Request
+→ Approval
+→ Attendance Validation
+→ Payroll.
+
+Prevent duplicate overtime payments.
+
+---
+
+# 46. LEAVE MANAGEMENT
+
+Support unlimited leave types.
+
+Examples:
+
+* Annual Leave
+* Sick Leave
+* Maternity
+* Paternity
+* Unpaid
+* Study
+* Emergency
+* Compassionate
+* Marriage
+* Hajj
+* Medical
+* Administrative
+* Bereavement
+* Special Leave.
+
+---
+
+# 47. LEAVE POLICY ENGINE
+
+Each policy may contain:
+
+* Eligibility
+* Entitlement
+* Accrual
+* Carry Forward
+* Carry Forward Limit
+* Expiry
+* Seniority Rules
+* Employee Type Rules
+* Gender Rules where legally applicable
+* Probation Rules
+* Minimum Request Days
+* Maximum Duration
+* Attachment Requirements
+* Approval Workflow
+* Encashment
+* Negative Balance Policy.
+
+---
+
+# 48. LEAVE BALANCES
+
+Maintain transaction-based balances.
+
+Track:
+
+* Opening Balance
+* Accrued
+* Adjusted
+* Reserved
+* Consumed
+* Expired
+* Encashment
+* Remaining.
+
+Never calculate balances from one editable number only.
+
+Maintain a leave ledger.
+
+---
+
+# 49. ABSENCE MANAGEMENT
+
+Differentiate:
+
+* Approved Leave
+* Unauthorized Absence
+* Sick Leave
+* No Show
+* Roster Absence
+* Partial Absence.
+
+Allow escalation and disciplinary workflow where applicable.
+
+---
+
+# 50. PAYROLL ENGINE
+
+Create a fully configurable, rule-based payroll engine.
+
+Do not hardcode payroll rules.
+
+Payroll must support complex hospital compensation.
+
+---
+
+# 51. PAYROLL EARNINGS
+
+Examples:
+
+* Basic Salary
+* Housing Allowance
+* Transportation Allowance
+* Position Allowance
+* Professional Allowance
+* Clinical Allowance
+* Hazard Allowance
+* Risk Allowance
+* Night Shift Allowance
+* Weekend Differential
+* Holiday Pay
+* Overtime
+* On-Call Allowance
+* Call-Back Payment
+* Meal Allowance
+* Phone Allowance
+* Scarcity Allowance
+* Bonus
+* Incentive
+* Commission
+* Clinical Productivity Incentive
+* Retroactive Payment
+* Other Earnings.
+
+---
+
+# 52. PAYROLL DEDUCTIONS
+
+Examples:
+
+* Income Tax
+* Social Security
+* Pension
+* Medical Insurance
+* Employee Insurance Contribution
+* Loan
+* Salary Advance
+* Unauthorized Absence
+* Unpaid Leave
+* Late Deduction
+* Court Deduction where legally required
+* Other Deductions.
+
+All rules must be localization-configurable.
+
+---
+
+# 53. PAYROLL FORMULA ENGINE
+
+Support:
+
+* Fixed Amount
+* Percentage
+* Formula
+* Conditional Calculation
+* Salary-based calculation
+* Grade-based calculation
+* Hours-based calculation
+* Attendance-based calculation
+* Shift-based calculation
+* Overtime-based calculation.
+
+Allow dependency ordering between components.
+
+---
+
+# 54. PAYROLL PROCESSING
+
+Payroll lifecycle:
+
+Draft
+→ Data Collection
+→ Calculation
+→ Validation
+→ Exception Review
+→ HR Approval
+→ Finance Approval
+→ Finalization
+→ Lock
+→ Bank Payment
+→ Accounting Posting.
+
+---
+
+# 55. PAYROLL CAPABILITIES
+
+Support:
+
+* Regular Payroll
+* Off-Cycle Payroll
+* Retroactive Payroll
+* Back Pay
+* Salary Adjustment
+* Bonus Run
+* Final Settlement
+* Reversal
+* Recalculation
+* Simulation
+* Parallel Payroll Testing.
+
+After payroll is locked, historical results must not be directly modified.
+
+Use adjustments or reversals.
+
+---
+
+# 56. PAYSLIPS
+
+Provide:
+
+* Detailed Payslip
+* Arabic and English
+* Earnings
+* Deductions
+* Employer Contributions
+* Net Pay
+* YTD values
+* Leave information if required.
+
+Employee can securely download payslips via ESS.
+
+---
+
+# 57. BANK PAYMENT
+
+Generate bank payment files according to configurable banking formats.
+
+Support:
+
+* Multiple banks
+* Multiple payroll accounts
+* Multiple companies
+* Payment batches
+* Rejected payments
+* Payment reconciliation.
+
+---
+
+# 58. PAYROLL ACCOUNTING INTEGRATION
+
+Generate payroll journals.
+
+Example:
+
+Salary Expense
+Overtime Expense
+Insurance Expense
+Tax Liability
+Social Security Liability
+Employee Payable.
+
+Map by:
+
+* Company
+* Department
+* Cost Center
+* Employee
+* Salary Component.
+
+---
+
+# 59. SALARY STRUCTURES
+
+Support:
+
+* Grades
+* Pay Bands
+* Salary Steps
+* Minimum
+* Midpoint
+* Maximum
+* Progression Rules
+* Annual Increments.
+
+---
+
+# 60. COMPENSATION MANAGEMENT
+
+Support:
+
+* Annual Salary Review
+* Merit Increase
+* Promotion Increase
+* Market Adjustment
+* Cost-of-Living Adjustment
+* Retention Adjustment.
+
+Managers may propose increases.
+
+HR/Finance review:
+
+* Current Salary
+* Grade Range
+* Compa-Ratio
+* Performance Score
+* Department Budget
+* Increase Guidelines.
+
+---
+
+# 61. BENEFITS MANAGEMENT
+
+Support:
+
+* Medical Insurance
+* Life Insurance
+* Family Insurance
+* Retirement
+* Pension
+* Transportation
+* Housing
+* Meals
+* Mobile
+* Education
+* Employee Discounts
+* Wellness programs.
+
+Support employee and dependent enrollment.
+
+---
+
+# 62. INSURANCE MANAGEMENT
+
+Track:
+
+* Provider
+* Policy
+* Plan
+* Employee
+* Dependents
+* Coverage
+* Start Date
+* End Date
+* Employee contribution
+* Employer contribution
+* Card number
+* Approval.
+
+---
+
+# 63. LOANS AND ADVANCES
+
+Support:
+
+* Employee Loan
+* Salary Advance
+* Emergency Advance.
+
+Store:
+
+* Principal
+* Interest if applicable
+* Number of installments
+* Monthly installment
+* Start date
+* Balance
+* Status.
+
+Automatically integrate installments with payroll.
+
+---
+
+# 64. EXPENSES AND CLAIMS
+
+Employees can submit:
+
+* Travel
+* Transportation
+* Accommodation
+* Conference
+* Training
+* Medical
+* Meals
+* Other expenses.
+
+Include:
+
+* Receipts
+* Currency
+* Amount
+* Expense category
+* Project / Cost Center
+* Approval
+* Reimbursement status.
+
+---
+
+# 65. PERFORMANCE MANAGEMENT
+
+Support:
+
+* Probation Evaluation
+* Monthly Review
+* Quarterly Review
+* Mid-Year Review
+* Annual Review
+* Clinical Evaluation
+* 360° Feedback
+* Project Review.
+
+---
+
+# 66. PERFORMANCE FRAMEWORK
+
+Allow configurable weighting.
+
+Example:
+
+* Goals: 40%
+* Competencies: 30%
+* Behavior: 20%
+* Attendance: 10%.
+
+Do not hardcode percentages.
+
+---
+
+# 67. GOALS AND KPI MANAGEMENT
+
+Support:
+
+* Corporate Goals
+* Department Goals
+* Team Goals
+* Individual Goals.
+
+Goals should allow:
+
+* Weight
+* Target
+* Measurement
+* Baseline
+* Due Date
+* Progress
+* Evidence
+* Manager rating
+* Employee rating.
+
+---
+
+# 68. PERFORMANCE CALIBRATION
+
+Allow HR to conduct calibration sessions to detect inconsistent manager ratings and reduce rating bias.
+
+Maintain original and calibrated scores separately.
+
+---
+
+# 69. PERFORMANCE IMPROVEMENT PLANS
+
+Support PIP:
+
+* Issue
+* Expected improvement
+* Goals
+* Support provided
+* Start
+* End
+* Review dates
+* Manager
+* HR
+* Outcome.
+
+---
+
+# 70. TRAINING MANAGEMENT
+
+Create Training Catalog.
+
+Training categories:
+
+* Clinical
+* Mandatory
+* Regulatory
+* Leadership
+* Technical
+* Administrative
+* Safety
+* IT
+* Compliance.
+
+---
+
+# 71. HEALTHCARE MANDATORY TRAINING
+
+Examples:
+
+* BLS
+* ACLS
+* PALS
+* Infection Prevention
+* Fire Safety
+* Patient Safety
+* Medication Safety
+* Blood Transfusion Safety
+* Data Privacy
+* Cybersecurity
+* Occupational Safety.
+
+Mandatory requirements should be configurable by:
+
+* Position
+* Job
+* Department
+* Facility
+* Specialty.
+
+---
+
+# 72. LEARNING MANAGEMENT SYSTEM
+
+Support:
+
+* Courses
+* Sessions
+* E-Learning
+* Classroom Training
+* External Training
+* Exams
+* Assessments
+* Certificates
+* Attendance
+* Trainers
+* Training Costs
+* Training Requests.
+
+---
+
+# 73. TRAINING MATRIX
+
+Provide matrix:
+
+Employee × Mandatory Training.
+
+Show:
+
+* Completed
+* Missing
+* Expiring
+* Expired
+* Scheduled.
+
+---
+
+# 74. CAREER DEVELOPMENT
+
+Define career paths.
+
+Example:
+
+Staff Nurse
+→ Senior Nurse
+→ Charge Nurse
+→ Nursing Supervisor
+→ Nursing Manager
+→ Nursing Director.
+
+Compare:
+
+Employee Current Profile
+
+vs.
+
+Target Position Requirements.
+
+Generate gap analysis.
+
+---
+
+# 75. SUCCESSION PLANNING
+
+Identify critical positions.
+
+For each critical position:
+
+* Current Holder
+* Successor Candidates
+* Readiness
+* Performance
+* Potential
+* Development Needs
+* Risk of Vacancy.
+
+Readiness:
+
+* Ready Now
+* Ready in 6 Months
+* Ready in 1 Year
+* Ready in 2 Years
+* Development Required.
+
+---
+
+# 76. TALENT MANAGEMENT
+
+Support:
+
+* High Potential Employees
+* Talent Pools
+* Leadership Pipeline
+* Critical Skills
+* Retention Risk
+* Development Programs.
+
+---
+
+# 77. PROMOTIONS
+
+Workflow:
+
+Manager Proposal
+→ Eligibility Validation
+→ HR Review
+→ Compensation Review
+→ Budget Validation
+→ Approval
+→ Effective Date.
+
+Automatically update:
+
+* Job
+* Position
+* Grade
+* Salary
+* Benefits if applicable.
+
+Maintain history.
+
+---
+
+# 78. TRANSFERS
+
+Support:
+
+* Department Transfer
+* Facility Transfer
+* Unit Transfer
+* Location Transfer
+* Temporary Assignment
+* Secondment
+* Acting Assignment
+* Functional Transfer.
+
+All should be effective-dated.
+
+---
+
+# 79. EMPLOYEE RELATIONS
+
+Implement secure Employee Relations Case Management.
+
+Support:
+
+* Complaints
+* Grievances
+* Disciplinary Cases
+* Investigations
+* Appeals
+* Workplace Conflict
+* Employee Recognition.
+
+---
+
+# 80. DISCIPLINARY MANAGEMENT
+
+Support:
+
+Incident
+→ Investigation
+→ Hearing
+→ Decision
+→ Warning / Action
+→ Appeal
+→ Closure.
+
+Actions may include:
+
+* Verbal warning
+* Written warning
+* Final warning
+* Suspension
+* Other action
+* Termination where legally allowed.
+
+Apply strict permissions.
+
+---
+
+# 81. GRIEVANCE MANAGEMENT
+
+Employees may securely submit grievances.
+
+Support:
+
+* Confidential cases
+* Anonymous reporting if policy allows
+* Investigation
+* Evidence
+* Assigned investigator
+* SLA
+* Escalation
+* Resolution
+* Appeal.
+
+---
+
+# 82. OCCUPATIONAL HEALTH
+
+Healthcare organizations require dedicated employee health management.
+
+Support:
+
+* Pre-Employment Medical Assessment
+* Fitness to Work
+* Periodic Medical Examination
+* Return to Work
+* Vaccinations
+* Immunity Records
+* Needlestick Exposure
+* Blood Exposure
+* Infectious Disease Exposure
+* Radiation Exposure
+* Work Restrictions.
+
+Strictly separate sensitive occupational health data from regular HR information.
+
+HR may only need:
+
+Fit for Work = Yes / No / Restricted
+
+instead of complete clinical details.
+
+---
+
+# 83. VACCINATION MANAGEMENT
+
+Track:
+
+* Vaccine
+* Dose
+* Date
+* Batch
+* Provider
+* Evidence
+* Titer
+* Immunity status
+* Booster Due Date.
+
+Examples depend on local policy:
+
+* Hepatitis B
+* Influenza
+* MMR
+* Varicella
+* Other required vaccinations.
+
+---
+
+# 84. EXPOSURE INCIDENTS
+
+Support:
+
+* Needlestick injury
+* Blood/body fluid exposure
+* Infectious disease exposure
+* Chemical exposure
+* Radiation exposure.
+
+Track:
+
+Incident
+→ Assessment
+→ Treatment / Follow-up
+→ Testing
+→ Work Restrictions
+→ Clearance
+→ Closure.
+
+---
+
+# 85. WORKPLACE SAFETY
+
+Support:
+
+* Employee Injury
+* Workplace Accident
+* Lost-Time Injury
+* Workplace Violence
+* Exposure Incident
+* Near Miss.
+
+Track:
+
+* Investigation
+* Root Cause
+* Corrective Actions
+* Preventive Actions
+* Return to Work.
+
+---
+
+# 86. WORKFORCE PLANNING
+
+Provide enterprise workforce planning.
+
+Analyze:
+
+* Current Headcount
+* Current FTE
+* Required Headcount
+* Required FTE
+* Vacancies
+* Turnover
+* Absence
+* Overtime
+* Retirement Risk
+* Future Demand
+* Budget
+* Labor Cost.
+
+---
+
+# 87. WORKLOAD-BASED STAFFING
+
+Support workload-based staffing approaches.
+
+Inputs may include:
+
+* Patient Volume
+* Bed Occupancy
+* Admissions
+* ER Visits
+* Surgeries
+* Procedures
+* Lab Tests
+* Imaging Studies
+* Nursing Hours
+* Patient Acuity
+* Service Demand.
+
+Estimate required workforce based on workload standards.
+
+---
+
+# 88. HEADCOUNT BUDGETING
+
+Example:
+
+2027 ICU Budget:
+
+* 30 Nurses
+* 5 Physicians
+* 4 Technicians.
+
+Prevent hiring beyond approved establishment without approval.
+
+Link:
+
+Position
+→ Workforce Budget
+→ Salary Budget
+→ Cost Center.
+
+---
+
+# 89. WORKFORCE COSTING
+
+Calculate:
+
+* Salary Cost
+* Overtime Cost
+* Allowance Cost
+* Insurance Cost
+* Employer Contribution
+* Benefit Cost
+* Training Cost
+* Recruitment Cost
+* Total Cost to Company.
+
+Provide department and cost center forecasts.
+
+---
+
+# 90. EMPLOYEE SELF-SERVICE — ESS
+
+Employee portal/mobile application should include:
+
+* Profile
+* Personal Information
+* Contact Information
+* Documents
+* Contracts
+* Attendance
+* Attendance Corrections
+* Roster
+* Shift Swap
+* Open Shifts
+* Leave Balance
+* Leave Requests
+* Overtime Requests
+* Payslips
+* Benefits
+* Loans
+* Expenses
+* Training
+* Certifications
+* Credentials
+* Goals
+* Performance
+* HR Requests
+* Letters
+* Notifications.
+
+---
+
+# 91. MANAGER SELF-SERVICE — MSS
+
+Manager dashboard:
+
+* Team Profile
+* Attendance
+* Roster
+* Leave Approval
+* Attendance Correction Approval
+* Overtime Approval
+* Shift Swap Approval
+* Employee Documents according to authorization
+* Probation
+* Performance
+* Goals
+* Training Compliance
+* Credential Expiration
+* Headcount
+* Vacancies
+* Recruitment
+* Salary Review
+* Workforce Cost.
+
+---
+
+# 92. HR SERVICE DESK
+
+Implement HR ticketing.
+
+Categories:
+
+* Payroll Issue
+* Attendance Issue
+* Leave
+* Insurance
+* Employment Certificate
+* Salary Certificate
+* Contract Question
+* Bank Change
+* Personal Data Update
+* Complaint
+* Other.
+
+Each ticket:
+
+* Ticket Number
+* Category
+* Employee
+* Priority
+* SLA
+* Assigned Agent
+* Status
+* Comments
+* Attachments
+* Escalation
+* Resolution.
+
+---
+
+# 93. DOCUMENT MANAGEMENT
+
+Treat employee documents as first-class entities.
+
+Store:
+
+* Document Type
+* Number
+* Employee
+* Issue Date
+* Expiry Date
+* Issuer
+* Country
+* Version
+* Verification Status
+* Confidentiality Level
+* File
+* Digital Signature
+* Hash if required.
+
+Support:
+
+* OCR
+* E-signature
+* Electronic acknowledgement
+* Versioning
+* Expiry alerts
+* Document templates.
+
+---
+
+# 94. HR LETTER GENERATION
+
+Generate:
+
+* Employment Certificate
+* Salary Certificate
+* Experience Certificate
+* Promotion Letter
+* Transfer Letter
+* Warning Letter
+* Offer Letter
+* Contract
+* Termination Letter
+* Leave Confirmation
+* Bank Letter.
+
+Use templates and placeholders.
+
+---
+
+# 95. ASSET ASSIGNMENT
+
+Manage employee assets:
+
+* Laptop
+* Desktop
+* Phone
+* SIM
+* Badge
+* Access Card
+* Keys
+* Uniform
+* Locker
+* Medical Equipment
+* Vehicle
+* Other.
+
+Store:
+
+* Asset
+* Serial Number
+* Issue Date
+* Condition
+* Return Due
+* Return Date
+* Return Condition.
+
+---
+
+# 96. ACCESS MANAGEMENT
+
+Integrate with:
+
+* Active Directory
+* Identity Provider
+* Email
+* HIS
+* EMR
+* ERP
+* Physical Access Control
+* VPN
+* Other systems.
+
+Onboarding may automatically provision accounts.
+
+Transfer may update access.
+
+Termination must trigger account revocation.
+
+---
+
+# 97. OFFBOARDING
+
+Termination must be a complete workflow, not simply:
+
+Employee.Status = Inactive.
+
+Support:
+
+* Resignation
+* Retirement
+* Contract Expiration
+* Employer Termination
+* Death
+* End of Training
+* End of Secondment.
+
+---
+
+# 98. OFFBOARDING WORKFLOW
+
+Possible steps:
+
+* Notice received
+* Manager acknowledgement
+* HR review
+* Exit interview
+* Knowledge transfer
+* Asset return
+* IT clearance
+* Access revocation
+* Finance clearance
+* Department clearance
+* Pharmacy clearance if relevant
+* Laboratory clearance if relevant
+* Library clearance if relevant
+* Loan settlement
+* Leave settlement
+* Final payroll
+* End-of-service calculation
+* Experience certificate
+* Final approval.
+
+Only then close employment.
+
+---
+
+# 99. FINAL SETTLEMENT
+
+Calculate:
+
+* Outstanding salary
+* Leave encashment
+* Overtime
+* Bonuses
+* Allowances
+* End-of-service benefit
+* Loans
+* Advances
+* Deductions
+* Asset liabilities if legally permissible
+* Final net payment.
+
+---
+
+# 100. GENERIC WORKFLOW ENGINE
+
+Do not hardcode approval flows separately inside each module.
+
+Build a Generic Workflow Engine.
+
+Support:
+
+* Sequential Approval
+* Parallel Approval
+* Conditional Approval
+* Dynamic Approval
+* Role-Based Approval
+* User-Based Approval
+* Manager Hierarchy
+* Department-Based Approval
+* Amount-Based Approval
+* Delegation
+* Escalation
+* SLA
+* Auto Approval
+* Auto Reject if policy allows
+* Return for Modification
+* Reassignment.
+
+Examples:
+
+Leave Request:
+
+Employee
+→ Manager
+→ Department Head
+→ HR.
+
+Salary Increase:
+
+Manager
+→ HR
+→ Finance
+→ CEO.
+
+Clinical Privilege:
+
+Physician
+→ Department Chair
+→ Credentialing Committee
+→ Medical Director.
+
+---
+
+# 101. BUSINESS RULE ENGINE
+
+Avoid hardcoded rules.
+
+Create configurable rule engine.
+
+Example:
+
+IF:
+
+Job = ICU Nurse
+
+THEN require:
+
+* Professional Nursing License
+* BLS
+* ICU Competency.
+
+Another example:
+
+IF:
+
+Shift = Night
+
+THEN:
+
+Night Allowance = configured value.
+
+Rules should support:
+
+* Conditions
+* Groups
+* AND / OR
+* Effective Dates
+* Actions
+* Priorities
+* Versions.
+
+---
+
+# 102. NOTIFICATION ENGINE
+
+Support:
+
+* In-App
+* Email
+* SMS
+* Push Notification
+* WhatsApp where technically and legally allowed.
+
+Notifications:
+
+* Credential expiring
+* Contract expiring
+* Training expiring
+* Leave approved
+* Leave rejected
+* Roster published
+* Roster changed
+* Shift starting
+* Payroll available
+* Probation ending
+* Performance review due
+* Mandatory task overdue.
+
+---
+
+# 103. ESCALATION ENGINE
+
+If an action remains pending longer than SLA:
+
+Manager
+→ Department Head
+→ HR
+→ Higher Authority.
+
+Escalation should be configurable.
+
+---
+
+# 104. HR CALENDAR
+
+Provide centralized calendar for:
+
+* Public Holidays
+* Payroll
+* Roster Periods
+* Training
+* Interviews
+* Contract Expiration
+* Credential Expiration
+* Performance Cycles
+* Probation Reviews
+* Important HR events.
+
+---
+
+# 105. PUBLIC HOLIDAY ENGINE
+
+Support:
+
+* Country Holidays
+* Company Holidays
+* Facility Holidays
+* Religious Holidays
+* Custom Holidays
+* Replacement Holidays.
+
+Allow different calendars between facilities.
+
+---
+
+# 106. REPORTING
+
+Provide standard reports plus configurable report builder.
+
+Reports must support:
+
+* Filter
+* Search
+* Grouping
+* Sorting
+* Saved Views
+* Export
+* Scheduled Reports
+* Role-Based Access.
+
+Export:
+
+* Excel
+* CSV
+* PDF.
+
+---
+
+# 107. EMPLOYEE REPORTS
+
+Include:
+
+* Employee Master
+* New Hires
+* Terminations
+* Employee Status
+* Employee Age
+* Service Duration
+* Employment Types
+* Department Distribution
+* Grade Distribution.
+
+---
+
+# 108. WORKFORCE REPORTS
+
+Include:
+
+* Headcount
+* FTE
+* Vacancies
+* Turnover
+* Retention
+* Absenteeism
+* Workforce Demand
+* Skill Gaps
+* Workforce Cost
+* Labor Cost per Department.
+
+---
+
+# 109. CREDENTIALING REPORTS
+
+Include:
+
+* Expiring Credentials
+* Expired Licenses
+* Missing Credentials
+* Verification Status
+* Privilege Status
+* Credential Compliance
+* FPPE
+* OPPE.
+
+---
+
+# 110. ATTENDANCE REPORTS
+
+Include:
+
+* Daily Attendance
+* Late Employees
+* Early Leave
+* Absence
+* Missing Punch
+* Overtime
+* Attendance Adjustments
+* Department Attendance.
+
+---
+
+# 111. ROSTER REPORTS
+
+Include:
+
+* Staff Coverage
+* Skill Mix
+* Understaffing
+* Overstaffing
+* Open Shifts
+* Shift Swaps
+* Overtime Risk
+* Rest Rule Violations.
+
+---
+
+# 112. LEAVE REPORTS
+
+Include:
+
+* Leave Balance
+* Leave Utilization
+* Leave Liability
+* Absence
+* Carry Forward
+* Expiring Leave.
+
+---
+
+# 113. PAYROLL REPORTS
+
+Include:
+
+* Payroll Register
+* Payroll Summary
+* Payroll Variance
+* Salary Components
+* Allowances
+* Deductions
+* Overtime
+* Bank Payment
+* Tax
+* Social Security
+* Employer Contributions
+* Cost Center Payroll.
+
+---
+
+# 114. PERFORMANCE REPORTS
+
+Include:
+
+* Rating Distribution
+* Goal Achievement
+* Department Performance
+* Calibration
+* High Performers
+* Low Performers
+* PIP.
+
+---
+
+# 115. TRAINING REPORTS
+
+Include:
+
+* Mandatory Training Compliance
+* Course Completion
+* Expiring Training
+* Missing Training
+* Training Cost
+* Employee Training History.
+
+---
+
+# 116. EXECUTIVE HR DASHBOARD
+
+Show:
+
+* Headcount
+* FTE
+* Vacancy Rate
+* Turnover
+* Retention
+* Absenteeism
+* Overtime
+* Labor Cost
+* Payroll Cost
+* Recruitment
+* Training Compliance
+* Performance
+* Credential Compliance.
+
+---
+
+# 117. CLINICAL WORKFORCE DASHBOARD
+
+Show:
+
+* Staff by Facility
+* Staff by Department
+* Staff by Ward
+* Current Coverage
+* Required Coverage
+* Skill Mix
+* Credential Compliance
+* License Expirations
+* Privilege Compliance
+* Training Compliance
+* Nurse Coverage
+* Physician Coverage
+* On-Call Coverage
+* Overtime Risk.
+
+---
+
+# 118. PAYROLL DASHBOARD
+
+Show:
+
+* Gross Payroll
+* Net Payroll
+* Allowances
+* Overtime
+* Employer Contributions
+* Department Cost
+* Cost Center Cost
+* Payroll Variance
+* Payroll Trend.
+
+---
+
+# 119. PREDICTIVE ANALYTICS
+
+Optionally implement advanced analytics:
+
+* Turnover Risk
+* Absenteeism Prediction
+* Overtime Forecast
+* Understaffing Risk
+* Workforce Demand Forecast
+* Recruitment Demand
+* Training Gap Prediction
+* Payroll Anomaly Detection
+* Credential Renewal Risk.
+
+AI recommendations must not automatically make sensitive employment decisions.
+
+Human review must remain available.
+
+---
+
+# 120. AUDIT TRAIL
+
+Audit all important actions.
+
+Store:
+
+* Actor
+* User
+* Role
+* Action
+* Entity
+* Entity ID
+* Previous Value
+* New Value
+* Timestamp
+* IP Address
+* Device
+* Session
+* Correlation ID
+* Reason where required.
+
+Audit logs must not be editable by normal administrators.
+
+---
+
+# 121. SECURITY MODEL
+
+Implement:
+
+**RBAC + Data Scope + Field-Level Permissions + Contextual Authorization.**
+
+A simple Role system is insufficient.
+
+---
+
+# 122. DATA SCOPE
+
+Example:
+
+A Nursing Manager may access only employees in Nursing.
+
+Facility HR may access employees only in their facility.
+
+Corporate HR may access all hospitals.
+
+---
+
+# 123. FIELD-LEVEL SECURITY
+
+Permissions can include:
+
+* Employee.View
+* Employee.Edit
+* Employee.ViewPersonal
+* Employee.ViewSalary
+* Employee.EditSalary
+* Employee.ViewBank
+* Employee.ViewMedical
+* Employee.ViewDisciplinary
+* Employee.ViewCredentials
+* Employee.EditCredentials
+* Payroll.Process
+* Payroll.Approve.
+
+---
+
+# 124. SENSITIVE DATA SEGREGATION
+
+Highly sensitive areas must have separate permissions:
+
+* Salary
+* Bank Information
+* Occupational Health
+* Disciplinary Cases
+* Investigations
+* Grievances
+* Government IDs
+* Credential verification.
+
+---
+
+# 125. SECURITY REQUIREMENTS
+
+Support:
+
+* MFA
+* SSO
+* OAuth2 / OpenID Connect
+* Strong Password Policies
+* Session Management
+* Device Management where appropriate
+* Encryption in Transit
+* Encryption at Rest
+* Secure Secrets Management
+* Secure API Authentication
+* Rate Limiting
+* Login Audit
+* Suspicious Login Detection
+* Account Lockout
+* IP Restrictions optionally.
+
+---
+
+# 126. DATA GOVERNANCE
+
+Define:
+
+* Data Ownership
+* Data Stewardship
+* Data Classification
+* Retention Policies
+* Archiving
+* Purging according to law
+* Data Quality Rules
+* Duplicate Detection
+* Data Validation
+* Master Data Management.
+
+---
+
+# 127. EFFECTIVE-DATED RECORDS
+
+Critical records must support:
+
+* Effective From
+* Effective To.
+
+Examples:
+
+* Salary
+* Position
+* Department
+* Manager
+* Grade
+* Contract
+* Privilege
+* Benefit
+* Work Location.
+
+Example:
+
+Employee Salary:
+
+1200 | 2025-01-01 | 2025-12-31
+1500 | 2026-01-01 | NULL.
+
+Never destroy previous historical state.
+
+---
+
+# 128. BUSINESS RECORD IMMUTABILITY
+
+Do not apply generic CRUD and Soft Delete to every entity.
+
+Records such as:
+
+* Payroll Results
+* Attendance Transactions
+* Audit Logs
+* Credential Verification
+* Clinical Privileges
+* Financial Transactions
+* Disciplinary Decisions
+
+should use business actions:
+
+* Cancel
+* Void
+* Reverse
+* Supersede
+* Expire
+* Close
+
+instead of deletion.
+
+---
+
+# 129. MULTI-HOSPITAL
+
+Support:
+
+Healthcare Group
+→ Hospital A
+→ Hospital B
+→ Hospital C.
+
+Each hospital may have different:
+
+* Departments
+* Payroll Policies
+* Leave Policies
+* Holiday Calendars
+* Shift Rules
+* Cost Centers
+* Bank Accounts
+* Numbering Sequences.
+
+Corporate HR can manage across the whole group.
+
+---
+
+# 130. LOCALIZATION
+
+Do not hardcode country-specific rules.
+
+Support:
+
+* Arabic
+* English
+* RTL
+* LTR
+* Currency
+* Date Format
+* Timezone
+* Weekend
+* Public Holidays
+* Number Formats
+* Tax Rules
+* Social Security
+* Pension
+* End-of-Service
+* Overtime
+* Leave Entitlement
+* Labor Law Rules.
+
+All country-specific HR rules should be configurable.
+
+---
+
+# 131. HIS INTEGRATION
+
+The HR system must integrate with Hospital Information Systems.
+
+Example:
+
+HR manages:
+
+Dr. Ahmad
+Specialty = Surgery
+Status = Active
+Privilege = Appendectomy.
+
+HIS should consume this information.
+
+If privilege becomes suspended or expires, HIS should be able to restrict the associated clinical functionality according to hospital policy.
+
+---
+
+# 132. EMR INTEGRATION
+
+Synchronize relevant staff identity and authorization data with EMR systems:
+
+* Employee ID
+* Physician ID
+* Specialty
+* Department
+* Active Status
+* Clinical Privileges.
+
+---
+
+# 133. FINANCE INTEGRATION
+
+Integrate:
+
+* Payroll
+* Expense Claims
+* Labor Cost
+* Cost Centers
+* Loans
+* Accounting Journals.
+
+---
+
+# 134. BIOMETRIC INTEGRATION
+
+Create device abstraction layer supporting multiple biometric vendors.
+
+Do not tightly couple attendance domain logic to one device manufacturer.
+
+---
+
+# 135. IDENTITY INTEGRATION
+
+Integrate with:
+
+* Active Directory
+* Azure AD / Entra ID
+* LDAP
+* Identity Providers.
+
+Provision and deprovision users according to lifecycle events.
+
+---
+
+# 136. EVENT-DRIVEN INTEGRATION
+
+Use domain/integration events.
+
+Examples:
+
+EmployeeCreated
+EmployeeActivated
+EmployeeTransferred
+EmployeePositionChanged
+EmployeeTerminated
+CredentialExpired
+PrivilegeSuspended
+PayrollFinalized.
+
+External systems may subscribe.
+
+---
+
+# 137. INTEGRATION HUB
+
+Provide centralized integration monitoring.
+
+Track:
+
+* Source System
+* Target System
+* Message
+* Status
+* Retry
+* Errors
+* Dead Letter
+* Correlation ID
+* Timestamp.
+
+---
+
+# 138. API-FIRST DESIGN
+
+Every major business capability should expose secure APIs.
+
+Use consistent:
+
+* Pagination
+* Filtering
+* Sorting
+* Validation
+* Error handling
+* Authentication
+* Authorization
+* Versioning
+* Idempotency where required.
+
+---
+
+# 139. MOBILE APPLICATION
+
+Provide mobile ESS/MSS.
+
+Employee mobile:
+
+* Attendance where allowed
+* Roster
+* Leave
+* Payslip
+* Shift Swap
+* Training
+* Documents
+* Notifications
+* Requests.
+
+Manager mobile:
+
+* Approvals
+* Team Attendance
+* Leave
+* Overtime
+* Roster
+* Emergency Staffing.
+
+---
+
+# 140. EMERGENCY STAFFING
+
+Provide emergency workforce activation.
+
+Situations:
+
+* Mass Casualty
+* Disaster
+* Disease Outbreak
+* Sudden Staff Shortage
+* Major Emergency.
+
+Search for eligible staff based on:
+
+* Availability
+* Specialty
+* Competency
+* Credentials
+* License
+* Rest Requirements
+* Maximum Hours
+* Current Schedule.
+
+Generate emergency call-outs.
+
+---
+
+# 141. CONTINGENT WORKFORCE
+
+Manage:
+
+* Agency Nurses
+* Locum Physicians
+* Contractors
+* Temporary Staff
+* Outsourced Workers.
+
+Even if payroll is external, they still may require:
+
+* Credentialing
+* Training
+* Rostering
+* Access
+* Compliance
+* Occupational Health.
+
+---
+
+# 142. DATA MODEL
+
+Do not create one massive Employees table.
+
+Use properly separated domain entities such as:
+
+Organization
+Facility
+Department
+Unit
+Ward
+CostCenter
+
+Job
+JobFamily
+JobGrade
+Position
+WorkforceEstablishment
+
+Employee
+EmployeePersonalInfo
+EmployeeAddress
+EmployeeContact
+EmployeeDependent
+EmergencyContact
+
+Employment
+EmploymentHistory
+PositionAssignment
+ManagerAssignment
+
+Contract
+ContractVersion
+
+Education
+Qualification
+Experience
+Skill
+
+Credential
+CredentialVerification
+ProfessionalLicense
+Certification
+
+ClinicalPrivilege
+PrivilegeRequest
+PrivilegeApproval
+PrivilegeHistory
+
+OPPE
+FPPE
+
+Competency
+PositionCompetency
+EmployeeCompetency
+CompetencyAssessment
+
+Shift
+Roster
+RosterRequirement
+RosterAssignment
+OnCallAssignment
+ShiftSwap
+
+AttendanceDevice
+AttendanceRawTransaction
+AttendanceRecord
+AttendanceAdjustment
+
+LeavePolicy
+LeaveType
+LeaveBalance
+LeaveTransaction
+LeaveRequest
+
+PayrollPeriod
+PayrollRun
+PayrollEmployeeResult
+PayrollEarning
+PayrollDeduction
+PayrollAdjustment
+
+SalaryStructure
+SalaryGrade
+SalaryComponent
+EmployeeCompensation
+CompensationHistory
+
+Benefit
+EmployeeBenefit
+InsurancePlan
+
+Loan
+LoanInstallment
+
+ExpenseClaim
+ExpenseItem
+
+PerformanceCycle
+Goal
+KPI
+PerformanceReview
+Feedback
+PerformanceImprovementPlan
+
+TrainingCourse
+TrainingSession
+TrainingEnrollment
+EmployeeTraining
+
+RecruitmentRequisition
+Vacancy
+Candidate
+Application
+Interview
+Assessment
+Offer
+
+EmployeeRelationsCase
+DisciplinaryCase
+Grievance
+Investigation
+
+OccupationalHealthRecord
+Vaccination
+ExposureIncident
+FitnessForWork
+
+Document
+EmployeeDocument
+
+Asset
+EmployeeAsset
+
+WorkflowDefinition
+WorkflowVersion
+WorkflowInstance
+WorkflowStep
+WorkflowAction
+
+BusinessRule
+BusinessRuleVersion
+
+Notification
+NotificationTemplate
+
+HRRequest
+ServiceCategory
+
+AuditLog
+IntegrationEvent
+IntegrationMessage.
+
+This list may be expanded further as necessary.
+
+---
+
+# 143. SOFTWARE ARCHITECTURE
+
+Prefer initially:
+
+**Modular Monolith + Clean Architecture + Domain-Driven Design principles + CQRS where useful.**
+
+Do not start with unnecessary microservices.
+
+Suggested modules:
+
+Organization
+Workforce
+Employee Management
+Recruitment
+Credentialing
+Privileging
+Competency
+Attendance
+Rostering
+Leave
+Payroll
+Compensation
+Benefits
+Performance
+Training
+Talent
+Occupational Health
+Employee Relations
+Offboarding
+Workflow
+Rules
+Documents
+Notifications
+Reporting
+Integration.
+
+---
+
+# 144. MODULE BOUNDARIES
+
+Modules should own their business logic.
+
+Avoid direct uncontrolled database access between modules.
+
+Use domain services, application contracts, domain events, or integration events as appropriate.
+
+---
+
+# 145. CQRS
+
+Use separate commands and queries where it materially improves:
+
+* Auditability
+* Complexity management
+* Performance
+* Business workflows.
+
+Do not use CQRS ceremonially for trivial functionality if it adds no value.
+
+---
+
+# 146. TRANSACTION MANAGEMENT
+
+Ensure strong transactional consistency for operations such as:
+
+* Payroll finalization
+* Leave balance consumption
+* Position assignment
+* Contract activation
+* Credential approval
+* Final settlement.
+
+Use eventual consistency only where appropriate.
+
+---
+
+# 147. CONCURRENCY CONTROL
+
+Prevent concurrent conflicting modifications.
+
+Examples:
+
+* Two users assigning the same vacant position
+* Two payroll approvals
+* Concurrent leave balance changes
+* Duplicate shift assignments.
+
+Use optimistic concurrency or appropriate locking strategies.
+
+---
+
+# 148. BACKGROUND JOBS
+
+Use background jobs for:
+
+* Expiry alerts
+* Payroll calculations
+* Report generation
+* Notifications
+* Integrations
+* Data synchronization
+* Scheduled compliance checks
+* Roster validation
+* Workforce analytics.
+
+Jobs must be:
+
+* Retryable
+* Idempotent
+* Observable.
+
+---
+
+# 149. CONFIGURATION MANAGEMENT
+
+Policies should be configurable through administration.
+
+Examples:
+
+* Leave rules
+* Payroll rules
+* Approval workflows
+* Notification thresholds
+* Credential requirements
+* Roster rules
+* Number sequences
+* Holidays
+* Salary components.
+
+Avoid requiring code deployment for normal HR policy changes.
+
+---
+
+# 150. NUMBERING SEQUENCES
+
+Support configurable sequences:
+
+EMP-000001
+CON-000001
+REC-000001
+PAY-2026-08-001
+CASE-000001.
+
+Allow sequence configuration by company/facility.
+
+---
+
+# 151. SEARCH
+
+Provide global HR search.
+
+Search by:
+
+* Employee Number
+* Name
+* National ID according to authorization
+* Phone
+* Email
+* Position
+* Department
+* License Number.
+
+Respect permissions in search results.
+
+---
+
+# 152. BULK OPERATIONS
+
+Support controlled bulk operations:
+
+* Employee import
+* Salary update
+* Leave balance import
+* Roster import
+* Training assignment
+* Credential import.
+
+Bulk operations require:
+
+* Validation
+* Preview
+* Error report
+* Approval where necessary
+* Audit.
+
+---
+
+# 153. IMPORT / EXPORT
+
+Support structured import using:
+
+* Excel
+* CSV
+* APIs.
+
+Provide:
+
+* Mapping
+* Validation
+* Duplicate Detection
+* Error rows
+* Import history.
+
+---
+
+# 154. DATA MIGRATION
+
+Support migration from legacy HR systems.
+
+Include:
+
+* Employee data
+* Historical contracts
+* Salary history
+* Leave balances
+* Attendance
+* Payroll history
+* Credentials
+* Documents.
+
+Migration must provide reconciliation reports.
+
+---
+
+# 155. PERFORMANCE AND SCALABILITY
+
+Design for thousands to tens of thousands of employees.
+
+Support:
+
+* Database indexing
+* Query optimization
+* Caching
+* Asynchronous processing
+* Pagination
+* Efficient reporting
+* Bulk processing
+* Horizontal scaling where appropriate.
+
+---
+
+# 156. HIGH AVAILABILITY
+
+Production deployment should support:
+
+* Redundant application instances
+* Database high availability
+* Load balancing
+* Automated health checks
+* Failover
+* Monitoring.
+
+---
+
+# 157. DISASTER RECOVERY
+
+Implement:
+
+* Automated backups
+* Offsite backups
+* Encrypted backups
+* Recovery testing
+* RPO
+* RTO
+* Disaster recovery procedures.
+
+---
+
+# 158. OBSERVABILITY
+
+Implement centralized:
+
+* Application Logs
+* Error Logs
+* Security Logs
+* Audit Logs
+* Metrics
+* Traces
+* Health Checks
+* Integration Monitoring
+* Background Job Monitoring.
+
+---
+
+# 159. ERROR HANDLING
+
+Use consistent problem responses.
+
+Do not expose sensitive internal stack traces to end users.
+
+Log correlation IDs for troubleshooting.
+
+---
+
+# 160. AI CAPABILITIES
+
+After the core system is stable, optionally add AI capabilities.
+
+Possible features:
+
+* CV Parsing
+* Candidate Skill Extraction
+* Candidate Matching
+* Job Description Assistance
+* HR Policy Assistant
+* Employee HR Chatbot
+* Workforce Forecasting
+* Roster Optimization
+* Payroll Anomaly Detection
+* Document OCR
+* Credential Data Extraction
+* Training Recommendations
+* Skills Gap Analysis
+* HR Report Summaries.
+
+AI should assist humans rather than autonomously make sensitive decisions such as:
+
+* Termination
+* Disciplinary action
+* Hiring rejection
+* Salary reduction
+* Promotion denial.
+
+---
+
+# 161. ROSTER OPTIMIZATION
+
+Optionally implement optimization algorithms capable of finding high-quality schedules considering:
+
+* Staffing demand
+* Employee preference
+* Cost
+* Fairness
+* Rest
+* Overtime
+* Credential constraints
+* Skill mix
+* Availability.
+
+Hard constraints must never be violated.
+
+Soft constraints may be optimized.
+
+---
+
+# 162. EMPLOYEE PREFERENCES
+
+Allow employees to submit scheduling preferences:
+
+* Preferred shifts
+* Unavailable dates
+* Preferred days off
+* Preferred departments where relevant.
+
+Preferences are not guaranteed but may be considered by the scheduling engine.
+
+---
+
+# 163. STAFFING POOL / FLOAT POOL
+
+Support float pools.
+
+Example:
+
+Nursing Float Pool.
+
+Employees may be assigned across eligible departments according to:
+
+* Qualifications
+* Competency
+* Credentials
+* Availability.
+
+---
+
+# 164. STAFFING AGENCY MANAGEMENT
+
+Maintain staffing agencies:
+
+* Agency
+* Contract
+* Rates
+* Employees
+* Credentials
+* Shifts
+* Invoice reconciliation.
+
+---
+
+# 165. TIMESHEETS
+
+Where applicable support timesheets:
+
+* Employee
+* Date
+* Hours
+* Project
+* Cost Center
+* Activity
+* Approval.
+
+---
+
+# 166. EMPLOYEE CERTIFICATE AND LICENSE MATRIX
+
+Provide visual matrix showing compliance across all clinical employees.
+
+Rows:
+
+Employees.
+
+Columns:
+
+Required Credentials.
+
+Show:
+
+Valid
+Expiring
+Expired
+Missing.
+
+---
+
+# 167. ORGANIZATIONAL CHART
+
+Generate dynamic organization charts based on reporting relationships.
+
+Support:
+
+* Manager hierarchy
+* Department hierarchy
+* Position hierarchy
+* Vacancy visualization.
+
+---
+
+# 168. EMPLOYEE DIRECTORY
+
+Provide secure employee directory:
+
+* Name
+* Position
+* Department
+* Work Contact
+* Facility
+
+according to visibility policies.
+
+Do not expose confidential information.
+
+---
+
+# 169. POLICY MANAGEMENT
+
+Maintain HR policies.
+
+Support:
+
+* Policy
+* Version
+* Effective Date
+* Expiry
+* Department Applicability
+* Employee Applicability
+* Attachment
+* Approval
+* Publication.
+
+Employees may be required to acknowledge policies electronically.
+
+---
+
+# 170. EMPLOYEE ACKNOWLEDGEMENTS
+
+Track acknowledgement of:
+
+* Job Description
+* HR Policies
+* Code of Conduct
+* Information Security Policy
+* Clinical Policies
+* Confidentiality Agreements.
+
+Store:
+
+* Document Version
+* Employee
+* Date
+* Signature.
+
+---
+
+# 171. DELEGATION
+
+Managers should be able to delegate approvals temporarily.
+
+Store:
+
+* Delegator
+* Delegate
+* Scope
+* Start Date
+* End Date.
+
+Maintain complete audit.
+
+---
+
+# 172. PROXY / ACTING MANAGER
+
+Support temporary acting managers.
+
+Approval routing should automatically adapt during the acting period.
+
+---
+
+# 173. SLA MANAGEMENT
+
+Apply SLAs to:
+
+* HR Tickets
+* Recruitment
+* Credentialing
+* Approvals
+* Employee Relations cases.
+
+Provide SLA breach alerts.
+
+---
+
+# 174. COMPLIANCE DASHBOARD
+
+Provide hospital-wide compliance monitoring for:
+
+* Licenses
+* Credentials
+* Clinical Privileges
+* Competencies
+* Mandatory Training
+* Vaccinations
+* Contracts
+* Work Permits where applicable.
+
+---
+
+# 175. DATA PRIVACY
+
+Design privacy controls for sensitive personal employee information.
+
+Implement:
+
+* Least Privilege
+* Purpose-Based Access where possible
+* Data Masking
+* Audit
+* Retention
+* Consent where applicable
+* Export restrictions
+* Download permissions.
+
+---
+
+# 176. DATA MASKING
+
+Examples:
+
+National ID:
+
+********1234
+
+Bank Account:
+
+********5678
+
+Allow full display only for authorized roles.
+
+---
+
+# 177. DOCUMENT DOWNLOAD SECURITY
+
+Control:
+
+* View
+* Download
+* Print
+* Share.
+
+Log access to sensitive documents.
+
+---
+
+# 178. MAKER-CHECKER CONTROL
+
+Sensitive operations should support maker-checker / four-eye approval.
+
+Examples:
+
+* Bank account changes
+* Salary changes
+* Payroll finalization
+* Large compensation adjustments
+* Manual payroll changes.
+
+---
+
+# 179. PAYROLL VARIANCE CONTROL
+
+Before finalization compare current period to previous period.
+
+Highlight:
+
+* Large salary changes
+* Large overtime increase
+* New allowances
+* Unexpected deductions
+* Duplicate payments
+* Net pay anomalies.
+
+---
+
+# 180. FRAUD AND ANOMALY CONTROLS
+
+Provide rules for:
+
+* Duplicate bank accounts
+* Duplicate national IDs
+* Ghost employees
+* Excessive overtime
+* Suspicious attendance patterns
+* Duplicate expense claims
+* Unusual payroll adjustments.
+
+---
+
+# 181. SEGREGATION OF DUTIES
+
+Prevent one user from performing incompatible operations where required.
+
+Example:
+
+The same employee should not be able to:
+
+Create Payroll Adjustment
+AND
+Approve the same Payroll Adjustment.
+
+---
+
+# 182. APPROVAL VERSIONING
+
+When a record changes after approval, invalidate or restart approval where necessary.
+
+Do not silently alter approved data.
+
+---
+
+# 183. FINANCIAL PERIOD LOCKING
+
+Support locking:
+
+* Payroll Period
+* Attendance Period
+* Leave Accrual Period
+* Accounting Period.
+
+Only authorized controlled corrections can be made after lock.
+
+---
+
+# 184. SCHEDULING PERIOD LOCKING
+
+Published and finalized roster periods should be locked after completion.
+
+Changes require controlled adjustment.
+
+---
+
+# 185. TERMINATED EMPLOYEE ACCESS
+
+On final termination:
+
+* Disable login
+* Disable HIS access
+* Disable VPN
+* Disable email according to IT policy
+* Disable physical access
+* Remove active roles
+* Preserve audit/history.
+
+---
+
+# 186. REHIRE
+
+Support employee rehire.
+
+Do not necessarily create a completely unrelated new identity.
+
+Maintain:
+
+* Previous Employment
+* New Employment
+* Previous Employee Number if policy requires
+* New Contract
+* Service history
+* Rehire eligibility.
+
+---
+
+# 187. SERVICE BREAKS
+
+Track breaks in service.
+
+Use them correctly for:
+
+* Seniority
+* Leave
+* Benefits
+* End-of-Service
+* Pension
+
+according to configured policies.
+
+---
+
+# 188. MULTIPLE ASSIGNMENTS
+
+Allow employees to have multiple valid assignments when required.
+
+Example:
+
+Physician:
+
+Primary Department = Cardiology
+Secondary Assignment = Emergency Department.
+
+Each assignment may have:
+
+* FTE
+* Department
+* Cost Center
+* Manager
+* Effective Dates.
+
+---
+
+# 189. MULTIPLE COST ALLOCATIONS
+
+An employee's cost may be distributed:
+
+60% Cardiology
+40% ICU.
+
+Payroll accounting should support this.
+
+---
+
+# 190. WORK PERMITS AND VISAS
+
+For international employees support:
+
+* Visa
+* Work Permit
+* Residency Permit
+* Sponsorship
+* Expiration
+* Renewal
+* Documents
+* Notifications.
+
+---
+
+# 191. TRAVEL MANAGEMENT
+
+Optionally support:
+
+* Business Travel Requests
+* Approval
+* Travel Advance
+* Tickets
+* Hotel
+* Per Diem
+* Expense Settlement.
+
+---
+
+# 192. UNIFORM MANAGEMENT
+
+Hospital-specific uniform issuance can include:
+
+* Employee
+* Uniform Type
+* Size
+* Quantity
+* Issue Date
+* Replacement Date
+* Return.
+
+---
+
+# 193. STAFF ID / BADGE MANAGEMENT
+
+Support:
+
+* Badge Number
+* Issue Date
+* Expiry
+* Access Level
+* Lost Badge
+* Replacement
+* Deactivation.
+
+---
+
+# 194. EMPLOYEE PARKING
+
+Optional hospital feature:
+
+* Parking Permit
+* Vehicle
+* Plate Number
+* Parking Zone
+* Validity.
+
+---
+
+# 195. EMPLOYEE TRANSPORT
+
+If the organization provides buses or transportation:
+
+* Route
+* Stop
+* Employee Assignment
+* Schedule
+* Transportation Allowance integration.
+
+---
+
+# 196. EMPLOYEE HOUSING
+
+If hospital housing exists:
+
+* Building
+* Room
+* Bed
+* Employee
+* Start Date
+* End Date
+* Cost
+* Deposit
+* Maintenance Request.
+
+---
+
+# 197. CANTEEN / MEAL BENEFIT
+
+Optionally integrate employee meal benefits with:
+
+* Badge
+* Meal Entitlement
+* Shift
+* Canteen Transactions.
+
+---
+
+# 198. STAFF WELLBEING
+
+Optional workforce wellbeing features:
+
+* Wellness Programs
+* Employee Assistance Programs
+* Wellbeing Surveys
+* Burnout Monitoring at aggregated/non-diagnostic level
+* Recognition Programs.
+
+Apply privacy protections.
+
+---
+
+# 199. EMPLOYEE SURVEYS
+
+Support:
+
+* Engagement Survey
+* Pulse Survey
+* Exit Survey
+* Training Feedback
+* Employee Experience Survey.
+
+Allow anonymity where appropriate.
+
+---
+
+# 200. EXIT INTERVIEW
+
+Collect:
+
+* Reason for Leaving
+* Manager Feedback
+* Work Environment
+* Compensation Feedback
+* Career Feedback
+* Rehire Eligibility.
+
+Provide aggregated analytics.
+
+---
+
+# 201. TURNOVER ANALYTICS
+
+Analyze turnover by:
+
+* Hospital
+* Department
+* Job
+* Manager
+* Tenure
+* Employee Type
+* Reason.
+
+Distinguish:
+
+* Voluntary
+* Involuntary
+* Retirement
+* Contract Expiration.
+
+---
+
+# 202. RETENTION MANAGEMENT
+
+Track:
+
+* Critical Employee
+* Retention Risk
+* Retention Actions
+* Counteroffers
+* Development Plans.
+
+---
+
+# 203. KNOWLEDGE TRANSFER
+
+During offboarding allow knowledge transfer plan:
+
+* Tasks
+* Documents
+* Successor
+* Handover
+* Outstanding Responsibilities.
+
+---
+
+# 204. CASE NOTES SECURITY
+
+Sensitive HR case notes require separate access permissions and detailed access audit.
+
+---
+
+# 205. DIGITAL SIGNATURES
+
+Support electronic signatures for:
+
+* Contracts
+* Offer Letters
+* Policies
+* Job Descriptions
+* Warnings
+* HR Letters
+* Credential Documents
+* Privilege Approvals.
+
+Store signature evidence.
+
+---
+
+# 206. EVIDENCE MANAGEMENT
+
+For regulated workflows maintain supporting evidence:
+
+* Files
+* Forms
+* Verification results
+* Signatures
+* Committee decisions
+* Approval records.
+
+---
+
+# 207. COMMITTEE MANAGEMENT
+
+Hospital HR/credentialing may require committees.
+
+Support:
+
+* Committee
+* Members
+* Roles
+* Meetings
+* Quorum
+* Cases
+* Decisions
+* Minutes.
+
+Relevant examples:
+
+* Credentialing Committee
+* Medical Executive Committee
+* HR Committee
+* Disciplinary Committee.
+
+---
+
+# 208. MEETING DECISIONS
+
+Committee decisions should generate structured records rather than only uploaded minutes.
+
+---
+
+# 209. COMPLIANCE EXCEPTIONS
+
+When compliance requirements cannot be met temporarily:
+
+Create formal exception:
+
+* Requirement
+* Reason
+* Approver
+* Risk
+* Compensating Control
+* Start
+* Expiration.
+
+Exceptions must expire automatically.
+
+---
+
+# 210. DASHBOARD DRILL-DOWN
+
+Every KPI dashboard should support drill-down.
+
+Example:
+
+Expired Credentials = 17
+
+Click → List 17 employees.
+
+---
+
+# 211. REAL-TIME ALERTS
+
+Critical workforce issues should create alerts.
+
+Examples:
+
+* ICU unsafe staffing
+* Expired physician license
+* Missing emergency coverage
+* Employee scheduled while on leave
+* Excessive work hours.
+
+---
+
+# 212. CONFIGURABLE SEVERITY
+
+Alerts:
+
+* Informational
+* Warning
+* High
+* Critical.
+
+Allow notification routing by severity.
+
+---
+
+# 213. SCHEDULING FAIRNESS
+
+Provide metrics for:
+
+* Night shifts per employee
+* Weekends
+* Holidays
+* Overtime
+* Undesirable shifts.
+
+Help managers distribute workload fairly.
+
+---
+
+# 214. STAFF FATIGUE RISK
+
+Use scheduling indicators such as:
+
+* Consecutive shifts
+* Consecutive nights
+* Hours in last 7 days
+* Hours in last 14 days
+* Rest between shifts.
+
+Flag risky schedules according to configured rules.
+
+---
+
+# 215. EMPLOYEE AVAILABILITY
+
+Employees can maintain availability where applicable.
+
+The roster system should distinguish:
+
+Available
+Unavailable
+Preferred
+Not Preferred.
+
+---
+
+# 216. COST-AWARE ROSTERING
+
+Advanced roster optimization should understand:
+
+* Normal Pay
+* Overtime
+* Agency Cost
+* Night Premium
+* Weekend Premium.
+
+Optimize cost without violating staffing and safety rules.
+
+---
+
+# 217. PATIENT-DEMAND-AWARE ROSTERING
+
+Allow future integration with HIS demand indicators.
+
+Example:
+
+Higher ICU occupancy may increase staffing demand.
+
+---
+
+# 218. BUSINESS CONTINUITY
+
+Maintain contingency procedures for HR operations during outages.
+
+Critical capabilities such as:
+
+* Staff roster
+* Emergency contacts
+* On-call lists
+
+should have appropriate business continuity mechanisms.
+
+---
+
+# 219. BACKUP AND RESTORE
+
+Backups must be:
+
+* Automated
+* Encrypted
+* Monitored
+* Tested.
+
+Restoration procedures must be documented and periodically validated.
+
+---
+
+# 220. ARCHIVING
+
+Historical HR data may be archived according to:
+
+* Record Type
+* Legal Requirement
+* Company Policy
+* Retention Period.
+
+Archived records must remain searchable by authorized users.
+
+---
+
+# 221. SYSTEM ADMINISTRATION
+
+Administrators should manage:
+
+* Companies
+* Hospitals
+* Facilities
+* Departments
+* Jobs
+* Grades
+* Positions
+* Policies
+* Payroll Components
+* Leave Types
+* Shifts
+* Credential Types
+* Competencies
+* Workflows
+* Rules
+* Notifications
+* Templates
+* Security
+* Integrations
+* Localization.
+
+---
+
+# 222. FEATURE FLAGS
+
+Support feature activation by:
+
+* Company
+* Hospital
+* Environment
+* Rollout phase.
+
+---
+
+# 223. CONFIGURATION VERSIONING
+
+Critical configurations should maintain version history.
+
+Examples:
+
+* Payroll Rules
+* Leave Policies
+* Workflow Definitions
+* Roster Rules
+* Credential Requirements.
+
+---
+
+# 224. TESTING REQUIREMENTS
+
+Design automated testing strategy including:
+
+* Unit Tests
+* Integration Tests
+* Domain Tests
+* API Tests
+* Security Tests
+* Permission Tests
+* Payroll Calculation Tests
+* Roster Constraint Tests
+* Workflow Tests
+* Regression Tests
+* Performance Tests.
+
+---
+
+# 225. PAYROLL TEST SUITE
+
+Payroll must have extensive deterministic test scenarios.
+
+Test:
+
+* New employee
+* Terminated employee
+* Mid-month joining
+* Unpaid leave
+* Overtime
+* Night shift
+* Retroactive salary
+* Loan
+* Multiple deductions
+* Final settlement.
+
+---
+
+# 226. ROSTER TEST SUITE
+
+Test:
+
+* Overlapping shifts
+* Rest violation
+* Expired license
+* Missing competency
+* Leave conflict
+* Understaffing
+* Skill mix
+* Overtime.
+
+---
+
+# 227. SECURITY TESTING
+
+Include:
+
+* Authentication Tests
+* Authorization Tests
+* Horizontal Privilege Escalation Tests
+* Vertical Privilege Escalation Tests
+* Sensitive Field Tests
+* API Security
+* Audit Tests.
+
+---
+
+# 228. USER EXPERIENCE
+
+The UI must be modern, responsive, and optimized for HR teams.
+
+Provide:
+
+* Dashboards
+* Smart Filters
+* Global Search
+* Saved Filters
+* Bulk Actions
+* Data Tables
+* Wizards
+* Timelines
+* Employee 360 View
+* Calendar
+* Kanban for Recruitment
+* Visual Roster
+* Organization Chart.
+
+---
+
+# 229. ARABIC AND ENGLISH UX
+
+Support full bilingual experience:
+
+Arabic + English.
+
+Arabic must support RTL correctly.
+
+All:
+
+* Labels
+* Reports
+* Notifications
+* Letters
+* Payslips
+* Contracts
+
+should support localization.
+
+---
+
+# 230. ACCESSIBILITY
+
+Design for accessibility where applicable:
+
+* Keyboard Navigation
+* Screen Reader Support
+* Contrast
+* Clear Validation Messages
+* Accessible forms.
+
+---
+
+# 231. EMPLOYEE 360 TIMELINE
+
+Provide chronological employee timeline showing authorized events:
+
+* Hire
+* Position Change
+* Contract Renewal
+* Salary Change
+* Leave
+* Training
+* Promotion
+* Credential Renewal
+* Performance
+* Transfer
+* Offboarding.
+
+---
+
+# 232. HR ADMIN WORKSPACE
+
+Provide HR operations workspace showing:
+
+* Pending Approvals
+* Expiring Contracts
+* Expiring Credentials
+* Onboarding
+* Offboarding
+* Payroll Tasks
+* Employee Requests
+* Recruitment Status
+* Compliance Alerts.
+
+---
+
+# 233. DATA QUALITY DASHBOARD
+
+Monitor:
+
+* Missing bank accounts
+* Missing IDs
+* Missing contracts
+* Missing credentials
+* Duplicate employees
+* Invalid organizational assignments
+* Expired documents.
+
+---
+
+# 234. INTEGRATION HEALTH DASHBOARD
+
+Monitor external interfaces:
+
+* HIS
+* Finance
+* Attendance
+* Identity
+* Email
+* Banks.
+
+Show:
+
+Healthy
+Delayed
+Failed
+Disconnected.
+
+---
+
+# 235. SYSTEM HEALTH
+
+Monitor:
+
+* API availability
+* Database
+* Job queues
+* Notifications
+* Integration failures
+* Storage
+* Backup status.
+
+---
+
+# 236. ARCHITECTURAL PRINCIPLES
+
+The implementation should follow:
+
+* Clean Architecture
+* Domain-Driven Design where appropriate
+* SOLID
+* Separation of Concerns
+* Explicit module boundaries
+* Strong validation
+* Transactional integrity
+* Secure-by-default design
+* Auditability
+* Maintainability
+* Testability.
+
+---
+
+# 237. FINAL SYSTEM TARGET
+
+The final solution should conceptually look like:
+
+```text
+                         HOSPITAL HRMS
+                               |
+           +-------------------+-------------------+
+           |                   |                   |
+     HUMAN CAPITAL        CLINICAL            PAYROLL &
+     MANAGEMENT           WORKFORCE           COMPENSATION
+           |                   |                   |
+     Recruitment          Credentialing         Payroll
+     Employees            Privileging           Benefits
+     Contracts            Competencies          Loans
+     Performance          Rostering             Expenses
+     Training             On-Call               Accounting
+     Career               Compliance
+           |                   |
+           +---------+---------+
+                     |
+             WORKFORCE PLANNING
+                     |
+              Analytics / BI
+                     |
+       Workflow + Rules + Compliance
+                     |
+           Security + Audit + IAM
+                     |
+             Integration Platform
+                     |
+      HIS / EMR / ERP / Finance / Banks /
+     Biometrics / Identity / Access Control
+```
+
+---
+
+# 238. NON-NEGOTIABLE HOSPITAL FEATURES
+
+The following must NOT be excluded:
+
+1. Clinical Credentialing
+2. Primary Source Verification
+3. Professional License Tracking
+4. Clinical Privileging
+5. OPPE
+6. FPPE
+7. Competency Management
+8. Mandatory Healthcare Training
+9. Safe Staffing
+10. Skill-Based E-Rostering
+11. On-Call Management
+12. Occupational Health
+13. Employee Vaccination
+14. Exposure Management
+15. Workforce Planning
+16. Workload-Based Staffing
+17. Payroll
+18. Employee Lifecycle
+19. Audit and Compliance
+20. HIS integration.
+
+---
+
+# 239. NON-NEGOTIABLE ARCHITECTURAL FEATURES
+
+The following architectural capabilities are mandatory:
+
+1. Effective-Dated History
+2. Generic Workflow Engine
+3. Business Rules Engine
+4. Field-Level Security
+5. Data Scope Security
+6. Immutable Audit
+7. Versioning
+8. Transaction Ledgers
+9. Integration Events
+10. API-First Design
+11. Configurable Localization
+12. Multi-Hospital Support
+13. Strong Payroll Engine
+14. Configurable Roster Rules
+15. Document Management
+16. Notification Engine
+17. Reporting and BI
+18. Disaster Recovery
+19. Observability
+20. Automated Testing.
+
+---
+
+# 240. EXPECTED DESIGN OUTPUT
+
+When designing this system, do not provide only a high-level description.
+
+Produce a complete implementation blueprint containing, for every module:
+
+## Module Definition
+
+* Purpose
+* Responsibilities
+* Boundaries
+* Dependencies.
+
+## Submodules
+
+List every submodule.
+
+## Screens
+
+List every required application screen.
+
+For each screen provide:
+
+* Purpose
+* Fields
+* Actions
+* Filters
+* Tables
+* Tabs
+* Statuses
+* Permissions
+* Validation
+* Workflow.
+
+## Domain Model
+
+List:
+
+* Entities
+* Aggregate Roots
+* Value Objects
+* Enums
+* Relationships
+* Constraints.
+
+## Database
+
+Provide:
+
+* Tables
+* Columns
+* Primary Keys
+* Foreign Keys
+* Unique Constraints
+* Indexes
+* Historical strategy
+* Audit strategy.
+
+## APIs
+
+Provide APIs for:
+
+* Commands
+* Queries
+* Search
+* Approvals
+* Reporting
+* Integration.
+
+For every API define:
+
+* HTTP Method
+* Route
+* Request DTO
+* Response DTO
+* Permissions
+* Validation
+* Expected errors.
+
+## Permissions
+
+Define granular permissions for every module.
+
+Use naming such as:
+
+```text
+Employees.View
+Employees.Create
+Employees.Update
+Employees.ViewSalary
+Employees.UpdateSalary
+
+Payroll.View
+Payroll.Process
+Payroll.Approve
+Payroll.Finalize
+
+Credentialing.View
+Credentialing.Verify
+
+Privileges.Request
+Privileges.Approve
+Privileges.Suspend
+```
+
+## Workflows
+
+Define:
+
+* Trigger
+* Steps
+* Conditions
+* Approvers
+* Rejection
+* Return
+* Escalation
+* SLA
+* Final actions.
+
+## Business Rules
+
+Identify which rules must be configurable rather than hardcoded.
+
+## Notifications
+
+Define every important notification.
+
+## Audit
+
+Identify all auditable actions.
+
+## Reports
+
+Define reports and dashboards.
+
+## Integration
+
+Define system events and external integrations.
+
+## Edge Cases
+
+Identify important edge cases and failure scenarios.
+
+---
+
+# 241. IMPLEMENTATION QUALITY
+
+Do not create placeholder logic such as:
+
+"Add payroll here later."
+
+Do not simplify difficult functionality.
+
+Do not skip edge cases.
+
+Do not assume policies without configuration.
+
+Do not mix responsibilities between modules.
+
+Do not use destructive updates for important historical records.
+
+Do not allow clinical compliance to depend on manually checking spreadsheets.
+
+Do not allow payroll corrections to silently modify finalized payroll.
+
+Do not allow critical HR or clinical changes without audit.
+
+The finished architecture must be capable of becoming a **commercial enterprise hospital HR product**, not merely an internal CRUD application.
+
+---
+
+# FINAL OBJECTIVE
+
+Design this as a long-term enterprise platform capable of serving a hospital or healthcare group for many years.
+
+The objective is to build a system capable of managing:
+
+**the right employee, with the right qualification, credential, privilege, competency, contract, compensation, training and authorization, working in the right department and shift, at the right time, while remaining fully compliant, auditable, financially controlled and operationally safe.**
+
+Treat all functionality described above as part of the target system.
+
+Do not remove modules or reduce functionality for simplicity.
+
+When additional enterprise or healthcare-specific requirements are identified during architecture or implementation, ADD them instead of replacing or removing existing requirements.
+
+The system should ultimately function as a complete:
+
+**Enterprise Hospital HRMS + HCM + Clinical Workforce Management + Credentialing + Privileging + Payroll + Talent Management + Workforce Planning + Compliance + Employee Experience Platform.**

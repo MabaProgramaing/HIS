@@ -2,6 +2,7 @@ using System.Reflection;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Domain.Common;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -64,6 +65,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<SocialHistoryEntry> SocialHistoryEntries => Set<SocialHistoryEntry>();
 
     public DbSet<ClinicalTimelineEvent> ClinicalTimelineEvents => Set<ClinicalTimelineEvent>();
+
+    public DbSet<Organization> Organizations => Set<Organization>();
+
+    public DbSet<Facility> Facilities => Set<Facility>();
+
+    public DbSet<OrgUnit> OrgUnits => Set<OrgUnit>();
+
+    public DbSet<CostCenter> CostCenters => Set<CostCenter>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

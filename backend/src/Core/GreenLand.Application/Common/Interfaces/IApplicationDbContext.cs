@@ -1,4 +1,5 @@
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -60,6 +61,14 @@ public interface IApplicationDbContext
     DbSet<SocialHistoryEntry> SocialHistoryEntries { get; }
 
     DbSet<ClinicalTimelineEvent> ClinicalTimelineEvents { get; }
+
+    DbSet<Organization> Organizations { get; }
+
+    DbSet<Facility> Facilities { get; }
+
+    DbSet<OrgUnit> OrgUnits { get; }
+
+    DbSet<CostCenter> CostCenters { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

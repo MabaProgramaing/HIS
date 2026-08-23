@@ -53,6 +53,18 @@ public static class IdentitySeeder
         ("emr:timeline:read", "View the longitudinal patient clinical timeline.")
     ];
 
+    private static readonly (string Code, string Description)[] HrPermissions =
+    [
+        ("hr:organizations:read", "View HR organizations (companies/healthcare groups)."),
+        ("hr:organizations:write", "Create and update HR organizations."),
+        ("hr:facilities:read", "View HR facilities (hospitals, clinics, labs, pharmacies)."),
+        ("hr:facilities:write", "Create and update HR facilities."),
+        ("hr:org-units:read", "View the HR org unit tree (campus/building/division/department/unit/ward/team)."),
+        ("hr:org-units:write", "Create, update, and reparent HR org units."),
+        ("hr:cost-centers:read", "View HR cost centers."),
+        ("hr:cost-centers:write", "Create and update HR cost centers.")
+    ];
+
     private const string AdministratorRoleName = "Administrator";
 
     public static async Task SeedAsync(
@@ -63,7 +75,7 @@ public static class IdentitySeeder
         CancellationToken cancellationToken = default)
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
-        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions);
+        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))
