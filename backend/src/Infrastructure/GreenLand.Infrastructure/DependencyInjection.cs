@@ -24,11 +24,14 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
 
+        services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
+
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ICacheService, CacheService>();
         services.AddScoped<IAuditService, AuditService>();
+        services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
         return services;
