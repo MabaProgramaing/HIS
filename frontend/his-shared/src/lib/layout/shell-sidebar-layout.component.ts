@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { AvatarModule } from 'primeng/avatar';
+import { Ripple } from 'primeng/ripple';
 import { AuthService } from '../auth/auth.service';
 import { LogoComponent } from '../ui/logo/logo.component';
 
@@ -13,7 +15,7 @@ import { LogoComponent } from '../ui/logo/logo.component';
 @Component({
   selector: 'gl-shell-sidebar-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, LogoComponent],
+  imports: [RouterLink, RouterLinkActive, LogoComponent, AvatarModule, Ripple],
   template: `
     <div class="gl-shell-sidebar">
       <aside class="gl-shell-sidebar__nav">
@@ -26,16 +28,16 @@ import { LogoComponent } from '../ui/logo/logo.component';
         </a>
 
         <nav class="gl-shell-sidebar__links">
-          <a class="gl-shell-sidebar__link" routerLink="/" routerLinkActive="gl-shell-sidebar__link--active" [routerLinkActiveOptions]="{ exact: true }">
+          <a pRipple class="gl-shell-sidebar__link" routerLink="/" routerLinkActive="gl-shell-sidebar__link--active" [routerLinkActiveOptions]="{ exact: true }">
             <span class="gl-shell-sidebar__link-icon" aria-hidden="true">⌂</span>
             Launcher
           </a>
-          <a class="gl-shell-sidebar__link" routerLink="/security" routerLinkActive="gl-shell-sidebar__link--active">
+          <a pRipple class="gl-shell-sidebar__link" routerLink="/security" routerLinkActive="gl-shell-sidebar__link--active">
             <span class="gl-shell-sidebar__link-icon" aria-hidden="true">🔒</span>
             Security &amp; sessions
           </a>
           @if (showAdminLink()) {
-            <a class="gl-shell-sidebar__link" routerLink="/admin" routerLinkActive="gl-shell-sidebar__link--active">
+            <a pRipple class="gl-shell-sidebar__link" routerLink="/admin" routerLinkActive="gl-shell-sidebar__link--active">
               <span class="gl-shell-sidebar__link-icon" aria-hidden="true">🛡</span>
               Admin
             </a>
@@ -45,11 +47,11 @@ import { LogoComponent } from '../ui/logo/logo.component';
         <div class="gl-shell-sidebar__user">
           @if (authService.currentUser(); as user) {
             <div class="gl-shell-sidebar__user-info">
-              <span class="gl-shell-sidebar__user-avatar">{{ initials(user.username) }}</span>
+              <p-avatar [label]="initials(user.username)" shape="circle" class="gl-shell-sidebar__user-avatar" />
               <span class="gl-shell-sidebar__user-name">{{ user.username }}</span>
             </div>
           }
-          <button type="button" class="gl-shell-sidebar__logout" (click)="logout()">Log out</button>
+          <button pRipple type="button" class="gl-shell-sidebar__logout" (click)="logout()">Log out</button>
         </div>
       </aside>
 

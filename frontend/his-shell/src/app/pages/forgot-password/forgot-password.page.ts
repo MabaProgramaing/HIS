@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { CardModule } from 'primeng/card';
 import { AccountService, ButtonComponent, InputComponent, LogoComponent } from '@greenland/his-shared';
 
 @Component({
   selector: 'his-shell-forgot-password-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, ButtonComponent, InputComponent, LogoComponent],
+  imports: [ReactiveFormsModule, RouterLink, ButtonComponent, InputComponent, LogoComponent, CardModule],
   templateUrl: './forgot-password.page.html',
   styleUrl: './forgot-password.page.scss',
 })

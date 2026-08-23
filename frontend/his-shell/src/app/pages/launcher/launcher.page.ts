@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { CardModule } from 'primeng/card';
 import { AuthService, ModuleIconComponent, type ModuleCode } from '@greenland/his-shared';
 import { environment } from '../../../environments/environment';
 
@@ -14,7 +15,7 @@ const MODULE_INFO: Record<string, { label: string; description: string }> = {
 @Component({
   selector: 'his-shell-launcher-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ModuleIconComponent],
+  imports: [ModuleIconComponent, CardModule],
   templateUrl: './launcher.page.html',
   styleUrl: './launcher.page.scss',
 })

@@ -7,11 +7,15 @@
   <div class="launcher-page__grid">
     @for (tile of tiles(); track tile.code) {
       <a class="launcher-tile" [href]="tile.url">
-        <gl-module-icon [code]="tile.code" />
-        <div class="launcher-tile__text">
-          <span class="launcher-tile__label">{{ tile.label }}</span>
-          <span class="launcher-tile__description">{{ tile.description }}</span>
-        </div>
+        <p-card class="launcher-tile__card">
+          <div class="launcher-tile__body">
+            <gl-module-icon [code]="tile.code" />
+            <div class="launcher-tile__text">
+              <span class="launcher-tile__label">{{ tile.label }}</span>
+              <span class="launcher-tile__description">{{ tile.description }}</span>
+            </div>
+          </div>
+        </p-card>
       </a>
     } @empty {
       <p class="launcher-page__empty">No modules are assigned to your account yet.</p>
