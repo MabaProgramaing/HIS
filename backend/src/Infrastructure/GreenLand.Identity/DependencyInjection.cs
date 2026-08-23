@@ -36,9 +36,6 @@ public static class DependencyInjection
         services.AddSingleton<IFido2>(sp => new Fido2(sp.GetRequiredService<Fido2Configuration>()));
         services.AddScoped<IWebAuthnService, WebAuthnService>();
 
-        services.Configure<AppLinkSettings>(configuration.GetSection(AppLinkSettings.SectionName));
-        services.AddSingleton<IAppLinkBuilder, AppLinkBuilder>();
-
         services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
