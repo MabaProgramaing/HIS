@@ -29,7 +29,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 1 | EMR Domain Blueprint | ✅ DONE |
 | 2 | Patient Clinical Foundation | 🔵 backend done, migration pending (see below) |
 | 3 | Patient Chart UI | 🔵 IN PROGRESS — first vertical slice built |
-| 4 | Anatomical Body Mapping | 🔵 backend DONE+tested, frontend NOT STARTED |
+| 4 | Anatomical Body Mapping | ✅ DONE (backend+frontend, built+tested) — real E2E verification pending |
 | 5 | Clinical Documentation | ⬜ NOT STARTED |
 | 6 | Allergies, Vitals, Assessments | ⬜ NOT STARTED |
 | 7 | Orders and Results | ⬜ NOT STARTED |
@@ -55,35 +55,37 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phase 4 backend is DONE** (entities, EF configs + seeded catalog, CQRS, permissions,
-controllers, 177/177 backend tests green — see "2026-08-23 (cont'd)" log entry below for the
-exact file list). **Phase 4 frontend is the next task**, and the only unbuilt piece of Phase 4:
+**Phase 4 is fully DONE** — backend (entities, EF configs + seeded 33-structure catalog, CQRS,
+permissions, controllers) and frontend (models/services, the Anatomical Map chart tab, the v1
+simplified SVG body map with front/back clickable regions + structure-picker fallback for
+internal organs). 177/177 backend tests + 6/6 frontend tests green, build/lint clean on both
+sides. See the two "Session Summary" log entries below for the exact file lists.
 
-1. `AnatomicalStructure`/`AnatomicalFinding`/`AnatomicalAnnotation` models + services in `his-emr`
-   (mirror `problems/problem.models.ts` + `problem.service.ts` exactly — same shape, cursor
-   pagination not needed here since these read as plain lists).
-2. A new "Anatomical Map" chart tab (`chart/tabs/anatomical-map-tab.component.ts`), added to
-   `patient-chart.page.ts`'s tab switcher and `tabs` array alongside the existing six.
-3. **The v1 simplified SVG body map component** (blueprint §6) — this is real design/asset work,
-   not a quick wire-up: a hand-authored front/back humanoid silhouette SVG with clickable polygon
-   regions whose `id` matches an `AnatomicalStructure.Code` from the seeded catalog (33 entries,
-   see `AnatomicalStructureSeeder.cs`). Clicking a region opens the finding-entry form pre-scoped
-   to that structure. Start with `AnteriorBody`/`PosteriorBody` only (the two views the blueprint
-   commits to for v1); the other seven `BodyMapView` enum values are modeled but their assets are
-   intentionally deferred, not faked.
-4. Wire `ListAnatomicalStructuresQuery`, `ListAnatomicalFindingsForPatientQuery` (structure-filtered
-   for the "click the knee, see everything" flow), `ListAnnotationsForViewQuery`,
-   `RecordAnatomicalFindingCommand`, `AddAnatomicalAnnotationCommand` into the tab.
-5. Real end-to-end verification once possible (see Phase 2's still-pending API-boot blocker,
-   below) — this is genuinely new, unverified-against-a-live-API territory since it's Phase 4.
+**Phase 5 (Clinical Documentation) is the next task** — read Master EMR Spec §22-24
+(Clinical Documentation Engine, Note Life Cycle, Template Engine) before designing. This phase
+is a bigger jump than Phase 4: it needs a real draft/sign/amend workflow with signature
+integrity (spec §23 "once a legally finalized note is signed, modification must follow
+controlled amendment rules... never silently rewrite signed documentation") and a genuinely
+configurable template engine (spec §24), not just another CRUD-shaped entity. Write a
+`PHASE_5_CLINICAL_DOCUMENTATION_BLUEPRINT.md` first, same gate pattern as Phases 1 and 4, before
+implementing — the note lifecycle/versioning design deserves real thought, not a copy-paste of
+the Phase 2/4 shape.
 
-**Before creating new files**: this repo's working tree was shared with multiple concurrent
-Claude Code sessions during Phases 2-3 — as of this session, EMR work moved to an isolated git
-worktree (`.claude/worktrees/emr` on `feature/emr`, entered via `EnterWorktree`) specifically to
-stop that from happening again. If a future session resumes this work, check whether that
-worktree still exists (`git worktree list` from the repo root) and reuse it, or ask the user
-before switching branches directly in a shared checkout — that caused real disruption once
-already (see Decisions Log). Commit each small batch of new files immediately regardless.
+**Note on PrimeNG**: the user has said a separate session/agent is converting the frontend to
+PrimeNG. Everything built through Phase 4 uses the existing hand-rolled `gl-*` component kit
+from `his-shared` (matching the established `his-shell`/`his-inventory` convention at the time
+it was built) — do **not** unilaterally introduce PrimeNG components going forward either,
+unless the user says the PrimeNG conversion has landed and asks for it explicitly. Check with
+the user or check `his-shared`'s actual state before assuming either way.
+
+**Working-tree note**: this repo's working tree was shared with multiple concurrent Claude Code
+sessions during Phases 2-3, causing real friction (see Decisions Log). As of Phase 4, EMR work
+moved to an isolated git worktree (`.claude/worktrees/emr` on `feature/emr`, entered via
+`EnterWorktree`) specifically to stop that. If a future session resumes this work, check whether
+that worktree still exists (`git worktree list` from the repo root) and reuse it via
+`EnterWorktree({ path: ".claude/worktrees/emr" })` — do not `git checkout` a branch directly in
+the shared repo root, that caused real disruption once already. Commit each small batch of new
+files immediately regardless of which checkout you're in.
 
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
@@ -113,6 +115,39 @@ small immediate batches this time (lesson from the earlier stash incident):
 
 Not yet built: the frontend (models/services/tab/SVG body map) — see "Next Session Should Start
 Here" above.
+
+## Session Summary (2026-08-23, continued) — Phase 4 Frontend
+
+Same session, continued after the user asked whether to also retrofit Phase 2/3 UI to PrimeNG —
+answer was "no, keep going as-is, a separate agent is handling the PrimeNG conversion." Built
+the remaining Phase 4 piece on `feature/emr` (still isolated in `.claude/worktrees/emr`):
+
+1. `anatomical-structures/`, `anatomical-findings/`, `anatomical-annotations/` — models+services
+   in `his-emr`, mirroring the `problems/` folder pattern.
+2. `chart/body-map/body-map.models.ts` — `BodyRegion` data: hand-authored rounded-rect region
+   layout (240×520 viewBox) for `ANTERIOR_REGIONS`/`POSTERIOR_REGIONS`, one entry per
+   externally-visible structure+laterality combination from the seeded catalog. Internal organs
+   (liver, heart, brain, kidney, etc.) have no entry here — they're reached through the
+   structure-picker dropdown instead, since a schematic silhouette can't honestly show them.
+3. `chart/body-map/body-map.component.ts` — `BodyMapComponent`: renders the region rects as an
+   SVG, highlights regions with existing findings, overlays saved annotation markers, emits the
+   clicked region so the host can act on it. Presentational only — never writes clinical data.
+4. `chart/tabs/anatomical-map-tab.component.ts` — `AnatomicalMapTabComponent`: front/back view
+   toggle, the body map, the structure-picker dropdown fallback, a pre-scoped "Record Finding"
+   form (laterality field only shown when the structure supports it — enforced client-side to
+   match the backend's `AnatomicalFinding.InvalidLaterality` guard), and the findings list.
+5. Wired into `patient-chart.page.ts` as a new "Anatomical Map" tab.
+6. Fixed one real bug caught by the build itself: `AnatomicalAnnotationService` was injected but
+   never called (`annotations` signal was wired to the template but never populated) — added
+   `loadAnnotations()`, called on init and on every view-toggle.
+
+Verified: `nx build/lint/test his-emr` all green (6/6 tests, same suite as before — no new
+component-level tests added this pass, matching the same documented codebase-wide gap noted for
+Phase 3's frontend).
+
+**Phase 4 is now complete end-to-end except real API verification** (still blocked on the
+unrelated `IAppLinkBuilder` DI gap documented under Phase 2's "Blocked" section — check whether
+that's been resolved by whoever owns it before the next live-API pass).
 
 ## Session Summary (2026-08-23) — What Was Actually Built
 
