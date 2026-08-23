@@ -1,0 +1,14 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+
+namespace GreenLand.Application.Features.Inventory.Items.Commands.UpdateItem;
+
+public sealed record UpdateItemCommand(
+    Guid Id,
+    string Name,
+    Guid CategoryId,
+    Guid BaseUomId,
+    string? ArabicName,
+    string? Description,
+    bool LotTrackingRequired,
+    bool ExpiryTrackingRequired) : ICommand<Result>;

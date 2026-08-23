@@ -1,0 +1,47 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Inventory;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Inventory.Items.Commands.UpdateItem;
+
+public sealed class UpdateItemCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+    : IRequestHandler<UpdateItemCommand, Result>
+{
+    public async Task<Result> Handle(UpdateItemCommand request, CancellationToken cancellationToken)
+    {
+        var repository = unitOfWork.Repository<Item>();
+
+        var item = await repository.GetByIdAsync(request.Id, cancellationToken);
+
+        if (item is null)
+            return Result.Failure(Error.NotFound("Item.NotFound", $"Item '{request.Id}' was not found."));
+
+        var categoryExists = await dbContext.ItemCategories.AsNoTracking()
+            .AnyAsync(c => c.Id == request.CategoryId, cancellationToken);
+
+        if (!categoryExists)
+            return Result.Failure(Error.Validation("Item.InvalidCategory", "The specified item category does not exist."));
+
+        var uomExists = await dbContext.UnitsOfMeasure.AsNoTracking()
+            .AnyAsync(u => u.Id == request.BaseUomId, cancellationToken);
+
+        if (!uomExists)
+            return Result.Failure(Error.Validation("Item.InvalidUom", "The specified base unit of measure does not exist."));
+
+        item.Update(
+            request.Name,
+            request.CategoryId,
+            request.BaseUomId,
+            request.ArabicName,
+            request.Description,
+            request.LotTrackingRequired,
+            request.ExpiryTrackingRequired);
+
+        repository.Update(item);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

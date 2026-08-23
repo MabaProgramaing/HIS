@@ -1,0 +1,51 @@
+export interface Item {
+  id: string;
+  code: string;
+  name: string;
+  arabicName: string | null;
+  description: string | null;
+  categoryId: string;
+  categoryName: string;
+  baseUomId: string;
+  baseUomCode: string;
+  lotTrackingRequired: boolean;
+  expiryTrackingRequired: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface ItemCategory {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface UnitOfMeasure {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface CreateItemRequest {
+  code: string;
+  name: string;
+  categoryId: string;
+  baseUomId: string;
+  arabicName: string | null;
+  description: string | null;
+  lotTrackingRequired: boolean;
+  expiryTrackingRequired: boolean;
+}
+
+export interface UpdateItemRequest {
+  id: string;
+  name: string;
+  categoryId: string;
+  baseUomId: string;
+  arabicName: string | null;
+  description: string | null;
+  lotTrackingRequired: boolean;
+  expiryTrackingRequired: boolean;
+}

@@ -1,0 +1,16 @@
+namespace GreenLand.Application.Features.Inventory.Items.DTOs;
+
+public sealed record ItemDto(
+    Guid Id,
+    string Code,
+    string Name,
+    string? ArabicName,
+    string? Description,
+    Guid CategoryId,
+    string CategoryName,
+    Guid BaseUomId,
+    string BaseUomCode,
+    bool LotTrackingRequired,
+    bool ExpiryTrackingRequired,
+    bool IsActive,
+    DateTimeOffset CreatedAt);

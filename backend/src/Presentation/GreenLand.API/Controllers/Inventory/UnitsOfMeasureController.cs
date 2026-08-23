@@ -1,0 +1,29 @@
+using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Commands.CreateUnitOfMeasure;
+using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Queries.ListUnitsOfMeasure;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GreenLand.API.Controllers.Inventory;
+
+[ApiController]
+[Route("api/v{version:apiVersion}/inventory/units-of-measure")]
+[Asp.Versioning.ApiVersion(1.0)]
+public sealed class UnitsOfMeasureController(ISender sender) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListUnitsOfMeasureQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost]
+    [Idempotent]
+    public async Task<IActionResult> Create(CreateUnitOfMeasureCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+}

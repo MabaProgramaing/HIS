@@ -6,6 +6,11 @@ export const appRoutes: Route[] = [
     path: '',
     canActivate: [authGuard, permissionGuard],
     data: { permission: 'module:inventory' },
-    loadComponent: () => import('./pages/home/home.page').then((m) => m.HomePage),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'items' },
+      { path: 'items', loadComponent: () => import('./items/item-list.page').then((m) => m.ItemListPage) },
+      { path: 'items/new', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
+      { path: 'items/:id', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
+    ],
   },
 ];

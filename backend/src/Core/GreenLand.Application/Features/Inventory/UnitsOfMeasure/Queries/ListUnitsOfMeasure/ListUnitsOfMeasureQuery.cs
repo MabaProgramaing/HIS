@@ -1,0 +1,7 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.UnitsOfMeasure.DTOs;
+
+namespace GreenLand.Application.Features.Inventory.UnitsOfMeasure.Queries.ListUnitsOfMeasure;
+
+public sealed record ListUnitsOfMeasureQuery : IQuery<Result<IReadOnlyList<UnitOfMeasureDto>>>;

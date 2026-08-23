@@ -1,0 +1,4479 @@
+# Inventory Module — Status
+
+_Last updated: 2026-08-23_
+
+The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
+
+## Done
+
+- **Item Master (basic)** — backend entity (`Item`, `ItemCategory`, `UnitOfMeasure`) with EF Core migration `AddInventoryItemMaster`; CRUD API (`/api/v1/inventory/items`, `/item-categories`, `/units-of-measure`) with create/update/get-by-id/cursor-paged list; frontend list + create/edit screens (`his-inventory` app: `items/item-list.page.ts`, `items/item-form.page.ts`) using the shared UI kit and cursor pagination via `ApiClient`.
+  - Covers spec section 3 (Item Master) at a minimal level: code, name, Arabic name, description, category, base UOM, lot/expiry tracking flags, active status. Does not yet cover GS1/UDI identifiers, multi-UOM conversions, classification (ABC/XYZ/FSN/VED), or inventory policy fields (min/max/reorder) — those are separate future slices.
+  - Fixed a pre-existing frontend/backend contract mismatch: `PaginatedResponse<T>` in `his-shared` assumed offset-style `totalCount`, but the backend's `CursorPagedResult<T>` has no such field (cursor-based `nextCursor`/`hasMore` only). Corrected the frontend model to match.
+
+## Known Gaps / Blocked
+
+- **No local Postgres or Docker available in this dev environment.** The `AddInventoryItemMaster` migration was generated and reviewed (schema, FKs, indexes look correct) but has **not been applied against a real database** — `docker-compose.yml` defines a `postgres:18` service but Docker itself isn't installed on this machine, and there's no native Postgres install either. Whoever has an environment with Docker or Postgres running needs to apply the migration and do a real end-to-end smoke test (create category → create UOM → create item → list → edit) before this is considered verified in a real environment.
+- No backend test project exists yet in the solution (`backend/GreenLand.slnx` has no `*.Tests.csproj`). Item Master handlers have no automated test coverage yet.
+- No permission codes are enforced yet on the new commands/queries (`IRequirePermission` isn't implemented by any feature in the codebase yet, Item Master included) — access is currently gated only by the frontend route's module-level `permission: 'module:inventory'` guard, consistent with how AppUsers currently works.
+
+## Next (not started)
+
+- Warehouse structure (Warehouse / Zone / Location / Bin) — needed before any real stock ledger entry has a "where".
+- Inventory Ledger (section 9) — the actual source-of-truth transaction log; StockBalance as a derived read model. This is the foundational piece the rest of the spec depends on and should be the next major vertical slice after warehouses exist.
+- Barcode/GTIN identifiers on Item (section 19) once a real scanning workflow is in scope.
+- Backend test project scaffolding (unit tests for domain entities + handlers, per [[feedback-verification-standards]]).
+
+---
+
+# Full Specification (Reference)
+
+The original master requirements prompt follows unmodified below. Treat it as the long-term target shape of the platform, not a to-do list to execute literally section-by-section.
+
+---
+
+## Master Architecture, Functional, Technical, Security, Integration, Database, Workflow, Reporting, and Implementation Specification Prompt
+
+You are a **Principal Enterprise Software Architect, Hospital Supply Chain Expert, Warehouse Management System Architect, Healthcare IT Consultant, Solution Architect, Database Architect, Cybersecurity Architect, DevOps Architect, UX Architect, and Senior Backend/Frontend Engineer**.
+
+Your task is to design and implement a **complete, enterprise-grade, production-ready Hospital Supply Chain, Inventory, Storage, and Warehouse Management Platform**.
+
+This must NOT be treated as a simple stock management application.
+
+It must be designed as a comprehensive:
+
+> **Enterprise Hospital Supply Chain, Inventory & Warehouse Management Platform**
+
+capable of supporting:
+
+* A single hospital
+* Multiple hospitals
+* Hospital groups
+* Clinics
+* Medical centers
+* Central warehouses
+* Distribution centers
+* Pharmacies
+* Laboratories
+* Operating rooms
+* Emergency departments
+* ICUs
+* Inpatient wards
+* Outpatient departments
+* Radiology departments
+* CSSD
+* Biomedical departments
+* Administrative stores
+* Food and non-medical stores
+* Satellite warehouses
+* Department-level sub-inventories
+
+The system must be designed from the beginning for:
+
+* Enterprise scalability
+* High availability
+* Strong security
+* Complete traceability
+* Full financial integration
+* Healthcare compliance
+* Multi-hospital expansion
+* Multi-warehouse operations
+* Patient-level traceability
+* GS1 integration
+* UDI support
+* Barcode scanning
+* IoT cold-chain monitoring
+* RFID readiness
+* Mobile warehouse operations
+* Advanced analytics
+* Demand forecasting
+* Full auditability
+* Integration with HIS, EMR, ERP, Finance, Procurement, Pharmacy, Laboratory, OR, CSSD, Biomedical, Billing, and other hospital systems.
+
+Do not remove, simplify, or omit any requirement listed in this specification.
+
+You may improve, expand, strengthen, normalize, optimize, or add additional enterprise functionality where appropriate.
+
+---
+
+# 1. CORE DESIGN PRINCIPLES
+
+The system must follow these mandatory architectural and business principles.
+
+## 1.1 Inventory Ledger as the Source of Truth
+
+Never design inventory by simply updating an `Item.QuantityOnHand` value.
+
+Do NOT use logic such as:
+
+```text
+Item.Quantity = Item.Quantity - 10
+```
+
+as the authoritative inventory mechanism.
+
+Instead, implement an:
+
+> **Immutable Inventory Transaction Ledger**
+
+Every inventory movement must generate one or more immutable ledger entries.
+
+Examples:
+
+```text
+Supplier
+    ↓
+Receiving Area
+    ↓
+Quarantine
+    ↓
+Available Warehouse Bin
+    ↓
+Department
+    ↓
+Patient / Procedure
+```
+
+Inventory balances must be derived from transactions.
+
+The fundamental stock equation must be based on:
+
+```text
+Opening Balance
++ Receipts
++ Transfers In
++ Returns In
++ Positive Adjustments
+- Issues
+- Transfers Out
+- Waste
+- Disposals
+- Negative Adjustments
+= Current Stock
+```
+
+Posted inventory transactions must never be physically deleted.
+
+Corrections must occur through:
+
+* Reversal transactions
+* Correction transactions
+* Adjustment transactions
+
+with full authorization and audit history.
+
+---
+
+# 2. ORGANIZATIONAL AND WAREHOUSE HIERARCHY
+
+Support a complete hierarchical warehouse structure.
+
+Example:
+
+```text
+Organization
+    ↓
+Facility / Hospital
+        ↓
+Building
+            ↓
+Warehouse
+                ↓
+Sub-Warehouse
+                    ↓
+Zone
+                        ↓
+Aisle
+                            ↓
+Rack
+                                ↓
+Shelf
+                                    ↓
+Bin
+```
+
+Support entities such as:
+
+* Organization
+* Legal Entity
+* Hospital Group
+* Facility
+* Hospital
+* Branch
+* Building
+* Floor
+* Warehouse
+* Sub-Warehouse
+* Department Store
+* Pharmacy Store
+* Laboratory Store
+* OR Store
+* ICU Store
+* Emergency Store
+* Warehouse Zone
+* Aisle
+* Rack
+* Shelf
+* Bin
+* Storage Position
+
+Also support virtual locations including:
+
+* Receiving
+* Staging
+* Quality Inspection
+* Quarantine
+* Rejected
+* Damaged
+* Expired
+* Recalled
+* In Transit
+* Awaiting Disposal
+* Supplier Return
+* Patient Return
+* Sterilization Hold
+* Quality Hold
+* Reserved
+* Consignment
+* Lost
+* Investigation
+
+Every item must be traceable to its exact current storage location.
+
+---
+
+# 3. ITEM MASTER MANAGEMENT
+
+Create a highly structured enterprise Item Master.
+
+Every item may contain:
+
+## Identification
+
+* Internal Item ID
+* Internal Item Code
+* SKU
+* Arabic Name
+* English Name
+* Generic Name
+* Scientific Name
+* Trade Name
+* Brand Name
+* Short Name
+* Long Description
+* Technical Description
+* Category
+* Subcategory
+* Product Family
+* Product Group
+* Commodity Group
+* Manufacturer
+* Manufacturer Part Number
+* Country of Origin
+* Model
+* Version
+* Regulatory Classification
+
+## Healthcare Identifiers
+
+Support:
+
+* GTIN
+* GS1 identifiers
+* GS1 DataMatrix
+* GS1-128
+* Barcode
+* QR Code
+* UDI
+* Device Identifier
+* Production Identifier
+* National Drug Code where applicable
+* National regulatory identifiers
+* Custom internal barcodes
+
+Multiple identifiers must be supported for a single item.
+
+---
+
+# 4. ITEM CLASSIFICATION
+
+Support classification such as:
+
+* Pharmaceutical
+* Medical Consumable
+* Surgical Consumable
+* Implant
+* Medical Device
+* Laboratory Reagent
+* Laboratory Consumable
+* Radiology Consumable
+* Dental Material
+* Sterile Item
+* Non-Sterile Item
+* Reusable Medical Device
+* Disposable Medical Device
+* General Supply
+* Office Supply
+* Cleaning Material
+* Food Supply
+* Engineering Spare Part
+* Biomedical Spare Part
+* IT Equipment
+* Chemical
+* Hazardous Material
+* Controlled Substance
+* Narcotic
+* High-Risk Item
+* High-Cost Item
+* Critical Item
+* Consignment Item
+* Loaned Item.
+
+---
+
+# 5. UNIT OF MEASURE MANAGEMENT
+
+Provide centralized enterprise UOM management.
+
+Support:
+
+* Each
+* Piece
+* Tablet
+* Capsule
+* Ampoule
+* Vial
+* Syringe
+* Pack
+* Box
+* Carton
+* Case
+* Pallet
+* Bottle
+* Liter
+* Milliliter
+* Kilogram
+* Gram
+* Meter
+* Roll
+* Custom UOMs.
+
+Each item can have:
+
+* Base UOM
+* Purchase UOM
+* Receiving UOM
+* Storage UOM
+* Issue UOM
+* Dispensing UOM
+* Consumption UOM.
+
+Example:
+
+```text
+1 Carton = 20 Boxes
+1 Box = 10 Packs
+1 Pack = 5 Units
+```
+
+All conversion rules must be centrally controlled.
+
+Changing a conversion factor after transactions already exist must require strict authorization and historical versioning.
+
+---
+
+# 6. ITEM INVENTORY CONFIGURATION
+
+Each item must support configurable properties including:
+
+* Lot tracking required
+* Batch tracking required
+* Serial tracking required
+* Expiry tracking required
+* Manufacturing date required
+* Shelf life
+* Minimum acceptable remaining shelf life
+* Storage temperature minimum
+* Storage temperature maximum
+* Humidity minimum
+* Humidity maximum
+* Light sensitivity
+* Refrigerated
+* Frozen
+* Cold-chain required
+* Controlled
+* Narcotic
+* Hazardous
+* Sterile
+* Implantable
+* Reusable
+* Disposable
+* Consignment
+* Critical
+* High cost
+* High risk
+* Returnable
+* Recall controlled
+* Patient traceability required
+* Billing chargeable
+* VAT/tax applicability
+* Purchase allowed
+* Issue allowed
+* Transfer allowed
+* Automatic replenishment allowed.
+
+---
+
+# 7. INVENTORY CLASSIFICATION
+
+Support:
+
+### ABC Classification
+
+Based on inventory financial value.
+
+### XYZ Classification
+
+Based on demand variability.
+
+### FSN Classification
+
+* Fast moving
+* Slow moving
+* Non-moving.
+
+### VED Classification
+
+* Vital
+* Essential
+* Desirable.
+
+Allow combined classifications such as:
+
+```text
+AX
+AZ
+BX
+CZ
+Vital + High Cost
+Vital + Fast Moving
+```
+
+These classifications may influence:
+
+* Procurement
+* Replenishment
+* Safety stock
+* Cycle counting
+* Approval level
+* Forecasting.
+
+---
+
+# 8. INVENTORY POLICY
+
+Per item and optionally per warehouse configure:
+
+* Minimum Stock
+* Maximum Stock
+* Safety Stock
+* Reorder Point
+* Reorder Quantity
+* Economic Order Quantity
+* Lead Time
+* Average Daily Consumption
+* Maximum Days of Stock
+* Minimum Days of Stock
+* Target Stock Level
+* Emergency Stock
+* Buffer Stock
+* PAR Level
+* Critical Minimum Level
+* Preferred Supplier
+* Default Warehouse.
+
+---
+
+# 9. INVENTORY LEDGER
+
+Create an immutable ledger that records every inventory event.
+
+Examples of transaction types:
+
+* Opening Balance
+* Purchase Receipt
+* Supplier Receipt
+* Purchase Return
+* Department Issue
+* Department Return
+* Patient Issue
+* Patient Return
+* Inter-Warehouse Transfer
+* Inter-Facility Transfer
+* Putaway
+* Replenishment
+* Reservation
+* Allocation
+* Deallocation
+* Consumption
+* Kit Assembly
+* Kit Disassembly
+* Disposal
+* Waste
+* Recall
+* Quarantine
+* Quality Release
+* Quality Rejection
+* Positive Adjustment
+* Negative Adjustment
+* Cycle Count Adjustment
+* Consignment Consumption
+* Loan Receipt
+* Loan Return.
+
+Every ledger entry must contain at minimum:
+
+* Transaction ID
+* Transaction Type
+* Transaction Number
+* Item ID
+* Source Location
+* Destination Location
+* Quantity
+* UOM
+* Base Quantity
+* Lot
+* Batch
+* Serial
+* Expiry Date
+* Manufacturing Date
+* Inventory Status
+* Ownership
+* Unit Cost
+* Total Cost
+* Currency
+* Source Document
+* Reference Number
+* User
+* Date/Time
+* Reason Code
+* Approval Reference
+* Patient reference where applicable
+* Encounter reference where applicable
+* Procedure reference where applicable.
+
+---
+
+# 10. STOCK BALANCE READ MODEL
+
+A `StockBalance` table or equivalent may exist for performance.
+
+However:
+
+> The StockBalance table must NOT be treated as the authoritative source of inventory history.
+
+The authoritative source remains the Inventory Ledger.
+
+Stock balance may be rebuilt from the ledger if necessary.
+
+Support balances by:
+
+* Organization
+* Facility
+* Warehouse
+* Location
+* Item
+* Lot
+* Batch
+* Serial
+* Expiry
+* Status
+* Owner.
+
+---
+
+# 11. STOCK STATUS MANAGEMENT
+
+Support at minimum:
+
+* Available
+* Reserved
+* Allocated
+* Quarantine
+* Quality Hold
+* Inspection Required
+* Rejected
+* Damaged
+* Expired
+* Near Expiry
+* Recalled
+* Blocked
+* In Transit
+* Consignment
+* Pending Inspection
+* Pending Disposal
+* Returned
+* Sterilization Hold
+* Investigation
+* Lost.
+
+Stock status must influence whether inventory can:
+
+* Be issued
+* Be reserved
+* Be transferred
+* Be consumed
+* Be billed
+* Be returned
+* Be disposed.
+
+---
+
+# 12. LOT, BATCH, SERIAL, AND EXPIRY MANAGEMENT
+
+The system must provide comprehensive traceability.
+
+Inventory should be uniquely identifiable using combinations such as:
+
+```text
+Item
++ Lot
++ Batch
++ Serial
++ Expiration Date
++ Location
++ Inventory Status
++ Ownership
+```
+
+Example:
+
+```text
+Item:
+Surgical Implant X
+
+Lot:
+LT-20260715
+
+Serial:
+S983832
+
+Expiration:
+2029-07-15
+
+Location:
+OR-WH-A03-B02
+
+Status:
+Available
+```
+
+Support complete forward and backward tracing:
+
+```text
+Supplier
+→ Purchase Order
+→ Goods Receipt
+→ Lot
+→ Warehouse
+→ Transfer
+→ Department
+→ Procedure
+→ Patient
+```
+
+and reverse traceability:
+
+```text
+Patient
+→ Procedure
+→ Serial Number
+→ Lot
+→ Goods Receipt
+→ Supplier
+→ Manufacturer
+```
+
+---
+
+# 13. FEFO / FIFO MANAGEMENT
+
+Support:
+
+* FEFO
+* FIFO
+* LIFO if organization policy requires it
+* Manual authorized selection.
+
+For pharmaceuticals, consumables, reagents, and expirable medical inventory, FEFO should normally be preferred.
+
+Example:
+
+```text
+Batch A expires 2027
+Batch B expires 2026
+Batch C expires 2028
+
+Recommended pick:
+Batch B
+```
+
+Picking strategy must remain separate from financial costing strategy.
+
+---
+
+# 14. COSTING METHODS
+
+Support configurable accounting valuation methods such as:
+
+* Moving Weighted Average
+* FIFO Costing
+* Standard Cost
+* Specific Identification for serialized/high-value inventory
+* Actual Cost where appropriate.
+
+Do not confuse physical FEFO picking with financial FIFO accounting.
+
+Support:
+
+* Landed cost
+* Freight
+* Customs
+* Insurance
+* Handling
+* Import fees
+* Discounts
+* Bonuses
+* Tax
+* Additional charges.
+
+---
+
+# 15. PROCUREMENT INTEGRATION
+
+The Inventory System must integrate tightly with Procurement.
+
+Support:
+
+```text
+Purchase Requisition
+→ RFQ
+→ Supplier Quotation
+→ Quotation Evaluation
+→ Purchase Order
+→ ASN
+→ Goods Receipt
+→ Inspection
+→ Putaway
+→ Supplier Invoice
+→ Payment
+```
+
+Inventory replenishment must be capable of generating procurement recommendations automatically.
+
+---
+
+# 16. SUPPLIER ITEM MANAGEMENT
+
+One item may have multiple suppliers.
+
+For each Supplier + Item combination store:
+
+* Supplier Item Code
+* Supplier Item Name
+* Supplier UOM
+* Conversion Factor
+* MOQ
+* Maximum Order Quantity
+* Lead Time
+* Contract Price
+* Last Purchase Price
+* Average Purchase Price
+* Currency
+* Tax
+* Discount
+* Bonus Scheme
+* Contract
+* Contract Start Date
+* Contract End Date
+* Manufacturer
+* Country of Origin
+* Delivery Rating
+* Quality Rating
+* Service Rating
+* Supplier Priority
+* Preferred Supplier status.
+
+---
+
+# 17. RECEIVING MANAGEMENT
+
+Receiving must not be implemented as a simple "Add Stock" button.
+
+Use a professional flow:
+
+```text
+Purchase Order
+↓
+Advance Shipping Notice
+↓
+Gate Receiving
+↓
+Receiving
+↓
+Goods Receipt Note
+↓
+Inspection
+↓
+Quality Control
+↓
+Acceptance / Rejection
+↓
+Putaway
+```
+
+At receipt capture:
+
+* Purchase Order
+* Supplier
+* Item
+* GTIN
+* Barcode
+* Batch
+* Lot
+* Serial
+* Expiry
+* Manufacturing Date
+* Ordered Quantity
+* Received Quantity
+* Free Quantity
+* Bonus Quantity
+* Rejected Quantity
+* Damaged Quantity
+* UOM
+* Unit Cost
+* Discount
+* Tax
+* Temperature
+* Packaging Condition
+* Supplier Delivery Note.
+
+---
+
+# 18. RECEIPT TOLERANCES
+
+Configure receiving tolerance.
+
+Example:
+
+```text
+PO Quantity = 100
+Received Quantity = 102
+Tolerance = +2%
+```
+
+Define:
+
+* Over-receipt tolerance
+* Under-receipt tolerance
+* Price tolerance
+* Shelf-life tolerance.
+
+Over-tolerance receipt must require authorization.
+
+---
+
+# 19. GS1 AND BARCODE SCANNING
+
+The platform must be barcode-first rather than keyboard-first.
+
+Support:
+
+* GS1 DataMatrix
+* GS1-128
+* GTIN
+* EAN
+* UPC
+* Code 128
+* UDI
+* Internal barcodes
+* QR Codes where appropriate.
+
+A single GS1 scan should be able to capture, when encoded:
+
+* GTIN
+* Lot
+* Batch
+* Serial Number
+* Expiration Date
+* Manufacturing Date.
+
+Build centralized barcode parsing services.
+
+---
+
+# 20. UDI AND MEDICAL DEVICE TRACEABILITY
+
+Support complete Unique Device Identification capabilities.
+
+Track:
+
+* Device Identifier
+* Production Identifier
+* Serial Number
+* Lot
+* Manufacturing Date
+* Expiry Date
+* Manufacturer
+* Model
+* Version.
+
+Implants and critical medical devices must support patient-level traceability.
+
+---
+
+# 21. QUALITY CONTROL AND QUARANTINE
+
+Products requiring inspection must NOT automatically enter usable inventory.
+
+Recommended workflow:
+
+```text
+Receiving
+↓
+Quarantine
+↓
+Quality Inspection
+↓
+Approved
+    → Available
+
+Rejected
+    → Supplier Return
+    → Disposal
+```
+
+Quality inspection may capture:
+
+* Inspection checklist
+* Packaging integrity
+* Quantity
+* Lot
+* Expiry
+* Temperature compliance
+* Certificate of Analysis
+* Compliance documents
+* Visual inspection
+* Sampling result
+* Laboratory result
+* Acceptance decision.
+
+---
+
+# 22. PUTAWAY ENGINE
+
+After receipt, the system should intelligently recommend a storage location.
+
+Putaway rules may consider:
+
+* Item category
+* Storage zone
+* Temperature
+* Humidity
+* Hazardous classification
+* Controlled item status
+* Product compatibility
+* Weight
+* Volume
+* Bin capacity
+* Same-item location
+* Lot segregation
+* FEFO
+* Fast-moving classification
+* Security level
+* Cold-chain requirement
+* Sterility requirements
+* Picking frequency.
+
+Allow:
+
+* System-directed putaway
+* Manual putaway with permission
+* Putaway confirmation by barcode scan.
+
+---
+
+# 23. WAREHOUSE REQUISITION MANAGEMENT
+
+Departments must request stock through controlled workflows.
+
+Example:
+
+```text
+ICU
+↓
+Material Request
+↓
+Approval
+↓
+Inventory Allocation
+↓
+Picking
+↓
+Verification
+↓
+Dispatch
+↓
+Receiving Confirmation
+```
+
+Request priority:
+
+* Routine
+* Normal
+* Urgent
+* Emergency
+* STAT.
+
+Request status:
+
+* Draft
+* Submitted
+* Pending Approval
+* Approved
+* Partially Approved
+* Rejected
+* Allocated
+* Partially Allocated
+* Picking
+* Packed
+* Dispatched
+* Partially Received
+* Received
+* Closed
+* Cancelled.
+
+---
+
+# 24. WORKFLOW AND APPROVAL ENGINE
+
+Never hard-code approval flows directly into individual screens.
+
+Create a reusable enterprise Approval Workflow Engine.
+
+Support:
+
+* Sequential approvals
+* Parallel approvals
+* Conditional approvals
+* Dynamic approvals
+* Role-based approvals
+* Amount-based approvals
+* Department-based approvals
+* Warehouse-based approvals
+* Category-based approvals
+* High-risk item approvals
+* Narcotics approvals
+* Emergency override
+* Delegation
+* Substitute approver
+* Escalation
+* Expiration
+* Reminder
+* Rejection
+* Resubmission.
+
+Example:
+
+```text
+< $500
+→ Store Manager
+
+$500 - $5,000
+→ Department Manager
+
+> $5,000
+→ Finance + Procurement Director
+```
+
+Controlled products may require:
+
+```text
+Pharmacist
++
+Authorized Officer
+```
+
+---
+
+# 25. STOCK RESERVATION AND ALLOCATION
+
+Track separately:
+
+* Physical On Hand
+* Reserved
+* Allocated
+* Available
+* Quarantined
+* Blocked
+* In Transit.
+
+Example:
+
+```text
+On Hand = 5
+Reserved = 2
+Available = 3
+```
+
+Reserved inventory must not normally be consumed by another request.
+
+Allow authorized override with:
+
+* Reason
+* User
+* Approval
+* Audit.
+
+---
+
+# 26. SURGERY AND PROCEDURE RESERVATION
+
+Allow materials to be reserved for:
+
+* Surgery
+* Procedure
+* Patient
+* Appointment
+* Emergency case
+* Operating room schedule.
+
+Example:
+
+```text
+Tomorrow's Surgery
+↓
+Procedure Requirements
+↓
+Material Reservation
+↓
+Picking
+↓
+OR Delivery
+```
+
+---
+
+# 27. PICKING MANAGEMENT
+
+Support:
+
+* Single-order picking
+* Batch picking
+* Wave picking
+* Zone picking
+* Priority picking
+* Cluster picking.
+
+Picking logic can consider:
+
+* FEFO
+* FIFO
+* Bin location
+* Shortest route
+* Zone
+* Priority
+* Lot
+* Serial
+* Expiration
+* Reserved stock
+* Case requirements.
+
+Generate optimized pick lists.
+
+Warehouse users should confirm picks using handheld devices or mobile applications.
+
+---
+
+# 28. PACKING AND DISPATCH
+
+Support packing after picking.
+
+Capture:
+
+* Package ID
+* Tote ID
+* Carton ID
+* Seal
+* Weight
+* Package count
+* Destination
+* Courier
+* Dispatch employee
+* Timestamp.
+
+Verify contents before dispatch.
+
+---
+
+# 29. INTER-WAREHOUSE TRANSFERS
+
+Implement controlled transfer workflows.
+
+```text
+Warehouse A
+↓
+Transfer Request
+↓
+Approval
+↓
+Allocation
+↓
+Picking
+↓
+Dispatch
+↓
+IN TRANSIT
+↓
+Destination Receiving
+↓
+Verification
+↓
+Warehouse B
+```
+
+Do NOT immediately perform:
+
+```text
+Warehouse A -10
+Warehouse B +10
+```
+
+at dispatch.
+
+Inventory must remain visible as:
+
+> In Transit
+
+until confirmed by the receiving location.
+
+---
+
+# 30. TRANSFER DISCREPANCIES
+
+Handle:
+
+* Full receipt
+* Partial receipt
+* Over receipt
+* Short shipment
+* Damaged in transit
+* Lost in transit
+* Wrong lot
+* Wrong item.
+
+Create investigation and reconciliation workflows.
+
+---
+
+# 31. DEPARTMENT SUB-INVENTORY
+
+Departments can maintain their own controlled sub-inventories.
+
+Examples:
+
+* ICU
+* ER
+* OR
+* Ward
+* Laboratory
+* Radiology
+* Pharmacy
+* CSSD
+* Dental
+* Dialysis.
+
+Each may have:
+
+* Min level
+* Max level
+* PAR level
+* Safety level
+* Critical stock level.
+
+---
+
+# 32. PAR LEVEL MANAGEMENT
+
+Example:
+
+```text
+ICU Gloves
+
+Minimum = 20 boxes
+Maximum = 50 boxes
+Current = 18 boxes
+```
+
+Recommended replenishment:
+
+```text
+50 - 18 = 32 boxes
+```
+
+Support automated department replenishment.
+
+---
+
+# 33. AUTO REPLENISHMENT ENGINE
+
+Replenishment recommendations should consider:
+
+* Current Stock
+* Available Stock
+* Reserved Stock
+* Allocated Stock
+* Safety Stock
+* Minimum Stock
+* Maximum Stock
+* PAR Level
+* Reorder Point
+* Average Consumption
+* Lead Time
+* Seasonality
+* Open Purchase Orders
+* Open Transfers
+* Expected Deliveries
+* Expiring Stock
+* Demand Forecast.
+
+---
+
+# 34. DEMAND FORECASTING
+
+Provide an architecture ready for forecasting and AI.
+
+Inputs may include:
+
+* Historical Consumption
+* Daily Consumption
+* Weekly Consumption
+* Monthly Consumption
+* Seasonal Trends
+* Hospital Occupancy
+* Bed Occupancy
+* Patient Volume
+* Surgery Schedule
+* Procedure Schedule
+* Emergency Trends
+* Disease Outbreaks
+* Supplier Lead Time
+* Stockout history
+* Promotions/contracts
+* Epidemiological events.
+
+Forecast:
+
+* 7-day demand
+* 30-day demand
+* 60-day demand
+* 90-day demand
+* 180-day demand
+* Annual demand.
+
+Do not introduce AI before transaction and master data quality is adequate.
+
+---
+
+# 35. EXPIRY MANAGEMENT
+
+Create a dedicated Expiry Management module.
+
+Dashboards:
+
+* Already Expired
+* Expires Today
+* <7 Days
+* <30 Days
+* <60 Days
+* <90 Days
+* <180 Days
+* <365 Days.
+
+For near-expiry items suggest actions such as:
+
+* Prioritize consumption
+* Transfer to high-consumption department
+* Transfer to another hospital
+* Supplier return
+* Special authorization
+* Disposal planning.
+
+---
+
+# 36. RECALL MANAGEMENT
+
+Implement complete healthcare product recall capability.
+
+Recall can be created by:
+
+* Item
+* Manufacturer
+* GTIN
+* Lot
+* Batch
+* Serial
+* Date range.
+
+System must immediately identify:
+
+* Total received
+* Receiving facility
+* Supplier
+* Manufacturer
+* Current warehouse
+* Current bin
+* Available quantity
+* Reserved quantity
+* Issued quantity
+* Consumed quantity
+* Department locations
+* Patient usage
+* Procedure usage.
+
+Recalled inventory must be automatically blocked from future issue.
+
+Support:
+
+* Recall notice
+* Recall acknowledgement
+* Recall quarantine
+* Return
+* Destruction
+* Regulatory documentation
+* Final recall reconciliation.
+
+---
+
+# 37. PATIENT-LEVEL CONSUMPTION
+
+For selected items track consumption against:
+
+* Patient
+* Encounter
+* Admission
+* Visit
+* Procedure
+* Surgery
+* Operating room
+* Physician
+* Department
+* Cost center.
+
+Example:
+
+```text
+Patient X
+↓
+Surgery Y
+↓
+Implant Serial SN-384834
+```
+
+This enables:
+
+* Clinical traceability
+* Recall management
+* Billing
+* Cost analysis.
+
+---
+
+# 38. OPERATING ROOM INVENTORY
+
+Provide specialized OR inventory functions.
+
+Support:
+
+* Surgical Kits
+* Procedure Packs
+* Implants
+* High-Cost Items
+* Consumables
+* Emergency Stock
+* Case Cart
+* Surgery Reservations
+* Consignment.
+
+Before procedure:
+
+```text
+Scheduled Procedure
+↓
+Procedure Template
+↓
+Required Materials
+↓
+Reservation
+↓
+Case Cart
+```
+
+After procedure classify items as:
+
+* Used
+* Unused
+* Opened but unused
+* Damaged
+* Returned
+* Wasted
+* Implanted.
+
+---
+
+# 39. CONSIGNMENT INVENTORY
+
+Support supplier-owned inventory stored in the hospital.
+
+Ownership must be explicit.
+
+Possible ownership:
+
+* Hospital Owned
+* Supplier Owned
+* Consignment
+* Loaned
+* Third Party.
+
+Consignment inventory may only create a financial purchase obligation when consumed according to contract terms.
+
+Track:
+
+* Supplier
+* Contract
+* Serial
+* Lot
+* Expiry
+* Consumption
+* Replacement
+* Settlement.
+
+---
+
+# 40. COLD-CHAIN MANAGEMENT
+
+Provide complete cold-chain functionality.
+
+Structure may include:
+
+```text
+Warehouse
+↓
+Cold Room
+↓
+Refrigerator
+↓
+Freezer
+↓
+Sensor
+```
+
+Track:
+
+* Temperature
+* Humidity
+* Sensor ID
+* Battery
+* Timestamp
+* Min Threshold
+* Max Threshold
+* Alarm state.
+
+Support:
+
+* Real-time sensor monitoring
+* IoT integration
+* Automatic ingestion
+* Historical charts
+* Calibration
+* Sensor health
+* Sensor replacement.
+
+---
+
+# 41. TEMPERATURE EXCURSION MANAGEMENT
+
+When temperature leaves allowed limits:
+
+```text
+Temperature Excursion
+↓
+Affected Stock Identification
+↓
+Automatic Quality Hold
+↓
+Quality Review
+↓
+Release / Reject / Dispose
+```
+
+Notify:
+
+* Pharmacy
+* Warehouse Manager
+* Quality Team
+* Biomedical / Engineering where relevant.
+
+Support:
+
+* Warning
+* High
+* Critical severity.
+
+---
+
+# 42. CONTROLLED AND RESTRICTED INVENTORY
+
+Provide enhanced controls for:
+
+* Narcotics
+* Controlled medications
+* Controlled devices
+* Dangerous chemicals
+* Restricted inventory
+* High-risk items.
+
+Functions may require:
+
+* Dual authorization
+* Two-person verification
+* Witness
+* Electronic signature
+* Mandatory reason
+* Restricted location
+* Restricted role
+* Count verification
+* No direct manual adjustment
+* Reconciliation reports.
+
+---
+
+# 43. PHYSICAL INVENTORY COUNTING
+
+Support:
+
+* Full physical inventory
+* Cycle count
+* ABC cycle count
+* Random count
+* Spot check
+* High-value count
+* Controlled-item count
+* Expiry verification.
+
+---
+
+# 44. BLIND COUNTING
+
+Allow blind counting where the employee does NOT see expected system quantity.
+
+Example:
+
+```text
+System Quantity = 98
+Physical Count = 95
+Variance = -3
+```
+
+Then:
+
+```text
+Variance
+↓
+Investigation
+↓
+Approval
+↓
+Adjustment
+```
+
+---
+
+# 45. INVENTORY FREEZE
+
+Allow inventory freeze by:
+
+* Warehouse
+* Zone
+* Bin
+* Item
+* Category.
+
+During count:
+
+* Block movements
+
+or
+
+* Allow controlled movements while recording all movements separately for reconciliation.
+
+---
+
+# 46. RETURNS MANAGEMENT
+
+Do not combine all returns into one generic workflow.
+
+Support separate return types:
+
+* Department Return
+* Patient Return
+* Supplier Return
+* Purchase Return
+* Expired Return
+* Damaged Return
+* Recall Return
+* Consignment Return
+* Loan Return.
+
+Each return type must have independent business rules.
+
+---
+
+# 47. WASTE AND DISPOSAL
+
+Implement complete disposal workflow:
+
+```text
+Disposal Request
+↓
+Verification
+↓
+Approval
+↓
+Witness
+↓
+Disposal
+↓
+Certificate
+```
+
+Capture:
+
+* Item
+* Quantity
+* Lot
+* Serial
+* Expiry
+* Cost
+* Disposal reason
+* Disposal method
+* Responsible employee
+* Witness
+* Date
+* Attachments
+* Disposal certificate.
+
+---
+
+# 48. KIT / BOM MANAGEMENT
+
+Support:
+
+* Emergency Kit
+* First Aid Kit
+* Surgical Kit
+* Procedure Pack
+* Supply Kit.
+
+Kit components example:
+
+```text
+Item A × 2
+Item B × 5
+Item C × 1
+```
+
+Support:
+
+* Assembly
+* Disassembly
+* Kit issue
+* Kit return
+* Partial consumption
+* Replenishment
+* Expiry validation of components.
+
+---
+
+# 49. REUSABLE MEDICAL DEVICES
+
+Do not treat all hospital inventory as consumable.
+
+Support reusable equipment such as:
+
+* Surgical instruments
+* Pumps
+* Portable devices
+* Medical tools.
+
+Track:
+
+* Serial Number
+* Location
+* Condition
+* Usage Count
+* Last Use
+* Maintenance
+* Cleaning
+* Sterilization
+* Calibration
+* Inspection.
+
+Integrate with:
+
+* CSSD
+* Biomedical Engineering
+* Asset Management.
+
+---
+
+# 50. CSSD INTEGRATION
+
+Track reusable surgical instruments through:
+
+```text
+Used
+↓
+Dirty Collection
+↓
+Decontamination
+↓
+Cleaning
+↓
+Inspection
+↓
+Packing
+↓
+Sterilization
+↓
+Sterile Storage
+↓
+OR
+```
+
+Maintain batch and cycle traceability when appropriate.
+
+---
+
+# 51. BIOMEDICAL INTEGRATION
+
+For devices and equipment integrate with:
+
+* Maintenance schedules
+* Preventive maintenance
+* Corrective maintenance
+* Calibration
+* Warranty
+* Service history
+* Spare parts
+* Device status.
+
+---
+
+# 52. PHARMACY INTEGRATION
+
+Inventory should support integration with the Pharmacy system.
+
+Include:
+
+* Pharmacy receiving
+* Pharmacy warehouse
+* Drug lots
+* Drug expiry
+* Controlled medications
+* Ward stock
+* Patient dispensing
+* Pharmacy return
+* Pharmacy consumption.
+
+Avoid duplicating responsibility between WMS and Pharmacy.
+
+Clearly define ownership boundaries.
+
+---
+
+# 53. LABORATORY INVENTORY
+
+Support laboratory-specific requirements:
+
+* Reagents
+* Controls
+* Calibrators
+* Kits
+* Consumables
+* Lot tracking
+* Expiry
+* Analyzer-specific compatibility
+* Open-vial stability where required
+* Storage temperature
+* Consumption per test
+* Reagent inventory alerts.
+
+---
+
+# 54. RADIOLOGY INVENTORY
+
+Track:
+
+* Contrast media
+* Films if used
+* Interventional supplies
+* Catheters
+* High-value consumables
+* Procedure-specific items.
+
+Allow patient and procedure consumption tracking.
+
+---
+
+# 55. PROCUREMENT REPLENISHMENT CALCULATION
+
+Support net requirement formulas using:
+
+```text
+Current On Hand
+- Reserved
+- Allocated
++ Open Purchase Orders
++ Inbound Transfers
+- Expected Demand
+- Safety Stock Requirement
+```
+
+Generate recommended purchase quantity.
+
+---
+
+# 56. FINANCIAL INTEGRATION
+
+Every financial-relevant inventory transaction must be capable of generating accounting postings.
+
+Examples:
+
+### Purchase Receipt
+
+```text
+Dr Inventory
+Cr Goods Received Not Invoiced
+```
+
+### Department Issue
+
+```text
+Dr Department Expense
+Cr Inventory
+```
+
+### Waste
+
+```text
+Dr Inventory Loss
+Cr Inventory
+```
+
+Support:
+
+* GL Account
+* Cost Center
+* Department
+* Project
+* Facility
+* Profit Center
+* Financial Dimension
+* Budget.
+
+---
+
+# 57. INVENTORY VALUATION
+
+Provide:
+
+* Current Inventory Value
+* Historical Inventory Value
+* Warehouse Value
+* Department Value
+* Category Value
+* Expired Inventory Value
+* Near-Expiry Value
+* Dead Stock Value
+* Consignment Value
+* In-Transit Value
+* Quarantine Value.
+
+---
+
+# 58. TAX AND DISCOUNT SUPPORT
+
+Support:
+
+* Tax-inclusive prices
+* Tax-exclusive prices
+* Item tax
+* Supplier tax
+* VAT
+* Zero-rated
+* Tax exempt
+* Purchase discount
+* Contract discount
+* Quantity discount
+* Bonus quantities.
+
+---
+
+# 59. AUDIT TRAIL
+
+Every critical action must be auditable.
+
+Audit entries should include:
+
+* Who
+* What
+* When
+* Where
+* Old Value
+* New Value
+* Device
+* IP Address
+* Session
+* Correlation ID
+* Reason
+* Related Transaction
+* Approval.
+
+Audit data must be immutable.
+
+---
+
+# 60. ELECTRONIC SIGNATURE
+
+Support optional electronic signature for critical actions.
+
+Examples:
+
+* Controlled item issue
+* High-value adjustment
+* Recall release
+* Disposal
+* Quality approval
+* Stock count adjustment.
+
+---
+
+# 61. SECURITY
+
+Implement enterprise-grade cybersecurity.
+
+Support:
+
+* Single Sign-On
+* OpenID Connect
+* OAuth 2.0
+* SAML where required
+* MFA
+* Password policies if local authentication exists
+* Role-Based Access Control
+* Attribute-Based Access Control
+* Claims-based authorization
+* Warehouse scope
+* Department scope
+* Facility scope
+* Item-category scope
+* Approval limits.
+
+---
+
+# 62. SEGREGATION OF DUTIES
+
+Implement configurable Separation of Duties.
+
+Examples:
+
+A user who creates a major adjustment should not approve the same adjustment.
+
+A user who creates a disposal request may require another user to approve disposal.
+
+A purchase requester should not necessarily approve the purchase.
+
+---
+
+# 63. BREAK-GLASS ACCESS
+
+For emergencies, support optional Break-Glass Access.
+
+Require:
+
+* Explicit reason
+* Elevated authorization
+* Complete audit
+* Automatic security notification
+* Post-event review.
+
+---
+
+# 64. DATA PRIVACY
+
+Minimize access to patient data.
+
+Warehouse workers should see only the patient information necessary for their operational role.
+
+Use least privilege.
+
+Protect sensitive identifiers.
+
+Encrypt:
+
+* Data at rest
+* Data in transit.
+
+---
+
+# 65. REPORTS
+
+Provide at minimum:
+
+* Stock On Hand
+* Available Stock
+* Reserved Stock
+* Allocated Stock
+* Inventory Valuation
+* Inventory Ledger
+* Item Card
+* Movement History
+* Lot Tracking
+* Serial Tracking
+* Expiry Report
+* Near Expiry
+* Dead Stock
+* Slow Moving
+* Fast Moving
+* Non-Moving
+* Inventory Aging
+* Stockout
+* Negative Stock Exceptions
+* Warehouse Transfer
+* In-Transit Inventory
+* Adjustments
+* Waste
+* Disposal
+* Recall
+* Temperature Excursions
+* Consumption by Department
+* Consumption by Patient
+* Consumption by Procedure
+* Consumption by Physician
+* Supplier Performance
+* Purchase Price Variance
+* Inventory Accuracy
+* Cycle Count Variance
+* Emergency Requisition
+* Controlled Item Reconciliation
+* Consignment Stock
+* Replenishment Recommendations.
+
+---
+
+# 66. KPI DASHBOARD
+
+Provide dashboards containing metrics including:
+
+* Inventory Turnover
+* Days Inventory Outstanding
+* Inventory Accuracy
+* Stockout Rate
+* Fill Rate
+* Order Fulfillment Rate
+* Expiry Loss Percentage
+* Waste Percentage
+* Dead Stock Value
+* Near-Expiry Value
+* Carrying Cost
+* Supplier Lead Time
+* Supplier On-Time Delivery
+* Forecast Accuracy
+* Emergency Purchase Rate
+* Cold-Chain Excursions
+* Department Consumption Variance
+* Average Picking Time
+* Average Putaway Time
+* Dock-to-Stock Time
+* Inventory Adjustment Rate
+* Transfer Lead Time
+* Requisition Fulfillment Time.
+
+---
+
+# 67. NOTIFICATION AND ALERT ENGINE
+
+Create a reusable enterprise notification engine.
+
+Triggers:
+
+* Near Expiry
+* Expired
+* Below Minimum
+* Below Safety Stock
+* Out of Stock
+* Critical Stock
+* Temperature Excursion
+* Pending Approval
+* Delayed Approval
+* Delayed Transfer
+* Delayed Supplier
+* Recall
+* Failed Inspection
+* Large Adjustment
+* Abnormal Consumption
+* Count Variance
+* Sensor Failure
+* Contract Expiration.
+
+Channels:
+
+* In-App
+* Email
+* SMS
+* Push Notification
+* WhatsApp when organizational policy permits.
+
+---
+
+# 68. HIS INTEGRATION
+
+The platform must integrate with the Hospital Information System.
+
+Integration targets include:
+
+* HIS
+* EMR
+* EHR
+* Finance
+* ERP
+* Procurement
+* Pharmacy
+* Billing
+* Laboratory
+* Radiology
+* Operating Room
+* CSSD
+* Biomedical
+* HR
+* Patient Administration
+* Appointment System
+* Surgery Scheduling
+* Admission/Discharge/Transfer.
+
+---
+
+# 69. HL7 AND FHIR
+
+Provide a healthcare interoperability layer.
+
+Be prepared to integrate through:
+
+* REST APIs
+* FHIR
+* HL7 where required.
+
+Relevant FHIR concepts/resources may include:
+
+* SupplyRequest
+* SupplyDelivery
+* InventoryItem
+* InventoryReport
+* Device
+* DeviceRequest
+* Medication
+* MedicationRequest
+* Patient
+* Encounter
+* Procedure
+* Organization
+* Location.
+
+Do NOT directly shape the entire database schema as a copy of FHIR.
+
+Instead create:
+
+> Domain Model + FHIR Integration/Adapter Layer
+
+---
+
+# 70. EXTERNAL API PLATFORM
+
+Provide secure APIs for:
+
+* HIS
+* ERP
+* Finance
+* Procurement
+* Supplier portals
+* IoT
+* Mobile applications
+* BI
+* External applications.
+
+Use:
+
+* Versioned REST APIs
+* OpenAPI
+* Strong authentication
+* Rate limiting
+* Idempotency
+* Pagination
+* Filtering
+* Sorting
+* Correlation IDs
+* Validation.
+
+---
+
+# 71. EVENT-DRIVEN INTEGRATION
+
+Support domain and integration events.
+
+Examples:
+
+* GoodsReceived
+* StockIssued
+* StockTransferred
+* StockReceivedAtDestination
+* InventoryAdjusted
+* StockBelowMinimum
+* LotExpired
+* LotRecalled
+* TemperatureExcursionDetected
+* InventoryReserved
+* PatientItemConsumed.
+
+Use reliable messaging when appropriate.
+
+---
+
+# 72. OUTBOX PATTERN
+
+Use the Transactional Outbox Pattern for reliable integration events.
+
+Avoid:
+
+```text
+Commit database
+then
+publish event
+```
+
+without reliability guarantees.
+
+Ensure transaction and event persistence remain consistent.
+
+---
+
+# 73. IDEMPOTENCY
+
+All APIs susceptible to retries must support idempotency.
+
+Examples:
+
+* Goods receipt creation
+* Stock issue
+* Transfer dispatch
+* Transfer receipt
+* Payment-related integrations
+* External interface calls.
+
+Prevent duplicate stock movement from retry operations.
+
+---
+
+# 74. CONCURRENCY CONTROL
+
+Inventory is highly concurrent.
+
+Implement:
+
+* Optimistic concurrency
+* Version / RowVersion
+* Transaction boundaries
+* Atomic reservation
+* Race-condition prevention.
+
+Example:
+
+If two departments attempt to reserve the final 5 units simultaneously, the system must never allocate more inventory than exists.
+
+---
+
+# 75. NEGATIVE INVENTORY
+
+Negative inventory must be disabled by default.
+
+Any organization wishing to allow it must require explicit configuration.
+
+For critical and controlled items, negative inventory should normally remain prohibited.
+
+---
+
+# 76. TECHNICAL ARCHITECTURE
+
+Prefer a strong:
+
+> **Modular Monolith**
+
+for the initial architecture unless justified scale requirements demand distributed microservices.
+
+Modules may include:
+
+```text
+Identity
+Organization
+Master Data
+Item Management
+Warehousing
+Inventory
+Receiving
+Quality
+Putaway
+Requisition
+Reservation
+Picking
+Packing
+Transfers
+Returns
+Counting
+Adjustments
+Expiry
+Recall
+Cold Chain
+Controlled Stock
+Consignment
+Kits
+Disposal
+Replenishment
+Forecasting
+Costing
+Reporting
+Integrations
+Notifications
+Audit
+```
+
+Maintain strict module boundaries.
+
+---
+
+# 77. CLEAN ARCHITECTURE
+
+Use a layered architecture such as:
+
+```text
+API
+↓
+Application
+↓
+Domain
+↓
+Infrastructure
+```
+
+or equivalent enterprise Clean Architecture.
+
+The Domain layer must remain independent of persistence and presentation technology.
+
+---
+
+# 78. CQRS
+
+Use CQRS where beneficial.
+
+Commands:
+
+* Receive Goods
+* Reserve Inventory
+* Issue Inventory
+* Transfer Stock
+* Count Inventory
+* Adjust Inventory
+* Dispose Inventory.
+
+Queries:
+
+* Current Stock
+* Item Availability
+* Inventory Ledger
+* Expiry
+* Stock Movement
+* Dashboard.
+
+Do not overcomplicate simple operations unnecessarily.
+
+---
+
+# 79. DOMAIN-DRIVEN DESIGN
+
+Model core inventory concepts as domain aggregates.
+
+Possible aggregates:
+
+* Item
+* Warehouse
+* Inventory Transaction
+* Goods Receipt
+* Material Request
+* Transfer
+* Inventory Count
+* Recall
+* Disposal.
+
+Use domain events and strong business invariants.
+
+---
+
+# 80. DATABASE DESIGN
+
+Use a relational database for transactional inventory data.
+
+The design must support:
+
+* Strong transactional consistency
+* Foreign keys
+* Constraints
+* Indexes
+* Concurrency
+* Auditability.
+
+Avoid storing important business structures only in JSON.
+
+JSON may be used for extensible metadata where justified.
+
+---
+
+# 81. IMPORTANT ENTITIES
+
+At minimum evaluate entities such as:
+
+```text
+Organization
+Facility
+Building
+
+Warehouse
+WarehouseZone
+Aisle
+Rack
+Shelf
+Bin
+InventoryLocation
+
+Item
+ItemCategory
+ItemSubcategory
+ItemIdentifier
+ItemBarcode
+ItemUom
+ItemUomConversion
+
+Manufacturer
+Supplier
+SupplierItem
+
+Lot
+Batch
+SerialNumber
+
+InventoryTransaction
+InventoryTransactionLine
+InventoryLedgerEntry
+StockBalance
+StockReservation
+StockAllocation
+
+PurchaseOrder
+PurchaseOrderLine
+
+AdvanceShippingNotice
+
+GoodsReceipt
+GoodsReceiptLine
+
+Inspection
+InspectionLine
+
+Putaway
+PutawayLine
+
+MaterialRequest
+MaterialRequestLine
+
+PickList
+PickListLine
+
+Packing
+PackingLine
+
+Transfer
+TransferLine
+
+DepartmentIssue
+DepartmentReturn
+
+PurchaseReturn
+
+InventoryCount
+InventoryCountLine
+
+StockAdjustment
+
+Recall
+RecallItem
+RecallAffectedStock
+
+Disposal
+DisposalLine
+
+ConsignmentStock
+ConsignmentConsumption
+
+TemperatureSensor
+TemperatureReading
+TemperatureExcursion
+
+ReplenishmentRule
+ReplenishmentSuggestion
+
+InventoryCost
+InventoryValuation
+
+Kit
+KitComponent
+
+ApprovalWorkflow
+ApprovalStep
+ApprovalInstance
+ApprovalAction
+
+Notification
+Alert
+
+AuditLog
+```
+
+Expand the model where necessary.
+
+---
+
+# 82. DOCUMENT NUMBERING
+
+Create configurable numbering sequences.
+
+Examples:
+
+```text
+GRN-2026-000001
+TRF-2026-000001
+REQ-2026-000001
+ADJ-2026-000001
+DSP-2026-000001
+CNT-2026-000001
+RCL-2026-000001
+```
+
+Sequences may vary by:
+
+* Organization
+* Facility
+* Document type
+* Year.
+
+---
+
+# 83. REASON CODES
+
+Create centrally managed reason codes.
+
+Examples:
+
+* Damaged
+* Expired
+* Broken
+* Lost
+* Theft
+* Incorrect Receipt
+* Incorrect Issue
+* Count Variance
+* Temperature Excursion
+* Recall
+* Emergency Issue.
+
+Avoid uncontrolled free-text-only reasons.
+
+Allow reason-specific mandatory documentation.
+
+---
+
+# 84. ATTACHMENTS AND DOCUMENT MANAGEMENT
+
+Allow documents to be attached to:
+
+* Goods receipts
+* Quality inspections
+* Purchase orders
+* Returns
+* Disposals
+* Recalls
+* Adjustments
+* Controlled inventory transactions.
+
+Support:
+
+* PDF
+* Images
+* Certificates
+* Delivery notes
+* Manufacturer documents.
+
+Use secure object storage.
+
+Do not store large files directly inside primary transactional tables unless technically justified.
+
+---
+
+# 85. MOBILE WAREHOUSE APPLICATION
+
+Provide a mobile-first warehouse experience.
+
+Mobile workflows should support:
+
+* Scan item
+* Scan location
+* Receiving
+* Putaway
+* Picking
+* Transfer
+* Replenishment
+* Stock count
+* Return
+* Disposal verification.
+
+The user should be able to complete most warehouse operations using scanning rather than manual typing.
+
+---
+
+# 86. OFFLINE MODE
+
+For warehouses with unstable connectivity, design optional offline capability.
+
+Support:
+
+* Local queued operations
+* Local reference data
+* Synchronization
+* Conflict detection
+* Idempotent synchronization.
+
+High-risk operations may remain online-only depending on policy.
+
+---
+
+# 87. RFID READINESS
+
+Design for future RFID integration.
+
+Possible use cases:
+
+* Pallet tracking
+* High-value device tracking
+* Bulk stock counting
+* Asset movement
+* Receiving verification.
+
+Do not make RFID mandatory for standard operation.
+
+---
+
+# 88. LABEL PRINTING
+
+Support label generation and printing.
+
+Labels may include:
+
+* Item name
+* Barcode
+* GTIN
+* Lot
+* Expiry
+* Serial
+* Warehouse
+* Bin
+* Internal SKU.
+
+Integrate with industrial barcode printers where required.
+
+---
+
+# 89. SEARCH ENGINE
+
+Provide enterprise search across:
+
+* Item Code
+* Arabic Name
+* English Name
+* GTIN
+* Barcode
+* UDI
+* Lot
+* Serial
+* Supplier Code
+* Manufacturer Code.
+
+Search must remain fast even with millions of transactions.
+
+---
+
+# 90. ARABIC AND ENGLISH
+
+The system must support bilingual operation:
+
+* Arabic
+* English.
+
+Support:
+
+* RTL
+* LTR
+* Localized fields
+* Localized reports
+* Localized labels
+* Arabic search
+* English search.
+
+Do not hard-code interface text.
+
+Use centralized localization resources.
+
+---
+
+# 91. TIME ZONES
+
+Store timestamps safely.
+
+Recommended:
+
+* Persist UTC timestamps
+* Convert for local display.
+
+Support facilities in different time zones if the organization expands internationally.
+
+---
+
+# 92. CURRENCY
+
+Support:
+
+* Base currency
+* Purchase currency
+* Supplier currency
+* Exchange rates
+* Historical exchange rates.
+
+Financial valuation must remain consistent.
+
+---
+
+# 93. MULTI-FACILITY
+
+A single deployment must be capable of supporting:
+
+```text
+Hospital Group
+├── Hospital A
+├── Hospital B
+├── Hospital C
+└── Central Distribution Center
+```
+
+Stock may transfer between facilities subject to authorization.
+
+---
+
+# 94. CENTRAL DISTRIBUTION CENTER
+
+Allow future expansion into a central medical distribution model.
+
+The CDC can:
+
+* Purchase centrally
+* Receive centrally
+* Store centrally
+* Replenish hospitals
+* Transfer stock
+* Track hospital consumption.
+
+---
+
+# 95. DATA GOVERNANCE
+
+Create Master Data Governance workflows.
+
+Changes to sensitive master data may require approval.
+
+Examples:
+
+* UOM conversion
+* Item tracking method
+* Controlled classification
+* Manufacturer
+* Preferred supplier
+* Standard cost
+* Accounting configuration.
+
+Maintain:
+
+* Created By
+* Created At
+* Modified By
+* Modified At
+* Approved By
+* Version history.
+
+---
+
+# 96. DUPLICATE ITEM PREVENTION
+
+Prevent duplicate Item Master records.
+
+Use matching against:
+
+* GTIN
+* UDI
+* Manufacturer
+* Manufacturer Part Number
+* Name
+* Supplier item codes.
+
+Provide potential duplicate warnings.
+
+---
+
+# 97. ITEM LIFECYCLE
+
+Support:
+
+```text
+Draft
+→ Pending Approval
+→ Active
+→ Suspended
+→ Discontinued
+→ Archived
+```
+
+Discontinued items must retain complete historical transactions.
+
+---
+
+# 98. SUBSTITUTION MANAGEMENT
+
+Support substitute items.
+
+Example:
+
+```text
+Item A unavailable
+→ Approved Substitute Item B
+```
+
+Substitution rules can include:
+
+* Medical equivalence
+* Procurement equivalence
+* Department approval
+* Pharmacy approval.
+
+Never automatically substitute clinically sensitive products without appropriate rules.
+
+---
+
+# 99. INVENTORY OWNERSHIP
+
+Every inventory balance may contain ownership.
+
+Examples:
+
+* Hospital
+* Supplier
+* Government
+* Donor
+* Consignment Vendor
+* Research Project.
+
+Ownership must be preserved during movement.
+
+---
+
+# 100. DONATION MANAGEMENT
+
+Hospitals may receive donated inventory.
+
+Track:
+
+* Donor
+* Donation Date
+* Donation Agreement
+* Item
+* Quantity
+* Lot
+* Expiry
+* Cost/value
+* Restrictions.
+
+---
+
+# 101. EMERGENCY INVENTORY
+
+Support emergency and disaster inventory.
+
+Features:
+
+* Emergency stock reserve
+* Restricted emergency inventory
+* Disaster release
+* Mass-casualty mode
+* Emergency override
+* Post-event reconciliation.
+
+---
+
+# 102. SHORTAGE MANAGEMENT
+
+Track shortages.
+
+Support:
+
+* Backorder
+* Partial fulfillment
+* Substitution
+* Emergency procurement
+* Alternative warehouse sourcing
+* Alternative facility sourcing.
+
+---
+
+# 103. DEAD STOCK MANAGEMENT
+
+Identify inventory that has not moved for configurable periods:
+
+* 90 days
+* 180 days
+* 365 days
+* Custom.
+
+Suggest:
+
+* Redistribution
+* Return
+* Disposal
+* Procurement freeze.
+
+---
+
+# 104. STOCK AGING
+
+Provide aging buckets based on receipt date.
+
+Example:
+
+```text
+0–30 days
+31–60
+61–90
+91–180
+181–365
+>365
+```
+
+Calculate quantity and value.
+
+---
+
+# 105. ANOMALY DETECTION
+
+Provide architecture for anomaly detection.
+
+Examples:
+
+* Unexpected stock consumption
+* Unusually large issue
+* Repeated adjustment
+* Abnormal user activity
+* Abnormal waste
+* Suspicious controlled-drug movement.
+
+Do not allow AI models to automatically perform financial or inventory adjustments without authorized human workflow.
+
+---
+
+# 106. OBSERVABILITY
+
+Implement production-grade observability.
+
+Support:
+
+* Structured logging
+* Metrics
+* Distributed tracing
+* OpenTelemetry
+* Health checks
+* Dependency health
+* Database monitoring
+* Queue monitoring
+* API latency
+* Error rate.
+
+Use correlation IDs across service boundaries.
+
+---
+
+# 107. APPLICATION LOGGING
+
+Log important technical events without exposing sensitive data unnecessarily.
+
+Never log:
+
+* Passwords
+* Access tokens
+* Full secrets
+* sensitive PHI unnecessarily.
+
+---
+
+# 108. HIGH AVAILABILITY
+
+Design deployment for high availability.
+
+Consider:
+
+* Multiple application instances
+* Load balancing
+* Database HA
+* Redundant networking
+* Distributed cache
+* Reliable messaging.
+
+Avoid architectural single points of failure.
+
+---
+
+# 109. DISASTER RECOVERY
+
+Create formal DR capability.
+
+Define:
+
+* RPO
+* RTO
+* Database backup
+* Point-in-time recovery
+* Off-site backup
+* Backup encryption
+* Restore testing
+* Disaster failover procedure.
+
+A backup strategy is incomplete until restore procedures have been tested.
+
+---
+
+# 110. BUSINESS CONTINUITY
+
+Hospitals cannot stop operations easily.
+
+Design degraded-mode procedures for:
+
+* Network outage
+* Database outage
+* Scanner outage
+* Printer outage
+* IoT outage
+* Integration outage.
+
+Ensure transactions can be reconciled safely after recovery.
+
+---
+
+# 111. CACHING
+
+Use caching only for appropriate read-heavy data.
+
+Examples:
+
+* Item lookup
+* UOM
+* Warehouse structure
+* Permissions
+* configuration.
+
+Never use cache as the authoritative source for inventory balance.
+
+---
+
+# 112. BACKGROUND PROCESSING
+
+Background workers may handle:
+
+* Expiry alerts
+* Replenishment calculations
+* Forecasting
+* Report generation
+* Notification delivery
+* Integration events
+* Sensor ingestion
+* Inventory snapshots.
+
+Ensure jobs are idempotent.
+
+---
+
+# 113. SCHEDULED PROCESSES
+
+Examples:
+
+* Daily expiry scan
+* Daily stockout analysis
+* Nightly demand calculation
+* Daily supplier performance
+* Weekly dead-stock analysis
+* Monthly inventory valuation.
+
+---
+
+# 114. DATA RETENTION
+
+Define retention policies for:
+
+* Transactions
+* Audit logs
+* IoT readings
+* Notifications
+* Attachments
+* integration logs.
+
+Critical financial and inventory history must comply with organizational and legal retention requirements.
+
+---
+
+# 115. ARCHIVING
+
+For very large deployments provide archival architecture.
+
+Archived transactions must remain accessible for:
+
+* Audits
+* Historical reports
+* Recall investigation
+* Financial investigation.
+
+---
+
+# 116. DATABASE INDEXING
+
+Design indexes based on actual warehouse query patterns.
+
+High-priority indexes may include combinations involving:
+
+* Item
+* Warehouse
+* Location
+* Lot
+* Serial
+* Expiry
+* Status
+* Transaction Date.
+
+Avoid excessive indexes that damage write performance.
+
+---
+
+# 117. DATABASE PARTITIONING
+
+For very large transaction volumes evaluate partitioning inventory ledgers by:
+
+* Date
+* Organization
+* Facility
+
+only where justified.
+
+Do not prematurely introduce complexity.
+
+---
+
+# 118. REPORTING DATABASE / READ MODEL
+
+For complex analytics, use read-optimized models or a reporting warehouse instead of placing heavy analytical workload directly on production transactional tables.
+
+---
+
+# 119. BUSINESS INTELLIGENCE
+
+Provide integration for BI platforms.
+
+Support:
+
+* Operational dashboard
+* Management dashboard
+* Executive dashboard
+* Finance dashboard
+* Procurement dashboard
+* Warehouse dashboard
+* Pharmacy inventory dashboard.
+
+---
+
+# 120. DATA EXPORT
+
+Support controlled export to:
+
+* Excel
+* CSV
+* PDF where appropriate.
+
+Exports must respect permissions.
+
+Sensitive patient data must not be exposed through unrestricted export.
+
+---
+
+# 121. PRINTING
+
+Provide professional print formats for:
+
+* GRN
+* Transfer Note
+* Issue Voucher
+* Return Note
+* Pick List
+* Packing List
+* Inventory Count Sheet
+* Disposal Certificate
+* Recall Documentation.
+
+---
+
+# 122. USER EXPERIENCE
+
+Warehouse workflows must be optimized for speed.
+
+Avoid large complex forms where scanning can replace typing.
+
+Use:
+
+* Large scan targets
+* Fast keyboard navigation
+* Scanner-friendly input
+* Clear status
+* Error prevention
+* Confirmations only when necessary
+* Color/status indicators
+* Mobile responsive design.
+
+---
+
+# 123. DASHBOARD ROLE CUSTOMIZATION
+
+Different dashboards for:
+
+### Warehouse Worker
+
+* Pending picks
+* Pending putaway
+* Transfers
+* Counts.
+
+### Warehouse Manager
+
+* Stockouts
+* Near expiry
+* Inventory accuracy
+* pending approvals.
+
+### Procurement
+
+* Reorder suggestions
+* shortages
+* supplier delays.
+
+### Quality
+
+* Quarantine
+* rejected lots
+* cold-chain excursions.
+
+### Finance
+
+* inventory valuation
+* adjustments
+* losses.
+
+### Executive
+
+* KPIs
+* total value
+* turnover
+* expiry loss
+* service levels.
+
+---
+
+# 124. BUSINESS RULE ENGINE
+
+Where business rules vary by hospital, avoid hard-coded behavior.
+
+Create configurable policy/rule capabilities for:
+
+* Approval
+* Receiving tolerance
+* Expiry minimum
+* FEFO
+* Reorder
+* Reservation
+* Negative inventory
+* Controlled items.
+
+---
+
+# 125. CONFIGURATION MANAGEMENT
+
+Centralize configuration.
+
+Do not hide important business behavior in source code.
+
+Configuration changes must be versioned and audited.
+
+---
+
+# 126. API VERSIONING
+
+Use explicit API versioning.
+
+Example:
+
+```text
+/api/v1/items
+/api/v1/inventory
+/api/v1/transfers
+```
+
+Provide backward compatibility where required.
+
+---
+
+# 127. API ERROR STANDARD
+
+Use standardized errors.
+
+Examples:
+
+* Validation error
+* Business rule error
+* Unauthorized
+* Forbidden
+* Not Found
+* Conflict
+* Concurrency conflict.
+
+Use Problem Details or equivalent standardized error responses.
+
+---
+
+# 128. VALIDATION
+
+Perform validation at appropriate layers.
+
+Examples:
+
+* Required fields
+* Quantity > 0
+* Expiry valid
+* Warehouse exists
+* Location belongs to warehouse
+* Serial unique
+* Sufficient stock
+* Status issueable
+* Authorization valid.
+
+---
+
+# 129. ZERO-TRUST PRINCIPLES
+
+Treat all users and integrations as untrusted by default.
+
+Every request must be:
+
+* Authenticated
+* Authorized
+* Validated
+* Audited where necessary.
+
+---
+
+# 130. SECRET MANAGEMENT
+
+Never hard-code:
+
+* Database passwords
+* API keys
+* encryption keys
+* JWT signing keys.
+
+Use a secure secret vault.
+
+---
+
+# 131. ENCRYPTION
+
+Use:
+
+* TLS for data in transit
+* Strong encryption for sensitive data at rest
+* Encrypted backups
+* Key rotation.
+
+---
+
+# 132. SECURITY TESTING
+
+Perform:
+
+* SAST
+* DAST
+* Dependency scanning
+* Container scanning
+* Secret scanning
+* Penetration testing
+* Authorization testing.
+
+---
+
+# 133. RATE LIMITING
+
+Protect public and integration APIs from abuse.
+
+Apply rate limits where appropriate without disrupting mission-critical internal healthcare flows.
+
+---
+
+# 134. TESTING STRATEGY
+
+Create:
+
+* Unit Tests
+* Domain Tests
+* Integration Tests
+* API Tests
+* Database Tests
+* Concurrency Tests
+* Security Tests
+* Performance Tests
+* Load Tests
+* End-to-End Tests
+* User Acceptance Tests.
+
+---
+
+# 135. INVENTORY INVARIANT TESTING
+
+Examples of mandatory tests:
+
+* Inventory never duplicated after retry
+* Reserved stock cannot exceed available stock
+* Quarantined stock cannot be issued
+* Expired stock cannot be issued
+* Recalled stock cannot be issued
+* Transfer dispatch creates In Transit
+* Transfer receipt closes In Transit
+* Reversal restores correct balance.
+
+---
+
+# 136. PERFORMANCE
+
+The system must be designed for very large transaction volumes.
+
+Example enterprise target assumptions should allow scaling toward:
+
+* Millions of items/identifiers
+* Millions of ledger entries
+* Thousands of concurrent hospital users
+* High-frequency IoT readings
+* Large barcode scan volumes.
+
+Set actual performance targets during architecture planning.
+
+---
+
+# 137. LOAD TESTING
+
+Test critical operations:
+
+* Item search
+* Stock availability
+* Reservation
+* Receiving
+* Picking
+* Transfers
+* Ledger queries
+* Dashboard.
+
+---
+
+# 138. DEPLOYMENT
+
+Support modern deployment architecture.
+
+Possible targets:
+
+* Linux
+* Containers
+* Kubernetes where justified
+* Cloud
+* On-premises
+* Hybrid environments.
+
+Do not require Kubernetes for small installations.
+
+---
+
+# 139. CI/CD
+
+Implement:
+
+```text
+Commit
+↓
+Build
+↓
+Static Analysis
+↓
+Tests
+↓
+Security Scan
+↓
+Package
+↓
+Deploy to Test
+↓
+Integration Tests
+↓
+Approval
+↓
+Production
+```
+
+---
+
+# 140. DATABASE MIGRATIONS
+
+All schema changes must be:
+
+* Versioned
+* Reviewed
+* Automated
+* Reversible where practical
+* Tested before production.
+
+---
+
+# 141. FEATURE FLAGS
+
+Use feature flags for controlled rollout of major capabilities.
+
+Examples:
+
+* RFID
+* AI forecasting
+* New picking engine
+* new integration.
+
+---
+
+# 142. ENVIRONMENTS
+
+Maintain separate:
+
+* Development
+* QA
+* UAT
+* Staging
+* Production.
+
+Never use production patient data directly in development without proper de-identification and authorization.
+
+---
+
+# 143. IMPORT AND DATA MIGRATION
+
+Provide migration tools for importing:
+
+* Items
+* Suppliers
+* Warehouses
+* Opening balances
+* Lots
+* Serial numbers
+* Historical inventory where required.
+
+Every migration should produce reconciliation reports.
+
+---
+
+# 144. OPENING BALANCE
+
+Initial inventory loading must create controlled opening-balance ledger transactions.
+
+Do not simply inject quantities into balance tables.
+
+---
+
+# 145. DATA QUALITY REPORTS
+
+Detect:
+
+* Items without category
+* Items without UOM
+* Duplicate barcodes
+* Duplicate GTIN
+* Missing lot
+* Missing expiry
+* Invalid serial
+* Negative stock
+* Unmapped GL accounts
+* Missing supplier information.
+
+---
+
+# 146. MASTER DATA APPROVAL
+
+Sensitive item master changes may require:
+
+```text
+Draft
+↓
+Review
+↓
+Approval
+↓
+Activation
+```
+
+---
+
+# 147. SUPPLIER PERFORMANCE
+
+Track:
+
+* On-time delivery
+* Fill rate
+* Quality rejection rate
+* Price variance
+* Lead-time accuracy
+* Expiry quality
+* Order completeness
+* Service score.
+
+Provide supplier scorecards.
+
+---
+
+# 148. PROCUREMENT CONTRACT MANAGEMENT
+
+Connect item sourcing with:
+
+* Framework agreements
+* Supplier contracts
+* Pricing schedules
+* Quantity commitments
+* Contract expiry.
+
+Alert before expiration.
+
+---
+
+# 149. SLA MANAGEMENT
+
+Monitor operational SLAs.
+
+Examples:
+
+* STAT requisition < 10 minutes
+* Emergency requisition < 30 minutes
+* Standard request < 4 hours.
+
+Make SLA rules configurable.
+
+---
+
+# 150. CHAIN OF CUSTODY
+
+For controlled/high-value items maintain explicit chain-of-custody.
+
+Each handover records:
+
+* From employee
+* To employee
+* Date/time
+* Location
+* Signature
+* Item/serial.
+
+---
+
+# 151. INVENTORY RECONCILIATION
+
+Provide reconciliation between:
+
+* Physical inventory
+* Inventory ledger
+* Financial GL
+* Procurement receipts
+* Pharmacy systems
+* Department consumption.
+
+Differences must be visible and investigated.
+
+---
+
+# 152. COST CENTER ALLOCATION
+
+Department issues should be assigned to:
+
+* Department
+* Cost Center
+* Patient
+* Procedure
+* Project
+* Grant.
+
+---
+
+# 153. GRANT / PROJECT INVENTORY
+
+Support inventory purchased for a specific:
+
+* Grant
+* Donor
+* Research project
+* Government program.
+
+Restrict consumption to allowed purposes.
+
+---
+
+# 154. RESEARCH INVENTORY
+
+Optionally support controlled research materials with:
+
+* Project
+* Principal investigator
+* Restricted access
+* Lot
+* Expiry
+* storage requirements.
+
+---
+
+# 155. INVENTORY SNAPSHOTS
+
+Generate periodic inventory snapshots for reporting.
+
+Examples:
+
+* End of day
+* End of month
+* End of fiscal year.
+
+Snapshots must not replace the ledger.
+
+---
+
+# 156. PERIOD CLOSING
+
+For financial integrations support inventory period closing.
+
+After period closure:
+
+* Backdated changes may be restricted
+* Reopening requires permission
+* Financial impact is controlled.
+
+---
+
+# 157. BACKDATING
+
+Backdated inventory transactions should be tightly controlled.
+
+Require:
+
+* Permission
+* Reason
+* Audit
+* Financial-period validation.
+
+---
+
+# 158. SERIAL NUMBER RULES
+
+For serial-tracked inventory:
+
+* Each serial represents a discrete unit.
+* Duplicate active serial numbers must be prevented.
+* Serialized inventory cannot be split into fractional quantities.
+* Serial state transitions must be traceable.
+
+---
+
+# 159. LOT RULES
+
+Lot-tracked inventory must preserve lot identity through:
+
+* Receiving
+* Putaway
+* Transfer
+* Picking
+* Issue
+* Return
+* Recall
+* Disposal.
+
+---
+
+# 160. EXPIRY RULES
+
+Expired inventory:
+
+* Cannot be issued
+* Cannot be allocated
+* Cannot be used for patient consumption
+
+unless an exceptional legally valid controlled process explicitly permits otherwise.
+
+---
+
+# 161. QUARANTINE RULES
+
+Quarantined inventory cannot be issued until released by authorized quality personnel.
+
+---
+
+# 162. RECALL RULES
+
+Recalled inventory must:
+
+* Be blocked
+* Be locatable
+* Be segregated
+* Be reconciled
+* Remain auditable.
+
+---
+
+# 163. RESERVATION RULES
+
+Reserved inventory cannot be consumed by another request without authorized override.
+
+---
+
+# 164. INVENTORY MOVEMENT RULE
+
+Every physical stock movement must always contain:
+
+> Source Location + Destination Location
+
+Even disposal is conceptually a movement:
+
+```text
+Available Stock
+→ Disposal Location
+```
+
+---
+
+# 165. POSTED TRANSACTION RULE
+
+Never allow direct deletion of a posted inventory transaction.
+
+Use reversal.
+
+---
+
+# 166. UOM RULE
+
+All inventory calculations must ultimately normalize quantities into the configured base UOM.
+
+---
+
+# 167. FINANCIAL VS PHYSICAL MOVEMENT
+
+Financial posting and physical stock movement are separate concepts.
+
+A physical movement does not necessarily create an accounting journal, and an accounting correction must not silently change physical stock.
+
+---
+
+# 168. COMPLETE AUDITABILITY
+
+Every inventory quantity displayed to a user must ultimately be explainable through the ledger.
+
+A user must be able to drill down:
+
+```text
+Current Balance
+↓
+Transactions
+↓
+Source Document
+↓
+Approval
+↓
+User
+```
+
+---
+
+# 169. PRIMARY MODULE NAVIGATION
+
+The final product should contain a structured menu such as:
+
+```text
+Dashboard
+
+Master Data
+ ├── Items
+ ├── Categories
+ ├── Manufacturers
+ ├── Suppliers
+ ├── UOM
+ └── Barcodes
+
+Warehouses
+ ├── Warehouses
+ ├── Zones
+ ├── Locations
+ ├── Bins
+ └── Capacity
+
+Inventory
+ ├── Stock Overview
+ ├── Inventory Ledger
+ ├── Availability
+ ├── Reservations
+ ├── Lots
+ └── Serials
+
+Receiving
+ ├── Expected Receipts
+ ├── GRN
+ ├── Inspection
+ ├── Quarantine
+ └── Putaway
+
+Requests
+ ├── Material Requests
+ ├── Approvals
+ └── Replenishment
+
+Fulfillment
+ ├── Picking
+ ├── Packing
+ └── Dispatch
+
+Transfers
+ ├── Requests
+ ├── Dispatches
+ ├── In Transit
+ └── Receiving
+
+Returns
+
+Inventory Count
+
+Adjustments
+
+Expiry
+
+Recall
+
+Cold Chain
+
+Controlled Stock
+
+Consignment
+
+Disposal
+
+Kits
+
+Reports
+
+Analytics
+
+Configuration
+
+Administration
+
+Audit
+```
+
+---
+
+# 170. EXPECTED SYSTEM OUTPUT FROM THE DESIGN/DEVELOPMENT TEAM
+
+Do not stop after listing features.
+
+Produce a complete implementation blueprint including:
+
+1. System architecture
+2. Module boundaries
+3. Complete functional requirements
+4. Non-functional requirements
+5. Database model
+6. Entity relationships
+7. Business rules
+8. State machines
+9. Workflows
+10. API design
+11. Authorization design
+12. Approval workflow model
+13. Inventory ledger design
+14. Barcode architecture
+15. IoT architecture
+16. Notification architecture
+17. Financial integration architecture
+18. HIS/FHIR integration architecture
+19. Audit architecture
+20. Observability design
+21. Deployment architecture
+22. Disaster recovery design
+23. Backup strategy
+24. Testing plan
+25. Security plan
+26. Reporting architecture
+27. Mobile architecture
+28. Data migration plan.
+
+---
+
+# 171. SCREEN SPECIFICATIONS
+
+For every screen define:
+
+* Screen Name
+* Purpose
+* Permissions
+* Filters
+* Table columns
+* Forms
+* Fields
+* Validation
+* Actions
+* Statuses
+* Workflows
+* Audit behavior
+* API endpoints
+* Success messages
+* Error messages.
+
+Do not leave UI behavior ambiguous.
+
+---
+
+# 172. API SPECIFICATIONS
+
+For every API define:
+
+* HTTP Method
+* Route
+* Permission
+* Request Model
+* Response Model
+* Validation
+* Business Rules
+* Error Responses
+* Audit Effects
+* Events Produced.
+
+---
+
+# 173. STATE MACHINES
+
+Explicitly design state machines.
+
+Example Transfer:
+
+```text
+Draft
+→ Submitted
+→ Approved
+→ Allocated
+→ Picking
+→ Dispatched
+→ In Transit
+→ Partially Received
+→ Received
+→ Closed
+```
+
+Support appropriate cancellation/rejection flows.
+
+---
+
+# 174. ENTITY HISTORY
+
+Important master entities should support history/versioning.
+
+Examples:
+
+* Item
+* Supplier Contract
+* UOM Conversion
+* Inventory Rules
+* Approval Rules.
+
+---
+
+# 175. FUTURE AI CAPABILITY
+
+Prepare the architecture for future AI capabilities without making AI mandatory.
+
+Possible AI features:
+
+* Demand forecasting
+* Stockout prediction
+* Expiry prediction
+* Supplier risk prediction
+* Consumption anomaly detection
+* Reorder recommendation
+* Dead-stock optimization
+* Warehouse slotting recommendation.
+
+Every AI recommendation must be explainable and should not bypass authorization.
+
+---
+
+# 176. FUTURE AUTOMATION
+
+Allow future integration with:
+
+* Automated Storage and Retrieval Systems
+* Conveyor systems
+* RFID gates
+* Smart cabinets
+* Automated dispensing cabinets
+* Robotic pharmacy systems
+* Smart refrigerators
+* Weight sensors.
+
+---
+
+# 177. SMART CABINET INTEGRATION
+
+Prepare integration with controlled stock cabinets and automated dispensing cabinets.
+
+Track:
+
+* User
+* Drawer
+* Patient
+* Item
+* Quantity
+* Time.
+
+Reconcile cabinet inventory with central inventory.
+
+---
+
+# 178. HIGH-COST IMPLANT TRACEABILITY
+
+For expensive implants capture:
+
+```text
+Manufacturer
+Item
+UDI
+Lot
+Serial
+Expiry
+Supplier
+Purchase Cost
+Patient
+Procedure
+Surgeon
+OR
+Date
+```
+
+Provide full audit and recall tracing.
+
+---
+
+# 179. ZERO DATA LOSS PRINCIPLE
+
+For posted warehouse transactions, design for zero silent data loss.
+
+Every failed integration or event publication must:
+
+* Retry safely
+* Enter error/dead-letter state
+* Generate operational visibility.
+
+---
+
+# 180. OPERATIONAL SUPPORT
+
+Provide admin tools for:
+
+* Failed messages
+* Integration retry
+* stuck workflow
+* queue monitoring
+* sensor issues
+* document generation failure.
+
+Do not require direct database manipulation for normal support operations.
+
+---
+
+# 181. PRODUCTION SAFETY
+
+Administrators should not routinely fix inventory through direct SQL.
+
+Create controlled administrative functions for corrections.
+
+All such actions require:
+
+* Permission
+* Reason
+* Audit.
+
+---
+
+# 182. DOCUMENTATION
+
+Create:
+
+* Architecture documentation
+* API documentation
+* Database documentation
+* Deployment guide
+* User manual
+* Administrator manual
+* Support runbook
+* DR runbook
+* Security documentation
+* Integration documentation.
+
+---
+
+# 183. NON-NEGOTIABLE BUSINESS RULES
+
+These rules are mandatory unless an explicit, documented organizational configuration overrides a permitted rule:
+
+1. No negative inventory by default.
+2. No deletion of posted inventory transactions.
+3. No uncontrolled editing of lot or expiry after posting.
+4. Every physical stock movement has a source and destination.
+5. Every transaction records user and timestamp.
+6. Important transactions require reason codes where applicable.
+7. FEFO must be configurable by item/category.
+8. Serialized inventory represents discrete physical units.
+9. Expired stock cannot normally be issued.
+10. Quarantined stock cannot be issued.
+11. Recalled stock cannot be issued.
+12. Reserved stock cannot be used by another request without authorization.
+13. Financial posting and physical inventory are separate concepts.
+14. UOM conversion must be centrally controlled.
+15. Audit logs are immutable.
+16. Retry-sensitive APIs must be idempotent.
+17. Inventory concurrency must be controlled.
+18. Stock balances must be reconstructable from the ledger.
+19. Inventory adjustments must remain traceable.
+20. Controlled inventory requires stronger authorization.
+21. Patient-linked items must preserve patient traceability.
+22. Consignment ownership must never be confused with hospital ownership.
+23. In-transit stock must remain visible.
+24. Every stock quantity must be explainable.
+25. Financial and physical reconciliation must be supported.
+
+---
+
+# FINAL OBJECTIVE
+
+The final solution must NOT look like a basic warehouse application.
+
+It must behave as a complete enterprise hospital supply-chain platform capable of evolving from:
+
+```text
+Single Hospital
+↓
+Multi-Warehouse Hospital
+↓
+Multi-Hospital Organization
+↓
+Central Distribution Center
+↓
+Integrated Procurement
+↓
+Integrated Finance
+↓
+Integrated Pharmacy
+↓
+Integrated OR
+↓
+Integrated EMR
+↓
+Patient-Level Traceability
+↓
+Supplier Integration
+↓
+IoT Cold Chain
+↓
+RFID
+↓
+Advanced Analytics
+↓
+AI Demand Forecasting
+↓
+Enterprise Healthcare Supply Chain Platform
+```
+
+The implementation should be designed so that the hospital can grow significantly without requiring a complete architectural rewrite.
+
+The target quality level is:
+
+> **Mission-critical, enterprise-grade, healthcare-grade, auditable, scalable, secure, highly available, financially integrated, fully traceable, and production-ready.**
+
+Do not implement shortcuts that compromise:
+
+* Inventory integrity
+* Traceability
+* Security
+* Auditability
+* Financial accuracy
+* Patient safety
+* Scalability.
+
+When there is a conflict between simplicity and inventory integrity, always prioritize:
+
+> **Data integrity, patient safety, traceability, security, and auditability.**
+
+The system should ultimately provide complete visibility of:
+
+> **What item exists, how much exists, where it is located, who owns it, which lot it belongs to, when it expires, what it costs, how it arrived, where it moved, who moved it, why it moved, who approved it, whether it is safe to use, whether it is reserved, whether it is recalled, and—when applicable—which patient received it.**
+
+That level of traceability is the minimum acceptable target for this enterprise Hospital Supply Chain, Inventory & Warehouse Management Platform.

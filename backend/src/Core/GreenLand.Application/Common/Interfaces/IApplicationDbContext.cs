@@ -1,3 +1,4 @@
+using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,12 @@ public interface IApplicationDbContext
     DbSet<AppUser> AppUsers { get; }
 
     DbSet<RefreshToken> RefreshTokens { get; }
+
+    DbSet<Item> Items { get; }
+
+    DbSet<ItemCategory> ItemCategories { get; }
+
+    DbSet<UnitOfMeasure> UnitsOfMeasure { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
