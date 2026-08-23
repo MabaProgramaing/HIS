@@ -50,7 +50,9 @@ public static class IdentitySeeder
         ("emr:diagnoses:write", "Add diagnoses and update diagnosis status."),
         ("emr:history:read", "View past medical, family, and social history."),
         ("emr:history:write", "Add past medical, family, and social history entries."),
-        ("emr:timeline:read", "View the longitudinal patient clinical timeline.")
+        ("emr:timeline:read", "View the longitudinal patient clinical timeline."),
+        ("emr:anatomical-findings:read", "View anatomical findings and the interactive body map."),
+        ("emr:anatomical-findings:write", "Record anatomical findings, update their status, and annotate the body map.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

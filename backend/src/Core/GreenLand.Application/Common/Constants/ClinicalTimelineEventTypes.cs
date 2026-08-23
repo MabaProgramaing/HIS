@@ -14,4 +14,6 @@ public static class ClinicalTimelineEventTypes
     public const string ProblemStatusChanged = "emr.problem.status_changed";
     public const string DiagnosisRecorded = "emr.diagnosis.recorded";
     public const string DiagnosisStatusChanged = "emr.diagnosis.status_changed";
+    public const string AnatomicalFindingRecorded = "emr.anatomical_finding.recorded";
+    public const string AnatomicalFindingStatusChanged = "emr.anatomical_finding.status_changed";
 }
