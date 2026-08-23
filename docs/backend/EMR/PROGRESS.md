@@ -38,7 +38,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 10 | Outpatient Complete Workflow | ✅ DONE — full HTTP walkthrough against real API+Postgres; found and fixed 2 real cross-cutting bugs (see Decision #11); test data cleaned up |
 | 11 | Inpatient Workflow | ✅ DONE — one new concept (Encounter.Transfer + timeline event), rest is composition; full admit→transfer→discharge walkthrough verified against real API+Postgres |
 | 12 | Emergency Workflow | ✅ DONE — one new concept (Encounter.Disposition, generic not Emergency-only), rest is composition (Triage reuses Assessment); full arrival→triage→disposition walkthrough verified |
-| 13 | Surgery and Procedures | ⬜ NOT STARTED |
+| 13 | Surgery and Procedures | ✅ DONE — zero new entities (pure composition), but the walkthrough surfaced a real pre-existing gap (Medical History never wrote to the timeline) that led to a full sweep finding + fixing 5 missing domain-event handlers total (MedicalHistory x3, Patient x2) |
 | 14 | Referrals / Consultations / Follow-Up | ⬜ NOT STARTED |
 | 15 | Documents and Clinical Assets | ⬜ NOT STARTED |
 | 16 | Specialty Extensions | ⬜ NOT STARTED |
@@ -55,8 +55,8 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-12 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**176/176 Domain tests, 193/193 Application tests, all green.** Frontend `his-emr`: build clean,
+**Phases 0-13 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**176/176 Domain tests, 198/198 Application tests, all green.** Frontend `his-emr`: build clean,
 lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors. Phase 10 went
 further than a boot check — it drove a full outpatient visit through the real HTTP API end to
@@ -65,8 +65,12 @@ end and found two real cross-cutting bugs that no boot test or unit test had cau
 → transfer → discharge) and added the one genuinely new piece it needed (`Encounter.Transfer`).
 Phase 12 did the same for the emergency path (arrival → triage → disposition) and added
 `Encounter.Disposition` (generic to all encounter types, not Emergency-only — see its session
-summary). All fixed/verified, the full suite is still green, and every synthetic test patient
-created during any walkthrough has been deleted from the dev database.
+summary). Phase 13 (Surgery and Procedures) needed **zero new entities** — pure composition — but
+its walkthrough still found a real pre-existing gap: Medical History entries (past medical/
+family/social, all from Phase 3) never wrote to `ClinicalTimelineEvent` at all, unlike every
+other clinical fact recorded since Phase 4. Fixed (see its session summary and Decision #14). All
+fixed/verified, the full suite is still green, and every synthetic test patient created during
+any walkthrough has been deleted from the dev database.
 
 **Deferred piece of Phase 7** (still open): `LaboratoryResult.CreateCorrection` is fully
 implemented and tested on the backend (`POST /emr/lab-results/{id}/correction`), but the Lab
@@ -111,13 +115,28 @@ nursing assessments — no new code. `PUT /emr/encounters/{id}/complete` now tak
 `{ disposition, dispositionNotes }`; the Encounters tab shows a disposition picker only when
 completing an `Emergency` or `Inpatient` encounter, otherwise completes immediately as before.
 
-**Next phase: Phase 13 (Surgery and Procedures).** Spec: "Procedure documentation, Surgical
-history, Operative notes, Perioperative extension points." `ClinicalNoteType.ProcedureNote`/
-`OperativeNote` already exist (Phase 5) — check those first before assuming a new entity is
-needed, same discipline as every phase since 9. "Perioperative extension points" sounds like it
-could map to the same reuse-not-new-entity instinct that produced Decision #12, but read that
-bullet carefully before deciding — it might genuinely need a small new concept the way Transfer
-and Disposition did.
+**Phase 13 is done — see its session summary below.** Confirmed zero new entities needed
+(`OrderType.Procedure`, `ClinicalNoteType.ProcedureNote`/`OperativeNote`, and
+`PastMedicalHistoryEntry` for surgical history all already covered it) via a live walkthrough,
+which then surfaced a real bug unrelated to surgery specifically: `MedicalHistory` (Phase 3) had
+no `EventHandlers` folder at all — `PastMedicalHistoryEntryAddedDomainEvent`/
+`FamilyHistoryEntryAddedDomainEvent`/`SocialHistoryEntryAddedDomainEvent` were being raised and
+silently dropped (MediatR doesn't error on zero handlers), so the patient timeline was missing an
+entire category of clinical facts since Phase 3. Fixed with three new handlers following the
+exact pattern every other feature already uses — see Decision #14 for why this was worth fixing
+now rather than deferring.
+
+**Next phase: Phase 14 (Referrals / Consultations / Follow-Up).** Spec: "Implement complete
+longitudinal continuity-of-care workflows." One line, like Phase 10 — likely another
+composition/validation phase rather than a new-entities one. Check first whether Referral/
+Consultation concepts already have a home: `ClinicalNoteType.ConsultationNote`/`SpecialistNote`
+exist (Phase 5), `OrderType.Consultation` exists (Phase 7) — a referral may turn out to be a
+`ClinicalOrder` with `OrderType.Consultation` plus a `ConsultationNote` written by the receiving
+specialist, same shape as how Lab/Imaging/Pathology attach their result entity back to a
+`ClinicalOrder`. "Follow-Up" already has `ClinicalNoteType.FollowUpNote` (Phase 5). Verify via a
+live walkthrough before assuming, same discipline as every phase since 10 — that discipline has
+found a real pre-existing bug in 2 of 4 phases so far (10 and 13; 11 and 12 were clean), so don't
+skip it just because a walkthrough sometimes turns out clean.
 
 PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
 from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
@@ -594,6 +613,70 @@ disposition) split cleanly: four were pure reuse, one needed real work.
    (1 patient, 1 encounter, 1 assessment, 1 vitals set, 1 order, 1 note, 6 timeline events — all
    matched exactly what the walkthrough created before deletion).
 
+## Session Summary (2026-08-24, continued) — Phase 13: Surgery and Procedures
+
+Same session, continued autonomously overnight. Wrote `PHASE_13_SURGERY_AND_PROCEDURES_BLUEPRINT.md`
+first, with an explicit hypothesis going in: all four spec requirements (procedure documentation,
+surgical history, operative notes, perioperative extension points) already had a home in prior
+phases, so this would be the first phase this session with zero new backend entities.
+
+1. **Procedure documentation** = `ClinicalOrder` with `OrderType.Procedure` (Phase 7) +
+   `ClinicalNote` with `NoteType.ProcedureNote` (Phase 5). **Operative notes** =
+   `ClinicalNote` with `NoteType.OperativeNote` (also Phase 5). **Surgical history** =
+   `PastMedicalHistoryEntry` (Phase 3) — a past surgery is structurally identical to any other
+   past medical fact (condition + date + notes), matching how real EHRs model "past surgical
+   history" as a subset of past medical history rather than a separate concept. **Perioperative
+   extension points** — read as a hedge (matching spec §18/§44's phrasing pattern), not a feature
+   request: confirmed the existing generic entities don't block adding a real perioperative module
+   later (anesthesia/PACU vitals → `VitalSigns`, safety checklists → a new `ClinicalNoteType` enum
+   value or `StructuredDataJson`, implant tracking → a new small entity when a real spec section
+   asks for one), and documented that instead of building a speculative unused interface.
+2. Verified the reuse hypothesis with a real walkthrough *before* declaring the phase code-free
+   (Phase 10's lesson: don't assume, verify): admitted a `DaySurgery` patient, added a surgical
+   history entry, placed and completed a `Procedure` order, wrote and signed an `OperativeNote`,
+   completed the encounter with `Disposition = Home`. All 7 timeline events composed correctly —
+   confirming the frontend already exposed `Procedure`/`ProcedureNote`/`OperativeNote` as options
+   too (checked `clinical-order.models.ts`/`clinical-note.models.ts` before the walkthrough), so
+   no frontend changes were needed either.
+3. **The walkthrough did surface one real, pre-existing bug** — not in anything Phase 13 itself
+   touched, but in the surgical-history entry it exercised: the new `PastMedicalHistoryEntry`
+   never appeared in the patient timeline. Investigated and found `Features/Emr/MedicalHistory/`
+   (built in Phase 3, before this session) has no `EventHandlers/` folder at all, unlike every
+   other feature folder since Phase 4 — `PastMedicalHistoryEntryAddedDomainEvent`/
+   `FamilyHistoryEntryAddedDomainEvent`/`SocialHistoryEntryAddedDomainEvent` were being raised and
+   silently dropped (MediatR's `Publish` doesn't error when zero handlers are registered for a
+   notification). This meant the timeline has been silently missing an entire category of
+   clinical facts — past medical, family, and social history — since Phase 3, for the whole
+   duration of this build. Fixed by adding three handlers (`PastMedicalHistoryEntryAddedDomainEventHandler`/
+   `FamilyHistoryEntryAddedDomainEventHandler`/`SocialHistoryEntryAddedDomainEventHandler`),
+   following the exact same pattern every other domain-event handler in the codebase already uses
+   — no new pattern invented, just the missing wiring added. Three new `ClinicalTimelineEventTypes`
+   constants (`PastMedicalHistoryAdded`, `FamilyHistoryAdded`, `SocialHistoryAdded`).
+4. Tests: 3 new Application tests (`MedicalHistoryDomainEventHandlerTests.cs`, one per handler —
+   the command handlers themselves already had test coverage from Phase 3, it was specifically the
+   domain-event-to-timeline wiring that had none). No Domain-layer or frontend changes this phase.
+5. Re-verified live after the fix: added a fresh `PastMedicalHistoryEntry`, `FamilyHistoryEntry`,
+   and `SocialHistoryEntry` against the running API and confirmed all three now appear correctly
+   in the timeline (`"Past medical history added: Appendectomy"`, `"Family history added: Breast
+   cancer"`, `"Social history added: Smoking"`).
+6. **Didn't stop there** — Decision #14 records why: ran a full sweep (`grep` every domain event
+   class against every registered `DomainEventNotification<T>` handler) rather than assuming the
+   MedicalHistory gap was an isolated case. Found two more with the identical shape:
+   `PatientCreatedDomainEvent`/`PatientDemographicsUpdatedDomainEvent` (Phase 2) — patient
+   registration had never been a timeline event at all, the entire build. Fixed the same way
+   (`PatientCreatedDomainEventHandler`/`PatientDemographicsUpdatedDomainEventHandler`, two more
+   `ClinicalTimelineEventTypes` constants), added 2 more Application tests
+   (`PatientDomainEventHandlerTests.cs`), and live-verified: registered a fresh patient and
+   confirmed `"Patient registered: TimelineFix VerifyTest"` appears, then updated demographics and
+   confirmed `"Patient demographics updated"` appears too. The sweep came back clean after these
+   5 fixes — every domain event in the codebase now has a handler.
+7. Final backend suite after all fixes this phase: **176/176 Domain, 198/198 Application — all
+   green.**
+8. Cleanup: same pattern as Phases 10-12, verified 0 rows remain for both test patients (the
+   surgery patient: 1 patient, 1 encounter, 1 note, 1 order, 2 past-medical entries, 1 family
+   entry, 1 social entry, 10 timeline events; the timeline-fix verification patient: 1 patient,
+   2 timeline events — both matched exactly what was created before deletion).
+
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
 Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
@@ -940,6 +1023,30 @@ Architectural decisions made during the build, with rationale. Append-only.
     (discharge disposition is a standard concept for inpatient stays too, and Phase 11's
     `Complete()` call sites needed to keep working unchanged, which optional parameters gave for
     free).
+14. **2026-08-24 — A missing `EventHandlers/` folder is a silent gap, not a build error: MediatR
+    does not fail when a notification has zero registered handlers.** Phase 13 found that
+    `Features/Emr/MedicalHistory/` (Phase 3) had no `EventHandlers/` folder, so
+    `PastMedicalHistoryEntryAddedDomainEvent`/`FamilyHistoryEntryAddedDomainEvent`/
+    `SocialHistoryEntryAddedDomainEvent` had been raised and silently dropped since Phase 3 — the
+    timeline was missing this whole category of clinical facts for the entire build, with no
+    error, no failing test, and no boot-time warning anywhere, because "nobody is listening" is
+    not a MediatR error condition. Fixed by adding the three missing handlers, matching every
+    other feature's existing pattern exactly. **Lesson**: when reviewing a feature folder for
+    completeness, an absent `EventHandlers/` folder next to entities that raise domain events is
+    itself a signal worth checking — `grep` for the event class name across the whole
+    `Application` project and confirm at least one `INotificationHandler<DomainEventNotification<T>>`
+    exists for it, don't just confirm the command handler that raises the event compiles and its
+    own tests pass. **Acted on immediately rather than deferred**: ran that exact sweep across the
+    whole codebase the same session (`grep` every `class *DomainEvent` against every
+    `INotificationHandler<DomainEventNotification<T>>`) and found two more —
+    `PatientCreatedDomainEvent` and `PatientDemographicsUpdatedDomainEvent` (Phase 2, the very
+    first EMR phase) had no `EventHandlers/` folder either, meaning patient registration itself
+    had never appeared in its own clinical timeline this entire build. Fixed the same way
+    (`PatientCreatedDomainEventHandler`/`PatientDemographicsUpdatedDomainEventHandler`, two new
+    `ClinicalTimelineEventTypes` constants, live-verified). The full sweep came back clean after
+    these five fixes (3 MedicalHistory + 2 Patient) — every remaining domain event in the codebase
+    has at least one registered handler. Future phases should still re-run the same `grep` sweep
+    after adding new domain events, since nothing stops the gap recurring.
 
 ---
 

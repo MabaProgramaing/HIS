@@ -7,6 +7,8 @@ namespace GreenLand.Application.Common.Constants;
 /// </summary>
 public static class ClinicalTimelineEventTypes
 {
+    public const string PatientRegistered = "emr.patient.registered";
+    public const string PatientDemographicsUpdated = "emr.patient.demographics_updated";
     public const string EncounterOpened = "emr.encounter.opened";
     public const string EncounterCompleted = "emr.encounter.completed";
     public const string EncounterCancelled = "emr.encounter.cancelled";
@@ -38,4 +40,7 @@ public static class ClinicalTimelineEventTypes
     public const string CarePlanClosed = "emr.care_plan.closed";
     public const string IntakeOutputRecorded = "emr.intake_output.recorded";
     public const string WoundAssessmentRecorded = "emr.wound_assessment.recorded";
+    public const string PastMedicalHistoryAdded = "emr.past_medical_history.added";
+    public const string FamilyHistoryAdded = "emr.family_history.added";
+    public const string SocialHistoryAdded = "emr.social_history.added";
 }
