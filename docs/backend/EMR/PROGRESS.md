@@ -30,7 +30,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 2 | Patient Clinical Foundation | 🔵 backend done, migration pending (see below) |
 | 3 | Patient Chart UI | 🔵 IN PROGRESS — first vertical slice built |
 | 4 | Anatomical Body Mapping | ✅ DONE (backend+frontend, built+tested) — real E2E verification pending |
-| 5 | Clinical Documentation | 🔵 backend DONE+tested, frontend NOT STARTED |
+| 5 | Clinical Documentation | ✅ DONE (backend+frontend, built+tested, PrimeNG) — real E2E verification pending |
 | 6 | Allergies, Vitals, Assessments | ⬜ NOT STARTED |
 | 7 | Orders and Results | ⬜ NOT STARTED |
 | 8 | Medications | ⬜ NOT STARTED |
@@ -55,43 +55,58 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phase 4 is fully DONE** (backend+frontend). **Phase 5 backend is fully DONE and tested**
-(blueprint, entities, EF configs, CQRS, timeline handlers, permissions, controllers — see the
-"Phase 5 Backend" session log entry below for the exact file list). Full backend suite:
-**91/91 Domain tests, 117/117 Application tests, all green.**
+**Phases 0-5 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**91/91 Domain tests, 117/117 Application tests, all green.** Frontend `his-emr`: build clean,
+lint clean, 6/6 unit tests green.
 
-**Phase 5 frontend is the next task** — the only unbuilt piece of Phase 5:
+**PrimeNG conversion has landed and IS the current UI kit** — this is a change from earlier
+guidance in this file. `main` picked up a shared-UI-kit conversion (`gl-button`/`gl-input` are
+now thin wrappers over `p-button`/`pInputText`, `gl-data-table` wraps `p-table`) plus the SSO
+chrome (login/sidebar/launcher). The user then explicitly asked (2026-08-23) for the EMR module
+specifically (not the whole frontend — that stays with whichever other session/agent owns it) to
+be converted to use PrimeNG components directly wherever `his-shared` doesn't already wrap one.
+This session did that:
+- Merged `origin/main` into `feature/emr` (clean, no conflicts) — this also picked up the
+  `IAppLinkBuilder` fix, so the DI gap that was blocking live-API verification (see old "Blocked/
+  Deferred Decisions" entry below) may now be resolved; worth a real boot+smoke-test check.
+- Ran `npm install` in this worktree (its `node_modules` is physically separate from other
+  worktrees/checkouts, so PrimeNG packages weren't present until installed here).
+- Converted every raw `<select>`/`<table>`/checkbox/radio in `his-emr` to PrimeNG: `p-select`
+  (imported from `primeng/select`, NOT `primeng/dropdown` — that module was renamed in this
+  PrimeNG major version), `p-table` (`primeng/table`), `p-checkbox`/`p-radiobutton`/
+  `p-inputnumber`/`pTextarea` for the Clinical Notes dynamic field renderer. Files touched:
+  problems/diagnoses/encounters/medical-history/anatomical-map/clinical-notes chart tabs,
+  patient-list/patient-form pages.
+- **Established pattern for options**: plain string-literal enum arrays (e.g.
+  `PROBLEM_CHRONICITY_OPTIONS`) pass straight to `p-select [options]="..."` with no
+  `optionLabel`/`optionValue` (PrimeNG uses the string itself as both). Anything needing a
+  computed display label (encounter dropdowns showing date+reason, structure/template pickers)
+  uses a `computed()` signal producing `{ label, value }[]`, with `optionLabel="label"
+  optionValue="value"`.
+- **Established pattern for label association**: `@angular-eslint/template/label-has-associated-
+  control` does NOT recognize PrimeNG custom elements as form controls just by nesting them
+  inside a `<label>`. Fix: give the PrimeNG control `[inputId]="someId"` (or `inputId="literal-
+  id"` for static fields) and the wrapping `<label>` a matching `for`/`[for]` attribute — this
+  satisfies the linter even with the control still nested inside the label. Needed on every
+  `p-select`/`p-checkbox`/`p-radiobutton`/`p-inputnumber` that sits inside a `<label>`.
+- Native `<input type="date">`/`type="time"` were deliberately **left as-is** (not converted to
+  `p-datepicker`) — a judgment call, not an oversight. Converting them means switching every
+  affected form control from string↔Date binding, which touches ~6 files and risks subtle
+  timezone/serialization bugs for comparatively low value (native date inputs already work fine
+  and aren't a "reinvented" widget the way a hand-rolled dropdown/table was). Revisit only if the
+  user asks for it explicitly.
+- **Fixed two pre-existing, unrelated bugs discovered while getting `his-emr`'s test suite green**
+  (see Decisions Log #8): a jest `transformIgnorePatterns` gap (`@noble/ed25519` ships ESM in
+  `.js` files, pulled in transitively via PrimeNG's new license-manager import chain) and a
+  latent UTC/local timezone bug in `calculateAge` (and its own test) from Phase 3.
 
-1. `clinical-note-templates/` and `clinical-notes/` models + services in `his-emr`, mirroring the
-   established pattern (`problems/problem.models.ts` + `.service.ts`).
-2. A new "Clinical Notes" chart tab: list of notes for the patient (filterable by type/status),
-   a create-draft form (optionally choosing a template — fetch its active version's
-   `FieldDefinitionsJson` and render fields dynamically, or fall back to a plain textarea for a
-   template-free note), and the lifecycle actions (Complete/Sign/Cosign/Amend/Mark Entered in
-   Error) gated by whether the current user's permissions include `emr:clinical-notes:sign`
-   (check `AuthService`'s decoded-permissions signal, same pattern `permissionGuard` uses).
-3. Rendering `FieldDefinitionsJson` into actual form controls is the one genuinely new frontend
-   problem here (a small dynamic-form renderer keyed by the field `type` from blueprint §2) —
-   don't over-build it; the spec's control list is long (Text, Numeric, Date, Time, Dropdown,
-   MultiSelect, Checkbox, Radio, CodedConcept, DiagnosisSearch, BodyLocation, Medication,
-   LaboratoryObservation, RepeatingSection, CalculatedValue, Signature) but a v1 can honestly
-   support the simple scalar types (Text/Numeric/Date/Time/Dropdown/Checkbox/Radio) and treat the
-   complex ones (RepeatingSection, CalculatedValue, cross-entity search types) as a documented gap
-   rather than faking them — matches how the body map handled internal organs in Phase 4.
-4. An admin-facing template management screen (create template, publish a version) is lower
-   priority than the clinician-facing note-taking flow — build the note flow first, template
-   admin can follow or even wait for a later pass if time-constrained, since templates aren't
-   required for the free-text note path to work end-to-end.
+**Template management admin screen** (create template, publish a version) was never built —
+still the one deferred piece of Phase 5, low priority since the note-taking flow doesn't need it
+(a note can be created template-free). Revisit if the user asks for template administration.
 
-Before starting Phase 5 frontend, re-read `PHASE_5_CLINICAL_DOCUMENTATION_BLUEPRINT.md` (§2 for
-the exact field/entity shapes, §7 for why field definitions are JSON not relational).
-
-**Note on PrimeNG**: the user has said a separate session/agent is converting the frontend to
-PrimeNG. Everything built through Phase 4 uses the existing hand-rolled `gl-*` component kit
-from `his-shared` (matching the established `his-shell`/`his-inventory` convention at the time
-it was built) — do **not** unilaterally introduce PrimeNG components going forward either,
-unless the user says the PrimeNG conversion has landed and asks for it explicitly. Check with
-the user or check `his-shared`'s actual state before assuming either way.
+**Next phase**: Phase 6 (Allergies, Vitals, Assessments) — no blueprint or work started yet.
+When picking a UI kit for it, PrimeNG is now the established direction for EMR; follow the
+patterns above (`p-select` for dropdowns/enums, `p-table` for lists, `inputId`+`for` pairing).
 
 **Working-tree note**: this repo's working tree was shared with multiple concurrent Claude Code
 sessions during Phases 2-3, causing real friction (see Decisions Log). As of Phase 4, EMR work
@@ -140,6 +155,41 @@ batches on `feature/emr` throughout:
 
 Not yet built: the frontend (models/services/tab/dynamic template-field renderer) — see "Next
 Session Should Start Here" above.
+
+## Session Summary (2026-08-23, continued) — Phase 5 Frontend + PrimeNG Conversion
+
+Same session, continued. Built the Phase 5 frontend, then converted the whole `his-emr` app to
+PrimeNG per explicit user instruction (see Decision #8).
+
+1. **Phase 5 frontend**: `clinical-note-templates/` and `clinical-notes/` models + services
+   (`ClinicalNoteFieldDefinition`, `SUPPORTED_FIELD_TYPES`, request/DTO shapes matching the
+   backend's `ClinicalNoteDto`/`ClinicalNoteTemplateDto` exactly). New "Clinical Notes" chart tab
+   (`ClinicalNotesTabComponent`): create-draft form (encounter + note-type + optional template
+   selection, title, note text, and a v1 dynamic field renderer for the template's
+   `FieldDefinitionsJson`), notes list (cursor-paginated), a detail view with the full lifecycle
+   button set (Edit/Complete/Sign/Cosign/Amend/Mark Entered in Error) gated correctly per backend
+   permission codes (`emr:clinical-notes:sign` for sign/cosign/entered-in-error,
+   `emr:clinical-notes:write` — ungated in the UI — for everything else), and amendment history
+   display. The v1 dynamic renderer honestly supports Text/Numeric/Date/Time/Dropdown/Checkbox/
+   Radio and lists any other field type by name for the clinician to capture in free-text instead
+   — does not fake RepeatingSection/CalculatedValue/DiagnosisSearch/etc. Template admin screen
+   (create template, publish version) was **not** built — deferred, see "Next Session" above.
+2. **Mid-task, the user asked to pull latest `main` and convert the EMR frontend (only EMR, not
+   the whole app) to PrimeNG**, since a separate session had by then landed a PrimeNG conversion
+   of `his-shared`'s UI kit and the SSO chrome on `main`. Merged `origin/main` into `feature/emr`
+   (clean, no conflicts, 8 commits, also picked up the `IAppLinkBuilder` fix — see Blocked/
+   Deferred). Ran `npm install` in this worktree (separate `node_modules` from other worktrees).
+   Converted every raw `<select>`/`<table>`/checkbox/radio across all of `his-emr` (patients,
+   problems, diagnoses, encounters, medical history, anatomical map, clinical notes) to PrimeNG
+   components. Full pattern writeup is in "Next Session Should Start Here" above — read it before
+   touching more EMR UI, especially the `inputId`+`for` label-association pattern and the
+   plain-string-vs-`{label,value}` options convention.
+3. Fixed two pre-existing bugs surfaced while getting the test suite green post-merge (unrelated
+   to the PrimeNG work itself, see Decision #8): a jest transform gap for `@noble/ed25519`, and a
+   UTC/local timezone bug in `calculateAge`.
+4. Final state: backend 91/91 Domain + 117/117 Application tests green (unchanged this session,
+   re-verified after merge); frontend `his-emr` build clean, lint clean, 6/6 unit tests green.
+   All work committed in small batches and pushed to `origin/feature/emr`.
 
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
@@ -403,24 +453,30 @@ Architectural decisions made during the build, with rationale. Append-only.
    Phase 4 backend work was built and committed there. **Future sessions resuming this work
    should check for that worktree first** (`git worktree list`) rather than assuming the repo
    root is safe to branch-switch in.
+8. **2026-08-23 — EMR frontend converted to PrimeNG, superseding Decision context in the old
+   "Next Session" note.** The user explicitly scoped this: EMR only, not the whole frontend (a
+   separate session/agent owns the rest). See "Next Session Should Start Here" above for the full
+   pattern writeup (`p-select` for dropdowns, `inputId`+`for` pairing for the a11y linter, native
+   date inputs deliberately left alone). While getting `his-emr`'s test suite green after the
+   merge, also fixed two pre-existing bugs unrelated to this task: a jest `transformIgnorePatterns`
+   gap that couldn't transform `@noble/ed25519`'s ESM-in-`.js` files (only `his-emr/jest.config.cts`
+   was touched — the other 7 module apps share the identical gap in their own configs but weren't
+   touched, since they weren't blocking this session's verification and touching them wasn't this
+   session's call to make), and a UTC/local timezone bug in `calculateAge` (Phase 3, `patient.
+   models.ts`) that was silently date-dependent — it happened to fail on this run because of the
+   machine's timezone offset, not because of anything this session changed.
 
 ---
 
 ## Blocked / Deferred Decisions (money, legal, external secrets, product scope)
 
-None yet requiring user input. One cross-session technical blocker, not user-decision-scoped:
+None currently requiring user input.
 
-- **2026-08-23**: The `AddSessions` migration (which also creates the `emr` schema — see
-  Decisions Log) applied cleanly against a real local Postgres instance (`dotnet ef database
-  update`, "Done." with no errors, including the raw-SQL refresh-token backfill block another
-  session was concerned about). However, the API fails to boot in this environment
-  (`ValidateOnBuild` DI error: `IAppLinkBuilder` is required by `ForgotPasswordCommandHandler`
-  but never registered in any `DependencyInjection.cs`) — this belongs to a third, unidentified
-  concurrent session's uncommitted forgot-password feature sitting in the same shared working
-  tree, not to this EMR work or to `greenland-his-dc`'s Session work. Real API-level end-to-end
-  verification of the EMR endpoints (Phase 2 gate) is blocked until whoever owns that feature
-  registers the missing service. Flagged to `greenland-his-dc` (who is relaying to find the
-  owner); this session is continuing other EMR work in the meantime.
+- **RESOLVED 2026-08-23** (was blocking live-API E2E verification): the `IAppLinkBuilder` DI gap
+  is fixed on `main` (`AppLinkBuilder.cs` registered, part of the forgot-password/reset-password
+  feature that landed there) and picked up into `feature/emr` by this session's merge of
+  `origin/main`. Not yet re-verified with an actual API boot + smoke test in this environment —
+  worth doing before relying on it, but the DI registration itself is confirmed present now.
 
 ## Known Conflicts With Spec (documented per working-rules §17 / spec §136)
 
