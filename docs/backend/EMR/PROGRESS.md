@@ -34,8 +34,8 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 6 | Allergies, Vitals, Assessments | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified |
 | 7 | Orders and Results | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. Lab result "Correct" UI deferred (backend complete) |
 | 8 | Medications | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. No drug-interaction/safety checks (spec forbids fabricating pharmacological knowledge) |
-| 9 | Nursing | ⬜ NOT STARTED |
-| 10 | Outpatient Complete Workflow | ⬜ NOT STARTED |
+| 9 | Nursing | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. Reused Assessment (Phase 6) + ClinicalNote/NursingNote (Phase 5); tasks/escalation/device-tracking deferred |
+| 10 | Outpatient Complete Workflow | ⬜ NOT STARTED — validation phase, not new entities; needs a real end-to-end journey walkthrough |
 | 11 | Inpatient Workflow | ⬜ NOT STARTED |
 | 12 | Emergency Workflow | ⬜ NOT STARTED |
 | 13 | Surgery and Procedures | ⬜ NOT STARTED |
@@ -55,45 +55,46 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-8 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**152/152 Domain tests, 173/173 Application tests, all green.** Frontend `his-emr`: build clean,
+**Phases 0-9 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**169/169 Domain tests, 186/186 Application tests, all green.** Frontend `his-emr`: build clean,
 lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors, most recently
-re-verified after Phase 8 (see that session summary below).
+re-verified after Phase 9 (see that session summary below).
 
 **Deferred piece of Phase 7** (still open): `LaboratoryResult.CreateCorrection` is fully
 implemented and tested on the backend (`POST /emr/lab-results/{id}/correction`), but the Lab
 Results tab doesn't expose a "Correct" action yet. Low priority; add an inline form mirroring the
 Clinical Notes tab's Amend form pattern if the user asks for it.
 
-**Next phase: Phase 9 (Nursing)** — no blueprint or work started yet. Covers spec §29 (Nursing
-Module), §30 (Care Plans), §31 (Intake and Output), §32 (Wound Documentation). Before designing
-new entities, check what's already reusable — this phase has more overlap with earlier phases
-than any before it:
-- §29 lists "Fall risk", "Pressure injury risk", "Pain assessment", "Nutrition" as nursing
-  assessment types — these are exactly what the generic `Assessment` entity from Phase 6 already
-  models (`AssessmentType` free text; `COMMON_ASSESSMENT_TYPES` in the frontend already suggests
-  "Fall Risk", "Pressure Injury Risk", "Pain Assessment", "Nutritional Screening"). No new entity
-  needed for these — just use `Assessment` as-is.
-- §29's "Nursing progress notes" and "shift handover" map directly onto `ClinicalNote` with
-  `NoteType = NursingNote` (already in the Phase 5 enum). No new entity needed.
-- §31 (Intake/Output) and §32 (Wound Documentation) are genuinely new shapes and need their own
-  entities. §30 (Care Plans) likewise (`Problem`/`Goal`/`Target`/`Intervention`/`Responsible`/
-  dates/`Progress`/`Outcome`/`Status` — no existing entity covers a multi-field care plan).
-- §32 says "Use body-map integration where appropriate" — reuse `Laterality` (already shared
-  with `ImagingStudy`/`AnatomicalFinding`) and consider an optional `AnatomicalStructureId` FK
-  rather than inventing new anatomy modeling.
-- "Nursing tasks"/"escalation" (§29) point at Clinical Tasks (spec §63) and Clinical
-  Communications (§64) — those are their own separate numbered domains in spec §5, not explicitly
-  one of the 22 named phases covered so far. Treat building a task-queue/escalation system as
-  out of scope for Phase 9 unless the user asks for it; note it as a gap in the Phase 9 blueprint
-  rather than half-building it.
+**Next phase: Phase 10 (Outpatient Complete Workflow) is different in kind from every phase so
+far.** Spec's own description is one line: "Validate complete clinic journey from encounter start
+through follow-up." This is not a new-entities phase — every piece needed (Patient, Encounter,
+Problem, Diagnosis, Vitals, Allergies, Clinical Notes, Orders, Lab/Imaging/Pathology results,
+Medications, Assessments) already exists and is individually tested. Phase 10's job is proving
+they compose correctly into one real outpatient journey, end to end, against the live API this
+session finally got booting (Phase 6 onward). Concretely this means:
+1. Boot the API against the real local Postgres instance (see any Phase 6-9 session summary for
+   the exact `dotnet ef database update` + `ASPNETCORE_ENVIRONMENT=Development dotnet run`
+   steps) and actually drive a full outpatient visit through the HTTP API (or the frontend, if a
+   browser is available in that environment) — register/find a patient, open an encounter,
+   record vitals and allergies, add a problem and diagnosis, place and result a lab order, write
+   and sign a clinical note, prescribe a medication, complete the encounter — and confirm each
+   step's data shows up correctly on subsequent reads (especially the patient timeline, which
+   should show every one of these as a distinct event by now).
+2. This is where cross-phase bugs that unit tests can't catch would surface (e.g. a DTO field
+   mismatch between what one phase's frontend sends and what actually made it into another
+   phase's backend contract, since no phase so far has been exercised against a real running
+   frontend+API+database stack together). Fix anything found; do not just document it and move on
+   — that's the entire point of this phase.
+3. Clean up any test data created during this verification pass (per the working rules' "real
+   verification" requirement) once the walkthrough is confirmed working.
+4. No new blueprint doc needed unless the walkthrough surfaces a genuine gap worth documenting.
 
-When picking a UI kit, PrimeNG is the established direction for EMR now; follow the patterns from
-Phase 6/7/8 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
+PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
+from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
 fields, `inputId`+`for` pairing for the a11y linter, cursor pagination via
 `CursorPagedResult<T>`/`PaginatedResponse<T>` for any list that can grow unbounded per patient,
-real EF migration + live Postgres + API-boot verification as part of finishing the phase, not an
+real EF migration + live Postgres + API-boot verification as part of finishing a phase, not an
 optional extra — see Decision #9).
 
 **PrimeNG conversion has landed and IS the current UI kit** — this is a change from earlier
@@ -350,6 +351,52 @@ rules warn against):
 6. Frontend: `medication-orders/`, `medication-reconciliations/` models + services, two new chart
    tabs (Medications, Medication Reconciliation) built with PrimeNG throughout. `his-emr` build
    clean, lint clean, 6/6 unit tests green.
+
+## Session Summary (2026-08-23, continued) — Phase 9: Nursing
+
+Same session, continued autonomously through the night per the user's explicit instruction (no
+stopping, make scope calls independently, escalate only on money/legal/secrets). Wrote
+`PHASE_9_NURSING_BLUEPRINT.md` first — this phase had the most reuse-vs-build analysis of any
+phase so far:
+
+1. **Reused rather than rebuilt**: spec §29's nursing assessment types (fall risk, pressure
+   injury risk, pain, nutrition, mobility, skin, ADLs, neuro/respiratory observations) all map
+   directly onto the generic `Assessment` entity from Phase 6 — no new entity. §29's "nursing
+   progress notes"/"shift handover" map onto `ClinicalNote` with `NoteType = NursingNote`
+   (already in the Phase 5 enum) — no new entity. This is the first phase where "what's already
+   reusable" was the primary design question rather than "what new entity is needed."
+2. `CarePlan`: a living document (spec §30) — `RecordProgress` mutates freely while `Active`,
+   `Close` moves it to a terminal status (`Achieved`/`NotAchieved`/`Discontinued`) with an
+   outcome.
+3. `IntakeOutputRecord`: append-only (spec §31), no `Update` — a wrong entry gets a new corrected
+   entry, matching the paper-flowsheet convention nurses already use. Shift/daily totals (spec's
+   explicit requirement) are **computed in the query handler from existing records**, not stored
+   as a separate aggregate that could drift — `GetIntakeOutputTotalsForPatientQueryHandler` takes
+   a generic `[From, To)` window so the same handler serves both a shift-length and a
+   calendar-day-length request.
+4. `WoundAssessment`: one row per point-in-time assessment (spec §32's "longitudinal" tracking
+   means a series over time, not one mutable record), no `Update`. Reuses `Laterality` (shared
+   with `ImagingStudy`/`AnatomicalFinding`) and an optional `AnatomicalStructureId` FK for "body-
+   map integration where appropriate" instead of inventing new anatomy modeling. Clinical images
+   are a documented gap — this codebase has no file-storage/attachment infrastructure anywhere
+   yet (that's Phase 15).
+5. **Deferred, not built**: nursing tasks, shift handover as a discrete workflow (beyond the
+   narrative note), escalation, and device/tube/catheter tracking. These point at Clinical Tasks
+   (spec §63) and Clinical Communications (spec §64) — separate bounded domains in spec §5's list
+   of 50, not one of the 22 named phases covered so far. Building a task-queue/escalation system
+   here would have been scope creep beyond what Phase 9 actually specifies.
+6. Tests: 17 new Domain tests (including a direct test of the totals-aggregation query handler,
+   confirming it sums only records within the requested range), 13 new Application tests. Final
+   backend suite: **169/169 Domain, 186/186 Application — all green.**
+7. New migration `AddNursing` (3 tables). Applied to the same real local Postgres instance used
+   for Phase 6-8 verification, then re-booted the full API and confirmed via
+   `/swagger/v1/swagger.json` that `/emr/care-plans`, `/emr/intake-output`, and
+   `/emr/wound-assessments` are registered with zero DI/startup errors.
+8. Frontend: `care-plans/`, `intake-output-records/`, `wound-assessments/` models + services,
+   three new chart tabs (Care Plans, Intake/Output, Wound Assessments) built with PrimeNG
+   throughout — no new tabs for the reused Assessment/ClinicalNote paths, since the existing
+   Assessments and Clinical Notes tabs already cover them. `his-emr` build clean, lint clean,
+   6/6 unit tests green.
 
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
