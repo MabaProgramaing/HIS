@@ -1,16 +1,28 @@
 <gl-admin-page-layout title="Admin" backLink="/" backLabel="Back to launcher">
   <div class="admin-home-page__grid">
     <a class="admin-home-tile" routerLink="/admin/users">
-      <span class="admin-home-tile__label">Users</span>
-      <span class="admin-home-tile__hint">Create accounts, view roles</span>
+      <p-card class="admin-home-tile__card">
+        <div class="admin-home-tile__text">
+          <span class="admin-home-tile__label">Users</span>
+          <span class="admin-home-tile__hint">Create accounts, view roles</span>
+        </div>
+      </p-card>
     </a>
     <a class="admin-home-tile" routerLink="/admin/roles">
-      <span class="admin-home-tile__label">Roles</span>
-      <span class="admin-home-tile__hint">Define permission sets</span>
+      <p-card class="admin-home-tile__card">
+        <div class="admin-home-tile__text">
+          <span class="admin-home-tile__label">Roles</span>
+          <span class="admin-home-tile__hint">Define permission sets</span>
+        </div>
+      </p-card>
     </a>
     <a class="admin-home-tile" routerLink="/admin/audit">
-      <span class="admin-home-tile__label">Audit log</span>
-      <span class="admin-home-tile__hint">Security event history</span>
+      <p-card class="admin-home-tile__card">
+        <div class="admin-home-tile__text">
+          <span class="admin-home-tile__label">Audit log</span>
+          <span class="admin-home-tile__hint">Security event history</span>
+        </div>
+      </p-card>
     </a>
   </div>
 </gl-admin-page-layout>

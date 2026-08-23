@@ -1,6 +1,6 @@
 <gl-admin-page-layout title="Roles">
   @if (errorMessage()) {
-    <p class="admin-list-page__error">{{ errorMessage() }}</p>
+    <p-message severity="error">{{ errorMessage() }}</p-message>
   }
 
   <div class="admin-list-page__toolbar">
@@ -10,30 +10,34 @@
   </div>
 
   @if (showCreateForm()) {
-    <form class="admin-form" [formGroup]="form" (ngSubmit)="submit()">
-      <gl-input label="Name" formControlName="name" />
-      <gl-input label="Description" formControlName="description" />
+    <p-card class="admin-form">
+      <form class="admin-form__form" [formGroup]="form" (ngSubmit)="submit()">
+        <gl-input label="Name" formControlName="name" />
+        <gl-input label="Description" formControlName="description" />
 
-      <div class="admin-form__field">
-        <span class="admin-form__label">Permissions</span>
-        <div class="admin-form__checkbox-list">
-          @for (permission of permissions(); track permission.code) {
-            <label class="admin-form__checkbox" [title]="permission.description">
-              <input
-                type="checkbox"
-                [checked]="selectedPermissionCodes().has(permission.code)"
-                (change)="togglePermission(permission.code)"
-              />
-              {{ permission.code }}
-            </label>
-          }
+        <div class="admin-form__field">
+          <span class="admin-form__label">Permissions</span>
+          <div class="admin-form__checkbox-list">
+            @for (permission of permissions(); track permission.code) {
+              <label class="admin-form__checkbox" [title]="permission.description">
+                <p-checkbox
+                  [inputId]="'perm-' + permission.code"
+                  [binary]="true"
+                  [ngModel]="selectedPermissionCodes().has(permission.code)"
+                  [ngModelOptions]="{ standalone: true }"
+                  (onChange)="togglePermission(permission.code)"
+                />
+                {{ permission.code }}
+              </label>
+            }
+          </div>
         </div>
-      </div>
 
-      <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
-        Create
-      </gl-button>
-    </form>
+        <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
+          Create
+        </gl-button>
+      </form>
+    </p-card>
   }
 
   <gl-data-table

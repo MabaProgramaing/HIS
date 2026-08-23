@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { MessageModule } from 'primeng/message';
 import {
   AdminPageLayoutComponent,
   AuditAdminService,
@@ -13,7 +14,7 @@ const PAGE_SIZE = 25;
 @Component({
   selector: 'his-shell-audit-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AdminPageLayoutComponent, DataTableComponent],
+  imports: [AdminPageLayoutComponent, DataTableComponent, MessageModule],
   templateUrl: './audit-list.page.html',
   styleUrl: './audit-list.page.scss',
 })

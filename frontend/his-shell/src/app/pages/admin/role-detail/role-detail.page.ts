@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { CardModule } from 'primeng/card';
+import { CheckboxModule } from 'primeng/checkbox';
+import { MessageModule } from 'primeng/message';
 import {
   AdminPageLayoutComponent,
   ButtonComponent,
@@ -18,7 +21,16 @@ const PROTECTED_ROLE_NAME = 'Administrator';
 @Component({
   selector: 'his-shell-role-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, AdminPageLayoutComponent, ButtonComponent, InputComponent],
+  imports: [
+    ReactiveFormsModule,
+    FormsModule,
+    AdminPageLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    CardModule,
+    CheckboxModule,
+    MessageModule,
+  ],
   templateUrl: './role-detail.page.html',
   styleUrl: './role-detail.page.scss',
 })

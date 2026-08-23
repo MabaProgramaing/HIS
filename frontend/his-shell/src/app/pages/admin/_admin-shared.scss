@@ -1,12 +1,6 @@
 // Shared by every admin list/detail page (users, roles, audit) -- @use'd, not copy-pasted, so the
 // create-form and toolbar look identical everywhere without three near-duplicate stylesheets.
 
-.admin-list-page__error {
-  margin: 0;
-  color: var(--gl-color-danger);
-  font-size: var(--gl-font-size-sm);
-}
-
 .admin-list-page__toolbar {
   display: flex;
   justify-content: flex-end;
@@ -19,6 +13,20 @@
   --p-card-body-gap: var(--gl-space-3);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius);
+
+  // p-card's own flex/gap only spaces .p-card-body's *own* children (title/content/footer as
+  // blocks) -- whatever we project *inside* .p-card-content needs the same treatment to stack.
+  ::ng-deep .p-card-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--p-card-body-gap);
+
+    // p-tag is inline-flex and sizes to its own content -- without this, flex's default
+    // align-items: stretch forces it to fill the card's full width like a bar.
+    > p-tag {
+      align-self: flex-start;
+    }
+  }
 
   h2 {
     margin: 0;

@@ -3,40 +3,44 @@
     <p>Loading...</p>
   } @else if (role(); as role) {
     @if (errorMessage()) {
-      <p class="admin-list-page__error">{{ errorMessage() }}</p>
+      <p-message severity="error">{{ errorMessage() }}</p-message>
     }
 
     @if (isProtected()) {
       <p class="admin-card__hint">The "{{ role.name }}" role is built-in and cannot be edited or deleted.</p>
     }
 
-    <form class="admin-form" [formGroup]="form" (ngSubmit)="save()">
-      <gl-input label="Name" formControlName="name" />
-      <gl-input label="Description" formControlName="description" />
+    <p-card class="admin-form">
+      <form class="admin-form__form" [formGroup]="form" (ngSubmit)="save()">
+        <gl-input label="Name" formControlName="name" />
+        <gl-input label="Description" formControlName="description" />
 
-      <div class="admin-form__field">
-        <span class="admin-form__label">Permissions</span>
-        <div class="admin-form__checkbox-list">
-          @for (permission of permissions(); track permission.code) {
-            <label class="admin-form__checkbox" [title]="permission.description">
-              <input
-                type="checkbox"
-                [checked]="selectedPermissionCodes().has(permission.code)"
-                [disabled]="isProtected()"
-                (change)="togglePermission(permission.code)"
-              />
-              {{ permission.code }}
-            </label>
-          }
+        <div class="admin-form__field">
+          <span class="admin-form__label">Permissions</span>
+          <div class="admin-form__checkbox-list">
+            @for (permission of permissions(); track permission.code) {
+              <label class="admin-form__checkbox" [title]="permission.description">
+                <p-checkbox
+                  [inputId]="'perm-' + permission.code"
+                  [binary]="true"
+                  [disabled]="isProtected()"
+                  [ngModel]="selectedPermissionCodes().has(permission.code)"
+                  [ngModelOptions]="{ standalone: true }"
+                  (onChange)="togglePermission(permission.code)"
+                />
+                {{ permission.code }}
+              </label>
+            }
+          </div>
         </div>
-      </div>
 
-      @if (!isProtected()) {
-        <gl-button variant="primary" [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">
-          Save changes
-        </gl-button>
-      }
-    </form>
+        @if (!isProtected()) {
+          <gl-button variant="primary" [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">
+            Save changes
+          </gl-button>
+        }
+      </form>
+    </p-card>
 
     @if (!isProtected()) {
       <gl-button variant="danger" [loading]="deleting()" (pressed)="delete()">Delete role</gl-button>
