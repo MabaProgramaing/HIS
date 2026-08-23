@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { AnatomicalStructure } from '../../anatomical-structures/anatomical-structure.models';
 import { AnatomicalStructureService } from '../../anatomical-structures/anatomical-structure.service';
@@ -27,7 +29,7 @@ import { BodyRegion } from '../body-map/body-map.models';
 @Component({
   selector: 'his-emr-anatomical-map-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, BodyMapComponent],
+  imports: [ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule],
   template: `
     <div class="anatomical-map-tab">
       <section class="anatomical-map-tab__map">
@@ -56,12 +58,14 @@ import { BodyRegion } from '../body-map/body-map.models';
 
         <label class="anatomical-map-tab__field">
           Or search the full structure list
-          <select (change)="onStructurePicked($any($event.target).value)">
-            <option value="">Select structure...</option>
-            @for (structure of structures(); track structure.id) {
-              <option [value]="structure.id">{{ structure.displayName }}</option>
-            }
-          </select>
+          <p-select
+            [options]="structureOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="structurePickerValue()"
+            (ngModelChange)="onStructurePicked($event)"
+            placeholder="Select structure..."
+          />
         </label>
       </section>
 
@@ -72,21 +76,13 @@ import { BodyRegion } from '../body-map/body-map.models';
             @if (selectedStructureSupportsLaterality()) {
               <label class="anatomical-map-tab__field">
                 Laterality
-                <select formControlName="laterality">
-                  <option value="Left">Left</option>
-                  <option value="Right">Right</option>
-                  <option value="Bilateral">Bilateral</option>
-                </select>
+                <p-select formControlName="laterality" [options]="lateralityOptions" />
               </label>
             }
 
             <label class="anatomical-map-tab__field">
               Category
-              <select formControlName="findingCategory">
-                @for (option of categoryOptions; track option) {
-                  <option [ngValue]="option">{{ option }}</option>
-                }
-              </select>
+              <p-select formControlName="findingCategory" [options]="categoryOptions" />
             </label>
 
             <gl-input label="Finding Type" formControlName="findingType" />
@@ -94,20 +90,12 @@ import { BodyRegion } from '../body-map/body-map.models';
 
             <label class="anatomical-map-tab__field">
               Severity
-              <select formControlName="severity">
-                @for (option of severityOptions; track option) {
-                  <option [ngValue]="option">{{ option }}</option>
-                }
-              </select>
+              <p-select formControlName="severity" [options]="severityOptions" />
             </label>
 
             <label class="anatomical-map-tab__field">
               Verification
-              <select formControlName="verificationStatus">
-                @for (option of verificationOptions; track option) {
-                  <option [ngValue]="option">{{ option }}</option>
-                }
-              </select>
+              <p-select formControlName="verificationStatus" [options]="verificationOptions" />
             </label>
 
             <label class="anatomical-map-tab__field">
@@ -131,22 +119,20 @@ import { BodyRegion } from '../body-map/body-map.models';
         } @else if (findings().length === 0) {
           <p class="anatomical-map-tab__empty">No anatomical findings recorded.</p>
         } @else {
-          <table class="anatomical-map-tab__table">
-            <thead>
+          <p-table [value]="findings()">
+            <ng-template #header>
               <tr><th>Structure</th><th>Side</th><th>Type</th><th>Severity</th><th>Status</th></tr>
-            </thead>
-            <tbody>
-              @for (finding of findings(); track finding.id) {
-                <tr>
-                  <td>{{ finding.anatomicalStructureName }}</td>
-                  <td>{{ finding.laterality }}</td>
-                  <td>{{ finding.findingType }}</td>
-                  <td>{{ finding.severity }}</td>
-                  <td>{{ finding.clinicalStatus }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+            </ng-template>
+            <ng-template #body let-finding>
+              <tr>
+                <td>{{ finding.anatomicalStructureName }}</td>
+                <td>{{ finding.laterality }}</td>
+                <td>{{ finding.findingType }}</td>
+                <td>{{ finding.severity }}</td>
+                <td>{{ finding.clinicalStatus }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
         }
       </section>
     </div>
@@ -174,6 +160,12 @@ export class AnatomicalMapTabComponent implements OnInit {
   protected readonly categoryOptions = FINDING_CATEGORY_OPTIONS;
   protected readonly severityOptions = FINDING_SEVERITY_OPTIONS;
   protected readonly verificationOptions = FINDING_VERIFICATION_STATUS_OPTIONS;
+  protected readonly lateralityOptions: Laterality[] = ['Left', 'Right', 'Bilateral'];
+
+  protected readonly structurePickerValue = signal<string | null>(null);
+  protected readonly structureOptions = computed(() =>
+    this.structures().map((structure) => ({ label: structure.displayName, value: structure.id })),
+  );
 
   protected readonly form = this.formBuilder.nonNullable.group({
     laterality: ['NotApplicable' as Laterality, Validators.required],
@@ -217,6 +209,7 @@ export class AnatomicalMapTabComponent implements OnInit {
 
   protected onRegionSelected(region: BodyRegion): void {
     this.selectedRegion.set(region);
+    this.structurePickerValue.set(null);
 
     const structure = this.structures().find((s) => s.code === region.code);
 
@@ -229,11 +222,12 @@ export class AnatomicalMapTabComponent implements OnInit {
     this.form.patchValue({ laterality: region.laterality });
   }
 
-  protected onStructurePicked(structureId: string): void {
+  protected onStructurePicked(structureId: string | null): void {
     if (!structureId) {
       return;
     }
 
+    this.structurePickerValue.set(structureId);
     this.selectedRegion.set(null);
     this.selectedStructureId.set(structureId);
     this.form.patchValue({ laterality: 'NotApplicable' });
