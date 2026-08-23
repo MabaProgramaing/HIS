@@ -8,7 +8,7 @@ export class ItemService {
   private readonly apiClient = inject(ApiClient);
 
   list(search: string | null, afterId: string | null, pageSize = 20): Observable<PaginatedResponse<Item>> {
-    return this.apiClient.get<PaginatedResponse<Item>>('/api/v1/inventory/items', {
+    return this.apiClient.get<PaginatedResponse<Item>>('/inventory/items', {
       search: search ?? undefined,
       afterId: afterId ?? undefined,
       pageSize,
@@ -16,42 +16,42 @@ export class ItemService {
   }
 
   getById(id: string): Observable<Item> {
-    return this.apiClient.get<Item>(`/api/v1/inventory/items/${id}`);
+    return this.apiClient.get<Item>(`/inventory/items/${id}`);
   }
 
   create(request: CreateItemRequest, idempotencyKey: string): Observable<{ id: string }> {
-    return this.apiClient.post<{ id: string }>('/api/v1/inventory/items', request, idempotencyKey);
+    return this.apiClient.post<{ id: string }>('/inventory/items', request, idempotencyKey);
   }
 
   update(request: UpdateItemRequest): Observable<void> {
-    return this.apiClient.put<void>(`/api/v1/inventory/items/${request.id}`, request);
+    return this.apiClient.put<void>(`/inventory/items/${request.id}`, request);
   }
 
   setActive(id: string, isActive: boolean): Observable<void> {
-    return this.apiClient.put<void>(`/api/v1/inventory/items/${id}/active`, { isActive });
+    return this.apiClient.put<void>(`/inventory/items/${id}/active`, { isActive });
   }
 
   listCategories(): Observable<ItemCategory[]> {
-    return this.apiClient.get<ItemCategory[]>('/api/v1/inventory/item-categories');
+    return this.apiClient.get<ItemCategory[]>('/inventory/item-categories');
   }
 
   createCategory(request: { code: string; name: string }, idempotencyKey: string): Observable<{ id: string }> {
-    return this.apiClient.post<{ id: string }>('/api/v1/inventory/item-categories', request, idempotencyKey);
+    return this.apiClient.post<{ id: string }>('/inventory/item-categories', request, idempotencyKey);
   }
 
   setCategoryActive(id: string, isActive: boolean): Observable<void> {
-    return this.apiClient.put<void>(`/api/v1/inventory/item-categories/${id}/active`, { isActive });
+    return this.apiClient.put<void>(`/inventory/item-categories/${id}/active`, { isActive });
   }
 
   listUnitsOfMeasure(): Observable<UnitOfMeasure[]> {
-    return this.apiClient.get<UnitOfMeasure[]>('/api/v1/inventory/units-of-measure');
+    return this.apiClient.get<UnitOfMeasure[]>('/inventory/units-of-measure');
   }
 
   createUnitOfMeasure(request: { code: string; name: string }, idempotencyKey: string): Observable<{ id: string }> {
-    return this.apiClient.post<{ id: string }>('/api/v1/inventory/units-of-measure', request, idempotencyKey);
+    return this.apiClient.post<{ id: string }>('/inventory/units-of-measure', request, idempotencyKey);
   }
 
   setUnitOfMeasureActive(id: string, isActive: boolean): Observable<void> {
-    return this.apiClient.put<void>(`/api/v1/inventory/units-of-measure/${id}/active`, { isActive });
+    return this.apiClient.put<void>(`/inventory/units-of-measure/${id}/active`, { isActive });
   }
 }
