@@ -124,8 +124,11 @@ try
     {
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        if (app.Environment.IsDevelopment())
-            dbContext.Database.Migrate();
+        // Every environment, not just Development: nothing in the deploy pipeline applies
+        // migrations any other way, and EF's migration lock (__EFMigrationsHistory) makes this
+        // safe to run on every boot even with concurrent starts. Matches IdentitySeeder below,
+        // which already runs unconditionally for the same reason.
+        dbContext.Database.Migrate();
 
         await IdentitySeeder.SeedAsync(
             dbContext,
