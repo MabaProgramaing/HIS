@@ -1,3 +1,4 @@
+using System.Net;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
 using GreenLand.API.Middleware;
@@ -5,10 +6,12 @@ using GreenLand.Application;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Identity;
 using GreenLand.Infrastructure;
+using GreenLand.Infrastructure.Services;
 using GreenLand.Persistence;
 using GreenLand.Persistence.Seed;
 using Hangfire;
 using Hangfire.PostgreSql;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -36,6 +39,26 @@ try
 
     var connectionString = builder.Configuration.GetConnectionString("Database")!;
     var redisConnectionString = builder.Configuration.GetConnectionString("Redis")!;
+
+    var sessionSecuritySettings = builder.Configuration.GetSection(SessionSecuritySettings.SectionName).Get<SessionSecuritySettings>()
+        ?? new SessionSecuritySettings();
+
+    // Trust ASP.NET Core's own ForwardedHeadersMiddleware to walk and validate the proxy chain
+    // (see SessionSecuritySettings) rather than reading X-Forwarded-For by hand anywhere. This must
+    // be configured before the app is built and run early in the pipeline (below), ahead of
+    // anything that reads HttpContext.Connection.RemoteIpAddress.
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+
+        foreach (var proxy in sessionSecuritySettings.TrustedProxies)
+            options.KnownProxies.Add(IPAddress.Parse(proxy));
+
+        foreach (var network in sessionSecuritySettings.TrustedNetworks)
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+    });
 
     builder.Services.AddApplication();
     builder.Services.AddPersistence(builder.Configuration);
@@ -119,6 +142,20 @@ try
             .AddConsoleExporter());
 
     var app = builder.Build();
+
+    // Fail-safe, not fail-closed: an unconfigured trusted-proxy list in Production means
+    // ForwardedHeadersMiddleware trusts nothing and IP resolution silently falls back to today's
+    // behavior (the direct peer, i.e. the nginx container) rather than crash-looping a live
+    // deployment whose Program.cs already migrates the database unconditionally on every boot.
+    if (app.Environment.IsProduction() && sessionSecuritySettings.TrustedProxies.Length == 0 && sessionSecuritySettings.TrustedNetworks.Length == 0)
+    {
+        Log.Warning(
+            "SessionSecurity:TrustedProxies/TrustedNetworks are not configured in Production -- " +
+            "forwarded client IPs will not be trusted, and session/audit records will show the " +
+            "reverse proxy's address instead of the real client IP.");
+    }
+
+    app.UseForwardedHeaders();
 
     using (var scope = app.Services.CreateScope())
     {

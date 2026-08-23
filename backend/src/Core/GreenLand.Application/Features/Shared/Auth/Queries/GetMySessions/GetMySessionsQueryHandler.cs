@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Shared;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,24 +14,31 @@ public sealed class GetMySessionsQueryHandler(IApplicationDbContext dbContext, I
         if (currentUser.UserId is not { } userId)
             return Result.Failure<IReadOnlyCollection<SessionDto>>(Error.Unauthorized("Auth.Unauthenticated", "Authentication is required."));
 
-        // RefreshToken.IsActive is computed (RevokedAt/ExpiresAt vs. DateTimeOffset.UtcNow), not
-        // SQL-translatable, so grouping into sessions happens in memory after a small per-user fetch.
-        var tokens = await dbContext.RefreshTokens
+        // Ordering ("current session first, then most recently active") happens after materializing
+        // rather than via OrderBy/ThenBy in SQL -- a per-user session list is a handful of rows, and
+        // composing a bool-then-DateTimeOffset ORDER BY isn't portable across every provider this
+        // query could run against.
+        var sessions = await dbContext.Sessions
             .AsNoTracking()
-            .Where(t => t.AppUserId == userId)
+            .Where(s => s.AppUserId == userId && s.Status == SessionStatus.Active)
+            .Select(s => new SessionDto(
+                s.Id,
+                s.Id == currentUser.SessionId,
+                s.Status.ToString(),
+                new SessionDeviceDto(s.Browser, s.BrowserVersion, s.OperatingSystem, s.OperatingSystemVersion, s.DeviceType.ToString()),
+                new SessionNetworkDto(s.LastClientIp),
+                s.AuthenticatedAtUtc,
+                s.LastSeenAtUtc,
+                s.AbsoluteExpiresAtUtc,
+                s.AuthenticationMethod,
+                s.MfaCompleted))
             .ToListAsync(cancellationToken);
 
-        var sessions = tokens
-            .GroupBy(t => t.FamilyId)
-            .Where(family => family.Any(t => t.IsActive))
-            .Select(family =>
-            {
-                var active = family.First(t => t.IsActive);
-                return new SessionDto(family.Key, family.Min(t => t.CreatedAt), active.ExpiresAt, active.CreatedByIp);
-            })
-            .OrderByDescending(s => s.StartedAt)
+        var ordered = sessions
+            .OrderByDescending(s => s.IsCurrent)
+            .ThenByDescending(s => s.LastSeenAt)
             .ToList();
 
-        return Result.Success<IReadOnlyCollection<SessionDto>>(sessions);
+        return Result.Success<IReadOnlyCollection<SessionDto>>(ordered);
     }
 }

@@ -21,7 +21,13 @@ public static class AuditEventTypes
     public const string MfaEnabled = "auth.mfa.enabled";
     public const string MfaDisabled = "auth.mfa.disabled";
     public const string PasswordChanged = "auth.password.changed";
+    public const string PasswordResetRequested = "auth.password.reset_requested";
+    public const string PasswordResetCompleted = "auth.password.reset_completed";
     public const string SessionRevoked = "auth.session.revoked";
+    public const string SessionRevokedOthers = "auth.session.revoked_others";
+    public const string SessionRevokedAll = "auth.session.revoked_all";
+    public const string SessionMarkedCompromised = "auth.session.marked_compromised";
+    public const string SessionTimedOut = "auth.session.timed_out";
     public const string PasskeyRegistered = "auth.passkey.registered";
     public const string PasskeyDeleted = "auth.passkey.deleted";
     public const string PasskeyLoginSucceeded = "auth.passkey.login_succeeded";

@@ -9,7 +9,7 @@ public sealed class FakeAuthTokenIssuer : IAuthTokenIssuer
 {
     public List<Guid> IssuedForUserIds { get; } = [];
 
-    public Task<AuthTokensDto> IssueNewSessionAsync(AppUser user, string? ipAddress, CancellationToken cancellationToken = default)
+    public Task<AuthTokensDto> IssueNewSessionAsync(AppUser user, NewSessionContext context, CancellationToken cancellationToken = default)
     {
         IssuedForUserIds.Add(user.Id);
 

@@ -4,7 +4,9 @@ namespace GreenLand.Application.Tests.TestDoubles;
 
 public sealed class FakeCurrentUserService : ICurrentUserService
 {
-    public Guid? UserId => null;
+    public Guid? UserId { get; set; }
+
+    public Guid? SessionId { get; set; }
 
     public string? Username => "test-user";
 

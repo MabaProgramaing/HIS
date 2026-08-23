@@ -76,7 +76,8 @@ public sealed class CompletePasskeyLoginCommandHandler(
         credentialRepository.Update(credential);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var tokens = await authTokenIssuer.IssueNewSessionAsync(user, request.IpAddress, cancellationToken);
+        var tokens = await authTokenIssuer.IssueNewSessionAsync(
+            user, new NewSessionContext(request.IpAddress, request.UserAgent, "passkey", MfaCompleted: true), cancellationToken);
 
         await auditService.RecordAsync(
             AuditEventTypes.PasskeyLoginSucceeded, AuditResults.Success,

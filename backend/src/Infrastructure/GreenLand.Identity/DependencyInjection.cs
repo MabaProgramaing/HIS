@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITotpService, TotpService>();
         services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
+        services.AddSingleton<IUserAgentParser, UserAgentParser>();
 
         var webAuthnSettings = configuration.GetSection(WebAuthnSettings.SectionName).Get<WebAuthnSettings>()
             ?? throw new InvalidOperationException("WebAuthn configuration section is missing.");
@@ -34,6 +35,9 @@ public static class DependencyInjection
         });
         services.AddSingleton<IFido2>(sp => new Fido2(sp.GetRequiredService<Fido2Configuration>()));
         services.AddScoped<IWebAuthnService, WebAuthnService>();
+
+        services.Configure<AppLinkSettings>(configuration.GetSection(AppLinkSettings.SectionName));
+        services.AddSingleton<IAppLinkBuilder, AppLinkBuilder>();
 
         services.AddAuthentication(options =>
             {

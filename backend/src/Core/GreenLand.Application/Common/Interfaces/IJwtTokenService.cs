@@ -8,7 +8,7 @@ public interface IJwtTokenService
 {
     TimeSpan RefreshTokenLifetime { get; }
 
-    AccessTokenResult GenerateAccessToken(AppUser user, IReadOnlyCollection<string> permissions);
+    AccessTokenResult GenerateAccessToken(AppUser user, Guid sessionId, IReadOnlyCollection<string> permissions);
 
     string GenerateRefreshToken();
 

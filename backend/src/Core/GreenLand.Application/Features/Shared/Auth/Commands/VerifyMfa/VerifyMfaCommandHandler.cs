@@ -43,7 +43,8 @@ public sealed class VerifyMfaCommandHandler(
         {
             await cacheService.RemoveAsync(cacheKey, cancellationToken);
 
-            var tokens = await authTokenIssuer.IssueNewSessionAsync(user, request.IpAddress, cancellationToken);
+            var tokens = await authTokenIssuer.IssueNewSessionAsync(
+                user, new NewSessionContext(request.IpAddress, request.UserAgent, "password+totp", MfaCompleted: true), cancellationToken);
 
             await auditService.RecordAsync(
                 AuditEventTypes.MfaVerificationSucceeded, AuditResults.Success,
@@ -62,7 +63,8 @@ public sealed class VerifyMfaCommandHandler(
 
             await cacheService.RemoveAsync(cacheKey, cancellationToken);
 
-            var tokens = await authTokenIssuer.IssueNewSessionAsync(user, request.IpAddress, cancellationToken);
+            var tokens = await authTokenIssuer.IssueNewSessionAsync(
+                user, new NewSessionContext(request.IpAddress, request.UserAgent, "password+recovery_code", MfaCompleted: true), cancellationToken);
 
             await auditService.RecordAsync(
                 AuditEventTypes.MfaRecoveryCodeUsed, AuditResults.Success,

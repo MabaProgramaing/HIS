@@ -63,9 +63,29 @@ export interface UpdateRoleRequest {
   permissionCodes: readonly string[];
 }
 
+export type SessionDeviceType = 'Unknown' | 'Desktop' | 'Mobile' | 'Tablet' | 'Bot';
+
+export interface SessionDevice {
+  browser: string | null;
+  browserVersion: string | null;
+  operatingSystem: string | null;
+  operatingSystemVersion: string | null;
+  deviceType: SessionDeviceType;
+}
+
+export interface SessionNetwork {
+  ip: string | null;
+}
+
 export interface Session {
-  familyId: string;
-  startedAt: string;
-  expiresAt: string;
-  lastKnownIp: string | null;
+  id: string;
+  isCurrent: boolean;
+  status: string;
+  device: SessionDevice;
+  network: SessionNetwork;
+  authenticatedAt: string;
+  lastSeenAt: string;
+  absoluteExpiresAt: string;
+  authenticationMethod: string;
+  mfaCompleted: boolean;
 }

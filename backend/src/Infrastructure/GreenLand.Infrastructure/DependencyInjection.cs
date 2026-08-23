@@ -24,9 +24,13 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
 
+        services.Configure<SessionSecuritySettings>(configuration.GetSection(SessionSecuritySettings.SectionName));
+
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<IClientNetworkContextResolver, ClientNetworkContextResolver>();
+        services.AddSingleton<ISessionSecurityPolicy, SessionSecurityPolicy>();
         services.AddScoped<ICacheService, CacheService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();

@@ -41,7 +41,7 @@ public class VerifyMfaCommandHandlerTests : IDisposable
         var (user, challengeToken) = await SeedUserWithPendingChallenge();
 
         var result = await CreateHandler().Handle(
-            new VerifyMfaCommand(challengeToken, FakeTotpService.ValidCode, "127.0.0.1"), CancellationToken.None);
+            new VerifyMfaCommand(challengeToken, FakeTotpService.ValidCode, "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(user.Id, result.Value.UserId);
@@ -49,7 +49,7 @@ public class VerifyMfaCommandHandlerTests : IDisposable
 
         // Challenge is single-use: presenting it again, even with a correct code, must fail.
         var replay = await CreateHandler().Handle(
-            new VerifyMfaCommand(challengeToken, FakeTotpService.ValidCode, "127.0.0.1"), CancellationToken.None);
+            new VerifyMfaCommand(challengeToken, FakeTotpService.ValidCode, "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(replay.IsFailure);
         Assert.Equal("Auth.InvalidMfaChallenge", replay.FirstError.Code);
@@ -60,7 +60,7 @@ public class VerifyMfaCommandHandlerTests : IDisposable
     {
         var (_, challengeToken) = await SeedUserWithPendingChallenge();
 
-        var result = await CreateHandler().Handle(new VerifyMfaCommand(challengeToken, "000000", "127.0.0.1"), CancellationToken.None);
+        var result = await CreateHandler().Handle(new VerifyMfaCommand(challengeToken, "000000", "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("Auth.InvalidMfaCode", result.FirstError.Code);
@@ -78,7 +78,7 @@ public class VerifyMfaCommandHandlerTests : IDisposable
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var result = await CreateHandler().Handle(new VerifyMfaCommand(challengeToken, "AAAA-BBBB", "127.0.0.1"), CancellationToken.None);
+        var result = await CreateHandler().Handle(new VerifyMfaCommand(challengeToken, "AAAA-BBBB", "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Contains(_audit.Events, e => e.EventType == AuditEventTypes.MfaRecoveryCodeUsed);
@@ -102,13 +102,13 @@ public class VerifyMfaCommandHandlerTests : IDisposable
 
         var firstChallenge = "challenge-a";
         await _cache.SetAsync(CacheKeys.MfaChallenge(firstChallenge), user.Id, TimeSpan.FromMinutes(5));
-        var firstAttempt = await CreateHandler().Handle(new VerifyMfaCommand(firstChallenge, "CCCC-DDDD", "127.0.0.1"), CancellationToken.None);
+        var firstAttempt = await CreateHandler().Handle(new VerifyMfaCommand(firstChallenge, "CCCC-DDDD", "127.0.0.1", "test-agent"), CancellationToken.None);
         Assert.True(firstAttempt.IsSuccess);
 
         _fixture.DbContext.ChangeTracker.Clear();
         var secondChallenge = "challenge-b";
         await _cache.SetAsync(CacheKeys.MfaChallenge(secondChallenge), user.Id, TimeSpan.FromMinutes(5));
-        var secondAttempt = await CreateHandler().Handle(new VerifyMfaCommand(secondChallenge, "CCCC-DDDD", "127.0.0.1"), CancellationToken.None);
+        var secondAttempt = await CreateHandler().Handle(new VerifyMfaCommand(secondChallenge, "CCCC-DDDD", "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(secondAttempt.IsFailure);
         Assert.Equal("Auth.InvalidMfaCode", secondAttempt.FirstError.Code);
@@ -118,7 +118,7 @@ public class VerifyMfaCommandHandlerTests : IDisposable
     public async Task Handle_WithUnknownChallengeToken_ReturnsInvalidChallenge()
     {
         var result = await CreateHandler().Handle(
-            new VerifyMfaCommand("never-issued-token", FakeTotpService.ValidCode, "127.0.0.1"), CancellationToken.None);
+            new VerifyMfaCommand("never-issued-token", FakeTotpService.ValidCode, "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("Auth.InvalidMfaChallenge", result.FirstError.Code);

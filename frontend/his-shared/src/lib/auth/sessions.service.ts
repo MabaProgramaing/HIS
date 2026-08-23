@@ -12,7 +12,19 @@ export class SessionsService {
     return this.apiClient.get<readonly Session[]>('/auth/sessions');
   }
 
-  revoke(familyId: string): Observable<void> {
-    return this.apiClient.delete<void>(`/auth/sessions/${familyId}`);
+  revoke(sessionId: string): Observable<void> {
+    return this.apiClient.delete<void>(`/auth/sessions/${sessionId}`);
+  }
+
+  revokeOthers(): Observable<void> {
+    return this.apiClient.post<void>('/auth/sessions/revoke-others', {});
+  }
+
+  revokeAll(): Observable<void> {
+    return this.apiClient.post<void>('/auth/sessions/revoke-all', {});
+  }
+
+  markCompromised(sessionId: string): Observable<void> {
+    return this.apiClient.post<void>(`/auth/sessions/${sessionId}/compromised`, {});
   }
 }
