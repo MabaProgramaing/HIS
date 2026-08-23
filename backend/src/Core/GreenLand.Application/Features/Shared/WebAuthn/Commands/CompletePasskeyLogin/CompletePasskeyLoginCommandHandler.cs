@@ -1,0 +1,102 @@
+using System.Text.Json;
+using GreenLand.Application.Common.Constants;
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Shared.AppUsers.Specifications;
+using GreenLand.Application.Features.Shared.Auth.DTOs;
+using GreenLand.Application.Features.Shared.WebAuthn.Specifications;
+using GreenLand.Domain.Entities.Shared;
+using MediatR;
+
+namespace GreenLand.Application.Features.Shared.WebAuthn.Commands.CompletePasskeyLogin;
+
+public sealed class CompletePasskeyLoginCommandHandler(
+    IUnitOfWork unitOfWork,
+    ICacheService cacheService,
+    IWebAuthnService webAuthnService,
+    IAuthTokenIssuer authTokenIssuer,
+    IAuditService auditService)
+    : IRequestHandler<CompletePasskeyLoginCommand, Result<AuthTokensDto>>
+{
+    private static readonly Error InvalidChallengeError = Error.Unauthorized(
+        "WebAuthn.InvalidChallenge", "The passkey login request is invalid or has expired. Please try again.");
+
+    public async Task<Result<AuthTokensDto>> Handle(CompletePasskeyLoginCommand request, CancellationToken cancellationToken)
+    {
+        var cacheKey = CacheKeys.PasskeyLogin(request.ChallengeToken);
+        var challenge = await cacheService.GetAsync<PasskeyLoginChallenge>(cacheKey, cancellationToken);
+
+        if (challenge is null)
+            return Result.Failure<AuthTokensDto>(InvalidChallengeError);
+
+        byte[] credentialId;
+
+        try
+        {
+            credentialId = ExtractCredentialId(request.AssertionResponseJson);
+        }
+        catch (Exception)
+        {
+            return Result.Failure<AuthTokensDto>(InvalidChallengeError);
+        }
+
+        var credentialRepository = unitOfWork.Repository<WebAuthnCredential>();
+
+        var credential = await credentialRepository.FirstOrDefaultAsync(
+            new WebAuthnCredentialByCredentialIdSpec(credentialId, tracked: true), cancellationToken);
+
+        if (credential is null || credential.AppUserId != challenge.UserId)
+            return Result.Failure<AuthTokensDto>(InvalidChallengeError);
+
+        var user = await unitOfWork.Repository<AppUser>().FirstOrDefaultAsync(
+            new AppUserByIdSpec(challenge.UserId, includeRoles: true), cancellationToken);
+
+        if (user is null || !user.IsActive || user.IsLockedOut)
+            return Result.Failure<AuthTokensDto>(InvalidChallengeError);
+
+        WebAuthnAssertionResult result;
+
+        try
+        {
+            result = await webAuthnService.CompleteAssertionAsync(
+                challenge.OptionsJson, request.AssertionResponseJson, credential.PublicKey, credential.SignCount, cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            await auditService.RecordAsync(
+                AuditEventTypes.PasskeyLoginFailed, AuditResults.Failure,
+                actorUserId: user.Id, actorUsername: user.Username, ipAddress: request.IpAddress, cancellationToken: cancellationToken);
+
+            return Result.Failure<AuthTokensDto>(InvalidChallengeError);
+        }
+
+        await cacheService.RemoveAsync(cacheKey, cancellationToken);
+
+        credential.UpdateSignCount(result.SignCount);
+        credentialRepository.Update(credential);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var tokens = await authTokenIssuer.IssueNewSessionAsync(user, request.IpAddress, cancellationToken);
+
+        await auditService.RecordAsync(
+            AuditEventTypes.PasskeyLoginSucceeded, AuditResults.Success,
+            actorUserId: user.Id, actorUsername: user.Username, ipAddress: request.IpAddress, cancellationToken: cancellationToken);
+
+        return Result.Success(tokens);
+    }
+
+    /// <summary>
+    /// Pulls just the credential id out of the raw assertion JSON via plain System.Text.Json rather
+    /// than deserializing the full Fido2 response type here -- that type (and the verification it
+    /// needs) stays behind IWebAuthnService so the Application layer never references Fido2NetLib.
+    /// </summary>
+    private static byte[] ExtractCredentialId(string assertionResponseJson)
+    {
+        using var document = JsonDocument.Parse(assertionResponseJson);
+        var base64Url = document.RootElement.GetProperty("id").GetString()!;
+        var base64 = base64Url.Replace('-', '+').Replace('_', '/');
+        base64 = base64.PadRight(base64.Length + ((4 - (base64.Length % 4)) % 4), '=');
+
+        return Convert.FromBase64String(base64);
+    }
+}

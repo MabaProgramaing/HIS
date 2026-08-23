@@ -14,6 +14,17 @@
       <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
         Sign in
       </gl-button>
+
+      @if (webAuthnSupported) {
+        <gl-button
+          variant="ghost"
+          [loading]="passkeySubmitting()"
+          [disabled]="submitting()"
+          (pressed)="loginWithPasskey()"
+        >
+          Sign in with a passkey
+        </gl-button>
+      }
     </form>
   } @else {
     <form class="login-card" [formGroup]="mfaForm" (ngSubmit)="submitMfa()">

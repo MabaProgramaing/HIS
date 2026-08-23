@@ -12,6 +12,12 @@ using GreenLand.Application.Features.Shared.Auth.Commands.RevokeSession;
 using GreenLand.Application.Features.Shared.Auth.DTOs;
 using GreenLand.Application.Features.Shared.Auth.Queries.GetCurrentUserProfile;
 using GreenLand.Application.Features.Shared.Auth.Queries.GetMySessions;
+using GreenLand.Application.Features.Shared.WebAuthn.Commands.BeginPasskeyLogin;
+using GreenLand.Application.Features.Shared.WebAuthn.Commands.BeginPasskeyRegistration;
+using GreenLand.Application.Features.Shared.WebAuthn.Commands.CompletePasskeyLogin;
+using GreenLand.Application.Features.Shared.WebAuthn.Commands.CompletePasskeyRegistration;
+using GreenLand.Application.Features.Shared.WebAuthn.Commands.DeletePasskey;
+using GreenLand.Application.Features.Shared.WebAuthn.Queries.ListMyPasskeys;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -32,6 +38,9 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
     public sealed record EnableMfaRequest(string Code);
     public sealed record DisableMfaRequest(string CurrentPassword);
     public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+    public sealed record CompletePasskeyRegistrationRequest(string AttestationResponseJson, string Nickname);
+    public sealed record BeginPasskeyLoginRequest(string Username);
+    public sealed record CompletePasskeyLoginRequest(string ChallengeToken, string AssertionResponseJson);
 
     [HttpGet("me")]
     [Authorize]
@@ -97,6 +106,58 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
     {
         var result = await sender.Send(new DisableMfaCommand(request.CurrentPassword), cancellationToken);
         return result.ToActionResult(this);
+    }
+
+    [HttpPost("passkeys/register/begin")]
+    [Authorize]
+    public async Task<IActionResult> BeginPasskeyRegistration(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new BeginPasskeyRegistrationCommand(), cancellationToken);
+        return result.IsSuccess ? Content(result.Value, "application/json") : result.ToActionResult(this);
+    }
+
+    [HttpPost("passkeys/register/complete")]
+    [Authorize]
+    public async Task<IActionResult> CompletePasskeyRegistration(CompletePasskeyRegistrationRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new CompletePasskeyRegistrationCommand(request.AttestationResponseJson, request.Nickname), cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("passkeys")]
+    [Authorize]
+    public async Task<IActionResult> ListPasskeys(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListMyPasskeysQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpDelete("passkeys/{id:guid}")]
+    [Authorize]
+    public async Task<IActionResult> DeletePasskey(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new DeletePasskeyCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("passkeys/login/begin")]
+    public async Task<IActionResult> BeginPasskeyLogin(BeginPasskeyLoginRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new BeginPasskeyLoginCommand(request.Username), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("passkeys/login/complete")]
+    public async Task<IActionResult> CompletePasskeyLogin(CompletePasskeyLoginRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new CompletePasskeyLoginCommand(
+                request.ChallengeToken, request.AssertionResponseJson, HttpContext.Connection.RemoteIpAddress?.ToString()),
+            cancellationToken);
+
+        return result.IsSuccess ? CompleteLogin(result.Value) : result.ToActionResult(this);
     }
 
     [HttpGet("sessions")]

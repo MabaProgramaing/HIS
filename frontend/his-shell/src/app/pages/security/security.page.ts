@@ -11,8 +11,10 @@ import {
   MfaService,
   SessionsService,
   ToastService,
+  WebAuthnService,
   type AppError,
   type CurrentUserProfile,
+  type Passkey,
   type Session,
 } from '@greenland/his-shared';
 
@@ -30,8 +32,11 @@ export class SecurityPage {
   private readonly mfaService = inject(MfaService);
   private readonly accountService = inject(AccountService);
   private readonly sessionsService = inject(SessionsService);
+  private readonly webAuthnService = inject(WebAuthnService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
+
+  protected readonly webAuthnSupported = this.webAuthnService.isSupported;
 
   protected readonly step = signal<Step>('loading');
   protected readonly submitting = signal(false);
@@ -47,6 +52,10 @@ export class SecurityPage {
   protected readonly changePasswordSubmitting = signal(false);
   protected readonly changePasswordError = signal<string | null>(null);
 
+  protected readonly passkeys = signal<readonly Passkey[]>([]);
+  protected readonly registeringPasskey = signal(false);
+  protected readonly deletingPasskeyId = signal<string | null>(null);
+
   protected readonly enableForm = this.fb.nonNullable.group({
     code: ['', [Validators.required, Validators.minLength(6)]],
   });
@@ -60,9 +69,73 @@ export class SecurityPage {
     newPassword: ['', [Validators.required, Validators.minLength(8)]],
   });
 
+  protected readonly passkeyForm = this.fb.nonNullable.group({
+    nickname: ['', Validators.required],
+  });
+
   constructor() {
     this.loadProfile();
     this.loadSessions();
+
+    if (this.webAuthnSupported) {
+      this.loadPasskeys();
+    }
+  }
+
+  protected registerPasskey(): void {
+    if (this.passkeyForm.invalid || this.registeringPasskey()) {
+      return;
+    }
+
+    this.registeringPasskey.set(true);
+    const nickname = this.passkeyForm.getRawValue().nickname;
+
+    this.webAuthnService.register(nickname).subscribe({
+      next: () => {
+        this.registeringPasskey.set(false);
+        this.passkeyForm.reset();
+        this.toast.success('Passkey added.');
+        this.loadPasskeys();
+      },
+      error: (error: AppError | Error) => {
+        this.registeringPasskey.set(false);
+        this.toast.error('detail' in error ? error.detail : error.message);
+      },
+    });
+  }
+
+  protected async deletePasskey(passkey: Passkey): Promise<void> {
+    if (this.deletingPasskeyId()) {
+      return;
+    }
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Remove passkey',
+      message: `Remove "${passkey.nickname}"? You will no longer be able to sign in with it.`,
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.deletingPasskeyId.set(passkey.id);
+
+    this.webAuthnService.delete(passkey.id).subscribe({
+      next: () => {
+        this.deletingPasskeyId.set(null);
+        this.toast.success('Passkey removed.');
+        this.loadPasskeys();
+      },
+      error: (error: AppError) => {
+        this.deletingPasskeyId.set(null);
+        this.toast.error(error.detail);
+      },
+    });
+  }
+
+  private loadPasskeys(): void {
+    this.webAuthnService.list().subscribe((passkeys) => this.passkeys.set(passkeys));
   }
 
   protected submitChangePassword(): void {

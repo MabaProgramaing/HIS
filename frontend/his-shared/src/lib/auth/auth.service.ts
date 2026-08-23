@@ -95,6 +95,33 @@ export class AuthService {
       );
   }
 
+  /** Fetches the assertion challenge for a passkey login -- unauthenticated, same as login() itself. */
+  beginPasskeyLogin(username: string): Observable<{ challengeToken: string; optionsJson: string }> {
+    return this.http.post<{ challengeToken: string; optionsJson: string }>(
+      `${this.apiConfig.apiBaseUrl}/auth/passkeys/login/begin`,
+      { username },
+      { withCredentials: true, context: new HttpContext().set(SKIP_AUTH, true) },
+    );
+  }
+
+  /** Completes a passkey login -- same session-completion path as a normal login. */
+  completePasskeyLogin(challengeToken: string, assertionResponseJson: string): Observable<CurrentUser> {
+    return this.http
+      .post<AuthTokensResponse>(
+        `${this.apiConfig.apiBaseUrl}/auth/passkeys/login/complete`,
+        { challengeToken, assertionResponseJson },
+        { withCredentials: true, context: new HttpContext().set(SKIP_AUTH, true) },
+      )
+      .pipe(
+        map((response) => this.toSession(response)),
+        tap((session) => {
+          this.applySession(session);
+          this.broadcast.postLogin(session.user.userId);
+        }),
+        map((session) => session.user),
+      );
+  }
+
   logout(): Observable<void> {
     const csrfToken = readCookie(CSRF_COOKIE_NAME);
 

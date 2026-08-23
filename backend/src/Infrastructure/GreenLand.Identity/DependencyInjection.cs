@@ -1,4 +1,5 @@
 using System.Text;
+using Fido2NetLib;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Identity.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -21,6 +22,18 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITotpService, TotpService>();
         services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
+
+        var webAuthnSettings = configuration.GetSection(WebAuthnSettings.SectionName).Get<WebAuthnSettings>()
+            ?? throw new InvalidOperationException("WebAuthn configuration section is missing.");
+
+        services.AddSingleton(new Fido2Configuration
+        {
+            ServerDomain = webAuthnSettings.ServerDomain,
+            ServerName = webAuthnSettings.ServerName,
+            Origins = webAuthnSettings.Origins.ToHashSet()
+        });
+        services.AddSingleton<IFido2>(sp => new Fido2(sp.GetRequiredService<Fido2Configuration>()));
+        services.AddScoped<IWebAuthnService, WebAuthnService>();
 
         services.AddAuthentication(options =>
             {

@@ -9,6 +9,9 @@ export * from './lib/auth/auth.models';
 export * from './lib/auth/mfa.service';
 export * from './lib/auth/sessions.service';
 export * from './lib/auth/account.service';
+export * from './lib/auth/webauthn.models';
+export * from './lib/auth/webauthn.service';
+export * from './lib/auth/webauthn.util';
 
 // HTTP
 export * from './lib/http/api-client.service';

@@ -18,6 +18,8 @@ public interface IApplicationDbContext
 
     DbSet<MfaRecoveryCode> MfaRecoveryCodes { get; }
 
+    DbSet<WebAuthnCredential> WebAuthnCredentials { get; }
+
     DbSet<Item> Items { get; }
 
     DbSet<ItemCategory> ItemCategories { get; }

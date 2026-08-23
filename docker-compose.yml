@@ -28,6 +28,9 @@ services:
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=greenland_his;Username=greenland;Password=${POSTGRES_PASSWORD}
       ConnectionStrings__Redis: redis:6379
       Jwt__Secret: ${JWT_SECRET}
+      WebAuthn__ServerDomain: greenland.mabahosting.com
+      WebAuthn__ServerName: GreenLand HIS
+      WebAuthn__Origins__0: https://greenland.mabahosting.com
       # Only ever used once, to create the first app user while the AppUsers table is empty.
       Seed__AdminUsername: admin
       Seed__AdminEmail: admin@greenland.local

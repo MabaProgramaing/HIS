@@ -58,6 +58,54 @@
           </gl-button>
         </form>
 
+        @if (webAuthnSupported) {
+          <section class="admin-card">
+            <h2>Passkeys</h2>
+            <p class="admin-card__hint">
+              Sign in without a password using a fingerprint, face, or security key registered on this device.
+            </p>
+
+            @if (passkeys().length > 0) {
+              <ul class="security-card__sessions">
+                @for (passkey of passkeys(); track passkey.id) {
+                  <li>
+                    <div>
+                      <p>{{ passkey.nickname }}</p>
+                      <p class="admin-card__hint">
+                        Added {{ passkey.createdAt | date: 'medium' }}
+                        @if (passkey.lastUsedAt) {
+                          &middot; last used {{ passkey.lastUsedAt | date: 'medium' }}
+                        }
+                      </p>
+                    </div>
+                    <gl-button
+                      variant="danger"
+                      [loading]="deletingPasskeyId() === passkey.id"
+                      (pressed)="deletePasskey(passkey)"
+                    >
+                      Remove
+                    </gl-button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="admin-card__hint">No passkeys registered.</p>
+            }
+
+            <form class="security-card__actions" [formGroup]="passkeyForm" (ngSubmit)="registerPasskey()">
+              <gl-input label="Nickname (e.g. 'MacBook Touch ID')" formControlName="nickname" />
+              <gl-button
+                variant="primary"
+                [loading]="registeringPasskey()"
+                [disabled]="passkeyForm.invalid"
+                (pressed)="registerPasskey()"
+              >
+                Add a passkey
+              </gl-button>
+            </form>
+          </section>
+        }
+
         <section class="admin-card">
           <h2>Active sessions</h2>
           @if (sessions().length > 0) {
