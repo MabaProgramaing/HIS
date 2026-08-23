@@ -1,0 +1,187 @@
+using GreenLand.Domain.Entities.Inventory;
+
+namespace GreenLand.Domain.Tests.Entities.Inventory;
+
+public class PurchaseOrderTests
+{
+    private static PurchaseOrder CreateDraftWithOneLine(decimal orderedQuantity = 10m)
+    {
+        var po = PurchaseOrder.Create("PO-1", Guid.NewGuid(), Guid.NewGuid());
+        po.AddLine(Guid.NewGuid(), orderedQuantity);
+        return po;
+    }
+
+    [Fact]
+    public void Create_StartsInDraftStatus()
+    {
+        var po = PurchaseOrder.Create("PO-1", Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Equal(PurchaseOrderStatus.Draft, po.Status);
+        Assert.Empty(po.Lines);
+    }
+
+    [Fact]
+    public void AddLine_WhileDraft_Succeeds()
+    {
+        var po = PurchaseOrder.Create("PO-1", Guid.NewGuid(), Guid.NewGuid());
+
+        po.AddLine(Guid.NewGuid(), 5m);
+
+        Assert.Single(po.Lines);
+    }
+
+    [Fact]
+    public void AddLine_AfterSubmit_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+        po.Submit();
+
+        Assert.Throws<InvalidOperationException>(() => po.AddLine(Guid.NewGuid(), 1m));
+    }
+
+    [Fact]
+    public void Submit_WithNoLines_Throws()
+    {
+        var po = PurchaseOrder.Create("PO-1", Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Throws<InvalidOperationException>(() => po.Submit());
+    }
+
+    [Fact]
+    public void Submit_WithLines_MovesToSubmitted()
+    {
+        var po = CreateDraftWithOneLine();
+
+        po.Submit();
+
+        Assert.Equal(PurchaseOrderStatus.Submitted, po.Status);
+    }
+
+    [Fact]
+    public void Approve_WhileDraft_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+
+        Assert.Throws<InvalidOperationException>(() => po.Approve());
+    }
+
+    [Fact]
+    public void Approve_AfterSubmit_MovesToApproved()
+    {
+        var po = CreateDraftWithOneLine();
+        po.Submit();
+
+        po.Approve();
+
+        Assert.Equal(PurchaseOrderStatus.Approved, po.Status);
+    }
+
+    [Fact]
+    public void RecordReceipt_BeforeApproval_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+        var lineId = po.Lines.First().Id;
+
+        Assert.Throws<InvalidOperationException>(() => po.RecordReceipt(lineId, 1m));
+    }
+
+    [Fact]
+    public void RecordReceipt_PartialQuantity_MovesToPartiallyReceived()
+    {
+        var po = CreateDraftWithOneLine(10m);
+        po.Submit();
+        po.Approve();
+        var lineId = po.Lines.First().Id;
+
+        po.RecordReceipt(lineId, 4m);
+
+        Assert.Equal(PurchaseOrderStatus.PartiallyReceived, po.Status);
+        Assert.Equal(4m, po.Lines.First().ReceivedQuantity);
+        Assert.Equal(6m, po.Lines.First().RemainingQuantity);
+    }
+
+    [Fact]
+    public void RecordReceipt_FullQuantity_MovesToReceived()
+    {
+        var po = CreateDraftWithOneLine(10m);
+        po.Submit();
+        po.Approve();
+        var lineId = po.Lines.First().Id;
+
+        po.RecordReceipt(lineId, 10m);
+
+        Assert.Equal(PurchaseOrderStatus.Received, po.Status);
+        Assert.True(po.Lines.First().IsFullyReceived);
+    }
+
+    [Fact]
+    public void RecordReceipt_MultipleLines_OnlyFullyReceivedWhenAllLinesComplete()
+    {
+        var po = PurchaseOrder.Create("PO-1", Guid.NewGuid(), Guid.NewGuid());
+        po.AddLine(Guid.NewGuid(), 5m);
+        po.AddLine(Guid.NewGuid(), 5m);
+        po.Submit();
+        po.Approve();
+
+        var firstLineId = po.Lines.First().Id;
+        po.RecordReceipt(firstLineId, 5m);
+
+        Assert.Equal(PurchaseOrderStatus.PartiallyReceived, po.Status);
+
+        var secondLineId = po.Lines.Last().Id;
+        po.RecordReceipt(secondLineId, 5m);
+
+        Assert.Equal(PurchaseOrderStatus.Received, po.Status);
+    }
+
+    [Fact]
+    public void RecordReceipt_ExceedingOrderedQuantity_Throws()
+    {
+        var po = CreateDraftWithOneLine(10m);
+        po.Submit();
+        po.Approve();
+        var lineId = po.Lines.First().Id;
+
+        Assert.Throws<InvalidOperationException>(() => po.RecordReceipt(lineId, 11m));
+    }
+
+    [Fact]
+    public void RecordReceipt_ForLineNotOnOrder_Throws()
+    {
+        var po = CreateDraftWithOneLine(10m);
+        po.Submit();
+        po.Approve();
+
+        Assert.Throws<InvalidOperationException>(() => po.RecordReceipt(Guid.NewGuid(), 1m));
+    }
+
+    [Fact]
+    public void Cancel_WhileDraft_Succeeds()
+    {
+        var po = CreateDraftWithOneLine();
+
+        po.Cancel();
+
+        Assert.Equal(PurchaseOrderStatus.Cancelled, po.Status);
+    }
+
+    [Fact]
+    public void Cancel_AfterFullyReceived_Throws()
+    {
+        var po = CreateDraftWithOneLine(10m);
+        po.Submit();
+        po.Approve();
+        po.RecordReceipt(po.Lines.First().Id, 10m);
+
+        Assert.Throws<InvalidOperationException>(() => po.Cancel());
+    }
+
+    [Fact]
+    public void Cancel_AlreadyCancelled_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+        po.Cancel();
+
+        Assert.Throws<InvalidOperationException>(() => po.Cancel());
+    }
+}

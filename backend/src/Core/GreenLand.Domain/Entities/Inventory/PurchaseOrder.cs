@@ -1,0 +1,125 @@
+using GreenLand.Domain.Common;
+
+namespace GreenLand.Domain.Entities.Inventory;
+
+public sealed class PurchaseOrder : AuditableEntity
+{
+    public string Number { get; private set; } = null!;
+
+    public Guid SupplierId { get; private set; }
+
+    public Guid WarehouseId { get; private set; }
+
+    public PurchaseOrderStatus Status { get; private set; }
+
+    private readonly List<PurchaseOrderLine> _lines = [];
+
+    public IReadOnlyCollection<PurchaseOrderLine> Lines => _lines.AsReadOnly();
+
+    private PurchaseOrder()
+    {
+    }
+
+    public static PurchaseOrder Create(string number, Guid supplierId, Guid warehouseId)
+    {
+        if (string.IsNullOrWhiteSpace(number))
+            throw new ArgumentException("Purchase order number is required.", nameof(number));
+
+        if (supplierId == Guid.Empty)
+            throw new ArgumentException("Supplier is required.", nameof(supplierId));
+
+        if (warehouseId == Guid.Empty)
+            throw new ArgumentException("Warehouse is required.", nameof(warehouseId));
+
+        return new PurchaseOrder
+        {
+            Number = number.Trim(),
+            SupplierId = supplierId,
+            WarehouseId = warehouseId,
+            Status = PurchaseOrderStatus.Draft
+        };
+    }
+
+    /// <summary>
+    /// numberFactory receives the entity's own (already-unique) Id so the document number can be
+    /// derived from it, instead of the caller minting a second, separately-random value that risks
+    /// colliding with another one created around the same time.
+    /// </summary>
+    public static PurchaseOrder Create(Func<Guid, string> numberFactory, Guid supplierId, Guid warehouseId)
+    {
+        ArgumentNullException.ThrowIfNull(numberFactory);
+
+        if (supplierId == Guid.Empty)
+            throw new ArgumentException("Supplier is required.", nameof(supplierId));
+
+        if (warehouseId == Guid.Empty)
+            throw new ArgumentException("Warehouse is required.", nameof(warehouseId));
+
+        var purchaseOrder = new PurchaseOrder
+        {
+            SupplierId = supplierId,
+            WarehouseId = warehouseId,
+            Status = PurchaseOrderStatus.Draft
+        };
+
+        var number = numberFactory(purchaseOrder.Id);
+
+        if (string.IsNullOrWhiteSpace(number))
+            throw new ArgumentException("Purchase order number is required.", nameof(numberFactory));
+
+        purchaseOrder.Number = number.Trim();
+
+        return purchaseOrder;
+    }
+
+    public void AddLine(Guid itemId, decimal orderedQuantity)
+    {
+        if (Status != PurchaseOrderStatus.Draft)
+            throw new InvalidOperationException("Lines can only be added while the purchase order is in Draft status.");
+
+        _lines.Add(PurchaseOrderLine.Create(itemId, orderedQuantity));
+    }
+
+    public void Submit()
+    {
+        if (Status != PurchaseOrderStatus.Draft)
+            throw new InvalidOperationException($"Cannot submit a purchase order in {Status} status.");
+
+        if (_lines.Count == 0)
+            throw new InvalidOperationException("Cannot submit a purchase order with no lines.");
+
+        Status = PurchaseOrderStatus.Submitted;
+    }
+
+    public void Approve()
+    {
+        if (Status != PurchaseOrderStatus.Submitted)
+            throw new InvalidOperationException($"Cannot approve a purchase order in {Status} status.");
+
+        Status = PurchaseOrderStatus.Approved;
+    }
+
+    public void Cancel()
+    {
+        if (Status is PurchaseOrderStatus.Received or PurchaseOrderStatus.Cancelled)
+            throw new InvalidOperationException($"Cannot cancel a purchase order in {Status} status.");
+
+        Status = PurchaseOrderStatus.Cancelled;
+    }
+
+    /// <summary>Called by GoodsReceipt confirmation to record what was received against each line and advance status.</summary>
+    public void RecordReceipt(Guid lineId, decimal quantity)
+    {
+        if (Status is not (PurchaseOrderStatus.Approved or PurchaseOrderStatus.PartiallyReceived))
+            throw new InvalidOperationException($"Cannot receive against a purchase order in {Status} status.");
+
+        var line = _lines.FirstOrDefault(l => l.Id == lineId)
+            ?? throw new InvalidOperationException($"Line '{lineId}' does not belong to this purchase order.");
+
+        line.RecordReceipt(quantity);
+
+        Status = _lines.All(l => l.IsFullyReceived)
+            ? PurchaseOrderStatus.Received
+            : PurchaseOrderStatus.PartiallyReceived;
+    }
+}

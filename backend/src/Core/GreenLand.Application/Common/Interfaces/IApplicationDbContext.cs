@@ -22,5 +22,15 @@ public interface IApplicationDbContext
 
     DbSet<InventoryTransaction> InventoryTransactions { get; }
 
+    DbSet<Supplier> Suppliers { get; }
+
+    DbSet<PurchaseOrder> PurchaseOrders { get; }
+
+    DbSet<PurchaseOrderLine> PurchaseOrderLines { get; }
+
+    DbSet<GoodsReceipt> GoodsReceipts { get; }
+
+    DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
