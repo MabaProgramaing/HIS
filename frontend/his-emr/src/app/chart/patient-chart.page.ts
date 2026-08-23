@@ -16,6 +16,10 @@ import { ClinicalNotesTabComponent } from './tabs/clinical-notes-tab.component';
 import { AllergiesTabComponent } from './tabs/allergies-tab.component';
 import { VitalsTabComponent } from './tabs/vitals-tab.component';
 import { AssessmentsTabComponent } from './tabs/assessments-tab.component';
+import { OrdersTabComponent } from './tabs/orders-tab.component';
+import { LabResultsTabComponent } from './tabs/lab-results-tab.component';
+import { ImagingTabComponent } from './tabs/imaging-tab.component';
+import { PathologyTabComponent } from './tabs/pathology-tab.component';
 
 type ChartTab =
   | 'overview'
@@ -28,7 +32,11 @@ type ChartTab =
   | 'clinicalNotes'
   | 'allergies'
   | 'vitals'
-  | 'assessments';
+  | 'assessments'
+  | 'orders'
+  | 'labResults'
+  | 'imaging'
+  | 'pathology';
 
 /**
  * The Patient Clinical Chart -- the clinician's main workspace (Master EMR Spec §6). Each tab
@@ -53,6 +61,10 @@ type ChartTab =
     AllergiesTabComponent,
     VitalsTabComponent,
     AssessmentsTabComponent,
+    OrdersTabComponent,
+    LabResultsTabComponent,
+    ImagingTabComponent,
+    PathologyTabComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -112,6 +124,18 @@ type ChartTab =
               @case ('assessments') {
                 <his-emr-assessments-tab [patientId]="id" />
               }
+              @case ('orders') {
+                <his-emr-orders-tab [patientId]="id" />
+              }
+              @case ('labResults') {
+                <his-emr-lab-results-tab [patientId]="id" />
+              }
+              @case ('imaging') {
+                <his-emr-imaging-tab [patientId]="id" />
+              }
+              @case ('pathology') {
+                <his-emr-pathology-tab [patientId]="id" />
+              }
             }
           </div>
         }
@@ -134,6 +158,10 @@ export class PatientChartPage {
     { key: 'allergies', label: 'Allergies' },
     { key: 'vitals', label: 'Vitals' },
     { key: 'assessments', label: 'Assessments' },
+    { key: 'orders', label: 'Orders' },
+    { key: 'labResults', label: 'Lab Results' },
+    { key: 'imaging', label: 'Imaging' },
+    { key: 'pathology', label: 'Pathology' },
     { key: 'clinicalNotes', label: 'Clinical Notes' },
     { key: 'anatomicalMap', label: 'Anatomical Map' },
     { key: 'history', label: 'Medical History' },

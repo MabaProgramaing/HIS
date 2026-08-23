@@ -1,0 +1,255 @@
+import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { SlicePipe } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TableModule } from 'primeng/table';
+import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { PathologyReport, PathologyReportSummary } from '../../pathology-reports/pathology-report.models';
+import { PathologyReportService } from '../../pathology-reports/pathology-report.service';
+
+@Component({
+  selector: 'his-emr-pathology-tab',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, TableModule],
+  template: `
+    <div class="pathology-tab">
+      <section class="pathology-tab__form">
+        <h2>Record Pathology Report</h2>
+        <form [formGroup]="form" (ngSubmit)="record()">
+          <gl-input label="Specimen Description" formControlName="specimenDescription" />
+          <gl-input label="Gross Description" formControlName="grossDescription" />
+          <gl-input label="Microscopic Description" formControlName="microscopicDescription" />
+          <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Report</gl-button>
+        </form>
+      </section>
+
+      <section>
+        <h2>Pathology Reports</h2>
+        @if (loading()) {
+          <p>Loading...</p>
+        } @else if (reports().length === 0) {
+          <p class="pathology-tab__empty">No pathology reports recorded.</p>
+        } @else {
+          <p-table [value]="reports()">
+            <ng-template #header>
+              <tr><th>Date</th><th>Specimen</th><th>Diagnosis</th><th>Status</th><th>Actions</th></tr>
+            </ng-template>
+            <ng-template #body let-report>
+              <tr>
+                <td>{{ report.createdAt | slice: 0 : 10 }}</td>
+                <td>{{ report.specimenDescription }}</td>
+                <td>{{ report.diagnosis ?? '—' }}</td>
+                <td>{{ report.status }}</td>
+                <td><gl-button variant="secondary" (pressed)="viewReport(report.id)">View</gl-button></td>
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+      </section>
+
+      @if (selectedReport(); as report) {
+        <section class="pathology-tab__detail">
+          <h2>{{ report.specimenDescription }}</h2>
+          <p class="pathology-tab__detail-meta">{{ report.status }}</p>
+
+          @if (report.grossDescription) {
+            <p><strong>Gross:</strong> {{ report.grossDescription }}</p>
+          }
+          @if (report.microscopicDescription) {
+            <p><strong>Microscopic:</strong> {{ report.microscopicDescription }}</p>
+          }
+          @if (report.diagnosis) {
+            <p><strong>Diagnosis:</strong> {{ report.diagnosis }}</p>
+          }
+          @if (report.finalInterpretation) {
+            <p><strong>Interpretation:</strong> {{ report.finalInterpretation }}</p>
+          }
+
+          @if (report.amendments.length > 0) {
+            <h3>Amendments</h3>
+            <ul class="pathology-tab__amendments">
+              @for (amendment of report.amendments; track amendment.id) {
+                <li>{{ amendment.amendedAt | slice: 0 : 10 }}: {{ amendment.amendedText }} <em>— {{ amendment.reason }}</em></li>
+              }
+            </ul>
+          }
+
+          <div class="pathology-tab__actions">
+            @if (report.status === 'Preliminary') {
+              <gl-button variant="secondary" (pressed)="openFinalizeForm()">Finalize</gl-button>
+            }
+            @if (report.status === 'Final' || report.status === 'Amended') {
+              <gl-button variant="secondary" (pressed)="openAmendForm()">Amend</gl-button>
+            }
+          </div>
+
+          @if (finalizing()) {
+            <form class="pathology-tab__inline-form" [formGroup]="finalizeForm" (ngSubmit)="submitFinalize(report.id)">
+              <gl-input label="Diagnosis" formControlName="diagnosis" />
+              <gl-input label="Final Interpretation" formControlName="finalInterpretation" />
+              <gl-button [loading]="transitioning()" [disabled]="finalizeForm.invalid" (pressed)="submitFinalize(report.id)">Submit</gl-button>
+              <gl-button variant="secondary" (pressed)="finalizing.set(false)">Cancel</gl-button>
+            </form>
+          }
+
+          @if (amending()) {
+            <form class="pathology-tab__inline-form" [formGroup]="amendForm" (ngSubmit)="submitAmend(report.id)">
+              <gl-input label="Amended Text" formControlName="amendedText" />
+              <gl-input label="Reason" formControlName="reason" />
+              <gl-button [loading]="transitioning()" [disabled]="amendForm.invalid" (pressed)="submitAmend(report.id)">Submit</gl-button>
+              <gl-button variant="secondary" (pressed)="amending.set(false)">Cancel</gl-button>
+            </form>
+          }
+        </section>
+      }
+    </div>
+  `,
+})
+export class PathologyTabComponent implements OnInit {
+  @Input({ required: true }) patientId!: string;
+
+  private readonly reportService = inject(PathologyReportService);
+  private readonly toastService = inject(ToastService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly reports = signal<PathologyReportSummary[]>([]);
+  protected readonly selectedReport = signal<PathologyReport | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly recording = signal(false);
+  protected readonly transitioning = signal(false);
+  protected readonly finalizing = signal(false);
+  protected readonly amending = signal(false);
+
+  protected readonly form = this.formBuilder.nonNullable.group({
+    specimenDescription: ['', Validators.required],
+    grossDescription: [''],
+    microscopicDescription: [''],
+  });
+
+  protected readonly finalizeForm = this.formBuilder.nonNullable.group({
+    diagnosis: ['', Validators.required],
+    finalInterpretation: [''],
+  });
+
+  protected readonly amendForm = this.formBuilder.nonNullable.group({
+    amendedText: ['', Validators.required],
+    reason: ['', Validators.required],
+  });
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  protected record(): void {
+    if (this.form.invalid) {
+      return;
+    }
+
+    const value = this.form.getRawValue();
+    this.recording.set(true);
+
+    this.reportService
+      .record({
+        patientId: this.patientId,
+        specimenDescription: value.specimenDescription,
+        clinicalOrderId: null,
+        collectedAt: null,
+        grossDescription: value.grossDescription || null,
+        microscopicDescription: value.microscopicDescription || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Pathology report recorded.');
+          this.form.reset({ specimenDescription: '', grossDescription: '', microscopicDescription: '' });
+          this.recording.set(false);
+          this.load();
+        },
+        error: () => {
+          this.toastService.error('Failed to record pathology report.');
+          this.recording.set(false);
+        },
+      });
+  }
+
+  protected viewReport(id: string): void {
+    this.finalizing.set(false);
+    this.amending.set(false);
+
+    this.reportService.getById(id).subscribe({
+      next: (report) => this.selectedReport.set(report),
+      error: () => this.toastService.error('Failed to load pathology report.'),
+    });
+  }
+
+  protected openFinalizeForm(): void {
+    this.finalizeForm.reset({ diagnosis: '', finalInterpretation: '' });
+    this.finalizing.set(true);
+    this.amending.set(false);
+  }
+
+  protected submitFinalize(id: string): void {
+    if (this.finalizeForm.invalid) {
+      return;
+    }
+
+    const value = this.finalizeForm.getRawValue();
+    this.transitioning.set(true);
+
+    this.reportService.finalize(id, value.diagnosis, value.finalInterpretation || null).subscribe({
+      next: () => {
+        this.toastService.success('Report finalized.');
+        this.transitioning.set(false);
+        this.finalizing.set(false);
+        this.viewReport(id);
+        this.load();
+      },
+      error: () => {
+        this.toastService.error('Failed to finalize report.');
+        this.transitioning.set(false);
+      },
+    });
+  }
+
+  protected openAmendForm(): void {
+    this.amendForm.reset({ amendedText: '', reason: '' });
+    this.amending.set(true);
+    this.finalizing.set(false);
+  }
+
+  protected submitAmend(id: string): void {
+    if (this.amendForm.invalid) {
+      return;
+    }
+
+    const value = this.amendForm.getRawValue();
+    this.transitioning.set(true);
+
+    this.reportService.amend(id, value.amendedText, value.reason).subscribe({
+      next: () => {
+        this.toastService.success('Amendment recorded.');
+        this.transitioning.set(false);
+        this.amending.set(false);
+        this.viewReport(id);
+        this.load();
+      },
+      error: () => {
+        this.toastService.error('Failed to record amendment.');
+        this.transitioning.set(false);
+      },
+    });
+  }
+
+  private load(): void {
+    this.loading.set(true);
+
+    this.reportService.listForPatient(this.patientId).subscribe({
+      next: (reports) => {
+        this.reports.set(reports);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to load pathology reports.');
+        this.loading.set(false);
+      },
+    });
+  }
+}
