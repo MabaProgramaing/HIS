@@ -52,7 +52,12 @@ public static class IdentitySeeder
         ("emr:history:write", "Add past medical, family, and social history entries."),
         ("emr:timeline:read", "View the longitudinal patient clinical timeline."),
         ("emr:anatomical-findings:read", "View anatomical findings and the interactive body map."),
-        ("emr:anatomical-findings:write", "Record anatomical findings, update their status, and annotate the body map.")
+        ("emr:anatomical-findings:write", "Record anatomical findings, update their status, and annotate the body map."),
+        ("emr:clinical-note-templates:read", "View clinical note templates and their published field definitions."),
+        ("emr:clinical-note-templates:write", "Create clinical note templates and publish new field-definition versions."),
+        ("emr:clinical-notes:read", "View clinical notes."),
+        ("emr:clinical-notes:write", "Draft, update, complete, and amend clinical notes."),
+        ("emr:clinical-notes:sign", "Sign, cosign, and mark clinical notes entered in error -- a distinct, higher-trust grant from routine drafting.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
