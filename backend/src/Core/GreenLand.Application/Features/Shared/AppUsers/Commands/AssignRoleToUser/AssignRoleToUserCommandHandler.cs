@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Shared.AppUsers.Specifications;
@@ -7,7 +8,7 @@ using MediatR;
 
 namespace GreenLand.Application.Features.Shared.AppUsers.Commands.AssignRoleToUser;
 
-public sealed class AssignRoleToUserCommandHandler(IUnitOfWork unitOfWork)
+public sealed class AssignRoleToUserCommandHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUser, IAuditService auditService)
     : IRequestHandler<AssignRoleToUserCommand, Result>
 {
     public async Task<Result> Handle(AssignRoleToUserCommand request, CancellationToken cancellationToken)
@@ -26,6 +27,11 @@ public sealed class AssignRoleToUserCommandHandler(IUnitOfWork unitOfWork)
 
         user.AssignRole(role);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await auditService.RecordAsync(
+            AuditEventTypes.RoleAssigned, AuditResults.Success,
+            actorUserId: currentUser.UserId, actorUsername: currentUser.Username, subjectUserId: user.Id,
+            metadata: $"{{\"roleName\":\"{role.Name}\"}}", cancellationToken: cancellationToken);
 
         return Result.Success();
     }

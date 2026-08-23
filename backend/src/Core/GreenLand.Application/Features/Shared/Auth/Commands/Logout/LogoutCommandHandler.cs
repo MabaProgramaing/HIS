@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Shared.Auth.Specifications;
@@ -7,7 +8,7 @@ using MediatR;
 namespace GreenLand.Application.Features.Shared.Auth.Commands.Logout;
 
 /// <summary>Idempotent: revoking an already-revoked or unknown token still reports success.</summary>
-public sealed class LogoutCommandHandler(IUnitOfWork unitOfWork, IJwtTokenService jwtTokenService)
+public sealed class LogoutCommandHandler(IUnitOfWork unitOfWork, IJwtTokenService jwtTokenService, IAuditService auditService)
     : IRequestHandler<LogoutCommand, Result>
 {
     public async Task<Result> Handle(LogoutCommand request, CancellationToken cancellationToken)
@@ -22,6 +23,9 @@ public sealed class LogoutCommandHandler(IUnitOfWork unitOfWork, IJwtTokenServic
             existingToken.Revoke();
             tokenRepository.Update(existingToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            await auditService.RecordAsync(
+                AuditEventTypes.Logout, AuditResults.Success, actorUserId: existingToken.AppUserId, cancellationToken: cancellationToken);
         }
 
         return Result.Success();

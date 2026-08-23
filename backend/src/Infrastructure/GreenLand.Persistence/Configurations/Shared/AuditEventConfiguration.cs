@@ -1,0 +1,26 @@
+using GreenLand.Domain.Entities.Shared;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace GreenLand.Persistence.Configurations.Shared;
+
+public sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEvent>
+{
+    public void Configure(EntityTypeBuilder<AuditEvent> builder)
+    {
+        builder.ToTable("AuditEvents", "shared");
+
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.EventType).HasMaxLength(128).IsRequired();
+        builder.Property(e => e.ActorUsername).HasMaxLength(64);
+        builder.Property(e => e.Result).HasMaxLength(32).IsRequired();
+        builder.Property(e => e.IpAddress).HasMaxLength(64);
+        builder.Property(e => e.Metadata).HasColumnType("jsonb");
+
+        builder.HasIndex(e => e.OccurredAt);
+        builder.HasIndex(e => e.EventType);
+        builder.HasIndex(e => e.ActorUserId);
+        builder.HasIndex(e => e.SubjectUserId);
+    }
+}

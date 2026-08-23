@@ -13,5 +13,7 @@ public interface IApplicationDbContext
 
     DbSet<Permission> Permissions { get; }
 
+    DbSet<AuditEvent> AuditEvents { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Shared.Auth.DTOs;
@@ -12,6 +13,7 @@ namespace GreenLand.Application.Features.Shared.Auth.Commands.RefreshAccessToken
 public sealed class RefreshAccessTokenCommandHandler(
     IUnitOfWork unitOfWork,
     IJwtTokenService jwtTokenService,
+    IAuditService auditService,
     ILogger<RefreshAccessTokenCommandHandler> logger)
     : IRequestHandler<RefreshAccessTokenCommand, Result<AuthTokensDto>>
 {
@@ -46,6 +48,11 @@ public sealed class RefreshAccessTokenCommandHandler(
             }
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            await auditService.RecordAsync(
+                AuditEventTypes.RefreshTokenReuseDetected, AuditResults.Failure,
+                actorUserId: existingToken.AppUserId, ipAddress: request.IpAddress,
+                metadata: $"{{\"familyId\":\"{existingToken.FamilyId}\"}}", cancellationToken: cancellationToken);
 
             return Result.Failure<AuthTokensDto>(InvalidTokenError);
         }

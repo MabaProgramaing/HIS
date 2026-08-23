@@ -31,6 +31,19 @@ public static class DependencyInjection
 
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
 
+        // Independent of the request-scoped context above and its ambient transaction/interceptors —
+        // used by IAuditService so an audit write survives even when the surrounding operation rolls back.
+        // Scoped (not the default Singleton): AddDbContext above already registers a scoped
+        // DbContextOptions<ApplicationDbContext>, and a singleton factory can't depend on it.
+        services.AddDbContextFactory<ApplicationDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, npgsql =>
+            {
+                npgsql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorCodesToAdd: null);
+                npgsql.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
+            });
+        }, ServiceLifetime.Scoped);
+
         return services;
     }
 }

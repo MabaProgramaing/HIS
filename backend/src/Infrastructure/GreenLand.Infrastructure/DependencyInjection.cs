@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ICacheService, CacheService>();
+        services.AddScoped<IAuditService, AuditService>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
         return services;
