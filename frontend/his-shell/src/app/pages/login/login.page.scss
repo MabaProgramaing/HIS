@@ -1,1 +1,37 @@
-@use '../auth-shared' as *;
+.login-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: var(--gl-color-surface);
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  width: 22rem;
+  padding: var(--gl-space-8);
+  background: var(--gl-color-bg);
+  border-radius: var(--gl-radius);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+  font-family: var(--gl-font-family);
+}
+
+.login-card__title {
+  margin: 0;
+  font-size: var(--gl-font-size-xl);
+  color: var(--gl-color-text);
+}
+
+.login-card__subtitle {
+  margin: 0 0 var(--gl-space-2);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.login-card__error {
+  margin: 0;
+  color: var(--gl-color-danger);
+  font-size: var(--gl-font-size-sm);
+}
