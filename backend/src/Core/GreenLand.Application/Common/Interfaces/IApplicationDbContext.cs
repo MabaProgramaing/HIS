@@ -91,5 +91,9 @@ public interface IApplicationDbContext
 
     DbSet<PathologyReportAmendment> PathologyReportAmendments { get; }
 
+    DbSet<MedicationOrder> MedicationOrders { get; }
+
+    DbSet<MedicationReconciliation> MedicationReconciliations { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

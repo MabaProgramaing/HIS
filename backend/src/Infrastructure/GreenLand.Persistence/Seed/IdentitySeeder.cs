@@ -71,7 +71,11 @@ public static class IdentitySeeder
         ("emr:imaging:read", "View imaging studies and reports."),
         ("emr:imaging:write", "Record imaging studies and their reports."),
         ("emr:pathology:read", "View pathology reports."),
-        ("emr:pathology:write", "Record, finalize, and amend pathology reports.")
+        ("emr:pathology:write", "Record, finalize, and amend pathology reports."),
+        ("emr:medications:read", "View patient medication history."),
+        ("emr:medications:write", "Prescribe medications and update their status."),
+        ("emr:medication-reconciliation:read", "View medication reconciliation records."),
+        ("emr:medication-reconciliation:write", "Perform medication reconciliation at care transitions.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

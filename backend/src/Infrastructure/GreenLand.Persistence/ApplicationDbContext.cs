@@ -95,6 +95,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PathologyReportAmendment> PathologyReportAmendments => Set<PathologyReportAmendment>();
 
+    public DbSet<MedicationOrder> MedicationOrders => Set<MedicationOrder>();
+
+    public DbSet<MedicationReconciliation> MedicationReconciliations => Set<MedicationReconciliation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

@@ -30,4 +30,7 @@ public static class ClinicalTimelineEventTypes
     public const string ImagingStudyReported = "emr.imaging_study.reported";
     public const string PathologyReportRecorded = "emr.pathology_report.recorded";
     public const string PathologyReportAmended = "emr.pathology_report.amended";
+    public const string MedicationPrescribed = "emr.medication.prescribed";
+    public const string MedicationStatusChanged = "emr.medication.status_changed";
+    public const string MedicationReconciliationPerformed = "emr.medication.reconciliation_performed";
 }
