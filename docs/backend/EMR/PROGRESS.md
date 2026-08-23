@@ -32,7 +32,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 4 | Anatomical Body Mapping | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified |
 | 5 | Clinical Documentation | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified |
 | 6 | Allergies, Vitals, Assessments | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified |
-| 7 | Orders and Results | ⬜ NOT STARTED |
+| 7 | Orders and Results | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. Lab result "Correct" UI deferred (backend complete) |
 | 8 | Medications | ⬜ NOT STARTED |
 | 9 | Nursing | ⬜ NOT STARTED |
 | 10 | Outpatient Complete Workflow | ⬜ NOT STARTED |
@@ -55,23 +55,37 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-6 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**108/108 Domain tests, 134/134 Application tests, all green.** Frontend `his-emr`: build clean,
-lint clean, 6/6 unit tests green. A real EF migration exists and was applied to a live local
-Postgres instance, and the full API was booted against it with no DI/startup errors — see the
-"Phase 6" session summary below for the exact verification steps. This closes out the
-long-standing migration/live-verification gap that earlier phases had left open.
+**Phases 0-7 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**140/140 Domain tests, 162/162 Application tests, all green.** Frontend `his-emr`: build clean,
+lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
+Postgres instance and the full API booted against it with no DI/startup errors, most recently
+re-verified after Phase 7 (see that session summary below).
 
-**Next phase: Phase 7 (Orders and Results)** — no blueprint or work started yet. Re-read the
-master spec's Phase 7 section plus §"Orders" and §"Results" wherever they're detailed (same
-approach as every prior phase: the phase list itself is terse, the numbered requirement sections
-elsewhere in the spec have the real detail — grep for the phase's keywords). The spec explicitly
-says **"Do not build unnecessary LIS/PACS internals"** — scope this as clinical order tracking and
-result *viewing* (lab, radiology, pathology), not a laboratory/imaging information system. When
-picking a UI kit, PrimeNG is the established direction for EMR now; follow the patterns from
-Phase 6 below (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
-fields, `inputId`+`for` pairing for the a11y linter, cursor pagination via
-`CursorPagedResult<T>`/`PaginatedResponse<T>` for any list that can grow unbounded per patient).
+**Deferred piece of Phase 7**: `LaboratoryResult.CreateCorrection` (non-destructive result
+correction — creates a new linked row rather than mutating) is fully implemented and tested on
+the backend (`POST /emr/lab-results/{id}/correction`), but the Lab Results tab doesn't expose a
+"Correct" action yet — only Verify and Acknowledge Critical are wired up in the UI. Low priority
+(corrections are rarer than the initial record/verify/acknowledge flow); add an inline form
+mirroring the Clinical Notes tab's Amend form pattern if the user asks for it.
+
+**Next phase: Phase 8 (Medications)** — no blueprint or work started yet. Re-read the master
+spec's Phase 8 section plus §42 (Medication Management), §43 (Medication Reconciliation), §44
+(Medication Safety) for the real detail (same approach as every prior phase: the phase list
+itself is terse). The spec explicitly says **"Do not fabricate a drug knowledge base"** — this
+almost certainly means medication *history and administration tracking* inside the EMR (what was
+prescribed, reconciliation against what the patient reports taking, safety-relevant flags the
+prescriber records), not a real drug interaction/dosing database, which would need a licensed
+external terminology service this project doesn't have. `ClinicalOrder.OrderType.Medication`
+already exists as a shell from Phase 7 — decide whether medication orders route through that
+existing `ClinicalOrder` entity (extending it) or get their own dedicated entity the way Lab/
+Imaging/Pathology did (each has genuinely different fields from the generic order shell); lean
+toward the latter given the codebase's "avoid giant entities" principle (spec §5), but check what
+§42-44's field lists actually require before deciding. When picking a UI kit, PrimeNG is the
+established direction for EMR now; follow the patterns from Phase 6/7 below (`p-select` for
+dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric fields, `inputId`+`for` pairing
+for the a11y linter, cursor pagination via `CursorPagedResult<T>`/`PaginatedResponse<T>` for any
+list that can grow unbounded per patient, real EF migration + live Postgres + API-boot
+verification as part of finishing the phase, not an optional extra — see Decision #9).
 
 **PrimeNG conversion has landed and IS the current UI kit** — this is a change from earlier
 guidance in this file. `main` picked up a shared-UI-kit conversion (`gl-button`/`gl-input` are
@@ -252,6 +266,49 @@ backend and frontend, committing in small batches throughout:
    `p-autocomplete`/`p-auto-complete`, NOT `p-autoComplete`). Allergies tab highlights
    High-criticality rows; Vitals tab highlights rows with any abnormal flag and shows the flags
    inline. `his-emr` build clean, lint clean, 6/6 unit tests green.
+
+## Session Summary (2026-08-23, continued) — Phase 7: Orders and Results
+
+Same session, continued autonomously (user said to keep working through the night, make scope
+calls independently, escalate only on money/legal/secrets). Wrote
+`PHASE_7_ORDERS_AND_RESULTS_BLUEPRINT.md` first (key scope calls: result *viewing* not a LIS/PACS
+per spec's own hedge; DICOM/PACS deferred to a documented gap since there's no real PACS to
+integrate with; critical lab values tracked as recorded fields + acknowledgement, not a rule
+engine — Phase 17's job; `Medication` order type exists as a shell only, fulfillment is Phase 8),
+then built the full backend and frontend for all four bounded domains spec §5 lists separately
+(Physician Orders, Laboratory Results, Radiology/Medical Imaging, Pathology Results):
+
+1. `ClinicalOrder`: one generic CPOE shell for every order type (spec §33's field list is
+   identical across types), forward-only status lifecycle mirroring `Encounter`'s style rather
+   than `ClinicalNote`'s heavier sign/amend one (an order isn't a legal attestation). Cancel/
+   Discontinue require a reason and are terminal.
+2. `LaboratoryResult`: `AbnormalFlag`/`CriticalFlag` are recorded fields, not derived from
+   reference ranges (spec lists them as fields to *support*). Corrections are non-destructive --
+   `CreateCorrection` produces a brand new row (`Status=Corrected`, `CorrectsResultId` pointing
+   back) rather than mutating the Final original, which is a deliberate design choice worth
+   remembering if this pattern comes up again: unlike `ClinicalNoteAmendment` (a child entity),
+   a "corrected result" is itself a first-class result, so it's modeled as a linked sibling row,
+   not a child annotation. Critical-result acknowledgement tracking is the concrete, non-rule-
+   engine form of spec §37.
+3. `ImagingStudy`: `ExternalImageReference` is a placeholder string for a future real PACS
+   viewer URL/accession number -- no DICOM Study/Series/Instance modeling, documented gap.
+4. `PathologyReport` + `PathologyReportAmendment`: mirrors `ClinicalNote`/`ClinicalNoteAmendment`
+   exactly -- `Amend()` only flips the report's own status, the amendment child row is created by
+   the command handler (same precedent as `AmendClinicalNoteCommandHandler`).
+5. 8 new `emr:orders/lab-results/imaging/pathology:read/write` permissions -- no separate "sign"
+   tier for any of them, unlike `emr:clinical-notes:sign` (none of these are legal attestation
+   documents the way a clinical note is).
+6. Tests: 32 new Domain tests, 28 new Application tests. Final backend suite: **140/140 Domain,
+   162/162 Application — all green.**
+7. New migration `AddOrdersAndResults` (5 tables). Applied to the same real local Postgres
+   instance used for Phase 6's verification, then re-booted the full API and confirmed via
+   `/swagger/v1/swagger.json` that `/emr/orders`, `/emr/lab-results`, `/emr/imaging-studies`, and
+   `/emr/pathology-reports` are all registered with zero DI/startup errors.
+8. Frontend: `clinical-orders/`, `laboratory-results/`, `imaging-studies/`, `pathology-reports/`
+   models + services, four new chart tabs (Orders, Lab Results, Imaging, Pathology) built with
+   PrimeNG throughout. Lab Results tab's "Correct" action was **not** built (backend-complete,
+   UI deferred -- see "Next Session Should Start Here" above); everything else in scope was
+   built. `his-emr` build clean, lint clean, 6/6 unit tests green.
 
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
@@ -538,6 +595,20 @@ Architectural decisions made during the build, with rationale. Append-only.
    (see the Phase 6 session summary above for the exact steps). **Lesson for future phases**: EF
    Core migrations are not implied by passing unit tests — run `dotnet ef migrations add` and
    verify against a real database as part of finishing a phase, not as a separate, skippable step.
+10. **2026-08-23 — "Corrected" entities are modeled as a new linked row, not a mutation, when the
+    correction is itself a first-class record of the same kind.** `LaboratoryResult.
+    CreateCorrection` produces a brand new `LaboratoryResult` (`Status=Corrected`,
+    `CorrectsResultId` pointing back at the original) rather than either mutating the original or
+    adding a child "correction" entity. This is a different shape from `ClinicalNoteAmendment`/
+    `PathologyReportAmendment`, which ARE child entities holding just the delta (amended text +
+    reason) — those work because a note/report amendment is naturally a small annotation on top
+    of one canonical document. A lab result correction is different: the corrected value **is** a
+    full result in its own right (same fields, same meaning, just a new instance supersedes an
+    old one), so modeling it as a sibling row is more honest than forcing it into a
+    delta-shaped child entity. Rule of thumb for future "never silently rewrite" cases: if the
+    correction is a small annotation on an otherwise-unchanged document, use a child amendment
+    entity (spec §41/§23's pattern); if the correction *is* a new instance of the same kind of
+    record, link two peer rows instead (this decision's pattern).
 
 ---
 
