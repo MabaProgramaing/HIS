@@ -13,8 +13,22 @@ import { MedicalHistoryTabComponent } from './tabs/medical-history-tab.component
 import { TimelineTabComponent } from './tabs/timeline-tab.component';
 import { AnatomicalMapTabComponent } from './tabs/anatomical-map-tab.component';
 import { ClinicalNotesTabComponent } from './tabs/clinical-notes-tab.component';
+import { AllergiesTabComponent } from './tabs/allergies-tab.component';
+import { VitalsTabComponent } from './tabs/vitals-tab.component';
+import { AssessmentsTabComponent } from './tabs/assessments-tab.component';
 
-type ChartTab = 'overview' | 'timeline' | 'encounters' | 'problems' | 'diagnoses' | 'history' | 'anatomicalMap' | 'clinicalNotes';
+type ChartTab =
+  | 'overview'
+  | 'timeline'
+  | 'encounters'
+  | 'problems'
+  | 'diagnoses'
+  | 'history'
+  | 'anatomicalMap'
+  | 'clinicalNotes'
+  | 'allergies'
+  | 'vitals'
+  | 'assessments';
 
 /**
  * The Patient Clinical Chart -- the clinician's main workspace (Master EMR Spec §6). Each tab
@@ -36,6 +50,9 @@ type ChartTab = 'overview' | 'timeline' | 'encounters' | 'problems' | 'diagnoses
     TimelineTabComponent,
     AnatomicalMapTabComponent,
     ClinicalNotesTabComponent,
+    AllergiesTabComponent,
+    VitalsTabComponent,
+    AssessmentsTabComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -86,6 +103,15 @@ type ChartTab = 'overview' | 'timeline' | 'encounters' | 'problems' | 'diagnoses
               @case ('clinicalNotes') {
                 <his-emr-clinical-notes-tab [patientId]="id" />
               }
+              @case ('allergies') {
+                <his-emr-allergies-tab [patientId]="id" />
+              }
+              @case ('vitals') {
+                <his-emr-vitals-tab [patientId]="id" />
+              }
+              @case ('assessments') {
+                <his-emr-assessments-tab [patientId]="id" />
+              }
             }
           </div>
         }
@@ -105,6 +131,9 @@ export class PatientChartPage {
     { key: 'encounters', label: 'Encounters' },
     { key: 'problems', label: 'Problems' },
     { key: 'diagnoses', label: 'Diagnoses' },
+    { key: 'allergies', label: 'Allergies' },
+    { key: 'vitals', label: 'Vitals' },
+    { key: 'assessments', label: 'Assessments' },
     { key: 'clinicalNotes', label: 'Clinical Notes' },
     { key: 'anatomicalMap', label: 'Anatomical Map' },
     { key: 'history', label: 'Medical History' },
