@@ -27,11 +27,11 @@ commit after each completed vertical slice. See working-rules memory for full de
 |---|---|---|
 | 0 | Existing System Discovery | ✅ DONE |
 | 1 | EMR Domain Blueprint | ✅ DONE |
-| 2 | Patient Clinical Foundation | 🔵 backend done, migration pending (see below) |
-| 3 | Patient Chart UI | 🔵 IN PROGRESS — first vertical slice built |
-| 4 | Anatomical Body Mapping | ✅ DONE (backend+frontend, built+tested) — real E2E verification pending |
-| 5 | Clinical Documentation | ✅ DONE (backend+frontend, built+tested, PrimeNG) — real E2E verification pending |
-| 6 | Allergies, Vitals, Assessments | ⬜ NOT STARTED |
+| 2 | Patient Clinical Foundation | ✅ DONE — migration applied + API boot verified against real Postgres |
+| 3 | Patient Chart UI | 🔵 IN PROGRESS — first vertical slice built, PrimeNG |
+| 4 | Anatomical Body Mapping | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified |
+| 5 | Clinical Documentation | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified |
+| 6 | Allergies, Vitals, Assessments | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified |
 | 7 | Orders and Results | ⬜ NOT STARTED |
 | 8 | Medications | ⬜ NOT STARTED |
 | 9 | Nursing | ⬜ NOT STARTED |
@@ -55,9 +55,23 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-5 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**91/91 Domain tests, 117/117 Application tests, all green.** Frontend `his-emr`: build clean,
-lint clean, 6/6 unit tests green.
+**Phases 0-6 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**108/108 Domain tests, 134/134 Application tests, all green.** Frontend `his-emr`: build clean,
+lint clean, 6/6 unit tests green. A real EF migration exists and was applied to a live local
+Postgres instance, and the full API was booted against it with no DI/startup errors — see the
+"Phase 6" session summary below for the exact verification steps. This closes out the
+long-standing migration/live-verification gap that earlier phases had left open.
+
+**Next phase: Phase 7 (Orders and Results)** — no blueprint or work started yet. Re-read the
+master spec's Phase 7 section plus §"Orders" and §"Results" wherever they're detailed (same
+approach as every prior phase: the phase list itself is terse, the numbered requirement sections
+elsewhere in the spec have the real detail — grep for the phase's keywords). The spec explicitly
+says **"Do not build unnecessary LIS/PACS internals"** — scope this as clinical order tracking and
+result *viewing* (lab, radiology, pathology), not a laboratory/imaging information system. When
+picking a UI kit, PrimeNG is the established direction for EMR now; follow the patterns from
+Phase 6 below (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
+fields, `inputId`+`for` pairing for the a11y linter, cursor pagination via
+`CursorPagedResult<T>`/`PaginatedResponse<T>` for any list that can grow unbounded per patient).
 
 **PrimeNG conversion has landed and IS the current UI kit** — this is a change from earlier
 guidance in this file. `main` picked up a shared-UI-kit conversion (`gl-button`/`gl-input` are
@@ -67,8 +81,8 @@ specifically (not the whole frontend — that stays with whichever other session
 be converted to use PrimeNG components directly wherever `his-shared` doesn't already wrap one.
 This session did that:
 - Merged `origin/main` into `feature/emr` (clean, no conflicts) — this also picked up the
-  `IAppLinkBuilder` fix, so the DI gap that was blocking live-API verification (see old "Blocked/
-  Deferred Decisions" entry below) may now be resolved; worth a real boot+smoke-test check.
+  `IAppLinkBuilder` fix, resolving the DI gap that had been blocking live-API verification since
+  Phase 2 (confirmed fixed in the Phase 6 session below, via an actual API boot).
 - Ran `npm install` in this worktree (its `node_modules` is physically separate from other
   worktrees/checkouts, so PrimeNG packages weren't present until installed here).
 - Converted every raw `<select>`/`<table>`/checkbox/radio in `his-emr` to PrimeNG: `p-select`
@@ -103,10 +117,6 @@ This session did that:
 **Template management admin screen** (create template, publish a version) was never built —
 still the one deferred piece of Phase 5, low priority since the note-taking flow doesn't need it
 (a note can be created template-free). Revisit if the user asks for template administration.
-
-**Next phase**: Phase 6 (Allergies, Vitals, Assessments) — no blueprint or work started yet.
-When picking a UI kit for it, PrimeNG is now the established direction for EMR; follow the
-patterns above (`p-select` for dropdowns/enums, `p-table` for lists, `inputId`+`for` pairing).
 
 **Working-tree note**: this repo's working tree was shared with multiple concurrent Claude Code
 sessions during Phases 2-3, causing real friction (see Decisions Log). As of Phase 4, EMR work
@@ -190,6 +200,58 @@ PrimeNG per explicit user instruction (see Decision #8).
 4. Final state: backend 91/91 Domain + 117/117 Application tests green (unchanged this session,
    re-verified after merge); frontend `his-emr` build clean, lint clean, 6/6 unit tests green.
    All work committed in small batches and pushed to `origin/feature/emr`.
+
+## Session Summary (2026-08-23, continued) — Phase 6: Allergies, Vitals, Assessments
+
+Same session, continued. Wrote `PHASE_6_ALLERGIES_VITALS_ASSESSMENTS_BLUEPRINT.md` first (key
+scope call: "Assessments" is only named in the spec's Phase 6 title with no dedicated numbered
+section elsewhere, so it's built as one generic coded structured-assessment entity rather than a
+per-instrument framework — see the blueprint §1 for the full reasoning), then built the full
+backend and frontend, committing in small batches throughout:
+
+1. Domain: `Allergy` (5 enums: Category/Severity/Criticality/VerificationStatus/Status; simpler
+   lifecycle than `ClinicalNote` — clinical details stay editable, no sign/cosign, since it's a
+   safety fact not a legal attestation), `VitalSigns` (one row per vitals-taking occasion per
+   spec §21, every measurement individually nullable, BMI deliberately NOT stored — computed at
+   read time so a later weight/height correction can never leave it stale), `Assessment` (generic
+   coded entity, see above). 4 new domain events, all wired to `ClinicalTimelineEventTypes`.
+2. Persistence: 3 EF configurations under `emr` schema, decimal columns given explicit
+   `HasPrecision` (matching the Inventory module's existing convention). `AllergyCriticality`'s
+   enum values were deliberately ordered `Low < UnableToAssess < High` so a descending sort
+   surfaces the most critical allergies first without extra query logic.
+3. Application: `Allergies` (Record/UpdateClinicalDetails/ChangeStatus commands, a
+   non-paginated list ordered client-side by Criticality desc then RecordedAt desc — ordering
+   allergies by criticality is exactly the "clinical warning integration" this phase's own data
+   can honestly support). `Vitals` (Record/Update commands; ListForPatient cursor-paginated +
+   GetLatestForPatient, both DB-ordered by RecordedAt — correct for Postgres, not SQLite-testable,
+   same established gap as every other DateTimeOffset-ordered query; a `VitalSignsDtoMapper`
+   computes BMI and a list of simple adult reference-range abnormal flags — e.g. "Abnormal Heart
+   Rate", "Low Oxygen Saturation" — at read time, explicitly NOT a rule engine, that's Phase 17).
+   `Assessments` (Record/Update commands, cursor-paginated list). 6 new
+   `emr:allergies/vitals/assessments:read/write` permissions.
+4. **Discovered and fixed a real, previously-unnoticed gap**: no EF migration had ever been
+   generated for Phase 4 (anatomical mapping) or Phase 5 (clinical documentation) either — the
+   model snapshot had zero references to `AnatomicalStructure`/`ClinicalNote`/etc. Generated one
+   migration (`AddClinicalDocumentationAndAllergiesVitalsAssessments`) covering all three phases'
+   model changes together (10 new tables), applied it to a real local Postgres instance
+   (`dotnet ef database update` — clean, no errors), then booted the full API
+   (`ASPNETCORE_ENVIRONMENT=Development dotnet run`) and confirmed via `/swagger/v1/swagger.json`
+   that every `emr/*` endpoint is registered and the app serves requests with zero DI/startup
+   errors. This is the first time in this build that a real API boot against a real database has
+   actually been verified — it also concretely confirms the `IAppLinkBuilder` fix (picked up in
+   this session's earlier `origin/main` merge) is real, closing out a blocker that had been open
+   since Phase 2.
+5. Tests: 3 new Domain test files, 8 new Application test files (Record/Update handler tests +
+   domain-event-handler tests per entity, following the established real-`AppUser`-with-persisted-
+   `.Id` pattern for FK-constrained recorder/assessor fields). Final backend suite: **108/108
+   Domain, 134/134 Application — all green.**
+6. Frontend: `allergies/`, `vital-signs/`, `assessments/` models + services in `his-emr`, three
+   new chart tabs (Allergies, Vitals, Assessments) built with PrimeNG from the start (`p-select`,
+   `p-table`, `p-inputnumber`, and `p-autocomplete` for the Assessment Type free-text-with-
+   suggestions field — a new PrimeNG module for this codebase, selector is lowercase
+   `p-autocomplete`/`p-auto-complete`, NOT `p-autoComplete`). Allergies tab highlights
+   High-criticality rows; Vitals tab highlights rows with any abnormal flag and shows the flags
+   inline. `his-emr` build clean, lint clean, 6/6 unit tests green.
 
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
@@ -465,6 +527,17 @@ Architectural decisions made during the build, with rationale. Append-only.
    session's call to make), and a UTC/local timezone bug in `calculateAge` (Phase 3, `patient.
    models.ts`) that was silently date-dependent — it happened to fail on this run because of the
    machine's timezone offset, not because of anything this session changed.
+9. **2026-08-23 — No EF migration had ever been generated for Phase 4 or Phase 5.** Discovered
+   while starting Phase 6: `ApplicationDbContextModelSnapshot.cs` had zero references to
+   `AnatomicalStructure`/`ClinicalNote`/etc., meaning those entities existed in code and were
+   covered by unit tests (which use an in-memory SQLite fixture built straight from the current
+   `DbContext` model, not from migrations) but had never actually been captured as a real,
+   applyable migration. Fixed by generating one migration
+   (`AddClinicalDocumentationAndAllergiesVitalsAssessments`) covering Phase 4+5+6's accumulated
+   model changes together, and verifying it end-to-end against a real local Postgres instance
+   (see the Phase 6 session summary above for the exact steps). **Lesson for future phases**: EF
+   Core migrations are not implied by passing unit tests — run `dotnet ef migrations add` and
+   verify against a real database as part of finishing a phase, not as a separate, skippable step.
 
 ---
 
@@ -475,8 +548,11 @@ None currently requiring user input.
 - **RESOLVED 2026-08-23** (was blocking live-API E2E verification): the `IAppLinkBuilder` DI gap
   is fixed on `main` (`AppLinkBuilder.cs` registered, part of the forgot-password/reset-password
   feature that landed there) and picked up into `feature/emr` by this session's merge of
-  `origin/main`. Not yet re-verified with an actual API boot + smoke test in this environment —
-  worth doing before relying on it, but the DI registration itself is confirmed present now.
+  `origin/main`. **Confirmed fixed by an actual test**, not just by inspecting the registration:
+  applied the new EF migration to a real local Postgres instance, booted the full API with
+  `ASPNETCORE_ENVIRONMENT=Development dotnet run`, and hit `/swagger/v1/swagger.json` — 200 OK,
+  every `emr/*` route present, zero DI/startup errors in the log. Live-API E2E verification is no
+  longer blocked for any phase.
 
 ## Known Conflicts With Spec (documented per working-rules §17 / spec §136)
 
