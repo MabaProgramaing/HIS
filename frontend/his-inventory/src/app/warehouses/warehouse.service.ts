@@ -7,16 +7,18 @@ import { CreateWarehouseLocationRequest, CreateWarehouseRequest, Warehouse, Ware
 export class WarehouseService {
   private readonly apiClient = inject(ApiClient);
 
-  list(): Observable<Warehouse[]> {
-    return this.apiClient.get<Warehouse[]>('/inventory/warehouses');
+  list(includeInactive = false): Observable<Warehouse[]> {
+    return this.apiClient.get<Warehouse[]>('/inventory/warehouses', { includeInactive });
   }
 
   create(request: CreateWarehouseRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/inventory/warehouses', request, idempotencyKey);
   }
 
-  listLocations(warehouseId: string): Observable<WarehouseLocation[]> {
-    return this.apiClient.get<WarehouseLocation[]>(`/inventory/warehouses/${warehouseId}/locations`);
+  listLocations(warehouseId: string, includeInactive = false): Observable<WarehouseLocation[]> {
+    return this.apiClient.get<WarehouseLocation[]>(`/inventory/warehouses/${warehouseId}/locations`, {
+      includeInactive,
+    });
   }
 
   createLocation(
@@ -31,13 +33,13 @@ export class WarehouseService {
     );
   }
 
-  deactivate(id: string): Observable<void> {
-    return this.apiClient.put<void>(`/inventory/warehouses/${id}/active`, { isActive: false });
+  setActive(id: string, isActive: boolean): Observable<void> {
+    return this.apiClient.put<void>(`/inventory/warehouses/${id}/active`, { isActive });
   }
 
-  deactivateLocation(warehouseId: string, locationId: string): Observable<void> {
+  setLocationActive(warehouseId: string, locationId: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/inventory/warehouses/${warehouseId}/locations/${locationId}/active`, {
-      isActive: false,
+      isActive,
     });
   }
 }

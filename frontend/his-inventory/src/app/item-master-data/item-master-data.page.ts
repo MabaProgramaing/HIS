@@ -83,7 +83,13 @@ type MasterDataTab = 'categories' | 'uom';
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Categories</h2>
+              <div class="master-data-page__card-header">
+                <h2 class="master-data-page__card-title">Categories</h2>
+                <label class="master-data-page__toggle">
+                  <input type="checkbox" [checked]="showInactiveCategories()" (change)="toggleShowInactiveCategories()" />
+                  Show inactive
+                </label>
+              </div>
 
               @if (categories().length === 0) {
                 <his-inventory-empty-state
@@ -111,7 +117,9 @@ type MasterDataTab = 'categories' | 'uom';
                           <td dir="rtl" class="master-data-page__arabic">{{ category.arabicName || '—' }}</td>
                           <td><his-inventory-status-badge [isActive]="category.isActive" /></td>
                           <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="deactivateCategory(category)">Deactivate</gl-button>
+                            <gl-button variant="ghost" (pressed)="toggleCategoryActive(category)">
+                              {{ category.isActive ? 'Deactivate' : 'Activate' }}
+                            </gl-button>
                           </td>
                         </tr>
                       }
@@ -140,7 +148,13 @@ type MasterDataTab = 'categories' | 'uom';
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Units of Measure</h2>
+              <div class="master-data-page__card-header">
+                <h2 class="master-data-page__card-title">Units of Measure</h2>
+                <label class="master-data-page__toggle">
+                  <input type="checkbox" [checked]="showInactiveUom()" (change)="toggleShowInactiveUom()" />
+                  Show inactive
+                </label>
+              </div>
 
               @if (unitsOfMeasure().length === 0) {
                 <his-inventory-empty-state
@@ -168,7 +182,9 @@ type MasterDataTab = 'categories' | 'uom';
                           <td dir="rtl" class="master-data-page__arabic">{{ uom.arabicName || '—' }}</td>
                           <td><his-inventory-status-badge [isActive]="uom.isActive" /></td>
                           <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="deactivateUom(uom)">Deactivate</gl-button>
+                            <gl-button variant="ghost" (pressed)="toggleUomActive(uom)">
+                              {{ uom.isActive ? 'Deactivate' : 'Activate' }}
+                            </gl-button>
                           </td>
                         </tr>
                       }
@@ -196,6 +212,8 @@ export class ItemMasterDataPage {
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);
   protected readonly creatingCategory = signal(false);
   protected readonly creatingUom = signal(false);
+  protected readonly showInactiveCategories = signal(false);
+  protected readonly showInactiveUom = signal(false);
 
   protected readonly categoryForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -268,53 +286,71 @@ export class ItemMasterDataPage {
       });
   }
 
-  protected async deactivateCategory(category: ItemCategory): Promise<void> {
-    const confirmed = await this.confirmDialogService.confirm({
-      title: 'Deactivate category',
-      message: `Deactivate "${category.name}"? It will no longer appear when creating or editing items.`,
-      confirmLabel: 'Deactivate',
-      variant: 'danger',
-    });
+  protected toggleShowInactiveCategories(): void {
+    this.showInactiveCategories.update((value) => !value);
+    this.loadCategories();
+  }
 
-    if (!confirmed) {
-      return;
+  protected toggleShowInactiveUom(): void {
+    this.showInactiveUom.update((value) => !value);
+    this.loadUnitsOfMeasure();
+  }
+
+  protected async toggleCategoryActive(category: ItemCategory): Promise<void> {
+    const nextActive = !category.isActive;
+
+    if (!nextActive) {
+      const confirmed = await this.confirmDialogService.confirm({
+        title: 'Deactivate category',
+        message: `Deactivate "${category.name}"? It will no longer appear when creating or editing items.`,
+        confirmLabel: 'Deactivate',
+        variant: 'danger',
+      });
+
+      if (!confirmed) {
+        return;
+      }
     }
 
-    this.itemService.setCategoryActive(category.id, false).subscribe({
+    this.itemService.setCategoryActive(category.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success('Category deactivated.');
+        this.toastService.success(nextActive ? 'Category activated.' : 'Category deactivated.');
         this.loadCategories();
       },
-      error: () => this.toastService.error('Failed to deactivate category.'),
+      error: () => this.toastService.error('Failed to update category status.'),
     });
   }
 
-  protected async deactivateUom(uom: UnitOfMeasure): Promise<void> {
-    const confirmed = await this.confirmDialogService.confirm({
-      title: 'Deactivate unit of measure',
-      message: `Deactivate "${uom.name}"? It will no longer appear when creating or editing items.`,
-      confirmLabel: 'Deactivate',
-      variant: 'danger',
-    });
+  protected async toggleUomActive(uom: UnitOfMeasure): Promise<void> {
+    const nextActive = !uom.isActive;
 
-    if (!confirmed) {
-      return;
+    if (!nextActive) {
+      const confirmed = await this.confirmDialogService.confirm({
+        title: 'Deactivate unit of measure',
+        message: `Deactivate "${uom.name}"? It will no longer appear when creating or editing items.`,
+        confirmLabel: 'Deactivate',
+        variant: 'danger',
+      });
+
+      if (!confirmed) {
+        return;
+      }
     }
 
-    this.itemService.setUnitOfMeasureActive(uom.id, false).subscribe({
+    this.itemService.setUnitOfMeasureActive(uom.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success('Unit of measure deactivated.');
+        this.toastService.success(nextActive ? 'Unit of measure activated.' : 'Unit of measure deactivated.');
         this.loadUnitsOfMeasure();
       },
-      error: () => this.toastService.error('Failed to deactivate unit of measure.'),
+      error: () => this.toastService.error('Failed to update unit of measure status.'),
     });
   }
 
   private loadCategories(): void {
-    this.itemService.listCategories().subscribe((categories) => this.categories.set(categories));
+    this.itemService.listCategories(this.showInactiveCategories()).subscribe((categories) => this.categories.set(categories));
   }
 
   private loadUnitsOfMeasure(): void {
-    this.itemService.listUnitsOfMeasure().subscribe((uoms) => this.unitsOfMeasure.set(uoms));
+    this.itemService.listUnitsOfMeasure(this.showInactiveUom()).subscribe((uoms) => this.unitsOfMeasure.set(uoms));
   }
 }

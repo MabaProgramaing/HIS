@@ -38,6 +38,28 @@
   font-weight: 700;
 }
 
+.warehouse-page__card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+}
+
+.warehouse-page__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+
+  input[type='checkbox'] {
+    accent-color: var(--gl-color-primary);
+    cursor: pointer;
+  }
+}
+
 .warehouse-page__form {
   display: flex;
   flex-direction: column;

@@ -70,6 +70,28 @@
   gap: var(--gl-space-4);
 }
 
+.master-data-page__card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+}
+
+.master-data-page__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+
+  input[type='checkbox'] {
+    accent-color: var(--gl-color-primary);
+    cursor: pointer;
+  }
+}
+
 .master-data-page__card-title {
   margin: 0;
   font-size: var(--gl-font-size-lg);

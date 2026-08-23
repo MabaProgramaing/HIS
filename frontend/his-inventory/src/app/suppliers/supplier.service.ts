@@ -7,8 +7,8 @@ import { CreateSupplierRequest, Supplier } from './supplier.models';
 export class SupplierService {
   private readonly apiClient = inject(ApiClient);
 
-  list(): Observable<Supplier[]> {
-    return this.apiClient.get<Supplier[]>('/inventory/suppliers');
+  list(includeInactive = false): Observable<Supplier[]> {
+    return this.apiClient.get<Supplier[]>('/inventory/suppliers', { includeInactive });
   }
 
   create(request: CreateSupplierRequest, idempotencyKey: string): Observable<{ id: string }> {
