@@ -81,3 +81,50 @@ then committed and pushed. Phases are ordered by dependency — later phases ass
   fixed-depth schema while staying faithful to §142's entity list.
 - Progress notes and any escalations (money/legal/external-secret decisions) get logged as dated files in this
   directory as phases complete.
+
+## Progress log
+
+### 2026-08-24 — Phase 1a: Organization Management (Organization / Facility / OrgUnit / CostCenter) — done
+
+Backend: entities, EF configs + migration (`AddHrOrganizationManagement`), full CQRS (create/update/
+set-active + move for OrgUnit), controllers, permission seeds. Frontend: list + create/edit pages for
+all four, wired into `his-hr` routing, `module:hr`-gated.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration applied to the local Postgres and the
+  `hr.*` tables confirmed to exist via `psql`.
+- Full CRUD + list/filter/conflict/cycle-detection exercised over real HTTP against the running API
+  (login as the seeded dev admin, create/list/get/move, then cleaned up every row created).
+- Frontend: `nx build`/`nx lint` clean; a real headless-Chromium (Playwright) walkthrough through the
+  documented SSO dev-proxy flow (`localhost:8080`) — logged in, created an Organization, a Facility,
+  and a root Org Unit through the actual forms, confirmed each appeared in its list, cleaned up after.
+
+Bugs caught and fixed during that verification (would not have been caught by a code-only review):
+1. **OrgUnit cycle-detection didn't actually reject cycles.** The visited-set guard in
+   `MoveOrgUnitCommandHandler` was pre-seeded with the org unit's own id, so the exact case it was
+   built to catch (parent → its own child) made the loop exit early via the "already visited" branch
+   before ever reaching the check that was supposed to reject it. Rewrote the walk to check the cycle
+   condition first and use a plain depth counter as the infinite-loop safety net instead.
+2. **`ListFacilitiesQuery`/`ListCostCentersQuery` 500'd.** Both built the paged query as
+   `.Join(...).Select(new XyzDto(...)).OrderBy(dto => dto.Name)` — EF Core can't translate an
+   `ORDER BY` that references a property of an already-constructed DTO record. Fixed by ordering on
+   the joined entity's raw property first, then projecting into the DTO only in the final `Select`
+   (after `Skip`/`Take`) — the same shape `ListOrgUnitsQuery`'s query-syntax version already used
+   correctly, and the shape `ListItemsQueryHandler`/`GetItemByIdQueryHandler` already establish
+   elsewhere in the codebase.
+3. **Org Units list forgot the selected facility across navigation.** Returning from the create/edit
+   form (or refreshing) reset to "pick a facility," which also hid a just-created unit until the
+   facility was re-selected. Fixed by round-tripping `facilityId` through the route's query params.
+
+Non-blocking findings noted along the way, not fixed here (out of scope for this module):
+- `nx test` fails for **every** frontend app in the workspace (his-emr included, not just his-hr) on a
+  pre-existing `jest.config.cts` / ts-node type-resolution error (`Cannot find name 'module'`) —
+  predates this work; blocks unit-test verification repo-wide until someone fixes the shared jest/ts
+  config.
+- Inventory's controllers (`ItemsController` and siblings) have no `[Authorize]` attribute, unlike
+  every EMR/Shared/new HR controller — worth a look given HR's controllers were deliberately built
+  stricter than Inventory's existing convention.
+- The app shows an "Invalid PrimeUI License" badge in dev — pre-existing, unrelated to HR.
+
+### Next up: Phase 1b — Job Architecture, Position Management + Workforce Establishment, Employee Core
+(§4–9). These are the remaining foundation pieces every later phase depends on.
