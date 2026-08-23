@@ -67,5 +67,13 @@ public interface IApplicationDbContext
 
     DbSet<AnatomicalAnnotation> AnatomicalAnnotations { get; }
 
+    DbSet<ClinicalNoteTemplate> ClinicalNoteTemplates { get; }
+
+    DbSet<ClinicalNoteTemplateVersion> ClinicalNoteTemplateVersions { get; }
+
+    DbSet<ClinicalNote> ClinicalNotes { get; }
+
+    DbSet<ClinicalNoteAmendment> ClinicalNoteAmendments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
