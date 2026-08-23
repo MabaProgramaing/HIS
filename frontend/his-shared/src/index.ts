@@ -7,6 +7,8 @@ export * from './lib/auth/auth-broadcast.service';
 export * from './lib/auth/auth.tokens';
 export * from './lib/auth/auth.models';
 export * from './lib/auth/mfa.service';
+export * from './lib/auth/sessions.service';
+export * from './lib/auth/account.service';
 
 // HTTP
 export * from './lib/http/api-client.service';

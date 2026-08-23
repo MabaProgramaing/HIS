@@ -29,8 +29,11 @@ public static class IdentitySeeder
     [
         ("admin:users:create", "Create app user accounts."),
         ("admin:users:read", "View app user accounts."),
+        ("admin:users:update", "Edit app user profiles and activate/deactivate accounts."),
         ("admin:roles:create", "Create roles."),
         ("admin:roles:read", "View roles."),
+        ("admin:roles:update", "Edit role name, description, and permissions."),
+        ("admin:roles:delete", "Delete roles."),
         ("admin:roles:assign", "Assign or remove roles on a user."),
         ("admin:audit:read", "Read the security audit trail.")
     ];

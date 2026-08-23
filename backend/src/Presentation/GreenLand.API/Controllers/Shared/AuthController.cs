@@ -8,8 +8,10 @@ using GreenLand.Application.Features.Shared.Auth.Commands.Logout;
 using GreenLand.Application.Features.Shared.Auth.Commands.RefreshAccessToken;
 using GreenLand.Application.Features.Shared.Auth.Commands.SetupMfa;
 using GreenLand.Application.Features.Shared.Auth.Commands.VerifyMfa;
+using GreenLand.Application.Features.Shared.Auth.Commands.RevokeSession;
 using GreenLand.Application.Features.Shared.Auth.DTOs;
 using GreenLand.Application.Features.Shared.Auth.Queries.GetCurrentUserProfile;
+using GreenLand.Application.Features.Shared.Auth.Queries.GetMySessions;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -94,6 +96,22 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
     public async Task<IActionResult> DisableMfa(DisableMfaRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new DisableMfaCommand(request.CurrentPassword), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("sessions")]
+    [Authorize]
+    public async Task<IActionResult> GetSessions(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetMySessionsQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpDelete("sessions/{familyId:guid}")]
+    [Authorize]
+    public async Task<IActionResult> RevokeSession(Guid familyId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RevokeSessionCommand(familyId), cancellationToken);
         return result.ToActionResult(this);
     }
 

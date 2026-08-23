@@ -35,4 +35,19 @@ public sealed class Role : AuditableEntity
     }
 
     public void RemovePermission(Guid permissionId) => _permissions.RemoveAll(p => p.Id == permissionId);
+
+    public void Update(string name, string description)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Role name is required.", nameof(name));
+
+        Name = name.Trim();
+        Description = description;
+    }
+
+    public void ReplacePermissions(IEnumerable<Permission> permissions)
+    {
+        _permissions.Clear();
+        _permissions.AddRange(permissions);
+    }
 }

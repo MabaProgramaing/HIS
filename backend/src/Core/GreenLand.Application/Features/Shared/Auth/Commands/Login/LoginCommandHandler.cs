@@ -75,6 +75,12 @@ public sealed class LoginCommandHandler(
         }
 
         user.RegisterSuccessfulLogin();
+
+        if (passwordHasher.NeedsRehash(user.PasswordHash))
+        {
+            user.ChangePassword(passwordHasher.Hash(request.Password));
+        }
+
         userRepository.Update(user);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

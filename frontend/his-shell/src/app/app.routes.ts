@@ -39,6 +39,12 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./pages/admin/roles-list/roles-list.page').then((m) => m.RolesListPage),
   },
   {
+    path: 'admin/roles/:id',
+    canActivate: [authGuard, permissionGuard],
+    data: { permission: 'admin:roles:read' },
+    loadComponent: () => import('./pages/admin/role-detail/role-detail.page').then((m) => m.RoleDetailPage),
+  },
+  {
     path: 'admin/audit',
     canActivate: [authGuard, permissionGuard],
     data: { permission: 'admin:audit:read' },

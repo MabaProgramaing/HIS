@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import {
   AdminPageLayoutComponent,
   AppUsersAdminService,
   ButtonComponent,
   ConfirmDialogService,
+  InputComponent,
   RolesAdminService,
   ToastService,
   type AppError,
@@ -15,12 +17,13 @@ import {
 @Component({
   selector: 'his-shell-user-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AdminPageLayoutComponent, ButtonComponent],
+  imports: [ReactiveFormsModule, AdminPageLayoutComponent, ButtonComponent, InputComponent],
   templateUrl: './user-detail.page.html',
   styleUrl: './user-detail.page.scss',
 })
 export class UserDetailPage {
   private readonly route = inject(ActivatedRoute);
+  private readonly fb = inject(FormBuilder);
   private readonly usersService = inject(AppUsersAdminService);
   private readonly rolesService = inject(RolesAdminService);
   private readonly confirmDialog = inject(ConfirmDialogService);
@@ -32,6 +35,7 @@ export class UserDetailPage {
   protected readonly allRoles = signal<readonly RoleSummary[]>([]);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
+  protected readonly savingProfile = signal(false);
   protected readonly selectedRoleToAdd = signal('');
 
   protected readonly assignableRoles = computed(() => {
@@ -39,9 +43,73 @@ export class UserDetailPage {
     return this.allRoles().filter((role) => !assigned.has(role.name));
   });
 
+  protected readonly profileForm = this.fb.nonNullable.group({
+    firstName: ['', Validators.required],
+    lastName: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]],
+    phoneNumber: [''],
+  });
+
   constructor() {
     this.loadUser();
     this.rolesService.list(1, 100).subscribe((page) => this.allRoles.set(page.items));
+  }
+
+  protected saveProfile(): void {
+    if (this.profileForm.invalid || this.savingProfile()) {
+      return;
+    }
+
+    this.savingProfile.set(true);
+    const { firstName, lastName, email, phoneNumber } = this.profileForm.getRawValue();
+
+    this.usersService.update(this.userId, { firstName, lastName, email, phoneNumber: phoneNumber || undefined }).subscribe({
+      next: () => {
+        this.savingProfile.set(false);
+        this.toast.success('Profile updated.');
+        this.loadUser();
+      },
+      error: (error: AppError) => {
+        this.savingProfile.set(false);
+        this.toast.error(error.detail);
+      },
+    });
+  }
+
+  protected async toggleActiveStatus(): Promise<void> {
+    const user = this.user();
+
+    if (!user || this.busy()) {
+      return;
+    }
+
+    const nextActive = !user.isActive;
+
+    if (!nextActive) {
+      const confirmed = await this.confirmDialog.confirm({
+        title: 'Deactivate user',
+        message: `Deactivate "${user.username}"? They will no longer be able to log in.`,
+        variant: 'danger',
+      });
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    this.busy.set(true);
+
+    this.usersService.setActiveStatus(this.userId, nextActive).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.toast.success(nextActive ? 'User activated.' : 'User deactivated.');
+        this.loadUser();
+      },
+      error: (error: AppError) => {
+        this.busy.set(false);
+        this.toast.error(error.detail);
+      },
+    });
   }
 
   protected assignRole(): void {
@@ -105,6 +173,12 @@ export class UserDetailPage {
     this.usersService.getById(this.userId).subscribe({
       next: (user) => {
         this.user.set(user);
+        this.profileForm.reset({
+          firstName: user.firstName,
+          lastName: user.lastName,
+          email: user.email,
+          phoneNumber: user.phoneNumber ?? '',
+        });
         this.loading.set(false);
       },
       error: (error: AppError) => {

@@ -40,6 +40,48 @@
             <p class="admin-card__hint">No roles assigned.</p>
           }
         </section>
+
+        <form class="admin-form" [formGroup]="changePasswordForm" (ngSubmit)="submitChangePassword()">
+          <h2>Change password</h2>
+          @if (changePasswordError()) {
+            <p class="admin-list-page__error">{{ changePasswordError() }}</p>
+          }
+          <gl-input label="Current password" type="password" formControlName="currentPassword" />
+          <gl-input label="New password" type="password" formControlName="newPassword" />
+          <gl-button
+            variant="primary"
+            [loading]="changePasswordSubmitting()"
+            [disabled]="changePasswordForm.invalid"
+            (pressed)="submitChangePassword()"
+          >
+            Change password
+          </gl-button>
+        </form>
+
+        <section class="admin-card">
+          <h2>Active sessions</h2>
+          @if (sessions().length > 0) {
+            <ul class="security-card__sessions">
+              @for (session of sessions(); track session.familyId) {
+                <li>
+                  <div>
+                    <p>{{ session.lastKnownIp ?? 'Unknown location' }}</p>
+                    <p class="admin-card__hint">Since {{ session.startedAt | date: 'medium' }}</p>
+                  </div>
+                  <gl-button
+                    variant="danger"
+                    [loading]="revokingSessionId() === session.familyId"
+                    (pressed)="revokeSession(session)"
+                  >
+                    Sign out
+                  </gl-button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="admin-card__hint">No active sessions.</p>
+          }
+        </section>
       }
     }
 

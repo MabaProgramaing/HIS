@@ -1,6 +1,8 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Shared.Roles.Commands.CreateRole;
+using GreenLand.Application.Features.Shared.Roles.Commands.DeleteRole;
+using GreenLand.Application.Features.Shared.Roles.Commands.UpdateRole;
 using GreenLand.Application.Features.Shared.Roles.Queries.GetRoleById;
 using GreenLand.Application.Features.Shared.Roles.Queries.ListRoles;
 using MediatR;
@@ -15,6 +17,8 @@ namespace GreenLand.API.Controllers.Shared;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class RolesController(ISender sender) : ControllerBase
 {
+    public sealed record UpdateRoleRequest(string Name, string Description, IReadOnlyList<string> PermissionCodes);
+
     [HttpPost]
     [Idempotent]
     public async Task<IActionResult> Create(CreateRoleCommand command, CancellationToken cancellationToken)
@@ -39,6 +43,22 @@ public sealed class RolesController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetRoleByIdQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(Guid id, UpdateRoleRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new UpdateRoleCommand(id, request.Name, request.Description, request.PermissionCodes), cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new DeleteRoleCommand(id), cancellationToken);
         return result.ToActionResult(this);
     }
 }

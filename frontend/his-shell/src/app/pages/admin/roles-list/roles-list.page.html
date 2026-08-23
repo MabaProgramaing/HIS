@@ -43,6 +43,8 @@
     [pageSize]="20"
     [pageIndex]="pageIndex()"
     [loading]="loading()"
+    [clickableRows]="true"
     (pageChange)="onPageChange($event)"
+    (rowClick)="onRowClick($event)"
   />
 </gl-admin-page-layout>

@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiClient } from '../http/api-client.service';
 import type { OffsetPagedResponse } from '../models/offset-paged-response.model';
-import type { AppUserSummary, CreateAppUserRequest } from './admin.models';
+import type { AppUserSummary, CreateAppUserRequest, UpdateAppUserRequest } from './admin.models';
 
 @Injectable({ providedIn: 'root' })
 export class AppUsersAdminService {
@@ -18,6 +18,14 @@ export class AppUsersAdminService {
 
   create(request: CreateAppUserRequest): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/app-users', request);
+  }
+
+  update(id: string, request: UpdateAppUserRequest): Observable<void> {
+    return this.apiClient.put<void>(`/app-users/${id}`, request);
+  }
+
+  setActiveStatus(id: string, isActive: boolean): Observable<void> {
+    return this.apiClient.patch<void>(`/app-users/${id}/status`, { isActive });
   }
 
   assignRole(userId: string, roleName: string): Observable<void> {

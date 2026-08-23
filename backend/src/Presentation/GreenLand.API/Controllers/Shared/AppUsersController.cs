@@ -3,6 +3,8 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Shared.AppUsers.Commands.AssignRoleToUser;
 using GreenLand.Application.Features.Shared.AppUsers.Commands.CreateAppUser;
 using GreenLand.Application.Features.Shared.AppUsers.Commands.RemoveRoleFromUser;
+using GreenLand.Application.Features.Shared.AppUsers.Commands.SetAppUserActiveStatus;
+using GreenLand.Application.Features.Shared.AppUsers.Commands.UpdateAppUser;
 using GreenLand.Application.Features.Shared.AppUsers.Queries.GetAppUserById;
 using GreenLand.Application.Features.Shared.AppUsers.Queries.ListAppUsers;
 using MediatR;
@@ -18,6 +20,10 @@ namespace GreenLand.API.Controllers.Shared;
 public sealed class AppUsersController(ISender sender) : ControllerBase
 {
     public sealed record AssignRoleRequest(string RoleName);
+
+    public sealed record UpdateAppUserRequest(string FirstName, string LastName, string Email, string? PhoneNumber);
+
+    public sealed record SetActiveStatusRequest(bool IsActive);
 
     [HttpPost]
     [Idempotent]
@@ -43,6 +49,22 @@ public sealed class AppUsersController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetAppUserByIdQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(Guid id, UpdateAppUserRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new UpdateAppUserCommand(id, request.FirstName, request.LastName, request.Email, request.PhoneNumber), cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    [HttpPatch("{id:guid}/status")]
+    public async Task<IActionResult> SetActiveStatus(Guid id, SetActiveStatusRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetAppUserActiveStatusCommand(id, request.IsActive), cancellationToken);
         return result.ToActionResult(this);
     }
 

@@ -20,6 +20,7 @@ public sealed class GetAppUserByIdQueryHandler(IApplicationDbContext dbContext)
                 u.Name.FirstName,
                 u.Name.LastName,
                 u.ContactInfo.Email,
+                u.ContactInfo.PhoneNumber,
                 u.IsActive,
                 u.CreatedAt,
                 u.Roles.Select(r => r.Name).ToList()))

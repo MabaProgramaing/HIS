@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiClient } from '../http/api-client.service';
 import type { OffsetPagedResponse } from '../models/offset-paged-response.model';
-import type { CreateRoleRequest, PermissionSummary, RoleSummary } from './admin.models';
+import type { CreateRoleRequest, PermissionSummary, RoleSummary, UpdateRoleRequest } from './admin.models';
 
 @Injectable({ providedIn: 'root' })
 export class RolesAdminService {
@@ -22,5 +22,13 @@ export class RolesAdminService {
 
   listPermissions(): Observable<readonly PermissionSummary[]> {
     return this.apiClient.get<readonly PermissionSummary[]>('/permissions');
+  }
+
+  update(id: string, request: UpdateRoleRequest): Observable<void> {
+    return this.apiClient.put<void>(`/roles/${id}`, request);
+  }
+
+  delete(id: string): Observable<void> {
+    return this.apiClient.delete<void>(`/roles/${id}`);
   }
 }

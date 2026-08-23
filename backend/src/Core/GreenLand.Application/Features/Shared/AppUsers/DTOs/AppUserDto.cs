@@ -6,6 +6,7 @@ public sealed record AppUserDto(
     string FirstName,
     string LastName,
     string Email,
+    string? PhoneNumber,
     bool IsActive,
     DateTimeOffset CreatedAt,
     IReadOnlyCollection<string> Roles);

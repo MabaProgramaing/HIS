@@ -93,6 +93,14 @@ public sealed class AppUser : AuditableEntity
 
     public void Deactivate() => IsActive = false;
 
+    public void Activate() => IsActive = true;
+
+    public void UpdateProfile(PersonName name, ContactInfo contactInfo)
+    {
+        Name = name;
+        ContactInfo = contactInfo;
+    }
+
     public void ChangePassword(string newPasswordHash)
     {
         if (string.IsNullOrWhiteSpace(newPasswordHash))

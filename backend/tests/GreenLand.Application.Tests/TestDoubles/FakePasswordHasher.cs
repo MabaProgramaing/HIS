@@ -10,4 +10,6 @@ public sealed class FakePasswordHasher : IPasswordHasher
     public string Hash(string password) => Prefix + password;
 
     public bool Verify(string password, string hash) => hash == Prefix + password;
+
+    public bool NeedsRehash(string hash) => false;
 }

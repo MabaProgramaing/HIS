@@ -4,6 +4,7 @@ export interface AppUserSummary {
   firstName: string;
   lastName: string;
   email: string;
+  phoneNumber: string | null;
   isActive: boolean;
   createdAt: string;
   roles: readonly string[];
@@ -47,4 +48,24 @@ export interface CreateRoleRequest {
   name: string;
   description: string;
   permissionCodes: readonly string[];
+}
+
+export interface UpdateAppUserRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber?: string;
+}
+
+export interface UpdateRoleRequest {
+  name: string;
+  description: string;
+  permissionCodes: readonly string[];
+}
+
+export interface Session {
+  familyId: string;
+  startedAt: string;
+  expiresAt: string;
+  lastKnownIp: string | null;
 }

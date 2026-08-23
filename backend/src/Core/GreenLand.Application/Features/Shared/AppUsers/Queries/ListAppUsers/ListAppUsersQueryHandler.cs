@@ -19,8 +19,8 @@ public sealed class ListAppUsersQueryHandler(IApplicationDbContext dbContext)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(u => new AppUserDto(
-                u.Id, u.Username, u.Name.FirstName, u.Name.LastName, u.ContactInfo.Email, u.IsActive, u.CreatedAt,
-                u.Roles.Select(r => r.Name).ToList()))
+                u.Id, u.Username, u.Name.FirstName, u.Name.LastName, u.ContactInfo.Email, u.ContactInfo.PhoneNumber,
+                u.IsActive, u.CreatedAt, u.Roles.Select(r => r.Name).ToList()))
             .ToListAsync(cancellationToken);
 
         return Result.Success(new PagedResult<AppUserDto>(items, totalCount, request.PageNumber, request.PageSize));

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
 import {
   AdminPageLayoutComponent,
   ButtonComponent,
@@ -26,6 +27,7 @@ export class RolesListPage {
   private readonly fb = inject(FormBuilder);
   private readonly rolesService = inject(RolesAdminService);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
 
   protected readonly roles = signal<readonly RoleSummary[]>([]);
   protected readonly totalCount = signal(0);
@@ -58,6 +60,10 @@ export class RolesListPage {
   protected onPageChange(pageIndex: number): void {
     this.pageIndex.set(pageIndex);
     this.loadRoles();
+  }
+
+  protected onRowClick(role: RoleSummary): void {
+    void this.router.navigate(['/admin/roles', role.id]);
   }
 
   protected toggleCreateForm(): void {
