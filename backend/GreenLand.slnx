@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Core/">
+    <Project Path="src/Core/GreenLand.Application/GreenLand.Application.csproj" />
+    <Project Path="src/Core/GreenLand.Domain/GreenLand.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/Infrastructure/">
+    <Project Path="src/Infrastructure/GreenLand.Identity/GreenLand.Identity.csproj" />
+    <Project Path="src/Infrastructure/GreenLand.Infrastructure/GreenLand.Infrastructure.csproj" />
+    <Project Path="src/Infrastructure/GreenLand.Persistence/GreenLand.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/Presentation/">
+    <Project Path="src/Presentation/GreenLand.API/GreenLand.API.csproj" />
+  </Folder>
+</Solution>

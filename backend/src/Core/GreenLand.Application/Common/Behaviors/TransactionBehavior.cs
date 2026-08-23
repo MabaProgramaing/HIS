@@ -1,0 +1,35 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using MediatR;
+using Microsoft.Extensions.Logging;
+
+namespace GreenLand.Application.Common.Behaviors;
+
+/// <summary>Wraps command execution in a DB transaction. Queries never pass through here.</summary>
+public sealed class TransactionBehavior<TRequest, TResponse>(
+    IUnitOfWork unitOfWork,
+    ILogger<TransactionBehavior<TRequest, TResponse>> logger)
+    : IPipelineBehavior<TRequest, TResponse>
+    where TRequest : notnull
+    where TResponse : Result
+{
+    public Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
+    {
+        if (request is not IBaseCommand)
+            return next(cancellationToken);
+
+        return unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            var response = await next(ct);
+
+            if (!response.IsSuccess)
+            {
+                logger.LogWarning(
+                    "{RequestName} failed with {Error}; rolling back transaction", typeof(TRequest).Name, response.FirstError.Code);
+            }
+
+            return response;
+        }, cancellationToken);
+    }
+}
