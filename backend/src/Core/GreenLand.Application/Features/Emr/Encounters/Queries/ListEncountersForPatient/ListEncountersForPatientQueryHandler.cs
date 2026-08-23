@@ -1,0 +1,63 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.Encounters.DTOs;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Emr.Encounters.Queries.ListEncountersForPatient;
+
+public sealed class ListEncountersForPatientQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<ListEncountersForPatientQuery, Result<CursorPagedResult<EncounterDto>>>
+{
+    public async Task<Result<CursorPagedResult<EncounterDto>>> Handle(ListEncountersForPatientQuery request, CancellationToken cancellationToken)
+    {
+        var query = dbContext.Encounters.AsNoTracking().Where(e => e.PatientId == request.PatientId);
+
+        if (request.FromDate is not null)
+            query = query.Where(e => e.StartedAt >= request.FromDate);
+
+        if (request.ToDate is not null)
+            query = query.Where(e => e.StartedAt <= request.ToDate);
+
+        if (request.AfterId is not null)
+        {
+            var afterEncounter = await dbContext.Encounters.AsNoTracking()
+                .Where(e => e.Id == request.AfterId)
+                .Select(e => new { e.StartedAt, e.Id })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (afterEncounter is not null)
+            {
+                query = query.Where(e => e.StartedAt < afterEncounter.StartedAt
+                    || (e.StartedAt == afterEncounter.StartedAt && e.Id.CompareTo(afterEncounter.Id) > 0));
+            }
+        }
+
+        var pageSize = request.PageSize <= 0 ? 20 : request.PageSize;
+
+        var encounters = await query
+            .OrderByDescending(e => e.StartedAt).ThenBy(e => e.Id)
+            .Take(pageSize + 1)
+            .Select(e => new EncounterDto(
+                e.Id,
+                e.PatientId,
+                e.EncounterType.ToString(),
+                e.Status.ToString(),
+                e.Reason,
+                e.ChiefComplaint,
+                e.StartedAt,
+                e.EndedAt,
+                e.Facility,
+                e.Department,
+                e.ProviderId,
+                e.Location,
+                e.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+        var hasMore = encounters.Count > pageSize;
+        var pageItems = hasMore ? encounters.Take(pageSize).ToList() : encounters;
+        var nextCursor = hasMore ? pageItems[^1].Id : (Guid?)null;
+
+        return Result.Success(new CursorPagedResult<EncounterDto>(pageItems, nextCursor));
+    }
+}

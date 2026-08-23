@@ -1,0 +1,105 @@
+using GreenLand.Domain.Common;
+using GreenLand.Domain.Events;
+
+namespace GreenLand.Domain.Entities.Emr;
+
+/// <summary>
+/// Its own aggregate root keyed by PatientId (not a child collection on Patient) — see
+/// PHASE_1_BLUEPRINT.md §3 for why every clinical aggregate is queried independently rather
+/// than loaded as part of the patient graph.
+/// </summary>
+public sealed class Encounter : AuditableEntity
+{
+    public Guid PatientId { get; private set; }
+
+    public EncounterType EncounterType { get; private set; }
+
+    public EncounterStatus Status { get; private set; }
+
+    public string Reason { get; private set; } = null!;
+
+    public string? ChiefComplaint { get; private set; }
+
+    public DateTimeOffset StartedAt { get; private set; }
+
+    public DateTimeOffset? EndedAt { get; private set; }
+
+    public string Facility { get; private set; } = null!;
+
+    public string? Department { get; private set; }
+
+    public Guid? ProviderId { get; private set; }
+
+    public string? Location { get; private set; }
+
+    private Encounter()
+    {
+    }
+
+    public static Encounter Create(
+        Guid patientId,
+        EncounterType encounterType,
+        string reason,
+        string facility,
+        DateTimeOffset startedAt,
+        string? chiefComplaint = null,
+        string? department = null,
+        Guid? providerId = null,
+        string? location = null)
+    {
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient is required.", nameof(patientId));
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("Encounter reason is required.", nameof(reason));
+
+        if (string.IsNullOrWhiteSpace(facility))
+            throw new ArgumentException("Facility is required.", nameof(facility));
+
+        var encounter = new Encounter
+        {
+            PatientId = patientId,
+            EncounterType = encounterType,
+            Status = EncounterStatus.InProgress,
+            Reason = reason.Trim(),
+            ChiefComplaint = string.IsNullOrWhiteSpace(chiefComplaint) ? null : chiefComplaint.Trim(),
+            StartedAt = startedAt,
+            Facility = facility.Trim(),
+            Department = string.IsNullOrWhiteSpace(department) ? null : department.Trim(),
+            ProviderId = providerId,
+            Location = string.IsNullOrWhiteSpace(location) ? null : location.Trim(),
+        };
+
+        encounter.AddDomainEvent(new EncounterOpenedDomainEvent(encounter.Id, encounter.PatientId, encounter.EncounterType, encounter.Reason, encounter.StartedAt));
+
+        return encounter;
+    }
+
+    public void Complete(DateTimeOffset endedAt)
+    {
+        if (Status is not EncounterStatus.InProgress and not EncounterStatus.Planned)
+            throw new InvalidOperationException($"Cannot complete an encounter in '{Status}' status.");
+
+        if (endedAt < StartedAt)
+            throw new ArgumentException("Encounter end time cannot precede its start time.", nameof(endedAt));
+
+        Status = EncounterStatus.Completed;
+        EndedAt = endedAt;
+
+        AddDomainEvent(new EncounterCompletedDomainEvent(Id, PatientId, endedAt));
+    }
+
+    public void Cancel(string reason)
+    {
+        if (Status == EncounterStatus.Completed)
+            throw new InvalidOperationException("Cannot cancel an encounter that has already been completed.");
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A cancellation reason is required.", nameof(reason));
+
+        Status = EncounterStatus.Cancelled;
+        EndedAt = DateTimeOffset.UtcNow;
+
+        AddDomainEvent(new EncounterCancelledDomainEvent(Id, PatientId, reason.Trim()));
+    }
+}

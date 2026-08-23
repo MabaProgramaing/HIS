@@ -1,0 +1,16 @@
+namespace GreenLand.Application.Features.Emr.Encounters.DTOs;
+
+public sealed record EncounterDto(
+    Guid Id,
+    Guid PatientId,
+    string EncounterType,
+    string Status,
+    string Reason,
+    string? ChiefComplaint,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    string Facility,
+    string? Department,
+    Guid? ProviderId,
+    string? Location,
+    DateTimeOffset CreatedAt);

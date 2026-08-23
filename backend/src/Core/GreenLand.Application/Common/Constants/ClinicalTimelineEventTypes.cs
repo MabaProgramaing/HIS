@@ -1,0 +1,17 @@
+namespace GreenLand.Application.Common.Constants;
+
+/// <summary>
+/// Event-type vocabulary for ClinicalTimelineEvent rows, dot-separated like AuditEventTypes.
+/// Written only by domain-event handlers (see Features/Emr/*/EventHandlers) — never by a
+/// command directly.
+/// </summary>
+public static class ClinicalTimelineEventTypes
+{
+    public const string EncounterOpened = "emr.encounter.opened";
+    public const string EncounterCompleted = "emr.encounter.completed";
+    public const string EncounterCancelled = "emr.encounter.cancelled";
+    public const string ProblemIdentified = "emr.problem.identified";
+    public const string ProblemStatusChanged = "emr.problem.status_changed";
+    public const string DiagnosisRecorded = "emr.diagnosis.recorded";
+    public const string DiagnosisStatusChanged = "emr.diagnosis.status_changed";
+}
