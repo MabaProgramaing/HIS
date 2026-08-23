@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Shared.Auth.Commands.ChangePassword;
 using GreenLand.Application.Features.Shared.Auth.Commands.DisableMfa;
 using GreenLand.Application.Features.Shared.Auth.Commands.EnableMfa;
 using GreenLand.Application.Features.Shared.Auth.Commands.Login;
@@ -8,6 +9,7 @@ using GreenLand.Application.Features.Shared.Auth.Commands.RefreshAccessToken;
 using GreenLand.Application.Features.Shared.Auth.Commands.SetupMfa;
 using GreenLand.Application.Features.Shared.Auth.Commands.VerifyMfa;
 using GreenLand.Application.Features.Shared.Auth.DTOs;
+using GreenLand.Application.Features.Shared.Auth.Queries.GetCurrentUserProfile;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,6 +29,23 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
     public sealed record VerifyMfaRequest(string MfaChallengeToken, string Code);
     public sealed record EnableMfaRequest(string Code);
     public sealed record DisableMfaRequest(string CurrentPassword);
+    public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+    [HttpGet("me")]
+    [Authorize]
+    public async Task<IActionResult> Me(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetCurrentUserProfileQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ChangePasswordCommand(request.CurrentPassword, request.NewPassword), cancellationToken);
+        return result.ToActionResult(this);
+    }
 
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)

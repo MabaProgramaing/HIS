@@ -15,6 +15,7 @@ public static class AuditEventTypes
     public const string MfaRecoveryCodeUsed = "auth.mfa.recovery_code_used";
     public const string MfaEnabled = "auth.mfa.enabled";
     public const string MfaDisabled = "auth.mfa.disabled";
+    public const string PasswordChanged = "auth.password.changed";
 }
 
 public static class AuditResults

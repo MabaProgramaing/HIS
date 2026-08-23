@@ -93,6 +93,14 @@ public sealed class AppUser : AuditableEntity
 
     public void Deactivate() => IsActive = false;
 
+    public void ChangePassword(string newPasswordHash)
+    {
+        if (string.IsNullOrWhiteSpace(newPasswordHash))
+            throw new ArgumentException("Password hash is required.", nameof(newPasswordHash));
+
+        PasswordHash = newPasswordHash;
+    }
+
     public void AssignRole(Role role)
     {
         if (_roles.All(r => r.Id != role.Id))
