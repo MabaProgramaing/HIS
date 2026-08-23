@@ -11,8 +11,9 @@ import { ProblemsTabComponent } from './tabs/problems-tab.component';
 import { DiagnosesTabComponent } from './tabs/diagnoses-tab.component';
 import { MedicalHistoryTabComponent } from './tabs/medical-history-tab.component';
 import { TimelineTabComponent } from './tabs/timeline-tab.component';
+import { AnatomicalMapTabComponent } from './tabs/anatomical-map-tab.component';
 
-type ChartTab = 'overview' | 'timeline' | 'encounters' | 'problems' | 'diagnoses' | 'history';
+type ChartTab = 'overview' | 'timeline' | 'encounters' | 'problems' | 'diagnoses' | 'history' | 'anatomicalMap';
 
 /**
  * The Patient Clinical Chart -- the clinician's main workspace (Master EMR Spec §6). Each tab
@@ -32,6 +33,7 @@ type ChartTab = 'overview' | 'timeline' | 'encounters' | 'problems' | 'diagnoses
     DiagnosesTabComponent,
     MedicalHistoryTabComponent,
     TimelineTabComponent,
+    AnatomicalMapTabComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -76,6 +78,9 @@ type ChartTab = 'overview' | 'timeline' | 'encounters' | 'problems' | 'diagnoses
               @case ('timeline') {
                 <his-emr-timeline-tab [patientId]="id" />
               }
+              @case ('anatomicalMap') {
+                <his-emr-anatomical-map-tab [patientId]="id" />
+              }
             }
           </div>
         }
@@ -95,6 +100,7 @@ export class PatientChartPage {
     { key: 'encounters', label: 'Encounters' },
     { key: 'problems', label: 'Problems' },
     { key: 'diagnoses', label: 'Diagnoses' },
+    { key: 'anatomicalMap', label: 'Anatomical Map' },
     { key: 'history', label: 'Medical History' },
     { key: 'timeline', label: 'Timeline' },
   ];
