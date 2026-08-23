@@ -62,7 +62,19 @@ public static class IdentitySeeder
         ("hr:org-units:read", "View the HR org unit tree (campus/building/division/department/unit/ward/team)."),
         ("hr:org-units:write", "Create, update, and reparent HR org units."),
         ("hr:cost-centers:read", "View HR cost centers."),
-        ("hr:cost-centers:write", "Create and update HR cost centers.")
+        ("hr:cost-centers:write", "Create and update HR cost centers."),
+        ("hr:job-families:read", "View job families."),
+        ("hr:job-families:write", "Create and update job families."),
+        ("hr:job-grades:read", "View job grades."),
+        ("hr:job-grades:write", "Create and update job grades."),
+        ("hr:jobs:read", "View jobs."),
+        ("hr:jobs:write", "Create and update jobs."),
+        ("hr:workforce-establishments:read", "View approved workforce establishment plans."),
+        ("hr:workforce-establishments:write", "Create and update approved workforce establishment plans."),
+        ("hr:positions:read", "View positions."),
+        ("hr:positions:write", "Create, update, freeze/unfreeze, and abolish positions."),
+        ("hr:employees:read", "View employee profiles."),
+        ("hr:employees:write", "Hire employees and update their profile, assignment, and status.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

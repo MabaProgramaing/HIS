@@ -1,0 +1,28 @@
+namespace GreenLand.Application.Features.Hr.Positions.DTOs;
+
+public sealed record PositionDto(
+    Guid Id,
+    string Code,
+    Guid JobId,
+    string JobName,
+    Guid FacilityId,
+    string FacilityName,
+    Guid OrgUnitId,
+    string OrgUnitName,
+    Guid? CostCenterId,
+    string? CostCenterName,
+    Guid? JobGradeId,
+    string? JobGradeName,
+    decimal Fte,
+    decimal? BudgetedSalary,
+    string EmploymentType,
+    Guid? ReportingPositionId,
+    string? ReportingPositionCode,
+    Guid? FunctionalManagerPositionId,
+    string? FunctionalManagerPositionCode,
+    string Status,
+    bool IsTemporary,
+    bool IsActingRole,
+    bool IsBudgeted,
+    bool IsActive,
+    DateTimeOffset CreatedAt);

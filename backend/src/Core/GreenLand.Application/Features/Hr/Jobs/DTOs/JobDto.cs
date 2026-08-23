@@ -1,0 +1,26 @@
+namespace GreenLand.Application.Features.Hr.Jobs.DTOs;
+
+public sealed record JobDto(
+    Guid Id,
+    string Code,
+    string Name,
+    string? ArabicName,
+    Guid JobFamilyId,
+    string JobFamilyName,
+    Guid? JobGradeId,
+    string? JobGradeName,
+    string? JobFunction,
+    string? JobCategory,
+    string? JobLevel,
+    string? CareerLevel,
+    string? Description,
+    string? Responsibilities,
+    string? RequiredQualifications,
+    string? RequiredEducation,
+    int? MinimumExperienceYears,
+    string? RequiredSkills,
+    string? WorkingConditions,
+    string? PhysicalRequirements,
+    string RiskClassification,
+    bool IsActive,
+    DateTimeOffset CreatedAt);

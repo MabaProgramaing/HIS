@@ -74,6 +74,20 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<CostCenter> CostCenters => Set<CostCenter>();
 
+    public DbSet<JobFamily> JobFamilies => Set<JobFamily>();
+
+    public DbSet<JobGrade> JobGrades => Set<JobGrade>();
+
+    public DbSet<Job> Jobs => Set<Job>();
+
+    public DbSet<WorkforceEstablishment> WorkforceEstablishments => Set<WorkforceEstablishment>();
+
+    public DbSet<Position> Positions => Set<Position>();
+
+    public DbSet<Employee> Employees => Set<Employee>();
+
+    public DbSet<EmploymentAssignment> EmploymentAssignments => Set<EmploymentAssignment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

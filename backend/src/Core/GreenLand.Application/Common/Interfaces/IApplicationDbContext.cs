@@ -70,5 +70,19 @@ public interface IApplicationDbContext
 
     DbSet<CostCenter> CostCenters { get; }
 
+    DbSet<JobFamily> JobFamilies { get; }
+
+    DbSet<JobGrade> JobGrades { get; }
+
+    DbSet<Job> Jobs { get; }
+
+    DbSet<WorkforceEstablishment> WorkforceEstablishments { get; }
+
+    DbSet<Position> Positions { get; }
+
+    DbSet<Employee> Employees { get; }
+
+    DbSet<EmploymentAssignment> EmploymentAssignments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
