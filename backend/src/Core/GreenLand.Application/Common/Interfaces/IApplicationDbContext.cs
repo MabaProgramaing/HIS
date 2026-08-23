@@ -61,5 +61,11 @@ public interface IApplicationDbContext
 
     DbSet<ClinicalTimelineEvent> ClinicalTimelineEvents { get; }
 
+    DbSet<AnatomicalStructure> AnatomicalStructures { get; }
+
+    DbSet<AnatomicalFinding> AnatomicalFindings { get; }
+
+    DbSet<AnatomicalAnnotation> AnatomicalAnnotations { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

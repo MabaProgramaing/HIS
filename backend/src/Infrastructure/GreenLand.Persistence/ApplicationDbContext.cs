@@ -65,6 +65,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ClinicalTimelineEvent> ClinicalTimelineEvents => Set<ClinicalTimelineEvent>();
 
+    public DbSet<AnatomicalStructure> AnatomicalStructures => Set<AnatomicalStructure>();
+
+    public DbSet<AnatomicalFinding> AnatomicalFindings => Set<AnatomicalFinding>();
+
+    public DbSet<AnatomicalAnnotation> AnatomicalAnnotations => Set<AnatomicalAnnotation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

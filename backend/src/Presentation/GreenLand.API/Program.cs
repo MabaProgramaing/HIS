@@ -172,6 +172,8 @@ try
             scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
             app.Configuration,
             scope.ServiceProvider.GetRequiredService<ILogger<Program>>());
+
+        await AnatomicalStructureSeeder.SeedAsync(dbContext);
     }
 
     app.UseSerilogRequestLogging();
