@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
+import { SelectModule } from 'primeng/select';
 import { BIOLOGICAL_SEX_OPTIONS, BLOOD_TYPE_OPTIONS, BiologicalSex, BloodType } from './patient.models';
 import { PatientService } from './patient.service';
 import { EmrNavComponent } from '../shared/emr-nav.component';
@@ -10,7 +11,7 @@ import { EmrNavComponent } from '../shared/emr-nav.component';
 @Component({
   selector: 'his-emr-patient-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, EmrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, EmrNavComponent, SelectModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -34,22 +35,14 @@ import { EmrNavComponent } from '../shared/emr-nav.component';
 
           <label class="patient-form__field">
             Biological Sex
-            <select formControlName="biologicalSex">
-              @for (option of biologicalSexOptions; track option) {
-                <option [ngValue]="option">{{ option }}</option>
-              }
-            </select>
+            <p-select formControlName="biologicalSex" [options]="biologicalSexOptions" />
           </label>
 
           <gl-input label="Gender" formControlName="gender" />
 
           <label class="patient-form__field">
             Blood Type
-            <select formControlName="bloodType">
-              @for (option of bloodTypeOptions; track option) {
-                <option [ngValue]="option">{{ option }}</option>
-              }
-            </select>
+            <p-select formControlName="bloodType" [options]="bloodTypeOptions" />
           </label>
 
           <gl-input label="Phone Number" formControlName="phoneNumber" />
