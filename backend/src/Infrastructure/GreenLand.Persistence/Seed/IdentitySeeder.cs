@@ -63,7 +63,15 @@ public static class IdentitySeeder
         ("emr:vitals:read", "View patient vital signs."),
         ("emr:vitals:write", "Record and correct vital signs readings."),
         ("emr:assessments:read", "View patient clinical assessments."),
-        ("emr:assessments:write", "Record and update clinical assessments.")
+        ("emr:assessments:write", "Record and update clinical assessments."),
+        ("emr:orders:read", "View clinical orders."),
+        ("emr:orders:write", "Place clinical orders and update their status."),
+        ("emr:lab-results:read", "View laboratory results."),
+        ("emr:lab-results:write", "Record, verify, correct, and acknowledge laboratory results."),
+        ("emr:imaging:read", "View imaging studies and reports."),
+        ("emr:imaging:write", "Record imaging studies and their reports."),
+        ("emr:pathology:read", "View pathology reports."),
+        ("emr:pathology:write", "Record, finalize, and amend pathology reports.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

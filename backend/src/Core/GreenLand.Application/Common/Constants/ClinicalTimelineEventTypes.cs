@@ -22,4 +22,12 @@ public static class ClinicalTimelineEventTypes
     public const string AllergyStatusChanged = "emr.allergy.status_changed";
     public const string VitalSignsRecorded = "emr.vital_signs.recorded";
     public const string AssessmentRecorded = "emr.assessment.recorded";
+    public const string OrderPlaced = "emr.order.placed";
+    public const string OrderStatusChanged = "emr.order.status_changed";
+    public const string LaboratoryResultRecorded = "emr.laboratory_result.recorded";
+    public const string CriticalLabResultAcknowledged = "emr.laboratory_result.critical_acknowledged";
+    public const string ImagingStudyRecorded = "emr.imaging_study.recorded";
+    public const string ImagingStudyReported = "emr.imaging_study.reported";
+    public const string PathologyReportRecorded = "emr.pathology_report.recorded";
+    public const string PathologyReportAmended = "emr.pathology_report.amended";
 }

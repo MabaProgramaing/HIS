@@ -1,0 +1,27 @@
+namespace GreenLand.Application.Features.Emr.LaboratoryResults.DTOs;
+
+public sealed record LaboratoryResultDto(
+    Guid Id,
+    Guid PatientId,
+    Guid ClinicalOrderId,
+    string Domain,
+    string TestName,
+    string? Panel,
+    string? SpecimenInfo,
+    DateTimeOffset? CollectedAt,
+    DateTimeOffset? ResultedAt,
+    decimal? NumericResult,
+    string? TextResult,
+    string? Unit,
+    string? ReferenceRange,
+    bool AbnormalFlag,
+    bool CriticalFlag,
+    string? Interpretation,
+    string Status,
+    string? PerformingLaboratory,
+    Guid? VerifiedBy,
+    DateTimeOffset? VerifiedAt,
+    string? Comments,
+    Guid? CorrectsResultId,
+    Guid? CriticalAcknowledgedBy,
+    DateTimeOffset? CriticalAcknowledgedAt);

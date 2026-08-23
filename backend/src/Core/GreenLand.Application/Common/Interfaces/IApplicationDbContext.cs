@@ -81,5 +81,15 @@ public interface IApplicationDbContext
 
     DbSet<Assessment> Assessments { get; }
 
+    DbSet<ClinicalOrder> ClinicalOrders { get; }
+
+    DbSet<LaboratoryResult> LaboratoryResults { get; }
+
+    DbSet<ImagingStudy> ImagingStudies { get; }
+
+    DbSet<PathologyReport> PathologyReports { get; }
+
+    DbSet<PathologyReportAmendment> PathologyReportAmendments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
