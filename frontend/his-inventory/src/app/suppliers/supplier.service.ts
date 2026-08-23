@@ -8,14 +8,14 @@ export class SupplierService {
   private readonly apiClient = inject(ApiClient);
 
   list(): Observable<Supplier[]> {
-    return this.apiClient.get<Supplier[]>('/api/v1/inventory/suppliers');
+    return this.apiClient.get<Supplier[]>('/inventory/suppliers');
   }
 
   create(request: CreateSupplierRequest, idempotencyKey: string): Observable<{ id: string }> {
-    return this.apiClient.post<{ id: string }>('/api/v1/inventory/suppliers', request, idempotencyKey);
+    return this.apiClient.post<{ id: string }>('/inventory/suppliers', request, idempotencyKey);
   }
 
   setActive(id: string, isActive: boolean): Observable<void> {
-    return this.apiClient.put<void>(`/api/v1/inventory/suppliers/${id}/active`, { isActive });
+    return this.apiClient.put<void>(`/inventory/suppliers/${id}/active`, { isActive });
   }
 }

@@ -8,6 +8,6 @@ export class GoodsReceiptService {
   private readonly apiClient = inject(ApiClient);
 
   create(request: CreateGoodsReceiptRequest, idempotencyKey: string): Observable<{ id: string }> {
-    return this.apiClient.post<{ id: string }>('/api/v1/inventory/goods-receipts', request, idempotencyKey);
+    return this.apiClient.post<{ id: string }>('/inventory/goods-receipts', request, idempotencyKey);
   }
 }
