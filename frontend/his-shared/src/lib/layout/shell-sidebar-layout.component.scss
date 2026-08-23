@@ -1,0 +1,142 @@
+.gl-shell-sidebar {
+  display: flex;
+  min-height: 100vh;
+  background: var(--gl-color-surface);
+  font-family: var(--gl-font-family);
+}
+
+.gl-shell-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  width: 15.5rem;
+  flex-shrink: 0;
+  padding: var(--gl-space-6) var(--gl-space-4);
+  background: var(--gl-color-chrome-bg);
+  color: var(--gl-color-chrome-text);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.gl-shell-sidebar__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding: 0 var(--gl-space-2) var(--gl-space-6);
+  text-decoration: none;
+}
+
+.gl-shell-sidebar__brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.gl-shell-sidebar__brand-primary {
+  font-weight: 700;
+  font-size: var(--gl-font-size-base);
+  color: var(--gl-color-chrome-text);
+}
+
+.gl-shell-sidebar__brand-secondary {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--gl-color-chrome-text-muted);
+}
+
+.gl-shell-sidebar__links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  flex: 1;
+}
+
+.gl-shell-sidebar__link {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3) var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  color: var(--gl-color-chrome-text-muted);
+  text-decoration: none;
+  font-size: var(--gl-font-size-sm);
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--gl-color-chrome-active);
+    color: var(--gl-color-chrome-text);
+  }
+}
+
+.gl-shell-sidebar__link--active {
+  background: var(--gl-color-chrome-active);
+  color: var(--gl-color-chrome-text);
+  font-weight: 600;
+}
+
+.gl-shell-sidebar__link-icon {
+  font-size: 1.05rem;
+  width: 1.25rem;
+  text-align: center;
+}
+
+.gl-shell-sidebar__user {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding-top: var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-chrome-border);
+}
+
+.gl-shell-sidebar__user-info {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding: 0 var(--gl-space-2);
+}
+
+.gl-shell-sidebar__user-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.gl-shell-sidebar__user-name {
+  font-size: var(--gl-font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gl-shell-sidebar__logout {
+  appearance: none;
+  border: 1px solid var(--gl-color-chrome-border);
+  background: transparent;
+  color: var(--gl-color-chrome-text-muted);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-sm);
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--gl-color-chrome-active);
+    color: var(--gl-color-chrome-text);
+  }
+}
+
+.gl-shell-sidebar__main {
+  flex: 1;
+  min-width: 0;
+}

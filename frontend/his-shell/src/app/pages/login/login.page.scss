@@ -1,8 +1,40 @@
 .login-page {
   display: flex;
+  min-height: 100vh;
+  font-family: var(--gl-font-family);
+}
+
+.login-page__brand {
+  flex: 1 1 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--gl-space-6);
+  padding: var(--gl-space-12);
+  background: linear-gradient(160deg, var(--gl-color-primary) 0%, var(--gl-color-primary-hover) 100%);
+  color: var(--gl-color-text-on-primary);
+
+  // The logo wordmark reads its colors from these tokens -- overridden here so it stays legible
+  // on the colored panel instead of assuming a light background.
+  --gl-color-text: #ffffff;
+  --gl-color-primary: #ffffff;
+  --gl-color-text-muted: rgb(255 255 255 / 0.75);
+}
+
+.login-page__tagline {
+  max-width: 26rem;
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  line-height: 1.6;
+  color: rgb(255 255 255 / 0.9);
+}
+
+.login-page__form-panel {
+  flex: 1 1 50%;
+  display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  padding: var(--gl-space-8);
   background: var(--gl-color-surface);
 }
 
@@ -10,12 +42,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-4);
-  width: 22rem;
+  width: 100%;
+  max-width: 22rem;
   padding: var(--gl-space-8);
   background: var(--gl-color-bg);
-  border-radius: var(--gl-radius);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
-  font-family: var(--gl-font-family);
+  border-radius: var(--gl-radius-lg);
+  box-shadow: var(--gl-shadow-md);
 }
 
 .login-card__title {
@@ -34,4 +66,20 @@
   margin: 0;
   color: var(--gl-color-danger);
   font-size: var(--gl-font-size-sm);
+}
+
+.login-card__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+@media (max-width: 56rem) {
+  .login-page__brand {
+    display: none;
+  }
+
+  .login-page__form-panel {
+    flex: 1 1 100%;
+  }
 }

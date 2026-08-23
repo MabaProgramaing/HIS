@@ -1,27 +1,25 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { UpperCasePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
-import { AuthService, ButtonComponent } from '@greenland/his-shared';
+import { AuthService, ModuleIconComponent, type ModuleCode } from '@greenland/his-shared';
 import { environment } from '../../../environments/environment';
 
-const MODULE_LABELS: Record<string, string> = {
-  emr: 'Electronic Medical Records',
-  billing: 'Billing',
-  pharmacy: 'Pharmacy',
-  lab: 'Laboratory',
-  inventory: 'Inventory',
-  hr: 'Human Resources',
+const MODULE_INFO: Record<string, { label: string; description: string }> = {
+  emr: { label: 'Electronic Medical Records', description: 'Patient charts, encounters, and clinical history.' },
+  billing: { label: 'Billing', description: 'Invoices, payments, and insurance claims.' },
+  pharmacy: { label: 'Pharmacy', description: 'Prescriptions, dispensing, and drug stock.' },
+  lab: { label: 'Laboratory', description: 'Test orders, samples, and lab results.' },
+  inventory: { label: 'Inventory', description: 'Warehouses, purchase orders, and stock levels.' },
+  hr: { label: 'Human Resources', description: 'Staff records, attendance, and payroll.' },
 };
 
 @Component({
   selector: 'his-shell-launcher-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UpperCasePipe, RouterLink, ButtonComponent],
+  imports: [ModuleIconComponent],
   templateUrl: './launcher.page.html',
   styleUrl: './launcher.page.scss',
 })
 export class LauncherPage {
-  protected readonly authService = inject(AuthService);
+  private readonly authService = inject(AuthService);
 
   protected readonly tiles = computed(() => {
     const user = this.authService.currentUser();
@@ -29,17 +27,10 @@ export class LauncherPage {
     return (user?.moduleAccess ?? [])
       .filter((code) => code !== 'shell' && code in environment.moduleUrls)
       .map((code) => ({
-        code,
-        label: MODULE_LABELS[code] ?? code,
+        code: code as ModuleCode,
+        label: MODULE_INFO[code]?.label ?? code,
+        description: MODULE_INFO[code]?.description ?? '',
         url: environment.moduleUrls[code],
       }));
   });
-
-  protected readonly showAdminLink = computed(() =>
-    (this.authService.currentUser()?.permissions ?? []).some((code) => code.startsWith('admin:')),
-  );
-
-  protected logout(): void {
-    this.authService.logout().subscribe(() => this.authService.redirectToLogin());
-  }
 }

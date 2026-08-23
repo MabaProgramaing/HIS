@@ -6,6 +6,7 @@ import {
   AuthService,
   ButtonComponent,
   InputComponent,
+  LogoComponent,
   toCredentialRequestOptions,
   WebAuthnService,
   type AppError,
@@ -14,7 +15,7 @@ import {
 @Component({
   selector: 'his-shell-login-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, LogoComponent],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
 })

@@ -1,0 +1,29 @@
+.gl-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+}
+
+.gl-logo__mark {
+  flex-shrink: 0;
+  border-radius: var(--gl-radius-lg);
+}
+
+.gl-logo__wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.gl-logo__wordmark-primary {
+  font-weight: 700;
+  font-size: var(--gl-font-size-lg);
+  color: var(--gl-color-text);
+}
+
+.gl-logo__wordmark-secondary {
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  color: var(--gl-color-primary);
+}
