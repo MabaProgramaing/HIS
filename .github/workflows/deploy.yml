@@ -36,7 +36,10 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          # Must match whatever generated frontend/package-lock.json locally (npm 11, bundled with
+          # Node 24) - Node 22's older bundled npm resolves peer deps differently and rejects this
+          # exact same lock file as "out of sync" under `npm ci`, even though nothing is wrong with it.
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 

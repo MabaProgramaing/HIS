@@ -2,7 +2,7 @@
 # project.json - "/", "/emr/", "/billing/", etc.) and serves them all from one nginx, mirroring
 # tools/dev-proxy.mjs's routing exactly so same-origin SSO (cookies + BroadcastChannel) works in
 # production the same way it does locally against the proxy.
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
