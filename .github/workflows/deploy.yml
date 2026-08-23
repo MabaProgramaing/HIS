@@ -1,0 +1,145 @@
+name: Deploy GreenLand HIS to MabaHosting
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-greenland-his
+  cancel-in-progress: false
+
+env:
+  APP_DIR: /home/${{ secrets.SERVER_USER }}/WebSites/greenland-his
+  # Staging home for now - the app's own source still targets its eventual real domain
+  # (his.greenland.com, baked into every environment.ts), so that domain is substituted for this
+  # one only during this workflow's checkout, never committed.
+  PUBLIC_HOST: greenland.mabahosting.com
+
+jobs:
+  verify:
+    name: Build & verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build backend
+        working-directory: backend
+        run: dotnet build GreenLand.slnx -c Release
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend (staging domain)
+        working-directory: frontend
+        run: |
+          # Every module's environment.ts hardcodes the app's eventual real domain
+          # (his.greenland.com) - swap it for this staging subdomain for this build only.
+          grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#${{ env.PUBLIC_HOST }}#g"
+          npx nx run-many --target=build --all --configuration=production
+
+  deploy:
+    name: Deploy to maba-prod
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Substitute staging domain in frontend source
+        working-directory: frontend
+        run: grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#${{ env.PUBLIC_HOST }}#g"
+
+      - name: Prepare server directory
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          script: |
+            set -e
+            mkdir -p "${{ env.APP_DIR }}"
+            rm -rf "${{ env.APP_DIR }}/backend" "${{ env.APP_DIR }}/frontend" "${{ env.APP_DIR }}/docker-compose.yml"
+
+      - name: Upload source to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          source: "backend,frontend,docker-compose.yml"
+          target: "${{ env.APP_DIR }}"
+          rm: false
+          overwrite: true
+
+      - name: Write env and start the stack
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          envs: POSTGRES_PASSWORD,JWT_SECRET
+          command_timeout: 20m
+          script: |
+            set -e
+            cd "${{ env.APP_DIR }}"
+            {
+              echo "POSTGRES_PASSWORD=$POSTGRES_PASSWORD"
+              echo "JWT_SECRET=$JWT_SECRET"
+            } > .env
+            docker compose up -d --build
+            docker image prune -af
+            docker builder prune -af --keep-storage 2GB
+
+      - name: Verify health
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          script: |
+            set -e
+            cd "${{ env.APP_DIR }}"
+
+            wait_for() {
+              name="$1"; attempts="$2"; delay="$3"; shift 3
+              i=0
+              until "$@" >/dev/null 2>&1; do
+                i=$((i+1))
+                if [ "$i" -ge "$attempts" ]; then
+                  echo "FAILED: $name did not become healthy after $attempts attempts"
+                  docker compose ps
+                  docker compose logs --no-color --tail 100
+                  exit 1
+                fi
+                sleep "$delay"
+              done
+              echo "OK: $name"
+            }
+
+            wait_for "Postgres" 20 5 docker compose exec -T postgres pg_isready -U greenland -d greenland_his
+            # Health checks are deliberately unversioned/unprefixed (/health/ready, not /api/v1/...),
+            # so they're checked inside the api container directly rather than through nginx's /api/ proxy.
+            wait_for "API /health/ready" 30 5 docker compose exec -T api curl -sf http://localhost:8080/health/ready
+            wait_for "Frontend (shell)" 20 5 curl -sf -o /dev/null http://127.0.0.1:4300/
+            echo "GreenLand HIS deployed and healthy."
