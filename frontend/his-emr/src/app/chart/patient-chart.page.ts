@@ -20,6 +20,8 @@ import { OrdersTabComponent } from './tabs/orders-tab.component';
 import { LabResultsTabComponent } from './tabs/lab-results-tab.component';
 import { ImagingTabComponent } from './tabs/imaging-tab.component';
 import { PathologyTabComponent } from './tabs/pathology-tab.component';
+import { MedicationsTabComponent } from './tabs/medications-tab.component';
+import { MedicationReconciliationTabComponent } from './tabs/medication-reconciliation-tab.component';
 
 type ChartTab =
   | 'overview'
@@ -36,7 +38,9 @@ type ChartTab =
   | 'orders'
   | 'labResults'
   | 'imaging'
-  | 'pathology';
+  | 'pathology'
+  | 'medications'
+  | 'medicationReconciliation';
 
 /**
  * The Patient Clinical Chart -- the clinician's main workspace (Master EMR Spec §6). Each tab
@@ -65,6 +69,8 @@ type ChartTab =
     LabResultsTabComponent,
     ImagingTabComponent,
     PathologyTabComponent,
+    MedicationsTabComponent,
+    MedicationReconciliationTabComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -136,6 +142,12 @@ type ChartTab =
               @case ('pathology') {
                 <his-emr-pathology-tab [patientId]="id" />
               }
+              @case ('medications') {
+                <his-emr-medications-tab [patientId]="id" />
+              }
+              @case ('medicationReconciliation') {
+                <his-emr-medication-reconciliation-tab [patientId]="id" />
+              }
             }
           </div>
         }
@@ -162,6 +174,8 @@ export class PatientChartPage {
     { key: 'labResults', label: 'Lab Results' },
     { key: 'imaging', label: 'Imaging' },
     { key: 'pathology', label: 'Pathology' },
+    { key: 'medications', label: 'Medications' },
+    { key: 'medicationReconciliation', label: 'Med. Reconciliation' },
     { key: 'clinicalNotes', label: 'Clinical Notes' },
     { key: 'anatomicalMap', label: 'Anatomical Map' },
     { key: 'history', label: 'Medical History' },
