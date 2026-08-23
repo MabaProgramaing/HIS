@@ -1,0 +1,35 @@
+using GreenLand.Domain.Entities.Inventory;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace GreenLand.Persistence.Configurations.Inventory;
+
+public sealed class InventoryTransactionConfiguration : IEntityTypeConfiguration<InventoryTransaction>
+{
+    public void Configure(EntityTypeBuilder<InventoryTransaction> builder)
+    {
+        builder.ToTable("InventoryTransactions", "inventory");
+
+        builder.HasKey(t => t.Id);
+
+        builder.Property(t => t.Type).IsRequired().HasConversion<string>().HasMaxLength(32);
+        builder.Property(t => t.ItemId).IsRequired();
+        builder.Property(t => t.WarehouseId).IsRequired();
+        builder.Property(t => t.Quantity).HasPrecision(18, 4).IsRequired();
+        builder.Property(t => t.ReferenceNumber).HasMaxLength(64);
+        builder.Property(t => t.ReasonCode).HasMaxLength(64);
+
+        builder.Property(t => t.CreatedAt).IsRequired();
+        builder.Property(t => t.RowVersion).IsConcurrencyToken();
+
+        builder.HasOne<Item>().WithMany().HasForeignKey(t => t.ItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Warehouse>().WithMany().HasForeignKey(t => t.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<WarehouseLocation>().WithMany().HasForeignKey(t => t.LocationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<InventoryTransaction>().WithMany()
+            .HasForeignKey(t => t.ReversalOfTransactionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(t => new { t.ItemId, t.WarehouseId });
+        builder.HasIndex(t => t.CreatedAt);
+    }
+}

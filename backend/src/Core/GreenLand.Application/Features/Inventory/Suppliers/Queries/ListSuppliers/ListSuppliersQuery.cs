@@ -1,0 +1,7 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Suppliers.DTOs;
+
+namespace GreenLand.Application.Features.Inventory.Suppliers.Queries.ListSuppliers;
+
+public sealed record ListSuppliersQuery : IQuery<Result<IReadOnlyList<SupplierDto>>>;

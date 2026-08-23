@@ -1,0 +1,95 @@
+using GreenLand.Domain.Common;
+
+namespace GreenLand.Domain.Entities.Inventory;
+
+public sealed class Item : AuditableEntity
+{
+    public string Code { get; private set; } = null!;
+
+    public string Name { get; private set; } = null!;
+
+    public string? ArabicName { get; private set; }
+
+    public string? Description { get; private set; }
+
+    public Guid CategoryId { get; private set; }
+
+    public Guid BaseUomId { get; private set; }
+
+    public bool LotTrackingRequired { get; private set; }
+
+    public bool ExpiryTrackingRequired { get; private set; }
+
+    public bool IsActive { get; private set; }
+
+    private Item()
+    {
+    }
+
+    public static Item Create(
+        string code,
+        string name,
+        Guid categoryId,
+        Guid baseUomId,
+        string? arabicName = null,
+        string? description = null,
+        bool lotTrackingRequired = false,
+        bool expiryTrackingRequired = false)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            throw new ArgumentException("Item code is required.", nameof(code));
+
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Item name is required.", nameof(name));
+
+        if (categoryId == Guid.Empty)
+            throw new ArgumentException("Item category is required.", nameof(categoryId));
+
+        if (baseUomId == Guid.Empty)
+            throw new ArgumentException("Item base UOM is required.", nameof(baseUomId));
+
+        return new Item
+        {
+            Code = code.Trim().ToUpperInvariant(),
+            Name = name.Trim(),
+            ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim(),
+            Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
+            CategoryId = categoryId,
+            BaseUomId = baseUomId,
+            LotTrackingRequired = lotTrackingRequired,
+            ExpiryTrackingRequired = expiryTrackingRequired,
+            IsActive = true
+        };
+    }
+
+    public void Update(
+        string name,
+        Guid categoryId,
+        Guid baseUomId,
+        string? arabicName,
+        string? description,
+        bool lotTrackingRequired,
+        bool expiryTrackingRequired)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Item name is required.", nameof(name));
+
+        if (categoryId == Guid.Empty)
+            throw new ArgumentException("Item category is required.", nameof(categoryId));
+
+        if (baseUomId == Guid.Empty)
+            throw new ArgumentException("Item base UOM is required.", nameof(baseUomId));
+
+        Name = name.Trim();
+        CategoryId = categoryId;
+        BaseUomId = baseUomId;
+        ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim();
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        LotTrackingRequired = lotTrackingRequired;
+        ExpiryTrackingRequired = expiryTrackingRequired;
+    }
+
+    public void Deactivate() => IsActive = false;
+
+    public void Activate() => IsActive = true;
+}

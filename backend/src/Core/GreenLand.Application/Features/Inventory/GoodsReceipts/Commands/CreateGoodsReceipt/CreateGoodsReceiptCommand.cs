@@ -1,0 +1,11 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+
+namespace GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.CreateGoodsReceipt;
+
+public sealed record CreateGoodsReceiptLineInput(Guid PurchaseOrderLineId, decimal Quantity);
+
+public sealed record CreateGoodsReceiptCommand(
+    Guid PurchaseOrderId,
+    string? ReferenceNumber,
+    IReadOnlyList<CreateGoodsReceiptLineInput> Lines) : ICommand<Result<Guid>>;

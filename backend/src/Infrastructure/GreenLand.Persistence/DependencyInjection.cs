@@ -30,6 +30,7 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        services.AddScoped<IInventoryConcurrencyLock, InventoryConcurrencyLock>();
 
         // Independent of the request-scoped context above and its ambient transaction/interceptors —
         // used by IAuditService so an audit write survives even when the surrounding operation rolls back.

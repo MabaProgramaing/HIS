@@ -1,0 +1,57 @@
+import { Injectable, inject } from '@angular/core';
+import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
+import { Observable } from 'rxjs';
+import { CreateItemRequest, Item, ItemCategory, UnitOfMeasure, UpdateItemRequest } from './item.models';
+
+@Injectable({ providedIn: 'root' })
+export class ItemService {
+  private readonly apiClient = inject(ApiClient);
+
+  list(search: string | null, afterId: string | null, pageSize = 20): Observable<PaginatedResponse<Item>> {
+    return this.apiClient.get<PaginatedResponse<Item>>('/api/v1/inventory/items', {
+      search: search ?? undefined,
+      afterId: afterId ?? undefined,
+      pageSize,
+    });
+  }
+
+  getById(id: string): Observable<Item> {
+    return this.apiClient.get<Item>(`/api/v1/inventory/items/${id}`);
+  }
+
+  create(request: CreateItemRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/api/v1/inventory/items', request, idempotencyKey);
+  }
+
+  update(request: UpdateItemRequest): Observable<void> {
+    return this.apiClient.put<void>(`/api/v1/inventory/items/${request.id}`, request);
+  }
+
+  setActive(id: string, isActive: boolean): Observable<void> {
+    return this.apiClient.put<void>(`/api/v1/inventory/items/${id}/active`, { isActive });
+  }
+
+  listCategories(): Observable<ItemCategory[]> {
+    return this.apiClient.get<ItemCategory[]>('/api/v1/inventory/item-categories');
+  }
+
+  createCategory(request: { code: string; name: string }, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/api/v1/inventory/item-categories', request, idempotencyKey);
+  }
+
+  setCategoryActive(id: string, isActive: boolean): Observable<void> {
+    return this.apiClient.put<void>(`/api/v1/inventory/item-categories/${id}/active`, { isActive });
+  }
+
+  listUnitsOfMeasure(): Observable<UnitOfMeasure[]> {
+    return this.apiClient.get<UnitOfMeasure[]>('/api/v1/inventory/units-of-measure');
+  }
+
+  createUnitOfMeasure(request: { code: string; name: string }, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/api/v1/inventory/units-of-measure', request, idempotencyKey);
+  }
+
+  setUnitOfMeasureActive(id: string, isActive: boolean): Observable<void> {
+    return this.apiClient.put<void>(`/api/v1/inventory/units-of-measure/${id}/active`, { isActive });
+  }
+}
