@@ -18,6 +18,14 @@
   }
 }
 
+.gl-data-table__row--clickable {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
 .gl-data-table__sortable {
   cursor: pointer;
 

@@ -1,0 +1,15 @@
+<gl-admin-page-layout title="Audit log">
+  @if (errorMessage()) {
+    <p class="admin-list-page__error">{{ errorMessage() }}</p>
+  }
+
+  <gl-data-table
+    [items]="events()"
+    [columns]="columns"
+    [totalCount]="totalCount()"
+    [pageSize]="25"
+    [pageIndex]="pageIndex()"
+    [loading]="loading()"
+    (pageChange)="onPageChange($event)"
+  />
+</gl-admin-page-layout>

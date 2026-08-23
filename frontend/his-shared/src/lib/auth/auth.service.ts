@@ -5,7 +5,8 @@ import { ApiConfigService } from '../config/api-config.service';
 import { AuthBroadcastService } from './auth-broadcast.service';
 import { SKIP_AUTH } from './auth.tokens';
 import { readCookie } from './cookie.util';
-import type { AuthSession, LoginResponse } from './auth.models';
+import { getPermissionsFromToken } from './jwt.util';
+import { isMfaChallenge, type AuthSession, type AuthTokensResponse, type LoginResponse, type LoginResult } from './auth.models';
 import type { CurrentUser } from '../models/current-user.model';
 
 const CSRF_COOKIE_NAME = 'XSRF-TOKEN';
@@ -54,11 +55,34 @@ export class AuthService {
     return this.ensureFreshToken().pipe(tap(() => this._bootstrapped.set(true)));
   }
 
-  login(username: string, password: string): Observable<CurrentUser> {
+  /** Either completes the session directly, or returns an MFA challenge for the caller to resolve via verifyMfa(). */
+  login(username: string, password: string): Observable<LoginResult> {
     return this.http
       .post<LoginResponse>(
         `${this.apiConfig.apiBaseUrl}/auth/login`,
         { username, password },
+        { withCredentials: true, context: new HttpContext().set(SKIP_AUTH, true) },
+      )
+      .pipe(
+        map((response): LoginResult => {
+          if (isMfaChallenge(response)) {
+            return { status: 'mfa-required', mfaChallengeToken: response.mfaChallengeToken };
+          }
+
+          const session = this.toSession(response);
+          this.applySession(session);
+          this.broadcast.postLogin(session.user.userId);
+          return { status: 'authenticated', user: session.user };
+        }),
+      );
+  }
+
+  /** Completes a login that was paused for MFA -- same session-completion path as a normal login. */
+  verifyMfa(mfaChallengeToken: string, code: string): Observable<CurrentUser> {
+    return this.http
+      .post<AuthTokensResponse>(
+        `${this.apiConfig.apiBaseUrl}/auth/mfa/verify`,
+        { mfaChallengeToken, code },
         { withCredentials: true, context: new HttpContext().set(SKIP_AUTH, true) },
       )
       .pipe(
@@ -119,7 +143,7 @@ export class AuthService {
     const csrfToken = readCookie(CSRF_COOKIE_NAME);
 
     return this.http
-      .post<LoginResponse>(
+      .post<AuthTokensResponse>(
         `${this.apiConfig.apiBaseUrl}/auth/refresh`,
         {},
         {
@@ -161,12 +185,13 @@ export class AuthService {
     }, delay);
   }
 
-  private toSession(response: LoginResponse): AuthSession {
+  private toSession(response: AuthTokensResponse): AuthSession {
     return {
       user: {
         userId: response.userId,
         username: response.username,
         moduleAccess: response.moduleAccess,
+        permissions: getPermissionsFromToken(response.accessToken),
       },
       accessToken: response.accessToken,
       accessTokenExpiresAt: new Date(response.accessTokenExpiresAt).getTime(),

@@ -1,0 +1,26 @@
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { ApiClient } from '../http/api-client.service';
+import type { OffsetPagedResponse } from '../models/offset-paged-response.model';
+import type { CreateRoleRequest, PermissionSummary, RoleSummary } from './admin.models';
+
+@Injectable({ providedIn: 'root' })
+export class RolesAdminService {
+  private readonly apiClient = inject(ApiClient);
+
+  list(pageNumber: number, pageSize: number): Observable<OffsetPagedResponse<RoleSummary>> {
+    return this.apiClient.get<OffsetPagedResponse<RoleSummary>>('/roles', { pageNumber, pageSize });
+  }
+
+  getById(id: string): Observable<RoleSummary> {
+    return this.apiClient.get<RoleSummary>(`/roles/${id}`);
+  }
+
+  create(request: CreateRoleRequest): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/roles', request);
+  }
+
+  listPermissions(): Observable<readonly PermissionSummary[]> {
+    return this.apiClient.get<readonly PermissionSummary[]>('/permissions');
+  }
+}

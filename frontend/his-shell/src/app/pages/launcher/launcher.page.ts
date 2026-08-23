@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { UpperCasePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { AuthService, ButtonComponent } from '@greenland/his-shared';
 import { environment } from '../../../environments/environment';
 
@@ -15,7 +16,7 @@ const MODULE_LABELS: Record<string, string> = {
 @Component({
   selector: 'his-shell-launcher-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UpperCasePipe, ButtonComponent],
+  imports: [UpperCasePipe, RouterLink, ButtonComponent],
   templateUrl: './launcher.page.html',
   styleUrl: './launcher.page.scss',
 })
@@ -33,6 +34,10 @@ export class LauncherPage {
         url: environment.moduleUrls[code],
       }));
   });
+
+  protected readonly showAdminLink = computed(() =>
+    (this.authService.currentUser()?.permissions ?? []).some((code) => code.startsWith('admin:')),
+  );
 
   protected logout(): void {
     this.authService.logout().subscribe(() => this.authService.redirectToLogin());

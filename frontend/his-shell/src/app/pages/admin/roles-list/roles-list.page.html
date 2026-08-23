@@ -1,0 +1,48 @@
+<gl-admin-page-layout title="Roles">
+  @if (errorMessage()) {
+    <p class="admin-list-page__error">{{ errorMessage() }}</p>
+  }
+
+  <div class="admin-list-page__toolbar">
+    <gl-button variant="primary" (pressed)="toggleCreateForm()">
+      {{ showCreateForm() ? 'Cancel' : 'Create role' }}
+    </gl-button>
+  </div>
+
+  @if (showCreateForm()) {
+    <form class="admin-form" [formGroup]="form" (ngSubmit)="submit()">
+      <gl-input label="Name" formControlName="name" />
+      <gl-input label="Description" formControlName="description" />
+
+      <div class="admin-form__field">
+        <span class="admin-form__label">Permissions</span>
+        <div class="admin-form__checkbox-list">
+          @for (permission of permissions(); track permission.code) {
+            <label class="admin-form__checkbox" [title]="permission.description">
+              <input
+                type="checkbox"
+                [checked]="selectedPermissionCodes().has(permission.code)"
+                (change)="togglePermission(permission.code)"
+              />
+              {{ permission.code }}
+            </label>
+          }
+        </div>
+      </div>
+
+      <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
+        Create
+      </gl-button>
+    </form>
+  }
+
+  <gl-data-table
+    [items]="roles()"
+    [columns]="columns"
+    [totalCount]="totalCount()"
+    [pageSize]="20"
+    [pageIndex]="pageIndex()"
+    [loading]="loading()"
+    (pageChange)="onPageChange($event)"
+  />
+</gl-admin-page-layout>

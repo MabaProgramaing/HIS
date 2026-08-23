@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Shared.AppUsers.Commands.AssignRoleToUser;
 using GreenLand.Application.Features.Shared.AppUsers.Commands.CreateAppUser;
 using GreenLand.Application.Features.Shared.AppUsers.Commands.RemoveRoleFromUser;
 using GreenLand.Application.Features.Shared.AppUsers.Queries.GetAppUserById;
+using GreenLand.Application.Features.Shared.AppUsers.Queries.ListAppUsers;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,6 +28,15 @@ public sealed class AppUsersController(ISender sender) : ControllerBase
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetById), new { id = result.Value, version = "1" }, new { id = result.Value })
             : result.ToActionResult(this);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] int pageNumber, [FromQuery] int pageSize, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new ListAppUsersQuery(pageNumber == 0 ? 1 : pageNumber, pageSize == 0 ? 20 : pageSize), cancellationToken);
+
+        return result.ToActionResult(this);
     }
 
     [HttpGet("{id:guid}")]

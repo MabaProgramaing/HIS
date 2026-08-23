@@ -1,10 +1,48 @@
 import { Route } from '@angular/router';
-import { authGuard } from '@greenland/his-shared';
+import { authGuard, permissionGuard } from '@greenland/his-shared';
 
 export const appRoutes: Route[] = [
   {
     path: 'login',
     loadComponent: () => import('./pages/login/login.page').then((m) => m.LoginPage),
+  },
+  {
+    path: 'access-denied',
+    loadComponent: () => import('./pages/access-denied/access-denied.page').then((m) => m.AccessDeniedPage),
+  },
+  {
+    path: 'security',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/security/security.page').then((m) => m.SecurityPage),
+  },
+  {
+    path: 'admin',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/admin/admin-home/admin-home.page').then((m) => m.AdminHomePage),
+  },
+  {
+    path: 'admin/users',
+    canActivate: [authGuard, permissionGuard],
+    data: { permission: 'admin:users:read' },
+    loadComponent: () => import('./pages/admin/users-list/users-list.page').then((m) => m.UsersListPage),
+  },
+  {
+    path: 'admin/users/:id',
+    canActivate: [authGuard, permissionGuard],
+    data: { permission: 'admin:users:read' },
+    loadComponent: () => import('./pages/admin/user-detail/user-detail.page').then((m) => m.UserDetailPage),
+  },
+  {
+    path: 'admin/roles',
+    canActivate: [authGuard, permissionGuard],
+    data: { permission: 'admin:roles:read' },
+    loadComponent: () => import('./pages/admin/roles-list/roles-list.page').then((m) => m.RolesListPage),
+  },
+  {
+    path: 'admin/audit',
+    canActivate: [authGuard, permissionGuard],
+    data: { permission: 'admin:audit:read' },
+    loadComponent: () => import('./pages/admin/audit-list/audit-list.page').then((m) => m.AuditListPage),
   },
   {
     path: '',

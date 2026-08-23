@@ -1,0 +1,110 @@
+<gl-admin-page-layout title="Security" backLink="/" backLabel="Back to launcher">
+  @if (errorMessage()) {
+    <p class="admin-list-page__error">{{ errorMessage() }}</p>
+  }
+
+  @switch (step()) {
+    @case ('loading') {
+      <p>Loading...</p>
+    }
+
+    @case ('overview') {
+      @if (profile(); as profile) {
+        <section class="admin-card">
+          <h2>Multi-factor authentication</h2>
+
+          @if (profile.isMfaEnabled) {
+            <p class="security-card__status security-card__status--enabled">Enabled</p>
+            <p class="admin-card__hint">
+              Your account requires a verification code from your authenticator app at every sign-in.
+            </p>
+            <gl-button variant="danger" (pressed)="startDisable()">Disable MFA</gl-button>
+          } @else {
+            <p class="security-card__status security-card__status--disabled">Not enabled</p>
+            <p class="admin-card__hint">
+              Add an authenticator app (Google Authenticator, Authy, 1Password, ...) as a second sign-in step.
+            </p>
+            <gl-button variant="primary" [loading]="submitting()" (pressed)="startSetup()">Enable MFA</gl-button>
+          }
+        </section>
+
+        <section class="admin-card">
+          <h2>Roles</h2>
+          @if (profile.roles.length > 0) {
+            <ul class="security-card__roles">
+              @for (role of profile.roles; track role) {
+                <li>{{ role }}</li>
+              }
+            </ul>
+          } @else {
+            <p class="admin-card__hint">No roles assigned.</p>
+          }
+        </section>
+      }
+    }
+
+    @case ('setup-qr') {
+      <section class="admin-card">
+        <h2>Scan this QR code</h2>
+        <p class="admin-card__hint">
+          Scan with your authenticator app, or enter the key manually, then confirm with the 6-digit code it shows.
+        </p>
+
+        @if (qrDataUrl(); as qr) {
+          <img class="security-card__qr" [src]="qr" alt="MFA setup QR code" />
+        }
+
+        @if (setupSecret(); as secret) {
+          <p class="security-card__secret">{{ secret }}</p>
+        }
+
+        <form [formGroup]="enableForm" (ngSubmit)="confirmSetup()">
+          <gl-input label="6-digit code" formControlName="code" placeholder="000000" />
+
+          <div class="security-card__actions">
+            <gl-button variant="primary" [loading]="submitting()" [disabled]="enableForm.invalid" (pressed)="confirmSetup()">
+              Confirm
+            </gl-button>
+            <gl-button variant="ghost" [disabled]="submitting()" (pressed)="cancelSetup()">Cancel</gl-button>
+          </div>
+        </form>
+      </section>
+    }
+
+    @case ('setup-recovery-codes') {
+      <section class="admin-card">
+        <h2>Save your recovery codes</h2>
+        <p class="admin-card__hint security-card__hint--warning">
+          Each code can be used once to sign in if you lose access to your authenticator app. They will not be shown
+          again — store them somewhere safe.
+        </p>
+
+        <ul class="security-card__recovery-codes">
+          @for (code of recoveryCodes(); track code) {
+            <li>{{ code }}</li>
+          }
+        </ul>
+
+        <gl-button variant="primary" (pressed)="finishSetup()">I've saved these codes</gl-button>
+      </section>
+    }
+
+    @case ('disable-confirm') {
+      <section class="admin-card">
+        <h2>Disable MFA</h2>
+        <p class="admin-card__hint">Enter your current password to confirm.</p>
+
+        <form [formGroup]="disableForm" (ngSubmit)="confirmDisable()">
+          <gl-input label="Current password" type="password" formControlName="currentPassword" />
+
+          <div class="security-card__actions">
+            <gl-button variant="danger" [loading]="submitting()" [disabled]="disableForm.invalid" (pressed)="confirmDisable()">
+              Disable MFA
+            </gl-button>
+            <gl-button variant="ghost" [disabled]="submitting()" (pressed)="cancelDisable()">Cancel</gl-button>
+          </div>
+        </form>
+      </section>
+    }
+  }
+</gl-admin-page-layout>

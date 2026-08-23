@@ -24,6 +24,16 @@
   gap: var(--gl-space-3);
 }
 
+.launcher-page__nav-link {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--gl-color-primary);
+  }
+}
+
 .launcher-page__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));

@@ -1,0 +1,58 @@
+@use '../admin-shared' as *;
+
+.user-detail-card {
+  @extend .admin-card;
+}
+
+.user-detail-card__fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--gl-space-2) var(--gl-space-4);
+  margin: 0;
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.user-detail-card__hint {
+  @extend .admin-card__hint;
+}
+
+.user-detail-card__roles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--gl-space-2) var(--gl-space-3);
+    background: var(--gl-color-surface);
+    border-radius: var(--gl-radius);
+  }
+}
+
+.user-detail-card__assign {
+  display: flex;
+  gap: var(--gl-space-3);
+  margin-top: var(--gl-space-2);
+}
+
+.user-detail-card__select {
+  flex: 1;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-base);
+}

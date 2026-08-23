@@ -1,0 +1,57 @@
+<gl-admin-page-layout title="Users">
+  @if (errorMessage()) {
+    <p class="admin-list-page__error">{{ errorMessage() }}</p>
+  }
+
+  <div class="admin-list-page__toolbar">
+    <gl-button variant="primary" (pressed)="toggleCreateForm()">
+      {{ showCreateForm() ? 'Cancel' : 'Create user' }}
+    </gl-button>
+  </div>
+
+  @if (showCreateForm()) {
+    <form class="admin-form" [formGroup]="form" (ngSubmit)="submit()">
+      <div class="admin-form__row">
+        <gl-input label="Username" formControlName="username" />
+        <gl-input label="Password" type="password" formControlName="password" />
+      </div>
+      <div class="admin-form__row">
+        <gl-input label="First name" formControlName="firstName" />
+        <gl-input label="Last name" formControlName="lastName" />
+      </div>
+      <gl-input label="Email" type="email" formControlName="email" />
+
+      <div class="admin-form__field">
+        <span class="admin-form__label">Roles</span>
+        <div class="admin-form__checkbox-list">
+          @for (role of availableRoles(); track role.id) {
+            <label class="admin-form__checkbox">
+              <input
+                type="checkbox"
+                [checked]="selectedRoleNames().has(role.name)"
+                (change)="toggleRole(role.name)"
+              />
+              {{ role.name }}
+            </label>
+          }
+        </div>
+      </div>
+
+      <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
+        Create
+      </gl-button>
+    </form>
+  }
+
+  <gl-data-table
+    [items]="users()"
+    [columns]="columns"
+    [totalCount]="totalCount()"
+    [pageSize]="20"
+    [pageIndex]="pageIndex()"
+    [loading]="loading()"
+    [clickableRows]="true"
+    (pageChange)="onPageChange($event)"
+    (rowClick)="onRowClick($event)"
+  />
+</gl-admin-page-layout>

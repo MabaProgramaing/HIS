@@ -1,17 +1,35 @@
 <div class="login-page">
-  <form class="login-card" [formGroup]="form" (ngSubmit)="submit()">
-    <h1 class="login-card__title">GreenLand HIS</h1>
-    <p class="login-card__subtitle">Sign in to continue</p>
+  @if (!mfaChallengeToken()) {
+    <form class="login-card" [formGroup]="form" (ngSubmit)="submit()">
+      <h1 class="login-card__title">GreenLand HIS</h1>
+      <p class="login-card__subtitle">Sign in to continue</p>
 
-    <gl-input label="Username" formControlName="username" />
-    <gl-input label="Password" type="password" formControlName="password" />
+      <gl-input label="Username" formControlName="username" />
+      <gl-input label="Password" type="password" formControlName="password" />
 
-    @if (errorMessage()) {
-      <p class="login-card__error">{{ errorMessage() }}</p>
-    }
+      @if (errorMessage()) {
+        <p class="login-card__error">{{ errorMessage() }}</p>
+      }
 
-    <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
-      Sign in
-    </gl-button>
-  </form>
+      <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
+        Sign in
+      </gl-button>
+    </form>
+  } @else {
+    <form class="login-card" [formGroup]="mfaForm" (ngSubmit)="submitMfa()">
+      <h1 class="login-card__title">Verification required</h1>
+      <p class="login-card__subtitle">Enter the 6-digit code from your authenticator app, or a recovery code.</p>
+
+      <gl-input label="Code" formControlName="code" placeholder="000000" />
+
+      @if (errorMessage()) {
+        <p class="login-card__error">{{ errorMessage() }}</p>
+      }
+
+      <gl-button variant="primary" [loading]="submitting()" [disabled]="mfaForm.invalid" (pressed)="submitMfa()">
+        Verify
+      </gl-button>
+      <gl-button variant="ghost" [disabled]="submitting()" (pressed)="backToCredentials()"> Back to sign in </gl-button>
+    </form>
+  }
 </div>

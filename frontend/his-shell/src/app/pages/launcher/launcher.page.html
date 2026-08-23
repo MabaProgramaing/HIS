@@ -5,6 +5,10 @@
       @if (authService.currentUser(); as user) {
         <span>{{ user.username }}</span>
       }
+      @if (showAdminLink()) {
+        <a class="launcher-page__nav-link" routerLink="/admin">Admin</a>
+      }
+      <a class="launcher-page__nav-link" routerLink="/security">Security</a>
       <gl-button variant="secondary" (pressed)="logout()">Log out</gl-button>
     </div>
   </header>

@@ -25,6 +25,9 @@
         ],
         "styles": [
           "his-shell/src/styles.scss"
+        ],
+        "allowedCommonJsDependencies": [
+          "qrcode"
         ]
       },
       "configurations": {

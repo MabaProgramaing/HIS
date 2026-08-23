@@ -43,7 +43,7 @@ import type { DataTableColumn, SortChange, SortDirection } from './data-table.mo
           </tr>
         } @else {
           @for (row of items(); track $index) {
-            <tr>
+            <tr [class.gl-data-table__row--clickable]="clickableRows()" (click)="rowClick.emit(row)">
               @for (column of columns(); track column.key) {
                 <td>{{ cellValue(row, column) }}</td>
               }
@@ -74,9 +74,11 @@ export class DataTableComponent<T> {
   readonly sortKey = input<string | null>(null);
   readonly sortDirection = input<SortDirection | null>(null);
   readonly loading = input(false);
+  readonly clickableRows = input(false);
 
   readonly pageChange = output<number>();
   readonly sortChange = output<SortChange>();
+  readonly rowClick = output<T>();
 
   protected readonly skeletonRows = Array.from({ length: 5 });
 

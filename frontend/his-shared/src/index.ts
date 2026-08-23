@@ -6,6 +6,7 @@ export * from './lib/auth/auth.interceptor';
 export * from './lib/auth/auth-broadcast.service';
 export * from './lib/auth/auth.tokens';
 export * from './lib/auth/auth.models';
+export * from './lib/auth/mfa.service';
 
 // HTTP
 export * from './lib/http/api-client.service';
@@ -21,6 +22,13 @@ export * from './lib/config/api-config.model';
 // Models
 export * from './lib/models/current-user.model';
 export * from './lib/models/paginated-response.model';
+export * from './lib/models/offset-paged-response.model';
+
+// Admin
+export * from './lib/admin/admin.models';
+export * from './lib/admin/app-users-admin.service';
+export * from './lib/admin/roles-admin.service';
+export * from './lib/admin/audit-admin.service';
 
 // Logging
 export * from './lib/logging/error-logger.service';
@@ -28,6 +36,7 @@ export * from './lib/logging/error-logger.service';
 // Layout
 export * from './lib/layout/app-shell-layout.component';
 export * from './lib/layout/error-boundary.component';
+export * from './lib/layout/admin-page-layout.component';
 
 // UI kit
 export * from './lib/ui/button/button.component';

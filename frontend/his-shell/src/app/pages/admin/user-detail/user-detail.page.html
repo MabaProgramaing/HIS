@@ -1,0 +1,52 @@
+<gl-admin-page-layout title="User" backLink="/admin/users" backLabel="Back to users">
+  @if (loading()) {
+    <p>Loading...</p>
+  } @else if (user(); as user) {
+    <section class="user-detail-card">
+      <h2>{{ user.firstName }} {{ user.lastName }}</h2>
+      <dl class="user-detail-card__fields">
+        <dt>Username</dt>
+        <dd>{{ user.username }}</dd>
+        <dt>Email</dt>
+        <dd>{{ user.email }}</dd>
+        <dt>Status</dt>
+        <dd>{{ user.isActive ? 'Active' : 'Disabled' }}</dd>
+      </dl>
+    </section>
+
+    <section class="user-detail-card">
+      <h2>Roles</h2>
+
+      @if (user.roles.length > 0) {
+        <ul class="user-detail-card__roles">
+          @for (roleName of user.roles; track roleName) {
+            <li>
+              <span>{{ roleName }}</span>
+              <gl-button variant="danger" [disabled]="busy()" (pressed)="removeRole(roleName)">Remove</gl-button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="user-detail-card__hint">No roles assigned.</p>
+      }
+
+      @if (assignableRoles().length > 0) {
+        <div class="user-detail-card__assign">
+          <select
+            class="user-detail-card__select"
+            [value]="selectedRoleToAdd()"
+            (change)="selectedRoleToAdd.set($any($event.target).value)"
+          >
+            <option value="" disabled>Select a role...</option>
+            @for (role of assignableRoles(); track role.id) {
+              <option [value]="role.name">{{ role.name }}</option>
+            }
+          </select>
+          <gl-button variant="primary" [disabled]="!selectedRoleToAdd() || busy()" (pressed)="assignRole()">
+            Assign
+          </gl-button>
+        </div>
+      }
+    </section>
+  }
+</gl-admin-page-layout>
