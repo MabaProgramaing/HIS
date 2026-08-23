@@ -42,6 +42,39 @@ export const appRoutes: Route[] = [
         path: 'cost-centers/:id',
         loadComponent: () => import('./cost-centers/cost-center-form.page').then((m) => m.CostCenterFormPage),
       },
+
+      {
+        path: 'job-master-data',
+        loadComponent: () => import('./job-master-data/job-master-data.page').then((m) => m.JobMasterDataPage),
+      },
+
+      { path: 'jobs', loadComponent: () => import('./jobs/job-list.page').then((m) => m.JobListPage) },
+      { path: 'jobs/new', loadComponent: () => import('./jobs/job-form.page').then((m) => m.JobFormPage) },
+      { path: 'jobs/:id', loadComponent: () => import('./jobs/job-form.page').then((m) => m.JobFormPage) },
+
+      {
+        path: 'workforce-establishments',
+        loadComponent: () =>
+          import('./workforce-establishments/workforce-establishment-list.page').then((m) => m.WorkforceEstablishmentListPage),
+      },
+      {
+        path: 'workforce-establishments/new',
+        loadComponent: () =>
+          import('./workforce-establishments/workforce-establishment-form.page').then((m) => m.WorkforceEstablishmentFormPage),
+      },
+      {
+        path: 'workforce-establishments/:id',
+        loadComponent: () =>
+          import('./workforce-establishments/workforce-establishment-form.page').then((m) => m.WorkforceEstablishmentFormPage),
+      },
+
+      { path: 'positions', loadComponent: () => import('./positions/position-list.page').then((m) => m.PositionListPage) },
+      { path: 'positions/new', loadComponent: () => import('./positions/position-form.page').then((m) => m.PositionFormPage) },
+      { path: 'positions/:id', loadComponent: () => import('./positions/position-form.page').then((m) => m.PositionFormPage) },
+
+      { path: 'employees', loadComponent: () => import('./employees/employee-list.page').then((m) => m.EmployeeListPage) },
+      { path: 'employees/new', loadComponent: () => import('./employees/employee-hire.page').then((m) => m.EmployeeHirePage) },
+      { path: 'employees/:id', loadComponent: () => import('./employees/employee-detail.page').then((m) => m.EmployeeDetailPage) },
     ],
   },
 ];

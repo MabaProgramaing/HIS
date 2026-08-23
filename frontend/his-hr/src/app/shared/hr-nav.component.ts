@@ -7,6 +7,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   imports: [RouterLink, RouterLinkActive],
   template: `
     <nav class="hr-nav">
+      <span class="hr-nav__group-title">Organization</span>
       <a class="hr-nav__link" routerLink="/organizations" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🏢</span>
         <span class="hr-nav__label">Organizations</span>
@@ -22,6 +23,28 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
       <a class="hr-nav__link" routerLink="/cost-centers" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">💰</span>
         <span class="hr-nav__label">Cost Centers</span>
+      </a>
+
+      <span class="hr-nav__group-title">Workforce</span>
+      <a class="hr-nav__link" routerLink="/job-master-data" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🏷️</span>
+        <span class="hr-nav__label">Job Master Data</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/jobs" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">💼</span>
+        <span class="hr-nav__label">Jobs</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/workforce-establishments" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📋</span>
+        <span class="hr-nav__label">Workforce Plan</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/positions" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🪑</span>
+        <span class="hr-nav__label">Positions</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/employees" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🧑‍⚕️</span>
+        <span class="hr-nav__label">Employees</span>
       </a>
     </nav>
   `,
