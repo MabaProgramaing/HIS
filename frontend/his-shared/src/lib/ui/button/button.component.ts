@@ -1,28 +1,38 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ButtonModule } from 'primeng/button';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
+const VARIANT_SEVERITY: Record<ButtonVariant, 'primary' | 'secondary' | 'danger' | 'contrast'> = {
+  primary: 'primary',
+  secondary: 'secondary',
+  danger: 'danger',
+  ghost: 'secondary',
+};
+
+/** Thin wrapper over PrimeNG's p-button -- keeps the gl-button selector/API every page already uses, so nothing calling it had to change. */
 @Component({
   selector: 'gl-button',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ButtonModule],
   template: `
-    <button
+    <p-button
       type="button"
-      class="gl-button gl-button--{{ variant() }}"
+      [severity]="severity()"
+      [text]="variant() === 'ghost'"
       [disabled]="disabled() || loading()"
-      (click)="pressed.emit()"
+      [loading]="loading()"
+      (onClick)="pressed.emit()"
     >
-      @if (loading()) {
-        <span class="gl-button__spinner" aria-hidden="true"></span>
-      }
       <ng-content />
-    </button>
+    </p-button>
   `,
-  styleUrl: './button.component.scss',
 })
 export class ButtonComponent {
   readonly variant = input<ButtonVariant>('primary');
   readonly disabled = input(false);
   readonly loading = input(false);
   readonly pressed = output<void>();
+
+  protected readonly severity = computed(() => VARIANT_SEVERITY[this.variant()]);
 }

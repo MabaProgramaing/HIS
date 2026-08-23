@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { ConfirmationService } from 'primeng/api';
 
 export interface ConfirmDialogOptions {
   title: string;
@@ -8,31 +9,31 @@ export interface ConfirmDialogOptions {
   variant?: 'default' | 'danger';
 }
 
-interface ConfirmDialogRequest extends Required<ConfirmDialogOptions> {
-  resolve: (confirmed: boolean) => void;
-}
-
+/** Thin wrapper over PrimeNG's ConfirmationService -- keeps the Promise<boolean>-returning confirm() API every call site already uses. */
 @Injectable({ providedIn: 'root' })
 export class ConfirmDialogService {
-  private readonly _request = signal<ConfirmDialogRequest | null>(null);
-
-  readonly request = this._request.asReadonly();
+  private readonly confirmationService = inject(ConfirmationService);
 
   confirm(options: ConfirmDialogOptions): Promise<boolean> {
     return new Promise((resolve) => {
-      this._request.set({
-        title: options.title,
+      let resolved = false;
+      const resolveOnce = (value: boolean) => {
+        if (!resolved) {
+          resolved = true;
+          resolve(value);
+        }
+      };
+
+      this.confirmationService.confirm({
+        header: options.title,
         message: options.message,
-        confirmLabel: options.confirmLabel ?? 'Confirm',
-        cancelLabel: options.cancelLabel ?? 'Cancel',
-        variant: options.variant ?? 'default',
-        resolve,
+        acceptLabel: options.confirmLabel ?? 'Confirm',
+        rejectLabel: options.cancelLabel ?? 'Cancel',
+        acceptButtonProps: { severity: options.variant === 'danger' ? 'danger' : 'primary' },
+        rejectButtonProps: { severity: 'secondary', outlined: true },
+        accept: () => resolveOnce(true),
+        reject: () => resolveOnce(false),
       });
     });
-  }
-
-  respond(confirmed: boolean): void {
-    this._request()?.resolve(confirmed);
-    this._request.set(null);
   }
 }

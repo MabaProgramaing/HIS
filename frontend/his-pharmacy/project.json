@@ -24,6 +24,7 @@
           }
         ],
         "styles": [
+          "node_modules/primeicons/primeicons.css",
           "his-pharmacy/src/styles.scss"
         ]
       },

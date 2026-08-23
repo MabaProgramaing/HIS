@@ -42,6 +42,7 @@ export * from './lib/logging/error-logger.service';
 export * from './lib/layout/app-shell-layout.component';
 export * from './lib/layout/error-boundary.component';
 export * from './lib/layout/admin-page-layout.component';
+export * from './lib/layout/shell-sidebar-layout.component';
 
 // UI kit
 export * from './lib/ui/button/button.component';
@@ -53,6 +54,11 @@ export * from './lib/ui/confirm-dialog/confirm-dialog.service';
 export * from './lib/ui/confirm-dialog/confirm-dialog.component';
 export * from './lib/ui/data-table/data-table.component';
 export * from './lib/ui/data-table/data-table.models';
+export * from './lib/ui/logo/logo.component';
+export * from './lib/ui/module-icon/module-icon.component';
+
+// Theme
+export * from './lib/theme/prime-ng-license-key';
 
 // Bootstrap helper
 export * from './lib/provide-greenland-shared';

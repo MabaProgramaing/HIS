@@ -7,4 +7,6 @@ export interface GreenLandAppConfig {
   moduleCode: string;
   production: boolean;
   featureFlags?: Record<string, boolean>;
+  /** PrimeUI Community/Commercial license key -- unset shows PrimeNG's own "unlicensed" banner, not a hard failure. See https://primeui.dev/licenses. */
+  primeNgLicenseKey?: string;
 }

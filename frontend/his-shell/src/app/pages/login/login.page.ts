@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { CardModule } from 'primeng/card';
+import { MessageModule } from 'primeng/message';
 import {
   assertionCredentialToJson,
   AuthService,
   ButtonComponent,
   InputComponent,
+  LogoComponent,
   toCredentialRequestOptions,
   WebAuthnService,
   type AppError,
@@ -14,7 +17,7 @@ import {
 @Component({
   selector: 'his-shell-login-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent],
+  imports: [ReactiveFormsModule, RouterLink, ButtonComponent, InputComponent, LogoComponent, CardModule, MessageModule],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
 })
