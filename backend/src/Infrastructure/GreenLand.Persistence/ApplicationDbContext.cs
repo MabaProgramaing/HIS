@@ -79,6 +79,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ClinicalNoteAmendment> ClinicalNoteAmendments => Set<ClinicalNoteAmendment>();
 
+    public DbSet<Allergy> Allergies => Set<Allergy>();
+
+    public DbSet<VitalSigns> VitalSigns => Set<VitalSigns>();
+
+    public DbSet<Assessment> Assessments => Set<Assessment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

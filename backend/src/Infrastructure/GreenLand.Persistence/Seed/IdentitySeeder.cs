@@ -57,7 +57,13 @@ public static class IdentitySeeder
         ("emr:clinical-note-templates:write", "Create clinical note templates and publish new field-definition versions."),
         ("emr:clinical-notes:read", "View clinical notes."),
         ("emr:clinical-notes:write", "Draft, update, complete, and amend clinical notes."),
-        ("emr:clinical-notes:sign", "Sign, cosign, and mark clinical notes entered in error -- a distinct, higher-trust grant from routine drafting.")
+        ("emr:clinical-notes:sign", "Sign, cosign, and mark clinical notes entered in error -- a distinct, higher-trust grant from routine drafting."),
+        ("emr:allergies:read", "View patient allergies and intolerances."),
+        ("emr:allergies:write", "Record allergies and update their clinical status."),
+        ("emr:vitals:read", "View patient vital signs."),
+        ("emr:vitals:write", "Record and correct vital signs readings."),
+        ("emr:assessments:read", "View patient clinical assessments."),
+        ("emr:assessments:write", "Record and update clinical assessments.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

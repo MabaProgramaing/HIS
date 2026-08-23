@@ -75,5 +75,11 @@ public interface IApplicationDbContext
 
     DbSet<ClinicalNoteAmendment> ClinicalNoteAmendments { get; }
 
+    DbSet<Allergy> Allergies { get; }
+
+    DbSet<VitalSigns> VitalSigns { get; }
+
+    DbSet<Assessment> Assessments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

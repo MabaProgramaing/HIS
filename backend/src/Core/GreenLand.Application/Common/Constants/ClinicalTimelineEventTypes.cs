@@ -18,4 +18,8 @@ public static class ClinicalTimelineEventTypes
     public const string AnatomicalFindingStatusChanged = "emr.anatomical_finding.status_changed";
     public const string ClinicalNoteSigned = "emr.clinical_note.signed";
     public const string ClinicalNoteAmended = "emr.clinical_note.amended";
+    public const string AllergyRecorded = "emr.allergy.recorded";
+    public const string AllergyStatusChanged = "emr.allergy.status_changed";
+    public const string VitalSignsRecorded = "emr.vital_signs.recorded";
+    public const string AssessmentRecorded = "emr.assessment.recorded";
 }
