@@ -1,4 +1,5 @@
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -25,6 +26,11 @@ public sealed class ClinicalNoteAmendmentConfiguration : IEntityTypeConfiguratio
         builder.HasOne<ClinicalNote>()
             .WithMany()
             .HasForeignKey(a => a.ClinicalNoteId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<AppUser>()
+            .WithMany()
+            .HasForeignKey(a => a.AmendedBy)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(a => a.ClinicalNoteId);

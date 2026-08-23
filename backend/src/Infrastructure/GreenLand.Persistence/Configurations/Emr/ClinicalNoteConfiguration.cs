@@ -52,6 +52,16 @@ public sealed class ClinicalNoteConfiguration : IEntityTypeConfiguration<Clinica
             .HasForeignKey(n => n.Author)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<AppUser>()
+            .WithMany()
+            .HasForeignKey(n => n.SignedBy)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<AppUser>()
+            .WithMany()
+            .HasForeignKey(n => n.CosignedBy)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(n => new { n.PatientId, n.AuthoredAt });
         builder.HasIndex(n => n.EncounterId);
         builder.HasIndex(n => n.IsDeleted).HasFilter("\"IsDeleted\" = false");
