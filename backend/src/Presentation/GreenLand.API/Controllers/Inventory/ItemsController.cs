@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Items.Commands.CreateItem;
+using GreenLand.Application.Features.Inventory.Items.Commands.SetItemActive;
 using GreenLand.Application.Features.Inventory.Items.Commands.UpdateItem;
 using GreenLand.Application.Features.Inventory.Items.Queries.GetItemById;
 using GreenLand.Application.Features.Inventory.Items.Queries.ListItems;
@@ -48,6 +49,13 @@ public sealed class ItemsController(ISender sender) : ControllerBase
             return BadRequest();
 
         var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/active")]
+    public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetItemActiveCommand(id, request.IsActive), cancellationToken);
         return result.ToActionResult(this);
     }
 }

@@ -27,6 +27,10 @@ export class ItemService {
     return this.apiClient.put<void>(`/api/v1/inventory/items/${request.id}`, request);
   }
 
+  setActive(id: string, isActive: boolean): Observable<void> {
+    return this.apiClient.put<void>(`/api/v1/inventory/items/${id}/active`, { isActive });
+  }
+
   listCategories(): Observable<ItemCategory[]> {
     return this.apiClient.get<ItemCategory[]>('/api/v1/inventory/item-categories');
   }

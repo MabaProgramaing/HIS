@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Commands.CreateUnitOfMeasure;
+using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Commands.SetUnitOfMeasureActive;
 using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Queries.ListUnitsOfMeasure;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -25,5 +26,12 @@ public sealed class UnitsOfMeasureController(ISender sender) : ControllerBase
     {
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/active")]
+    public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetUnitOfMeasureActiveCommand(id, request.IsActive), cancellationToken);
+        return result.ToActionResult(this);
     }
 }

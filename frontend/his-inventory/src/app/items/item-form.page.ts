@@ -60,6 +60,15 @@ import { ItemService } from './item.service';
 
           <div class="item-form__actions">
             <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
+            @if (isEditMode()) {
+              <gl-button
+                variant="danger"
+                [loading]="togglingActive()"
+                (pressed)="toggleActive()"
+              >
+                {{ isActive() ? 'Deactivate' : 'Activate' }}
+              </gl-button>
+            }
             <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
           </div>
         </form>
@@ -78,6 +87,8 @@ export class ItemFormPage {
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
+  protected readonly isActive = signal(true);
+  protected readonly togglingActive = signal(false);
 
   private itemId: string | null = null;
 
@@ -114,12 +125,34 @@ export class ItemFormPage {
           lotTrackingRequired: item.lotTrackingRequired,
           expiryTrackingRequired: item.expiryTrackingRequired,
         });
+        this.isActive.set(item.isActive);
       });
     }
   }
 
   protected cancel(): void {
     this.router.navigate(['/items']);
+  }
+
+  protected toggleActive(): void {
+    if (!this.itemId) {
+      return;
+    }
+
+    const nextActive = !this.isActive();
+    this.togglingActive.set(true);
+
+    this.itemService.setActive(this.itemId, nextActive).subscribe({
+      next: () => {
+        this.isActive.set(nextActive);
+        this.toastService.success(nextActive ? 'Item activated.' : 'Item deactivated.');
+        this.togglingActive.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to update item status.');
+        this.togglingActive.set(false);
+      },
+    });
   }
 
   protected save(): void {

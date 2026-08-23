@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Warehouses.Commands.CreateWarehouse;
+using GreenLand.Application.Features.Inventory.Warehouses.Commands.SetWarehouseActive;
 using GreenLand.Application.Features.Inventory.Warehouses.Queries.ListWarehouses;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -25,5 +26,12 @@ public sealed class WarehousesController(ISender sender) : ControllerBase
     {
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/active")]
+    public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetWarehouseActiveCommand(id, request.IsActive), cancellationToken);
+        return result.ToActionResult(this);
     }
 }

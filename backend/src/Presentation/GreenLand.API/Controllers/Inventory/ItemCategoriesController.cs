@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.ItemCategories.Commands.CreateItemCategory;
+using GreenLand.Application.Features.Inventory.ItemCategories.Commands.SetItemCategoryActive;
 using GreenLand.Application.Features.Inventory.ItemCategories.Queries.ListItemCategories;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -26,4 +27,13 @@ public sealed class ItemCategoriesController(ISender sender) : ControllerBase
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
+
+    [HttpPut("{id:guid}/active")]
+    public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetItemCategoryActiveCommand(id, request.IsActive), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }
+
+public sealed record SetActiveRequest(bool IsActive);
