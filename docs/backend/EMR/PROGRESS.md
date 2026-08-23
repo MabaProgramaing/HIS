@@ -23,7 +23,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 1 | EMR Domain Blueprint | ✅ DONE |
 | 2 | Patient Clinical Foundation | 🔵 backend done, migration pending (see below) |
 | 3 | Patient Chart UI | 🔵 IN PROGRESS — first vertical slice built |
-| 4 | Anatomical Body Mapping | ⬜ NOT STARTED |
+| 4 | Anatomical Body Mapping | 🔵 blueprint DONE, implementation NOT STARTED |
 | 5 | Clinical Documentation | ⬜ NOT STARTED |
 | 6 | Allergies, Vitals, Assessments | ⬜ NOT STARTED |
 | 7 | Orders and Results | ⬜ NOT STARTED |
@@ -47,11 +47,46 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ---
 
-## Current Focus
+## Next Session Should Start Here
 
-**Phase 2 backend — DONE except the EF migration (blocked, see below). Phase 3 frontend — first
-vertical slice DONE (build+lint+test green), real end-to-end verification still pending the
-migration.**
+**Phase 4 implementation** (blueprint done — `PHASE_4_ANATOMICAL_MAPPING_BLUEPRINT.md`, read it
+first). Build in this order, mirroring the Phase 2 pattern exactly (this file's "Current Focus"
+section below shows the file/folder shape that worked):
+
+1. Domain: `Entities/Emr/AnatomicalStructure.cs`, `AnatomicalFinding.cs`, `AnatomicalAnnotation.cs`
+   + enums (`AnatomicalSystem`, `AnatomicalRegion`, `Laterality` — reuse if a suitable one doesn't
+   already exist, `FindingCategory`, `Severity`, `ClinicalStatus` for findings, `VerificationStatus`,
+   `BodyMapView`) + domain events (`AnatomicalFindingRecordedDomainEvent`,
+   `AnatomicalFindingStatusChangedDomainEvent`).
+2. Persistence: `Configurations/Emr/AnatomicalStructureConfiguration.cs` etc., a seed method for
+   the starter `AnatomicalStructure` catalog (extend `IdentitySeeder.cs`'s pattern or add a
+   sibling seeder — check what convention exists by the time this resumes), DbSet additions to
+   `IApplicationDbContext`/`ApplicationDbContext`.
+3. Application: `Features/Emr/AnatomicalStructures/Queries/ListAnatomicalStructures/`,
+   `Features/Emr/AnatomicalFindings/{Commands,Queries,EventHandlers}/`,
+   `Features/Emr/AnatomicalAnnotations/{Commands,Queries}/`. Timeline event handlers for the two
+   domain events, `ClinicalTimelineEventTypes.AnatomicalFindingRecorded`/`StatusChanged` constants.
+4. `emr:anatomical-findings:read`/`write` permissions in `IdentitySeeder.cs`.
+5. Controllers under `Controllers/Emr/`.
+6. Tests mirroring Phase 2's coverage (domain factory/invariant tests, handler tests) — **watch
+   for the DateTimeOffset-ordering SQLite gap documented below** if any new query orders by a
+   DateTimeOffset column; don't repeat writing-then-deleting those tests, check first.
+7. Frontend: `AnatomicalStructure`/`AnatomicalFinding`/`AnatomicalAnnotation` models+services in
+   `his-emr`, a new chart tab, and the v1 simplified SVG body map component (blueprint §6) — this
+   is the biggest unbuilt piece of Phase 4 and will take real design/asset effort even at
+   "simplified" scope.
+
+**Before creating new files**: this repo's working tree has been shared with multiple concurrent
+Claude Code sessions (see Decisions Log entry below) — commit each small batch of new files
+immediately rather than batching many, since untracked files can get swept into another session's
+`git stash`. If it happens again, `git stash list` + `git show stash@{N}^3:<path>` recovers an
+untracked file from a `-u` stash (confirmed working, see 2026-08-23 log entry).
+
+## Session Summary (2026-08-23) — What Was Actually Built
+
+**Phase 0–1 docs, Phase 2 backend (complete+tested), Phase 3 frontend first slice
+(complete+tested), Phase 4 blueprint (complete). See "Next Session Should Start Here" above for
+what's next.**
 
 Phase 3 frontend delivered, inside the existing `his-emr` Nx app (nothing outside it touched):
 1. `patients/` — `patient.models.ts` (+ `fullName`/`calculateAge` helpers, unit-tested),
@@ -167,6 +202,32 @@ now-stable API contract in the meantime, but won't be marked verified until that
   not this session's code to fix, and touching it would step on concurrent work.
 
 ---
+
+## Working Notes: Concurrent Sessions in This Checkout (2026-08-23)
+
+This repo's working tree was shared, for this entire build session, with at least four other
+concurrent Claude Code sessions (auth/session-management rewrite, a forgot-password/reset-password
+feature, an inventory UI redesign, a theme redesign) — all editing the same physical working
+directory and git index, not separate clones. This caused real friction, all resolved without data
+loss, via direct SendMessage coordination:
+
+- An uncommitted `IdentitySeeder.cs` edit (the `emr:*` permission catalog) appeared to vanish
+  mid-session — turned out to be a stale intermediate read, not actual loss, but treated as
+  urgent and re-verified/re-applied immediately since the alternative (silently trusting it was
+  fine) would have shipped a broken authorization story.
+- The `AddSessions` migration ended up containing the entire `emr` schema too, since EF's model
+  diff captured whatever was compiled in at generation time — coordinated in advance rather than
+  both sides running `migrations add` concurrently.
+- A newly-created, not-yet-committed file (`PHASE_4_ANATOMICAL_MAPPING_BLUEPRINT.md`) got swept
+  into another session's `git stash push -u` (which stashes untracked files too) — recovered via
+  `git show stash@{0}^3:<path>` (the untracked-files tree of a `-u` stash) and committed
+  immediately afterward.
+- A secondhand report of a broken `origin/main` build turned out to be stale — settled by an
+  isolated `git worktree add ... origin/main --detach` build+test rather than trusting either
+  side's claim.
+
+Takeaway carried into "Next Session Should Start Here" above: commit new files in small batches,
+immediately, rather than batching many uncommitted files across a long working session.
 
 ## Decisions Log
 
