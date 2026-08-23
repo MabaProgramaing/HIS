@@ -5,11 +5,13 @@ using GreenLand.Application.Features.Shared.AppUsers.Commands.CreateAppUser;
 using GreenLand.Application.Features.Shared.AppUsers.Commands.RemoveRoleFromUser;
 using GreenLand.Application.Features.Shared.AppUsers.Queries.GetAppUserById;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Shared;
 
 [ApiController]
+[Authorize]
 [Route("api/v{version:apiVersion}/app-users")]
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class AppUsersController(ISender sender) : ControllerBase

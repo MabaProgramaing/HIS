@@ -3,11 +3,13 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Shared.Roles.Commands.CreateRole;
 using GreenLand.Application.Features.Shared.Roles.Queries.GetRoleById;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Shared;
 
 [ApiController]
+[Authorize]
 [Route("api/v{version:apiVersion}/roles")]
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class RolesController(ISender sender) : ControllerBase

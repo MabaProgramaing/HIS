@@ -1,11 +1,16 @@
+using GreenLand.Application.Common.Interfaces;
 using GreenLand.Domain.Entities.Shared;
+using GreenLand.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace GreenLand.Persistence.Seed;
 
 /// <summary>
 /// Idempotent, runs on every startup in every environment (not just Development) so the fixed
-/// module-permission catalog and the Administrator role always exist before anyone can log in.
+/// permission catalog, the Administrator role, and — only while the AppUsers table is empty — a
+/// bootstrap admin account always exist before anyone can log in.
 /// </summary>
 public static class IdentitySeeder
 {
@@ -20,15 +25,31 @@ public static class IdentitySeeder
         ("module:pharmacy", "Open the Pharmacy module.")
     ];
 
+    private static readonly (string Code, string Description)[] AdminPermissions =
+    [
+        ("admin:users:create", "Create app user accounts."),
+        ("admin:users:read", "View app user accounts."),
+        ("admin:roles:create", "Create roles."),
+        ("admin:roles:read", "View roles."),
+        ("admin:roles:assign", "Assign or remove roles on a user."),
+        ("admin:audit:read", "Read the security audit trail.")
+    ];
+
     private const string AdministratorRoleName = "Administrator";
 
-    public static async Task SeedAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
+    public static async Task SeedAsync(
+        ApplicationDbContext dbContext,
+        IPasswordHasher passwordHasher,
+        IConfiguration configuration,
+        ILogger logger,
+        CancellationToken cancellationToken = default)
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
+        var catalog = ModulePermissions.Concat(AdminPermissions);
 
-        var missingPermissions = ModulePermissions
-            .Where(mp => !existingCodes.Contains(mp.Code))
-            .Select(mp => Permission.Create(mp.Code, mp.Description))
+        var missingPermissions = catalog
+            .Where(p => !existingCodes.Contains(p.Code))
+            .Select(p => Permission.Create(p.Code, p.Description))
             .ToList();
 
         if (missingPermissions.Count > 0)
@@ -43,7 +64,7 @@ public static class IdentitySeeder
 
         if (administrator is null)
         {
-            administrator = Role.Create(AdministratorRoleName, "Full access to every GreenLand HIS module.");
+            administrator = Role.Create(AdministratorRoleName, "Full access to every GreenLand HIS module and admin capability.");
             dbContext.Roles.Add(administrator);
         }
 
@@ -53,5 +74,50 @@ public static class IdentitySeeder
             administrator.AddPermission(permission);
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        await SeedBootstrapAdminAsync(dbContext, passwordHasher, configuration, administrator, logger, cancellationToken);
+    }
+
+    /// <summary>
+    /// Once app-user endpoints require admin:users:create, nothing can create the first account —
+    /// so this creates exactly one, only while the table is empty, from Seed:Admin* configuration
+    /// (never a hardcoded value; see appsettings.Development.json for the local-only default and
+    /// docker-compose.yml/deploy.yml for how the real value reaches production).
+    /// </summary>
+    private static async Task SeedBootstrapAdminAsync(
+        ApplicationDbContext dbContext,
+        IPasswordHasher passwordHasher,
+        IConfiguration configuration,
+        Role administrator,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        if (await dbContext.AppUsers.AnyAsync(cancellationToken))
+            return;
+
+        var username = configuration["Seed:AdminUsername"];
+        var email = configuration["Seed:AdminEmail"];
+        var password = configuration["Seed:AdminPassword"];
+
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
+            logger.LogWarning(
+                "No app users exist and Seed:AdminUsername/AdminEmail/AdminPassword are not fully configured — " +
+                "skipping bootstrap admin creation. The system has no way to create its first user until this is set.");
+            return;
+        }
+
+        var admin = AppUser.Create(
+            username,
+            passwordHasher.Hash(password),
+            PersonName.Create("System", "Administrator"),
+            ContactInfo.Create(email));
+
+        admin.AssignRole(administrator);
+
+        dbContext.AppUsers.Add(admin);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation("Bootstrap admin account '{Username}' created.", username);
     }
 }

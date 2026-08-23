@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Asp.Versioning;
 using GreenLand.API.Middleware;
 using GreenLand.Application;
+using GreenLand.Application.Common.Interfaces;
 using GreenLand.Identity;
 using GreenLand.Infrastructure;
 using GreenLand.Persistence;
@@ -126,7 +127,11 @@ try
         if (app.Environment.IsDevelopment())
             dbContext.Database.Migrate();
 
-        await IdentitySeeder.SeedAsync(dbContext);
+        await IdentitySeeder.SeedAsync(
+            dbContext,
+            scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
+            app.Configuration,
+            scope.ServiceProvider.GetRequiredService<ILogger<Program>>());
     }
 
     app.UseSerilogRequestLogging();

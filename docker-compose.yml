@@ -28,6 +28,10 @@ services:
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=greenland_his;Username=greenland;Password=${POSTGRES_PASSWORD}
       ConnectionStrings__Redis: redis:6379
       Jwt__Secret: ${JWT_SECRET}
+      # Only ever used once, to create the first app user while the AppUsers table is empty.
+      Seed__AdminUsername: admin
+      Seed__AdminEmail: admin@greenland.local
+      Seed__AdminPassword: ${ADMIN_PASSWORD}
     depends_on:
       - postgres
       - redis

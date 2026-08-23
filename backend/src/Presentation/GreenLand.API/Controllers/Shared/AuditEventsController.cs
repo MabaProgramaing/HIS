@@ -1,11 +1,13 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Shared.Audit.Queries.GetAuditEvents;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Shared;
 
 [ApiController]
+[Authorize]
 [Route("api/v{version:apiVersion}/audit-events")]
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class AuditEventsController(ISender sender) : ControllerBase

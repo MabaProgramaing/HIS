@@ -10,4 +10,7 @@ public sealed record CreateAppUserCommand(
     string LastName,
     string Email,
     string? PhoneNumber,
-    IReadOnlyList<string>? RoleNames = null) : ICommand<Result<Guid>>;
+    IReadOnlyList<string>? RoleNames = null) : ICommand<Result<Guid>>, IRequirePermission
+{
+    public string PermissionCode => "admin:users:create";
+}

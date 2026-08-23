@@ -9,4 +9,7 @@ public sealed record GetAuditEventsQuery(
     Guid? ActorUserId = null,
     Guid? SubjectUserId = null,
     int PageNumber = 1,
-    int PageSize = 50) : IQuery<Result<PagedResult<AuditEventDto>>>;
+    int PageSize = 50) : IQuery<Result<PagedResult<AuditEventDto>>>, IRequirePermission
+{
+    public string PermissionCode => "admin:audit:read";
+}
