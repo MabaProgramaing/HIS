@@ -33,7 +33,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 5 | Clinical Documentation | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified |
 | 6 | Allergies, Vitals, Assessments | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified |
 | 7 | Orders and Results | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. Lab result "Correct" UI deferred (backend complete) |
-| 8 | Medications | ⬜ NOT STARTED |
+| 8 | Medications | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. No drug-interaction/safety checks (spec forbids fabricating pharmacological knowledge) |
 | 9 | Nursing | ⬜ NOT STARTED |
 | 10 | Outpatient Complete Workflow | ⬜ NOT STARTED |
 | 11 | Inpatient Workflow | ⬜ NOT STARTED |
@@ -55,37 +55,46 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-7 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**140/140 Domain tests, 162/162 Application tests, all green.** Frontend `his-emr`: build clean,
+**Phases 0-8 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**152/152 Domain tests, 173/173 Application tests, all green.** Frontend `his-emr`: build clean,
 lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors, most recently
-re-verified after Phase 7 (see that session summary below).
+re-verified after Phase 8 (see that session summary below).
 
-**Deferred piece of Phase 7**: `LaboratoryResult.CreateCorrection` (non-destructive result
-correction — creates a new linked row rather than mutating) is fully implemented and tested on
-the backend (`POST /emr/lab-results/{id}/correction`), but the Lab Results tab doesn't expose a
-"Correct" action yet — only Verify and Acknowledge Critical are wired up in the UI. Low priority
-(corrections are rarer than the initial record/verify/acknowledge flow); add an inline form
-mirroring the Clinical Notes tab's Amend form pattern if the user asks for it.
+**Deferred piece of Phase 7** (still open): `LaboratoryResult.CreateCorrection` is fully
+implemented and tested on the backend (`POST /emr/lab-results/{id}/correction`), but the Lab
+Results tab doesn't expose a "Correct" action yet. Low priority; add an inline form mirroring the
+Clinical Notes tab's Amend form pattern if the user asks for it.
 
-**Next phase: Phase 8 (Medications)** — no blueprint or work started yet. Re-read the master
-spec's Phase 8 section plus §42 (Medication Management), §43 (Medication Reconciliation), §44
-(Medication Safety) for the real detail (same approach as every prior phase: the phase list
-itself is terse). The spec explicitly says **"Do not fabricate a drug knowledge base"** — this
-almost certainly means medication *history and administration tracking* inside the EMR (what was
-prescribed, reconciliation against what the patient reports taking, safety-relevant flags the
-prescriber records), not a real drug interaction/dosing database, which would need a licensed
-external terminology service this project doesn't have. `ClinicalOrder.OrderType.Medication`
-already exists as a shell from Phase 7 — decide whether medication orders route through that
-existing `ClinicalOrder` entity (extending it) or get their own dedicated entity the way Lab/
-Imaging/Pathology did (each has genuinely different fields from the generic order shell); lean
-toward the latter given the codebase's "avoid giant entities" principle (spec §5), but check what
-§42-44's field lists actually require before deciding. When picking a UI kit, PrimeNG is the
-established direction for EMR now; follow the patterns from Phase 6/7 below (`p-select` for
-dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric fields, `inputId`+`for` pairing
-for the a11y linter, cursor pagination via `CursorPagedResult<T>`/`PaginatedResponse<T>` for any
-list that can grow unbounded per patient, real EF migration + live Postgres + API-boot
-verification as part of finishing the phase, not an optional extra — see Decision #9).
+**Next phase: Phase 9 (Nursing)** — no blueprint or work started yet. Covers spec §29 (Nursing
+Module), §30 (Care Plans), §31 (Intake and Output), §32 (Wound Documentation). Before designing
+new entities, check what's already reusable — this phase has more overlap with earlier phases
+than any before it:
+- §29 lists "Fall risk", "Pressure injury risk", "Pain assessment", "Nutrition" as nursing
+  assessment types — these are exactly what the generic `Assessment` entity from Phase 6 already
+  models (`AssessmentType` free text; `COMMON_ASSESSMENT_TYPES` in the frontend already suggests
+  "Fall Risk", "Pressure Injury Risk", "Pain Assessment", "Nutritional Screening"). No new entity
+  needed for these — just use `Assessment` as-is.
+- §29's "Nursing progress notes" and "shift handover" map directly onto `ClinicalNote` with
+  `NoteType = NursingNote` (already in the Phase 5 enum). No new entity needed.
+- §31 (Intake/Output) and §32 (Wound Documentation) are genuinely new shapes and need their own
+  entities. §30 (Care Plans) likewise (`Problem`/`Goal`/`Target`/`Intervention`/`Responsible`/
+  dates/`Progress`/`Outcome`/`Status` — no existing entity covers a multi-field care plan).
+- §32 says "Use body-map integration where appropriate" — reuse `Laterality` (already shared
+  with `ImagingStudy`/`AnatomicalFinding`) and consider an optional `AnatomicalStructureId` FK
+  rather than inventing new anatomy modeling.
+- "Nursing tasks"/"escalation" (§29) point at Clinical Tasks (spec §63) and Clinical
+  Communications (§64) — those are their own separate numbered domains in spec §5, not explicitly
+  one of the 22 named phases covered so far. Treat building a task-queue/escalation system as
+  out of scope for Phase 9 unless the user asks for it; note it as a gap in the Phase 9 blueprint
+  rather than half-building it.
+
+When picking a UI kit, PrimeNG is the established direction for EMR now; follow the patterns from
+Phase 6/7/8 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
+fields, `inputId`+`for` pairing for the a11y linter, cursor pagination via
+`CursorPagedResult<T>`/`PaginatedResponse<T>` for any list that can grow unbounded per patient,
+real EF migration + live Postgres + API-boot verification as part of finishing the phase, not an
+optional extra — see Decision #9).
 
 **PrimeNG conversion has landed and IS the current UI kit** — this is a change from earlier
 guidance in this file. `main` picked up a shared-UI-kit conversion (`gl-button`/`gl-input` are
@@ -309,6 +318,38 @@ then built the full backend and frontend for all four bounded domains spec §5 l
    PrimeNG throughout. Lab Results tab's "Correct" action was **not** built (backend-complete,
    UI deferred -- see "Next Session Should Start Here" above); everything else in scope was
    built. `his-emr` build clean, lint clean, 6/6 unit tests green.
+
+## Session Summary (2026-08-23, continued) — Phase 8: Medications
+
+Same session, continued autonomously. Wrote `PHASE_8_MEDICATIONS_BLUEPRINT.md` first (key scope
+call: `MedicationOrder` is its own entity, not routed through `ClinicalOrder`, since spec §42's
+field list has almost no overlap with the generic order shell -- same reasoning Phase 7 used for
+Lab/Imaging/Pathology; and spec §44 explicitly forbids fabricating pharmacological knowledge, so
+no drug-interaction/duplicate-class/dose-limit checking was built, not even as a speculative
+stub interface, since an unused stub is exactly the kind of dead-looking scaffolding the working
+rules warn against):
+
+1. `MedicationOrder`: forward/terminal status lifecycle (`Active<->OnHold`, `->Completed`,
+   `->Discontinued` with a required reason) mirroring `ClinicalOrder`'s style. `Dose`/
+   `Frequency`/`Strength` are free text, not structured numeric+unit fields or closed enums --
+   real-world prescribing notation and frequency vocabularies vary too much to force into a
+   fake-precise shape this phase can't actually validate.
+2. `MedicationReconciliation`: create-only, immutable record of a reconciliation decision at a
+   care transition (spec §43) -- no update method, matching "preserve who performed
+   reconciliation".
+3. The one safety-adjacent thing buildable without any external drug knowledge -- noticing a
+   duplicate active medication by name -- was deliberately left as a frontend UX choice (the
+   Medications tab shows the active-medication list right above the prescribing form) rather than
+   invented backend validation logic nobody asked for.
+4. Tests: 12 new Domain tests, 11 new Application tests. Final backend suite: **152/152 Domain,
+   173/173 Application — all green.**
+5. New migration `AddMedications` (2 tables). Applied to the same real local Postgres instance
+   used for Phase 6/7 verification, then re-booted the full API and confirmed via
+   `/swagger/v1/swagger.json` that `/emr/medications` and `/emr/medication-reconciliations` are
+   registered with zero DI/startup errors.
+6. Frontend: `medication-orders/`, `medication-reconciliations/` models + services, two new chart
+   tabs (Medications, Medication Reconciliation) built with PrimeNG throughout. `his-emr` build
+   clean, lint clean, 6/6 unit tests green.
 
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
