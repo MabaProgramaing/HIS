@@ -13,6 +13,7 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
         builder.HasKey(t => t.Id);
 
         builder.Property(t => t.TokenHash).HasMaxLength(512).IsRequired();
+        builder.Property(t => t.FamilyId).IsRequired();
         builder.Property(t => t.CreatedByIp).HasMaxLength(64);
         builder.Property(t => t.ReplacedByTokenHash).HasMaxLength(512);
 
@@ -20,6 +21,7 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
 
         builder.HasIndex(t => t.TokenHash).IsUnique();
         builder.HasIndex(t => t.AppUserId);
+        builder.HasIndex(t => t.FamilyId);
         builder.HasIndex(t => t.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }

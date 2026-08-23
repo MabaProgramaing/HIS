@@ -4,4 +4,5 @@ using GreenLand.Application.Features.Shared.Auth.DTOs;
 
 namespace GreenLand.Application.Features.Shared.Auth.Commands.RefreshAccessToken;
 
-public sealed record RefreshAccessTokenCommand(string RefreshToken, string? IpAddress) : ICommand<Result<AuthTokensDto>>;
+/// <summary>Skips the ambient transaction: reuse detection must revoke the token family even though the refresh itself fails.</summary>
+public sealed record RefreshAccessTokenCommand(string RefreshToken, string? IpAddress) : ICommand<Result<AuthTokensDto>>, ISkipTransaction;

@@ -36,6 +36,9 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
 
         builder.Property(u => u.IsActive).IsRequired();
 
+        builder.Property(u => u.FailedLoginAttempts).IsRequired();
+        builder.Property(u => u.LockedUntil);
+
         builder.Property(u => u.ModuleAccess)
             .HasField("_moduleAccess")
             .UsePropertyAccessMode(PropertyAccessMode.Field)

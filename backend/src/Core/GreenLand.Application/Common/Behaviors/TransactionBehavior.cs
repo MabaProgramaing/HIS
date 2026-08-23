@@ -16,7 +16,7 @@ public sealed class TransactionBehavior<TRequest, TResponse>(
 {
     public Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
-        if (request is not IBaseCommand)
+        if (request is not IBaseCommand or ISkipTransaction)
             return next(cancellationToken);
 
         return unitOfWork.ExecuteInTransactionAsync(async ct =>
