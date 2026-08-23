@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { CardModule } from 'primeng/card';
+import { SelectModule } from 'primeng/select';
+import { TagModule } from 'primeng/tag';
 import {
   AdminPageLayoutComponent,
   AppUsersAdminService,
@@ -17,7 +20,16 @@ import {
 @Component({
   selector: 'his-shell-user-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, AdminPageLayoutComponent, ButtonComponent, InputComponent],
+  imports: [
+    ReactiveFormsModule,
+    FormsModule,
+    AdminPageLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    CardModule,
+    SelectModule,
+    TagModule,
+  ],
   templateUrl: './user-detail.page.html',
   styleUrl: './user-detail.page.scss',
 })

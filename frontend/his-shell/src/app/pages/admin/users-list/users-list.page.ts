@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { CardModule } from 'primeng/card';
+import { CheckboxModule } from 'primeng/checkbox';
+import { MessageModule } from 'primeng/message';
 import {
   AdminPageLayoutComponent,
   AppUsersAdminService,
@@ -20,7 +23,17 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-shell-users-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, AdminPageLayoutComponent, ButtonComponent, InputComponent, DataTableComponent],
+  imports: [
+    ReactiveFormsModule,
+    FormsModule,
+    AdminPageLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    DataTableComponent,
+    CardModule,
+    CheckboxModule,
+    MessageModule,
+  ],
   templateUrl: './users-list.page.html',
   styleUrl: './users-list.page.scss',
 })

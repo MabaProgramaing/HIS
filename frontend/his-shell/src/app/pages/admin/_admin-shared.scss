@@ -12,13 +12,11 @@
   justify-content: flex-end;
 }
 
-// Bordered content box used by every admin/security section (create-form, detail panel, ...).
+// Bordered content box used by every admin/security section (create-form, detail panel, ...) --
+// wraps a <p-card>, so this only sets the tokens p-card itself reads plus the border it lacks.
 .admin-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-3);
-  padding: var(--gl-space-6);
-  background: var(--gl-color-bg);
+  --p-card-body-padding: var(--gl-space-6);
+  --p-card-body-gap: var(--gl-space-3);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius);
 
@@ -36,6 +34,14 @@
 
 .admin-form {
   @extend .admin-card;
+  --p-card-body-gap: var(--gl-space-4);
+}
+
+// p-card's own gap only spaces its *direct* projected children -- the <form> nested inside an
+// .admin-form card needs the same flex/gap treatment for its own fields to space out.
+.admin-form__form {
+  display: flex;
+  flex-direction: column;
   gap: var(--gl-space-4);
 }
 

@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toDataURL } from 'qrcode';
+import { CardModule } from 'primeng/card';
+import { MessageModule } from 'primeng/message';
+import { TagModule } from 'primeng/tag';
 import {
   AccountService,
   AdminPageLayoutComponent,
@@ -27,7 +30,16 @@ type Step = 'loading' | 'overview' | 'setup-qr' | 'setup-recovery-codes' | 'disa
 @Component({
   selector: 'his-shell-security-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, DatePipe, AdminPageLayoutComponent, ButtonComponent, InputComponent],
+  imports: [
+    ReactiveFormsModule,
+    DatePipe,
+    AdminPageLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    CardModule,
+    MessageModule,
+    TagModule,
+  ],
   templateUrl: './security.page.html',
   styleUrl: './security.page.scss',
 })
