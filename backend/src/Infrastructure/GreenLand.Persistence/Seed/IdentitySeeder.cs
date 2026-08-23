@@ -75,7 +75,13 @@ public static class IdentitySeeder
         ("emr:medications:read", "View patient medication history."),
         ("emr:medications:write", "Prescribe medications and update their status."),
         ("emr:medication-reconciliation:read", "View medication reconciliation records."),
-        ("emr:medication-reconciliation:write", "Perform medication reconciliation at care transitions.")
+        ("emr:medication-reconciliation:write", "Perform medication reconciliation at care transitions."),
+        ("emr:care-plans:read", "View patient care plans."),
+        ("emr:care-plans:write", "Create, update, and close care plans."),
+        ("emr:intake-output:read", "View patient intake/output records."),
+        ("emr:intake-output:write", "Record intake/output observations."),
+        ("emr:wound-assessments:read", "View wound assessments."),
+        ("emr:wound-assessments:write", "Record wound assessments.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

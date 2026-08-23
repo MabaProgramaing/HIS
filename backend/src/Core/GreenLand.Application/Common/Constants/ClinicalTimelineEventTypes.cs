@@ -33,4 +33,8 @@ public static class ClinicalTimelineEventTypes
     public const string MedicationPrescribed = "emr.medication.prescribed";
     public const string MedicationStatusChanged = "emr.medication.status_changed";
     public const string MedicationReconciliationPerformed = "emr.medication.reconciliation_performed";
+    public const string CarePlanCreated = "emr.care_plan.created";
+    public const string CarePlanClosed = "emr.care_plan.closed";
+    public const string IntakeOutputRecorded = "emr.intake_output.recorded";
+    public const string WoundAssessmentRecorded = "emr.wound_assessment.recorded";
 }

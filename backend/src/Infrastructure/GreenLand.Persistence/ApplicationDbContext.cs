@@ -99,6 +99,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<MedicationReconciliation> MedicationReconciliations => Set<MedicationReconciliation>();
 
+    public DbSet<CarePlan> CarePlans => Set<CarePlan>();
+
+    public DbSet<IntakeOutputRecord> IntakeOutputRecords => Set<IntakeOutputRecord>();
+
+    public DbSet<WoundAssessment> WoundAssessments => Set<WoundAssessment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
