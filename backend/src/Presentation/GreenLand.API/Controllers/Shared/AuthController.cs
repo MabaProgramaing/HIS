@@ -1,9 +1,15 @@
 using System.Security.Cryptography;
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Shared.Auth.Commands.DisableMfa;
+using GreenLand.Application.Features.Shared.Auth.Commands.EnableMfa;
 using GreenLand.Application.Features.Shared.Auth.Commands.Login;
 using GreenLand.Application.Features.Shared.Auth.Commands.Logout;
 using GreenLand.Application.Features.Shared.Auth.Commands.RefreshAccessToken;
+using GreenLand.Application.Features.Shared.Auth.Commands.SetupMfa;
+using GreenLand.Application.Features.Shared.Auth.Commands.VerifyMfa;
+using GreenLand.Application.Features.Shared.Auth.DTOs;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Shared;
@@ -18,6 +24,9 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
     private const string CsrfHeaderName = "X-XSRF-TOKEN";
 
     public sealed record LoginRequest(string Username, string Password);
+    public sealed record VerifyMfaRequest(string MfaChallengeToken, string Code);
+    public sealed record EnableMfaRequest(string Code);
+    public sealed record DisableMfaRequest(string CurrentPassword);
 
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
@@ -29,17 +38,44 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
         if (!result.IsSuccess)
             return result.ToActionResult(this);
 
-        var tokens = result.Value;
-        SetSessionCookies(tokens.RefreshToken, tokens.RefreshTokenExpiresAt);
+        if (result.Value.RequiresMfa)
+            return Ok(new { requiresMfa = true, mfaChallengeToken = result.Value.MfaChallengeToken });
 
-        return Ok(new
-        {
-            tokens.UserId,
-            tokens.Username,
-            tokens.ModuleAccess,
-            tokens.AccessToken,
-            tokens.AccessTokenExpiresAt
-        });
+        return CompleteLogin(result.Value.Tokens!);
+    }
+
+    [HttpPost("mfa/verify")]
+    public async Task<IActionResult> VerifyMfa(VerifyMfaRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new VerifyMfaCommand(request.MfaChallengeToken, request.Code, HttpContext.Connection.RemoteIpAddress?.ToString()),
+            cancellationToken);
+
+        return result.IsSuccess ? CompleteLogin(result.Value) : result.ToActionResult(this);
+    }
+
+    [HttpPost("mfa/setup")]
+    [Authorize]
+    public async Task<IActionResult> SetupMfa(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetupMfaCommand(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("mfa/enable")]
+    [Authorize]
+    public async Task<IActionResult> EnableMfa(EnableMfaRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new EnableMfaCommand(request.Code), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("mfa/disable")]
+    [Authorize]
+    public async Task<IActionResult> DisableMfa(DisableMfaRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new DisableMfaCommand(request.CurrentPassword), cancellationToken);
+        return result.ToActionResult(this);
     }
 
     [HttpPost("refresh")]
@@ -61,17 +97,7 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
             return result.ToActionResult(this);
         }
 
-        var tokens = result.Value;
-        SetSessionCookies(tokens.RefreshToken, tokens.RefreshTokenExpiresAt);
-
-        return Ok(new
-        {
-            tokens.UserId,
-            tokens.Username,
-            tokens.ModuleAccess,
-            tokens.AccessToken,
-            tokens.AccessTokenExpiresAt
-        });
+        return CompleteLogin(result.Value);
     }
 
     [HttpPost("logout")]
@@ -82,6 +108,20 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
 
         ClearSessionCookies();
         return NoContent();
+    }
+
+    private IActionResult CompleteLogin(AuthTokensDto tokens)
+    {
+        SetSessionCookies(tokens.RefreshToken, tokens.RefreshTokenExpiresAt);
+
+        return Ok(new
+        {
+            tokens.UserId,
+            tokens.Username,
+            tokens.ModuleAccess,
+            tokens.AccessToken,
+            tokens.AccessTokenExpiresAt
+        });
     }
 
     private bool IsCsrfTokenValid()

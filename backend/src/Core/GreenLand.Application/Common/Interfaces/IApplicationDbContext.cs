@@ -15,5 +15,7 @@ public interface IApplicationDbContext
 
     DbSet<AuditEvent> AuditEvents { get; }
 
+    DbSet<MfaRecoveryCode> MfaRecoveryCodes { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

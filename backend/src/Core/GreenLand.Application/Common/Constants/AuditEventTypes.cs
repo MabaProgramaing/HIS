@@ -9,6 +9,12 @@ public static class AuditEventTypes
     public const string RefreshTokenReuseDetected = "auth.refresh_token.reuse_detected";
     public const string RoleAssigned = "identity.role.assigned";
     public const string RoleRemoved = "identity.role.removed";
+    public const string MfaChallengeIssued = "auth.mfa.challenge_issued";
+    public const string MfaVerificationSucceeded = "auth.mfa.verification_succeeded";
+    public const string MfaVerificationFailed = "auth.mfa.verification_failed";
+    public const string MfaRecoveryCodeUsed = "auth.mfa.recovery_code_used";
+    public const string MfaEnabled = "auth.mfa.enabled";
+    public const string MfaDisabled = "auth.mfa.disabled";
 }
 
 public static class AuditResults

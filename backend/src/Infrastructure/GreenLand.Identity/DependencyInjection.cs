@@ -19,6 +19,8 @@ public static class DependencyInjection
 
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
+        services.AddSingleton<ITotpService, TotpService>();
+        services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
 
         services.AddAuthentication(options =>
             {

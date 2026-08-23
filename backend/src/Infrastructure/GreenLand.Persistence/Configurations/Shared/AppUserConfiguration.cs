@@ -38,6 +38,10 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.FailedLoginAttempts).IsRequired();
         builder.Property(u => u.LockedUntil);
 
+        builder.Property(u => u.TotpSecret).HasMaxLength(64);
+        builder.Property(u => u.IsMfaEnabled).IsRequired();
+        builder.Property(u => u.MfaEnabledAt);
+
         builder.HasMany(u => u.Roles)
             .WithMany()
             .UsingEntity(j => j.ToTable("AppUserRoles", "shared"));

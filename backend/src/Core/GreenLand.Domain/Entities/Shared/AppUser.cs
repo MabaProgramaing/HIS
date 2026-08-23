@@ -33,6 +33,18 @@ public sealed class AppUser : AuditableEntity
             .Select(c => c["module:".Length..])
             .ToList();
 
+    /// <summary>
+    /// Base32 TOTP shared secret. Set as soon as setup begins, kept even if setup is abandoned —
+    /// only <see cref="IsMfaEnabled"/> gates whether login actually requires a code. Stored in
+    /// plaintext (no field-level encryption abstraction exists yet in this codebase); a real gap,
+    /// not an oversight.
+    /// </summary>
+    public string? TotpSecret { get; private set; }
+
+    public bool IsMfaEnabled { get; private set; }
+
+    public DateTimeOffset? MfaEnabledAt { get; private set; }
+
     public int FailedLoginAttempts { get; private set; }
 
     public DateTimeOffset? LockedUntil { get; private set; }
@@ -104,5 +116,29 @@ public sealed class AppUser : AuditableEntity
     {
         FailedLoginAttempts = 0;
         LockedUntil = null;
+    }
+
+    public void BeginMfaSetup(string totpSecret)
+    {
+        if (string.IsNullOrWhiteSpace(totpSecret))
+            throw new ArgumentException("TOTP secret is required.", nameof(totpSecret));
+
+        TotpSecret = totpSecret;
+    }
+
+    public void EnableMfa()
+    {
+        if (string.IsNullOrWhiteSpace(TotpSecret))
+            throw new InvalidOperationException("Cannot enable MFA before a TOTP secret has been set up.");
+
+        IsMfaEnabled = true;
+        MfaEnabledAt = DateTimeOffset.UtcNow;
+    }
+
+    public void DisableMfa()
+    {
+        IsMfaEnabled = false;
+        MfaEnabledAt = null;
+        TotpSecret = null;
     }
 }
