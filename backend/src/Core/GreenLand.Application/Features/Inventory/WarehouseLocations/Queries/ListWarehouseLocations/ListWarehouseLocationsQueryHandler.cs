@@ -11,9 +11,12 @@ public sealed class ListWarehouseLocationsQueryHandler(IApplicationDbContext dbC
 {
     public async Task<Result<IReadOnlyList<WarehouseLocationDto>>> Handle(ListWarehouseLocationsQuery request, CancellationToken cancellationToken)
     {
-        var locations = await dbContext.WarehouseLocations
-            .AsNoTracking()
-            .Where(l => l.WarehouseId == request.WarehouseId && l.IsActive)
+        var query = dbContext.WarehouseLocations.AsNoTracking().Where(l => l.WarehouseId == request.WarehouseId);
+
+        if (!request.IncludeInactive)
+            query = query.Where(l => l.IsActive);
+
+        var locations = await query
             .OrderBy(l => l.Name)
             .Select(l => new WarehouseLocationDto(l.Id, l.WarehouseId, l.Code, l.Name, l.IsActive))
             .ToListAsync(cancellationToken);

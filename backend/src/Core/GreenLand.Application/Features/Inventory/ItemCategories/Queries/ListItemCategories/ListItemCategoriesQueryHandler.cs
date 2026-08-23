@@ -11,11 +11,14 @@ public sealed class ListItemCategoriesQueryHandler(IApplicationDbContext dbConte
 {
     public async Task<Result<IReadOnlyList<ItemCategoryDto>>> Handle(ListItemCategoriesQuery request, CancellationToken cancellationToken)
     {
-        var categories = await dbContext.ItemCategories
-            .AsNoTracking()
-            .Where(c => c.IsActive)
+        var query = dbContext.ItemCategories.AsNoTracking();
+
+        if (!request.IncludeInactive)
+            query = query.Where(c => c.IsActive);
+
+        var categories = await query
             .OrderBy(c => c.Name)
-            .Select(c => new ItemCategoryDto(c.Id, c.Code, c.Name, c.IsActive))
+            .Select(c => new ItemCategoryDto(c.Id, c.Code, c.Name, c.ArabicName, c.IsActive))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<ItemCategoryDto>>(categories);

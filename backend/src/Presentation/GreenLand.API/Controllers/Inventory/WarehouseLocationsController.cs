@@ -14,9 +14,9 @@ namespace GreenLand.API.Controllers.Inventory;
 public sealed class WarehouseLocationsController(ISender sender) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> List(Guid warehouseId, CancellationToken cancellationToken)
+    public async Task<IActionResult> List(Guid warehouseId, [FromQuery] bool includeInactive, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ListWarehouseLocationsQuery(warehouseId), cancellationToken);
+        var result = await sender.Send(new ListWarehouseLocationsQuery(warehouseId, includeInactive), cancellationToken);
         return result.ToActionResult(this);
     }
 

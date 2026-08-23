@@ -16,6 +16,11 @@
     cursor: not-allowed;
   }
 
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gl-color-primary) 25%, transparent);
+  }
+
   &--primary {
     background: var(--gl-color-primary);
     color: var(--gl-color-text-on-primary);
