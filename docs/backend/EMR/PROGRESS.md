@@ -29,7 +29,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 1 | EMR Domain Blueprint | ✅ DONE |
 | 2 | Patient Clinical Foundation | 🔵 backend done, migration pending (see below) |
 | 3 | Patient Chart UI | 🔵 IN PROGRESS — first vertical slice built |
-| 4 | Anatomical Body Mapping | 🔵 blueprint DONE, implementation NOT STARTED |
+| 4 | Anatomical Body Mapping | 🔵 backend DONE+tested, frontend NOT STARTED |
 | 5 | Clinical Documentation | ⬜ NOT STARTED |
 | 6 | Allergies, Vitals, Assessments | ⬜ NOT STARTED |
 | 7 | Orders and Results | ⬜ NOT STARTED |
@@ -55,38 +55,64 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phase 4 implementation** (blueprint done — `PHASE_4_ANATOMICAL_MAPPING_BLUEPRINT.md`, read it
-first). Build in this order, mirroring the Phase 2 pattern exactly (this file's "Current Focus"
-section below shows the file/folder shape that worked):
+**Phase 4 backend is DONE** (entities, EF configs + seeded catalog, CQRS, permissions,
+controllers, 177/177 backend tests green — see "2026-08-23 (cont'd)" log entry below for the
+exact file list). **Phase 4 frontend is the next task**, and the only unbuilt piece of Phase 4:
 
-1. Domain: `Entities/Emr/AnatomicalStructure.cs`, `AnatomicalFinding.cs`, `AnatomicalAnnotation.cs`
-   + enums (`AnatomicalSystem`, `AnatomicalRegion`, `Laterality` — reuse if a suitable one doesn't
-   already exist, `FindingCategory`, `Severity`, `ClinicalStatus` for findings, `VerificationStatus`,
-   `BodyMapView`) + domain events (`AnatomicalFindingRecordedDomainEvent`,
-   `AnatomicalFindingStatusChangedDomainEvent`).
-2. Persistence: `Configurations/Emr/AnatomicalStructureConfiguration.cs` etc., a seed method for
-   the starter `AnatomicalStructure` catalog (extend `IdentitySeeder.cs`'s pattern or add a
-   sibling seeder — check what convention exists by the time this resumes), DbSet additions to
-   `IApplicationDbContext`/`ApplicationDbContext`.
-3. Application: `Features/Emr/AnatomicalStructures/Queries/ListAnatomicalStructures/`,
-   `Features/Emr/AnatomicalFindings/{Commands,Queries,EventHandlers}/`,
-   `Features/Emr/AnatomicalAnnotations/{Commands,Queries}/`. Timeline event handlers for the two
-   domain events, `ClinicalTimelineEventTypes.AnatomicalFindingRecorded`/`StatusChanged` constants.
-4. `emr:anatomical-findings:read`/`write` permissions in `IdentitySeeder.cs`.
-5. Controllers under `Controllers/Emr/`.
-6. Tests mirroring Phase 2's coverage (domain factory/invariant tests, handler tests) — **watch
-   for the DateTimeOffset-ordering SQLite gap documented below** if any new query orders by a
-   DateTimeOffset column; don't repeat writing-then-deleting those tests, check first.
-7. Frontend: `AnatomicalStructure`/`AnatomicalFinding`/`AnatomicalAnnotation` models+services in
-   `his-emr`, a new chart tab, and the v1 simplified SVG body map component (blueprint §6) — this
-   is the biggest unbuilt piece of Phase 4 and will take real design/asset effort even at
-   "simplified" scope.
+1. `AnatomicalStructure`/`AnatomicalFinding`/`AnatomicalAnnotation` models + services in `his-emr`
+   (mirror `problems/problem.models.ts` + `problem.service.ts` exactly — same shape, cursor
+   pagination not needed here since these read as plain lists).
+2. A new "Anatomical Map" chart tab (`chart/tabs/anatomical-map-tab.component.ts`), added to
+   `patient-chart.page.ts`'s tab switcher and `tabs` array alongside the existing six.
+3. **The v1 simplified SVG body map component** (blueprint §6) — this is real design/asset work,
+   not a quick wire-up: a hand-authored front/back humanoid silhouette SVG with clickable polygon
+   regions whose `id` matches an `AnatomicalStructure.Code` from the seeded catalog (33 entries,
+   see `AnatomicalStructureSeeder.cs`). Clicking a region opens the finding-entry form pre-scoped
+   to that structure. Start with `AnteriorBody`/`PosteriorBody` only (the two views the blueprint
+   commits to for v1); the other seven `BodyMapView` enum values are modeled but their assets are
+   intentionally deferred, not faked.
+4. Wire `ListAnatomicalStructuresQuery`, `ListAnatomicalFindingsForPatientQuery` (structure-filtered
+   for the "click the knee, see everything" flow), `ListAnnotationsForViewQuery`,
+   `RecordAnatomicalFindingCommand`, `AddAnatomicalAnnotationCommand` into the tab.
+5. Real end-to-end verification once possible (see Phase 2's still-pending API-boot blocker,
+   below) — this is genuinely new, unverified-against-a-live-API territory since it's Phase 4.
 
-**Before creating new files**: this repo's working tree has been shared with multiple concurrent
-Claude Code sessions (see Decisions Log entry below) — commit each small batch of new files
-immediately rather than batching many, since untracked files can get swept into another session's
-`git stash`. If it happens again, `git stash list` + `git show stash@{N}^3:<path>` recovers an
-untracked file from a `-u` stash (confirmed working, see 2026-08-23 log entry).
+**Before creating new files**: this repo's working tree was shared with multiple concurrent
+Claude Code sessions during Phases 2-3 — as of this session, EMR work moved to an isolated git
+worktree (`.claude/worktrees/emr` on `feature/emr`, entered via `EnterWorktree`) specifically to
+stop that from happening again. If a future session resumes this work, check whether that
+worktree still exists (`git worktree list` from the repo root) and reuse it, or ask the user
+before switching branches directly in a shared checkout — that caused real disruption once
+already (see Decisions Log). Commit each small batch of new files immediately regardless.
+
+## Session Summary (2026-08-23, continued) — Phase 4 Backend
+
+Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
+(see Decisions Log). Isolated into `.claude/worktrees/emr` on `feature/emr` via `EnterWorktree`,
+then built the full Phase 4 backend per `PHASE_4_ANATOMICAL_MAPPING_BLUEPRINT.md`, committing in
+small immediate batches this time (lesson from the earlier stash incident):
+
+1. Domain: `AnatomicalStructure` (seeded catalog, mirrors `Permission`), `AnatomicalFinding` (the
+   clinical record), `AnatomicalAnnotation` (visual coordinates) + 8 enums (`AnatomicalSystem`,
+   `AnatomicalRegion`, `Laterality`, `FindingCategory`, `FindingSeverity`, `FindingClinicalStatus`,
+   `FindingVerificationStatus`, `BodyMapView`) + 2 domain events.
+2. Persistence: 3 EF configurations under the `emr` schema, `AnatomicalStructureSeeder.cs` (33
+   starter structures from spec §13's example list, idempotent, wired into `Program.cs` right
+   after `IdentitySeeder`), DbSet additions.
+3. Application: `Features/Emr/AnatomicalStructures` (read-only catalog query),
+   `AnatomicalFindings` (Record/UpdateStatus/LinkDiagnosis commands, GetById/ListForPatient
+   queries, 2 timeline event handlers), `AnatomicalAnnotations` (Add/Remove commands,
+   ListForView query). Deliberately skipped a separate "ListForStructure" query —
+   `ListAnatomicalFindingsForPatientQuery`'s structure filter already covers the spec §135
+   "click the knee" scenario, a second handler would have been redundant.
+4. 2 new permissions (`emr:anatomical-findings:read`/`write`) in `IdentitySeeder.cs`.
+5. 3 controllers under `Controllers/Emr/`.
+6. Tests: 5 new Domain test files, 4 new Application test files (including direct domain-event
+   handler tests for the timeline-writing handlers, same rationale as Phase 2's). Full suite:
+   **70/70 Domain, 107/107 Application — all green.**
+
+Not yet built: the frontend (models/services/tab/SVG body map) — see "Next Session Should Start
+Here" above.
 
 ## Session Summary (2026-08-23) — What Was Actually Built
 
@@ -275,6 +301,19 @@ Architectural decisions made during the build, with rationale. Append-only.
    route around the generic repository (direct `IApplicationDbContext` + explicit tracking,
    as query handlers already do) or apply the same `ChangeTracker.Clear()` workaround —
    evaluate per-handler, do not silently inherit the bug into new aggregates.
+7. **2026-08-23 — EMR work moved to an isolated git worktree.** Earlier in this build, EMR
+   commits went directly to the shared `main` checkout, coordinated with several other
+   concurrent Claude Code sessions via SendMessage (see "Working Notes" below — this worked, but
+   was high-friction: a lost-then-recovered uncommitted edit, a file swept into another session's
+   `git stash`, a blocked push). The user then explicitly asked for EMR work to happen on its own
+   branch so it stops affecting everyone else. First attempt (`git checkout -b feature/emr` in
+   the shared directory) was itself a mistake — it changed the checked-out branch for every
+   session using that same physical directory, not just this one. Corrected by creating a proper
+   `git worktree` (`.claude/worktrees/emr`, matching the naming convention two other sessions
+   were already using for the same reason) and entering it via the `EnterWorktree` tool. All
+   Phase 4 backend work was built and committed there. **Future sessions resuming this work
+   should check for that worktree first** (`git worktree list`) rather than assuming the repo
+   root is safe to branch-switch in.
 
 ---
 
