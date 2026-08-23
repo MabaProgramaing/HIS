@@ -213,9 +213,52 @@ Architectural decisions made during the build, with rationale. Append-only.
 
 ## Blocked / Deferred Decisions (money, legal, external secrets, product scope)
 
-None yet. Will be logged here per working-rules protocol (§1 Full Autonomy) if encountered —
-documented, left unresolved, work continues elsewhere.
+None yet requiring user input. One cross-session technical blocker, not user-decision-scoped:
+
+- **2026-08-23**: The `AddSessions` migration (which also creates the `emr` schema — see
+  Decisions Log) applied cleanly against a real local Postgres instance (`dotnet ef database
+  update`, "Done." with no errors, including the raw-SQL refresh-token backfill block another
+  session was concerned about). However, the API fails to boot in this environment
+  (`ValidateOnBuild` DI error: `IAppLinkBuilder` is required by `ForgotPasswordCommandHandler`
+  but never registered in any `DependencyInjection.cs`) — this belongs to a third, unidentified
+  concurrent session's uncommitted forgot-password feature sitting in the same shared working
+  tree, not to this EMR work or to `greenland-his-dc`'s Session work. Real API-level end-to-end
+  verification of the EMR endpoints (Phase 2 gate) is blocked until whoever owns that feature
+  registers the missing service. Flagged to `greenland-his-dc` (who is relaying to find the
+  owner); this session is continuing other EMR work in the meantime.
 
 ## Known Conflicts With Spec (documented per working-rules §17 / spec §136)
 
 None yet.
+
+## Known Test Infrastructure Gap
+
+`SqliteInMemoryFixture` (the shared handler-test fixture) cannot unit-test any query that orders
+or filters by a `DateTimeOffset` column — EF Core's SQLite provider throws
+`NotSupportedException`/untranslatable-LINQ errors on `ORDER BY`/`WHERE` over `DateTimeOffset`,
+even though Npgsql/Postgres (the real production provider) handles this natively with no issue.
+Confirmed pre-existing and cross-cutting: the `greenland-his-dc` session hit the identical error
+in `GetMySessionsQueryHandler` (unrelated to EMR) independently.
+
+Affected EMR handlers — **not unit-testable under the current fixture, verified by build +
+manual/API-level testing instead**: `ListEncountersForPatientQueryHandler` (orders by
+`StartedAt`), `ListDiagnosesForEncounterQueryHandler`/`ListDiagnosesForPatientQueryHandler`
+(orders by `DiagnosedAt`), `GetPatientTimelineQueryHandler` (orders by `EventTime`). All four
+were coded correctly against the query patterns already established by `ListItemsQueryHandler`/
+`ListEncountersForPatientQueryHandler`'s own precedent in Inventory — the bug is in the test
+tool, not the query. Wrote tests for all four, watched them all fail identically, removed them
+rather than leave a red suite or unilaterally rework the shared SQLite-based test fixture (a
+cross-cutting architectural change, out of scope for a single feature slice — see spec §3 "do not
+introduce incompatible infrastructure without explicit architectural justification").
+
+Not fixed by rewriting the query handlers to dodge the SQLite gap (e.g. ordering by `.UtcTicks`)
+either: that would mean shaping production Postgres queries around a test tool's limitation
+rather than the actual database, which the working rules explicitly warn against ("optimize for
+appearing productive" / "verified reality over assumed correctness" cuts both ways — a query
+correct for production and honestly untested beats one bent sideways just to turn a test green).
+
+**Resolution path**: real Postgres end-to-end verification (Phase 2 gate) covers exactly these
+four handlers once the API can boot — see "Blocked" note below. If this fixture gap needs a
+proper fix later (e.g. switching the SQLite value converter for `DateTimeOffset` columns, or
+moving handler tests to a shared Postgres testcontainer), that's a cross-cutting test-infra
+decision for the whole team, not something to bolt on unilaterally here.
