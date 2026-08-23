@@ -3,17 +3,18 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
+import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { ItemCategory, UnitOfMeasure } from './item.models';
 import { ItemService } from './item.service';
 
 @Component({
   selector: 'his-inventory-item-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, InventoryNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
-        <p class="nav-placeholder">Inventory navigation</p>
+        <his-inventory-nav />
       </div>
 
       <div class="item-form">

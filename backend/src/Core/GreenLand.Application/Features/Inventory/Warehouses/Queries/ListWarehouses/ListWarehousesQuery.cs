@@ -1,0 +1,7 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Warehouses.DTOs;
+
+namespace GreenLand.Application.Features.Inventory.Warehouses.Queries.ListWarehouses;
+
+public sealed record ListWarehousesQuery : IQuery<Result<IReadOnlyList<WarehouseDto>>>;

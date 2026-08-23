@@ -16,5 +16,9 @@ public interface IApplicationDbContext
 
     DbSet<UnitOfMeasure> UnitsOfMeasure { get; }
 
+    DbSet<Warehouse> Warehouses { get; }
+
+    DbSet<WarehouseLocation> WarehouseLocations { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

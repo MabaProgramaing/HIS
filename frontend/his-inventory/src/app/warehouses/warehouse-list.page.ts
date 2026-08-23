@@ -1,0 +1,144 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { Warehouse, WarehouseLocation } from './warehouse.models';
+import { WarehouseService } from './warehouse.service';
+
+@Component({
+  selector: 'his-inventory-warehouse-list-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, InventoryNavComponent],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-inventory-nav />
+      </div>
+
+      <div class="warehouse-page">
+        <section class="warehouse-page__panel">
+          <h1>Warehouses</h1>
+
+          <form [formGroup]="warehouseForm" (ngSubmit)="createWarehouse()" class="warehouse-page__inline-form">
+            <gl-input label="Code" formControlName="code" />
+            <gl-input label="Name" formControlName="name" />
+            <gl-button [loading]="creatingWarehouse()" [disabled]="warehouseForm.invalid">Add Warehouse</gl-button>
+          </form>
+
+          <ul class="warehouse-page__list">
+            @for (warehouse of warehouses(); track warehouse.id) {
+              <li>
+                <button
+                  type="button"
+                  class="warehouse-page__list-item"
+                  [class.warehouse-page__list-item--selected]="selectedWarehouse()?.id === warehouse.id"
+                  (click)="selectWarehouse(warehouse)"
+                >
+                  {{ warehouse.code }} — {{ warehouse.name }}
+                </button>
+              </li>
+            } @empty {
+              <li>No warehouses yet.</li>
+            }
+          </ul>
+        </section>
+
+        @if (selectedWarehouse(); as warehouse) {
+          <section class="warehouse-page__panel">
+            <h2>Locations in {{ warehouse.name }}</h2>
+
+            <form [formGroup]="locationForm" (ngSubmit)="createLocation(warehouse.id)" class="warehouse-page__inline-form">
+              <gl-input label="Code" formControlName="code" />
+              <gl-input label="Name" formControlName="name" />
+              <gl-button [loading]="creatingLocation()" [disabled]="locationForm.invalid">Add Location</gl-button>
+            </form>
+
+            <ul class="warehouse-page__list">
+              @for (location of locations(); track location.id) {
+                <li>{{ location.code }} — {{ location.name }}</li>
+              } @empty {
+                <li>No locations yet.</li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    </gl-app-shell-layout>
+  `,
+})
+export class WarehouseListPage {
+  private readonly warehouseService = inject(WarehouseService);
+  private readonly toastService = inject(ToastService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly warehouses = signal<Warehouse[]>([]);
+  protected readonly locations = signal<WarehouseLocation[]>([]);
+  protected readonly selectedWarehouse = signal<Warehouse | null>(null);
+  protected readonly creatingWarehouse = signal(false);
+  protected readonly creatingLocation = signal(false);
+
+  protected readonly warehouseForm = this.formBuilder.nonNullable.group({
+    code: ['', Validators.required],
+    name: ['', Validators.required],
+  });
+
+  protected readonly locationForm = this.formBuilder.nonNullable.group({
+    code: ['', Validators.required],
+    name: ['', Validators.required],
+  });
+
+  constructor() {
+    this.loadWarehouses();
+  }
+
+  protected selectWarehouse(warehouse: Warehouse): void {
+    this.selectedWarehouse.set(warehouse);
+    this.warehouseService.listLocations(warehouse.id).subscribe((locations) => this.locations.set(locations));
+  }
+
+  protected createWarehouse(): void {
+    if (this.warehouseForm.invalid) {
+      return;
+    }
+
+    this.creatingWarehouse.set(true);
+
+    this.warehouseService.create(this.warehouseForm.getRawValue(), crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Warehouse created.');
+        this.warehouseForm.reset();
+        this.creatingWarehouse.set(false);
+        this.loadWarehouses();
+      },
+      error: () => {
+        this.toastService.error('Failed to create warehouse.');
+        this.creatingWarehouse.set(false);
+      },
+    });
+  }
+
+  protected createLocation(warehouseId: string): void {
+    if (this.locationForm.invalid) {
+      return;
+    }
+
+    this.creatingLocation.set(true);
+
+    this.warehouseService.createLocation(warehouseId, this.locationForm.getRawValue(), crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Location created.');
+        this.locationForm.reset();
+        this.creatingLocation.set(false);
+        this.warehouseService.listLocations(warehouseId).subscribe((locations) => this.locations.set(locations));
+      },
+      error: () => {
+        this.toastService.error('Failed to create location.');
+        this.creatingLocation.set(false);
+      },
+    });
+  }
+
+  private loadWarehouses(): void {
+    this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
+  }
+}

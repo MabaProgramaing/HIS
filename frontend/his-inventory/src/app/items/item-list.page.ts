@@ -2,17 +2,18 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
+import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { Item } from './item.models';
 import { ItemService } from './item.service';
 
 @Component({
   selector: 'his-inventory-item-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, InventoryNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
-        <p class="nav-placeholder">Inventory navigation</p>
+        <his-inventory-nav />
       </div>
 
       <div class="item-list">
