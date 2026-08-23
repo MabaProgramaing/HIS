@@ -84,13 +84,14 @@ const TRANSACTION_TYPES: InventoryTransactionType[] = [
                 <th>Reference</th>
                 <th>Reason</th>
                 <th>By</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
               @if (loadingTransactions()) {
-                <tr><td colspan="6">Loading...</td></tr>
+                <tr><td colspan="7">Loading...</td></tr>
               } @else if (transactions().length === 0) {
-                <tr><td colspan="6">No transactions yet.</td></tr>
+                <tr><td colspan="7">No transactions yet.</td></tr>
               } @else {
                 @for (transaction of transactions(); track transaction.id) {
                   <tr>
@@ -100,6 +101,26 @@ const TRANSACTION_TYPES: InventoryTransactionType[] = [
                     <td>{{ transaction.referenceNumber || '—' }}</td>
                     <td>{{ transaction.reasonCode || '—' }}</td>
                     <td>{{ transaction.createdBy || '—' }}</td>
+                    <td>
+                      @if (transaction.reversalOfTransactionId) {
+                        <span class="ledger-page__reversal-badge">reversal</span>
+                      } @else if (reversingTransactionId() === transaction.id) {
+                        <div class="ledger-page__reverse-inline">
+                          <gl-input label="" placeholder="Reason" [formControl]="reverseReasonControl" />
+                          <gl-button
+                            variant="danger"
+                            [loading]="reversing()"
+                            [disabled]="reverseReasonControl.invalid"
+                            (pressed)="confirmReversal(transaction.id, itemControl.value!, warehouseControl.value!)"
+                          >
+                            Confirm
+                          </gl-button>
+                          <gl-button variant="secondary" (pressed)="cancelReversal()">Cancel</gl-button>
+                        </div>
+                      } @else {
+                        <gl-button variant="ghost" (pressed)="startReversal(transaction.id)">Reverse</gl-button>
+                      }
+                    </td>
                   </tr>
                 }
               }
@@ -125,9 +146,12 @@ export class LedgerPage {
   protected readonly transactions = signal<InventoryTransaction[]>([]);
   protected readonly loadingTransactions = signal(false);
   protected readonly posting = signal(false);
+  protected readonly reversing = signal(false);
+  protected readonly reversingTransactionId = signal<string | null>(null);
 
   protected readonly itemControl = this.formBuilder.control<string | null>(null);
   protected readonly warehouseControl = this.formBuilder.control<string | null>(null);
+  protected readonly reverseReasonControl = this.formBuilder.nonNullable.control('', Validators.required);
 
   protected readonly postForm = this.formBuilder.nonNullable.group({
     type: ['Receipt' as InventoryTransactionType, Validators.required],
@@ -188,6 +212,36 @@ export class LedgerPage {
           this.posting.set(false);
         },
       });
+  }
+
+  protected startReversal(transactionId: string): void {
+    this.reverseReasonControl.reset('');
+    this.reversingTransactionId.set(transactionId);
+  }
+
+  protected cancelReversal(): void {
+    this.reversingTransactionId.set(null);
+  }
+
+  protected confirmReversal(transactionId: string, itemId: string, warehouseId: string): void {
+    if (this.reverseReasonControl.invalid) {
+      return;
+    }
+
+    this.reversing.set(true);
+
+    this.ledgerService.reverseTransaction(transactionId, this.reverseReasonControl.value, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Transaction reversed.');
+        this.reversing.set(false);
+        this.reversingTransactionId.set(null);
+        this.refresh(itemId, warehouseId);
+      },
+      error: (error: { error?: { detail?: string } }) => {
+        this.toastService.error(error.error?.detail ?? 'Failed to reverse transaction.');
+        this.reversing.set(false);
+      },
+    });
   }
 
   private refresh(itemId: string, warehouseId: string): void {

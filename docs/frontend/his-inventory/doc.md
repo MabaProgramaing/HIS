@@ -16,6 +16,7 @@ The section below is a living tracker, kept up to date as work happens. Everythi
   - **Negative inventory is enforced** (rule 1): outbound postings and reversals-of-inbound-transactions are rejected with `InventoryTransaction.InsufficientStock` if they'd take on-hand below zero.
   - **Concurrency correctness**: the shared `UnitOfWork.ExecuteInTransactionAsync` only gives Postgres's default Read Committed isolation, which on its own would let two concurrent issues both read the same balance and overdraw stock. Added `IInventoryConcurrencyLock` (Postgres `pg_advisory_xact_lock`, transaction-scoped, auto-released on commit/rollback) to serialize the read-balance-then-insert sequence per (item, warehouse) pair — verified this reasoning is real, not just a comment, by writing a NoOp fake for tests and having the handler tests exercise the actual guard logic end-to-end.
 - **Backend test project added** (`tests/GreenLand.Domain.Tests`, `tests/GreenLand.Application.Tests`, xUnit) — closes the gap flagged after the first two slices. 28 tests, all passing: domain invariants for `InventoryTransaction`/`Item`, and full handler-level tests for `PostInventoryTransactionCommandHandler`/`ReverseInventoryTransactionCommandHandler` covering the negative-stock guard, balance math, and double-reversal prevention. Uses SQLite in-memory (not the EF InMemory provider) specifically because `ExecuteInTransactionAsync` opens a real DB transaction that only SQLite/Postgres support.
+- **Reversal UI on the ledger screen** — `ledger.page.ts` now has a per-row "Reverse" action (inline reason input + confirm/cancel, since `ConfirmDialogService` doesn't collect free-text and a reason is mandatory server-side); reversal entries themselves show a "reversal" badge instead of a reverse action, matching the backend's already-enforced "can't reverse a reversal chain twice" rule.
 
 ## Known Gaps / Blocked
 
@@ -25,7 +26,6 @@ The section below is a living tracker, kept up to date as work happens. Everythi
 
 ## Next (not started)
 
-- Reversal audit trail on the ledger screen (currently you can reverse via API but there's no "Reverse" button in `ledger.page.ts` yet).
 - Barcode/GTIN identifiers on Item (section 19) once a real scanning workflow is in scope.
 - Receiving workflow (PO → ASN → GRN → Inspection → Putaway, section 17) — the next thing that would actually *produce* Receipt transactions instead of posting them by hand.
 - Real end-to-end verification against Postgres (see Known Gaps above) — needs a Docker/Postgres environment this session didn't have.
