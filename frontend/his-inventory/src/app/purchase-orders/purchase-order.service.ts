@@ -11,29 +11,29 @@ export class PurchaseOrderService {
     status: PurchaseOrderStatus | null,
     afterId: string | null,
   ): Observable<PaginatedResponse<PurchaseOrderSummary>> {
-    return this.apiClient.get<PaginatedResponse<PurchaseOrderSummary>>('/api/v1/inventory/purchase-orders', {
+    return this.apiClient.get<PaginatedResponse<PurchaseOrderSummary>>('/inventory/purchase-orders', {
       status: status ?? undefined,
       afterId: afterId ?? undefined,
     });
   }
 
   getById(id: string): Observable<PurchaseOrder> {
-    return this.apiClient.get<PurchaseOrder>(`/api/v1/inventory/purchase-orders/${id}`);
+    return this.apiClient.get<PurchaseOrder>(`/inventory/purchase-orders/${id}`);
   }
 
   create(request: CreatePurchaseOrderRequest, idempotencyKey: string): Observable<{ id: string }> {
-    return this.apiClient.post<{ id: string }>('/api/v1/inventory/purchase-orders', request, idempotencyKey);
+    return this.apiClient.post<{ id: string }>('/inventory/purchase-orders', request, idempotencyKey);
   }
 
   submit(id: string, idempotencyKey: string): Observable<void> {
-    return this.apiClient.post<void>(`/api/v1/inventory/purchase-orders/${id}/submit`, {}, idempotencyKey);
+    return this.apiClient.post<void>(`/inventory/purchase-orders/${id}/submit`, {}, idempotencyKey);
   }
 
   approve(id: string, idempotencyKey: string): Observable<void> {
-    return this.apiClient.post<void>(`/api/v1/inventory/purchase-orders/${id}/approve`, {}, idempotencyKey);
+    return this.apiClient.post<void>(`/inventory/purchase-orders/${id}/approve`, {}, idempotencyKey);
   }
 
   cancel(id: string, idempotencyKey: string): Observable<void> {
-    return this.apiClient.post<void>(`/api/v1/inventory/purchase-orders/${id}/cancel`, {}, idempotencyKey);
+    return this.apiClient.post<void>(`/inventory/purchase-orders/${id}/cancel`, {}, idempotencyKey);
   }
 }
