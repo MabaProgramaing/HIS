@@ -20,5 +20,7 @@ public interface IApplicationDbContext
 
     DbSet<WarehouseLocation> WarehouseLocations { get; }
 
+    DbSet<InventoryTransaction> InventoryTransactions { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

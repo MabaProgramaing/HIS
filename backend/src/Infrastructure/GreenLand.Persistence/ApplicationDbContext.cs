@@ -24,6 +24,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WarehouseLocation> WarehouseLocations => Set<WarehouseLocation>();
 
+    public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

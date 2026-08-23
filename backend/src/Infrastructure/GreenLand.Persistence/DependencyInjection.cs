@@ -30,6 +30,7 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        services.AddScoped<IInventoryConcurrencyLock, InventoryConcurrencyLock>();
 
         return services;
     }

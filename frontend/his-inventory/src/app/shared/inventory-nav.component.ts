@@ -9,6 +9,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     <nav class="inventory-nav">
       <a routerLink="/items" routerLinkActive="inventory-nav__link--active">Items</a>
       <a routerLink="/warehouses" routerLinkActive="inventory-nav__link--active">Warehouses</a>
+      <a routerLink="/ledger" routerLinkActive="inventory-nav__link--active">Stock &amp; Ledger</a>
     </nav>
   `,
 })
