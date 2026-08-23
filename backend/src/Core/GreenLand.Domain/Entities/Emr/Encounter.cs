@@ -32,6 +32,10 @@ public sealed class Encounter : AuditableEntity
 
     public string? Location { get; private set; }
 
+    public EncounterDispositionType? Disposition { get; private set; }
+
+    public string? DispositionNotes { get; private set; }
+
     private Encounter()
     {
     }
@@ -75,7 +79,7 @@ public sealed class Encounter : AuditableEntity
         return encounter;
     }
 
-    public void Complete(DateTimeOffset endedAt)
+    public void Complete(DateTimeOffset endedAt, EncounterDispositionType? disposition = null, string? dispositionNotes = null)
     {
         if (Status is not EncounterStatus.InProgress and not EncounterStatus.Planned)
             throw new InvalidOperationException($"Cannot complete an encounter in '{Status}' status.");
@@ -85,8 +89,10 @@ public sealed class Encounter : AuditableEntity
 
         Status = EncounterStatus.Completed;
         EndedAt = endedAt;
+        Disposition = disposition;
+        DispositionNotes = string.IsNullOrWhiteSpace(dispositionNotes) ? null : dispositionNotes.Trim();
 
-        AddDomainEvent(new EncounterCompletedDomainEvent(Id, PatientId, endedAt));
+        AddDomainEvent(new EncounterCompletedDomainEvent(Id, PatientId, endedAt, disposition, DispositionNotes));
     }
 
     public void Transfer(string? department, string? location, string reason, DateTimeOffset transferredAt)

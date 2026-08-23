@@ -69,6 +69,22 @@ public class EncounterDomainEventHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task EncounterCompleted_WithDisposition_IncludesDispositionInSummary()
+    {
+        var handler = new EncounterCompletedDomainEventHandler(_fixture.DbContext);
+        var domainEvent = new EncounterCompletedDomainEvent(
+            _encounterId, _patientId, DateTimeOffset.UtcNow, EncounterDispositionType.AdmittedAsInpatient, "Admitted to cardiology");
+
+        await handler.Handle(new DomainEventNotification<EncounterCompletedDomainEvent>(domainEvent), CancellationToken.None);
+
+        var timelineEvent = await _fixture.DbContext.ClinicalTimelineEvents
+            .FirstOrDefaultAsync(e => e.PatientId == _patientId && e.EventType == ClinicalTimelineEventTypes.EncounterCompleted);
+
+        Assert.NotNull(timelineEvent);
+        Assert.Contains("AdmittedAsInpatient", timelineEvent!.Summary);
+    }
+
+    [Fact]
     public async Task EncounterCancelled_CreatesTimelineEventWithReasonInSummary()
     {
         var handler = new EncounterCancelledDomainEventHandler(_fixture.DbContext, new FakeDateTimeProvider());

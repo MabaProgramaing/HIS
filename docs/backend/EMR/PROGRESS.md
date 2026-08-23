@@ -37,7 +37,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 9 | Nursing | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. Reused Assessment (Phase 6) + ClinicalNote/NursingNote (Phase 5); tasks/escalation/device-tracking deferred |
 | 10 | Outpatient Complete Workflow | ✅ DONE — full HTTP walkthrough against real API+Postgres; found and fixed 2 real cross-cutting bugs (see Decision #11); test data cleaned up |
 | 11 | Inpatient Workflow | ✅ DONE — one new concept (Encounter.Transfer + timeline event), rest is composition; full admit→transfer→discharge walkthrough verified against real API+Postgres |
-| 12 | Emergency Workflow | ⬜ NOT STARTED |
+| 12 | Emergency Workflow | ✅ DONE — one new concept (Encounter.Disposition, generic not Emergency-only), rest is composition (Triage reuses Assessment); full arrival→triage→disposition walkthrough verified |
 | 13 | Surgery and Procedures | ⬜ NOT STARTED |
 | 14 | Referrals / Consultations / Follow-Up | ⬜ NOT STARTED |
 | 15 | Documents and Clinical Assets | ⬜ NOT STARTED |
@@ -55,16 +55,18 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-11 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**174/174 Domain tests, 191/191 Application tests, all green.** Frontend `his-emr`: build clean,
+**Phases 0-12 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**176/176 Domain tests, 193/193 Application tests, all green.** Frontend `his-emr`: build clean,
 lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors. Phase 10 went
 further than a boot check — it drove a full outpatient visit through the real HTTP API end to
 end and found two real cross-cutting bugs that no boot test or unit test had caught (see Decision
 #11 and the Phase 10 session summary below). Phase 11 did the same for the inpatient path (admit
 → transfer → discharge) and added the one genuinely new piece it needed (`Encounter.Transfer`).
-All fixed/verified, the full suite is still green, and every synthetic test patient created during
-either walkthrough has been deleted from the dev database.
+Phase 12 did the same for the emergency path (arrival → triage → disposition) and added
+`Encounter.Disposition` (generic to all encounter types, not Emergency-only — see its session
+summary). All fixed/verified, the full suite is still green, and every synthetic test patient
+created during any walkthrough has been deleted from the dev database.
 
 **Deferred piece of Phase 7** (still open): `LaboratoryResult.CreateCorrection` is fully
 implemented and tested on the backend (`POST /emr/lab-results/{id}/correction`), but the Lab
@@ -97,12 +99,25 @@ admit → admission note/diagnosis → vitals → progress note → transfer →
 discharge summary → complete walkthrough against the live API (13 correctly-ordered timeline
 events, see the session summary).
 
-**Next phase: Phase 12 (Emergency Workflow).** Spec: "Arrival, Triage, Emergency documentation,
-Emergency orders, Disposition." Check for a Triage concept specifically — that's the one piece
-across Phases 2-11 with no obvious existing home (unlike admission/discharge, which slotted into
-existing note types and diagnosis types cleanly). Everything else (Emergency `EncounterType`
-already exists since Phase 2, orders/notes/vitals are all built) is likely reuse again, following
-the same "check what's reusable first" discipline as Phases 9-11.
+**Phase 12 is done — see its session summary below.** `EncounterDispositionType` (`Home`,
+`HomeWithHomeHealth`, `AdmittedAsInpatient`, `TransferredToAnotherFacility`,
+`SkilledNursingFacility`, `AgainstMedicalAdvice`, `LeftWithoutBeingSeen`, `Expired`, `Other`) plus
+two new nullable columns on `Encounter` (`Disposition`, `DispositionNotes`), set via
+`Complete(endedAt, disposition?, dispositionNotes?)` — both params optional so every pre-existing
+`Complete()` call site across Phases 2-11 keeps compiling and behaving identically. Deliberately
+generic to `Encounter`, not Emergency-specific, even though spec lists it under Phase 12 (see the
+session summary for why). Triage turned out to be pure `Assessment` reuse, same as Phase 9's
+nursing assessments — no new code. `PUT /emr/encounters/{id}/complete` now takes an optional body
+`{ disposition, dispositionNotes }`; the Encounters tab shows a disposition picker only when
+completing an `Emergency` or `Inpatient` encounter, otherwise completes immediately as before.
+
+**Next phase: Phase 13 (Surgery and Procedures).** Spec: "Procedure documentation, Surgical
+history, Operative notes, Perioperative extension points." `ClinicalNoteType.ProcedureNote`/
+`OperativeNote` already exist (Phase 5) — check those first before assuming a new entity is
+needed, same discipline as every phase since 9. "Perioperative extension points" sounds like it
+could map to the same reuse-not-new-entity instinct that produced Decision #12, but read that
+bullet carefully before deciding — it might genuinely need a small new concept the way Transfer
+and Disposition did.
 
 PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
 from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
@@ -519,6 +534,66 @@ patient between wards/departments mid-stay):
    1 medication order, 2 reconciliations, 1 vitals set, 1 care plan, 13 timeline events — all
    matched exactly what the walkthrough created before deletion).
 
+## Session Summary (2026-08-24, continued) — Phase 12: Emergency Workflow
+
+Same session, continued autonomously overnight. Wrote `PHASE_12_EMERGENCY_WORKFLOW_BLUEPRINT.md`
+first. Spec's requirements (arrival, triage, emergency documentation, emergency orders,
+disposition) split cleanly: four were pure reuse, one needed real work.
+
+1. **Arrival, emergency documentation, emergency orders**: zero new code.
+   `EncounterType.Emergency` (Phase 2), `ClinicalNoteType.EmergencyNote` (Phase 5), and
+   `OrderPriority.Stat`/`Urgent` on `ClinicalOrder` (Phase 7) already cover these exactly.
+2. **Triage**: also zero new code — reused `Assessment` (Phase 6) with
+   `AssessmentType = "ED Triage (ESI)"`, `Score` as the acuity level, `Interpretation` as the
+   urgency category. Same reasoning as Phase 9's nursing-assessment reuse: real triage acuity
+   scales (ESI/CTAS/ATS) differ by institution, so a closed enum would fake precision this phase
+   doesn't have — `Assessment`'s free-text `AssessmentType` already handles that honestly.
+3. **Disposition** was the one genuinely new concept — nothing existing captured how an encounter
+   ended (admitted, discharged home, LWBS, expired, etc.). Two design calls, both explained in
+   full in the blueprint and Decision #13:
+   - **Real columns on `Encounter`, not just a timeline event** — unlike Transfer (Phase 11),
+     disposition is something reporting needs to query directly ("% admitted vs. discharged vs.
+     LWBS" is a standard ED metric), so a timeline-summary-string-only record would force every
+     such query to parse text. New `EncounterDispositionType` enum (`Home`,
+     `HomeWithHomeHealth`, `AdmittedAsInpatient`, `TransferredToAnotherFacility`,
+     `SkilledNursingFacility`, `AgainstMedicalAdvice`, `LeftWithoutBeingSeen`, `Expired`, `Other`)
+     plus nullable `Disposition`/`DispositionNotes` columns — first schema change since Phase 9
+     (migration `AddEncounterDisposition`).
+   - **Generic to `Encounter`, not Emergency-only**, despite the spec listing it under Phase 12.
+     Discharge disposition is a standard concept for *any* completed stay (UB-04/HL7 PV1-36 track
+     it for inpatient discharges too, not just ED), and Phase 11's inpatient discharge walkthrough
+     had already exercised `Complete()` — building a parallel Emergency-only "Disposition" method
+     would have meant two different "how did this encounter end" mechanisms for no real reason.
+     `Complete(endedAt, disposition = null, dispositionNotes = null)`: both new parameters are
+     optional with `null` defaults, so every pre-existing call site across Phases 2-11 (none of
+     which pass them) keeps compiling and behaving identically.
+   - `EncounterCompletedDomainEvent` gained the same two optional fields so
+     `EncounterCompletedDomainEventHandler` can fold the disposition into the timeline summary
+     (`"Encounter completed — AdmittedAsInpatient"` vs. bare `"Encounter completed"` when none was
+     given).
+4. `PUT /emr/encounters/{id}/complete` now accepts an optional JSON body
+   `{ disposition, dispositionNotes }` (nullable request record, so the frontend's existing
+   `complete(id)` call sending `{}` — used by every non-Emergency/Inpatient completion — keeps
+   working unchanged).
+5. Tests: 2 new Domain tests (`Complete` with and without disposition), 1 new Application test for
+   the command handler, 1 new test for the timeline projection. Final backend suite: **176/176
+   Domain, 193/193 Application — all green.**
+6. Frontend: `EncounterDispositionType` + `ENCOUNTER_DISPOSITION_OPTIONS` added to
+   `encounter.models.ts`; `EncounterService.complete()` gained optional disposition params; the
+   Encounters tab's Complete button now opens a small disposition-picker inline form (matching the
+   Transfer form's pattern) **only** when `encounterType` is `Emergency` or `Inpatient` — every
+   other encounter type still completes immediately with one click, unchanged from before this
+   phase. Build clean, lint clean, 6/6 tests green.
+7. Live walkthrough against the real API+Postgres: ED arrival (`Emergency` encounter, chest pain)
+   → triage assessment (ESI Level 2) → triage vitals → STAT lab order (troponin/CBC/BMP) →
+   emergency physician note (signed, STEMI/cath lab activation) → **completed with
+   `Disposition = AdmittedAsInpatient`** → confirmed `GET /emr/encounters/{id}` returns
+   `"disposition":"AdmittedAsInpatient"` correctly, and the timeline's completion event reads
+   `"Encounter completed — AdmittedAsInpatient"`. All 6 events correctly ordered.
+8. Cleanup: same single-transaction-by-PatientId pattern as Phases 10-11, verified 0 rows remain
+   (1 patient, 1 encounter, 1 assessment, 1 vitals set, 1 order, 1 note, 6 timeline events — all
+   matched exactly what the walkthrough created before deletion).
+
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
 Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
@@ -850,6 +925,21 @@ Architectural decisions made during the build, with rationale. Append-only.
     summary string and a source-entity reference can carry (contrast with why `LaboratoryResult`
     corrections in Decision #10 *do* need a real row: a correction is a full record in its own
     right, not just an annotation of "something changed").
+13. **2026-08-24 — Not every "history of X" fact belongs in `ClinicalTimelineEvent` — the test is
+    whether reporting needs to query it directly.** Phase 12 needed to track encounter
+    disposition (admitted/discharged/LWBS/expired/...). Unlike Transfer (Decision #12), this got
+    real nullable columns on `Encounter` (`Disposition`, `DispositionNotes`) rather than
+    timeline-only, because disposition is a standard reporting dimension ("ED disposition
+    breakdown" is a normal operations metric) that would be painful to query if it only existed as
+    text inside a timeline summary. Combined rule of thumb with Decision #12: default to
+    `ClinicalTimelineEvent` for "what happened and when" facts; promote to a real column (or, if
+    structurally complex, a real entity) only when something needs to filter/aggregate/report on
+    the fact directly, not just display it in a chronological feed. Also: `Encounter.Disposition`
+    was deliberately made generic (works for any encounter type) rather than Emergency-specific,
+    even though the spec introduced it under Phase 12 — see the Phase 12 session summary for why
+    (discharge disposition is a standard concept for inpatient stays too, and Phase 11's
+    `Complete()` call sites needed to keep working unchanged, which optional parameters gave for
+    free).
 
 ---
 

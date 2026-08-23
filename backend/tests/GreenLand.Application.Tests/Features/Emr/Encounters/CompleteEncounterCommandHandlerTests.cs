@@ -51,6 +51,22 @@ public class CompleteEncounterCommandHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_WithDisposition_PersistsIt()
+    {
+        var handler = new CompleteEncounterCommandHandler(_fixture.UnitOfWork, new FakeDateTimeProvider());
+
+        var result = await handler.Handle(
+            new CompleteEncounterCommand(_encounterId, EncounterDispositionType.AdmittedAsInpatient, "Admitted to cardiology"),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var encounter = await _fixture.DbContext.Encounters.FindAsync(_encounterId);
+        Assert.Equal(EncounterDispositionType.AdmittedAsInpatient, encounter!.Disposition);
+        Assert.Equal("Admitted to cardiology", encounter.DispositionNotes);
+    }
+
+    [Fact]
     public async Task Handle_WithUnknownEncounter_FailsNotFound()
     {
         var handler = new CompleteEncounterCommandHandler(_fixture.UnitOfWork, new FakeDateTimeProvider());

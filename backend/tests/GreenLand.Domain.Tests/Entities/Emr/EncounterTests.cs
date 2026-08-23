@@ -74,6 +74,30 @@ public class EncounterTests
     }
 
     [Fact]
+    public void Complete_WithDisposition_SetsDispositionAndNotes()
+    {
+        var startedAt = DateTimeOffset.UtcNow;
+        var encounter = Encounter.Create(Guid.NewGuid(), EncounterType.Emergency, "Chest pain", "Main Hospital", startedAt);
+
+        encounter.Complete(startedAt.AddHours(2), EncounterDispositionType.AdmittedAsInpatient, "Admitted to cardiology for observation");
+
+        Assert.Equal(EncounterDispositionType.AdmittedAsInpatient, encounter.Disposition);
+        Assert.Equal("Admitted to cardiology for observation", encounter.DispositionNotes);
+    }
+
+    [Fact]
+    public void Complete_WithoutDisposition_LeavesDispositionNull()
+    {
+        var startedAt = DateTimeOffset.UtcNow;
+        var encounter = Encounter.Create(Guid.NewGuid(), EncounterType.Outpatient, "Follow-up", "Main Hospital", startedAt);
+
+        encounter.Complete(startedAt.AddHours(1));
+
+        Assert.Null(encounter.Disposition);
+        Assert.Null(encounter.DispositionNotes);
+    }
+
+    [Fact]
     public void Transfer_UpdatesDepartmentAndLocation()
     {
         var encounter = Encounter.Create(

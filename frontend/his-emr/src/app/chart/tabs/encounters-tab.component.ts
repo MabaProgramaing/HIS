@@ -4,7 +4,13 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { ENCOUNTER_TYPE_OPTIONS, Encounter, EncounterType } from '../../encounters/encounter.models';
+import {
+  ENCOUNTER_DISPOSITION_OPTIONS,
+  ENCOUNTER_TYPE_OPTIONS,
+  Encounter,
+  EncounterDispositionType,
+  EncounterType,
+} from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 
 @Component({
@@ -55,6 +61,9 @@ import { EncounterService } from '../../encounters/encounter.service';
                       <gl-button variant="secondary" (pressed)="openTransferForm(encounter)">Transfer</gl-button>
                     }
                   }
+                  @if (encounter.disposition) {
+                    <div class="encounters-tab__disposition">{{ encounter.disposition }}</div>
+                  }
                 </td>
               </tr>
             </ng-template>
@@ -79,6 +88,21 @@ import { EncounterService } from '../../encounters/encounter.service';
           </form>
         </section>
       }
+
+      @if (completingEncounter(); as encounter) {
+        <section class="encounters-tab__inline-form">
+          <h3>Complete — {{ encounter.reason }}</h3>
+          <form [formGroup]="completeForm" (ngSubmit)="submitComplete(encounter.id)">
+            <label class="encounters-tab__field" for="encounters-tab-disposition">
+              Disposition
+              <p-select inputId="encounters-tab-disposition" formControlName="disposition" [options]="dispositionOptions" />
+            </label>
+            <gl-input label="Disposition Notes" formControlName="dispositionNotes" />
+            <gl-button [loading]="completing()" (pressed)="submitComplete(encounter.id)">Complete Encounter</gl-button>
+            <gl-button variant="secondary" (pressed)="completingEncounter.set(null)">Cancel</gl-button>
+          </form>
+        </section>
+      }
     </div>
   `,
 })
@@ -95,8 +119,11 @@ export class EncountersTabComponent implements OnInit {
   protected readonly hasMore = signal(false);
   protected readonly transferringEncounter = signal<Encounter | null>(null);
   protected readonly transferring = signal(false);
+  protected readonly completingEncounter = signal<Encounter | null>(null);
+  protected readonly completing = signal(false);
 
   protected readonly encounterTypeOptions = ENCOUNTER_TYPE_OPTIONS;
+  protected readonly dispositionOptions = ENCOUNTER_DISPOSITION_OPTIONS;
 
   private nextCursor: string | null = null;
 
@@ -112,6 +139,11 @@ export class EncountersTabComponent implements OnInit {
     department: [''],
     location: [''],
     reason: ['', Validators.required],
+  });
+
+  protected readonly completeForm = this.formBuilder.nonNullable.group({
+    disposition: ['' as EncounterDispositionType | ''],
+    dispositionNotes: [''],
   });
 
   ngOnInit(): void {
@@ -156,12 +188,36 @@ export class EncountersTabComponent implements OnInit {
   }
 
   protected complete(encounter: Encounter): void {
+    if (encounter.encounterType === 'Emergency' || encounter.encounterType === 'Inpatient') {
+      this.completeForm.reset({ disposition: '', dispositionNotes: '' });
+      this.completingEncounter.set(encounter);
+      return;
+    }
+
     this.encounterService.complete(encounter.id).subscribe({
       next: () => {
         this.toastService.success('Encounter completed.');
         this.load(true);
       },
       error: () => this.toastService.error('Failed to complete encounter.'),
+    });
+  }
+
+  protected submitComplete(id: string): void {
+    const value = this.completeForm.getRawValue();
+    this.completing.set(true);
+
+    this.encounterService.complete(id, value.disposition || null, value.dispositionNotes || null).subscribe({
+      next: () => {
+        this.toastService.success('Encounter completed.');
+        this.completing.set(false);
+        this.completingEncounter.set(null);
+        this.load(true);
+      },
+      error: () => {
+        this.toastService.error('Failed to complete encounter.');
+        this.completing.set(false);
+      },
     });
   }
 
