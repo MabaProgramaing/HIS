@@ -20,6 +20,25 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./warehouses/warehouse-list.page').then((m) => m.WarehouseListPage),
       },
       { path: 'ledger', loadComponent: () => import('./ledger/ledger.page').then((m) => m.LedgerPage) },
+      {
+        path: 'suppliers',
+        loadComponent: () => import('./suppliers/supplier-list.page').then((m) => m.SupplierListPage),
+      },
+      {
+        path: 'purchase-orders',
+        loadComponent: () =>
+          import('./purchase-orders/purchase-order-list.page').then((m) => m.PurchaseOrderListPage),
+      },
+      {
+        path: 'purchase-orders/new',
+        loadComponent: () =>
+          import('./purchase-orders/purchase-order-form.page').then((m) => m.PurchaseOrderFormPage),
+      },
+      {
+        path: 'purchase-orders/:id',
+        loadComponent: () =>
+          import('./purchase-orders/purchase-order-detail.page').then((m) => m.PurchaseOrderDetailPage),
+      },
     ],
   },
 ];
