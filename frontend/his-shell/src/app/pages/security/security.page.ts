@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toDataURL } from 'qrcode';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
+import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import {
   AccountService,
@@ -38,6 +39,7 @@ type Step = 'loading' | 'overview' | 'setup-qr' | 'setup-recovery-codes' | 'disa
     InputComponent,
     CardModule,
     MessageModule,
+    TabsModule,
     TagModule,
   ],
   templateUrl: './security.page.html',
@@ -56,6 +58,7 @@ export class SecurityPage {
   protected readonly webAuthnSupported = this.webAuthnService.isSupported;
 
   protected readonly step = signal<Step>('loading');
+  protected readonly activeTab = signal('mfa');
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly profile = signal<CurrentUserProfile | null>(null);
@@ -298,6 +301,12 @@ export class SecurityPage {
         this.toast.error(error.detail);
       },
     });
+  }
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(String(value));
+    }
   }
 
   protected deviceLabel(session: Session): string {
