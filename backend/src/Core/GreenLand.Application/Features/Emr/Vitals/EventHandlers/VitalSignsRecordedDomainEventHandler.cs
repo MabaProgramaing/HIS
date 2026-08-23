@@ -4,7 +4,6 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Events;
 using MediatR;
-using VitalSignsEntity = GreenLand.Domain.Entities.Emr.VitalSigns;
 
 namespace GreenLand.Application.Features.Emr.Vitals.EventHandlers;
 
@@ -20,7 +19,7 @@ public sealed class VitalSignsRecordedDomainEventHandler(IApplicationDbContext d
             ClinicalTimelineEventTypes.VitalSignsRecorded,
             dateTimeProvider.UtcNow,
             "Vital signs recorded",
-            nameof(VitalSignsEntity),
+            nameof(VitalSigns),
             domainEvent.VitalSignsId,
             domainEvent.EncounterId);
 

@@ -35,7 +35,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 7 | Orders and Results | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. Lab result "Correct" UI deferred (backend complete) |
 | 8 | Medications | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. No drug-interaction/safety checks (spec forbids fabricating pharmacological knowledge) |
 | 9 | Nursing | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. Reused Assessment (Phase 6) + ClinicalNote/NursingNote (Phase 5); tasks/escalation/device-tracking deferred |
-| 10 | Outpatient Complete Workflow | ⬜ NOT STARTED — validation phase, not new entities; needs a real end-to-end journey walkthrough |
+| 10 | Outpatient Complete Workflow | ✅ DONE — full HTTP walkthrough against real API+Postgres; found and fixed 2 real cross-cutting bugs (see Decision #11); test data cleaned up |
 | 11 | Inpatient Workflow | ⬜ NOT STARTED |
 | 12 | Emergency Workflow | ⬜ NOT STARTED |
 | 13 | Surgery and Procedures | ⬜ NOT STARTED |
@@ -55,40 +55,38 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-9 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**Phases 0-10 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
 **169/169 Domain tests, 186/186 Application tests, all green.** Frontend `his-emr`: build clean,
 lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
-Postgres instance and the full API booted against it with no DI/startup errors, most recently
-re-verified after Phase 9 (see that session summary below).
+Postgres instance and the full API booted against it with no DI/startup errors. Phase 10 went
+further than a boot check — it drove a full outpatient visit through the real HTTP API end to
+end and found two real cross-cutting bugs that no boot test or unit test had caught (see Decision
+#11 and the Phase 10 session summary below). Both are fixed, the full suite is still green, and
+the synthetic test patient created during the walkthrough has been deleted from the dev database.
 
 **Deferred piece of Phase 7** (still open): `LaboratoryResult.CreateCorrection` is fully
 implemented and tested on the backend (`POST /emr/lab-results/{id}/correction`), but the Lab
 Results tab doesn't expose a "Correct" action yet. Low priority; add an inline form mirroring the
 Clinical Notes tab's Amend form pattern if the user asks for it.
 
-**Next phase: Phase 10 (Outpatient Complete Workflow) is different in kind from every phase so
-far.** Spec's own description is one line: "Validate complete clinic journey from encounter start
-through follow-up." This is not a new-entities phase — every piece needed (Patient, Encounter,
-Problem, Diagnosis, Vitals, Allergies, Clinical Notes, Orders, Lab/Imaging/Pathology results,
-Medications, Assessments) already exists and is individually tested. Phase 10's job is proving
-they compose correctly into one real outpatient journey, end to end, against the live API this
-session finally got booting (Phase 6 onward). Concretely this means:
-1. Boot the API against the real local Postgres instance (see any Phase 6-9 session summary for
-   the exact `dotnet ef database update` + `ASPNETCORE_ENVIRONMENT=Development dotnet run`
-   steps) and actually drive a full outpatient visit through the HTTP API (or the frontend, if a
-   browser is available in that environment) — register/find a patient, open an encounter,
-   record vitals and allergies, add a problem and diagnosis, place and result a lab order, write
-   and sign a clinical note, prescribe a medication, complete the encounter — and confirm each
-   step's data shows up correctly on subsequent reads (especially the patient timeline, which
-   should show every one of these as a distinct event by now).
-2. This is where cross-phase bugs that unit tests can't catch would surface (e.g. a DTO field
-   mismatch between what one phase's frontend sends and what actually made it into another
-   phase's backend contract, since no phase so far has been exercised against a real running
-   frontend+API+database stack together). Fix anything found; do not just document it and move on
-   — that's the entire point of this phase.
-3. Clean up any test data created during this verification pass (per the working rules' "real
-   verification" requirement) once the walkthrough is confirmed working.
-4. No new blueprint doc needed unless the walkthrough surfaces a genuine gap worth documenting.
+**Phase 10 is done — see its session summary below for the full walkthrough and both bugs found.**
+Quick pointers for whoever picks this up:
+- The JSON enum fix (`Program.cs`, `AddJsonOptions` + `JsonStringEnumConverter`) is global to the
+  whole API, not just EMR — every module's enum fields now round-trip as strings. If any other
+  module's frontend was silently working around integer enums, re-check it.
+- Order status (`ClinicalOrder`) and result entry (`LaboratoryResult`/`ImagingStudy`/
+  `PathologyReport`) are **deliberately decoupled** — recording a result does not auto-advance the
+  parent order's status. The Orders tab's manual "advance status" control is the intended way to
+  walk `Placed → Accepted → ... → Resulted`. Confirmed intentional this session, not a bug — don't
+  "fix" this again without re-reading Decision #11's reasoning first.
+- Only `VitalSignsRecordedDomainEventHandler` had the `nameof(AliasedImport)` leak. The other
+  `Features/Emr/Vitals/*` files still use the `VitalSignsEntity` alias for the namespace-collision
+  reason documented in an earlier session — that's fine, it's purely internal and never reaches
+  `nameof()`, `ToString()`, or any serialized output. Don't blanket-remove the alias everywhere.
+
+**Next phase: Phase 11 (Inpatient Workflow).** Like Phase 10, check the spec section first for
+whether it's a new-entities phase or another composition/validation phase before assuming new
+domain modeling is needed — Phase 9 and Phase 10 both turned out to lean heavily on reuse.
 
 PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
 from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
@@ -398,6 +396,60 @@ phase so far:
    Assessments and Clinical Notes tabs already cover them. `his-emr` build clean, lint clean,
    6/6 unit tests green.
 
+## Session Summary (2026-08-24, continued) — Phase 10: Outpatient Complete Workflow
+
+Same session, continued autonomously overnight per the user's explicit instruction. Booted the API
+against the real local Postgres instance and drove a complete outpatient visit through the actual
+HTTP API with `curl` (not just unit tests) — logged in as the bootstrap admin, created a patient,
+opened an encounter, recorded vitals and an allergy, added a problem and a linked diagnosis, placed
+a lab order and walked it through its full status pipeline (`Accepted → InProgress → Completed`),
+recorded the lab result, marked the order `Resulted`, created/completed/signed a clinical note,
+prescribed a medication, completed the encounter, and read back the patient timeline — confirming
+all 15 distinct cross-phase events appeared correctly, in order, with correct linkage. This is the
+first time this build has been exercised as a real running API+database stack rather than through
+unit tests or a swagger-registration boot check, and it found two real bugs unit tests structurally
+could not catch:
+
+1. **No `JsonStringEnumConverter` was registered anywhere in the API.** `Program.cs` called
+   `AddControllers()` with zero JSON customization, meaning every enum field on every controller
+   (all modules, not just EMR) serialized as a raw integer and — more importantly — **rejected**
+   any request body that sent an enum as a string, with a 400 "could not be converted" error. The
+   very first `POST /emr/patients` call in this walkthrough failed on `biologicalSex:"Male"` for
+   exactly this reason. Every EMR frontend model this whole session has been written as a string
+   union type (`'Male' | 'Female' | ...`) on the assumption this worked — it never did, because it
+   had never been tested against the real API until now. Fixed with one line in `Program.cs`:
+   `.AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))`.
+   Global fix, full test suite re-verified green (169/169 + 186/186) after the change, and the same
+   patient-create call that failed before now round-trips `"biologicalSex":"Male"` correctly.
+2. **The vitals timeline event leaked an internal C# alias name.** `VitalSignsRecordedDomainEventHandler`
+   used `nameof(VitalSignsEntity)` — `VitalSignsEntity` being the `using` alias an earlier session
+   introduced to work around a namespace collision with the `Features/Emr/Vitals` folder — which
+   `nameof()` evaluates to the literal alias text, not the real type name. Every other domain-event
+   handler in the codebase correctly uses `nameof(RealEntityName)`, so every other timeline event
+   showed a clean entity name (`Encounter`, `Allergy`, `Problem`, `ClinicalOrder`, ...) while vitals
+   alone showed `"sourceEntityType":"VitalSignsEntity"` — a cosmetic but real, user-visible leak of
+   an internal implementation detail. Fixed by using `nameof(VitalSigns)` (already in scope via the
+   existing `GreenLand.Domain.Entities.Emr` import) and removing the now-unused alias from that one
+   file. Verified by recording a second vitals entry after the fix and confirming the new timeline
+   row read `"sourceEntityType":"VitalSigns"` correctly.
+
+**Investigated as a possible third bug, concluded it's intentional**: recording a lab/imaging/
+pathology result never auto-advances the parent `ClinicalOrder`'s status, even though
+`ClinicalOrder.MarkResulted()` exists specifically for a `Completed → Resulted` transition. Checked
+whether `ImagingStudy`/`PathologyReport` handlers did this either (they don't) and whether the
+frontend Orders tab has a manual status-advance control (it does — `orders-tab.component.ts`'s
+"advance status" dropdown lets staff walk an order through its full pipeline independently of
+result entry). Concluded this mirrors how real LIS/CPOE integrations commonly decouple
+administrative order-workflow state from result transcription, and building auto-advance logic
+now would be an uninvited design change to an already-tested Phase 7, not a bug fix. Drove the
+order through the pipeline manually in this walkthrough instead, exactly as the existing UI would.
+
+Cleanup: deleted every row created during the walkthrough (1 patient, 1 encounter, 2 vitals sets,
+1 allergy, 1 problem, 1 diagnosis, 1 clinical order, 1 lab result, 1 clinical note, 1 medication
+order, 15 timeline events) via a single transaction scoped to the test patient's ID, verified
+0 rows remain across all 21 `emr`-schema patient-scoped tables afterward. Full backend suite
+re-run after both fixes: **169/169 Domain, 186/186 Application — all green.**
+
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
 Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
@@ -697,6 +749,26 @@ Architectural decisions made during the build, with rationale. Append-only.
     correction is a small annotation on an otherwise-unchanged document, use a child amendment
     entity (spec §41/§23's pattern); if the correction *is* a new instance of the same kind of
     record, link two peer rows instead (this decision's pattern).
+11. **2026-08-24 — A DI-boot check (swagger route registration) is not the same as a real
+    end-to-end verification, and Phase 10 proved the gap by finding two bugs no earlier phase's
+    "boot the API, check swagger" step ever could have caught.** (a) `Program.cs` never registered
+    `JsonStringEnumConverter`, so every enum field on every controller — across all modules, not
+    just EMR — rejected string-valued request bodies and serialized responses as raw integers;
+    every EMR frontend model this entire build assumed string enums worked, and none of them had
+    actually been exercised against the real API until Phase 10's first `curl` call failed on it.
+    Fixed globally in `Program.cs`. (b) `VitalSignsRecordedDomainEventHandler` used
+    `nameof(VitalSignsEntity)` — a `using` alias from an earlier namespace-collision workaround —
+    which `nameof()` resolves to the alias text itself, leaking `"VitalSignsEntity"` into the
+    patient timeline's `sourceEntityType` field instead of `"VitalSigns"`. Both bugs were invisible
+    to Domain/Application unit tests (SQLite in-memory, no real JSON serialization pipeline) and to
+    every prior phase's boot-verification step (which only checked that routes registered with no
+    DI errors, never that a real request body round-tripped correctly). **Lesson for future
+    phases**: a phase is not actually done until at least one real HTTP request with a realistic
+    payload — not just a route-registration check — has been sent through it and the response
+    verified. Also investigated a third suspect (result-recording never advancing
+    `ClinicalOrder.Status` to `Resulted`) and concluded it's intentional decoupling, not a bug —
+    see the Phase 10 session summary for the reasoning; recorded here so it isn't re-investigated
+    from scratch next time.
 
 ---
 
