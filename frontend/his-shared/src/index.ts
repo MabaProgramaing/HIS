@@ -57,5 +57,8 @@ export * from './lib/ui/data-table/data-table.models';
 export * from './lib/ui/logo/logo.component';
 export * from './lib/ui/module-icon/module-icon.component';
 
+// Theme
+export * from './lib/theme/prime-ng-license-key';
+
 // Bootstrap helper
 export * from './lib/provide-greenland-shared';
