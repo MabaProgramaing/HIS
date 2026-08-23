@@ -70,9 +70,9 @@ import { MedicalHistoryService } from '../../medical-history/medical-history.ser
           }
         }
         <form [formGroup]="socialForm" (ngSubmit)="addSocial()" class="medical-history-tab__form">
-          <label class="medical-history-tab__field">
+          <label class="medical-history-tab__field" for="medical-history-tab-category">
             Category
-            <p-select formControlName="category" [options]="socialCategoryOptions" />
+            <p-select inputId="medical-history-tab-category" formControlName="category" [options]="socialCategoryOptions" />
           </label>
           <gl-input label="Detail" formControlName="detail" />
           <gl-button [loading]="addingSocial()" [disabled]="socialForm.invalid" (pressed)="addSocial()">Add</gl-button>

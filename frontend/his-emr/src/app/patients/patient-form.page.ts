@@ -33,16 +33,16 @@ import { EmrNavComponent } from '../shared/emr-nav.component';
             </label>
           }
 
-          <label class="patient-form__field">
+          <label class="patient-form__field" for="patient-form-biological-sex">
             Biological Sex
-            <p-select formControlName="biologicalSex" [options]="biologicalSexOptions" />
+            <p-select inputId="patient-form-biological-sex" formControlName="biologicalSex" [options]="biologicalSexOptions" />
           </label>
 
           <gl-input label="Gender" formControlName="gender" />
 
-          <label class="patient-form__field">
+          <label class="patient-form__field" for="patient-form-blood-type">
             Blood Type
-            <p-select formControlName="bloodType" [options]="bloodTypeOptions" />
+            <p-select inputId="patient-form-blood-type" formControlName="bloodType" [options]="bloodTypeOptions" />
           </label>
 
           <gl-input label="Phone Number" formControlName="phoneNumber" />

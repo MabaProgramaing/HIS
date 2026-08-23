@@ -81,12 +81,15 @@ export function fullName(patient: Pick<Patient, 'firstName' | 'lastName' | 'midd
 }
 
 export function calculateAge(dateOfBirth: string): number {
-  const dob = new Date(dateOfBirth);
+  // Parsed from local calendar components rather than `new Date(dateOfBirth)` -- a date-only ISO
+  // string parses as UTC midnight, which drifts a day off local "today" near midnight depending
+  // on the viewer's timezone offset.
+  const [year, month, day] = dateOfBirth.split('-').map(Number);
   const today = new Date();
-  let age = today.getFullYear() - dob.getFullYear();
-  const monthDiff = today.getMonth() - dob.getMonth();
+  let age = today.getFullYear() - year;
+  const monthDiff = today.getMonth() - (month - 1);
 
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < day)) {
     age--;
   }
 

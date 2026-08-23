@@ -21,14 +21,21 @@ import { EncounterService } from '../../encounters/encounter.service';
           <p class="diagnoses-tab__empty">Open an encounter first before recording a diagnosis.</p>
         } @else {
           <form [formGroup]="form" (ngSubmit)="addDiagnosis()">
-            <label class="diagnoses-tab__field">
+            <label class="diagnoses-tab__field" for="diagnoses-tab-encounter">
               Encounter
-              <p-select formControlName="encounterId" [options]="encounterOptions()" optionLabel="label" optionValue="value" placeholder="Select encounter..." />
+              <p-select
+                inputId="diagnoses-tab-encounter"
+                formControlName="encounterId"
+                [options]="encounterOptions()"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Select encounter..."
+              />
             </label>
 
-            <label class="diagnoses-tab__field">
+            <label class="diagnoses-tab__field" for="diagnoses-tab-type">
               Diagnosis Type
-              <p-select formControlName="diagnosisType" [options]="diagnosisTypeOptions" />
+              <p-select inputId="diagnoses-tab-type" formControlName="diagnosisType" [options]="diagnosisTypeOptions" />
             </label>
 
             <gl-input label="Code System (e.g. ICD-11)" formControlName="codeSystem" />

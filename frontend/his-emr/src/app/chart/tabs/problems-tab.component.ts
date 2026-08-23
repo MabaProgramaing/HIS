@@ -24,14 +24,14 @@ import { ProblemService } from '../../problems/problem.service';
         <form [formGroup]="form" (ngSubmit)="addProblem()">
           <gl-input label="Description" formControlName="description" />
 
-          <label class="problems-tab__field">
+          <label class="problems-tab__field" for="problems-tab-chronicity">
             Chronicity
-            <p-select formControlName="chronicity" [options]="chronicityOptions" />
+            <p-select inputId="problems-tab-chronicity" formControlName="chronicity" [options]="chronicityOptions" />
           </label>
 
-          <label class="problems-tab__field">
+          <label class="problems-tab__field" for="problems-tab-certainty">
             Certainty
-            <p-select formControlName="certainty" [options]="certaintyOptions" />
+            <p-select inputId="problems-tab-certainty" formControlName="certainty" [options]="certaintyOptions" />
           </label>
 
           <label class="problems-tab__field">

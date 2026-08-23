@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { CheckboxModule } from 'primeng/checkbox';
+import { RadioButtonModule } from 'primeng/radiobutton';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { TextareaModule } from 'primeng/textarea';
 import { AuthService, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import {
   ClinicalNoteFieldDefinition,
@@ -34,7 +40,19 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
 @Component({
   selector: 'his-emr-clinical-notes-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe],
+  imports: [
+    ReactiveFormsModule,
+    FormsModule,
+    ButtonComponent,
+    InputComponent,
+    SlicePipe,
+    SelectModule,
+    TableModule,
+    CheckboxModule,
+    RadioButtonModule,
+    InputNumberModule,
+    TextareaModule,
+  ],
   template: `
     <div class="clinical-notes-tab">
       <section class="clinical-notes-tab__form">
@@ -43,96 +61,128 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
           <p class="clinical-notes-tab__empty">Open an encounter first before authoring a clinical note.</p>
         } @else {
           <form [formGroup]="draftForm" (ngSubmit)="createDraft()">
-            <label class="clinical-notes-tab__field">
+            <label class="clinical-notes-tab__field" for="clinical-notes-tab-encounter">
               Encounter
-              <select formControlName="encounterId">
-                <option [ngValue]="null">Select encounter...</option>
-                @for (encounter of encounters(); track encounter.id) {
-                  <option [ngValue]="encounter.id">{{ encounter.startedAt | slice: 0 : 10 }} — {{ encounter.reason }}</option>
-                }
-              </select>
+              <p-select
+                inputId="clinical-notes-tab-encounter"
+                formControlName="encounterId"
+                [options]="encounterOptions()"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Select encounter..."
+              />
             </label>
 
-            <label class="clinical-notes-tab__field">
+            <label class="clinical-notes-tab__field" for="clinical-notes-tab-note-type">
               Note Type
-              <select formControlName="noteType" (change)="onNoteTypeChange()">
-                @for (option of noteTypeOptions; track option) {
-                  <option [ngValue]="option">{{ option }}</option>
-                }
-              </select>
+              <p-select
+                inputId="clinical-notes-tab-note-type"
+                formControlName="noteType"
+                [options]="noteTypeOptions"
+                (onChange)="onNoteTypeChange($event.value)"
+              />
             </label>
 
-            <label class="clinical-notes-tab__field">
+            <label class="clinical-notes-tab__field" for="clinical-notes-tab-template">
               Template
-              <select formControlName="templateId" (change)="onTemplateChange()">
-                <option [ngValue]="null">Free-text (no template)</option>
-                @for (template of templates(); track template.id) {
-                  <option [ngValue]="template.id">{{ template.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="clinical-notes-tab-template"
+                formControlName="templateId"
+                [options]="templateOptions()"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Free-text (no template)"
+                (onChange)="onTemplateChange($event.value)"
+              />
             </label>
 
             <gl-input label="Title" formControlName="title" />
 
             <label class="clinical-notes-tab__field">
               Note Text
-              <textarea formControlName="noteText" rows="6"></textarea>
+              <textarea pTextarea formControlName="noteText" rows="6"></textarea>
             </label>
 
             @if (supportedFields().length > 0 || unsupportedFields().length > 0) {
               <fieldset class="clinical-notes-tab__structured">
                 <legend>Structured Fields</legend>
                 @for (field of supportedFields(); track field.id) {
-                  <label class="clinical-notes-tab__field">
-                    {{ field.label }}
-                    @switch (field.type) {
-                      @case ('Checkbox') {
-                        <input
-                          type="checkbox"
-                          [checked]="dynamicAnswers()[field.id] === 'true'"
-                          (change)="setAnswer(field.id, $any($event.target).checked ? 'true' : 'false')"
+                  @switch (field.type) {
+                    @case ('Checkbox') {
+                      <label class="clinical-notes-tab__field clinical-notes-tab__field--inline" [for]="field.id">
+                        <p-checkbox
+                          [inputId]="field.id"
+                          [binary]="true"
+                          [ngModel]="dynamicAnswers()[field.id] === 'true'"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="setAnswer(field.id, $event ? 'true' : 'false')"
                         />
-                      }
-                      @case ('Dropdown') {
-                        <select [value]="dynamicAnswers()[field.id] ?? ''" (change)="setAnswer(field.id, $any($event.target).value)">
-                          <option value="">Select...</option>
-                          @for (option of field.options ?? []; track option) {
-                            <option [value]="option">{{ option }}</option>
-                          }
-                        </select>
-                      }
-                      @case ('Radio') {
+                        {{ field.label }}
+                      </label>
+                    }
+                    @case ('Dropdown') {
+                      <label class="clinical-notes-tab__field" [for]="field.id">
+                        {{ field.label }}
+                        <p-select
+                          [inputId]="field.id"
+                          [options]="field.options ?? []"
+                          [ngModel]="dynamicAnswers()[field.id] ?? null"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="setAnswer(field.id, $event)"
+                          placeholder="Select..."
+                        />
+                      </label>
+                    }
+                    @case ('Radio') {
+                      <fieldset class="clinical-notes-tab__field">
+                        <legend>{{ field.label }}</legend>
                         @for (option of field.options ?? []; track option) {
-                          <label class="clinical-notes-tab__radio-option">
-                            <input
-                              type="radio"
+                          <label class="clinical-notes-tab__radio-option" [for]="field.id + '-' + option">
+                            <p-radiobutton
+                              [inputId]="field.id + '-' + option"
                               [name]="field.id"
                               [value]="option"
-                              [checked]="dynamicAnswers()[field.id] === option"
-                              (change)="setAnswer(field.id, option)"
+                              [ngModel]="dynamicAnswers()[field.id] ?? null"
+                              [ngModelOptions]="{ standalone: true }"
+                              (ngModelChange)="setAnswer(field.id, option)"
                             />
                             {{ option }}
                           </label>
                         }
-                      }
-                      @case ('Numeric') {
-                        <input
-                          type="number"
-                          [value]="dynamicAnswers()[field.id] ?? ''"
-                          (input)="setAnswer(field.id, $any($event.target).value)"
-                        />
-                      }
-                      @case ('Date') {
-                        <input type="date" [value]="dynamicAnswers()[field.id] ?? ''" (input)="setAnswer(field.id, $any($event.target).value)" />
-                      }
-                      @case ('Time') {
-                        <input type="time" [value]="dynamicAnswers()[field.id] ?? ''" (input)="setAnswer(field.id, $any($event.target).value)" />
-                      }
-                      @default {
-                        <input type="text" [value]="dynamicAnswers()[field.id] ?? ''" (input)="setAnswer(field.id, $any($event.target).value)" />
-                      }
+                      </fieldset>
                     }
-                  </label>
+                    @case ('Numeric') {
+                      <label class="clinical-notes-tab__field" [for]="field.id">
+                        {{ field.label }}
+                        <p-inputnumber
+                          [inputId]="field.id"
+                          [ngModel]="numericAnswer(field.id)"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="setNumericAnswer(field.id, $event)"
+                        />
+                      </label>
+                    }
+                    @case ('Date') {
+                      <label class="clinical-notes-tab__field">
+                        {{ field.label }}
+                        <input type="date" [value]="dynamicAnswers()[field.id] ?? ''" (input)="setAnswer(field.id, $any($event.target).value)" />
+                      </label>
+                    }
+                    @case ('Time') {
+                      <label class="clinical-notes-tab__field">
+                        {{ field.label }}
+                        <input type="time" [value]="dynamicAnswers()[field.id] ?? ''" (input)="setAnswer(field.id, $any($event.target).value)" />
+                      </label>
+                    }
+                    @default {
+                      <gl-input
+                        [label]="field.label"
+                        [ngModel]="dynamicAnswers()[field.id] ?? ''"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="setAnswer(field.id, $event)"
+                      />
+                    }
+                  }
                 }
                 @if (unsupportedFields().length > 0) {
                   <p class="clinical-notes-tab__gap-notice">
@@ -155,22 +205,20 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
         } @else if (notes().length === 0) {
           <p class="clinical-notes-tab__empty">No clinical notes recorded.</p>
         } @else {
-          <table class="clinical-notes-tab__table">
-            <thead>
+          <p-table [value]="notes()">
+            <ng-template #header>
               <tr><th>Date</th><th>Type</th><th>Title</th><th>Status</th><th>Actions</th></tr>
-            </thead>
-            <tbody>
-              @for (note of notes(); track note.id) {
-                <tr>
-                  <td>{{ note.authoredAt | slice: 0 : 10 }}</td>
-                  <td>{{ note.noteType }}</td>
-                  <td>{{ note.title }}</td>
-                  <td>{{ note.status }}</td>
-                  <td><gl-button variant="secondary" (pressed)="viewNote(note.id)">View</gl-button></td>
-                </tr>
-              }
-            </tbody>
-          </table>
+            </ng-template>
+            <ng-template #body let-note>
+              <tr>
+                <td>{{ note.authoredAt | slice: 0 : 10 }}</td>
+                <td>{{ note.noteType }}</td>
+                <td>{{ note.title }}</td>
+                <td>{{ note.status }}</td>
+                <td><gl-button variant="secondary" (pressed)="viewNote(note.id)">View</gl-button></td>
+              </tr>
+            </ng-template>
+          </p-table>
           @if (hasMore()) {
             <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
           }
@@ -187,7 +235,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
               <gl-input label="Title" formControlName="title" />
               <label class="clinical-notes-tab__field">
                 Note Text
-                <textarea formControlName="noteText" rows="6"></textarea>
+                <textarea pTextarea formControlName="noteText" rows="6"></textarea>
               </label>
               <gl-button [loading]="savingEdit()" [disabled]="editForm.invalid" (pressed)="saveDraftEdit(note.id)">Save</gl-button>
               <gl-button variant="secondary" (pressed)="editingDraft.set(false)">Cancel</gl-button>
@@ -234,12 +282,9 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
           @if (amendingNote()) {
             <form class="clinical-notes-tab__inline-form" [formGroup]="amendForm" (ngSubmit)="submitAmend(note.id)">
               <h3>Amend Note</h3>
-              <label class="clinical-notes-tab__field">
+              <label class="clinical-notes-tab__field" for="clinical-notes-tab-amendment-type">
                 Amendment Type
-                <select formControlName="amendmentType">
-                  <option [ngValue]="'Addendum'">Addendum</option>
-                  <option [ngValue]="'Correction'">Correction</option>
-                </select>
+                <p-select inputId="clinical-notes-tab-amendment-type" formControlName="amendmentType" [options]="amendmentTypeOptions" />
               </label>
               <gl-input label="Amended Text" formControlName="amendedText" />
               <gl-input label="Reason" formControlName="reason" />
@@ -297,6 +342,12 @@ export class ClinicalNotesTabComponent implements OnInit {
   protected readonly canSign = computed(() => this.authService.currentUser()?.permissions.includes('emr:clinical-notes:sign') ?? false);
 
   protected readonly noteTypeOptions = CLINICAL_NOTE_TYPE_OPTIONS;
+  protected readonly amendmentTypeOptions: ClinicalNoteAmendmentType[] = ['Addendum', 'Correction'];
+
+  protected readonly encounterOptions = computed(() =>
+    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+  );
+  protected readonly templateOptions = computed(() => this.templates().map((template) => ({ label: template.name, value: template.id })));
 
   private nextCursor: string | null = null;
 
@@ -336,15 +387,14 @@ export class ClinicalNotesTabComponent implements OnInit {
     this.load(false);
   }
 
-  protected onNoteTypeChange(): void {
+  protected onNoteTypeChange(noteType: ClinicalNoteType): void {
     this.draftForm.controls.templateId.setValue(null);
     this.fieldDefinitions.set([]);
     this.dynamicAnswers.set({});
-    this.loadTemplatesForNoteType(this.draftForm.controls.noteType.value);
+    this.loadTemplatesForNoteType(noteType);
   }
 
-  protected onTemplateChange(): void {
-    const templateId = this.draftForm.controls.templateId.value;
+  protected onTemplateChange(templateId: string | null): void {
     this.dynamicAnswers.set({});
     this.selectedTemplateVersionId.set(null);
 
@@ -372,6 +422,15 @@ export class ClinicalNotesTabComponent implements OnInit {
 
   protected setAnswer(fieldId: string, value: string): void {
     this.dynamicAnswers.update((current) => ({ ...current, [fieldId]: value }));
+  }
+
+  protected numericAnswer(fieldId: string): number | null {
+    const value = this.dynamicAnswers()[fieldId];
+    return value ? Number(value) : null;
+  }
+
+  protected setNumericAnswer(fieldId: string, value: number | null): void {
+    this.setAnswer(fieldId, value === null ? '' : `${value}`);
   }
 
   protected createDraft(): void {

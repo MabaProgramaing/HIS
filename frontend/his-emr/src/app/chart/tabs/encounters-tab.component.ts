@@ -16,9 +16,9 @@ import { EncounterService } from '../../encounters/encounter.service';
       <section class="encounters-tab__form">
         <h2>Open Encounter</h2>
         <form [formGroup]="form" (ngSubmit)="openEncounter()">
-          <label class="encounters-tab__field">
+          <label class="encounters-tab__field" for="encounters-tab-type">
             Type
-            <p-select formControlName="encounterType" [options]="encounterTypeOptions" />
+            <p-select inputId="encounters-tab-type" formControlName="encounterType" [options]="encounterTypeOptions" />
           </label>
           <gl-input label="Reason" formControlName="reason" />
           <gl-input label="Chief Complaint" formControlName="chiefComplaint" />

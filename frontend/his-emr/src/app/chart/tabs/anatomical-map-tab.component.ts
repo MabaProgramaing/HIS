@@ -56,9 +56,10 @@ import { BodyRegion } from '../body-map/body-map.models';
           (regionSelected)="onRegionSelected($event)"
         />
 
-        <label class="anatomical-map-tab__field">
+        <label class="anatomical-map-tab__field" for="anatomical-map-tab-structure-picker">
           Or search the full structure list
           <p-select
+            inputId="anatomical-map-tab-structure-picker"
             [options]="structureOptions()"
             optionLabel="label"
             optionValue="value"
@@ -74,28 +75,28 @@ import { BodyRegion } from '../body-map/body-map.models';
           <h2>Record Finding — {{ selectedStructureName() }}</h2>
           <form [formGroup]="form" (ngSubmit)="recordFinding()">
             @if (selectedStructureSupportsLaterality()) {
-              <label class="anatomical-map-tab__field">
+              <label class="anatomical-map-tab__field" for="anatomical-map-tab-laterality">
                 Laterality
-                <p-select formControlName="laterality" [options]="lateralityOptions" />
+                <p-select inputId="anatomical-map-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
               </label>
             }
 
-            <label class="anatomical-map-tab__field">
+            <label class="anatomical-map-tab__field" for="anatomical-map-tab-category">
               Category
-              <p-select formControlName="findingCategory" [options]="categoryOptions" />
+              <p-select inputId="anatomical-map-tab-category" formControlName="findingCategory" [options]="categoryOptions" />
             </label>
 
             <gl-input label="Finding Type" formControlName="findingType" />
             <gl-input label="Description" formControlName="description" />
 
-            <label class="anatomical-map-tab__field">
+            <label class="anatomical-map-tab__field" for="anatomical-map-tab-severity">
               Severity
-              <p-select formControlName="severity" [options]="severityOptions" />
+              <p-select inputId="anatomical-map-tab-severity" formControlName="severity" [options]="severityOptions" />
             </label>
 
-            <label class="anatomical-map-tab__field">
+            <label class="anatomical-map-tab__field" for="anatomical-map-tab-verification">
               Verification
-              <p-select formControlName="verificationStatus" [options]="verificationOptions" />
+              <p-select inputId="anatomical-map-tab-verification" formControlName="verificationStatus" [options]="verificationOptions" />
             </label>
 
             <label class="anatomical-map-tab__field">
