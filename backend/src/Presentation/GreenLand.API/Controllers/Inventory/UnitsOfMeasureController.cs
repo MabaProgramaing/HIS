@@ -14,9 +14,9 @@ namespace GreenLand.API.Controllers.Inventory;
 public sealed class UnitsOfMeasureController(ISender sender) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken cancellationToken)
+    public async Task<IActionResult> List([FromQuery] bool includeInactive, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ListUnitsOfMeasureQuery(), cancellationToken);
+        var result = await sender.Send(new ListUnitsOfMeasureQuery(includeInactive), cancellationToken);
         return result.ToActionResult(this);
     }
 

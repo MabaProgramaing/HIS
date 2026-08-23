@@ -7,13 +7,32 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   imports: [RouterLink, RouterLinkActive],
   template: `
     <nav class="inventory-nav">
-      <a routerLink="/items" routerLinkActive="inventory-nav__link--active">Items</a>
-      <a routerLink="/item-master-data" routerLinkActive="inventory-nav__link--active">Categories &amp; UOM</a>
-      <a routerLink="/warehouses" routerLinkActive="inventory-nav__link--active">Warehouses</a>
-      <a routerLink="/suppliers" routerLinkActive="inventory-nav__link--active">Suppliers</a>
-      <a routerLink="/purchase-orders" routerLinkActive="inventory-nav__link--active">Purchase Orders</a>
-      <a routerLink="/ledger" routerLinkActive="inventory-nav__link--active">Stock &amp; Ledger</a>
+      <a class="inventory-nav__link" routerLink="/items" routerLinkActive="inventory-nav__link--active">
+        <span class="inventory-nav__icon" aria-hidden="true">📦</span>
+        <span class="inventory-nav__label">Items</span>
+      </a>
+      <a class="inventory-nav__link" routerLink="/item-master-data" routerLinkActive="inventory-nav__link--active">
+        <span class="inventory-nav__icon" aria-hidden="true">🏷️</span>
+        <span class="inventory-nav__label">Categories &amp; UOM</span>
+      </a>
+      <a class="inventory-nav__link" routerLink="/warehouses" routerLinkActive="inventory-nav__link--active">
+        <span class="inventory-nav__icon" aria-hidden="true">🏬</span>
+        <span class="inventory-nav__label">Warehouses</span>
+      </a>
+      <a class="inventory-nav__link" routerLink="/suppliers" routerLinkActive="inventory-nav__link--active">
+        <span class="inventory-nav__icon" aria-hidden="true">🚚</span>
+        <span class="inventory-nav__label">Suppliers</span>
+      </a>
+      <a class="inventory-nav__link" routerLink="/purchase-orders" routerLinkActive="inventory-nav__link--active">
+        <span class="inventory-nav__icon" aria-hidden="true">🧾</span>
+        <span class="inventory-nav__label">Purchase Orders</span>
+      </a>
+      <a class="inventory-nav__link" routerLink="/ledger" routerLinkActive="inventory-nav__link--active">
+        <span class="inventory-nav__icon" aria-hidden="true">📊</span>
+        <span class="inventory-nav__label">Stock &amp; Ledger</span>
+      </a>
     </nav>
   `,
+  styleUrl: './inventory-nav.component.scss',
 })
 export class InventoryNavComponent {}

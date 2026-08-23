@@ -18,6 +18,7 @@ export interface ItemCategory {
   id: string;
   code: string;
   name: string;
+  arabicName: string | null;
   isActive: boolean;
 }
 
@@ -25,6 +26,7 @@ export interface UnitOfMeasure {
   id: string;
   code: string;
   name: string;
+  arabicName: string | null;
   isActive: boolean;
 }
 

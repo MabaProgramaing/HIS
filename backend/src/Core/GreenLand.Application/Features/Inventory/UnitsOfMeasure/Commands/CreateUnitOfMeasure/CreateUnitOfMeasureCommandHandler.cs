@@ -18,7 +18,7 @@ public sealed class CreateUnitOfMeasureCommandHandler(IUnitOfWork unitOfWork, IA
         if (exists)
             return Result.Failure<Guid>(Error.Conflict("UnitOfMeasure.CodeTaken", $"UOM code '{code}' is already in use."));
 
-        var uom = UnitOfMeasure.Create(request.Code, request.Name);
+        var uom = UnitOfMeasure.Create(request.Code, request.Name, request.ArabicName);
 
         await unitOfWork.Repository<UnitOfMeasure>().AddAsync(uom, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

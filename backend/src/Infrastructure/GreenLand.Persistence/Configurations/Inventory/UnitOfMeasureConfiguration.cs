@@ -14,6 +14,7 @@ public sealed class UnitOfMeasureConfiguration : IEntityTypeConfiguration<UnitOf
 
         builder.Property(u => u.Code).HasMaxLength(16).IsRequired();
         builder.Property(u => u.Name).HasMaxLength(100).IsRequired();
+        builder.Property(u => u.ArabicName).HasMaxLength(100);
         builder.Property(u => u.IsActive).IsRequired();
 
         builder.Property(u => u.CreatedAt).IsRequired();

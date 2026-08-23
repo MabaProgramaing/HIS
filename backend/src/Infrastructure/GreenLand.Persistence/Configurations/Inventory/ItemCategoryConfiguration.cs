@@ -14,6 +14,7 @@ public sealed class ItemCategoryConfiguration : IEntityTypeConfiguration<ItemCat
 
         builder.Property(c => c.Code).HasMaxLength(32).IsRequired();
         builder.Property(c => c.Name).HasMaxLength(200).IsRequired();
+        builder.Property(c => c.ArabicName).HasMaxLength(200);
         builder.Property(c => c.IsActive).IsRequired();
 
         builder.Property(c => c.CreatedAt).IsRequired();

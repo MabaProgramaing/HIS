@@ -1,0 +1,68 @@
+// Shared form-control styling for plain HTML elements (<select>, checkbox labels, field wrappers)
+// that don't have a dedicated Angular component yet. Mirrors gl-input's look so a form mixing
+// gl-input with a native <select> reads as one consistent design, not two.
+
+@mixin field-label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+}
+
+@mixin field-required {
+  &::after {
+    content: '*';
+    color: var(--gl-color-danger);
+    margin-left: 0.15em;
+  }
+}
+
+@mixin select-control {
+  font-size: var(--gl-font-size-base);
+  font-family: inherit;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--gl-color-text-muted);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--gl-color-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gl-color-primary) 20%, transparent);
+  }
+
+  &:disabled {
+    background: var(--gl-color-surface);
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+}
+
+@mixin checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-base);
+  color: var(--gl-color-text);
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    width: 1.05rem;
+    height: 1.05rem;
+    accent-color: var(--gl-color-primary);
+    cursor: pointer;
+  }
+}

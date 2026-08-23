@@ -7,14 +7,24 @@ import {
   InputComponent,
   ToastService,
 } from '@greenland/his-shared';
+import { EmptyStateComponent } from '../shared/empty-state.component';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { StatusBadgeComponent } from '../shared/status-badge.component';
 import { Warehouse, WarehouseLocation } from './warehouse.models';
 import { WarehouseService } from './warehouse.service';
 
 @Component({
   selector: 'his-inventory-warehouse-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, InventoryNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    InventoryNavComponent,
+    EmptyStateComponent,
+    StatusBadgeComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,59 +32,112 @@ import { WarehouseService } from './warehouse.service';
       </div>
 
       <div class="warehouse-page">
-        <section class="warehouse-page__panel">
-          <h1>Warehouses</h1>
+        <h1>Warehouses</h1>
 
-          <form [formGroup]="warehouseForm" (ngSubmit)="createWarehouse()" class="warehouse-page__inline-form">
-            <gl-input label="Code" formControlName="code" />
-            <gl-input label="Name" formControlName="name" />
-            <gl-button [loading]="creatingWarehouse()" [disabled]="warehouseForm.invalid">Add Warehouse</gl-button>
-          </form>
+        <div class="warehouse-page__grid">
+          <section class="warehouse-page__card">
+            <h2 class="warehouse-page__card-title">New Warehouse</h2>
 
-          <ul class="warehouse-page__list">
-            @for (warehouse of warehouses(); track warehouse.id) {
-              <li class="warehouse-page__list-row">
-                <button
-                  type="button"
-                  class="warehouse-page__list-item"
-                  [class.warehouse-page__list-item--selected]="selectedWarehouse()?.id === warehouse.id"
-                  (click)="selectWarehouse(warehouse)"
-                >
-                  {{ warehouse.code }} — {{ warehouse.name }}
-                </button>
-                <gl-button variant="ghost" (pressed)="deactivateWarehouse(warehouse)">Deactivate</gl-button>
-              </li>
-            } @empty {
-              <li>No warehouses yet.</li>
+            <form [formGroup]="warehouseForm" (ngSubmit)="createWarehouse()" class="warehouse-page__form">
+              <gl-input label="Code" formControlName="code" [required]="true" />
+              <gl-input label="Name" formControlName="name" [required]="true" />
+              <div class="warehouse-page__form-actions">
+                <gl-button [loading]="creatingWarehouse()" [disabled]="warehouseForm.invalid" (pressed)="createWarehouse()">
+                  Add Warehouse
+                </gl-button>
+              </div>
+            </form>
+          </section>
+
+          <section class="warehouse-page__card">
+            <div class="warehouse-page__card-header">
+              <h2 class="warehouse-page__card-title">Warehouses</h2>
+              <label class="warehouse-page__toggle">
+                <input type="checkbox" [checked]="showInactiveWarehouses()" (change)="toggleShowInactiveWarehouses()" />
+                Show inactive
+              </label>
+            </div>
+
+            @if (warehouses().length === 0) {
+              <his-inventory-empty-state icon="🏬" title="No warehouses yet" subtitle="Add one using the form on the left." />
+            } @else {
+              <ul class="warehouse-page__list">
+                @for (warehouse of warehouses(); track warehouse.id) {
+                  <li class="warehouse-page__list-row">
+                    <button
+                      type="button"
+                      class="warehouse-page__list-item"
+                      [class.warehouse-page__list-item--selected]="selectedWarehouse()?.id === warehouse.id"
+                      (click)="selectWarehouse(warehouse)"
+                    >
+                      <span class="warehouse-page__code">{{ warehouse.code }}</span>
+                      <span>{{ warehouse.name }}</span>
+                      <his-inventory-status-badge [isActive]="warehouse.isActive" />
+                    </button>
+                    <gl-button variant="ghost" (pressed)="toggleWarehouseActive(warehouse)">
+                      {{ warehouse.isActive ? 'Deactivate' : 'Activate' }}
+                    </gl-button>
+                  </li>
+                }
+              </ul>
             }
-          </ul>
-        </section>
+          </section>
+        </div>
 
         @if (selectedWarehouse(); as warehouse) {
-          <section class="warehouse-page__panel">
-            <h2>Locations in {{ warehouse.name }}</h2>
+          <div class="warehouse-page__grid">
+            <section class="warehouse-page__card">
+              <h2 class="warehouse-page__card-title">New Location</h2>
 
-            <form [formGroup]="locationForm" (ngSubmit)="createLocation(warehouse.id)" class="warehouse-page__inline-form">
-              <gl-input label="Code" formControlName="code" />
-              <gl-input label="Name" formControlName="name" />
-              <gl-button [loading]="creatingLocation()" [disabled]="locationForm.invalid">Add Location</gl-button>
-            </form>
+              <form [formGroup]="locationForm" (ngSubmit)="createLocation(warehouse.id)" class="warehouse-page__form">
+                <gl-input label="Code" formControlName="code" [required]="true" />
+                <gl-input label="Name" formControlName="name" [required]="true" />
+                <div class="warehouse-page__form-actions">
+                  <gl-button
+                    [loading]="creatingLocation()"
+                    [disabled]="locationForm.invalid"
+                    (pressed)="createLocation(warehouse.id)"
+                  >
+                    Add Location
+                  </gl-button>
+                </div>
+              </form>
+            </section>
 
-            <ul class="warehouse-page__list">
-              @for (location of locations(); track location.id) {
-                <li class="warehouse-page__list-row">
-                  <span>{{ location.code }} — {{ location.name }}</span>
-                  <gl-button variant="ghost" (pressed)="deactivateLocation(warehouse.id, location)">Deactivate</gl-button>
-                </li>
-              } @empty {
-                <li>No locations yet.</li>
+            <section class="warehouse-page__card">
+              <div class="warehouse-page__card-header">
+                <h2 class="warehouse-page__card-title">Locations in {{ warehouse.name }}</h2>
+                <label class="warehouse-page__toggle">
+                  <input type="checkbox" [checked]="showInactiveLocations()" (change)="toggleShowInactiveLocations(warehouse.id)" />
+                  Show inactive
+                </label>
+              </div>
+
+              @if (locations().length === 0) {
+                <his-inventory-empty-state icon="📍" title="No locations yet" subtitle="Add one using the form on the left." />
+              } @else {
+                <ul class="warehouse-page__list">
+                  @for (location of locations(); track location.id) {
+                    <li class="warehouse-page__list-row">
+                      <span class="warehouse-page__location-name">
+                        <span class="warehouse-page__code">{{ location.code }}</span>
+                        <span>{{ location.name }}</span>
+                        <his-inventory-status-badge [isActive]="location.isActive" />
+                      </span>
+                      <gl-button variant="ghost" (pressed)="toggleLocationActive(warehouse.id, location)">
+                        {{ location.isActive ? 'Deactivate' : 'Activate' }}
+                      </gl-button>
+                    </li>
+                  }
+                </ul>
               }
-            </ul>
-          </section>
+            </section>
+          </div>
         }
       </div>
     </gl-app-shell-layout>
   `,
+  styleUrl: './warehouse-list.page.scss',
 })
 export class WarehouseListPage {
   private readonly warehouseService = inject(WarehouseService);
@@ -87,6 +150,8 @@ export class WarehouseListPage {
   protected readonly selectedWarehouse = signal<Warehouse | null>(null);
   protected readonly creatingWarehouse = signal(false);
   protected readonly creatingLocation = signal(false);
+  protected readonly showInactiveWarehouses = signal(false);
+  protected readonly showInactiveLocations = signal(false);
 
   protected readonly warehouseForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -104,7 +169,18 @@ export class WarehouseListPage {
 
   protected selectWarehouse(warehouse: Warehouse): void {
     this.selectedWarehouse.set(warehouse);
-    this.warehouseService.listLocations(warehouse.id).subscribe((locations) => this.locations.set(locations));
+    this.showInactiveLocations.set(false);
+    this.loadLocations(warehouse.id);
+  }
+
+  protected toggleShowInactiveWarehouses(): void {
+    this.showInactiveWarehouses.update((value) => !value);
+    this.loadWarehouses();
+  }
+
+  protected toggleShowInactiveLocations(warehouseId: string): void {
+    this.showInactiveLocations.update((value) => !value);
+    this.loadLocations(warehouseId);
   }
 
   protected createWarehouse(): void {
@@ -140,7 +216,7 @@ export class WarehouseListPage {
         this.toastService.success('Location created.');
         this.locationForm.reset();
         this.creatingLocation.set(false);
-        this.warehouseService.listLocations(warehouseId).subscribe((locations) => this.locations.set(locations));
+        this.loadLocations(warehouseId);
       },
       error: () => {
         this.toastService.error('Failed to create location.');
@@ -149,52 +225,66 @@ export class WarehouseListPage {
     });
   }
 
-  protected async deactivateWarehouse(warehouse: Warehouse): Promise<void> {
-    const confirmed = await this.confirmDialogService.confirm({
-      title: 'Deactivate warehouse',
-      message: `Deactivate "${warehouse.name}"? It will no longer appear in warehouse pickers.`,
-      confirmLabel: 'Deactivate',
-      variant: 'danger',
-    });
+  protected async toggleWarehouseActive(warehouse: Warehouse): Promise<void> {
+    const nextActive = !warehouse.isActive;
 
-    if (!confirmed) {
-      return;
+    if (!nextActive) {
+      const confirmed = await this.confirmDialogService.confirm({
+        title: 'Deactivate warehouse',
+        message: `Deactivate "${warehouse.name}"? It will no longer appear in warehouse pickers.`,
+        confirmLabel: 'Deactivate',
+        variant: 'danger',
+      });
+
+      if (!confirmed) {
+        return;
+      }
     }
 
-    this.warehouseService.deactivate(warehouse.id).subscribe({
+    this.warehouseService.setActive(warehouse.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success('Warehouse deactivated.');
-        if (this.selectedWarehouse()?.id === warehouse.id) {
+        this.toastService.success(nextActive ? 'Warehouse activated.' : 'Warehouse deactivated.');
+        if (!nextActive && this.selectedWarehouse()?.id === warehouse.id) {
           this.selectedWarehouse.set(null);
         }
         this.loadWarehouses();
       },
-      error: () => this.toastService.error('Failed to deactivate warehouse.'),
+      error: () => this.toastService.error('Failed to update warehouse status.'),
     });
   }
 
-  protected async deactivateLocation(warehouseId: string, location: WarehouseLocation): Promise<void> {
-    const confirmed = await this.confirmDialogService.confirm({
-      title: 'Deactivate location',
-      message: `Deactivate "${location.name}"? It will no longer appear in location pickers.`,
-      confirmLabel: 'Deactivate',
-      variant: 'danger',
-    });
+  protected async toggleLocationActive(warehouseId: string, location: WarehouseLocation): Promise<void> {
+    const nextActive = !location.isActive;
 
-    if (!confirmed) {
-      return;
+    if (!nextActive) {
+      const confirmed = await this.confirmDialogService.confirm({
+        title: 'Deactivate location',
+        message: `Deactivate "${location.name}"? It will no longer appear in location pickers.`,
+        confirmLabel: 'Deactivate',
+        variant: 'danger',
+      });
+
+      if (!confirmed) {
+        return;
+      }
     }
 
-    this.warehouseService.deactivateLocation(warehouseId, location.id).subscribe({
+    this.warehouseService.setLocationActive(warehouseId, location.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success('Location deactivated.');
-        this.warehouseService.listLocations(warehouseId).subscribe((locations) => this.locations.set(locations));
+        this.toastService.success(nextActive ? 'Location activated.' : 'Location deactivated.');
+        this.loadLocations(warehouseId);
       },
-      error: () => this.toastService.error('Failed to deactivate location.'),
+      error: () => this.toastService.error('Failed to update location status.'),
     });
   }
 
   private loadWarehouses(): void {
-    this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
+    this.warehouseService.list(this.showInactiveWarehouses()).subscribe((warehouses) => this.warehouses.set(warehouses));
+  }
+
+  private loadLocations(warehouseId: string): void {
+    this.warehouseService
+      .listLocations(warehouseId, this.showInactiveLocations())
+      .subscribe((locations) => this.locations.set(locations));
   }
 }
