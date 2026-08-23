@@ -89,6 +89,29 @@ public sealed class Encounter : AuditableEntity
         AddDomainEvent(new EncounterCompletedDomainEvent(Id, PatientId, endedAt));
     }
 
+    public void Transfer(string? department, string? location, string reason, DateTimeOffset transferredAt)
+    {
+        if (Status != EncounterStatus.InProgress)
+            throw new InvalidOperationException($"Cannot transfer an encounter in '{Status}' status.");
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A transfer reason is required.", nameof(reason));
+
+        var normalizedDepartment = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
+        var normalizedLocation = string.IsNullOrWhiteSpace(location) ? null : location.Trim();
+
+        if (normalizedDepartment == Department && normalizedLocation == Location)
+            throw new ArgumentException("A transfer must change the department or location.", nameof(department));
+
+        var fromDepartment = Department;
+        var fromLocation = Location;
+
+        Department = normalizedDepartment;
+        Location = normalizedLocation;
+
+        AddDomainEvent(new EncounterTransferredDomainEvent(Id, PatientId, fromDepartment, Department, fromLocation, Location, reason.Trim(), transferredAt));
+    }
+
     public void Cancel(string reason)
     {
         if (Status == EncounterStatus.Completed)

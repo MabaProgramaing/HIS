@@ -36,7 +36,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 8 | Medications | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. No drug-interaction/safety checks (spec forbids fabricating pharmacological knowledge) |
 | 9 | Nursing | ✅ DONE (backend+frontend, built+tested, PrimeNG) — migration applied + API boot verified. Reused Assessment (Phase 6) + ClinicalNote/NursingNote (Phase 5); tasks/escalation/device-tracking deferred |
 | 10 | Outpatient Complete Workflow | ✅ DONE — full HTTP walkthrough against real API+Postgres; found and fixed 2 real cross-cutting bugs (see Decision #11); test data cleaned up |
-| 11 | Inpatient Workflow | ⬜ NOT STARTED |
+| 11 | Inpatient Workflow | ✅ DONE — one new concept (Encounter.Transfer + timeline event), rest is composition; full admit→transfer→discharge walkthrough verified against real API+Postgres |
 | 12 | Emergency Workflow | ⬜ NOT STARTED |
 | 13 | Surgery and Procedures | ⬜ NOT STARTED |
 | 14 | Referrals / Consultations / Follow-Up | ⬜ NOT STARTED |
@@ -55,14 +55,16 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-10 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**169/169 Domain tests, 186/186 Application tests, all green.** Frontend `his-emr`: build clean,
+**Phases 0-11 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**174/174 Domain tests, 191/191 Application tests, all green.** Frontend `his-emr`: build clean,
 lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors. Phase 10 went
 further than a boot check — it drove a full outpatient visit through the real HTTP API end to
 end and found two real cross-cutting bugs that no boot test or unit test had caught (see Decision
-#11 and the Phase 10 session summary below). Both are fixed, the full suite is still green, and
-the synthetic test patient created during the walkthrough has been deleted from the dev database.
+#11 and the Phase 10 session summary below). Phase 11 did the same for the inpatient path (admit
+→ transfer → discharge) and added the one genuinely new piece it needed (`Encounter.Transfer`).
+All fixed/verified, the full suite is still green, and every synthetic test patient created during
+either walkthrough has been deleted from the dev database.
 
 **Deferred piece of Phase 7** (still open): `LaboratoryResult.CreateCorrection` is fully
 implemented and tested on the backend (`POST /emr/lab-results/{id}/correction`), but the Lab
@@ -84,9 +86,23 @@ Quick pointers for whoever picks this up:
   reason documented in an earlier session — that's fine, it's purely internal and never reaches
   `nameof()`, `ToString()`, or any serialized output. Don't blanket-remove the alias everywhere.
 
-**Next phase: Phase 11 (Inpatient Workflow).** Like Phase 10, check the spec section first for
-whether it's a new-entities phase or another composition/validation phase before assuming new
-domain modeling is needed — Phase 9 and Phase 10 both turned out to lean heavily on reuse.
+**Phase 11 is done — see its session summary below.** One new capability landed:
+`Encounter.Transfer(department, location, reason, transferredAt)` (requires `InProgress` status,
+requires an actual change, raises `EncounterTransferredDomainEvent` → timeline row) plus
+`PUT /emr/encounters/{id}/transfer` and a Transfer action on the Encounters tab (shown only for
+`Inpatient` encounters). No new table — transfer history lives in `ClinicalTimelineEvent` like
+every other encounter fact, not a bespoke log entity. Admission/daily-documentation/rounds/care
+plans/discharge all turned out to be pure composition of existing entities, confirmed by a real
+admit → admission note/diagnosis → vitals → progress note → transfer → discharge reconciliation →
+discharge summary → complete walkthrough against the live API (13 correctly-ordered timeline
+events, see the session summary).
+
+**Next phase: Phase 12 (Emergency Workflow).** Spec: "Arrival, Triage, Emergency documentation,
+Emergency orders, Disposition." Check for a Triage concept specifically — that's the one piece
+across Phases 2-11 with no obvious existing home (unlike admission/discharge, which slotted into
+existing note types and diagnosis types cleanly). Everything else (Emergency `EncounterType`
+already exists since Phase 2, orders/notes/vitals are all built) is likely reuse again, following
+the same "check what's reusable first" discipline as Phases 9-11.
 
 PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
 from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
@@ -450,6 +466,59 @@ order, 15 timeline events) via a single transaction scoped to the test patient's
 0 rows remain across all 21 `emr`-schema patient-scoped tables afterward. Full backend suite
 re-run after both fixes: **169/169 Domain, 186/186 Application — all green.**
 
+## Session Summary (2026-08-24, continued) — Phase 11: Inpatient Workflow
+
+Same session, continued autonomously overnight. Wrote `PHASE_11_INPATIENT_WORKFLOW_BLUEPRINT.md`
+first. Spec's requirement list (admission flow, daily documentation, rounds, transfers, care
+plans, discharge) mapped almost entirely onto entities from Phases 2/5/6/8/9 — `EncounterType.
+Inpatient`, `ClinicalNoteType.AdmissionNote`/`ProgressNote`/`DischargeSummary`, `DiagnosisType.
+Admission`, `MedicationTransitionType.Admission`/`Transfer`/`Discharge` (already present since
+Phase 8, before this phase existed — strong evidence the medication side needed nothing new), and
+`CarePlan` from Phase 9. The one requirement with no existing home was **transfers** (moving a
+patient between wards/departments mid-stay):
+
+1. Considered a dedicated `EncounterTransfer` log table vs. extending `Encounter` with a
+   `Transfer()` method that raises a domain event, letting the existing `ClinicalTimelineEvent`
+   projection (the same mechanism every other encounter fact already uses) carry the history.
+   Chose the latter — a second parallel history table for one fact would be inconsistent with
+   every prior phase's pattern and is the kind of unrequested new table the working rules warn
+   against. **No new migration needed** — `Department`/`Location` already existed as columns on
+   `Encounter` from Phase 2, just with no mutator until now.
+2. `Encounter.Transfer(department, location, reason, transferredAt)`: requires `Status ==
+   InProgress`, requires a non-empty reason, and requires the new values to actually differ from
+   the current ones (rejects a no-op "transfer" to the same department/location) — full
+   replacement semantics for the two fields, matching `Create`'s own handling of them rather than
+   a partial-patch "null means unchanged" design, which would have made the no-op check ambiguous.
+   Raises `EncounterTransferredDomainEvent` carrying both from- and to-values.
+   `EncounterTransferredDomainEventHandler` writes the timeline row (`"Transferred: {from} →
+   {to}"`), mirroring `EncounterCompletedDomainEventHandler` exactly. New `TransferEncounterCommand`
+   + `PUT /emr/encounters/{id}/transfer`, permission-gated the same as Complete/Cancel
+   (`emr:encounters:write` — transfer isn't a new capability, just another lifecycle action).
+3. Frontend: a Transfer action on the Encounters tab, shown only when `encounterType ===
+   'Inpatient'` and the encounter is active, opening an inline form (department/location/reason)
+   matching the Care Plans tab's toggle-signal pattern rather than the `prompt()` used for Cancel
+   (three fields don't fit a single browser prompt cleanly). No new tab — transfer operates on an
+   existing encounter row, same as Complete/Cancel.
+4. Tests: 6 new Domain tests (happy path, event payload correctness, no-op rejection, empty
+   reason, wrong status) and 4 new Application tests for the command handler, plus 1 more in
+   `EncounterDomainEventHandlerTests` for the timeline projection. Final backend suite: **174/174
+   Domain, 191/191 Application — all green.** Frontend: build clean, lint clean, 6/6 tests green.
+5. Live walkthrough against the real API+Postgres: admitted a patient (`Inpatient` encounter,
+   Emergency/ED-Bay-3) → admission note (signed) → admission diagnosis → admission medication
+   reconciliation → vitals + a progress note (daily documentation/rounds) → care plan → **transferred
+   the encounter to Internal Medicine/Ward-B-Room-204** → confirmed a no-op transfer to the same
+   values is correctly rejected with `Encounter.InvalidTransfer` → discharge medication
+   reconciliation → discharge summary (signed) → closed the care plan (`Achieved`) → completed the
+   encounter → read back the timeline: **13 events, correctly ordered, including `"Transferred:
+   Emergency → Internal Medicine"`** and the completion event correctly showing the post-transfer
+   department. Every reused Phase 2/5/6/8/9 entity composed correctly for the inpatient path,
+   confirming Phase 10's fixes (the enum converter especially) hold up under a second, different
+   real workflow.
+6. Cleanup: same single-transaction-by-PatientId pattern as Phase 10, verified 0 rows remain
+   across all 22 `emr`-schema patient-scoped tables (1 patient, 1 encounter, 3 notes, 1 diagnosis,
+   1 medication order, 2 reconciliations, 1 vitals set, 1 care plan, 13 timeline events — all
+   matched exactly what the walkthrough created before deletion).
+
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
 Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
@@ -769,6 +838,18 @@ Architectural decisions made during the build, with rationale. Append-only.
     `ClinicalOrder.Status` to `Resulted`) and concluded it's intentional decoupling, not a bug —
     see the Phase 10 session summary for the reasoning; recorded here so it isn't re-investigated
     from scratch next time.
+12. **2026-08-24 — A new "history of X" requirement does not automatically mean a new table.**
+    Phase 11 needed to track ward/department transfers during an inpatient stay. Rather than adding
+    an `EncounterTransfer` log entity, `Encounter.Transfer()` mutates the current `Department`/
+    `Location` in place and raises a domain event; the existing `ClinicalTimelineEvent` projection
+    (Decision #2b) — already the append-only history mechanism for every other encounter fact
+    (opened/completed/cancelled) — gives the transfer history for free via the same
+    domain-event-handler pattern every phase already uses. Rule of thumb: before adding a new
+    table to track "what happened and when" for some fact, check whether `ClinicalTimelineEvent`
+    already covers it — it will, unless the fact needs queryable structured fields beyond what a
+    summary string and a source-entity reference can carry (contrast with why `LaboratoryResult`
+    corrections in Decision #10 *do* need a real row: a correction is a full record in its own
+    right, not just an annotation of "something changed").
 
 ---
 

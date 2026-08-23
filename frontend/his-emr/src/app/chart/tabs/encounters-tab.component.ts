@@ -51,6 +51,9 @@ import { EncounterService } from '../../encounters/encounter.service';
                   @if (encounter.status === 'InProgress' || encounter.status === 'Planned') {
                     <gl-button variant="secondary" (pressed)="complete(encounter)">Complete</gl-button>
                     <gl-button variant="danger" (pressed)="cancel(encounter)">Cancel</gl-button>
+                    @if (encounter.encounterType === 'Inpatient') {
+                      <gl-button variant="secondary" (pressed)="openTransferForm(encounter)">Transfer</gl-button>
+                    }
                   }
                 </td>
               </tr>
@@ -61,6 +64,21 @@ import { EncounterService } from '../../encounters/encounter.service';
           }
         }
       </section>
+
+      @if (transferringEncounter(); as encounter) {
+        <section class="encounters-tab__inline-form">
+          <h3>Transfer — {{ encounter.department ?? 'Unassigned' }} / {{ encounter.location ?? 'Unassigned' }}</h3>
+          <form [formGroup]="transferForm" (ngSubmit)="submitTransfer(encounter.id)">
+            <gl-input label="New Department" formControlName="department" />
+            <gl-input label="New Location" formControlName="location" />
+            <gl-input label="Reason" formControlName="reason" />
+            <gl-button [loading]="transferring()" [disabled]="transferForm.invalid" (pressed)="submitTransfer(encounter.id)">
+              Submit
+            </gl-button>
+            <gl-button variant="secondary" (pressed)="transferringEncounter.set(null)">Cancel</gl-button>
+          </form>
+        </section>
+      }
     </div>
   `,
 })
@@ -75,6 +93,8 @@ export class EncountersTabComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly opening = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly transferringEncounter = signal<Encounter | null>(null);
+  protected readonly transferring = signal(false);
 
   protected readonly encounterTypeOptions = ENCOUNTER_TYPE_OPTIONS;
 
@@ -86,6 +106,12 @@ export class EncountersTabComponent implements OnInit {
     chiefComplaint: [''],
     facility: ['', Validators.required],
     department: [''],
+  });
+
+  protected readonly transferForm = this.formBuilder.nonNullable.group({
+    department: [''],
+    location: [''],
+    reason: ['', Validators.required],
   });
 
   ngOnInit(): void {
@@ -152,6 +178,33 @@ export class EncountersTabComponent implements OnInit {
         this.load(true);
       },
       error: () => this.toastService.error('Failed to cancel encounter.'),
+    });
+  }
+
+  protected openTransferForm(encounter: Encounter): void {
+    this.transferForm.reset({ department: '', location: '', reason: '' });
+    this.transferringEncounter.set(encounter);
+  }
+
+  protected submitTransfer(id: string): void {
+    if (this.transferForm.invalid) {
+      return;
+    }
+
+    const value = this.transferForm.getRawValue();
+    this.transferring.set(true);
+
+    this.encounterService.transfer(id, value.department || null, value.location || null, value.reason).subscribe({
+      next: () => {
+        this.toastService.success('Encounter transferred.');
+        this.transferring.set(false);
+        this.transferringEncounter.set(null);
+        this.load(true);
+      },
+      error: () => {
+        this.toastService.error('Failed to transfer encounter.');
+        this.transferring.set(false);
+      },
     });
   }
 

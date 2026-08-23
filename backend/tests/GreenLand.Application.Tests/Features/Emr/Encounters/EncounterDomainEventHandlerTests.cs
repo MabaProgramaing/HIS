@@ -83,5 +83,23 @@ public class EncounterDomainEventHandlerTests : IDisposable
         Assert.Contains("Patient no-show", timelineEvent!.Summary);
     }
 
+    [Fact]
+    public async Task EncounterTransferred_CreatesTimelineEventWithFromAndToInSummary()
+    {
+        var handler = new EncounterTransferredDomainEventHandler(_fixture.DbContext);
+        var domainEvent = new EncounterTransferredDomainEvent(
+            _encounterId, _patientId, "Emergency", "ICU", "ED-Bay-3", "ICU-Room-5", "Respiratory decompensation", DateTimeOffset.UtcNow);
+
+        await handler.Handle(new DomainEventNotification<EncounterTransferredDomainEvent>(domainEvent), CancellationToken.None);
+
+        var timelineEvent = await _fixture.DbContext.ClinicalTimelineEvents
+            .FirstOrDefaultAsync(e => e.PatientId == _patientId && e.EventType == ClinicalTimelineEventTypes.EncounterTransferred);
+
+        Assert.NotNull(timelineEvent);
+        Assert.Equal(_encounterId, timelineEvent!.EncounterId);
+        Assert.Contains("Emergency", timelineEvent.Summary);
+        Assert.Contains("ICU", timelineEvent.Summary);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

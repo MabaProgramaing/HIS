@@ -29,4 +29,8 @@ export class EncounterService {
   cancel(id: string, reason: string): Observable<void> {
     return this.apiClient.put<void>(`/emr/encounters/${id}/cancel`, { reason });
   }
+
+  transfer(id: string, department: string | null, location: string | null, reason: string): Observable<void> {
+    return this.apiClient.put<void>(`/emr/encounters/${id}/transfer`, { department, location, reason });
+  }
 }

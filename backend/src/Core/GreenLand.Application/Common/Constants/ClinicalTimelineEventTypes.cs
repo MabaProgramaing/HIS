@@ -10,6 +10,7 @@ public static class ClinicalTimelineEventTypes
     public const string EncounterOpened = "emr.encounter.opened";
     public const string EncounterCompleted = "emr.encounter.completed";
     public const string EncounterCancelled = "emr.encounter.cancelled";
+    public const string EncounterTransferred = "emr.encounter.transferred";
     public const string ProblemIdentified = "emr.problem.identified";
     public const string ProblemStatusChanged = "emr.problem.status_changed";
     public const string DiagnosisRecorded = "emr.diagnosis.recorded";
