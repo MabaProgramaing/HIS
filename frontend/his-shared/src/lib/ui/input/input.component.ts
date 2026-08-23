@@ -9,7 +9,12 @@ let nextId = 0;
   template: `
     <div class="gl-input">
       @if (label()) {
-        <label [for]="id" class="gl-input__label">{{ label() }}</label>
+        <label [for]="id" class="gl-input__label">
+          {{ label() }}
+          @if (required()) {
+            <span class="gl-input__required" aria-hidden="true">*</span>
+          }
+        </label>
       }
       <input
         [id]="id"
@@ -19,6 +24,7 @@ let nextId = 0;
         [placeholder]="placeholder()"
         [value]="value()"
         [disabled]="disabled()"
+        [dir]="dir()"
         (input)="onInput($event)"
         (blur)="onTouched()"
       />
@@ -43,6 +49,8 @@ export class InputComponent implements ControlValueAccessor {
   readonly type = input<'text' | 'email' | 'password' | 'number'>('text');
   readonly placeholder = input<string>('');
   readonly errorMessage = input<string | null>(null);
+  readonly dir = input<'ltr' | 'rtl' | 'auto'>('auto');
+  readonly required = input(false);
 
   protected readonly value = signal('');
   protected readonly disabled = signal(false);

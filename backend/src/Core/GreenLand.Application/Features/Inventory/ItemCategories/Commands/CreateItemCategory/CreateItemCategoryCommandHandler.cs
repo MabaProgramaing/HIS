@@ -18,7 +18,7 @@ public sealed class CreateItemCategoryCommandHandler(IUnitOfWork unitOfWork, IAp
         if (exists)
             return Result.Failure<Guid>(Error.Conflict("ItemCategory.CodeTaken", $"Category code '{code}' is already in use."));
 
-        var category = ItemCategory.Create(request.Code, request.Name);
+        var category = ItemCategory.Create(request.Code, request.Name, request.ArabicName);
 
         await unitOfWork.Repository<ItemCategory>().AddAsync(category, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

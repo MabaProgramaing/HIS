@@ -1,0 +1,110 @@
+.supplier-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.supplier-page__grid {
+  display: grid;
+  grid-template-columns: minmax(18rem, 22rem) 1fr;
+  gap: var(--gl-space-6);
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.supplier-page__card {
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.supplier-page__card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+}
+
+.supplier-page__card-title {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+}
+
+.supplier-page__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+
+  input[type='checkbox'] {
+    accent-color: var(--gl-color-primary);
+    cursor: pointer;
+  }
+}
+
+.supplier-page__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.supplier-page__form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.supplier-page__table-wrap {
+  overflow-x: auto;
+}
+
+.supplier-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    text-align: left;
+    padding: var(--gl-space-3);
+    border-bottom: 1px solid var(--gl-color-border);
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--gl-color-text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  tbody tr:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
+.supplier-page__code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.supplier-page__actions-col {
+  text-align: right;
+  white-space: nowrap;
+}

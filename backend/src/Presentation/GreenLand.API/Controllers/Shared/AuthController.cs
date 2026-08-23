@@ -1,11 +1,15 @@
 using System.Security.Cryptography;
 using GreenLand.API.Extensions;
+using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Shared.Auth.Commands.ChangePassword;
 using GreenLand.Application.Features.Shared.Auth.Commands.DisableMfa;
 using GreenLand.Application.Features.Shared.Auth.Commands.EnableMfa;
 using GreenLand.Application.Features.Shared.Auth.Commands.Login;
 using GreenLand.Application.Features.Shared.Auth.Commands.Logout;
+using GreenLand.Application.Features.Shared.Auth.Commands.MarkSessionCompromised;
 using GreenLand.Application.Features.Shared.Auth.Commands.RefreshAccessToken;
+using GreenLand.Application.Features.Shared.Auth.Commands.RevokeAllSessions;
+using GreenLand.Application.Features.Shared.Auth.Commands.RevokeOtherSessions;
 using GreenLand.Application.Features.Shared.Auth.Commands.SetupMfa;
 using GreenLand.Application.Features.Shared.Auth.Commands.VerifyMfa;
 using GreenLand.Application.Features.Shared.Auth.Commands.RevokeSession;
@@ -27,7 +31,9 @@ namespace GreenLand.API.Controllers.Shared;
 [ApiController]
 [Route("api/v{version:apiVersion}/auth")]
 [Asp.Versioning.ApiVersion(1.0)]
-public sealed class AuthController(ISender sender, IConfiguration configuration, IWebHostEnvironment environment) : ControllerBase
+public sealed class AuthController(
+    ISender sender, IConfiguration configuration, IWebHostEnvironment environment, IClientNetworkContextResolver networkContextResolver)
+    : ControllerBase
 {
     private const string RefreshTokenCookieName = "refreshToken";
     private const string CsrfCookieName = "XSRF-TOKEN";
@@ -62,7 +68,7 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(
-            new LoginCommand(request.Username, request.Password, HttpContext.Connection.RemoteIpAddress?.ToString()),
+            new LoginCommand(request.Username, request.Password, ClientIp, UserAgent),
             cancellationToken);
 
         if (!result.IsSuccess)
@@ -78,7 +84,7 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
     public async Task<IActionResult> VerifyMfa(VerifyMfaRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(
-            new VerifyMfaCommand(request.MfaChallengeToken, request.Code, HttpContext.Connection.RemoteIpAddress?.ToString()),
+            new VerifyMfaCommand(request.MfaChallengeToken, request.Code, ClientIp, UserAgent),
             cancellationToken);
 
         return result.IsSuccess ? CompleteLogin(result.Value) : result.ToActionResult(this);
@@ -153,8 +159,7 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
     public async Task<IActionResult> CompletePasskeyLogin(CompletePasskeyLoginRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(
-            new CompletePasskeyLoginCommand(
-                request.ChallengeToken, request.AssertionResponseJson, HttpContext.Connection.RemoteIpAddress?.ToString()),
+            new CompletePasskeyLoginCommand(request.ChallengeToken, request.AssertionResponseJson, ClientIp, UserAgent),
             cancellationToken);
 
         return result.IsSuccess ? CompleteLogin(result.Value) : result.ToActionResult(this);
@@ -168,11 +173,41 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
         return result.ToActionResult(this);
     }
 
-    [HttpDelete("sessions/{familyId:guid}")]
+    [HttpDelete("sessions/{sessionId:guid}")]
     [Authorize]
-    public async Task<IActionResult> RevokeSession(Guid familyId, CancellationToken cancellationToken)
+    public async Task<IActionResult> RevokeSession(Guid sessionId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new RevokeSessionCommand(familyId), cancellationToken);
+        var result = await sender.Send(new RevokeSessionCommand(sessionId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("sessions/revoke-others")]
+    [Authorize]
+    public async Task<IActionResult> RevokeOtherSessions(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RevokeOtherSessionsCommand(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("sessions/revoke-all")]
+    [Authorize]
+    public async Task<IActionResult> RevokeAllSessions(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RevokeAllSessionsCommand(), cancellationToken);
+
+        if (!result.IsSuccess)
+            return result.ToActionResult(this);
+
+        // The caller's own session is among the ones just revoked -- its cookies are now dead weight.
+        ClearSessionCookies();
+        return NoContent();
+    }
+
+    [HttpPost("sessions/{sessionId:guid}/compromised")]
+    [Authorize]
+    public async Task<IActionResult> MarkSessionCompromised(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new MarkSessionCompromisedCommand(sessionId), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -185,9 +220,7 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
         if (!IsCsrfTokenValid())
             return Unauthorized(new { title = "Auth.CsrfMismatch", detail = "CSRF token missing or invalid." });
 
-        var result = await sender.Send(
-            new RefreshAccessTokenCommand(refreshToken, HttpContext.Connection.RemoteIpAddress?.ToString()),
-            cancellationToken);
+        var result = await sender.Send(new RefreshAccessTokenCommand(refreshToken, ClientIp), cancellationToken);
 
         if (!result.IsSuccess)
         {
@@ -207,6 +240,10 @@ public sealed class AuthController(ISender sender, IConfiguration configuration,
         ClearSessionCookies();
         return NoContent();
     }
+
+    private string? ClientIp => networkContextResolver.Resolve().CanonicalIp;
+
+    private string? UserAgent => Request.Headers.UserAgent.ToString() is { Length: > 0 } value ? value : null;
 
     private IActionResult CompleteLogin(AuthTokensDto tokens)
     {

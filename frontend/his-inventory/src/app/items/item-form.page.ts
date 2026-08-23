@@ -20,52 +20,63 @@ import { ItemService } from './item.service';
       <div class="item-form">
         <h1>{{ isEditMode() ? 'Edit Item' : 'New Item' }}</h1>
 
-        <form [formGroup]="form" (ngSubmit)="save()">
-          @if (!isEditMode()) {
-            <gl-input label="Code" formControlName="code" />
-          }
-          <gl-input label="Name" formControlName="name" />
-          <gl-input label="Arabic Name" formControlName="arabicName" />
-          <gl-input label="Description" formControlName="description" />
+        <form [formGroup]="form" (ngSubmit)="save()" class="item-form__card">
+          <div class="item-form__section-title">Identification</div>
 
-          <label class="item-form__field">
-            Category
-            <select formControlName="categoryId">
-              <option [ngValue]="null">Select category...</option>
-              @for (category of categories(); track category.id) {
-                <option [ngValue]="category.id">{{ category.name }}</option>
-              }
-            </select>
-          </label>
+          <div class="item-form__row">
+            @if (!isEditMode()) {
+              <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. GLV-100" />
+            }
+            <gl-input label="Name (English)" formControlName="name" [required]="true" placeholder="Nitrile Gloves" />
+          </div>
 
-          <label class="item-form__field">
-            Base Unit of Measure
-            <select formControlName="baseUomId">
-              <option [ngValue]="null">Select UOM...</option>
-              @for (uom of unitsOfMeasure(); track uom.id) {
-                <option [ngValue]="uom.id">{{ uom.name }} ({{ uom.code }})</option>
-              }
-            </select>
-          </label>
+          <div class="item-form__row">
+            <gl-input label="Name (Arabic)" formControlName="arabicName" dir="rtl" placeholder="قفازات نيتريل" />
+            <gl-input label="Description" formControlName="description" placeholder="Optional notes" />
+          </div>
 
-          <label class="item-form__checkbox">
-            <input type="checkbox" formControlName="lotTrackingRequired" />
-            Lot tracking required
-          </label>
+          <div class="item-form__section-title">Classification</div>
 
-          <label class="item-form__checkbox">
-            <input type="checkbox" formControlName="expiryTrackingRequired" />
-            Expiry tracking required
-          </label>
+          <div class="item-form__row">
+            <label class="item-form__field">
+              Category <span class="item-form__required" aria-hidden="true">*</span>
+              <select class="item-form__select" formControlName="categoryId">
+                <option [ngValue]="null">Select category...</option>
+                @for (category of categories(); track category.id) {
+                  <option [ngValue]="category.id">{{ category.name }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="item-form__field">
+              Base Unit of Measure <span class="item-form__required" aria-hidden="true">*</span>
+              <select class="item-form__select" formControlName="baseUomId">
+                <option [ngValue]="null">Select UOM...</option>
+                @for (uom of unitsOfMeasure(); track uom.id) {
+                  <option [ngValue]="uom.id">{{ uom.name }} ({{ uom.code }})</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          <div class="item-form__section-title">Tracking</div>
+
+          <div class="item-form__checkbox-row">
+            <label class="item-form__checkbox">
+              <input type="checkbox" formControlName="lotTrackingRequired" />
+              Lot tracking required
+            </label>
+
+            <label class="item-form__checkbox">
+              <input type="checkbox" formControlName="expiryTrackingRequired" />
+              Expiry tracking required
+            </label>
+          </div>
 
           <div class="item-form__actions">
             <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
             @if (isEditMode()) {
-              <gl-button
-                variant="danger"
-                [loading]="togglingActive()"
-                (pressed)="toggleActive()"
-              >
+              <gl-button variant="danger" [loading]="togglingActive()" (pressed)="toggleActive()">
                 {{ isActive() ? 'Deactivate' : 'Activate' }}
               </gl-button>
             }
@@ -75,6 +86,7 @@ import { ItemService } from './item.service';
       </div>
     </gl-app-shell-layout>
   `,
+  styleUrl: './item-form.page.scss',
 })
 export class ItemFormPage {
   private readonly itemService = inject(ItemService);

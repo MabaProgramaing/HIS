@@ -1,6 +1,7 @@
 using System.Reflection;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WebAuthnCredential> WebAuthnCredentials => Set<WebAuthnCredential>();
 
+    public DbSet<Session> Sessions => Set<Session>();
+
     public DbSet<Item> Items => Set<Item>();
 
     public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
@@ -45,6 +48,22 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
 
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
+
+    public DbSet<Patient> Patients => Set<Patient>();
+
+    public DbSet<Encounter> Encounters => Set<Encounter>();
+
+    public DbSet<Problem> Problems => Set<Problem>();
+
+    public DbSet<Diagnosis> Diagnoses => Set<Diagnosis>();
+
+    public DbSet<PastMedicalHistoryEntry> PastMedicalHistoryEntries => Set<PastMedicalHistoryEntry>();
+
+    public DbSet<FamilyHistoryEntry> FamilyHistoryEntries => Set<FamilyHistoryEntry>();
+
+    public DbSet<SocialHistoryEntry> SocialHistoryEntries => Set<SocialHistoryEntry>();
+
+    public DbSet<ClinicalTimelineEvent> ClinicalTimelineEvents => Set<ClinicalTimelineEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

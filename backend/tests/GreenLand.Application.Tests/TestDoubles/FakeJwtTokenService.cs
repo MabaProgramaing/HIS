@@ -9,7 +9,7 @@ public sealed class FakeJwtTokenService : IJwtTokenService
 
     public List<IReadOnlyCollection<string>> IssuedPermissionSets { get; } = [];
 
-    public AccessTokenResult GenerateAccessToken(AppUser user, IReadOnlyCollection<string> permissions)
+    public AccessTokenResult GenerateAccessToken(AppUser user, Guid sessionId, IReadOnlyCollection<string> permissions)
     {
         IssuedPermissionSets.Add(permissions);
         return new AccessTokenResult($"access-token-for-{user.Id}", DateTimeOffset.UtcNow.AddMinutes(15));

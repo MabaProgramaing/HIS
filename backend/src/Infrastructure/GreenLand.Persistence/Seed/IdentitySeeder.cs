@@ -38,6 +38,21 @@ public static class IdentitySeeder
         ("admin:audit:read", "Read the security audit trail.")
     ];
 
+    private static readonly (string Code, string Description)[] EmrPermissions =
+    [
+        ("emr:patients:read", "View patient demographics and search patients."),
+        ("emr:patients:write", "Create and update patient demographics."),
+        ("emr:encounters:read", "View clinical encounters."),
+        ("emr:encounters:write", "Open, complete, and cancel clinical encounters."),
+        ("emr:problems:read", "View the patient problem list."),
+        ("emr:problems:write", "Add problems and update problem status."),
+        ("emr:diagnoses:read", "View diagnoses."),
+        ("emr:diagnoses:write", "Add diagnoses and update diagnosis status."),
+        ("emr:history:read", "View past medical, family, and social history."),
+        ("emr:history:write", "Add past medical, family, and social history entries."),
+        ("emr:timeline:read", "View the longitudinal patient clinical timeline.")
+    ];
+
     private const string AdministratorRoleName = "Administrator";
 
     public static async Task SeedAsync(
@@ -48,7 +63,7 @@ public static class IdentitySeeder
         CancellationToken cancellationToken = default)
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
-        var catalog = ModulePermissions.Concat(AdminPermissions);
+        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))

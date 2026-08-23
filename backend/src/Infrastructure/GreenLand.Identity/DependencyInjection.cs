@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITotpService, TotpService>();
         services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
+        services.AddSingleton<IUserAgentParser, UserAgentParser>();
 
         var webAuthnSettings = configuration.GetSection(WebAuthnSettings.SectionName).Get<WebAuthnSettings>()
             ?? throw new InvalidOperationException("WebAuthn configuration section is missing.");

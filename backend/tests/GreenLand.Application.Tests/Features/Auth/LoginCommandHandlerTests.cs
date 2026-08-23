@@ -39,7 +39,7 @@ public class LoginCommandHandlerTests : IDisposable
     {
         var user = SeedUser("alice", "Secret123!");
 
-        var result = await CreateHandler().Handle(new LoginCommand("alice", "Secret123!", "127.0.0.1"), CancellationToken.None);
+        var result = await CreateHandler().Handle(new LoginCommand("alice", "Secret123!", "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.False(result.Value.RequiresMfa);
@@ -53,7 +53,7 @@ public class LoginCommandHandlerTests : IDisposable
     {
         var user = SeedUser("bob", "Correct1!");
 
-        var result = await CreateHandler().Handle(new LoginCommand("bob", "Wrong!", "127.0.0.1"), CancellationToken.None);
+        var result = await CreateHandler().Handle(new LoginCommand("bob", "Wrong!", "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("Auth.InvalidCredentials", result.FirstError.Code);
@@ -71,7 +71,7 @@ public class LoginCommandHandlerTests : IDisposable
         for (var i = 0; i < 5; i++)
         {
             _fixture.DbContext.ChangeTracker.Clear();
-            await CreateHandler().Handle(new LoginCommand("carol", "Wrong!", "127.0.0.1"), CancellationToken.None);
+            await CreateHandler().Handle(new LoginCommand("carol", "Wrong!", "127.0.0.1", "test-agent"), CancellationToken.None);
         }
 
         var reloaded = await _fixture.DbContext.AppUsers.SingleAsync(u => u.Username == "carol");
@@ -87,11 +87,11 @@ public class LoginCommandHandlerTests : IDisposable
         for (var i = 0; i < 5; i++)
         {
             _fixture.DbContext.ChangeTracker.Clear();
-            await CreateHandler().Handle(new LoginCommand("dave", "Wrong!", "127.0.0.1"), CancellationToken.None);
+            await CreateHandler().Handle(new LoginCommand("dave", "Wrong!", "127.0.0.1", "test-agent"), CancellationToken.None);
         }
 
         _fixture.DbContext.ChangeTracker.Clear();
-        var result = await CreateHandler().Handle(new LoginCommand("dave", "Correct1!", "127.0.0.1"), CancellationToken.None);
+        var result = await CreateHandler().Handle(new LoginCommand("dave", "Correct1!", "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("Auth.AccountLocked", result.FirstError.Code);
@@ -109,7 +109,7 @@ public class LoginCommandHandlerTests : IDisposable
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var result = await CreateHandler().Handle(new LoginCommand("erin", "Correct1!", "127.0.0.1"), CancellationToken.None);
+        var result = await CreateHandler().Handle(new LoginCommand("erin", "Correct1!", "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.True(result.Value.RequiresMfa);
@@ -122,7 +122,7 @@ public class LoginCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WithNonExistentUsername_ReturnsGenericInvalidCredentials()
     {
-        var result = await CreateHandler().Handle(new LoginCommand("nobody", "whatever", "127.0.0.1"), CancellationToken.None);
+        var result = await CreateHandler().Handle(new LoginCommand("nobody", "whatever", "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("Auth.InvalidCredentials", result.FirstError.Code);
@@ -133,7 +133,7 @@ public class LoginCommandHandlerTests : IDisposable
     {
         SeedUser("frank", "Correct1!", isActive: false);
 
-        var result = await CreateHandler().Handle(new LoginCommand("frank", "Correct1!", "127.0.0.1"), CancellationToken.None);
+        var result = await CreateHandler().Handle(new LoginCommand("frank", "Correct1!", "127.0.0.1", "test-agent"), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("Auth.InvalidCredentials", result.FirstError.Code);

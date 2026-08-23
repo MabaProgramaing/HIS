@@ -96,7 +96,8 @@ public sealed class LoginCommandHandler(
             return Result.Success(new LoginResultDto(RequiresMfa: true, MfaChallengeToken: challengeToken, Tokens: null));
         }
 
-        var tokens = await authTokenIssuer.IssueNewSessionAsync(user, request.IpAddress, cancellationToken);
+        var tokens = await authTokenIssuer.IssueNewSessionAsync(
+            user, new NewSessionContext(request.IpAddress, request.UserAgent, "password", MfaCompleted: false), cancellationToken);
 
         await auditService.RecordAsync(
             AuditEventTypes.LoginSucceeded, AuditResults.Success,

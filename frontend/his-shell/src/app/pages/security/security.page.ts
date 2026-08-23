@@ -5,6 +5,7 @@ import { toDataURL } from 'qrcode';
 import {
   AccountService,
   AdminPageLayoutComponent,
+  AuthService,
   ButtonComponent,
   ConfirmDialogService,
   InputComponent,
@@ -17,6 +18,9 @@ import {
   type Passkey,
   type Session,
 } from '@greenland/his-shared';
+
+/** "Active now" badge threshold -- otherwise a relative/absolute last-active time is shown instead. */
+const ACTIVE_NOW_THRESHOLD_MS = 2 * 60 * 1000;
 
 type Step = 'loading' | 'overview' | 'setup-qr' | 'setup-recovery-codes' | 'disable-confirm';
 
@@ -31,6 +35,7 @@ export class SecurityPage {
   private readonly fb = inject(FormBuilder);
   private readonly mfaService = inject(MfaService);
   private readonly accountService = inject(AccountService);
+  private readonly authService = inject(AuthService);
   private readonly sessionsService = inject(SessionsService);
   private readonly webAuthnService = inject(WebAuthnService);
   private readonly confirmDialog = inject(ConfirmDialogService);
@@ -48,6 +53,9 @@ export class SecurityPage {
 
   protected readonly sessions = signal<readonly Session[]>([]);
   protected readonly revokingSessionId = signal<string | null>(null);
+  protected readonly markingCompromisedId = signal<string | null>(null);
+  protected readonly revokingOthers = signal(false);
+  protected readonly revokingAll = signal(false);
 
   protected readonly changePasswordSubmitting = signal(false);
   protected readonly changePasswordError = signal<string | null>(null);
@@ -167,7 +175,7 @@ export class SecurityPage {
 
     const confirmed = await this.confirmDialog.confirm({
       title: 'Sign out session',
-      message: 'This device will be signed out immediately.',
+      message: `Sign out "${this.deviceLabel(session)}"? This device will be signed out immediately.`,
       variant: 'danger',
     });
 
@@ -175,9 +183,9 @@ export class SecurityPage {
       return;
     }
 
-    this.revokingSessionId.set(session.familyId);
+    this.revokingSessionId.set(session.id);
 
-    this.sessionsService.revoke(session.familyId).subscribe({
+    this.sessionsService.revoke(session.id).subscribe({
       next: () => {
         this.revokingSessionId.set(null);
         this.toast.success('Session revoked.');
@@ -188,6 +196,106 @@ export class SecurityPage {
         this.toast.error(error.detail);
       },
     });
+  }
+
+  protected async revokeOtherSessions(): Promise<void> {
+    if (this.revokingOthers()) {
+      return;
+    }
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Sign out all other sessions',
+      message: 'Every other device currently signed in to your account will be signed out. This device stays signed in.',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.revokingOthers.set(true);
+
+    this.sessionsService.revokeOthers().subscribe({
+      next: () => {
+        this.revokingOthers.set(false);
+        this.toast.success('Signed out of all other sessions.');
+        this.loadSessions();
+      },
+      error: (error: AppError) => {
+        this.revokingOthers.set(false);
+        this.toast.error(error.detail);
+      },
+    });
+  }
+
+  protected async signOutEverywhere(): Promise<void> {
+    if (this.revokingAll()) {
+      return;
+    }
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Sign out everywhere',
+      message: 'This will sign out every device, including this one. You will need to sign in again.',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.revokingAll.set(true);
+
+    this.sessionsService.revokeAll().subscribe({
+      next: () => {
+        // The server already revoked and cleared this session's own cookies -- logout() here just
+        // syncs local/in-memory state and other open tabs (BroadcastChannel) before redirecting.
+        this.authService.logout().subscribe(() => this.authService.redirectToLogin());
+      },
+      error: (error: AppError) => {
+        this.revokingAll.set(false);
+        this.toast.error(error.detail);
+      },
+    });
+  }
+
+  protected async markCompromised(session: Session): Promise<void> {
+    if (this.markingCompromisedId()) {
+      return;
+    }
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: "This wasn't me",
+      message: `"${this.deviceLabel(session)}" will be marked compromised and signed out immediately.`,
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.markingCompromisedId.set(session.id);
+
+    this.sessionsService.markCompromised(session.id).subscribe({
+      next: () => {
+        this.markingCompromisedId.set(null);
+        this.toast.success('Session marked compromised and signed out.');
+        this.loadSessions();
+      },
+      error: (error: AppError) => {
+        this.markingCompromisedId.set(null);
+        this.toast.error(error.detail);
+      },
+    });
+  }
+
+  protected deviceLabel(session: Session): string {
+    const browser = session.device.browser ?? 'Unknown browser';
+    const os = session.device.operatingSystem;
+    return os ? `${browser} on ${os}` : browser;
+  }
+
+  protected isActiveNow(session: Session): boolean {
+    return Date.now() - new Date(session.lastSeenAt).getTime() <= ACTIVE_NOW_THRESHOLD_MS;
   }
 
   private loadSessions(): void {

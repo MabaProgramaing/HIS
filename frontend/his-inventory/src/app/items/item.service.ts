@@ -31,11 +31,14 @@ export class ItemService {
     return this.apiClient.put<void>(`/inventory/items/${id}/active`, { isActive });
   }
 
-  listCategories(): Observable<ItemCategory[]> {
-    return this.apiClient.get<ItemCategory[]>('/inventory/item-categories');
+  listCategories(includeInactive = false): Observable<ItemCategory[]> {
+    return this.apiClient.get<ItemCategory[]>('/inventory/item-categories', { includeInactive });
   }
 
-  createCategory(request: { code: string; name: string }, idempotencyKey: string): Observable<{ id: string }> {
+  createCategory(
+    request: { code: string; name: string; arabicName: string | null },
+    idempotencyKey: string,
+  ): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/inventory/item-categories', request, idempotencyKey);
   }
 
@@ -43,11 +46,14 @@ export class ItemService {
     return this.apiClient.put<void>(`/inventory/item-categories/${id}/active`, { isActive });
   }
 
-  listUnitsOfMeasure(): Observable<UnitOfMeasure[]> {
-    return this.apiClient.get<UnitOfMeasure[]>('/inventory/units-of-measure');
+  listUnitsOfMeasure(includeInactive = false): Observable<UnitOfMeasure[]> {
+    return this.apiClient.get<UnitOfMeasure[]>('/inventory/units-of-measure', { includeInactive });
   }
 
-  createUnitOfMeasure(request: { code: string; name: string }, idempotencyKey: string): Observable<{ id: string }> {
+  createUnitOfMeasure(
+    request: { code: string; name: string; arabicName: string | null },
+    idempotencyKey: string,
+  ): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/inventory/units-of-measure', request, idempotencyKey);
   }
 

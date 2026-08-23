@@ -16,7 +16,7 @@ public sealed class JwtTokenService(IOptions<JwtSettings> jwtOptions) : IJwtToke
 
     public TimeSpan RefreshTokenLifetime => TimeSpan.FromDays(_settings.RefreshTokenExpiryDays);
 
-    public AccessTokenResult GenerateAccessToken(AppUser user, IReadOnlyCollection<string> permissions)
+    public AccessTokenResult GenerateAccessToken(AppUser user, Guid sessionId, IReadOnlyCollection<string> permissions)
     {
         var expiresAt = DateTimeOffset.UtcNow.AddMinutes(_settings.AccessTokenExpiryMinutes);
 
@@ -25,6 +25,7 @@ public sealed class JwtTokenService(IOptions<JwtSettings> jwtOptions) : IJwtToke
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.Username),
+            new(GreenLandClaimTypes.SessionId, sessionId.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 

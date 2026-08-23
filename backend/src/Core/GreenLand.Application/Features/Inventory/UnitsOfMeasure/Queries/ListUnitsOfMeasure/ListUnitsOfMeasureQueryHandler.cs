@@ -11,11 +11,14 @@ public sealed class ListUnitsOfMeasureQueryHandler(IApplicationDbContext dbConte
 {
     public async Task<Result<IReadOnlyList<UnitOfMeasureDto>>> Handle(ListUnitsOfMeasureQuery request, CancellationToken cancellationToken)
     {
-        var uoms = await dbContext.UnitsOfMeasure
-            .AsNoTracking()
-            .Where(u => u.IsActive)
+        var query = dbContext.UnitsOfMeasure.AsNoTracking();
+
+        if (!request.IncludeInactive)
+            query = query.Where(u => u.IsActive);
+
+        var uoms = await query
             .OrderBy(u => u.Code)
-            .Select(u => new UnitOfMeasureDto(u.Id, u.Code, u.Name, u.IsActive))
+            .Select(u => new UnitOfMeasureDto(u.Id, u.Code, u.Name, u.ArabicName, u.IsActive))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<UnitOfMeasureDto>>(uoms);

@@ -107,27 +107,80 @@
         }
 
         <section class="admin-card">
-          <h2>Active sessions</h2>
+          <h2>Sessions &amp; devices</h2>
+          <p class="admin-card__hint">
+            Public IP is the address our servers observed for this session -- it may be a VPN, proxy, or shared
+            network address rather than your device's own address.
+          </p>
+
           @if (sessions().length > 0) {
-            <ul class="security-card__sessions">
-              @for (session of sessions(); track session.familyId) {
-                <li>
-                  <div>
-                    <p>{{ session.lastKnownIp ?? 'Unknown location' }}</p>
-                    <p class="admin-card__hint">Since {{ session.startedAt | date: 'medium' }}</p>
+            <ul class="security-card__session-list">
+              @for (session of sessions(); track session.id) {
+                <li class="security-card__session" [class.security-card__session--current]="session.isCurrent">
+                  <div class="security-card__session-header">
+                    <p class="security-card__session-device">{{ deviceLabel(session) }}</p>
+                    @if (session.isCurrent) {
+                      <span class="security-card__badge">This device</span>
+                    } @else if (isActiveNow(session)) {
+                      <span class="security-card__badge security-card__badge--active">Active now</span>
+                    }
                   </div>
-                  <gl-button
-                    variant="danger"
-                    [loading]="revokingSessionId() === session.familyId"
-                    (pressed)="revokeSession(session)"
-                  >
-                    Sign out
-                  </gl-button>
+
+                  <dl class="security-card__session-details">
+                    <div>
+                      <dt>Public IP</dt>
+                      <dd>{{ session.network.ip ?? 'Unknown' }}</dd>
+                    </div>
+                    <div>
+                      <dt>Signed in</dt>
+                      <dd>{{ session.authenticatedAt | date: 'medium' }}</dd>
+                    </div>
+                    <div>
+                      <dt>Last active</dt>
+                      <dd>{{ isActiveNow(session) ? 'Active now' : (session.lastSeenAt | date: 'medium') }}</dd>
+                    </div>
+                    <div>
+                      <dt>Authentication</dt>
+                      <dd>{{ session.authenticationMethod }}{{ session.mfaCompleted ? ' (MFA)' : '' }}</dd>
+                    </div>
+                  </dl>
+
+                  <div class="security-card__session-actions">
+                    @if (!session.isCurrent) {
+                      <gl-button
+                        variant="danger"
+                        [loading]="revokingSessionId() === session.id"
+                        (pressed)="revokeSession(session)"
+                      >
+                        Sign out
+                      </gl-button>
+                      <gl-button
+                        variant="ghost"
+                        [loading]="markingCompromisedId() === session.id"
+                        (pressed)="markCompromised(session)"
+                      >
+                        This wasn't me
+                      </gl-button>
+                    }
+                  </div>
                 </li>
               }
             </ul>
           } @else {
             <p class="admin-card__hint">No active sessions.</p>
+          }
+
+          @if (sessions().length > 0) {
+            <div class="security-card__actions">
+              @if (sessions().length > 1) {
+                <gl-button variant="secondary" [loading]="revokingOthers()" (pressed)="revokeOtherSessions()">
+                  Sign out all other sessions
+                </gl-button>
+              }
+              <gl-button variant="danger" [loading]="revokingAll()" (pressed)="signOutEverywhere()">
+                Sign out everywhere
+              </gl-button>
+            </div>
           }
         </section>
       }

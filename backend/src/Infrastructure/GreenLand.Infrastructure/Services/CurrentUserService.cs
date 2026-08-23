@@ -18,6 +18,15 @@ public sealed class CurrentUserService(IHttpContextAccessor httpContextAccessor)
         }
     }
 
+    public Guid? SessionId
+    {
+        get
+        {
+            var value = User?.FindFirstValue(GreenLandClaimTypes.SessionId);
+            return Guid.TryParse(value, out var id) ? id : null;
+        }
+    }
+
     public string? Username => User?.FindFirstValue(ClaimTypes.Name);
 
     public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;

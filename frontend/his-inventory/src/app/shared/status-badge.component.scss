@@ -1,0 +1,36 @@
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  padding: 0.15rem var(--gl-space-3);
+  border-radius: 999px;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+  }
+
+  &--active {
+    background: color-mix(in srgb, var(--gl-color-success) 14%, transparent);
+    color: var(--gl-color-success);
+
+    &::before {
+      background: var(--gl-color-success);
+    }
+  }
+
+  &--inactive {
+    background: color-mix(in srgb, var(--gl-color-text-muted) 16%, transparent);
+    color: var(--gl-color-text-muted);
+
+    &::before {
+      background: var(--gl-color-text-muted);
+    }
+  }
+}

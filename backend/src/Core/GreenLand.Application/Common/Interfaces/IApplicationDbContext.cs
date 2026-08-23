@@ -1,3 +1,4 @@
+using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,8 @@ public interface IApplicationDbContext
 
     DbSet<WebAuthnCredential> WebAuthnCredentials { get; }
 
+    DbSet<Session> Sessions { get; }
+
     DbSet<Item> Items { get; }
 
     DbSet<ItemCategory> ItemCategories { get; }
@@ -41,6 +44,22 @@ public interface IApplicationDbContext
     DbSet<GoodsReceipt> GoodsReceipts { get; }
 
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
+
+    DbSet<Patient> Patients { get; }
+
+    DbSet<Encounter> Encounters { get; }
+
+    DbSet<Problem> Problems { get; }
+
+    DbSet<Diagnosis> Diagnoses { get; }
+
+    DbSet<PastMedicalHistoryEntry> PastMedicalHistoryEntries { get; }
+
+    DbSet<FamilyHistoryEntry> FamilyHistoryEntries { get; }
+
+    DbSet<SocialHistoryEntry> SocialHistoryEntries { get; }
+
+    DbSet<ClinicalTimelineEvent> ClinicalTimelineEvents { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
