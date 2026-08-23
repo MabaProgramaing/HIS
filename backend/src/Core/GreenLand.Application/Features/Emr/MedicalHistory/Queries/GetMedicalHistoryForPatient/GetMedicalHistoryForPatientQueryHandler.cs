@@ -33,11 +33,16 @@ public sealed class GetMedicalHistoryForPatientQueryHandler(IApplicationDbContex
                 e.AgeOfOnset, e.Notes))
             .ToListAsync(cancellationToken);
 
-        var social = await dbContext.SocialHistoryEntries.AsNoTracking()
+        // Ordered client-side: EF Core's SQLite provider (used by tests) cannot translate ORDER BY
+        // on a DateTimeOffset column to SQL, even though Npgsql/Postgres (production) handles it
+        // natively. The result set here is small (one patient's social history, never paginated),
+        // so sorting after materialization costs nothing and keeps the query provider-portable.
+        var social = (await dbContext.SocialHistoryEntries.AsNoTracking()
             .Where(e => e.PatientId == request.PatientId)
-            .OrderByDescending(e => e.RecordedAt)
             .Select(e => new SocialHistoryEntryDto(e.Id, e.Category.ToString(), e.Detail, e.RecordedAt))
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken))
+            .OrderByDescending(e => e.RecordedAt)
+            .ToList();
 
         return Result.Success(new MedicalHistoryDto(pastMedical, family, social));
     }
