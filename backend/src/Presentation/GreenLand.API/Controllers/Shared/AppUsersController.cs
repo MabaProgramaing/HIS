@@ -1,6 +1,8 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Shared.AppUsers.Commands.AssignRoleToUser;
 using GreenLand.Application.Features.Shared.AppUsers.Commands.CreateAppUser;
+using GreenLand.Application.Features.Shared.AppUsers.Commands.RemoveRoleFromUser;
 using GreenLand.Application.Features.Shared.AppUsers.Queries.GetAppUserById;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +14,8 @@ namespace GreenLand.API.Controllers.Shared;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class AppUsersController(ISender sender) : ControllerBase
 {
+    public sealed record AssignRoleRequest(string RoleName);
+
     [HttpPost]
     [Idempotent]
     public async Task<IActionResult> Create(CreateAppUserCommand command, CancellationToken cancellationToken)
@@ -27,6 +31,20 @@ public sealed class AppUsersController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetAppUserByIdQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("{id:guid}/roles")]
+    public async Task<IActionResult> AssignRole(Guid id, AssignRoleRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AssignRoleToUserCommand(id, request.RoleName), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpDelete("{id:guid}/roles/{roleId:guid}")]
+    public async Task<IActionResult> RemoveRole(Guid id, Guid roleId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RemoveRoleFromUserCommand(id, roleId), cancellationToken);
         return result.ToActionResult(this);
     }
 }

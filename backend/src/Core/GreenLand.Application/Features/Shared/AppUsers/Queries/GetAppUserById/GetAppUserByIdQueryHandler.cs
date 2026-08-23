@@ -22,7 +22,7 @@ public sealed class GetAppUserByIdQueryHandler(IApplicationDbContext dbContext)
                 u.ContactInfo.Email,
                 u.IsActive,
                 u.CreatedAt,
-                u.ModuleAccess))
+                u.Roles.Select(r => r.Name).ToList()))
             .FirstOrDefaultAsync(cancellationToken);
 
         return dto is null

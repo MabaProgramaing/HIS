@@ -5,6 +5,7 @@ using GreenLand.Application;
 using GreenLand.Identity;
 using GreenLand.Infrastructure;
 using GreenLand.Persistence;
+using GreenLand.Persistence.Seed;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
@@ -118,11 +119,14 @@ try
 
     var app = builder.Build();
 
-    if (app.Environment.IsDevelopment())
+    using (var scope = app.Services.CreateScope())
     {
-        using var scope = app.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        dbContext.Database.Migrate();
+
+        if (app.Environment.IsDevelopment())
+            dbContext.Database.Migrate();
+
+        await IdentitySeeder.SeedAsync(dbContext);
     }
 
     app.UseSerilogRequestLogging();

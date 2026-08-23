@@ -10,4 +10,4 @@ public sealed record CreateAppUserCommand(
     string LastName,
     string Email,
     string? PhoneNumber,
-    IReadOnlyList<string>? ModuleAccess = null) : ICommand<Result<Guid>>;
+    IReadOnlyList<string>? RoleNames = null) : ICommand<Result<Guid>>;

@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Shared.Auth.DTOs;
 using GreenLand.Application.Features.Shared.Auth.Specifications;
+using GreenLand.Application.Features.Shared.AppUsers.Specifications;
 using GreenLand.Domain.Entities.Shared;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -52,13 +53,13 @@ public sealed class RefreshAccessTokenCommandHandler(
         if (!existingToken.IsActive)
             return Result.Failure<AuthTokensDto>(InvalidTokenError);
 
-        var user = await unitOfWork.Repository<AppUser>().GetByIdAsync(existingToken.AppUserId, cancellationToken);
+        var user = await unitOfWork.Repository<AppUser>().FirstOrDefaultAsync(
+            new AppUserByIdSpec(existingToken.AppUserId, includeRoles: true), cancellationToken);
 
         if (user is null || !user.IsActive)
             return Result.Failure<AuthTokensDto>(InvalidTokenError);
 
-        var permissions = user.ModuleAccess.Select(m => $"module:{m}").ToList();
-        var accessToken = jwtTokenService.GenerateAccessToken(user, permissions);
+        var accessToken = jwtTokenService.GenerateAccessToken(user, user.EffectivePermissionCodes);
         var rawNewRefreshToken = jwtTokenService.GenerateRefreshToken();
         var newTokenHash = jwtTokenService.HashRefreshToken(rawNewRefreshToken);
         var refreshTokenExpiresAt = DateTimeOffset.UtcNow.Add(jwtTokenService.RefreshTokenLifetime);
@@ -74,7 +75,7 @@ public sealed class RefreshAccessTokenCommandHandler(
         return Result.Success(new AuthTokensDto(
             user.Id,
             user.Username,
-            user.ModuleAccess,
+            user.ModuleAccessCodes,
             accessToken.Token,
             accessToken.ExpiresAt,
             rawNewRefreshToken,

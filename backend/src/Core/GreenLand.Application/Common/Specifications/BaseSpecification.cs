@@ -8,6 +8,8 @@ public abstract class BaseSpecification<T>(Expression<Func<T, bool>>? criteria =
 
     public List<Expression<Func<T, object>>> Includes { get; } = [];
 
+    public List<string> IncludeStrings { get; } = [];
+
     public Expression<Func<T, object>>? OrderBy { get; private set; }
 
     public Expression<Func<T, object>>? OrderByDescending { get; private set; }
@@ -29,6 +31,8 @@ public abstract class BaseSpecification<T>(Expression<Func<T, bool>>? criteria =
     public bool IsKeysetPagingEnabled { get; private set; }
 
     protected void AddInclude(Expression<Func<T, object>> includeExpression) => Includes.Add(includeExpression);
+
+    protected void AddInclude(string includeString) => IncludeStrings.Add(includeString);
 
     protected void ApplyOrderBy(Expression<Func<T, object>> orderByExpression) => OrderBy = orderByExpression;
 

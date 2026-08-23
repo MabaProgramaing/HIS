@@ -16,14 +16,22 @@ public sealed class AppUser : AuditableEntity
 
     public bool IsActive { get; private set; }
 
-    /// <summary>
-    /// Codes of the module apps (e.g. "shell", "emr", "billing") this user may open.
-    /// A minimal stand-in for full RBAC — enough to drive the SSO app launcher and JWT
-    /// permission claims without committing to a Role/Permission schema in the foundation.
-    /// </summary>
-    private readonly List<string> _moduleAccess = [];
+    private readonly List<Role> _roles = [];
 
-    public IReadOnlyCollection<string> ModuleAccess => _moduleAccess;
+    public IReadOnlyCollection<Role> Roles => _roles;
+
+    /// <summary>Union of every permission code granted by the user's roles. Requires Roles.Permissions to be loaded.</summary>
+    public IReadOnlyCollection<string> EffectivePermissionCodes =>
+        _roles.SelectMany(r => r.Permissions).Select(p => p.Code).Distinct().ToList();
+
+    /// <summary>Module codes (e.g. "shell", "emr") derived from "module:*" permissions, for the SSO app launcher.</summary>
+    public IReadOnlyCollection<string> ModuleAccessCodes => ExtractModuleCodes(EffectivePermissionCodes);
+
+    public static IReadOnlyCollection<string> ExtractModuleCodes(IEnumerable<string> permissionCodes) =>
+        permissionCodes
+            .Where(c => c.StartsWith("module:", StringComparison.Ordinal))
+            .Select(c => c["module:".Length..])
+            .ToList();
 
     public int FailedLoginAttempts { get; private set; }
 
@@ -49,8 +57,7 @@ public sealed class AppUser : AuditableEntity
         string username,
         string passwordHash,
         PersonName name,
-        ContactInfo contactInfo,
-        IEnumerable<string>? moduleAccess = null)
+        ContactInfo contactInfo)
     {
         if (string.IsNullOrWhiteSpace(username))
             throw new ArgumentException("Username is required.", nameof(username));
@@ -67,15 +74,20 @@ public sealed class AppUser : AuditableEntity
             IsActive = true
         };
 
-        if (moduleAccess is not null)
-            user._moduleAccess.AddRange(moduleAccess.Select(m => m.Trim().ToLowerInvariant()).Distinct());
-
         user.AddDomainEvent(new AppUserCreatedDomainEvent(user.Id));
 
         return user;
     }
 
     public void Deactivate() => IsActive = false;
+
+    public void AssignRole(Role role)
+    {
+        if (_roles.All(r => r.Id != role.Id))
+            _roles.Add(role);
+    }
+
+    public void RemoveRole(Guid roleId) => _roles.RemoveAll(r => r.Id == roleId);
 
     public void RegisterFailedLoginAttempt()
     {

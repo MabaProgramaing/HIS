@@ -4,12 +4,14 @@ using GreenLand.Application.Features.Shared.Auth.DTOs;
 using GreenLand.Application.Features.Shared.AppUsers.Specifications;
 using GreenLand.Domain.Entities.Shared;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace GreenLand.Application.Features.Shared.Auth.Commands.Login;
 
 public sealed class LoginCommandHandler(
     IUnitOfWork unitOfWork,
+    IApplicationDbContext dbContext,
     IPasswordHasher passwordHasher,
     IJwtTokenService jwtTokenService,
     ILogger<LoginCommandHandler> logger)
@@ -19,6 +21,10 @@ public sealed class LoginCommandHandler(
     {
         var userRepository = unitOfWork.Repository<AppUser>();
 
+        // Deliberately NOT including Roles here: this same instance goes through Update() below for
+        // lockout bookkeeping, and EF's Update() on a detached graph with an eager-loaded many-to-many
+        // collection tries to re-insert the existing join rows (duplicate-key crash). Permissions are
+        // fetched separately as a plain projection instead — see below.
         var user = await userRepository.FirstOrDefaultAsync(new AppUserByUsernameSpec(request.Username), cancellationToken);
 
         if (user is null || !user.IsActive)
@@ -45,8 +51,17 @@ public sealed class LoginCommandHandler(
         user.RegisterSuccessfulLogin();
         userRepository.Update(user);
 
-        var permissions = user.ModuleAccess.Select(m => $"module:{m}").ToList();
-        var accessToken = jwtTokenService.GenerateAccessToken(user, permissions);
+        var permissionCodes = await dbContext.AppUsers
+            .AsNoTracking()
+            .Where(u => u.Id == user.Id)
+            .SelectMany(u => u.Roles)
+            .SelectMany(r => r.Permissions)
+            .Select(p => p.Code)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var moduleAccess = AppUser.ExtractModuleCodes(permissionCodes);
+        var accessToken = jwtTokenService.GenerateAccessToken(user, permissionCodes);
         var rawRefreshToken = jwtTokenService.GenerateRefreshToken();
         var refreshTokenExpiresAt = DateTimeOffset.UtcNow.Add(jwtTokenService.RefreshTokenLifetime);
 
@@ -62,7 +77,7 @@ public sealed class LoginCommandHandler(
         return Result.Success(new AuthTokensDto(
             user.Id,
             user.Username,
-            user.ModuleAccess,
+            moduleAccess,
             accessToken.Token,
             accessToken.ExpiresAt,
             rawRefreshToken,

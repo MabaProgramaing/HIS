@@ -1,6 +1,5 @@
 using GreenLand.Domain.Entities.Shared;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace GreenLand.Persistence.Configurations.Shared;
@@ -39,17 +38,9 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.FailedLoginAttempts).IsRequired();
         builder.Property(u => u.LockedUntil);
 
-        builder.Property(u => u.ModuleAccess)
-            .HasField("_moduleAccess")
-            .UsePropertyAccessMode(PropertyAccessMode.Field)
-            .HasColumnName("ModuleAccess")
-            .HasConversion(
-                v => string.Join(',', v),
-                v => string.IsNullOrEmpty(v) ? new List<string>() : v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),
-                new ValueComparer<IReadOnlyCollection<string>>(
-                    (a, b) => (a ?? Array.Empty<string>()).SequenceEqual(b ?? Array.Empty<string>()),
-                    v => v.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode())),
-                    v => v.ToList()));
+        builder.HasMany(u => u.Roles)
+            .WithMany()
+            .UsingEntity(j => j.ToTable("AppUserRoles", "shared"));
 
         builder.Property(u => u.CreatedAt).IsRequired();
         builder.Property(u => u.RowVersion).IsConcurrencyToken();

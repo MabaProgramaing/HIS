@@ -8,4 +8,4 @@ public sealed record AppUserDto(
     string Email,
     bool IsActive,
     DateTimeOffset CreatedAt,
-    IReadOnlyCollection<string> ModuleAccess);
+    IReadOnlyCollection<string> Roles);
