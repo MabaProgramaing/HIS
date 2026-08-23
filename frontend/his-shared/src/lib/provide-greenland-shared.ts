@@ -1,21 +1,40 @@
 import { EnvironmentProviders, ErrorHandler, makeEnvironmentProviders } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { providePrimeNG } from 'primeng/config';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { GREENLAND_APP_CONFIG } from './config/api-config.token';
 import type { GreenLandAppConfig } from './config/api-config.model';
 import { authInterceptor } from './auth/auth.interceptor';
 import { correlationIdInterceptor } from './http/correlation-id.interceptor';
 import { errorInterceptor } from './http/error.interceptor';
 import { GlobalErrorHandler } from './logging/error-logger.service';
+import { GreenLandPreset } from './theme/greenland-preset';
 
 /**
  * One-call setup for a module app's app.config.ts: registers the app's GreenLandAppConfig,
- * the HTTP interceptor chain (correlation id -> auth -> error normalization), and the global
- * error handler that feeds ErrorBoundaryComponent.
+ * the HTTP interceptor chain (correlation id -> auth -> error normalization), the global
+ * error handler that feeds ErrorBoundaryComponent, and PrimeNG (theme + the services its
+ * ConfirmDialogService/ToastService wrappers delegate to).
  */
 export function provideGreenLandShared(config: GreenLandAppConfig): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: GREENLAND_APP_CONFIG, useValue: config },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideHttpClient(withInterceptors([correlationIdInterceptor, authInterceptor, errorInterceptor])),
+    // provideAnimationsAsync is deprecated (removal intended for Angular v23) but still the only
+    // way to give PrimeNG's overlay/dialog/toast transitions a working Angular Animations root
+    // injector on v22 -- PrimeNG hasn't moved off @angular/animations internally yet.
+    provideAnimationsAsync(),
+    providePrimeNG({
+      theme: {
+        preset: GreenLandPreset,
+        options: { darkModeSelector: '[data-theme="dark"]' },
+      },
+      ripple: true,
+      license: config.primeNgLicenseKey,
+    }),
+    MessageService,
+    ConfirmationService,
   ]);
 }

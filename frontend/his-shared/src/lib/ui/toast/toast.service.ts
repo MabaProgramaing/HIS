@@ -1,21 +1,21 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { MessageService } from 'primeng/api';
 
 export type ToastVariant = 'success' | 'error' | 'info' | 'warning';
 
-export interface Toast {
-  id: number;
-  variant: ToastVariant;
-  message: string;
-}
+const SEVERITY: Record<ToastVariant, 'success' | 'error' | 'info' | 'warn'> = {
+  success: 'success',
+  error: 'error',
+  info: 'info',
+  warning: 'warn',
+};
 
 const DEFAULT_DURATION_MS = 5000;
 
+/** Thin wrapper over PrimeNG's MessageService -- keeps the success/error/info/warning API every page already calls. */
 @Injectable({ providedIn: 'root' })
 export class ToastService {
-  private nextId = 0;
-  private readonly _toasts = signal<Toast[]>([]);
-
-  readonly toasts = this._toasts.asReadonly();
+  private readonly messageService = inject(MessageService);
 
   success(message: string, durationMs = DEFAULT_DURATION_MS): void {
     this.show('success', message, durationMs);
@@ -33,16 +33,12 @@ export class ToastService {
     this.show('warning', message, durationMs);
   }
 
-  dismiss(id: number): void {
-    this._toasts.update((toasts) => toasts.filter((toast) => toast.id !== id));
-  }
-
   private show(variant: ToastVariant, message: string, durationMs: number): void {
-    const id = this.nextId++;
-    this._toasts.update((toasts) => [...toasts, { id, variant, message }]);
-
-    if (durationMs > 0) {
-      setTimeout(() => this.dismiss(id), durationMs);
-    }
+    this.messageService.add({
+      severity: SEVERITY[variant],
+      detail: message,
+      life: durationMs > 0 ? durationMs : undefined,
+      sticky: durationMs <= 0,
+    });
   }
 }

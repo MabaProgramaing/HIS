@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, forwardRef, input, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { InputTextModule } from 'primeng/inputtext';
 
 let nextId = 0;
 
+/** Thin wrapper over PrimeNG's pInputText directive -- keeps the gl-input selector/API (and its own ControlValueAccessor) every page already uses. */
 @Component({
   selector: 'gl-input',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [InputTextModule],
   template: `
     <div class="gl-input">
       @if (label()) {
@@ -17,14 +20,16 @@ let nextId = 0;
         </label>
       }
       <input
+        pInputText
         [id]="id"
         class="gl-input__control"
-        [class.gl-input__control--invalid]="!!errorMessage()"
+        [invalid]="!!errorMessage()"
         [type]="type()"
         [placeholder]="placeholder()"
         [value]="value()"
         [disabled]="disabled()"
         [dir]="dir()"
+        fluid
         (input)="onInput($event)"
         (blur)="onTouched()"
       />
