@@ -4,10 +4,12 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Shared.Auth.Commands.ChangePassword;
 using GreenLand.Application.Features.Shared.Auth.Commands.DisableMfa;
 using GreenLand.Application.Features.Shared.Auth.Commands.EnableMfa;
+using GreenLand.Application.Features.Shared.Auth.Commands.ForgotPassword;
 using GreenLand.Application.Features.Shared.Auth.Commands.Login;
 using GreenLand.Application.Features.Shared.Auth.Commands.Logout;
 using GreenLand.Application.Features.Shared.Auth.Commands.MarkSessionCompromised;
 using GreenLand.Application.Features.Shared.Auth.Commands.RefreshAccessToken;
+using GreenLand.Application.Features.Shared.Auth.Commands.ResetPassword;
 using GreenLand.Application.Features.Shared.Auth.Commands.RevokeAllSessions;
 using GreenLand.Application.Features.Shared.Auth.Commands.RevokeOtherSessions;
 using GreenLand.Application.Features.Shared.Auth.Commands.SetupMfa;
@@ -47,6 +49,8 @@ public sealed class AuthController(
     public sealed record CompletePasskeyRegistrationRequest(string AttestationResponseJson, string Nickname);
     public sealed record BeginPasskeyLoginRequest(string Username);
     public sealed record CompletePasskeyLoginRequest(string ChallengeToken, string AssertionResponseJson);
+    public sealed record ForgotPasswordRequest(string Email);
+    public sealed record ResetPasswordRequest(string Token, string NewPassword);
 
     [HttpGet("me")]
     [Authorize]
@@ -111,6 +115,20 @@ public sealed class AuthController(
     public async Task<IActionResult> DisableMfa(DisableMfaRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new DisableMfaCommand(request.CurrentPassword), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ForgotPasswordCommand(request.Email), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ResetPasswordCommand(request.Token, request.NewPassword), cancellationToken);
         return result.ToActionResult(this);
     }
 
