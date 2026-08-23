@@ -1,0 +1,219 @@
+import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { MedicalHistory, SOCIAL_HISTORY_CATEGORY_OPTIONS, SocialHistoryCategory } from '../../medical-history/medical-history.models';
+import { MedicalHistoryService } from '../../medical-history/medical-history.service';
+
+@Component({
+  selector: 'his-emr-medical-history-tab',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent],
+  template: `
+    <div class="medical-history-tab">
+      <section>
+        <h2>Past Medical History</h2>
+        @if (history(); as h) {
+          @if (h.pastMedicalHistory.length === 0) {
+            <p class="medical-history-tab__empty">None recorded.</p>
+          } @else {
+            <ul class="medical-history-tab__list">
+              @for (entry of h.pastMedicalHistory; track entry.id) {
+                <li>{{ entry.condition }} <span class="medical-history-tab__meta">({{ entry.status }})</span></li>
+              }
+            </ul>
+          }
+        }
+        <form [formGroup]="pastMedicalForm" (ngSubmit)="addPastMedical()" class="medical-history-tab__form">
+          <gl-input label="Condition" formControlName="condition" />
+          <label class="medical-history-tab__field">
+            Onset Date
+            <input type="date" formControlName="onsetDate" />
+          </label>
+          <gl-button [loading]="addingPastMedical()" [disabled]="pastMedicalForm.invalid" (pressed)="addPastMedical()">
+            Add
+          </gl-button>
+        </form>
+      </section>
+
+      <section>
+        <h2>Family History</h2>
+        @if (history(); as h) {
+          @if (h.familyHistory.length === 0) {
+            <p class="medical-history-tab__empty">None recorded.</p>
+          } @else {
+            <ul class="medical-history-tab__list">
+              @for (entry of h.familyHistory; track entry.id) {
+                <li>{{ entry.relationship }}: {{ entry.condition }}</li>
+              }
+            </ul>
+          }
+        }
+        <form [formGroup]="familyForm" (ngSubmit)="addFamily()" class="medical-history-tab__form">
+          <gl-input label="Relationship" formControlName="relationship" />
+          <gl-input label="Condition" formControlName="condition" />
+          <gl-button [loading]="addingFamily()" [disabled]="familyForm.invalid" (pressed)="addFamily()">Add</gl-button>
+        </form>
+      </section>
+
+      <section>
+        <h2>Social History</h2>
+        @if (history(); as h) {
+          @if (h.socialHistory.length === 0) {
+            <p class="medical-history-tab__empty">None recorded.</p>
+          } @else {
+            <ul class="medical-history-tab__list">
+              @for (entry of h.socialHistory; track entry.id) {
+                <li>{{ entry.category }}: {{ entry.detail }}</li>
+              }
+            </ul>
+          }
+        }
+        <form [formGroup]="socialForm" (ngSubmit)="addSocial()" class="medical-history-tab__form">
+          <label class="medical-history-tab__field">
+            Category
+            <select formControlName="category">
+              @for (option of socialCategoryOptions; track option) {
+                <option [ngValue]="option">{{ option }}</option>
+              }
+            </select>
+          </label>
+          <gl-input label="Detail" formControlName="detail" />
+          <gl-button [loading]="addingSocial()" [disabled]="socialForm.invalid" (pressed)="addSocial()">Add</gl-button>
+        </form>
+      </section>
+    </div>
+  `,
+})
+export class MedicalHistoryTabComponent implements OnInit {
+  @Input({ required: true }) patientId!: string;
+
+  private readonly historyService = inject(MedicalHistoryService);
+  private readonly toastService = inject(ToastService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly history = signal<MedicalHistory | null>(null);
+  protected readonly addingPastMedical = signal(false);
+  protected readonly addingFamily = signal(false);
+  protected readonly addingSocial = signal(false);
+
+  protected readonly socialCategoryOptions = SOCIAL_HISTORY_CATEGORY_OPTIONS;
+
+  protected readonly pastMedicalForm = this.formBuilder.nonNullable.group({
+    condition: ['', Validators.required],
+    onsetDate: [''],
+  });
+
+  protected readonly familyForm = this.formBuilder.nonNullable.group({
+    relationship: ['', Validators.required],
+    condition: ['', Validators.required],
+  });
+
+  protected readonly socialForm = this.formBuilder.nonNullable.group({
+    category: ['Smoking' as SocialHistoryCategory, Validators.required],
+    detail: ['', Validators.required],
+  });
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  protected addPastMedical(): void {
+    if (this.pastMedicalForm.invalid) {
+      return;
+    }
+
+    const value = this.pastMedicalForm.getRawValue();
+    this.addingPastMedical.set(true);
+
+    this.historyService
+      .addPastMedical({
+        patientId: this.patientId,
+        condition: value.condition,
+        codeSystem: null,
+        code: null,
+        codeDisplay: null,
+        onsetDate: value.onsetDate || null,
+        notes: null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Past medical history entry added.');
+          this.pastMedicalForm.reset({ condition: '', onsetDate: '' });
+          this.addingPastMedical.set(false);
+          this.load();
+        },
+        error: () => {
+          this.toastService.error('Failed to add past medical history entry.');
+          this.addingPastMedical.set(false);
+        },
+      });
+  }
+
+  protected addFamily(): void {
+    if (this.familyForm.invalid) {
+      return;
+    }
+
+    const value = this.familyForm.getRawValue();
+    this.addingFamily.set(true);
+
+    this.historyService
+      .addFamily({
+        patientId: this.patientId,
+        relationship: value.relationship,
+        condition: value.condition,
+        codeSystem: null,
+        code: null,
+        codeDisplay: null,
+        ageOfOnset: null,
+        notes: null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Family history entry added.');
+          this.familyForm.reset({ relationship: '', condition: '' });
+          this.addingFamily.set(false);
+          this.load();
+        },
+        error: () => {
+          this.toastService.error('Failed to add family history entry.');
+          this.addingFamily.set(false);
+        },
+      });
+  }
+
+  protected addSocial(): void {
+    if (this.socialForm.invalid) {
+      return;
+    }
+
+    const value = this.socialForm.getRawValue();
+    this.addingSocial.set(true);
+
+    this.historyService
+      .addSocial({
+        patientId: this.patientId,
+        category: value.category,
+        detail: value.detail,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Social history entry added.');
+          this.socialForm.reset({ category: 'Smoking', detail: '' });
+          this.addingSocial.set(false);
+          this.load();
+        },
+        error: () => {
+          this.toastService.error('Failed to add social history entry.');
+          this.addingSocial.set(false);
+        },
+      });
+  }
+
+  private load(): void {
+    this.historyService.getForPatient(this.patientId).subscribe({
+      next: (history) => this.history.set(history),
+      error: () => this.toastService.error('Failed to load medical history.'),
+    });
+  }
+}

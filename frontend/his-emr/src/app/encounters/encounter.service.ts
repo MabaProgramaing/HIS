@@ -1,0 +1,32 @@
+import { Injectable, inject } from '@angular/core';
+import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
+import { Observable } from 'rxjs';
+import { Encounter, OpenEncounterRequest } from './encounter.models';
+
+@Injectable({ providedIn: 'root' })
+export class EncounterService {
+  private readonly apiClient = inject(ApiClient);
+
+  listForPatient(patientId: string, afterId: string | null, pageSize = 20): Observable<PaginatedResponse<Encounter>> {
+    return this.apiClient.get<PaginatedResponse<Encounter>>(`/emr/encounters/patient/${patientId}`, {
+      afterId: afterId ?? undefined,
+      pageSize,
+    });
+  }
+
+  getById(id: string): Observable<Encounter> {
+    return this.apiClient.get<Encounter>(`/emr/encounters/${id}`);
+  }
+
+  open(request: OpenEncounterRequest): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/emr/encounters', request, crypto.randomUUID());
+  }
+
+  complete(id: string): Observable<void> {
+    return this.apiClient.put<void>(`/emr/encounters/${id}/complete`, {});
+  }
+
+  cancel(id: string, reason: string): Observable<void> {
+    return this.apiClient.put<void>(`/emr/encounters/${id}/cancel`, { reason });
+  }
+}

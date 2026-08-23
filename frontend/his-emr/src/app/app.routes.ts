@@ -6,6 +6,15 @@ export const appRoutes: Route[] = [
     path: '',
     canActivate: [authGuard, permissionGuard],
     data: { permission: 'module:emr' },
-    loadComponent: () => import('./pages/home/home.page').then((m) => m.HomePage),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'patients' },
+      { path: 'patients', loadComponent: () => import('./patients/patient-list.page').then((m) => m.PatientListPage) },
+      { path: 'patients/new', loadComponent: () => import('./patients/patient-form.page').then((m) => m.PatientFormPage) },
+      {
+        path: 'patients/:id/edit',
+        loadComponent: () => import('./patients/patient-form.page').then((m) => m.PatientFormPage),
+      },
+      { path: 'patients/:id', loadComponent: () => import('./chart/patient-chart.page').then((m) => m.PatientChartPage) },
+    ],
   },
 ];

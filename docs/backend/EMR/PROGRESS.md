@@ -21,8 +21,8 @@ commit after each completed vertical slice. See working-rules memory for full de
 |---|---|---|
 | 0 | Existing System Discovery | ✅ DONE |
 | 1 | EMR Domain Blueprint | ✅ DONE |
-| 2 | Patient Clinical Foundation | 🔵 IN PROGRESS |
-| 3 | Patient Chart UI | ⬜ NOT STARTED |
+| 2 | Patient Clinical Foundation | 🔵 backend done, migration pending (see below) |
+| 3 | Patient Chart UI | 🔵 IN PROGRESS — first vertical slice built |
 | 4 | Anatomical Body Mapping | ⬜ NOT STARTED |
 | 5 | Clinical Documentation | ⬜ NOT STARTED |
 | 6 | Allergies, Vitals, Assessments | ⬜ NOT STARTED |
@@ -49,7 +49,44 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Current Focus
 
-**Phase 2 backend — DONE except the EF migration (blocked, see below). Phase 3 frontend — starting.**
+**Phase 2 backend — DONE except the EF migration (blocked, see below). Phase 3 frontend — first
+vertical slice DONE (build+lint+test green), real end-to-end verification still pending the
+migration.**
+
+Phase 3 frontend delivered, inside the existing `his-emr` Nx app (nothing outside it touched):
+1. `patients/` — `patient.models.ts` (+ `fullName`/`calculateAge` helpers, unit-tested),
+   `patient.service.ts`, `patient-list.page.ts` (cursor-paginated search, mirrors
+   `his-inventory/items/item-list.page.ts`), `patient-form.page.ts` (create + edit-demographics,
+   mirrors `item-form.page.ts`).
+2. `encounters/`, `problems/`, `diagnoses/`, `medical-history/`, `timeline/` — one `.models.ts` +
+   `.service.ts` each, following the `his-inventory` domain-folder convention (models+service
+   colocated, not split into separate folders).
+3. `chart/` — `patient-chart.page.ts` (the Patient Clinical Chart shell: sticky
+   `PatientHeaderComponent` + signal-driven tab switcher, spec §6–§8), `patient-header.component.ts`
+   (reusable, spec §107), and one tab component per `chart/tabs/`: Overview (active problems +
+   recent encounters + recent timeline, each independently loading/skeleton-gated — no
+   placeholder/disconnected sections for unbuilt domains like allergies/vitals, per spec §5),
+   Encounters (open/complete/cancel + list), Problems (add + resolve + list), Diagnoses
+   (encounter-scoped add + patient-wide cursor-paginated list), Medical History (3 sub-sections,
+   each with its own add form), Timeline (cursor-paginated, load-more).
+4. `app.routes.ts` rewritten (nested routes under `module:emr` guard, mirroring
+   `his-inventory/app.routes.ts`); the placeholder `pages/home/home.page.ts` deleted (dead code,
+   nothing referenced it after the route rewrite).
+5. Verified: `nx build his-emr` (dev config) green, `nx lint his-emr` clean, `nx test his-emr`
+   6/6 passing (2 pre-existing smoke tests + 4 new unit tests for the pure demographic helpers).
+
+**Known v1 limitations, deliberately deferred rather than half-built:**
+- Tabs re-fetch on every switch back (no per-tab caching) — simplicity over premature
+  optimization for a first slice; revisit if it's actually slow once real data volumes exist
+  (spec §98 performance concerns matter most at Phase 20).
+- Encounter cancellation reason uses a plain `prompt()` — `ConfirmDialogService` only supports
+  boolean confirm, not text input; acceptable stopgap, not a new shared component invented
+  mid-task.
+- No component-level (TestBed) tests for the new pages yet — matches the codebase-wide gap noted
+  in `PHASE_0_DISCOVERY.md` §... (frontend feature test coverage is ~0 everywhere today, not an
+  EMR-specific shortfall); only pure-function unit tests were added this pass.
+- Real backend integration untested (frontend built against the API *contract*, not a running
+  API) — pending the migration, see Phase 2 status below.
 
 Phase 2 backend delivered:
 1. `Entities/Emr/*`: `Patient`, `Encounter`, `Problem`, `Diagnosis`, `PastMedicalHistoryEntry`,
@@ -65,13 +102,19 @@ Phase 2 backend delivered:
 6. Tests: 20 new Domain tests (`tests/GreenLand.Domain.Tests/Entities/Emr/`), 8 new Application
    tests (`tests/GreenLand.Application.Tests/Features/Emr/`) — all green. Full-solution build green.
 
-**Blocked**: `dotnet ef migrations add` for the new `emr` schema — held per coordination with a
-concurrent session (`greenland-his-dc`) that is mid-way through its own `AddSessions` migration on
-the same `ApplicationDbContext`/`ModelSnapshot.cs`. Agreed: they land theirs first and ping this
-session; only then do I generate the EMR migration (avoids two concurrent `migrations add` runs
-diffing off a stale snapshot). Everything else in Phase 2 backend does not require the DB to exist,
-so it proceeded and is verified by build + unit tests. Real end-to-end (API-against-real-Postgres)
-verification is deferred until the migration exists and both migrations are applied together.
+**Migration status**: the `emr` schema's tables ship inside the *other* session's `AddSessions`
+migration, not a standalone EMR migration. `greenland-his-dc` ran `dotnet ef migrations add
+AddSessions` against the shared model while both our entity sets were compiled in; EF's diff
+captured both feature sets in one generated migration/snapshot (their `Sessions` table +
+`RefreshTokens` FK, and this work's `Patients`/`Encounters`/`Problems`/`Diagnoses`/
+`FamilyHistoryEntries`/`PastMedicalHistoryEntries`/`SocialHistoryEntries`/`ClinicalTimelineEvents`
+tables, all in the `emr` schema). Agreed not to hand-split the generated `Designer.cs`/
+`ModelSnapshot.cs` — too easy to get the fluent-API details subtly wrong by hand. Practical
+consequence: do not run `dotnet ef migrations add` for these EMR entities as they stand — the
+snapshot already matches them, so it would produce an empty no-op migration. A future EMR schema
+change (Phase 4+) will need its own new migration at that point. Waiting on `greenland-his-dc` to
+finish verifying (full test suite + a real-Postgres check of their refresh-token backfill SQL) and
+push before this session runs `dotnet ef database update` and does real end-to-end verification.
 
 Gate before Phase 3 UI work ships as "done": migration applied, full solution build+test green,
 Patient→Encounter→Problem/Diagnosis→Timeline flow verified against a real running API + Postgres
