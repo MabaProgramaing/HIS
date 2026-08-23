@@ -22,6 +22,9 @@ import { ImagingTabComponent } from './tabs/imaging-tab.component';
 import { PathologyTabComponent } from './tabs/pathology-tab.component';
 import { MedicationsTabComponent } from './tabs/medications-tab.component';
 import { MedicationReconciliationTabComponent } from './tabs/medication-reconciliation-tab.component';
+import { CarePlansTabComponent } from './tabs/care-plans-tab.component';
+import { IntakeOutputTabComponent } from './tabs/intake-output-tab.component';
+import { WoundAssessmentsTabComponent } from './tabs/wound-assessments-tab.component';
 
 type ChartTab =
   | 'overview'
@@ -40,7 +43,10 @@ type ChartTab =
   | 'imaging'
   | 'pathology'
   | 'medications'
-  | 'medicationReconciliation';
+  | 'medicationReconciliation'
+  | 'carePlans'
+  | 'intakeOutput'
+  | 'woundAssessments';
 
 /**
  * The Patient Clinical Chart -- the clinician's main workspace (Master EMR Spec §6). Each tab
@@ -71,6 +77,9 @@ type ChartTab =
     PathologyTabComponent,
     MedicationsTabComponent,
     MedicationReconciliationTabComponent,
+    CarePlansTabComponent,
+    IntakeOutputTabComponent,
+    WoundAssessmentsTabComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -148,6 +157,15 @@ type ChartTab =
               @case ('medicationReconciliation') {
                 <his-emr-medication-reconciliation-tab [patientId]="id" />
               }
+              @case ('carePlans') {
+                <his-emr-care-plans-tab [patientId]="id" />
+              }
+              @case ('intakeOutput') {
+                <his-emr-intake-output-tab [patientId]="id" />
+              }
+              @case ('woundAssessments') {
+                <his-emr-wound-assessments-tab [patientId]="id" />
+              }
             }
           </div>
         }
@@ -176,6 +194,9 @@ export class PatientChartPage {
     { key: 'pathology', label: 'Pathology' },
     { key: 'medications', label: 'Medications' },
     { key: 'medicationReconciliation', label: 'Med. Reconciliation' },
+    { key: 'carePlans', label: 'Care Plans' },
+    { key: 'intakeOutput', label: 'Intake/Output' },
+    { key: 'woundAssessments', label: 'Wound Assessments' },
     { key: 'clinicalNotes', label: 'Clinical Notes' },
     { key: 'anatomicalMap', label: 'Anatomical Map' },
     { key: 'history', label: 'Medical History' },
