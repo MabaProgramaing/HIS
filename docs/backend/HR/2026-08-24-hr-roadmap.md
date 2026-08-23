@@ -126,5 +126,58 @@ Non-blocking findings noted along the way, not fixed here (out of scope for this
   stricter than Inventory's existing convention.
 - The app shows an "Invalid PrimeUI License" badge in dev — pre-existing, unrelated to HR.
 
-### Next up: Phase 1b — Job Architecture, Position Management + Workforce Establishment, Employee Core
-(§4–9). These are the remaining foundation pieces every later phase depends on.
+### 2026-08-24 — Phase 1b: Job Architecture, Position Management, Employee Core — done
+
+**Phase 1 (the entire HR foundation) is now complete.** Job/JobFamily/JobGrade, WorkforceEstablishment,
+Position, Employee, and the EmploymentAssignment history ledger are all built, backend and frontend.
+
+Backend: `JobFamily`/`JobGrade` are lean lookups (Create + SetActive + List only, matching the existing
+ItemCategory/UnitOfMeasure precedent for simple reference data — no Update/GetById). `Job` carries the
+spec's descriptive fields (required skills/education/qualifications, working conditions, risk
+classification) as plain text for now, not links to Competency/Credential catalogs that don't exist yet
+— those become real relationships once Competency Management (§30) and Credentialing (§21) land.
+`WorkforceEstablishment` (approved headcount plan) and `Position` (one budgeted seat, vacant/filled/
+frozen/abolished) are separate entities per spec §142. Creating a `Position` enforces the approved-
+headcount cap from §6 ("prevent unauthorized hiring beyond approved workforce establishment"). `Employee`
+keeps current position/manager/FTE on the entity for query convenience; every change is also recorded as
+a closed-and-reopened `EmploymentAssignment` period (§8, §127). Hiring requires the position to be
+Vacant; transferring vacates the old position and fills the new one; setting status to Terminated
+auto-vacates the current position.
+
+Frontend: Job Master Data (tabbed Job Families + Job Grades, matching Inventory's item-master-data
+pattern), Jobs, Workforce Plan, Positions, and Employees — each with list/create/manage screens and
+cascading Facility → OrgUnit → Position/CostCenter/JobGrade selects. HR nav is now grouped
+(Organization / Workforce) now that it holds 9 links.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean both before and after; migration applied to Postgres,
+  all 11 `hr.*` tables confirmed via `psql`.
+- Full chain exercised over real HTTP: org/facility/org-unit/cost-center → job family/grade/job →
+  workforce establishment → position → hire → transfer → terminate — including the headcount-cap
+  rejection (created a 2nd position over the approved cap, got a clean 409) and the
+  `EmploymentAssignment` ledger inspected directly in Postgres (two non-overlapping periods after a real
+  hire + transfer, `EffectiveTo` on the closed period landing exactly one day before the new period's
+  `EffectiveFrom`).
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy closed the
+  full loop from the actual UI too: Job Family → Job Grade → Job → Organization → Facility → Org Unit →
+  Workforce Establishment → Position → Hire an employee, with every cascading dropdown populating
+  correctly and the employee landing in the list with the right position/job/status.
+
+Bugs caught and fixed during that verification:
+1. **Same-day transfer would have thrown instead of failing cleanly.** `TransferEmployeeCommandHandler`
+   closes the current `EmploymentAssignment` period one day before the new one's effective date; if the
+   new date wasn't strictly after the current period's start, that subtraction produced an end date
+   before the start date, which `EmploymentAssignment.Close` rejects by throwing rather than returning a
+   `Result.Failure` (caught by review, not by a failed test — this is the one case in this phase where
+   reading the code closely mattered more than exercising it).
+2. **Position's "reporting/functional-manager" dropdown loader requested `pageSize=500`.** Every other
+   HR list call in the frontend already matched its endpoint's actual FluentValidation cap (200, except
+   OrgUnits at 500); this one didn't, and the real browser walkthrough caught the resulting 400 the
+   moment it tried to open the Position form. Fixed to 200.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+
+### Next up: Phase 2 — Contract Management, Onboarding, Probation, Document Management, HR Letter
+Generation (§18–20, §93–94). First layer on top of the now-complete foundation.
