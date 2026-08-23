@@ -15,7 +15,7 @@ public sealed class ListItemCategoriesQueryHandler(IApplicationDbContext dbConte
             .AsNoTracking()
             .Where(c => c.IsActive)
             .OrderBy(c => c.Name)
-            .Select(c => new ItemCategoryDto(c.Id, c.Code, c.Name, c.IsActive))
+            .Select(c => new ItemCategoryDto(c.Id, c.Code, c.Name, c.ArabicName, c.IsActive))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<ItemCategoryDto>>(categories);

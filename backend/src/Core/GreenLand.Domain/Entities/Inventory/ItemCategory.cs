@@ -8,13 +8,15 @@ public sealed class ItemCategory : AuditableEntity
 
     public string Name { get; private set; } = null!;
 
+    public string? ArabicName { get; private set; }
+
     public bool IsActive { get; private set; }
 
     private ItemCategory()
     {
     }
 
-    public static ItemCategory Create(string code, string name)
+    public static ItemCategory Create(string code, string name, string? arabicName = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Category code is required.", nameof(code));
@@ -26,6 +28,7 @@ public sealed class ItemCategory : AuditableEntity
         {
             Code = code.Trim().ToUpperInvariant(),
             Name = name.Trim(),
+            ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim(),
             IsActive = true
         };
     }

@@ -15,7 +15,7 @@ public sealed class ListUnitsOfMeasureQueryHandler(IApplicationDbContext dbConte
             .AsNoTracking()
             .Where(u => u.IsActive)
             .OrderBy(u => u.Code)
-            .Select(u => new UnitOfMeasureDto(u.Id, u.Code, u.Name, u.IsActive))
+            .Select(u => new UnitOfMeasureDto(u.Id, u.Code, u.Name, u.ArabicName, u.IsActive))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<UnitOfMeasureDto>>(uoms);
