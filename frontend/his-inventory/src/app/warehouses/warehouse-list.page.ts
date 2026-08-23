@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ButtonComponent,
+  ConfirmDialogService,
+  InputComponent,
+  ToastService,
+} from '@greenland/his-shared';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { Warehouse, WarehouseLocation } from './warehouse.models';
 import { WarehouseService } from './warehouse.service';
@@ -27,7 +33,7 @@ import { WarehouseService } from './warehouse.service';
 
           <ul class="warehouse-page__list">
             @for (warehouse of warehouses(); track warehouse.id) {
-              <li>
+              <li class="warehouse-page__list-row">
                 <button
                   type="button"
                   class="warehouse-page__list-item"
@@ -36,6 +42,7 @@ import { WarehouseService } from './warehouse.service';
                 >
                   {{ warehouse.code }} — {{ warehouse.name }}
                 </button>
+                <gl-button variant="ghost" (pressed)="deactivateWarehouse(warehouse)">Deactivate</gl-button>
               </li>
             } @empty {
               <li>No warehouses yet.</li>
@@ -55,7 +62,10 @@ import { WarehouseService } from './warehouse.service';
 
             <ul class="warehouse-page__list">
               @for (location of locations(); track location.id) {
-                <li>{{ location.code }} — {{ location.name }}</li>
+                <li class="warehouse-page__list-row">
+                  <span>{{ location.code }} — {{ location.name }}</span>
+                  <gl-button variant="ghost" (pressed)="deactivateLocation(warehouse.id, location)">Deactivate</gl-button>
+                </li>
               } @empty {
                 <li>No locations yet.</li>
               }
@@ -69,6 +79,7 @@ import { WarehouseService } from './warehouse.service';
 export class WarehouseListPage {
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly warehouses = signal<Warehouse[]>([]);
@@ -135,6 +146,51 @@ export class WarehouseListPage {
         this.toastService.error('Failed to create location.');
         this.creatingLocation.set(false);
       },
+    });
+  }
+
+  protected async deactivateWarehouse(warehouse: Warehouse): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Deactivate warehouse',
+      message: `Deactivate "${warehouse.name}"? It will no longer appear in warehouse pickers.`,
+      confirmLabel: 'Deactivate',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.warehouseService.deactivate(warehouse.id).subscribe({
+      next: () => {
+        this.toastService.success('Warehouse deactivated.');
+        if (this.selectedWarehouse()?.id === warehouse.id) {
+          this.selectedWarehouse.set(null);
+        }
+        this.loadWarehouses();
+      },
+      error: () => this.toastService.error('Failed to deactivate warehouse.'),
+    });
+  }
+
+  protected async deactivateLocation(warehouseId: string, location: WarehouseLocation): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Deactivate location',
+      message: `Deactivate "${location.name}"? It will no longer appear in location pickers.`,
+      confirmLabel: 'Deactivate',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.warehouseService.deactivateLocation(warehouseId, location.id).subscribe({
+      next: () => {
+        this.toastService.success('Location deactivated.');
+        this.warehouseService.listLocations(warehouseId).subscribe((locations) => this.locations.set(locations));
+      },
+      error: () => this.toastService.error('Failed to deactivate location.'),
     });
   }
 

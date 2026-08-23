@@ -30,4 +30,14 @@ export class WarehouseService {
       idempotencyKey,
     );
   }
+
+  deactivate(id: string): Observable<void> {
+    return this.apiClient.put<void>(`/api/v1/inventory/warehouses/${id}/active`, { isActive: false });
+  }
+
+  deactivateLocation(warehouseId: string, locationId: string): Observable<void> {
+    return this.apiClient.put<void>(`/api/v1/inventory/warehouses/${warehouseId}/locations/${locationId}/active`, {
+      isActive: false,
+    });
+  }
 }

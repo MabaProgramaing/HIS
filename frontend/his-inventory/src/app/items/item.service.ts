@@ -35,7 +35,23 @@ export class ItemService {
     return this.apiClient.get<ItemCategory[]>('/api/v1/inventory/item-categories');
   }
 
+  createCategory(request: { code: string; name: string }, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/api/v1/inventory/item-categories', request, idempotencyKey);
+  }
+
+  setCategoryActive(id: string, isActive: boolean): Observable<void> {
+    return this.apiClient.put<void>(`/api/v1/inventory/item-categories/${id}/active`, { isActive });
+  }
+
   listUnitsOfMeasure(): Observable<UnitOfMeasure[]> {
     return this.apiClient.get<UnitOfMeasure[]>('/api/v1/inventory/units-of-measure');
+  }
+
+  createUnitOfMeasure(request: { code: string; name: string }, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/api/v1/inventory/units-of-measure', request, idempotencyKey);
+  }
+
+  setUnitOfMeasureActive(id: string, isActive: boolean): Observable<void> {
+    return this.apiClient.put<void>(`/api/v1/inventory/units-of-measure/${id}/active`, { isActive });
   }
 }
