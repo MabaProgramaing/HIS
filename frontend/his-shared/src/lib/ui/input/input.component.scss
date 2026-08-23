@@ -1,0 +1,41 @@
+.gl-input {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-family: var(--gl-font-family);
+}
+
+.gl-input__label {
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+}
+
+.gl-input__control {
+  font-size: var(--gl-font-size-base);
+  font-family: inherit;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+
+  &:focus {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 1px;
+  }
+
+  &--invalid {
+    border-color: var(--gl-color-danger);
+  }
+
+  &:disabled {
+    background: var(--gl-color-surface);
+    opacity: 0.7;
+  }
+}
+
+.gl-input__error {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-danger);
+}

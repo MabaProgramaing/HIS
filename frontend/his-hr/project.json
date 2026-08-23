@@ -1,0 +1,100 @@
+{
+  "name": "his-hr",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "his-hr",
+  "sourceRoot": "his-hr/src",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/his-hr",
+        "browser": "his-hr/src/main.ts",
+        "tsConfig": "his-hr/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "his-hr/public"
+          }
+        ],
+        "styles": [
+          "his-hr/src/styles.scss"
+        ]
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all",
+          "baseHref": "/hr/"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true,
+          "fileReplacements": [
+            {
+              "replace": "his-hr/src/environments/environment.ts",
+              "with": "his-hr/src/environments/environment.development.ts"
+            }
+          ],
+          "baseHref": "/hr/"
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "configurations": {
+        "production": {
+          "buildTarget": "his-hr:build:production"
+        },
+        "development": {
+          "buildTarget": "his-hr:build:development"
+        }
+      },
+      "options": {
+        "port": 4206
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    },
+    "test": {
+      "executor": "@nx/jest:jest",
+      "outputs": [
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
+      "options": {
+        "jestConfig": "his-hr/jest.config.cts",
+        "tsConfig": "his-hr/tsconfig.spec.json"
+      }
+    },
+    "serve-static": {
+      "continuous": true,
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "his-hr:build",
+        "staticFilePath": "dist/his-hr/browser",
+        "spa": true
+      }
+    }
+  }
+}

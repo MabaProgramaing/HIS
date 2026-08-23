@@ -1,0 +1,22 @@
+<div class="launcher-page">
+  <header class="launcher-page__header">
+    <h1>GreenLand HIS</h1>
+    <div class="launcher-page__user">
+      @if (authService.currentUser(); as user) {
+        <span>{{ user.username }}</span>
+      }
+      <gl-button variant="secondary" (pressed)="logout()">Log out</gl-button>
+    </div>
+  </header>
+
+  <div class="launcher-page__grid">
+    @for (tile of tiles(); track tile.code) {
+      <a class="launcher-tile" [href]="tile.url">
+        <span class="launcher-tile__code">{{ tile.code | uppercase }}</span>
+        <span class="launcher-tile__label">{{ tile.label }}</span>
+      </a>
+    } @empty {
+      <p class="launcher-page__empty">No modules are assigned to your account yet.</p>
+    }
+  </div>
+</div>

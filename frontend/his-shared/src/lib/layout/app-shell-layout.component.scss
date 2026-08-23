@@ -1,0 +1,65 @@
+.gl-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  font-family: var(--gl-font-family);
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+}
+
+.gl-shell__header {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-4);
+  padding: var(--gl-space-3) var(--gl-space-6);
+  border-bottom: 1px solid var(--gl-color-border);
+  background: var(--gl-color-surface);
+}
+
+.gl-shell__switcher {
+  font-weight: 700;
+  color: var(--gl-color-text);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--gl-color-primary);
+  }
+}
+
+.gl-shell__module {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  letter-spacing: 0.05em;
+}
+
+.gl-shell__user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+}
+
+.gl-shell__logout {
+  border: 1px solid var(--gl-color-border);
+  background: var(--gl-color-bg);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-1) var(--gl-space-3);
+  cursor: pointer;
+}
+
+.gl-shell__body {
+  display: flex;
+  flex: 1;
+}
+
+.gl-shell__sidebar {
+  width: 15rem;
+  border-right: 1px solid var(--gl-color-border);
+  padding: var(--gl-space-4);
+}
+
+.gl-shell__main {
+  flex: 1;
+  padding: var(--gl-space-6);
+}

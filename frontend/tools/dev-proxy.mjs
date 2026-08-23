@@ -1,0 +1,48 @@
+// Unifies every module app + the API under one local origin (http://localhost:8080), the same
+// way Nginx will in production (his.greenland.com/emr, /billing, ... + /api). Cookie- and
+// BroadcastChannel-based SSO only actually works same-origin, so this proxy is what makes the
+// local E2E verification of the SSO loop faithful instead of a partial simulation.
+import http from 'node:http';
+import httpProxy from 'http-proxy';
+
+const PROXY_PORT = 8080;
+
+const routes = [
+  // The API owns the /api namespace itself (its routes are literally `api/v{version}/...`), so
+  // it is NOT stripped -- only the static-app routes below are, since those apps' own files/
+  // routes are unaware they're mounted under a sub-path.
+  { prefix: '/api', target: 'http://localhost:5080', stripPrefix: false },
+  { prefix: '/emr', target: 'http://localhost:4201', stripPrefix: true },
+  { prefix: '/billing', target: 'http://localhost:4202', stripPrefix: true },
+  { prefix: '/pharmacy', target: 'http://localhost:4203', stripPrefix: true },
+  { prefix: '/lab', target: 'http://localhost:4204', stripPrefix: true },
+  { prefix: '/inventory', target: 'http://localhost:4205', stripPrefix: true },
+  { prefix: '/hr', target: 'http://localhost:4206', stripPrefix: true },
+  { prefix: '/', target: 'http://localhost:4200', stripPrefix: false }, // his-shell -- must stay last (catch-all)
+];
+
+const proxy = httpProxy.createProxyServer({ changeOrigin: true, autoRewrite: true });
+
+proxy.on('error', (err, _req, res) => {
+  console.error('[dev-proxy] upstream error:', err.message);
+  res.writeHead(502, { 'Content-Type': 'text/plain' });
+  res.end('Bad gateway (is the target dev server / API running?)');
+});
+
+const server = http.createServer((req, res) => {
+  const route = routes.find((r) => req.url === r.prefix || req.url.startsWith(`${r.prefix}/`) || r.prefix === '/');
+
+  if (route.stripPrefix) {
+    const stripped = req.url.slice(route.prefix.length);
+    req.url = stripped === '' || stripped.startsWith('?') ? `/${stripped}` : stripped;
+  }
+
+  proxy.web(req, res, { target: route.target });
+});
+
+server.listen(PROXY_PORT, () => {
+  console.log(`[dev-proxy] listening on http://localhost:${PROXY_PORT}`);
+  for (const route of routes) {
+    console.log(`  ${route.prefix.padEnd(10)} -> ${route.target}`);
+  }
+});

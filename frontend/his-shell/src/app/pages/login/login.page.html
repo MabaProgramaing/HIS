@@ -1,0 +1,17 @@
+<div class="login-page">
+  <form class="login-card" [formGroup]="form" (ngSubmit)="submit()">
+    <h1 class="login-card__title">GreenLand HIS</h1>
+    <p class="login-card__subtitle">Sign in to continue</p>
+
+    <gl-input label="Username" formControlName="username" />
+    <gl-input label="Password" type="password" formControlName="password" />
+
+    @if (errorMessage()) {
+      <p class="login-card__error">{{ errorMessage() }}</p>
+    }
+
+    <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
+      Sign in
+    </gl-button>
+  </form>
+</div>

@@ -1,0 +1,38 @@
+# GreenLand HIS -- Frontend
+
+Nx monorepo: one Angular app per module (`his-shell`, `his-emr`, `his-billing`, `his-pharmacy`,
+`his-lab`, `his-inventory`, `his-hr`) plus the shared library `his-shared` every app builds on.
+
+## Local development
+
+Each app runs on its own port during `nx serve`, but SSO (the shared refresh-token cookie,
+CSRF cookie, and cross-tab logout via `BroadcastChannel`) only works when every app is served
+from the **same origin** -- exactly like production, where Nginx puts them all under
+`his.greenland.com/<module>`. `tools/dev-proxy.mjs` reproduces that locally by unifying
+everything under `http://localhost:8080`.
+
+```bash
+npm run build:dev-all                 # builds every app with its dev environment + subpath baseHref
+
+# in separate terminals:
+npm run dev:serve:shell               # :4200
+npm run dev:serve:emr                 # :4201
+npm run dev:serve:billing             # :4202
+# ...pharmacy/lab/inventory/hr the same way, as needed
+
+npm run dev:proxy                     # :8080 -> unifies all of the above + the backend API
+```
+
+Then open `http://localhost:8080`. The backend (`../backend`) must be running on `:5080`.
+
+For quick iteration on a single app without the proxy, `nx serve his-emr` still works, but that
+app will be on its own origin and SSO against a session started elsewhere won't apply.
+
+## Verifying the SSO loop for real
+
+`npm run e2e:sso` drives a real headless Chromium browser (Playwright) through the full loop:
+login from `his-shell` -> open `his-emr` directly in a new tab already authenticated -> reload
+persists the session -> open `his-billing` in another tab -> log out from `his-emr` -> confirm
+`his-billing` gets logged out automatically via the cross-tab broadcast, and that the backend
+actually rejects a refresh attempt with the old token afterward (not just a client-side redirect).
+Requires the proxy, all three of those apps, and the backend to be running first.

@@ -1,0 +1,100 @@
+{
+  "name": "his-inventory",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "his-inventory",
+  "sourceRoot": "his-inventory/src",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/his-inventory",
+        "browser": "his-inventory/src/main.ts",
+        "tsConfig": "his-inventory/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "his-inventory/public"
+          }
+        ],
+        "styles": [
+          "his-inventory/src/styles.scss"
+        ]
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all",
+          "baseHref": "/inventory/"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true,
+          "fileReplacements": [
+            {
+              "replace": "his-inventory/src/environments/environment.ts",
+              "with": "his-inventory/src/environments/environment.development.ts"
+            }
+          ],
+          "baseHref": "/inventory/"
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "configurations": {
+        "production": {
+          "buildTarget": "his-inventory:build:production"
+        },
+        "development": {
+          "buildTarget": "his-inventory:build:development"
+        }
+      },
+      "options": {
+        "port": 4205
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    },
+    "test": {
+      "executor": "@nx/jest:jest",
+      "outputs": [
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
+      "options": {
+        "jestConfig": "his-inventory/jest.config.cts",
+        "tsConfig": "his-inventory/tsconfig.spec.json"
+      }
+    },
+    "serve-static": {
+      "continuous": true,
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "his-inventory:build",
+        "staticFilePath": "dist/his-inventory/browser",
+        "spa": true
+      }
+    }
+  }
+}

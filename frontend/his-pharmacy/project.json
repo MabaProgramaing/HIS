@@ -1,0 +1,100 @@
+{
+  "name": "his-pharmacy",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "his-pharmacy",
+  "sourceRoot": "his-pharmacy/src",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/his-pharmacy",
+        "browser": "his-pharmacy/src/main.ts",
+        "tsConfig": "his-pharmacy/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "his-pharmacy/public"
+          }
+        ],
+        "styles": [
+          "his-pharmacy/src/styles.scss"
+        ]
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all",
+          "baseHref": "/pharmacy/"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true,
+          "fileReplacements": [
+            {
+              "replace": "his-pharmacy/src/environments/environment.ts",
+              "with": "his-pharmacy/src/environments/environment.development.ts"
+            }
+          ],
+          "baseHref": "/pharmacy/"
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "configurations": {
+        "production": {
+          "buildTarget": "his-pharmacy:build:production"
+        },
+        "development": {
+          "buildTarget": "his-pharmacy:build:development"
+        }
+      },
+      "options": {
+        "port": 4203
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    },
+    "test": {
+      "executor": "@nx/jest:jest",
+      "outputs": [
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
+      "options": {
+        "jestConfig": "his-pharmacy/jest.config.cts",
+        "tsConfig": "his-pharmacy/tsconfig.spec.json"
+      }
+    },
+    "serve-static": {
+      "continuous": true,
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "his-pharmacy:build",
+        "staticFilePath": "dist/his-pharmacy/browser",
+        "spa": true
+      }
+    }
+  }
+}

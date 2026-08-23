@@ -1,0 +1,57 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable, retry, timer } from 'rxjs';
+import { ApiConfigService } from '../config/api-config.service';
+
+const IDEMPOTENT_GET_RETRY_COUNT = 2;
+const IDEMPOTENT_GET_RETRY_BASE_DELAY_MS = 300;
+
+function toHttpParams(params?: Record<string, string | number | boolean | undefined>): HttpParams {
+  let httpParams = new HttpParams();
+
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value !== undefined) {
+      httpParams = httpParams.set(key, value);
+    }
+  }
+
+  return httpParams;
+}
+
+/**
+ * Typed wrapper around HttpClient. GETs get an automatic exponential-backoff retry since they're
+ * idempotent by definition; writes never do, to avoid accidentally double-submitting a command.
+ */
+@Injectable({ providedIn: 'root' })
+export class ApiClient {
+  private readonly http = inject(HttpClient);
+  private readonly apiConfig = inject(ApiConfigService);
+
+  get<T>(path: string, params?: Record<string, string | number | boolean | undefined>): Observable<T> {
+    return this.http.get<T>(this.url(path), { params: toHttpParams(params), withCredentials: true }).pipe(
+      retry({
+        count: IDEMPOTENT_GET_RETRY_COUNT,
+        delay: (_error, attempt) => timer(IDEMPOTENT_GET_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1)),
+      }),
+    );
+  }
+
+  post<T>(path: string, body: unknown, idempotencyKey?: string): Observable<T> {
+    return this.http.post<T>(this.url(path), body, {
+      withCredentials: true,
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+    });
+  }
+
+  put<T>(path: string, body: unknown): Observable<T> {
+    return this.http.put<T>(this.url(path), body, { withCredentials: true });
+  }
+
+  delete<T>(path: string): Observable<T> {
+    return this.http.delete<T>(this.url(path), { withCredentials: true });
+  }
+
+  private url(path: string): string {
+    return `${this.apiConfig.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`;
+  }
+}
