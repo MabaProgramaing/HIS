@@ -1,115 +1,36 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
 
 @Component({
   selector: 'his-hr-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive],
-  template: `
-    <nav class="hr-nav">
-      <span class="hr-nav__group-title">Organization</span>
-      <a class="hr-nav__link" routerLink="/organizations" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏢</span>
-        <span class="hr-nav__label">Organizations</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/facilities" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏥</span>
-        <span class="hr-nav__label">Facilities</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/org-units" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🗂️</span>
-        <span class="hr-nav__label">Org Units</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/cost-centers" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">💰</span>
-        <span class="hr-nav__label">Cost Centers</span>
-      </a>
-
-      <span class="hr-nav__group-title">Workforce</span>
-      <a class="hr-nav__link" routerLink="/job-master-data" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏷️</span>
-        <span class="hr-nav__label">Job Master Data</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/jobs" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">💼</span>
-        <span class="hr-nav__label">Jobs</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/workforce-establishments" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📋</span>
-        <span class="hr-nav__label">Workforce Plan</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/positions" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🪑</span>
-        <span class="hr-nav__label">Positions</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/employees" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧑‍⚕️</span>
-        <span class="hr-nav__label">Employees</span>
-      </a>
-
-      <span class="hr-nav__group-title">Employment Lifecycle</span>
-      <a class="hr-nav__link" routerLink="/contracts" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📄</span>
-        <span class="hr-nav__label">Contracts</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/onboarding" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">✅</span>
-        <span class="hr-nav__label">Onboarding</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/probation" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">⏳</span>
-        <span class="hr-nav__label">Probation</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/documents" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📎</span>
-        <span class="hr-nav__label">Documents</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/letters" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">✉️</span>
-        <span class="hr-nav__label">Letters</span>
-      </a>
-
-      <span class="hr-nav__group-title">Recruitment</span>
-      <a class="hr-nav__link" routerLink="/requisitions" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📢</span>
-        <span class="hr-nav__label">Requisitions</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/candidates" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧑‍💼</span>
-        <span class="hr-nav__label">Candidates</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/applications" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧭</span>
-        <span class="hr-nav__label">Pipeline</span>
-      </a>
-
-      <span class="hr-nav__group-title">Credentialing</span>
-      <a class="hr-nav__link" routerLink="/credentials" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🪪</span>
-        <span class="hr-nav__label">Credentials</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/privileges" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">⚕️</span>
-        <span class="hr-nav__label">Privileging</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/oppe" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📊</span>
-        <span class="hr-nav__label">OPPE</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/fppe" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🔎</span>
-        <span class="hr-nav__label">FPPE</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/job-descriptions" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📝</span>
-        <span class="hr-nav__label">Job Descriptions</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/competencies" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🎯</span>
-        <span class="hr-nav__label">Competencies</span>
-      </a>
-    </nav>
-  `,
-  styleUrl: './hr-nav.component.scss',
+  imports: [ModuleNavComponent],
+  template: `<gl-module-nav [items]="items" />`,
 })
-export class HrNavComponent {}
+export class HrNavComponent {
+  protected readonly items: ModuleNavItem[] = [
+    { group: 'Organization', label: 'Organizations', icon: 'pi-building', routerLink: '/organizations' },
+    { label: 'Facilities', icon: 'pi-building-columns', routerLink: '/facilities' },
+    { label: 'Org Units', icon: 'pi-sitemap', routerLink: '/org-units' },
+    { label: 'Cost Centers', icon: 'pi-wallet', routerLink: '/cost-centers' },
+    { group: 'Workforce', label: 'Job Master Data', icon: 'pi-tags', routerLink: '/job-master-data' },
+    { label: 'Jobs', icon: 'pi-briefcase', routerLink: '/jobs' },
+    { label: 'Workforce Plan', icon: 'pi-clipboard', routerLink: '/workforce-establishments' },
+    { label: 'Positions', icon: 'pi-th-large', routerLink: '/positions' },
+    { label: 'Employees', icon: 'pi-users', routerLink: '/employees' },
+    { group: 'Employment Lifecycle', label: 'Contracts', icon: 'pi-file', routerLink: '/contracts' },
+    { label: 'Onboarding', icon: 'pi-check-circle', routerLink: '/onboarding' },
+    { label: 'Probation', icon: 'pi-hourglass', routerLink: '/probation' },
+    { label: 'Documents', icon: 'pi-paperclip', routerLink: '/documents' },
+    { label: 'Letters', icon: 'pi-envelope', routerLink: '/letters' },
+    { group: 'Recruitment', label: 'Requisitions', icon: 'pi-megaphone', routerLink: '/requisitions' },
+    { label: 'Candidates', icon: 'pi-user-plus', routerLink: '/candidates' },
+    { label: 'Pipeline', icon: 'pi-compass', routerLink: '/applications' },
+    { group: 'Credentialing', label: 'Credentials', icon: 'pi-id-card', routerLink: '/credentials' },
+    { label: 'Privileging', icon: 'pi-verified', routerLink: '/privileges' },
+    { label: 'OPPE', icon: 'pi-chart-bar', routerLink: '/oppe' },
+    { label: 'FPPE', icon: 'pi-search', routerLink: '/fppe' },
+    { label: 'Job Descriptions', icon: 'pi-file-edit', routerLink: '/job-descriptions' },
+    { label: 'Competencies', icon: 'pi-bullseye', routerLink: '/competencies' },
+  ];
+}

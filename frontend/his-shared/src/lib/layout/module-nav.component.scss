@@ -37,6 +37,20 @@
   }
 }
 
+.gl-module-nav__group-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gl-module-nav-text, var(--gl-color-text-muted));
+  opacity: 0.8;
+  padding: var(--gl-space-4) var(--gl-space-3) var(--gl-space-1);
+
+  &:first-child {
+    padding-top: 0;
+  }
+}
+
 .gl-module-nav__icon {
   flex: none;
   font-size: 1rem;

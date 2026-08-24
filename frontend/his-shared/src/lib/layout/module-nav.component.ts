@@ -9,6 +9,8 @@ export interface ModuleNavItem {
   routerLink: string;
   /** Match the route exactly for the active state (use for '/' home links). */
   exact?: boolean;
+  /** Optional section heading rendered above this item (start of a new group). */
+  group?: string;
 }
 
 /**
@@ -24,6 +26,9 @@ export interface ModuleNavItem {
   template: `
     <nav class="gl-module-nav">
       @for (item of items(); track item.routerLink) {
+        @if (item.group) {
+          <span class="gl-module-nav__group-title">{{ item.group }}</span>
+        }
         <a
           pRipple
           class="gl-module-nav__link"
