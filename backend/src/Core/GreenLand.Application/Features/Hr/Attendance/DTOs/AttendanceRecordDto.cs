@@ -1,0 +1,25 @@
+namespace GreenLand.Application.Features.Hr.Attendance.DTOs;
+
+public sealed record AttendanceRecordDto(
+    Guid Id,
+    Guid EmployeeId,
+    string EmployeeName,
+    DateOnly AttendanceDate,
+    Guid? ShiftId,
+    string? ShiftName,
+    DateTimeOffset? CheckInAt,
+    DateTimeOffset? CheckOutAt,
+    int WorkingMinutes,
+    int RequiredMinutes,
+    int LateMinutes,
+    int EarlyLeaveMinutes,
+    int OvertimeMinutes,
+    int NightMinutes,
+    int WeekendMinutes,
+    int HolidayMinutes,
+    int BreakMinutes,
+    bool HasMissingPunch,
+    bool IsAbsent,
+    bool IsHoliday,
+    bool IsWeekend,
+    DateTimeOffset LastCalculatedAt);

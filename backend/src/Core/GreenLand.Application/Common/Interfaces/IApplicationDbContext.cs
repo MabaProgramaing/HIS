@@ -158,5 +158,21 @@ public interface IApplicationDbContext
 
     DbSet<CompetencyAssessment> CompetencyAssessments { get; }
 
+    DbSet<Shift> Shifts { get; }
+
+    DbSet<EmployeeShiftAssignment> EmployeeShiftAssignments { get; }
+
+    DbSet<RawAttendanceTransaction> RawAttendanceTransactions { get; }
+
+    DbSet<AttendanceRecord> AttendanceRecords { get; }
+
+    DbSet<PublicHoliday> PublicHolidays { get; }
+
+    DbSet<BiometricDevice> BiometricDevices { get; }
+
+    DbSet<AttendanceAdjustmentRequest> AttendanceAdjustmentRequests { get; }
+
+    DbSet<AttendanceAdjustmentApproval> AttendanceAdjustmentApprovals { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -108,7 +108,17 @@ public static class IdentitySeeder
         ("hr:job-descriptions:read", "View job descriptions and employee acknowledgements."),
         ("hr:job-descriptions:write", "Create, activate, and record employee acknowledgement of job descriptions."),
         ("hr:competencies:read", "View the competency framework, position requirements, and employee competency status/assessments."),
-        ("hr:competencies:write", "Manage the competency framework, link competencies to positions, and record employee assessments.")
+        ("hr:competencies:write", "Manage the competency framework, link competencies to positions, and record employee assessments."),
+        ("hr:shifts:read", "View shift templates and employee shift assignments."),
+        ("hr:shifts:write", "Manage shift templates and assign employees to shifts."),
+        ("hr:holidays:read", "View public/company/facility holiday calendars."),
+        ("hr:holidays:write", "Manage public/company/facility holiday calendars."),
+        ("hr:biometric-devices:read", "View registered attendance-capture devices."),
+        ("hr:biometric-devices:write", "Register and manage attendance-capture devices."),
+        ("hr:attendance:read", "View raw attendance punches and calculated attendance records."),
+        ("hr:attendance:write", "Record device/manual attendance punches and run the Attendance Engine."),
+        ("hr:attendance-adjustments:read", "View attendance adjustment requests and their approval history."),
+        ("hr:attendance-adjustments:write", "Request attendance adjustments and drive them through manager/HR approval.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

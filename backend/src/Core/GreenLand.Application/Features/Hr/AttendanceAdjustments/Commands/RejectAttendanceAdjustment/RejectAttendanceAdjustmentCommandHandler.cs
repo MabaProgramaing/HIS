@@ -1,0 +1,42 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Hr;
+using MediatR;
+
+namespace GreenLand.Application.Features.Hr.AttendanceAdjustments.Commands.RejectAttendanceAdjustment;
+
+public sealed class RejectAttendanceAdjustmentCommandHandler(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+    : IRequestHandler<RejectAttendanceAdjustmentCommand, Result>
+{
+    public async Task<Result> Handle(RejectAttendanceAdjustmentCommand request, CancellationToken cancellationToken)
+    {
+        var repository = unitOfWork.Repository<AttendanceAdjustmentRequest>();
+        var adjustment = await repository.GetByIdAsync(request.AttendanceAdjustmentRequestId, cancellationToken);
+
+        if (adjustment is null)
+            return Result.Failure(Error.NotFound(
+                "AttendanceAdjustmentRequest.NotFound", $"Attendance adjustment request '{request.AttendanceAdjustmentRequestId}' was not found."));
+
+        if (adjustment.Status != AttendanceAdjustmentStatus.Pending || adjustment.CurrentStage is null)
+            return Result.Failure(Error.Conflict("AttendanceAdjustmentRequest.NotPendingApproval", "This request is not awaiting approval."));
+
+        var approverExists = await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is not null;
+
+        if (!approverExists)
+            return Result.Failure(Error.Validation("AttendanceAdjustmentRequest.InvalidApprover", "The specified approver does not exist."));
+
+        var stage = adjustment.CurrentStage.Value;
+
+        adjustment.Reject();
+        repository.Update(adjustment);
+
+        var approval = AttendanceAdjustmentApproval.Create(
+            adjustment.Id, stage, request.ApproverId, ApprovalDecision.Rejected, request.Comments, dateTimeProvider.UtcNow);
+
+        await unitOfWork.Repository<AttendanceAdjustmentApproval>().AddAsync(approval, cancellationToken);
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}
