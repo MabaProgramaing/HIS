@@ -3,6 +3,7 @@ import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { CheckboxModule } from 'primeng/checkbox';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { IMAGING_MODALITY_OPTIONS, ImagingModality, ImagingStudy, LATERALITY_OPTIONS, Laterality } from '../../imaging-studies/imaging-study.models';
 import { ImagingStudyService } from '../../imaging-studies/imaging-study.service';
@@ -10,7 +11,7 @@ import { ImagingStudyService } from '../../imaging-studies/imaging-study.service
 @Component({
   selector: 'his-emr-imaging-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, CheckboxModule],
   template: `
     <div class="imaging-tab">
       <section class="imaging-tab__form">
@@ -29,6 +30,19 @@ import { ImagingStudyService } from '../../imaging-studies/imaging-study.service
           </label>
 
           <gl-input label="Indication" formControlName="indication" />
+
+          <label class="imaging-tab__field imaging-tab__field--inline" for="imaging-tab-external">
+            <p-checkbox inputId="imaging-tab-external" formControlName="isExternal" [binary]="true" />
+            External study (performed at another facility)
+          </label>
+
+          @if (form.value.isExternal) {
+            <gl-input label="Source Facility" formControlName="sourceFacility" />
+            <gl-input label="External Image Reference (PACS URL / accession number)" formControlName="externalImageReference" />
+            <gl-input label="DICOM Study Instance UID" formControlName="studyInstanceUid" />
+            <gl-input label="DICOM Series Instance UID" formControlName="seriesInstanceUid" />
+            <gl-input label="DICOM SOP Instance UID" formControlName="sopInstanceUid" />
+          }
 
           <gl-button [loading]="ordering()" [disabled]="form.invalid" (pressed)="order()">Order Study</gl-button>
         </form>
@@ -51,7 +65,7 @@ import { ImagingStudyService } from '../../imaging-studies/imaging-study.service
                 <td>{{ study.modality }}</td>
                 <td>{{ study.bodyPart }} ({{ study.laterality }})</td>
                 <td>{{ study.indication }}</td>
-                <td>{{ study.status }}</td>
+                <td>{{ study.status }}{{ study.isExternal ? ' — External (' + study.sourceFacility + ')' : '' }}</td>
                 <td>
                   @if (study.status !== 'Reported' && study.status !== 'Cancelled') {
                     <gl-button variant="secondary" (pressed)="openReportForm(study)">Record Report</gl-button>
@@ -105,6 +119,12 @@ export class ImagingTabComponent implements OnInit {
     bodyPart: ['', Validators.required],
     laterality: ['NotApplicable' as Laterality, Validators.required],
     indication: ['', Validators.required],
+    isExternal: [false],
+    sourceFacility: [''],
+    externalImageReference: [''],
+    studyInstanceUid: [''],
+    seriesInstanceUid: [''],
+    sopInstanceUid: [''],
   });
 
   protected readonly reportForm = this.formBuilder.nonNullable.group({
@@ -140,14 +160,28 @@ export class ImagingTabComponent implements OnInit {
         clinicalOrderId: null,
         requestedAt: new Date().toISOString(),
         relatedDiagnosisId: null,
-        externalImageReference: null,
-        isExternal: false,
-        sourceFacility: null,
+        externalImageReference: value.isExternal ? value.externalImageReference || null : null,
+        isExternal: value.isExternal,
+        sourceFacility: value.isExternal ? value.sourceFacility || null : null,
+        studyInstanceUid: value.isExternal ? value.studyInstanceUid || null : null,
+        seriesInstanceUid: value.isExternal ? value.seriesInstanceUid || null : null,
+        sopInstanceUid: value.isExternal ? value.sopInstanceUid || null : null,
       })
       .subscribe({
         next: () => {
           this.toastService.success('Imaging study ordered.');
-          this.form.reset({ modality: 'XRay', bodyPart: '', laterality: 'NotApplicable', indication: '' });
+          this.form.reset({
+            modality: 'XRay',
+            bodyPart: '',
+            laterality: 'NotApplicable',
+            indication: '',
+            isExternal: false,
+            sourceFacility: '',
+            externalImageReference: '',
+            studyInstanceUid: '',
+            seriesInstanceUid: '',
+            sopInstanceUid: '',
+          });
           this.ordering.set(false);
           this.load(true);
         },

@@ -25,6 +25,9 @@ export interface ImagingStudy {
   externalImageReference: string | null;
   isExternal: boolean;
   sourceFacility: string | null;
+  studyInstanceUid: string | null;
+  seriesInstanceUid: string | null;
+  sopInstanceUid: string | null;
 }
 
 export interface OrderImagingStudyRequest {
@@ -40,6 +43,9 @@ export interface OrderImagingStudyRequest {
   externalImageReference: string | null;
   isExternal: boolean;
   sourceFacility: string | null;
+  studyInstanceUid: string | null;
+  seriesInstanceUid: string | null;
+  sopInstanceUid: string | null;
 }
 
 export const IMAGING_MODALITY_OPTIONS: ImagingModality[] = [

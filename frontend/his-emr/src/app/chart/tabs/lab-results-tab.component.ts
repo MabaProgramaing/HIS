@@ -99,6 +99,9 @@ import { ClinicalOrderService } from '../../clinical-orders/clinical-order.servi
                   @if (result.status === 'Preliminary') {
                     <gl-button variant="secondary" (pressed)="verify(result)">Verify</gl-button>
                   }
+                  @if (result.status === 'Final') {
+                    <gl-button variant="secondary" (pressed)="openCorrectForm(result)">Correct</gl-button>
+                  }
                   @if (result.criticalFlag && !result.criticalAcknowledgedAt) {
                     <gl-button variant="danger" (pressed)="acknowledgeCritical(result)">Acknowledge Critical</gl-button>
                   }
@@ -111,6 +114,36 @@ import { ClinicalOrderService } from '../../clinical-orders/clinical-order.servi
           }
         }
       </section>
+
+      @if (correctingResult(); as result) {
+        <section class="lab-results-tab__inline-form">
+          <h3>Correct Result — {{ result.testName }}</h3>
+          <form [formGroup]="correctForm" (ngSubmit)="submitCorrect(result.id)">
+            <label class="lab-results-tab__field" for="lab-results-tab-correct-numeric">
+              Numeric Result
+              <p-inputnumber inputId="lab-results-tab-correct-numeric" formControlName="numericResult" [minFractionDigits]="0" [maxFractionDigits]="4" />
+            </label>
+
+            <gl-input label="Text Result (if not numeric)" formControlName="textResult" />
+
+            <label class="lab-results-tab__field lab-results-tab__field--inline" for="lab-results-tab-correct-abnormal">
+              <p-checkbox inputId="lab-results-tab-correct-abnormal" formControlName="abnormalFlag" [binary]="true" />
+              Abnormal
+            </label>
+
+            <label class="lab-results-tab__field lab-results-tab__field--inline" for="lab-results-tab-correct-critical">
+              <p-checkbox inputId="lab-results-tab-correct-critical" formControlName="criticalFlag" [binary]="true" />
+              Critical
+            </label>
+
+            <gl-input label="Interpretation" formControlName="interpretation" />
+            <gl-input label="Comments" formControlName="comments" />
+
+            <gl-button [loading]="correcting()" [disabled]="correctForm.invalid" (pressed)="submitCorrect(result.id)">Submit Correction</gl-button>
+            <gl-button variant="secondary" (pressed)="correctingResult.set(null)">Cancel</gl-button>
+          </form>
+        </section>
+      }
     </div>
   `,
 })
@@ -127,6 +160,8 @@ export class LabResultsTabComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly recording = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly correctingResult = signal<LaboratoryResult | null>(null);
+  protected readonly correcting = signal(false);
 
   protected readonly domainOptions = LABORATORY_DOMAIN_OPTIONS;
 
@@ -149,6 +184,15 @@ export class LabResultsTabComponent implements OnInit {
     criticalFlag: [false],
     interpretation: [''],
     performingLaboratory: [''],
+  });
+
+  protected readonly correctForm = this.formBuilder.nonNullable.group({
+    numericResult: [null as number | null],
+    textResult: [''],
+    abnormalFlag: [false],
+    criticalFlag: [false],
+    interpretation: [''],
+    comments: [''],
   });
 
   ngOnInit(): void {
@@ -231,6 +275,49 @@ export class LabResultsTabComponent implements OnInit {
       },
       error: () => this.toastService.error('Failed to verify result.'),
     });
+  }
+
+  protected openCorrectForm(result: LaboratoryResult): void {
+    this.correctForm.reset({
+      numericResult: result.numericResult,
+      textResult: result.textResult ?? '',
+      abnormalFlag: result.abnormalFlag,
+      criticalFlag: result.criticalFlag,
+      interpretation: result.interpretation ?? '',
+      comments: '',
+    });
+    this.correctingResult.set(result);
+  }
+
+  protected submitCorrect(id: string): void {
+    if (this.correctForm.invalid) {
+      return;
+    }
+
+    const value = this.correctForm.getRawValue();
+    this.correcting.set(true);
+
+    this.resultService
+      .correct(id, {
+        numericResult: value.numericResult,
+        textResult: value.textResult || null,
+        abnormalFlag: value.abnormalFlag,
+        criticalFlag: value.criticalFlag,
+        interpretation: value.interpretation || null,
+        comments: value.comments || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Result corrected.');
+          this.correcting.set(false);
+          this.correctingResult.set(null);
+          this.load(true);
+        },
+        error: () => {
+          this.toastService.error('Failed to correct result.');
+          this.correcting.set(false);
+        },
+      });
   }
 
   protected acknowledgeCritical(result: LaboratoryResult): void {

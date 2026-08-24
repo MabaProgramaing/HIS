@@ -355,11 +355,10 @@ touching several categories — vitals, nursing intake/output, wound care, aller
 summary — not centrally exercised by Phase 21's two scenarios).
 
 **What's genuinely left, for whoever picks this up next** (all deliberately scoped out, not
-overlooked — see each phase's own blueprint doc and the Decisions Log for the full reasoning):
-- Lab Results tab's "Correct" action UI (backend complete since Phase 7; standing low-priority
-  frontend gap).
-- Imaging tab's create form never exposes `isExternal`/`sourceFacility`/the 3 DICOM UID fields
-  (backend complete since Phase 7/18; standing low-priority frontend gap).
+overlooked — see each phase's own blueprint doc and the Decisions Log for the full reasoning). Two
+long-standing items from this list — the Lab Results "Correct" UI and the Imaging tab's external/
+DICOM fields — were closed out after Phase 22 (see the note at the end of the Phase 22 session
+summary below); the list here reflects what's still actually open:
 - A real access-control gate for `Restricted`-classified patients that break-glass would bypass —
   requires touching the shared cross-module `AuthorizationBehavior` pipeline, deliberately left for
   a reviewed, non-autonomous session (Decision #20).
@@ -1763,6 +1762,35 @@ database — confirmed via a final `SELECT count(*) FROM emr."Patients"` returni
 this phase. See "What's genuinely left" above (in "Next Session Should Start Here") for the
 complete, honest list of what remains deliberately out of scope, and Decision #23 for the
 reasoning behind how completeness was actually judged rather than assumed.
+
+### Post-Phase-22: closed two long-standing deferred UI gaps
+
+With all 22 phases done and no next phase defined by the master spec, rather than inventing new
+scope, closed out two small, already-justified, already-backed-by-tested-APIs frontend gaps that
+had been sitting on the "standing, low priority" list since their origin phases:
+
+- **Lab Results tab "Correct" action** (backend complete since Phase 7): added a "Correct" button
+  (shown only for `Final`-status results, matching `LaboratoryResult.CreateCorrection`'s own guard)
+  and an inline correction form pre-filled from the result being corrected, mirroring the Clinical
+  Notes tab's existing Amend form pattern exactly. The service method and request model already
+  existed (`LaboratoryResultService.correct()`, `CorrectLaboratoryResultRequest`) — only the tab
+  component's template and form were missing.
+- **Imaging tab external/DICOM fields** (backend complete since Phase 7 for `isExternal`/
+  `sourceFacility`, Phase 18 for the 3 DICOM UID fields): added an "External study" checkbox that
+  reveals Source Facility, External Image Reference, and the 3 DICOM UID fields, and surfaced
+  `isExternal`/`sourceFacility` in the studies table row (previously entered nowhere and displayed
+  nowhere in the UI, despite being fully functional server-side). Updated the frontend
+  `ImagingStudy`/`OrderImagingStudyRequest` TypeScript interfaces, which had never been updated
+  with the Phase 18 DICOM fields at all.
+
+Both live-verified end-to-end against the real API with the exact request shapes the new Angular
+forms now produce (not just build/lint/test): recorded a lab result, verified it to `Final`,
+corrected it, confirmed the new `Corrected`-status row's `correctsResultId` points back at the
+original with the right interpretation/comments; ordered an external CT with a source facility and
+all 3 DICOM UIDs, confirmed every field round-tripped exactly through the list endpoint. Build
+clean, lint clean, 6/6 tests green (unchanged — no new component tests, matching every other
+chart-UI change this build has made). Cleaned up both test patients afterward, confirmed 0 rows
+remain, stopped the API.
 
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
