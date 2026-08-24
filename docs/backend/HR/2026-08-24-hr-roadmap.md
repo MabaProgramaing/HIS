@@ -524,6 +524,125 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
   Expiry) already covers the real need; verifying an actual scheduled job's firing isn't practical within
   a single session anyway. Worth a look whenever a background-jobs/scheduling need becomes real.
 
-### Next up: Phase 6 — Rostering: Advanced E-Rostering, Roster Requirements, Roster Rule Engine, Roster
-Conflict Detection, Roster Lifecycle, Shift Marketplace, On-Call Management, Call-Back Management,
-Overtime Management, Safe Staffing Management (§37–45).
+### 2026-08-24 — Phase 6: Rostering — Roster Requirements, Roster Rule Engine, Conflict Detection,
+Roster Lifecycle, Shift Marketplace, On-Call, Call-Back, Overtime — done
+
+Backend: `RosterRequirement` (per Org Unit/Shift/Job/optional day-of-week minimum headcount, with an
+optional minimum job grade level) drives the Roster Rule Engine. `RosterPeriod` runs a `Draft → Review →
+Approval → Published → Modified → Locked → Closed` lifecycle (guard-then-fail throughout, matching every
+prior lifecycle entity in this build); `RosterEntry` is the actual per-date/per-shift assignment
+(nullable `EmployeeId` = an open/unfilled shift), reassigned or removed with an optional reason.
+`RosterEntryChangeLog` is an append-only ledger — but, matching the spec's real intent ("track every
+change after publishing"), a row is only ever written when the parent period is already `Published`/
+`Modified`; ordinary Draft-stage edits are just drafting, not a tracked change. `RosterConflictDetector`
+(Application layer, no DI registration — a pure function over the period id, matching the
+`AttendanceRecalculationRunner` "callable engine" shape) is the Roster Rule Engine itself: understaffing
+(`Blocking` severity when a required slot has zero qualified staff, `Critical` when merely short),
+double-booking (`Blocking`), rest-period/consecutive-day violations (11-hour minimum rest, 6-day maximum
+consecutive — `Critical`/`Warning`), and expired-competency/invalid-credential checks that reuse Phase
+4's `EmployeeCompetency`/`Credential` tables as real inputs rather than duplicating that data. `Publish`
+refuses outright (`Result.Failure`, no publish) while any unresolved `Blocking` conflict exists for the
+period — confirmed reachable end-to-end through the real UI during this session's verification, not just
+at the HTTP layer. Honest scoping calls, matching this build's established pattern of not inventing
+data that doesn't exist yet: no generic rule/workflow engine (fixed checks, same as `Shift`'s own
+fields and the Credential Expiry precedent); overstaffing isn't modeled (the spec never defines a
+maximum-headcount field to check against); missing-required-skill is folded into understaffing rather
+than duplicated as its own conflict type; excessive-overtime/leave-conflict/training-conflict roster
+checks are skipped for now since a roster period being planned is, by definition, for dates that don't
+have real Attendance/Leave/Training data yet. `ShiftSwapRequest` (Swap/Offer/Pickup) was simplified
+mid-build to always require a named `TargetEmployeeId` — the original "broadcast to anyone" open-
+marketplace-board concept was cut as out of scope, documented in the entity's own doc comment.
+`OnCallAssignment`/`OnCallActivation` track a schedule and its real call/response/arrival timestamps
+(allowance is captured, not computed — no compensation-rules engine exists yet). `CallBackEvent` captures
+worked hours and compensation as real, ready-to-consume fields for a future Payroll module rather than
+faking an integration that doesn't exist. `OvertimeRequest` reuses Phase 5's `AttendanceRecord.
+OvertimeMinutes` as a real input to its `Validate` step and deliberately stops at a `Validated` status —
+there's no Payroll module yet to advance it further. Safe Staffing Management (§45) is the same
+understaffing-detection logic already built, not a separate module. Migration
+`AddHrRosteringOnCallOvertime`, 10 new `hr.*` tables, 10 new permission codes
+(`hr:rostering/shift-marketplace/on-call/call-back/overtime`, each read+write). Rostering/Shift
+Marketplace were built directly; On-Call/Call-Back/Overtime were delegated to a background agent and
+spot-checked against the same conventions before trusting them.
+
+Frontend: Roster Requirements (Facility→Org Unit cascade, day-of-week/min-count/min-grade form), Roster
+Periods (create) plus a full lifecycle detail page (entries table with add/reassign/remove, the reassign
+and conflict-detect/resolve actions, and every status-bar lifecycle button), Shift Marketplace, On-Call,
+Call-Back, and Overtime (all three using the "eval-page" expandable-row list pattern from Phase 4/5, with
+inline per-row action sub-forms). HR nav gained a "Rostering" group.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` clean; migration applied to the local Postgres, all 10 new `hr.*` tables
+  confirmed via `psql`.
+- A full HTTP walkthrough against the running API exercised every module with hand-computed expected
+  values: roster requirement → period → entries across several days deliberately left short → conflict
+  detection correctly returning `Blocking` understaffing for the fully-unstaffed days and `Critical` for
+  the merely-short ones → resolve → publish; a double-booking and a rest-violation both detected
+  correctly; shift marketplace pickup/swap create → approve/reject/cancel; on-call schedule → call →
+  response → arrival; call-back create → record attendance → approve; overtime create → approve →
+  validate-against-attendance (confirmed it reuses the real `AttendanceRecord.OvertimeMinutes` computed
+  in Phase 5).
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy drove every
+  one of the 6 new pages through its actual create/action flow, not just page loads: created a roster
+  requirement; created a roster period and walked it through the entire lifecycle from the real UI —
+  added 3 entries (including one deliberately left open), reassigned one, ran Detect Conflicts (found the
+  expected understaffing conflicts for the fully-unstaffed day), resolved every one of them, then
+  Submit for Review → Submit for Approval → Publish → Lock → Close, confirming the status bar updated
+  correctly at every step; created and approved a shift-marketplace pickup request against an open entry
+  from that same period; scheduled an on-call assignment and recorded its call/response/arrival; recorded
+  and approved a call-back event; created and approved an overtime request and exercised its Validate
+  action. All seeded test data (a full Organization → ... → Employee chain plus every Phase 6 row, both
+  HTTP and browser passes) cleaned up afterward, verified back to zero rows via `psql`.
+
+Bugs caught and fixed during that verification:
+1. **`ListRosterConflictsQuery`'s `orderby Severity descending` would have sorted alphabetically instead
+   of by real severity.** `Severity` is a `HasConversion<string>()` column, so an EF Core `ORDER BY`
+   translates to a SQL string sort ("Blocking" < "Critical" < "Information" < "Warning") — the exact
+   wrong order for a field whose whole purpose is severity ranking. Caught by review before ever running
+   it; fixed by materializing the query first, then ordering client-side by the real enum value (the same
+   gotcha already documented, and fixed the same way, for other `HasConversion<string>()` columns in this
+   codebase).
+2. **`RosterPeriodsController.RemoveEntry` couldn't be called from the real frontend.** It was written as
+   `[HttpDelete]` with `[FromBody] RemoveRequest`, but the shared `ApiClient.delete<T>(path)` used by
+   every Angular app in this workspace takes only a path — no body parameter exists at all. Fixed the
+   controller to accept the optional reason via `[FromQuery] string? reason` instead (removing the
+   now-dead `RemoveRequest` record) and updated `roster.service.ts`'s `removeEntry` to build the query
+   string itself — caught by design review before the frontend was even built, not by a failed request.
+3. **On-Call's assignment rows rendered with zero layout.** `on-call.page.ts` pointed its `styleUrl` at
+   `privileges.page.scss`, which never gained the `.eval-page__item`/`.eval-page__item-header`/
+   `.eval-page__item-body`/`.eval-page__status-badge` classes its expandable-row template actually needs
+   (only `oppe.page.scss` and the two other Phase 6 pages that copied it — Call-Back, Overtime — have the
+   full set). Every assignment row rendered as one unstyled button with all its text run together, only
+   visible by actually looking at the rendered page, not from a build or lint pass. Fixed by pointing it
+   at `oppe.page.scss`, matching Call-Back and Overtime; confirmed via `getComputedStyle` before/after
+   showing the grid layout actually applying.
+4. **Roster Period Detail's entries table and add-entry/reassign controls were completely unstyled
+   browser defaults.** `roster-period-detail.page.ts` reuses `privilege-request-detail.page.scss` (for
+   its status bar and conflicts list, which do work), but that stylesheet predates the newer
+   `master-data-page__table`/`__field`/`__select`/`__form-actions`/`__toggle` and `eval-page__row`/
+   `__actions` classes this page's entries table and forms use — `getComputedStyle` confirmed the table
+   had zero custom CSS applied (default browser `border-collapse: separate`, centered `<th>` text) despite
+   looking superficially plausible in a screenshot at normal zoom. Fixed by adding the missing class
+   definitions (copied verbatim from `privileges.page.scss`/`oppe.page.scss`, which already had them) into
+   `privilege-request-detail.page.scss` — safe for its other two consumers (Privilege Request Detail,
+   Attendance Adjustment Detail) since it's a pure addition, not a change to any existing selector.
+5. **Not a bug, confirmed correct:** the first attempt to Publish a roster with only 1 of 6 detected
+   conflicts resolved was correctly refused by `PublishRosterPeriodCommandHandler`'s blocking-conflict
+   guard, with the status staying at `Approval` and a clean error rather than a 500 — real end-to-end
+   proof the Roster Rule Engine's publish gate works through the actual UI, not just over HTTP.
+- **Dev-environment-only gap, not a product bug**: the API's `launchSettings.json` binds to port 5185 by
+  default, but `frontend/tools/dev-proxy.mjs`'s `/api` route hardcodes `http://localhost:5080` (the port
+  the whole SSO-proxied dev flow — and every app's `environment.development.ts` — actually depends on).
+  Running `dotnet run` without an explicit `--urls http://localhost:5080` override left the proxy 502ing
+  every request. Not touched in source (this is exactly the kind of one-off local process-start detail
+  the proxy's own header comment already warns about keeping in sync); just run with the explicit port
+  override going forward.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry) — a nightly roster-conflict
+  re-scan across all open periods would be a natural fit whenever a background-jobs need becomes real.
+
+### Next up: Phase 7 — Leave & Absence: Leave types, Policy Engine, Balances/Ledger, Absence Management
+(§46–49).
