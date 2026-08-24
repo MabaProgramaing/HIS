@@ -160,7 +160,23 @@ public static class IdentitySeeder
         ("hr:loans:read", "View employee loans and salary/emergency advances."),
         ("hr:loans:write", "Create employee loans/advances and drive them through approval and disbursement."),
         ("hr:expense-claims:read", "View expense claims, their lines, and approval history."),
-        ("hr:expense-claims:write", "Submit expense claims and drive them through approval and reimbursement.")
+        ("hr:expense-claims:write", "Submit expense claims and drive them through approval and reimbursement."),
+        ("hr:performance-reviews:read", "View performance review cycles and reviews."),
+        ("hr:performance-reviews:write", "Manage review cycles and drive a performance review through scoring, submission, and acknowledgement."),
+        ("hr:goals:read", "View performance goals and their progress history."),
+        ("hr:goals:write", "Create goals and record progress updates and ratings against them."),
+        ("hr:calibration:read", "View calibration sessions and score adjustments."),
+        ("hr:calibration:write", "Open/close calibration sessions and record calibrated score adjustments."),
+        ("hr:performance-improvement-plans:read", "View performance improvement plans and their objectives."),
+        ("hr:performance-improvement-plans:write", "Create PIPs, manage objectives, and close a plan's outcome."),
+        ("hr:training:read", "View the training catalog, sessions, and enrollments."),
+        ("hr:training:write", "Manage the training catalog, schedule sessions, and enroll/record outcomes."),
+        ("hr:career-development:read", "View career development plans and their activities."),
+        ("hr:career-development:write", "Manage career development plans and their activities."),
+        ("hr:succession-planning:read", "View succession plans and candidates."),
+        ("hr:succession-planning:write", "Manage succession plans and candidate assessments."),
+        ("hr:promotions:read", "View promotion history."),
+        ("hr:promotions:write", "Promote an employee to a higher-graded position, optionally proposing a compensation change.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

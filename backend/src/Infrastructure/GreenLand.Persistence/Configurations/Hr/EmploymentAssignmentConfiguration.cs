@@ -14,6 +14,7 @@ public sealed class EmploymentAssignmentConfiguration : IEntityTypeConfiguration
 
         builder.Property(a => a.Fte).HasPrecision(4, 2).IsRequired();
         builder.Property(a => a.ChangeReason).HasMaxLength(500);
+        builder.Property(a => a.ChangeType).HasConversion<string>().HasMaxLength(30);
         builder.Property(a => a.EffectiveFrom).IsRequired();
 
         builder.Property(a => a.CreatedAt).IsRequired();

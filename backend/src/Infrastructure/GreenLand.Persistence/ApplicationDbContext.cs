@@ -262,6 +262,36 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ExpenseClaimApproval> ExpenseClaimApprovals => Set<ExpenseClaimApproval>();
 
+    public DbSet<PerformanceReviewCycle> PerformanceReviewCycles => Set<PerformanceReviewCycle>();
+
+    public DbSet<PerformanceReview> PerformanceReviews => Set<PerformanceReview>();
+
+    public DbSet<PerformanceGoal> PerformanceGoals => Set<PerformanceGoal>();
+
+    public DbSet<GoalProgressUpdate> GoalProgressUpdates => Set<GoalProgressUpdate>();
+
+    public DbSet<CalibrationSession> CalibrationSessions => Set<CalibrationSession>();
+
+    public DbSet<CalibrationAdjustment> CalibrationAdjustments => Set<CalibrationAdjustment>();
+
+    public DbSet<PerformanceImprovementPlan> PerformanceImprovementPlans => Set<PerformanceImprovementPlan>();
+
+    public DbSet<PipObjective> PipObjectives => Set<PipObjective>();
+
+    public DbSet<TrainingCourse> TrainingCourses => Set<TrainingCourse>();
+
+    public DbSet<TrainingSession> TrainingSessions => Set<TrainingSession>();
+
+    public DbSet<TrainingEnrollment> TrainingEnrollments => Set<TrainingEnrollment>();
+
+    public DbSet<CareerDevelopmentPlan> CareerDevelopmentPlans => Set<CareerDevelopmentPlan>();
+
+    public DbSet<DevelopmentActivity> DevelopmentActivities => Set<DevelopmentActivity>();
+
+    public DbSet<SuccessionPlan> SuccessionPlans => Set<SuccessionPlan>();
+
+    public DbSet<SuccessionCandidate> SuccessionCandidates => Set<SuccessionCandidate>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
