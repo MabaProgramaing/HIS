@@ -107,5 +107,7 @@ public interface IApplicationDbContext
 
     DbSet<ClinicalDocument> ClinicalDocuments { get; }
 
+    DbSet<PregnancyRecord> PregnancyRecords { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

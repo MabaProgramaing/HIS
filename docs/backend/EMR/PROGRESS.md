@@ -41,7 +41,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 13 | Surgery and Procedures | ✅ DONE — zero new entities (pure composition), but the walkthrough surfaced a real pre-existing gap (Medical History never wrote to the timeline) that led to a full sweep finding + fixing 5 missing domain-event handlers total (MedicalHistory x3, Patient x2) |
 | 14 | Referrals / Consultations / Follow-Up | ✅ DONE — 2 real new entities (Referral, Consultation, spec §49/§50), first non-validation-only phase since 9; migration applied + API boot verified + full live walkthrough |
 | 15 | Documents and Clinical Assets | ✅ DONE — from-scratch storage abstraction (IFileStorageService/LocalDisk) + ClinicalDocument entity; migration applied + real upload/download/checksum round-trip verified against real disk |
-| 16 | Specialty Extensions | ⬜ NOT STARTED |
+| 16 | Specialty Extensions | ✅ DONE — proved Phase 5's ClinicalNoteTemplate mechanism already IS the reusable specialty-extension pattern (§65/66/68/69/70, zero new code); one genuine exception (§67 Pregnancy) got a small new `PregnancyRecord` entity |
 | 17 | Clinical Decision Support | ⬜ NOT STARTED |
 | 18 | Interoperability | ⬜ NOT STARTED |
 | 19 | Security Hardening | ⬜ NOT STARTED |
@@ -55,8 +55,8 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-15 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**195/195 Domain tests, 218/218 Application tests, all green.** Frontend `his-emr`: build clean,
+**Phases 0-16 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**201/201 Domain tests, 224/224 Application tests, all green.** Frontend `his-emr`: build clean,
 lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors. Phase 10 went
 further than a boot check — it drove a full outpatient visit through the real HTTP API end to
@@ -75,9 +75,14 @@ further still**: confirmed via research that this codebase has *zero* file-stora
 anywhere (no interface, no implementation, no config, no frontend upload UI) — the whole
 abstraction (`IFileStorageService`/`LocalDiskFileStorageService`) plus a `ClinicalDocument` entity
 were built from scratch, verified with a real upload → disk write → DB metadata → download →
-byte-for-byte checksum match round-trip. All fixed/verified, the full suite is still green, and
-every synthetic test patient/document created during any walkthrough has been deleted from the
-dev database and local disk.
+byte-for-byte checksum match round-trip. **Phase 16 went back to mostly-composition**: proved
+Phase 5's `ClinicalNoteTemplate` mechanism (built before this session even started) already *is*
+the reusable specialty-extension pattern spec §65 asks for — verified live by creating a real
+Orthopedic-specialty template + structured note, not just asserted. One genuine exception (§67
+Pregnancy, which the spec explicitly says must not be forced into generic fields) got a small new
+`PregnancyRecord` entity. All fixed/verified, the full suite is still green, and every synthetic
+test patient/document/template created during any walkthrough has been deleted from the dev
+database and local disk.
 
 **Deferred piece of Phase 7** (still open): `LaboratoryResult.CreateCorrection` is fully
 implemented and tested on the backend (`POST /emr/lab-results/{id}/correction`), but the Lab
@@ -165,12 +170,28 @@ every §58 File Security requirement). **New permission codes again**: `emr:docu
 added to `IdentitySeeder.EmrPermissions` (see Phase 14's same reminder — this is now the second
 phase in a row that needed it, worth checking every time a phase adds new entities).
 
-**Next phase: Phase 16 (Specialty Extensions).** Spec: "Build reusable specialty extensions. Do
-not copy the entire EMR for each department." One line — read whatever detailed numbered spec
-section(s) it maps to before assuming scope, per Decision #15. This phase sounds architectural
-(an extension-point pattern for department-specific fields/workflows) rather than a concrete new
-entity — worth understanding what "specialty" concretely means here (e.g. cardiology-specific
-structured fields, OB/GYN-specific fields) before designing anything.
+**Phase 16 is done — see its session summary below.** Confirmed `ClinicalNoteTemplate` (`Specialty`
+field, versioned `FieldDefinitionsJson`) + `ClinicalNote.StructuredDataJson` already satisfies
+§65/§66/§68/§69/§70 with zero new code — this was built in Phase 5, this session just proved it
+live for the first time. **One API-shape gotcha worth remembering**: `FieldDefinitionsJson` must
+be a bare JSON *array* at the root (`PublishClinicalNoteTemplateVersionCommandValidator` checks
+`JsonDocument.RootElement.ValueKind == JsonValueKind.Array`) — an object like `{"fields": [...]}`
+gets rejected with a 400, found live, not from reading the source first. `PregnancyRecord` is a
+small, standalone entity (no `EncounterId` — a pregnancy spans many visits, doesn't belong to
+one) with a non-cursor-paginated list query, since a patient realistically has only a handful of
+pregnancy records ever (a deliberate exception to this build's usual cursor-pagination
+convention, not an oversight).
+
+**Next phase: Phase 17 (Clinical Decision Support).** Spec heading: "Only after the underlying
+clinical data is trustworthy. Implement: Rule engine, Alert severity, Acknowledgement, Override,
+Clinical provenance." Read the detailed numbered section(s) before assuming scope, per Decision
+#15 — but this one sounds like it could be a large, genuinely new subsystem (a rule engine is a
+different kind of build than "one more entity"). Consider whether spec allows a narrower honest
+subset (e.g. a small set of concrete, non-speculative alert rules with acknowledgement/override
+tracking) rather than a general-purpose rules engine, matching this build's consistent "build the
+honest subset, document the rest as a gap" discipline (Phase 8 drug interactions, Phase 15 malware
+scanning) — a generic rule engine with no real rules behind it would be exactly the kind of
+dead-looking speculative scaffolding the working rules warn against.
 
 PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
 from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
@@ -864,6 +885,73 @@ rather than just the terse Phase-15 heading.
     path. Same root cause as the earlier `node -e "fs.readFileSync('/tmp/...')"` issue from Phase
     10, different tool hitting it.
 
+## Session Summary (2026-08-24, continued) — Phase 16: Specialty Extensions
+
+Same session, continued autonomously overnight. Read the detailed spec sections this phase maps
+to — §65 (Specialty Support, 28 named specialties), §66 (Orthopedic), §67 (Obstetric/
+Gynecologic), §68 (Pediatric), §69 (Oncology), §70 (Chronic Disease Management) — rather than
+just the terse "build reusable specialty extensions" heading, per Decision #15's lesson. Wrote
+`PHASE_16_SPECIALTY_EXTENSIONS_BLUEPRINT.md`.
+
+1. **§65's own instruction, repeated three times, is the whole design brief**: "use common
+   clinical entities whenever possible," "do not create isolated patient records per specialty,"
+   "do not copy the entire EMR for each department." Building 28 specialty-specific entity sets
+   would be the exact anti-pattern the spec forbids.
+2. **That extension mechanism already existed** — built in Phase 5, before this session's own
+   work started. `ClinicalNoteTemplate` already has a `Specialty` field (doc comment example:
+   `"e.g. \"Cardiology SOAP Note\""`) → `ClinicalNoteTemplateVersion` (versioned, immutable
+   `FieldDefinitionsJson` schema) → `ClinicalNote.TemplateVersionId` + `StructuredDataJson`. This
+   was already the answer to §65/§66/§68/§69/§70 — this phase's actual job was proving it, not
+   building something new. **Verified live, not assumed**: created a real "Orthopedic Knee
+   Assessment" `ClinicalNoteTemplate` (`Specialty = "Orthopedics"`), published a field-schema
+   version covering §66's list (joint, side, range of motion, stability, pain), authored a
+   `SpecialistNote` against it with matching `StructuredDataJson`, and confirmed both the
+   template link and the structured data round-tripped exactly. Found one real API-shape detail
+   only discoverable by actually calling it: `FieldDefinitionsJson` must be a bare JSON *array*
+   at the root (a `{"fields": [...]}` wrapper object is rejected with 400) — the validator checks
+   `JsonValueKind.Array` specifically. Documented in "Next Session Should Start Here" above so the
+   next person doesn't rediscover it the same way.
+3. **§67 (Obstetric/Gynecologic) is the one deliberate exception** — spec is unusually emphatic:
+   *"Pregnancy data must not be forced into ordinary generic encounter fields."* A pregnancy is a
+   genuinely different shape of fact (a long-running episode, not per-visit documentation) with
+   fields real workflows need to query directly (current gravidity/parity, EDD, whether a patient
+   is currently pregnant) — forcing that into opaque template JSON would make exactly the kind of
+   query the spec is protecting against ("which patients are currently pregnant") require parsing
+   JSON blobs instead of a normal column query. New `PregnancyRecord` entity: only the episode
+   itself (`LastMenstrualPeriodDate`, `EstimatedDueDate`, `Gravidity`, `Parity`, `Status`,
+   `ConcludedDate`, `Outcome`, `Notes`) — no `EncounterId` (a pregnancy spans many visits over
+   months, doesn't belong to one). `Create` + one `Conclude(status, date, outcome)` method
+   covering all three terminal paths (Delivered/MiscarriedOrLost/Terminated), matching
+   `CarePlan.Close`'s "one conclusion method with a status parameter" shape. Antenatal-visit-level
+   detail (§67's "fetal observations," "antenatal history") still reuses `Encounter`/`Assessment`/
+   `ClinicalNote` — only the episode-level facts got a new entity, same "one small new concept,
+   everything else composition" shape as Phases 11/12/14.
+4. **Deliberately non-cursor-paginated list query** (`ListPregnancyRecordsForPatientQuery` returns
+   a plain `IReadOnlyList<T>`, not `CursorPagedResult<T>`) — a departure from this build's usual
+   convention, but a considered one: a patient realistically has a handful of pregnancy records at
+   most, never enough to need cursor pagination. Verified live that the response is a bare JSON
+   array, not the usual `{items, nextCursor, hasMore}` wrapper.
+5. **What's explicitly not built**: no dedicated Orthopedic/Pediatric/Oncology/ChronicDisease
+   entities (§1's reasoning covers why), no oncology protocol/staging logic (§69 explicitly says
+   *"Do not attempt to invent oncology protocol logic without trusted clinical governance"* — same
+   honesty as the drug-interaction and DICOM gaps elsewhere in this build).
+6. Tests: 6 new Domain tests, 6 new Application tests for `PregnancyRecord`. Final backend suite:
+   **201/201 Domain, 224/224 Application — all green.** New migration `AddPregnancyRecords`. New
+   permission codes `emr:pregnancy:read/write` added to `IdentitySeeder.EmrPermissions` (third
+   phase in a row needing this reminder).
+7. Frontend: new `pregnancy-tab` (create form + list + a Conclude inline form, no encounter
+   selector needed since `PregnancyRecord` doesn't have one). No changes needed for the template
+   mechanism itself — it already had a working create/publish-version flow from Phase 5; whether
+   the Clinical Notes tab's template picker UI is polished enough for real specialty use is a
+   separate, smaller follow-up not blocking this phase, since the live API-level verification is
+   what actually proves the mechanism works. Build clean, lint clean, 6/6 tests green.
+8. Cleanup: deleted the test patient/encounter/note/timeline events *and* the test
+   `ClinicalNoteTemplate`/`ClinicalNoteTemplateVersion` — templates are normally durable
+   configuration meant to be reused, but this one was created purely to demonstrate the mechanism
+   for this phase with no real request behind it, so it was cleaned up like everything else rather
+   than left behind as unrequested permanent system configuration. Verified 0 rows remain across
+   all 7 affected tables.
+
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
 Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
@@ -1270,6 +1358,24 @@ Architectural decisions made during the build, with rationale. Append-only.
     `docker-compose.yml` (the `postgres-data` volume pattern) — worth distinguishing "gap I can
     close safely right now" from "gap that needs a product/infrastructure decision outside this
     session's scope" rather than reflexively documenting every gap as deferred.
+17. **2026-08-24 — The "check for reuse before building" discipline (Decisions #9-16, applied
+    every phase since 9) applies to whole mechanisms, not just individual entities.** Phase 16's
+    spec heading ("build reusable specialty extensions") read like a request for new
+    infrastructure. Reading the detailed spec sections first (per Decision #15) revealed the
+    actual ask was already built in Phase 5 — `ClinicalNoteTemplate`'s `Specialty` field +
+    versioned `FieldDefinitionsJson` + `ClinicalNote.StructuredDataJson` is a working, generic
+    extension mechanism that just happened to be built for a different-sounding phase name
+    ("Clinical Documentation") before this session even started. The lesson isn't "check if a
+    similar entity exists" (that's already established) — it's "check if the *mechanism* this
+    phase is asking for already exists somewhere in the codebase under a name that doesn't
+    obviously match," which requires understanding what a phase actually needs architecturally,
+    not just pattern-matching entity names. Verified live rather than assumed correct from reading
+    the source alone — this surfaced a real, undocumented API constraint
+    (`FieldDefinitionsJson` must be a bare JSON array, not a wrapped object) that only a real
+    `curl` call against the real validator would have found. Also: not every "list for patient"
+    query needs cursor pagination (`PregnancyRecord`'s doesn't) — match the pagination strategy to
+    the data's actual real-world cardinality per entity, not a blanket convention applied
+    unthinkingly everywhere.
 
 ---
 
