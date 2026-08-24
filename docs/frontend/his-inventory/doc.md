@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-24_
+_Last updated: 2026-08-25_
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
@@ -32,7 +32,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 1. Close in-flight professional-discipline gaps (CI test-gating, 30 new handler tests, Stock
    Overview 500 fix) — **done, see below**.
 2. Swagger/OpenAPI documentation made real (XML doc comments, `[ProducesResponseType]`) — **done, see below**.
-3. Barcode/SKU identifier on Item + lookup endpoint.
+3. Barcode/SKU identifier on Item + lookup endpoint — **done, see below**.
 4. Lot/batch and expiry tracking on the ledger, for real (not just decorative flags).
 5. Warehouse-to-warehouse transfers with a shortage pre-validation guard.
 6. Bonus/free-goods quantity + UOM carton conversion on Purchase Order lines.
@@ -47,6 +47,27 @@ Each phase gets its own "Done" entry below as it lands, per the plan's working r
 
 ## Done
 
+- **Phase 3 of the 12-phase roadmap: Barcode/SKU identifier on Item.** Added `Item.Barcode`
+  (nullable, trimmed on set, `MaxLength(64)`) with a partial unique index
+  (`HasFilter("\"Barcode\" IS NOT NULL")`) so multiple items can have no barcode while any barcode
+  that is set must be unique — mirrors the existing `Code` uniqueness pattern but nullable.
+  `CreateItemCommand`/`UpdateItemCommand` both take an optional trailing `Barcode`, with an explicit
+  duplicate-barcode check (`Item.BarcodeTaken`, 409) run before `Item.Create`/`item.Update` — Update's
+  check excludes the item's own row so re-saving an unchanged barcode succeeds. New
+  `GET /inventory/items/by-barcode?barcode=...` endpoint (`GetItemByBarcodeQuery`) — the entry point
+  for a future barcode-scanner-driven receiving/issuing workflow (this phase is that workflow's
+  foundation, not the workflow itself; FEFO-aware picking and a physical scanning UI are out of
+  scope here). `ItemDto`/`ListItemsQueryHandler`/`GetItemByIdQueryHandler` all carry the new field.
+  Frontend: `Item`/`CreateItemRequest`/`UpdateItemRequest` models, and the Item form (new "Barcode"
+  input under Identification, patched on edit-load, sent on both create and update) — deliberately
+  did not add a barcode column to the item list table in this phase, since no scanning workflow
+  consumes it yet and that's Phase 10-territory UI polish, not this phase's scope. EF migration
+  `AddItemBarcode` generated (`AddColumn` + unique partial index) — **not yet applied to a live
+  database**, since this dev environment still has no Postgres/Docker available (carried-forward gap,
+  see Known Gaps). Verified: `dotnet build` clean (0 errors), `dotnet test` 604/604 passing across 3
+  repeated runs (219 Domain + 385 Application, up from 597 after adding barcode-specific tests to
+  `ItemTests`, `CreateItemCommandHandlerTests`, `UpdateItemCommandHandlerTests`), `nx lint`/`nx
+  test`/`nx build` clean for `his-inventory`.
 - **Phase 2 of the 12-phase roadmap: Swagger/OpenAPI documentation made real.** Previously boilerplate
   — `AddSwaggerGen()`/`AddOpenApi()` with no XML doc comments wired in and no `[ProducesResponseType]`
   anywhere, so Swagger UI showed only auto-generated route/type reflection with no human-authored

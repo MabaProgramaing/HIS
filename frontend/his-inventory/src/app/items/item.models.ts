@@ -4,6 +4,7 @@ export interface Item {
   name: string;
   arabicName: string | null;
   description: string | null;
+  barcode: string | null;
   categoryId: string;
   categoryName: string;
   baseUomId: string;
@@ -38,6 +39,7 @@ export interface CreateItemRequest {
   baseUomId: string;
   arabicName: string | null;
   description: string | null;
+  barcode: string | null;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
   minQuantity: number | null;
@@ -50,6 +52,7 @@ export interface UpdateItemRequest {
   baseUomId: string;
   arabicName: string | null;
   description: string | null;
+  barcode: string | null;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
   minQuantity: number | null;

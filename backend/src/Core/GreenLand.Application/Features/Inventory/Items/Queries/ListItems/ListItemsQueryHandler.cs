@@ -45,6 +45,7 @@ public sealed class ListItemsQueryHandler(IApplicationDbContext dbContext)
                 x.i.Name,
                 x.i.ArabicName,
                 x.i.Description,
+                x.i.Barcode,
                 x.i.CategoryId,
                 x.c.Name,
                 x.i.BaseUomId,

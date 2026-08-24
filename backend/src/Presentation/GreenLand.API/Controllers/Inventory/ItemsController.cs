@@ -3,6 +3,7 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Items.Commands.CreateItem;
 using GreenLand.Application.Features.Inventory.Items.Commands.SetItemActive;
 using GreenLand.Application.Features.Inventory.Items.Commands.UpdateItem;
+using GreenLand.Application.Features.Inventory.Items.Queries.GetItemByBarcode;
 using GreenLand.Application.Features.Inventory.Items.Queries.GetItemById;
 using GreenLand.Application.Features.Inventory.Items.Queries.ListItems;
 using MediatR;
@@ -41,6 +42,20 @@ public sealed class ItemsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetItemByIdQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Looks up a single item by its exact barcode — the entry point for a barcode-scanner-driven
+    /// workflow (e.g. receiving, issuing) where the operator scans rather than searches by name.
+    /// </summary>
+    /// <param name="barcode">The exact barcode to look up.</param>
+    [HttpGet("by-barcode")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> GetByBarcode([FromQuery] string barcode, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetItemByBarcodeQuery(barcode), cancellationToken);
         return result.ToActionResult(this);
     }
 

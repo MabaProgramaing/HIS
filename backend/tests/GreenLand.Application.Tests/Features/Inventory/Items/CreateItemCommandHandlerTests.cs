@@ -25,8 +25,8 @@ public class CreateItemCommandHandlerTests : IDisposable
 
     private CreateItemCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
 
-    private CreateItemCommand ValidCommand(string code = "ITEM1") =>
-        new(code, "Item One", _categoryId, _uomId, null, null, false, false, null);
+    private CreateItemCommand ValidCommand(string code = "ITEM1", string? barcode = null) =>
+        new(code, "Item One", _categoryId, _uomId, null, null, false, false, null, barcode);
 
     [Fact]
     public async Task Handle_ValidCommand_CreatesItem()
@@ -68,7 +68,7 @@ public class CreateItemCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_NonExistentCategory_FailsValidation()
     {
-        var command = new CreateItemCommand("ITEM2", "Item Two", Guid.NewGuid(), _uomId, null, null, false, false, null);
+        var command = new CreateItemCommand("ITEM2", "Item Two", Guid.NewGuid(), _uomId, null, null, false, false, null, null);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -79,7 +79,7 @@ public class CreateItemCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_NonExistentUom_FailsValidation()
     {
-        var command = new CreateItemCommand("ITEM3", "Item Three", _categoryId, Guid.NewGuid(), null, null, false, false, null);
+        var command = new CreateItemCommand("ITEM3", "Item Three", _categoryId, Guid.NewGuid(), null, null, false, false, null, null);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -90,13 +90,46 @@ public class CreateItemCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WithMinQuantity_PersistsThreshold()
     {
-        var command = new CreateItemCommand("ITEM4", "Item Four", _categoryId, _uomId, null, null, false, false, 15m);
+        var command = new CreateItemCommand("ITEM4", "Item Four", _categoryId, _uomId, null, null, false, false, 15m, null);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var item = await _fixture.DbContext.Items.FindAsync(result.Value);
         Assert.Equal(15m, item!.MinQuantity);
+    }
+
+    [Fact]
+    public async Task Handle_WithBarcode_PersistsIt()
+    {
+        var result = await CreateHandler().Handle(ValidCommand("ITEM5", "012345678905"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var item = await _fixture.DbContext.Items.FindAsync(result.Value);
+        Assert.Equal("012345678905", item!.Barcode);
+    }
+
+    [Fact]
+    public async Task Handle_DuplicateBarcode_FailsConflict()
+    {
+        await CreateHandler().Handle(ValidCommand("ITEM6", "999999999999"), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(ValidCommand("ITEM7", "999999999999"), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Item.BarcodeTaken", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_MultipleItemsWithNoBarcode_DoNotConflict()
+    {
+        await CreateHandler().Handle(ValidCommand("ITEM8"), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(ValidCommand("ITEM9"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
     }
 
     public void Dispose() => _fixture.Dispose();
