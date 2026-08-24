@@ -33,5 +33,16 @@ public sealed class ItemCategory : AuditableEntity
         };
     }
 
+    public void Update(string name, string? arabicName)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Category name is required.", nameof(name));
+
+        Name = name.Trim();
+        ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim();
+    }
+
     public void Deactivate() => IsActive = false;
+
+    public void Activate() => IsActive = true;
 }

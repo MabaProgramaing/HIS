@@ -1,0 +1,155 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { IconFieldModule } from 'primeng/iconfield';
+import { InputIconModule } from 'primeng/inputicon';
+import { InputTextModule } from 'primeng/inputtext';
+import { TableModule } from 'primeng/table';
+import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
+import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
+
+@Component({
+  selector: 'his-inventory-goods-receipt-list-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AppShellLayoutComponent,
+    FormsModule,
+    RouterLink,
+    InventoryNavComponent,
+    DatePipe,
+    ButtonModule,
+    IconFieldModule,
+    InputIconModule,
+    InputTextModule,
+    TableModule,
+  ],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-inventory-nav />
+      </div>
+
+      <div class="goods-receipt-list">
+        <header class="goods-receipt-list__header">
+          <h1>Goods Receipts</h1>
+        </header>
+
+        <p-iconfield class="goods-receipt-list__search">
+          <p-inputicon styleClass="pi pi-search" />
+          <input
+            pInputText
+            placeholder="Search by receipt or reference number..."
+            [ngModel]="search()"
+            (ngModelChange)="onSearchChange($event)"
+          />
+        </p-iconfield>
+
+        <p-table [value]="receipts()" [loading]="loading()" dataKey="id" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Number</th>
+              <th>Purchase Order</th>
+              <th>Supplier</th>
+              <th>Warehouse</th>
+              <th>Reference</th>
+              <th>Received</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-receipt>
+            <tr (click)="open(receipt)" class="goods-receipt-list__row">
+              <td>{{ receipt.number }}</td>
+              <td>{{ receipt.purchaseOrderNumber }}</td>
+              <td>{{ receipt.supplierName }}</td>
+              <td>{{ receipt.warehouseName }}</td>
+              <td>{{ receipt.referenceNumber || '—' }}</td>
+              <td>{{ receipt.receivedAt | date: 'short' }}</td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr>
+              <td colspan="6">
+                <div class="goods-receipt-list__empty">
+                  <i class="pi pi-inbox goods-receipt-list__empty-icon" aria-hidden="true"></i>
+                  <p class="goods-receipt-list__empty-title">No goods receipts found</p>
+                  <p class="goods-receipt-list__empty-subtitle">
+                    Receive against an approved purchase order to create one.
+                  </p>
+                </div>
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+
+        @if (hasMore()) {
+          <div class="goods-receipt-list__load-more">
+            <p-button
+              severity="secondary"
+              [outlined]="true"
+              [loading]="loading()"
+              label="Load more"
+              (onClick)="loadMore()"
+            />
+          </div>
+        }
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './goods-receipt-list.page.scss',
+})
+export class GoodsReceiptListPage {
+  private readonly goodsReceiptService = inject(GoodsReceiptService);
+  private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
+
+  protected readonly receipts = signal<GoodsReceiptSummary[]>([]);
+  protected readonly search = signal('');
+  protected readonly loading = signal(false);
+  protected readonly hasMore = signal(false);
+
+  private nextCursor: string | null = null;
+  private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    this.load(true);
+  }
+
+  protected onSearchChange(value: string): void {
+    this.search.set(value);
+    clearTimeout(this.searchDebounce);
+    this.searchDebounce = setTimeout(() => this.load(true), 300);
+  }
+
+  protected loadMore(): void {
+    this.load(false);
+  }
+
+  protected open(receipt: GoodsReceiptSummary): void {
+    this.router.navigate(['/purchase-orders', receipt.purchaseOrderId]);
+  }
+
+  private load(reset: boolean): void {
+    if (reset) {
+      this.nextCursor = null;
+      this.receipts.set([]);
+    }
+
+    this.loading.set(true);
+
+    this.goodsReceiptService.list(this.search() || null, this.nextCursor).subscribe({
+      next: (page) => {
+        this.receipts.update((current) => [...current, ...page.items]);
+        this.nextCursor = page.nextCursor;
+        this.hasMore.set(page.hasMore);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to load goods receipts.');
+        this.loading.set(false);
+      },
+    });
+  }
+}

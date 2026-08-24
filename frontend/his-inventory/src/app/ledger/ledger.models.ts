@@ -22,6 +22,16 @@ export interface StockBalance {
   quantityOnHand: number;
 }
 
+export interface StockOverviewLine {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  quantityOnHand: number;
+}
+
 export interface PostInventoryTransactionRequest {
   type: InventoryTransactionType;
   itemId: string;

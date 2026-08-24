@@ -17,7 +17,9 @@ public sealed class SetSupplierActiveCommandHandler(IUnitOfWork unitOfWork)
         if (supplier is null)
             return Result.Failure(Error.NotFound("Supplier.NotFound", $"Supplier '{request.Id}' was not found."));
 
-        if (!request.IsActive)
+        if (request.IsActive)
+            supplier.Activate();
+        else
             supplier.Deactivate();
 
         repository.Update(supplier);

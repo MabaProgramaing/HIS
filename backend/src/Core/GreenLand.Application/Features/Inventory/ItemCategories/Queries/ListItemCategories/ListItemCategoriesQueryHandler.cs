@@ -16,6 +16,12 @@ public sealed class ListItemCategoriesQueryHandler(IApplicationDbContext dbConte
         if (!request.IncludeInactive)
             query = query.Where(c => c.IsActive);
 
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var search = request.Search.Trim();
+            query = query.Where(c => c.Code.Contains(search) || c.Name.Contains(search));
+        }
+
         var categories = await query
             .OrderBy(c => c.Name)
             .Select(c => new ItemCategoryDto(c.Id, c.Code, c.Name, c.ArabicName, c.IsActive))

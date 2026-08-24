@@ -16,6 +16,12 @@ public sealed class ListWarehouseLocationsQueryHandler(IApplicationDbContext dbC
         if (!request.IncludeInactive)
             query = query.Where(l => l.IsActive);
 
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var search = request.Search.Trim();
+            query = query.Where(l => l.Code.Contains(search) || l.Name.Contains(search));
+        }
+
         var locations = await query
             .OrderBy(l => l.Name)
             .Select(l => new WarehouseLocationDto(l.Id, l.WarehouseId, l.Code, l.Name, l.IsActive))

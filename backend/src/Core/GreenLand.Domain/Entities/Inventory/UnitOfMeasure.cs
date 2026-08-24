@@ -33,5 +33,16 @@ public sealed class UnitOfMeasure : AuditableEntity
         };
     }
 
+    public void Update(string name, string? arabicName)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("UOM name is required.", nameof(name));
+
+        Name = name.Trim();
+        ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim();
+    }
+
     public void Deactivate() => IsActive = false;
+
+    public void Activate() => IsActive = true;
 }

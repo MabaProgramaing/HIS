@@ -13,3 +13,10 @@ export interface CreateSupplierRequest {
   contactEmail: string | null;
   contactPhone: string | null;
 }
+
+export interface UpdateSupplierRequest {
+  id: string;
+  name: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+}

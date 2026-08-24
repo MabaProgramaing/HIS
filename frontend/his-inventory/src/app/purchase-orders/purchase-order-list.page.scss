@@ -18,6 +18,21 @@
   }
 }
 
+.purchase-order-list__filters {
+  display: flex;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+
+  .purchase-order-list__search {
+    flex: 1;
+    min-width: 16rem;
+
+    input {
+      width: 100%;
+    }
+  }
+}
+
 .purchase-order-list__row {
   cursor: pointer;
 }

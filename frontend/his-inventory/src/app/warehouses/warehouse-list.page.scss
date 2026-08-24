@@ -142,3 +142,13 @@
   color: var(--gl-color-text-muted);
   min-width: 4rem;
 }
+
+.warehouse-page__search {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--gl-space-3);
+
+  input {
+    width: 100%;
+  }
+}

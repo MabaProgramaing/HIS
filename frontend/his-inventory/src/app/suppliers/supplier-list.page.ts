@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Observable, Subject, debounceTime } from 'rxjs';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { IconFieldModule } from 'primeng/iconfield';
+import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -22,6 +25,8 @@ import { SupplierService } from './supplier.service';
     ButtonModule,
     CardModule,
     CheckboxModule,
+    IconFieldModule,
+    InputIconModule,
     InputTextModule,
     TableModule,
     TagModule,
@@ -36,12 +41,14 @@ import { SupplierService } from './supplier.service';
         <h1>Suppliers</h1>
 
         <div class="supplier-page__grid">
-          <p-card header="New Supplier">
-            <form [formGroup]="form" (ngSubmit)="create()" class="supplier-page__form">
-              <label class="supplier-page__field">
-                Code <span class="supplier-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" />
-              </label>
+          <p-card [header]="editingSupplierId() ? 'Edit Supplier' : 'New Supplier'">
+            <form [formGroup]="form" (ngSubmit)="saveSupplier()" class="supplier-page__form">
+              @if (!editingSupplierId()) {
+                <label class="supplier-page__field">
+                  Code <span class="supplier-page__required" aria-hidden="true">*</span>
+                  <input pInputText formControlName="code" />
+                </label>
+              }
               <label class="supplier-page__field">
                 Name <span class="supplier-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
@@ -56,7 +63,15 @@ import { SupplierService } from './supplier.service';
               </label>
 
               <div class="supplier-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Supplier" />
+                @if (editingSupplierId()) {
+                  <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelEditSupplier()" />
+                }
+                <p-button
+                  type="submit"
+                  [loading]="creating()"
+                  [disabled]="form.invalid"
+                  [label]="editingSupplierId() ? 'Save Changes' : 'Add Supplier'"
+                />
               </div>
             </form>
           </p-card>
@@ -76,6 +91,17 @@ import { SupplierService } from './supplier.service';
                 </label>
               </div>
             </ng-template>
+
+            <p-iconfield class="supplier-page__search">
+              <p-inputicon styleClass="pi pi-search" />
+              <input
+                pInputText
+                placeholder="Search suppliers..."
+                [ngModel]="search()"
+                (ngModelChange)="onSearchChange($event)"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            </p-iconfield>
 
             <p-table [value]="suppliers()" dataKey="id" [rowHover]="true">
               <ng-template #header>
@@ -98,6 +124,7 @@ import { SupplierService } from './supplier.service';
                     <p-tag [severity]="supplier.isActive ? 'success' : 'secondary'" [value]="supplier.isActive ? 'Active' : 'Inactive'" />
                   </td>
                   <td class="supplier-page__actions-col">
+                    <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditSupplier(supplier)" />
                     <p-button
                       severity="secondary"
                       [text]="true"
@@ -135,6 +162,10 @@ export class SupplierListPage {
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
+  protected readonly search = signal('');
+  protected readonly editingSupplierId = signal<string | null>(null);
+
+  private readonly searchChanged = new Subject<string>();
 
   protected readonly form = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -145,6 +176,15 @@ export class SupplierListPage {
 
   constructor() {
     this.load();
+
+    this.searchChanged.pipe(debounceTime(300)).subscribe((search) => {
+      this.search.set(search);
+      this.load();
+    });
+  }
+
+  protected onSearchChange(search: string): void {
+    this.searchChanged.next(search);
   }
 
   protected toggleShowInactive(): void {
@@ -152,36 +192,60 @@ export class SupplierListPage {
     this.load();
   }
 
-  protected create(): void {
+  protected startEditSupplier(supplier: Supplier): void {
+    this.editingSupplierId.set(supplier.id);
+    this.form.patchValue({
+      code: supplier.code,
+      name: supplier.name,
+      contactEmail: supplier.contactEmail ?? '',
+      contactPhone: supplier.contactPhone ?? '',
+    });
+  }
+
+  protected cancelEditSupplier(): void {
+    this.editingSupplierId.set(null);
+    this.form.reset();
+  }
+
+  protected saveSupplier(): void {
     if (this.form.invalid) {
       return;
     }
 
     const value = this.form.getRawValue();
+    const editingId = this.editingSupplierId();
     this.creating.set(true);
 
-    this.supplierService
-      .create(
-        {
-          code: value.code,
+    const request$: Observable<unknown> = editingId
+      ? this.supplierService.update({
+          id: editingId,
           name: value.name,
           contactEmail: value.contactEmail || null,
           contactPhone: value.contactPhone || null,
-        },
-        crypto.randomUUID(),
-      )
-      .subscribe({
-        next: () => {
-          this.toastService.success('Supplier created.');
-          this.form.reset();
-          this.creating.set(false);
-          this.load();
-        },
-        error: () => {
-          this.toastService.error('Failed to create supplier.');
-          this.creating.set(false);
-        },
-      });
+        })
+      : this.supplierService.create(
+          {
+            code: value.code,
+            name: value.name,
+            contactEmail: value.contactEmail || null,
+            contactPhone: value.contactPhone || null,
+          },
+          crypto.randomUUID(),
+        );
+
+    request$.subscribe({
+      next: () => {
+        this.toastService.success(editingId ? 'Supplier updated.' : 'Supplier created.');
+        this.form.reset();
+        this.editingSupplierId.set(null);
+        this.creating.set(false);
+        this.load();
+      },
+      error: () => {
+        this.toastService.error(editingId ? 'Failed to update supplier.' : 'Failed to create supplier.');
+        this.creating.set(false);
+      },
+    });
   }
 
   protected async toggleActive(supplier: Supplier): Promise<void> {
@@ -210,6 +274,6 @@ export class SupplierListPage {
   }
 
   private load(): void {
-    this.supplierService.list(this.showInactive()).subscribe((suppliers) => this.suppliers.set(suppliers));
+    this.supplierService.list(this.showInactive(), this.search() || null).subscribe((suppliers) => this.suppliers.set(suppliers));
   }
 }

@@ -36,5 +36,17 @@ public sealed class Supplier : AuditableEntity
         };
     }
 
+    public void Update(string name, string? contactEmail, string? contactPhone)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Supplier name is required.", nameof(name));
+
+        Name = name.Trim();
+        ContactEmail = string.IsNullOrWhiteSpace(contactEmail) ? null : contactEmail.Trim();
+        ContactPhone = string.IsNullOrWhiteSpace(contactPhone) ? null : contactPhone.Trim();
+    }
+
     public void Deactivate() => IsActive = false;
+
+    public void Activate() => IsActive = true;
 }
