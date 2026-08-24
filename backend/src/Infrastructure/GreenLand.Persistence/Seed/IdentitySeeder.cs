@@ -89,7 +89,9 @@ public static class IdentitySeeder
         ("emr:documents:read", "View and download patient clinical documents."),
         ("emr:documents:write", "Upload and verify patient clinical documents."),
         ("emr:pregnancy:read", "View patient pregnancy records."),
-        ("emr:pregnancy:write", "Create and conclude pregnancy records.")
+        ("emr:pregnancy:write", "Create and conclude pregnancy records."),
+        ("emr:alerts:read", "View patient clinical decision-support alerts."),
+        ("emr:alerts:write", "Acknowledge and override clinical decision-support alerts.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

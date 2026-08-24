@@ -29,6 +29,7 @@ import { ReferralsTabComponent } from './tabs/referrals-tab.component';
 import { ConsultationsTabComponent } from './tabs/consultations-tab.component';
 import { DocumentsTabComponent } from './tabs/documents-tab.component';
 import { PregnancyTabComponent } from './tabs/pregnancy-tab.component';
+import { AlertsTabComponent } from './tabs/alerts-tab.component';
 
 type ChartTab =
   | 'overview'
@@ -54,7 +55,8 @@ type ChartTab =
   | 'referrals'
   | 'consultations'
   | 'documents'
-  | 'pregnancy';
+  | 'pregnancy'
+  | 'alerts';
 
 /**
  * The Patient Clinical Chart -- the clinician's main workspace (Master EMR Spec §6). Each tab
@@ -92,6 +94,7 @@ type ChartTab =
     ConsultationsTabComponent,
     DocumentsTabComponent,
     PregnancyTabComponent,
+    AlertsTabComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -190,6 +193,9 @@ type ChartTab =
               @case ('pregnancy') {
                 <his-emr-pregnancy-tab [patientId]="id" />
               }
+              @case ('alerts') {
+                <his-emr-alerts-tab [patientId]="id" />
+              }
             }
           </div>
         }
@@ -225,6 +231,7 @@ export class PatientChartPage {
     { key: 'consultations', label: 'Consultations' },
     { key: 'documents', label: 'Documents' },
     { key: 'pregnancy', label: 'Pregnancy' },
+    { key: 'alerts', label: 'Alerts' },
     { key: 'clinicalNotes', label: 'Clinical Notes' },
     { key: 'anatomicalMap', label: 'Anatomical Map' },
     { key: 'history', label: 'Medical History' },

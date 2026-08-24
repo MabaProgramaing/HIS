@@ -42,7 +42,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 14 | Referrals / Consultations / Follow-Up | ✅ DONE — 2 real new entities (Referral, Consultation, spec §49/§50), first non-validation-only phase since 9; migration applied + API boot verified + full live walkthrough |
 | 15 | Documents and Clinical Assets | ✅ DONE — from-scratch storage abstraction (IFileStorageService/LocalDisk) + ClinicalDocument entity; migration applied + real upload/download/checksum round-trip verified against real disk |
 | 16 | Specialty Extensions | ✅ DONE — proved Phase 5's ClinicalNoteTemplate mechanism already IS the reusable specialty-extension pattern (§65/66/68/69/70, zero new code); one genuine exception (§67 Pregnancy) got a small new `PregnancyRecord` entity |
-| 17 | Clinical Decision Support | ⬜ NOT STARTED |
+| 17 | Clinical Decision Support | ✅ DONE — new `ClinicalAlert` entity + rule-evaluation handler reacting to the existing Phase-8 `MedicationOrderPrescribedDomainEvent`; only 2 of the spec's 9 "potential rules" honestly implementable (Allergy warning, Duplicate order); migration applied + full live walkthrough verified |
 | 18 | Interoperability | ⬜ NOT STARTED |
 | 19 | Security Hardening | ⬜ NOT STARTED |
 | 20 | Performance Engineering | ⬜ NOT STARTED |
@@ -55,8 +55,8 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-16 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**201/201 Domain tests, 224/224 Application tests, all green.** Frontend `his-emr`: build clean,
+**Phases 0-17 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**210/210 Domain tests, 239/239 Application tests, all green.** Frontend `his-emr`: build clean,
 lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors. Phase 10 went
 further than a boot check — it drove a full outpatient visit through the real HTTP API end to
@@ -182,16 +182,44 @@ one) with a non-cursor-paginated list query, since a patient realistically has o
 pregnancy records ever (a deliberate exception to this build's usual cursor-pagination
 convention, not an oversight).
 
-**Next phase: Phase 17 (Clinical Decision Support).** Spec heading: "Only after the underlying
-clinical data is trustworthy. Implement: Rule engine, Alert severity, Acknowledgement, Override,
-Clinical provenance." Read the detailed numbered section(s) before assuming scope, per Decision
-#15 — but this one sounds like it could be a large, genuinely new subsystem (a rule engine is a
-different kind of build than "one more entity"). Consider whether spec allows a narrower honest
-subset (e.g. a small set of concrete, non-speculative alert rules with acknowledgement/override
-tracking) rather than a general-purpose rules engine, matching this build's consistent "build the
-honest subset, document the rest as a gap" discipline (Phase 8 drug interactions, Phase 15 malware
-scanning) — a generic rule engine with no real rules behind it would be exactly the kind of
-dead-looking speculative scaffolding the working rules warn against.
+**Phase 17 is done — see its session summary below.** Read §61 (Clinical Alert System), §62
+(Clinical Decision Support), §80 (Clinical Provenance) rather than trusting the terse "Rule engine,
+Alert severity, Acknowledgement, Override" heading — confirmed the "build a configurable rule
+engine" framing means a defined, versioned, reviewable rule catalog, not a runtime rule/expression
+scripting engine (same honest-scope pattern as Phase 5 templates and Phase 16 specialty
+extensions). New `ClinicalAlert` entity (`AlertType`, `Severity`, `Message`, `Recommendation?`,
+`Source`, `RuleVersion`, polymorphic `RelatedEntityType`/`RelatedEntityId`, `Status`,
+`Acknowledge(by, at)`/`Override(by, at, reason)` — both require `Status == Active`). **`Create` is
+never exposed via a public command** — the only way an alert comes into existence is a new
+`MedicationOrderPrescribedClinicalAlertRuleHandler` (`Features/Emr/ClinicalAlerts/EventHandlers/`)
+reacting to the *existing* Phase-8 `MedicationOrderPrescribedDomainEvent`, so nobody can inject a
+fake alert through the API and Phase 8's own command handler needed zero changes. Only 2 of the
+spec's 9 "potential rules" are honestly implementable without fabricating clinical/pharmacological
+knowledge this project doesn't have: **Allergy warning** (naive case-insensitive substring match
+between the new medication's name and an active allergy's `Allergen` text — explicitly not real
+cross-reactivity, said so in the alert's own `Recommendation` text) and **Duplicate order**
+(another *active* medication order with the same name for the same patient, excluding itself —
+Phase 8 deliberately deferred this exact check to "whichever phase builds the alerting framework,"
+this was that phase). "Critical lab" already exists independently since Phase 7
+(`LaboratoryResult.CriticalFlag`/`AcknowledgeCritical()`) — left as-is, not migrated into this
+framework. The other 6 rules (missing monitoring, abnormal trend, preventive-care reminder,
+follow-up overdue, clinical-deterioration indicator, and true drug-interaction safety) are
+documented gaps, not built — seeing the pattern from Phase 8/15/16, an honest gap beats a fabricated
+safety feature. Migration `AddClinicalAlerts`, permissions `emr:alerts:read/write`. New `alerts`
+chart tab (list + Acknowledge/Override, no create form since creation isn't a public operation).
+Live-verified the full lifecycle against real Postgres: recorded a Penicillin allergy, prescribed
+Penicillin (1 AllergyWarning alert raised), prescribed it again (a 2nd AllergyWarning + 1
+DuplicateOrder alert raised — 3 total), acknowledged one, overrode another with a reason, confirmed
+both 409 correctly on a second response attempt against an already-resolved alert, confirmed a
+direct `POST /emr/alerts` 404s (no such route), and confirmed all 5 alert-related timeline entries
+appear in the patient's `ClinicalTimelineEvent` feed in the correct order.
+
+**Next phase: Phase 18 (Interoperability).** Read the detailed numbered spec section(s) before
+assuming scope, per Decision #15 — "Interoperability" as a heading could mean anything from HL7/
+FHIR export endpoints to external-system integration contracts; check what's realistically
+buildable in this environment (no real external HIS/lab/pharmacy system to integrate against)
+versus what would be fabricating an integration that has no real counterpart to test against,
+matching this build's consistent honest-scope discipline (Phase 8, 15, 16, 17).
 
 PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
 from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
@@ -952,6 +980,94 @@ just the terse "build reusable specialty extensions" heading, per Decision #15's
    than left behind as unrequested permanent system configuration. Verified 0 rows remain across
    all 7 affected tables.
 
+## Session Summary (2026-08-24, continued) — Phase 17: Clinical Decision Support
+
+Same session, continued autonomously overnight. Read §61 (Clinical Alert System), §62 (Clinical
+Decision Support), §80 (Clinical Provenance) rather than the terse "Rule engine, Alert severity,
+Acknowledgement, Override, Clinical provenance" heading. Wrote
+`PHASE_17_CLINICAL_DECISION_SUPPORT_BLUEPRINT.md`.
+
+1. **Scope decision: a configurable rule *catalog*, not a rule *engine*.** §62 asks to "build a
+   configurable Clinical Decision Support framework" and lists 9 "potential rules." Building a
+   runtime rule/expression-scripting engine for 2 honestly-implementable rules would be exactly the
+   disproportionate speculative-scaffolding trap the working rules warn against (same call as Phase
+   5's templates and Phase 16's specialty mechanism) — instead, `ClinicalAlertType` is a plain enum
+   and each rule is a normal, reviewable C# method. Evaluated all 9 potential rules against "would
+   this require fabricating real clinical/pharmacological/protocol knowledge this project doesn't
+   have?": only **Allergy warning** and **Duplicate order** pass. "Critical lab" already exists
+   independently since Phase 7 (`LaboratoryResult.CriticalFlag`) and wasn't migrated in. The other 6
+   (missing monitoring, abnormal trend, preventive-care reminder, follow-up overdue,
+   clinical-deterioration indicator, true drug-interaction safety) are documented gaps — building
+   any of them for real would mean inventing clinical thresholds/protocols with no trusted source
+   behind them, the same reasoning as Phase 8's drug-interaction gap and Phase 16's oncology-protocol
+   gap.
+2. **`ClinicalAlert.Create` is never exposed via a public command — spec §62's "no hidden clinical
+   automation" cuts the other way for this entity: no *human-invoked* creation at all.** The only
+   path an alert can come into existence is a domain-event handler reacting to an already-audited
+   clinical action. New `Features/Emr/ClinicalAlerts/EventHandlers/
+   MedicationOrderPrescribedClinicalAlertRuleHandler` subscribes to the *existing* Phase-8
+   `MedicationOrderPrescribedDomainEvent` — zero changes to `PrescribeMedicationCommandHandler` or
+   any other already-tested Phase 8 code, purely additive, the same "hang new cross-cutting behavior
+   off an existing domain event" pattern every timeline projection handler already uses. Both rule
+   checks run in the same handler: an active-allergy naive substring match (`MedicationName`
+   contains the `Allergen` text or vice versa, case-insensitive) and an active-duplicate-order check
+   (`.ToUpper()` equality against every *other* active order for the same patient, explicitly
+   excluding the just-created order's own Id) — Phase 8's blueprint had deliberately deferred this
+   exact duplicate check to "whichever phase builds the alerting framework"; this was that phase.
+   Used `.ToUpper()` rather than Npgsql's `EF.Functions.ILike` specifically so the rule stays
+   unit-testable under the SQLite fixture (see "Known Test Infrastructure Gap") rather than adding a
+   new Postgres-only untestable handler to that list.
+3. **`Acknowledge(by, at)`/`Override(by, at, reason)` are the only two public mutations, both
+   requiring `Status == Active`** — matching the `Referral`/`Consultation` static-factory-plus-
+   transition-methods shape used throughout this build. `Override` requires a non-empty reason
+   (spec §62: "preserve ... user response"); `Acknowledge` does not, since silently dismissing a
+   lower-severity alert is a legitimate response but silently overriding a safety warning is not.
+   Both raise `ClinicalAlertRespondedDomainEvent` (status + optional override reason) alongside
+   `ClinicalAlertRaisedDomainEvent` on `Create`, both projected to `ClinicalTimelineEvent` by two new
+   handlers following the exact existing pattern.
+4. **§80 (Clinical Provenance) satisfied by what already exists plus two new fields, not a new
+   provenance subsystem.** `AuditableEntity.CreatedBy` already gives universal "clinician-entered"
+   provenance for every EMR record. `ClinicalAlert.Source` (which rule raised it) and `RuleVersion`
+   (an int, bumped whenever a rule's logic changes) give "system-derived" provenance specifically —
+   satisfying §80's "never obscure source provenance" for the one provenance category this phase
+   actually produces. The spec's other provenance categories (Imported, Device-generated,
+   External-facility, Patient-reported, AI-assisted) have no real integration point anywhere in this
+   codebase yet (no device feed, no external-facility import, no patient portal, no AI pipeline) —
+   left undocumented-as-fields rather than adding speculative nullable columns with nothing to
+   populate them.
+5. New migration `AddClinicalAlerts`. New permission codes `emr:alerts:read/write` added to
+   `IdentitySeeder.EmrPermissions` (now the fourth phase in a row needing this reminder — Referrals/
+   Consultations, Documents, Pregnancy, now Alerts).
+6. Tests: 9 new Domain tests (`ClinicalAlertTests` — Create/Acknowledge/Override/invalid-transition
+   guards, mirroring `ReferralTests`' shape exactly), 15 new Application tests split across 3 files
+   (`ClinicalAlertCommandHandlerTests` — Acknowledge/Override incl. 409-conflict and not-found paths;
+   `ClinicalAlertDomainEventHandlerTests` — timeline projection incl. the with/without-override-
+   reason summary-text branch; `MedicationOrderPrescribedClinicalAlertRuleHandlerTests` — allergy
+   match/no-match/resolved-allergy-doesn't-match, duplicate/case-insensitive-duplicate/discontinued-
+   duplicate-doesn't-match/self-isn't-a-duplicate). Final backend suite: **210/210 Domain, 239/239
+   Application — all green.**
+7. Frontend: new `clinical-alerts/` (models + service, following `referrals/`'s file layout, not
+   `his-shared`) and a new `alerts` chart tab — list + status filter + Acknowledge/Override actions,
+   deliberately no create form since creating an alert isn't a user-facing operation. `override`
+   reuses the established `prompt()`-for-reason pattern from the Referrals tab's Decline/Cancel
+   actions. Build clean, lint clean, 6/6 tests green (no new component-level tests, matching every
+   other chart tab in this build).
+8. **Live walkthrough against real Postgres, not just unit tests**: recorded an active Penicillin
+   allergy, prescribed Penicillin (confirmed exactly 1 `AllergyWarning` alert, no `DuplicateOrder`
+   yet since it was the only order), prescribed Penicillin again (confirmed a 2nd `AllergyWarning`
+   *and* a `DuplicateOrder` alert — 3 alerts total, each correctly linked to the right
+   `MedicationOrder` via `RelatedEntityId`), acknowledged the `DuplicateOrder` alert (204, actor/
+   timestamp populated), overrode one `AllergyWarning` alert with a reason (204, reason stored),
+   confirmed re-responding to either already-resolved alert 409s, confirmed overriding with an empty
+   reason 400s, confirmed `POST /emr/alerts` 404s (route doesn't exist — proving the "no public
+   create" design live, not just by code inspection), and confirmed all 5 alert-related timeline
+   events (3 raised, 2 responded) appear in the patient's timeline in the correct chronological order
+   alongside the 5 pre-existing events (patient registered, encounter opened, allergy recorded, 2x
+   medication prescribed).
+9. Cleanup: deleted the test patient (cascading to its encounter, allergy, 2 medication orders, 3
+   alerts, and 10 timeline events) via a transactional `psql` script scoped by `PatientId`. Verified
+   0 rows remain. Stopped the API process.
+
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
 Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
@@ -1376,6 +1492,24 @@ Architectural decisions made during the build, with rationale. Append-only.
     query needs cursor pagination (`PregnancyRecord`'s doesn't) — match the pagination strategy to
     the data's actual real-world cardinality per entity, not a blanket convention applied
     unthinkingly everywhere.
+18. **2026-08-24 — A system-generated entity's "no hidden automation" requirement can mean no
+    public *creation* path at all, not just "make the logic visible."** Phase 17's `ClinicalAlert`
+    has zero public `POST` endpoint — `Create` is only ever called from a domain-event handler, so
+    the reviewable rule source code is the only thing that can ever produce one, and nobody (not
+    even an admin) can inject a fake alert through the API. This is stricter than every other
+    "system writes this, user doesn't" case so far in this build (e.g. `ClinicalTimelineEvent`,
+    which is also handler-only, but there was never a temptation to add a manual-entry endpoint for
+    it either) — worth naming explicitly because a rule-evaluation feature is exactly the kind of
+    thing a future phase might reflexively give an admin "manually raise an alert" escape hatch to,
+    which would undermine the whole point of alerts being provably rule-derived (spec §62). Also:
+    cross-cutting rule logic that needs to react to an existing clinical action belongs in a *new*
+    handler subscribing to the *existing* domain event, never a change to the original command
+    handler — this was already the established pattern (every timeline projection handler works
+    this way) but Phase 17 is the first phase where the new handler makes an actual clinical-safety
+    decision (raise or don't raise an alert) rather than just projecting a summary string, so it's
+    worth confirming the pattern holds under that higher stakes: it does, because the original
+    command handler still has zero knowledge that alerting exists, which is exactly the decoupling
+    the pattern is for.
 
 ---
 

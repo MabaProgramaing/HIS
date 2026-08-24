@@ -113,6 +113,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PregnancyRecord> PregnancyRecords => Set<PregnancyRecord>();
 
+    public DbSet<ClinicalAlert> ClinicalAlerts => Set<ClinicalAlert>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

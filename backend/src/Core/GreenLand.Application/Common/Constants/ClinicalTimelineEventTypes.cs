@@ -51,4 +51,6 @@ public static class ClinicalTimelineEventTypes
     public const string DocumentVerified = "emr.document.verified";
     public const string PregnancyRecordCreated = "emr.pregnancy_record.created";
     public const string PregnancyRecordConcluded = "emr.pregnancy_record.concluded";
+    public const string ClinicalAlertRaised = "emr.clinical_alert.raised";
+    public const string ClinicalAlertResponded = "emr.clinical_alert.responded";
 }
