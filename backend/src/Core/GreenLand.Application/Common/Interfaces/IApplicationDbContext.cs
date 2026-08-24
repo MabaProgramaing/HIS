@@ -228,5 +228,35 @@ public interface IApplicationDbContext
 
     DbSet<PayrollJournalLine> PayrollJournalLines { get; }
 
+    DbSet<SalaryBand> SalaryBands { get; }
+
+    DbSet<SalaryStep> SalarySteps { get; }
+
+    DbSet<CompensationChangeRequest> CompensationChangeRequests { get; }
+
+    DbSet<CompensationChangeRequestApproval> CompensationChangeRequestApprovals { get; }
+
+    DbSet<EmployeeDependent> EmployeeDependents { get; }
+
+    DbSet<BenefitPlan> BenefitPlans { get; }
+
+    DbSet<BenefitEnrollment> BenefitEnrollments { get; }
+
+    DbSet<InsuranceProvider> InsuranceProviders { get; }
+
+    DbSet<InsurancePlan> InsurancePlans { get; }
+
+    DbSet<InsuranceEnrollment> InsuranceEnrollments { get; }
+
+    DbSet<InsuranceEnrollmentDependent> InsuranceEnrollmentDependents { get; }
+
+    DbSet<EmployeeLoan> EmployeeLoans { get; }
+
+    DbSet<ExpenseClaim> ExpenseClaims { get; }
+
+    DbSet<ExpenseClaimLine> ExpenseClaimLines { get; }
+
+    DbSet<ExpenseClaimApproval> ExpenseClaimApprovals { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -148,7 +148,19 @@ public static class IdentitySeeder
         ("hr:bank-payments:read", "View payroll bank payment batches and lines."),
         ("hr:bank-payments:write", "Generate, submit, reconcile, and mark payroll bank payment lines."),
         ("hr:payroll-accounting:read", "View payroll account mappings and journal entries."),
-        ("hr:payroll-accounting:write", "Manage payroll account mappings and generate journal entries.")
+        ("hr:payroll-accounting:write", "Manage payroll account mappings and generate journal entries."),
+        ("hr:salary-structures:read", "View salary bands, salary steps, and employee compensation summaries."),
+        ("hr:salary-structures:write", "Manage salary bands/steps and advance an employee's salary step."),
+        ("hr:compensation:read", "View compensation change requests and their approval history."),
+        ("hr:compensation:write", "Propose and drive a compensation change request through approval."),
+        ("hr:benefits:read", "View the benefit plan catalog, employee dependents, and benefit enrollments."),
+        ("hr:benefits:write", "Manage benefit plans, employee dependents, and benefit enrollments."),
+        ("hr:insurance:read", "View insurance providers, plans, and enrollments."),
+        ("hr:insurance:write", "Manage insurance providers/plans and drive an insurance enrollment through approval."),
+        ("hr:loans:read", "View employee loans and salary/emergency advances."),
+        ("hr:loans:write", "Create employee loans/advances and drive them through approval and disbursement."),
+        ("hr:expense-claims:read", "View expense claims, their lines, and approval history."),
+        ("hr:expense-claims:write", "Submit expense claims and drive them through approval and reimbursement.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

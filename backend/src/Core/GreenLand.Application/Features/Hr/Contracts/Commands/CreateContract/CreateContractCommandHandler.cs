@@ -43,7 +43,8 @@ public sealed class CreateContractCommandHandler(IUnitOfWork unitOfWork, IApplic
             request.BaseSalary,
             request.AllowancesTotal,
             request.WorkHoursPerWeek,
-            request.Clauses);
+            request.Clauses,
+            salaryStepId: request.SalaryStepId);
 
         await repository.AddAsync(contract, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

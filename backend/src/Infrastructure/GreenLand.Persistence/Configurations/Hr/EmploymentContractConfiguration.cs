@@ -31,6 +31,7 @@ public sealed class EmploymentContractConfiguration : IEntityTypeConfiguration<E
         builder.HasOne<Employee>().WithMany().HasForeignKey(c => c.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Position>().WithMany().HasForeignKey(c => c.PositionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<EmploymentContract>().WithMany().HasForeignKey(c => c.SupersedesContractId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SalaryStep>().WithMany().HasForeignKey(c => c.SalaryStepId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(c => c.ContractNumber).IsUnique();
         builder.HasIndex(c => c.EmployeeId);

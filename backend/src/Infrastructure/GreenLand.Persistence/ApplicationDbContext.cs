@@ -232,6 +232,36 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PayrollJournalLine> PayrollJournalLines => Set<PayrollJournalLine>();
 
+    public DbSet<SalaryBand> SalaryBands => Set<SalaryBand>();
+
+    public DbSet<SalaryStep> SalarySteps => Set<SalaryStep>();
+
+    public DbSet<CompensationChangeRequest> CompensationChangeRequests => Set<CompensationChangeRequest>();
+
+    public DbSet<CompensationChangeRequestApproval> CompensationChangeRequestApprovals => Set<CompensationChangeRequestApproval>();
+
+    public DbSet<EmployeeDependent> EmployeeDependents => Set<EmployeeDependent>();
+
+    public DbSet<BenefitPlan> BenefitPlans => Set<BenefitPlan>();
+
+    public DbSet<BenefitEnrollment> BenefitEnrollments => Set<BenefitEnrollment>();
+
+    public DbSet<InsuranceProvider> InsuranceProviders => Set<InsuranceProvider>();
+
+    public DbSet<InsurancePlan> InsurancePlans => Set<InsurancePlan>();
+
+    public DbSet<InsuranceEnrollment> InsuranceEnrollments => Set<InsuranceEnrollment>();
+
+    public DbSet<InsuranceEnrollmentDependent> InsuranceEnrollmentDependents => Set<InsuranceEnrollmentDependent>();
+
+    public DbSet<EmployeeLoan> EmployeeLoans => Set<EmployeeLoan>();
+
+    public DbSet<ExpenseClaim> ExpenseClaims => Set<ExpenseClaim>();
+
+    public DbSet<ExpenseClaimLine> ExpenseClaimLines => Set<ExpenseClaimLine>();
+
+    public DbSet<ExpenseClaimApproval> ExpenseClaimApprovals => Set<ExpenseClaimApproval>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

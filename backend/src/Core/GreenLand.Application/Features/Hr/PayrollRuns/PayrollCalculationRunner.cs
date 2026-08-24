@@ -23,9 +23,25 @@ namespace GreenLand.Application.Features.Hr.PayrollRuns;
 /// is deliberately never auto-computed here (see <c>AddManualPayslipLineCommand</c>) -- unlike a call-back or
 /// on-call event, "how many days to encash this run" has no natural period-based trigger; it is always a
 /// discrete, HR-specified amount.
+///
+/// Loans and Advances (spec §63, Phase 9) integrate here too: every <see cref="EmployeeLoan"/> that is
+/// <see cref="LoanStatus.Active"/> with a positive <see cref="EmployeeLoan.Balance"/> gets a synthetic
+/// "Loan Repayment" deduction line -- <see cref="PayslipLine.PayrollComponentId"/> stays null, the same
+/// nullable-catalog-reference pattern already used for the Basic Salary line, since no catalog row backs a
+/// loan installment either. <see cref="EmployeeLoan.ApplyInstallment"/> only ever runs the first time a
+/// given <see cref="PayrollRun"/> calculates a given loan (tracked via the fixed "LOAN" code plus the loan
+/// id trailing <see cref="PayslipLine.ComponentNameSnapshot"/>, surviving into the soft-deleted line
+/// history a recalculation reads back -- <see cref="PayslipLine.ComponentCodeSnapshot"/> is too short to
+/// hold a full id) -- a recalculation of the same still-open run reuses the amount already charged rather
+/// than decrementing the balance again.
+/// Reversing a run does not credit a loan's balance back (<c>ReversePayrollRunCommandHandler</c> generically
+/// negates every existing line's amount without re-deriving domain-specific side effects); an honest scoping
+/// gap, not a fabricated integration, documented here rather than silently left ambiguous.
 /// </summary>
 public static class PayrollCalculationRunner
 {
+    private const string LoanRepaymentCode = "LOAN";
+
     public sealed record EmployeeCalculationResult(bool Success, string? ExceptionMessage);
 
     public static async Task<EmployeeCalculationResult> CalculateForEmployeeAsync(
@@ -192,6 +208,12 @@ public static class PayrollCalculationRunner
         Payslip payslip;
         var isNewPayslip = existingPayslip is null;
 
+        // Loans and Advances (spec §63): populated below (recalculation branch only) so a
+        // recalculation (still pre-Lock) can tell "already charged this run" apart from "not yet
+        // charged" without re-reading a value this same pass already mutated -- the exact discipline
+        // this runner's own class doc-comment already calls out.
+        var previousLoanRepaymentAmounts = new Dictionary<Guid, decimal>();
+
         if (isNewPayslip)
         {
             payslip = Payslip.Create(run.Id, employeeId, employee.CurrentPositionId, baseSalary);
@@ -208,7 +230,49 @@ public static class PayrollCalculationRunner
                 new PayslipLinesByPayslipSpec(payslip.Id), cancellationToken);
 
             foreach (var existingLine in existingLines)
+            {
+                if (existingLine.ComponentCodeSnapshot == LoanRepaymentCode
+                    && existingLine.ComponentNameSnapshot.Length >= 32
+                    && Guid.TryParse(existingLine.ComponentNameSnapshot[^32..], out var existingLoanId))
+                {
+                    previousLoanRepaymentAmounts[existingLoanId] = existingLine.Amount;
+                }
+
                 await unitOfWork.Repository<PayslipLine>().SoftDeleteAsync(existingLine.Id, cancellationToken);
+            }
+        }
+
+        // Automatically integrate loan/advance installments with payroll (spec §63). The loan's
+        // Balance is only ever decremented the first time a given PayrollRun calculates this employee
+        // -- see `previousLoanRepaymentAmounts` above -- a later recalculation of the same still-open
+        // run reuses the amount already charged instead of double-decrementing a real ledger balance.
+        var activeLoans = await dbContext.EmployeeLoans.AsNoTracking()
+            .Where(l => l.EmployeeId == employeeId && l.Status == LoanStatus.Active && l.Balance > 0)
+            .OrderBy(l => l.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        var loanRepository = unitOfWork.Repository<EmployeeLoan>();
+
+        foreach (var loanSnapshot in activeLoans)
+        {
+            decimal appliedAmount;
+
+            if (previousLoanRepaymentAmounts.TryGetValue(loanSnapshot.Id, out var previousAmount))
+            {
+                appliedAmount = previousAmount;
+            }
+            else
+            {
+                var trackedLoan = await loanRepository.GetByIdAsync(loanSnapshot.Id, cancellationToken);
+
+                if (trackedLoan is null || trackedLoan.Status != LoanStatus.Active || trackedLoan.Balance <= 0)
+                    continue;
+
+                appliedAmount = trackedLoan.ApplyInstallment(trackedLoan.MonthlyInstallment);
+                loanRepository.Update(trackedLoan);
+            }
+
+            lines.Add((null, LoanRepaymentCode, $"Loan Repayment ({loanSnapshot.LoanType}) - {loanSnapshot.Id:N}", PayrollComponentType.Deduction, appliedAmount));
         }
 
         var lineRepository = unitOfWork.Repository<PayslipLine>();
