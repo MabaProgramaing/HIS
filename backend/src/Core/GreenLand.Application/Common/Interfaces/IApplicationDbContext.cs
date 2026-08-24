@@ -174,5 +174,25 @@ public interface IApplicationDbContext
 
     DbSet<AttendanceAdjustmentApproval> AttendanceAdjustmentApprovals { get; }
 
+    DbSet<RosterRequirement> RosterRequirements { get; }
+
+    DbSet<RosterPeriod> RosterPeriods { get; }
+
+    DbSet<RosterEntry> RosterEntries { get; }
+
+    DbSet<RosterEntryChangeLog> RosterEntryChangeLogs { get; }
+
+    DbSet<RosterConflict> RosterConflicts { get; }
+
+    DbSet<ShiftSwapRequest> ShiftSwapRequests { get; }
+
+    DbSet<OnCallAssignment> OnCallAssignments { get; }
+
+    DbSet<OnCallActivation> OnCallActivations { get; }
+
+    DbSet<CallBackEvent> CallBackEvents { get; }
+
+    DbSet<OvertimeRequest> OvertimeRequests { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

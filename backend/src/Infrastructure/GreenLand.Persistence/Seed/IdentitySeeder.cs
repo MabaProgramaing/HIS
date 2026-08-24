@@ -118,7 +118,17 @@ public static class IdentitySeeder
         ("hr:attendance:read", "View raw attendance punches and calculated attendance records."),
         ("hr:attendance:write", "Record device/manual attendance punches and run the Attendance Engine."),
         ("hr:attendance-adjustments:read", "View attendance adjustment requests and their approval history."),
-        ("hr:attendance-adjustments:write", "Request attendance adjustments and drive them through manager/HR approval.")
+        ("hr:attendance-adjustments:write", "Request attendance adjustments and drive them through manager/HR approval."),
+        ("hr:rostering:read", "View roster requirements, periods, entries, and conflict findings."),
+        ("hr:rostering:write", "Manage roster requirements, build and publish roster periods, and resolve conflicts."),
+        ("hr:shift-marketplace:read", "View shift swap/offer/pickup requests."),
+        ("hr:shift-marketplace:write", "Create shift marketplace requests and approve/reject/cancel them."),
+        ("hr:on-call:read", "View on-call assignments and activations."),
+        ("hr:on-call:write", "Schedule on-call assignments and record activations."),
+        ("hr:call-back:read", "View emergency call-back events."),
+        ("hr:call-back:write", "Record and approve emergency call-back events."),
+        ("hr:overtime:read", "View overtime requests."),
+        ("hr:overtime:write", "Request overtime and drive it through approval and attendance validation.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

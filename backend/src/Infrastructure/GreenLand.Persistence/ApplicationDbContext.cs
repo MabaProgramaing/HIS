@@ -178,6 +178,26 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<AttendanceAdjustmentApproval> AttendanceAdjustmentApprovals => Set<AttendanceAdjustmentApproval>();
 
+    public DbSet<RosterRequirement> RosterRequirements => Set<RosterRequirement>();
+
+    public DbSet<RosterPeriod> RosterPeriods => Set<RosterPeriod>();
+
+    public DbSet<RosterEntry> RosterEntries => Set<RosterEntry>();
+
+    public DbSet<RosterEntryChangeLog> RosterEntryChangeLogs => Set<RosterEntryChangeLog>();
+
+    public DbSet<RosterConflict> RosterConflicts => Set<RosterConflict>();
+
+    public DbSet<ShiftSwapRequest> ShiftSwapRequests => Set<ShiftSwapRequest>();
+
+    public DbSet<OnCallAssignment> OnCallAssignments => Set<OnCallAssignment>();
+
+    public DbSet<OnCallActivation> OnCallActivations => Set<OnCallActivation>();
+
+    public DbSet<CallBackEvent> CallBackEvents => Set<CallBackEvent>();
+
+    public DbSet<OvertimeRequest> OvertimeRequests => Set<OvertimeRequest>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
