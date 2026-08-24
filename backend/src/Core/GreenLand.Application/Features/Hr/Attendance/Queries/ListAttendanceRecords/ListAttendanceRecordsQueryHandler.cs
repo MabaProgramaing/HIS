@@ -30,7 +30,7 @@ public sealed class ListAttendanceRecordsQueryHandler(IApplicationDbContext dbCo
                 r.Id, r.EmployeeId, e.Name.FirstName + " " + e.Name.LastName, r.AttendanceDate, r.ShiftId, s != null ? s.Name : null,
                 r.CheckInAt, r.CheckOutAt, r.WorkingMinutes, r.RequiredMinutes, r.LateMinutes, r.EarlyLeaveMinutes, r.OvertimeMinutes,
                 r.NightMinutes, r.WeekendMinutes, r.HolidayMinutes, r.BreakMinutes, r.HasMissingPunch, r.IsAbsent, r.IsHoliday, r.IsWeekend,
-                r.LastCalculatedAt))
+                r.IsOnApprovedLeave, r.LastCalculatedAt))
             .ToListAsync(cancellationToken);
 
         return Result.Success(items);

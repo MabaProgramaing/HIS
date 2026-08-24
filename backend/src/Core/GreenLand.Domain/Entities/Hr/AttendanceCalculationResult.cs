@@ -17,4 +17,5 @@ public sealed record AttendanceCalculationResult(
     bool HasMissingPunch,
     bool IsAbsent,
     bool IsHoliday,
-    bool IsWeekend);
+    bool IsWeekend,
+    bool IsOnApprovedLeave = false);

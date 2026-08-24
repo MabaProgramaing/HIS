@@ -22,4 +22,5 @@ public sealed record AttendanceRecordDto(
     bool IsAbsent,
     bool IsHoliday,
     bool IsWeekend,
+    bool IsOnApprovedLeave,
     DateTimeOffset LastCalculatedAt);

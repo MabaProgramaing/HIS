@@ -194,5 +194,19 @@ public interface IApplicationDbContext
 
     DbSet<OvertimeRequest> OvertimeRequests { get; }
 
+    DbSet<LeaveType> LeaveTypes { get; }
+
+    DbSet<LeavePolicy> LeavePolicies { get; }
+
+    DbSet<LeaveBalance> LeaveBalances { get; }
+
+    DbSet<LeaveLedgerEntry> LeaveLedgerEntries { get; }
+
+    DbSet<LeaveRequest> LeaveRequests { get; }
+
+    DbSet<LeaveRequestApproval> LeaveRequestApprovals { get; }
+
+    DbSet<AbsenceRecord> AbsenceRecords { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

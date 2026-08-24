@@ -26,6 +26,7 @@ public sealed class AttendanceRecordConfiguration : IEntityTypeConfiguration<Att
         builder.Property(r => r.IsAbsent).IsRequired();
         builder.Property(r => r.IsHoliday).IsRequired();
         builder.Property(r => r.IsWeekend).IsRequired();
+        builder.Property(r => r.IsOnApprovedLeave).IsRequired();
         builder.Property(r => r.LastCalculatedAt).IsRequired();
 
         builder.Property(r => r.CreatedAt).IsRequired();

@@ -128,7 +128,17 @@ public static class IdentitySeeder
         ("hr:call-back:read", "View emergency call-back events."),
         ("hr:call-back:write", "Record and approve emergency call-back events."),
         ("hr:overtime:read", "View overtime requests."),
-        ("hr:overtime:write", "Request overtime and drive it through approval and attendance validation.")
+        ("hr:overtime:write", "Request overtime and drive it through approval and attendance validation."),
+        ("hr:leave-types:read", "View the leave type catalog."),
+        ("hr:leave-types:write", "Manage the leave type catalog."),
+        ("hr:leave-policies:read", "View leave policies."),
+        ("hr:leave-policies:write", "Manage leave policies."),
+        ("hr:leave-balances:read", "View leave balances and ledger entries."),
+        ("hr:leave-balances:write", "Post manual leave balance adjustments and run leave accrual."),
+        ("hr:leave-requests:read", "View leave requests and their approval history."),
+        ("hr:leave-requests:write", "Request leave and drive it through approval, rejection, or cancellation."),
+        ("hr:absences:read", "View absence records."),
+        ("hr:absences:write", "Reconcile, reclassify, and escalate absence records.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

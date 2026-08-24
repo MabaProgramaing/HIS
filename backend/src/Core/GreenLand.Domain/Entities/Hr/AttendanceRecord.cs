@@ -49,6 +49,11 @@ public sealed class AttendanceRecord : AuditableEntity
 
     public bool IsWeekend { get; private set; }
 
+    /// <summary>True when an approved <see cref="LeaveRequest"/> covers this date -- the Attendance Engine
+    /// suppresses <see cref="IsAbsent"/>/<see cref="HasMissingPunch"/> on a day like this, since the
+    /// employee is legitimately not expected to punch in (spec §49's "Approved Leave" absence category).</summary>
+    public bool IsOnApprovedLeave { get; private set; }
+
     public DateTimeOffset LastCalculatedAt { get; private set; }
 
     private AttendanceRecord()
@@ -89,6 +94,7 @@ public sealed class AttendanceRecord : AuditableEntity
         IsAbsent = result.IsAbsent;
         IsHoliday = result.IsHoliday;
         IsWeekend = result.IsWeekend;
+        IsOnApprovedLeave = result.IsOnApprovedLeave;
         LastCalculatedAt = calculatedAt;
     }
 

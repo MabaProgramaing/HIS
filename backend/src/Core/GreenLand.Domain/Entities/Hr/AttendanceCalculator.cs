@@ -15,7 +15,8 @@ public static class AttendanceCalculator
         bool isHoliday,
         TimeZoneInfo timeZone,
         DateTimeOffset? adjustedCheckInAt,
-        DateTimeOffset? adjustedCheckOutAt)
+        DateTimeOffset? adjustedCheckOutAt,
+        bool isOnApprovedLeave = false)
     {
         var rawCheckIn = punchesInWindow
             .Where(p => p.PunchType == PunchType.CheckIn)
@@ -36,8 +37,8 @@ public static class AttendanceCalculator
         DateTime? checkOutLocal = effectiveCheckOutAt is null ? null : TimeZoneInfo.ConvertTime(effectiveCheckOutAt.Value, timeZone).DateTime;
 
         var isWeekend = shift is not null && (attendanceDate.DayOfWeek == shift.WeekendDay1 || attendanceDate.DayOfWeek == shift.WeekendDay2);
-        var hasMissingPunch = shift is not null && checkInLocal.HasValue != checkOutLocal.HasValue;
-        var isAbsent = shift is not null && checkInLocal is null && checkOutLocal is null;
+        var hasMissingPunch = shift is not null && checkInLocal.HasValue != checkOutLocal.HasValue && !isOnApprovedLeave;
+        var isAbsent = shift is not null && checkInLocal is null && checkOutLocal is null && !isOnApprovedLeave;
 
         var breakMinutes = shift is not null && checkInLocal.HasValue && checkOutLocal.HasValue ? shift.BreakMinutes : 0;
 
@@ -111,6 +112,7 @@ public static class AttendanceCalculator
             hasMissingPunch,
             isAbsent,
             isHoliday,
-            isWeekend);
+            isWeekend,
+            isOnApprovedLeave);
     }
 }

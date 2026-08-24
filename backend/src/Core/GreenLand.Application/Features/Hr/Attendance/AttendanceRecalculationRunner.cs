@@ -58,13 +58,17 @@ public static class AttendanceRecalculationRunner
         var isHoliday = await dbContext.PublicHolidays.AsNoTracking()
             .AnyAsync(h => h.IsActive && h.HolidayDate == date && (h.FacilityId == null || h.FacilityId == facility!.Id), cancellationToken);
 
+        var isOnApprovedLeave = await dbContext.LeaveRequests.AsNoTracking()
+            .AnyAsync(l => l.EmployeeId == employeeId && l.Status == LeaveRequestStatus.Approved && l.StartDate <= date && l.EndDate >= date, cancellationToken);
+
         var recordRepository = unitOfWork.Repository<AttendanceRecord>();
         var existingRecord = await recordRepository.FirstOrDefaultAsync(new AttendanceRecordByEmployeeAndDateSpec(employeeId, date), cancellationToken);
 
         var effectiveAdjustedCheckInAt = adjustedCheckInAt ?? existingRecord?.AdjustedCheckInAt;
         var effectiveAdjustedCheckOutAt = adjustedCheckOutAt ?? existingRecord?.AdjustedCheckOutAt;
 
-        var result = AttendanceCalculator.Calculate(date, shift, punches, isHoliday, timeZone, effectiveAdjustedCheckInAt, effectiveAdjustedCheckOutAt);
+        var result = AttendanceCalculator.Calculate(
+            date, shift, punches, isHoliday, timeZone, effectiveAdjustedCheckInAt, effectiveAdjustedCheckOutAt, isOnApprovedLeave);
 
         if (existingRecord is null)
         {
