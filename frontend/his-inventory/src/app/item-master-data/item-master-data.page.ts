@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TabsModule } from 'primeng/tabs';
+import { TableModule } from 'primeng/table';
+import { CheckboxModule } from 'primeng/checkbox';
 import {
   AppShellLayoutComponent,
   ButtonComponent,
@@ -23,6 +26,10 @@ type MasterDataTab = 'categories' | 'uom';
     ButtonComponent,
     InputComponent,
     ReactiveFormsModule,
+    FormsModule,
+    TabsModule,
+    TableModule,
+    CheckboxModule,
     InventoryNavComponent,
     EmptyStateComponent,
     StatusBadgeComponent,
@@ -36,28 +43,12 @@ type MasterDataTab = 'categories' | 'uom';
       <div class="master-data-page">
         <h1>Item Master Data</h1>
 
-        <div class="master-data-page__tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            class="master-data-page__tab"
-            [class.master-data-page__tab--active]="activeTab() === 'categories'"
-            [attr.aria-selected]="activeTab() === 'categories'"
-            (click)="activeTab.set('categories')"
-          >
-            Item Categories
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="master-data-page__tab"
-            [class.master-data-page__tab--active]="activeTab() === 'uom'"
-            [attr.aria-selected]="activeTab() === 'uom'"
-            (click)="activeTab.set('uom')"
-          >
-            Units of Measure
-          </button>
-        </div>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+          <p-tablist>
+            <p-tab value="categories">Item Categories</p-tab>
+            <p-tab value="uom">Units of Measure</p-tab>
+          </p-tablist>
+        </p-tabs>
 
         @if (activeTab() === 'categories') {
           <div class="master-data-page__grid">
@@ -85,47 +76,48 @@ type MasterDataTab = 'categories' | 'uom';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Categories</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveCategories()" (change)="toggleShowInactiveCategories()" />
+                <label class="master-data-page__toggle" for="master-data-show-inactive-categories">
+                  <p-checkbox
+                    inputId="master-data-show-inactive-categories"
+                    [binary]="true"
+                    [ngModel]="showInactiveCategories()"
+                    (onChange)="toggleShowInactiveCategories()"
+                  />
                   Show inactive
                 </label>
               </div>
 
               @if (categories().length === 0) {
                 <his-inventory-empty-state
-                  icon="🏷️"
+                  icon="pi-tags"
                   title="No categories yet"
                   subtitle="Add your first item category using the form on the left."
                 />
               } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name (EN)</th>
-                        <th>Name (AR)</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (category of categories(); track category.id) {
-                        <tr>
-                          <td class="master-data-page__code">{{ category.code }}</td>
-                          <td>{{ category.name }}</td>
-                          <td dir="rtl" class="master-data-page__arabic">{{ category.arabicName || '—' }}</td>
-                          <td><his-inventory-status-badge [isActive]="category.isActive" /></td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleCategoryActive(category)">
-                              {{ category.isActive ? 'Deactivate' : 'Activate' }}
-                            </gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
+                <p-table [value]="categories()">
+                  <ng-template #header>
+                    <tr>
+                      <th>Code</th>
+                      <th>Name (EN)</th>
+                      <th>Name (AR)</th>
+                      <th>Status</th>
+                      <th class="master-data-page__actions-col">Actions</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-category>
+                    <tr>
+                      <td class="master-data-page__code">{{ category.code }}</td>
+                      <td>{{ category.name }}</td>
+                      <td dir="rtl" class="master-data-page__arabic">{{ category.arabicName || '—' }}</td>
+                      <td><his-inventory-status-badge [isActive]="category.isActive" /></td>
+                      <td class="master-data-page__actions-col">
+                        <gl-button variant="ghost" (pressed)="toggleCategoryActive(category)">
+                          {{ category.isActive ? 'Deactivate' : 'Activate' }}
+                        </gl-button>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
               }
             </section>
           </div>
@@ -150,47 +142,48 @@ type MasterDataTab = 'categories' | 'uom';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Units of Measure</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveUom()" (change)="toggleShowInactiveUom()" />
+                <label class="master-data-page__toggle" for="master-data-show-inactive-uom">
+                  <p-checkbox
+                    inputId="master-data-show-inactive-uom"
+                    [binary]="true"
+                    [ngModel]="showInactiveUom()"
+                    (onChange)="toggleShowInactiveUom()"
+                  />
                   Show inactive
                 </label>
               </div>
 
               @if (unitsOfMeasure().length === 0) {
                 <his-inventory-empty-state
-                  icon="📐"
+                  icon="pi-calculator"
                   title="No units of measure yet"
                   subtitle="Add your first UOM using the form on the left."
                 />
               } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name (EN)</th>
-                        <th>Name (AR)</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (uom of unitsOfMeasure(); track uom.id) {
-                        <tr>
-                          <td class="master-data-page__code">{{ uom.code }}</td>
-                          <td>{{ uom.name }}</td>
-                          <td dir="rtl" class="master-data-page__arabic">{{ uom.arabicName || '—' }}</td>
-                          <td><his-inventory-status-badge [isActive]="uom.isActive" /></td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleUomActive(uom)">
-                              {{ uom.isActive ? 'Deactivate' : 'Activate' }}
-                            </gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
+                <p-table [value]="unitsOfMeasure()">
+                  <ng-template #header>
+                    <tr>
+                      <th>Code</th>
+                      <th>Name (EN)</th>
+                      <th>Name (AR)</th>
+                      <th>Status</th>
+                      <th class="master-data-page__actions-col">Actions</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-uom>
+                    <tr>
+                      <td class="master-data-page__code">{{ uom.code }}</td>
+                      <td>{{ uom.name }}</td>
+                      <td dir="rtl" class="master-data-page__arabic">{{ uom.arabicName || '—' }}</td>
+                      <td><his-inventory-status-badge [isActive]="uom.isActive" /></td>
+                      <td class="master-data-page__actions-col">
+                        <gl-button variant="ghost" (pressed)="toggleUomActive(uom)">
+                          {{ uom.isActive ? 'Deactivate' : 'Activate' }}
+                        </gl-button>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
               }
             </section>
           </div>
@@ -207,6 +200,12 @@ export class ItemMasterDataPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly activeTab = signal<MasterDataTab>('categories');
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as MasterDataTab);
+    }
+  }
 
   protected readonly categories = signal<ItemCategory[]>([]);
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);

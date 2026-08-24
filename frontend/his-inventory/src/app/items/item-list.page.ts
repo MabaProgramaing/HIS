@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { TableModule } from 'primeng/table';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { EmptyStateComponent } from '../shared/empty-state.component';
@@ -17,6 +18,7 @@ import { ItemService } from './item.service';
     InputComponent,
     FormsModule,
     RouterLink,
+    TableModule,
     InventoryNavComponent,
     EmptyStateComponent,
     StatusBadgeComponent,
@@ -44,39 +46,31 @@ import { ItemService } from './item.service';
 
         @if (!loading() && items().length === 0) {
           <his-inventory-empty-state
-            icon="📦"
+            icon="pi-box"
             title="No items found"
             subtitle="Try a different search, or create a new item to get started."
           />
         } @else {
-          <div class="item-list__table-wrap">
-            <table class="item-list__table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Category</th>
-                  <th>UOM</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @if (loading()) {
-                  <tr><td colspan="5" class="item-list__loading">Loading...</td></tr>
-                } @else {
-                  @for (item of items(); track item.id) {
-                    <tr (click)="edit(item)" class="item-list__row">
-                      <td class="item-list__code">{{ item.code }}</td>
-                      <td>{{ item.name }}</td>
-                      <td>{{ item.categoryName }}</td>
-                      <td>{{ item.baseUomCode }}</td>
-                      <td><his-inventory-status-badge [isActive]="item.isActive" /></td>
-                    </tr>
-                  }
-                }
-              </tbody>
-            </table>
-          </div>
+          <p-table [value]="items()" [loading]="loading()" [rowHover]="true">
+            <ng-template #header>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Category</th>
+                <th>UOM</th>
+                <th>Status</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-item>
+              <tr (click)="edit(item)" class="item-list__row">
+                <td class="item-list__code">{{ item.code }}</td>
+                <td>{{ item.name }}</td>
+                <td>{{ item.categoryName }}</td>
+                <td>{{ item.baseUomCode }}</td>
+                <td><his-inventory-status-badge [isActive]="item.isActive" /></td>
+              </tr>
+            </ng-template>
+          </p-table>
 
           @if (hasMore()) {
             <div class="item-list__load-more">

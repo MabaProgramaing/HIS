@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import {
@@ -19,7 +20,7 @@ import { AllergyService } from '../../allergies/allergy.service';
 @Component({
   selector: 'his-emr-allergies-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule],
   template: `
     <div class="allergies-tab">
       <section class="allergies-tab__form">
@@ -50,7 +51,7 @@ import { AllergyService } from '../../allergies/allergy.service';
 
           <label class="allergies-tab__field">
             Onset Date
-            <input type="date" formControlName="onsetDate" />
+            <input pInputText type="date" formControlName="onsetDate" />
           </label>
 
           <gl-input label="Notes" formControlName="notes" />

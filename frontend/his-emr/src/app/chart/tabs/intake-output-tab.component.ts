@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, si
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
@@ -19,7 +20,7 @@ import { EncounterService } from '../../encounters/encounter.service';
 @Component({
   selector: 'his-emr-intake-output-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule],
   template: `
     <div class="intake-output-tab">
       <section class="intake-output-tab__form">
@@ -67,11 +68,11 @@ import { EncounterService } from '../../encounters/encounter.service';
         <form [formGroup]="totalsForm" (ngSubmit)="loadTotals()">
           <label class="intake-output-tab__field">
             From
-            <input type="date" formControlName="from" />
+            <input pInputText type="date" formControlName="from" />
           </label>
           <label class="intake-output-tab__field">
             To
-            <input type="date" formControlName="to" />
+            <input pInputText type="date" formControlName="to" />
           </label>
           <gl-button [loading]="loadingTotals()" (pressed)="loadTotals()">Calculate</gl-button>
         </form>

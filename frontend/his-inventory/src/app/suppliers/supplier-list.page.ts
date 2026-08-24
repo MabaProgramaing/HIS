@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TableModule } from 'primeng/table';
+import { CheckboxModule } from 'primeng/checkbox';
 import {
   AppShellLayoutComponent,
   ButtonComponent,
@@ -21,6 +23,9 @@ import { SupplierService } from './supplier.service';
     ButtonComponent,
     InputComponent,
     ReactiveFormsModule,
+    FormsModule,
+    TableModule,
+    CheckboxModule,
     InventoryNavComponent,
     EmptyStateComponent,
     StatusBadgeComponent,
@@ -53,45 +58,46 @@ import { SupplierService } from './supplier.service';
           <section class="supplier-page__card">
             <div class="supplier-page__card-header">
               <h2 class="supplier-page__card-title">Suppliers</h2>
-              <label class="supplier-page__toggle">
-                <input type="checkbox" [checked]="showInactive()" (change)="toggleShowInactive()" />
+              <label class="supplier-page__toggle" for="supplier-show-inactive">
+                <p-checkbox
+                  inputId="supplier-show-inactive"
+                  [binary]="true"
+                  [ngModel]="showInactive()"
+                  (onChange)="toggleShowInactive()"
+                />
                 Show inactive
               </label>
             </div>
 
             @if (suppliers().length === 0) {
-              <his-inventory-empty-state icon="🚚" title="No suppliers yet" subtitle="Add one using the form on the left." />
+              <his-inventory-empty-state icon="pi-truck" title="No suppliers yet" subtitle="Add one using the form on the left." />
             } @else {
-              <div class="supplier-page__table-wrap">
-                <table class="supplier-page__table">
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Phone</th>
-                      <th>Status</th>
-                      <th class="supplier-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (supplier of suppliers(); track supplier.id) {
-                      <tr>
-                        <td class="supplier-page__code">{{ supplier.code }}</td>
-                        <td>{{ supplier.name }}</td>
-                        <td>{{ supplier.contactEmail || '—' }}</td>
-                        <td>{{ supplier.contactPhone || '—' }}</td>
-                        <td><his-inventory-status-badge [isActive]="supplier.isActive" /></td>
-                        <td class="supplier-page__actions-col">
-                          <gl-button variant="ghost" (pressed)="toggleActive(supplier)">
-                            {{ supplier.isActive ? 'Deactivate' : 'Activate' }}
-                          </gl-button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
+              <p-table [value]="suppliers()">
+                <ng-template #header>
+                  <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Status</th>
+                    <th class="supplier-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-supplier>
+                  <tr>
+                    <td class="supplier-page__code">{{ supplier.code }}</td>
+                    <td>{{ supplier.name }}</td>
+                    <td>{{ supplier.contactEmail || '—' }}</td>
+                    <td>{{ supplier.contactPhone || '—' }}</td>
+                    <td><his-inventory-status-badge [isActive]="supplier.isActive" /></td>
+                    <td class="supplier-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="toggleActive(supplier)">
+                        {{ supplier.isActive ? 'Deactivate' : 'Activate' }}
+                      </gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
             }
           </section>
         </div>

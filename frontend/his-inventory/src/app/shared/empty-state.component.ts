@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="empty-state">
-      <span class="empty-state__icon" aria-hidden="true">{{ icon() }}</span>
+      <i class="empty-state__icon pi {{ icon() }}" aria-hidden="true"></i>
       <p class="empty-state__title">{{ title() }}</p>
       @if (subtitle()) {
         <p class="empty-state__subtitle">{{ subtitle() }}</p>
@@ -15,7 +15,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   styleUrl: './empty-state.component.scss',
 })
 export class EmptyStateComponent {
-  readonly icon = input('📭');
+  /** PrimeIcons name, e.g. 'pi-inbox'. */
+  readonly icon = input('pi-inbox');
   readonly title = input.required<string>();
   readonly subtitle = input<string | null>(null);
 }

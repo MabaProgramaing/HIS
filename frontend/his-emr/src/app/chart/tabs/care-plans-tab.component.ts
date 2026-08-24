@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { CARE_PLAN_CLOSE_STATUS_OPTIONS, CarePlan, CarePlanStatus } from '../../care-plans/care-plan.models';
@@ -9,7 +10,7 @@ import { CarePlanService } from '../../care-plans/care-plan.service';
 @Component({
   selector: 'his-emr-care-plans-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule],
   template: `
     <div class="care-plans-tab">
       <section class="care-plans-tab__form">
@@ -23,12 +24,12 @@ import { CarePlanService } from '../../care-plans/care-plan.service';
 
           <label class="care-plans-tab__field">
             Planned Date
-            <input type="date" formControlName="plannedDate" />
+            <input pInputText type="date" formControlName="plannedDate" />
           </label>
 
           <label class="care-plans-tab__field">
             Review Date
-            <input type="date" formControlName="reviewDate" />
+            <input pInputText type="date" formControlName="reviewDate" />
           </label>
 
           <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Care Plan</gl-button>

@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import {
   AppShellLayoutComponent,
   ButtonComponent,
@@ -17,7 +19,16 @@ import { PurchaseOrderService } from './purchase-order.service';
 @Component({
   selector: 'his-inventory-purchase-order-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, InventoryNavComponent, DatePipe],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    TableModule,
+    TagModule,
+    InventoryNavComponent,
+    DatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,7 +39,7 @@ import { PurchaseOrderService } from './purchase-order.service';
         <div class="purchase-order-detail">
           <header class="purchase-order-detail__header">
             <h1>{{ order.number }}</h1>
-            <span class="purchase-order-detail__status">{{ order.status }}</span>
+            <p-tag [value]="order.status" [rounded]="true" />
           </header>
 
           <dl class="purchase-order-detail__meta">
@@ -54,26 +65,24 @@ import { PurchaseOrderService } from './purchase-order.service';
             }
           </div>
 
-          <table class="purchase-order-detail__table">
-            <thead>
+          <p-table [value]="order.lines">
+            <ng-template #header>
               <tr>
                 <th>Item</th>
                 <th>Ordered</th>
                 <th>Received</th>
                 <th>Remaining</th>
               </tr>
-            </thead>
-            <tbody>
-              @for (line of order.lines; track line.id) {
-                <tr>
-                  <td>{{ line.itemCode }}</td>
-                  <td>{{ line.orderedQuantity }}</td>
-                  <td>{{ line.receivedQuantity }}</td>
-                  <td>{{ line.orderedQuantity - line.receivedQuantity }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+            </ng-template>
+            <ng-template #body let-line>
+              <tr>
+                <td>{{ line.itemCode }}</td>
+                <td>{{ line.orderedQuantity }}</td>
+                <td>{{ line.receivedQuantity }}</td>
+                <td>{{ line.orderedQuantity - line.receivedQuantity }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
 
           @if (canReceive(order)) {
             <section class="purchase-order-detail__receive">

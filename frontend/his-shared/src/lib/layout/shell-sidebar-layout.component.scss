@@ -47,39 +47,15 @@
 }
 
 .gl-shell-sidebar__links {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
   flex: 1;
-}
 
-.gl-shell-sidebar__link {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
-  padding: var(--gl-space-3) var(--gl-space-3);
-  border-radius: var(--gl-radius);
-  color: var(--gl-color-chrome-text-muted);
-  text-decoration: none;
-  font-size: var(--gl-font-size-sm);
-  transition: background-color 0.15s ease, color 0.15s ease;
-
-  &:hover {
-    background: var(--gl-color-chrome-active);
-    color: var(--gl-color-chrome-text);
-  }
-}
-
-.gl-shell-sidebar__link--active {
-  background: var(--gl-color-chrome-active);
-  color: var(--gl-color-chrome-text);
-  font-weight: 600;
-}
-
-.gl-shell-sidebar__link-icon {
-  font-size: 1.05rem;
-  width: 1.25rem;
-  text-align: center;
+  // Dark-chrome palette for the shared module nav.
+  --gl-module-nav-text: var(--gl-color-chrome-text-muted);
+  --gl-module-nav-hover-bg: var(--gl-color-chrome-active);
+  --gl-module-nav-hover-text: var(--gl-color-chrome-text);
+  --gl-module-nav-active-bg: var(--gl-color-chrome-active);
+  --gl-module-nav-active-text: var(--gl-color-chrome-text);
+  --gl-module-nav-active-hover-bg: var(--gl-color-chrome-active);
 }
 
 .gl-shell-sidebar__user {
@@ -112,22 +88,21 @@
   white-space: nowrap;
 }
 
-.gl-shell-sidebar__logout {
-  appearance: none;
-  border: 1px solid var(--gl-color-chrome-border);
-  background: transparent;
-  color: var(--gl-color-chrome-text-muted);
-  font-family: var(--gl-font-family);
-  font-size: var(--gl-font-size-sm);
-  padding: var(--gl-space-2) var(--gl-space-3);
-  border-radius: var(--gl-radius);
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+// PrimeNG button design tokens re-mapped for the dark chrome sidebar; custom properties
+// inherit into the p-button internals without piercing view encapsulation.
+.gl-shell-sidebar__user {
+  --p-button-outlined-secondary-border-color: var(--gl-color-chrome-border);
+  --p-button-outlined-secondary-color: var(--gl-color-chrome-text-muted);
+  --p-button-outlined-secondary-hover-background: var(--gl-color-chrome-active);
+  --p-button-outlined-secondary-hover-color: var(--gl-color-chrome-text);
+  --p-button-outlined-secondary-hover-border-color: var(--gl-color-chrome-border);
+  --p-button-outlined-secondary-active-background: var(--gl-color-chrome-active);
+  --p-button-outlined-secondary-active-color: var(--gl-color-chrome-text);
+  --p-button-outlined-secondary-active-border-color: var(--gl-color-chrome-border);
+}
 
-  &:hover {
-    background: var(--gl-color-chrome-active);
-    color: var(--gl-color-chrome-text);
-  }
+.gl-shell-sidebar__logout {
+  width: 100%;
 }
 
 .gl-shell-sidebar__main {

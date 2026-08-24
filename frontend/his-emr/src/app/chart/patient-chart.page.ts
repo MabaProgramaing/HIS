@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { TabsModule } from 'primeng/tabs';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { Patient } from '../patients/patient.models';
@@ -68,6 +69,7 @@ type ChartTab =
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    TabsModule,
     EmrNavComponent,
     PatientHeaderComponent,
     OverviewTabComponent,
@@ -106,18 +108,13 @@ type ChartTab =
         <his-emr-patient-header [patient]="patient()" />
 
         @if (patientId; as id) {
-          <nav class="patient-chart__tabs">
-            @for (tab of tabs; track tab.key) {
-              <button
-                type="button"
-                class="patient-chart__tab"
-                [class.patient-chart__tab--active]="activeTab() === tab.key"
-                (click)="activeTab.set(tab.key)"
-              >
-                {{ tab.label }}
-              </button>
-            }
-          </nav>
+          <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" [scrollable]="true" class="patient-chart__tabs">
+            <p-tablist>
+              @for (tab of tabs; track tab.key) {
+                <p-tab [value]="tab.key">{{ tab.label }}</p-tab>
+              }
+            </p-tablist>
+          </p-tabs>
 
           <div class="patient-chart__content">
             @switch (activeTab()) {
@@ -209,6 +206,12 @@ export class PatientChartPage {
 
   protected readonly patient = signal<Patient | null>(null);
   protected readonly activeTab = signal<ChartTab>('overview');
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as ChartTab);
+    }
+  }
 
   protected readonly tabs: { key: ChartTab; label: string }[] = [
     { key: 'overview', label: 'Overview' },

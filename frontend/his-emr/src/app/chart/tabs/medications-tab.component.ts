@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, si
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import {
@@ -20,7 +21,7 @@ import { EncounterService } from '../../encounters/encounter.service';
 @Component({
   selector: 'his-emr-medications-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule],
   template: `
     <div class="medications-tab">
       <section>
@@ -70,7 +71,7 @@ import { EncounterService } from '../../encounters/encounter.service';
 
             <label class="medications-tab__field">
               Start Date
-              <input type="date" formControlName="startDate" />
+              <input pInputText type="date" formControlName="startDate" />
             </label>
 
             <label class="medications-tab__field" for="medications-tab-source">

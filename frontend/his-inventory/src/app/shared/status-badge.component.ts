@@ -1,14 +1,13 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { TagModule } from 'primeng/tag';
 
 @Component({
   selector: 'his-inventory-status-badge',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TagModule],
   template: `
-    <span class="status-badge" [class.status-badge--active]="isActive()" [class.status-badge--inactive]="!isActive()">
-      {{ isActive() ? 'Active' : 'Inactive' }}
-    </span>
+    <p-tag [severity]="isActive() ? 'success' : 'secondary'" [value]="isActive() ? 'Active' : 'Inactive'" [rounded]="true" />
   `,
-  styleUrl: './status-badge.component.scss',
 })
 export class StatusBadgeComponent {
   readonly isActive = input.required<boolean>();

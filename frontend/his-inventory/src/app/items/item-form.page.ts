@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { CheckboxModule } from 'primeng/checkbox';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
@@ -10,7 +12,15 @@ import { ItemService } from './item.service';
 @Component({
   selector: 'his-inventory-item-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, InventoryNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    SelectModule,
+    CheckboxModule,
+    InventoryNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -38,37 +48,43 @@ import { ItemService } from './item.service';
           <div class="item-form__section-title">Classification</div>
 
           <div class="item-form__row">
-            <label class="item-form__field">
+            <label class="item-form__field" for="item-form-category">
               Category <span class="item-form__required" aria-hidden="true">*</span>
-              <select class="item-form__select" formControlName="categoryId">
-                <option [ngValue]="null">Select category...</option>
-                @for (category of categories(); track category.id) {
-                  <option [ngValue]="category.id">{{ category.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="item-form-category"
+                formControlName="categoryId"
+                [options]="categories()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select category..."
+                fluid
+              />
             </label>
 
-            <label class="item-form__field">
+            <label class="item-form__field" for="item-form-uom">
               Base Unit of Measure <span class="item-form__required" aria-hidden="true">*</span>
-              <select class="item-form__select" formControlName="baseUomId">
-                <option [ngValue]="null">Select UOM...</option>
-                @for (uom of unitsOfMeasure(); track uom.id) {
-                  <option [ngValue]="uom.id">{{ uom.name }} ({{ uom.code }})</option>
-                }
-              </select>
+              <p-select
+                inputId="item-form-uom"
+                formControlName="baseUomId"
+                [options]="uomOptions()"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Select UOM..."
+                fluid
+              />
             </label>
           </div>
 
           <div class="item-form__section-title">Tracking</div>
 
           <div class="item-form__checkbox-row">
-            <label class="item-form__checkbox">
-              <input type="checkbox" formControlName="lotTrackingRequired" />
+            <label class="item-form__checkbox" for="item-form-lot-tracking">
+              <p-checkbox inputId="item-form-lot-tracking" formControlName="lotTrackingRequired" [binary]="true" />
               Lot tracking required
             </label>
 
-            <label class="item-form__checkbox">
-              <input type="checkbox" formControlName="expiryTrackingRequired" />
+            <label class="item-form__checkbox" for="item-form-expiry-tracking">
+              <p-checkbox inputId="item-form-expiry-tracking" formControlName="expiryTrackingRequired" [binary]="true" />
               Expiry tracking required
             </label>
           </div>
@@ -97,6 +113,9 @@ export class ItemFormPage {
 
   protected readonly categories = signal<ItemCategory[]>([]);
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);
+  protected readonly uomOptions = computed(() =>
+    this.unitsOfMeasure().map((uom) => ({ label: `${uom.name} (${uom.code})`, value: uom.id })),
+  );
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
   protected readonly isActive = signal(true);

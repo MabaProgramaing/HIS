@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { AnatomicalStructure } from '../../anatomical-structures/anatomical-structure.models';
@@ -29,7 +30,7 @@ import { BodyRegion } from '../body-map/body-map.models';
 @Component({
   selector: 'his-emr-anatomical-map-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule],
+  imports: [InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule],
   template: `
     <div class="anatomical-map-tab">
       <section class="anatomical-map-tab__map">
@@ -101,7 +102,7 @@ import { BodyRegion } from '../body-map/body-map.models';
 
             <label class="anatomical-map-tab__field">
               Onset Date
-              <input type="date" formControlName="onsetDate" />
+              <input pInputText type="date" formControlName="onsetDate" />
             </label>
 
             <gl-input label="Clinician Notes" formControlName="clinicianNotes" />

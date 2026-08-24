@@ -19,7 +19,7 @@
           <span class="admin-form__label">Permissions</span>
           <div class="admin-form__checkbox-list">
             @for (permission of permissions(); track permission.code) {
-              <label class="admin-form__checkbox" [title]="permission.description">
+              <label class="admin-form__checkbox" [title]="permission.description" [for]="'perm-' + permission.code">
                 <p-checkbox
                   [inputId]="'perm-' + permission.code"
                   [binary]="true"

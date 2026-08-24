@@ -26,7 +26,7 @@
           <span class="admin-form__label">Roles</span>
           <div class="admin-form__checkbox-list">
             @for (role of availableRoles(); track role.id) {
-              <label class="admin-form__checkbox">
+              <label class="admin-form__checkbox" [for]="'role-' + role.id">
                 <p-checkbox
                   [inputId]="'role-' + role.id"
                   [binary]="true"

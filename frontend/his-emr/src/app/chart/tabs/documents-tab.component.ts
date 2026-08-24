@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { FileUpload, FileUploadModule, type FileSelectEvent } from 'primeng/fileupload';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import {
   CLINICAL_DOCUMENT_TYPE_OPTIONS,
@@ -17,16 +18,25 @@ import { EncounterService } from '../../encounters/encounter.service';
 @Component({
   selector: 'his-emr-documents-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, FileUploadModule],
   template: `
     <div class="documents-tab">
       <section class="documents-tab__form">
         <h2>Upload Document</h2>
         <form [formGroup]="form" (ngSubmit)="upload()">
-          <label class="documents-tab__field" for="documents-tab-file">
-            File (PDF, JPEG, or PNG, up to 25 MB)
-            <input id="documents-tab-file" type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="onFileSelected($event)" />
-          </label>
+          <div class="documents-tab__field">
+            <span>File (PDF, JPEG, or PNG, up to 25 MB)</span>
+            <p-fileupload
+              #fileUpload
+              mode="basic"
+              chooseLabel="Choose file"
+              chooseIcon="pi pi-upload"
+              accept=".pdf,.jpg,.jpeg,.png"
+              [customUpload]="true"
+              [auto]="false"
+              (onSelect)="onFileSelected($event)"
+            />
+          </div>
 
           <label class="documents-tab__field" for="documents-tab-type">
             Document Type
@@ -138,9 +148,10 @@ export class DocumentsTabComponent implements OnInit {
     this.load(false);
   }
 
-  protected onFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.selectedFile.set(input.files?.[0] ?? null);
+  private readonly fileUpload = viewChild<FileUpload>('fileUpload');
+
+  protected onFileSelected(event: FileSelectEvent): void {
+    this.selectedFile.set(event.files[0] ?? null);
   }
 
   protected upload(): void {
@@ -172,6 +183,7 @@ export class DocumentsTabComponent implements OnInit {
           this.toastService.success('Document uploaded.');
           this.form.reset({ documentType: 'Other', confidentialityLevel: 'Normal', encounterId: null, sourceFacility: '', description: '' });
           this.selectedFile.set(null);
+          this.fileUpload()?.clear();
           this.uploading.set(false);
           this.load(true);
         },

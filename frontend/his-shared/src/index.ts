@@ -43,6 +43,7 @@ export * from './lib/layout/app-shell-layout.component';
 export * from './lib/layout/error-boundary.component';
 export * from './lib/layout/admin-page-layout.component';
 export * from './lib/layout/shell-sidebar-layout.component';
+export * from './lib/layout/module-nav.component';
 
 // UI kit
 export * from './lib/ui/button/button.component';

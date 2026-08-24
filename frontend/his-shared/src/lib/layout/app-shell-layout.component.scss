@@ -17,6 +17,9 @@
 }
 
 .gl-shell__switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
   font-weight: 700;
   color: var(--gl-color-text);
   text-decoration: none;
@@ -38,14 +41,6 @@
   align-items: center;
   gap: var(--gl-space-3);
   font-size: var(--gl-font-size-sm);
-}
-
-.gl-shell__logout {
-  border: 1px solid var(--gl-color-border);
-  background: var(--gl-color-bg);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-1) var(--gl-space-3);
-  cursor: pointer;
 }
 
 .gl-shell__body {

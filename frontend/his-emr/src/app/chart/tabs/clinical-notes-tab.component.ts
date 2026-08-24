@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, si
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { CheckboxModule } from 'primeng/checkbox';
 import { RadioButtonModule } from 'primeng/radiobutton';
@@ -52,6 +53,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
     RadioButtonModule,
     InputNumberModule,
     TextareaModule,
+    InputTextModule,
   ],
   template: `
     <div class="clinical-notes-tab">
@@ -165,13 +167,13 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
                     @case ('Date') {
                       <label class="clinical-notes-tab__field">
                         {{ field.label }}
-                        <input type="date" [value]="dynamicAnswers()[field.id] ?? ''" (input)="setAnswer(field.id, $any($event.target).value)" />
+                        <input pInputText type="date" [value]="dynamicAnswers()[field.id] ?? ''" (input)="setAnswer(field.id, $any($event.target).value)" />
                       </label>
                     }
                     @case ('Time') {
                       <label class="clinical-notes-tab__field">
                         {{ field.label }}
-                        <input type="time" [value]="dynamicAnswers()[field.id] ?? ''" (input)="setAnswer(field.id, $any($event.target).value)" />
+                        <input pInputText type="time" [value]="dynamicAnswers()[field.id] ?? ''" (input)="setAnswer(field.id, $any($event.target).value)" />
                       </label>
                     }
                     @default {

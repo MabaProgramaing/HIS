@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
 import { BIOLOGICAL_SEX_OPTIONS, BLOOD_TYPE_OPTIONS, BiologicalSex, BloodType } from './patient.models';
 import { PatientService } from './patient.service';
 import { EmrNavComponent } from '../shared/emr-nav.component';
@@ -11,7 +12,7 @@ import { EmrNavComponent } from '../shared/emr-nav.component';
 @Component({
   selector: 'his-emr-patient-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, EmrNavComponent, SelectModule],
+  imports: [InputTextModule, AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, EmrNavComponent, SelectModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -29,7 +30,7 @@ import { EmrNavComponent } from '../shared/emr-nav.component';
           @if (!isEditMode()) {
             <label class="patient-form__field">
               Date of Birth
-              <input type="date" formControlName="dateOfBirth" />
+              <input pInputText type="date" formControlName="dateOfBirth" />
             </label>
           }
 

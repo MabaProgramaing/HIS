@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { MedicalHistory, SOCIAL_HISTORY_CATEGORY_OPTIONS, SocialHistoryCategory } from '../../medical-history/medical-history.models';
 import { MedicalHistoryService } from '../../medical-history/medical-history.service';
@@ -8,7 +9,7 @@ import { MedicalHistoryService } from '../../medical-history/medical-history.ser
 @Component({
   selector: 'his-emr-medical-history-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule],
   template: `
     <div class="medical-history-tab">
       <section>
@@ -28,7 +29,7 @@ import { MedicalHistoryService } from '../../medical-history/medical-history.ser
           <gl-input label="Condition" formControlName="condition" />
           <label class="medical-history-tab__field">
             Onset Date
-            <input type="date" formControlName="onsetDate" />
+            <input pInputText type="date" formControlName="onsetDate" />
           </label>
           <gl-button [loading]="addingPastMedical()" [disabled]="pastMedicalForm.invalid" (pressed)="addPastMedical()">
             Add

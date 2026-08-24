@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { Item } from '../items/item.models';
@@ -14,7 +15,7 @@ import { PurchaseOrderService } from './purchase-order.service';
 @Component({
   selector: 'his-inventory-purchase-order-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, InventoryNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, InventoryNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,24 +26,30 @@ import { PurchaseOrderService } from './purchase-order.service';
         <h1>New Purchase Order</h1>
 
         <form [formGroup]="form" (ngSubmit)="save()">
-          <label class="purchase-order-form__field">
+          <label class="purchase-order-form__field" for="purchase-order-supplier">
             Supplier
-            <select formControlName="supplierId">
-              <option [ngValue]="null">Select supplier...</option>
-              @for (supplier of suppliers(); track supplier.id) {
-                <option [ngValue]="supplier.id">{{ supplier.name }}</option>
-              }
-            </select>
+            <p-select
+              inputId="purchase-order-supplier"
+              formControlName="supplierId"
+              [options]="suppliers()"
+              optionLabel="name"
+              optionValue="id"
+              placeholder="Select supplier..."
+              fluid
+            />
           </label>
 
-          <label class="purchase-order-form__field">
+          <label class="purchase-order-form__field" for="purchase-order-warehouse">
             Warehouse
-            <select formControlName="warehouseId">
-              <option [ngValue]="null">Select warehouse...</option>
-              @for (warehouse of warehouses(); track warehouse.id) {
-                <option [ngValue]="warehouse.id">{{ warehouse.name }}</option>
-              }
-            </select>
+            <p-select
+              inputId="purchase-order-warehouse"
+              formControlName="warehouseId"
+              [options]="warehouses()"
+              optionLabel="name"
+              optionValue="id"
+              placeholder="Select warehouse..."
+              fluid
+            />
           </label>
 
           <h2>Lines</h2>
@@ -50,14 +57,18 @@ import { PurchaseOrderService } from './purchase-order.service';
           <div formArrayName="lines">
             @for (line of lines.controls; track $index; let i = $index) {
               <div [formGroupName]="i" class="purchase-order-form__line">
-                <label class="purchase-order-form__field">
+                <label class="purchase-order-form__field" for="purchase-order-line-item-{{ i }}">
                   Item
-                  <select formControlName="itemId">
-                    <option [ngValue]="null">Select item...</option>
-                    @for (item of items(); track item.id) {
-                      <option [ngValue]="item.id">{{ item.code }} — {{ item.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="purchase-order-line-item-{{ i }}"
+                    formControlName="itemId"
+                    [options]="itemOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select item..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
 
                 <gl-input label="Quantity" type="number" formControlName="orderedQuantity" />
@@ -90,6 +101,9 @@ export class PurchaseOrderFormPage {
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly items = signal<Item[]>([]);
+  protected readonly itemOptions = computed(() =>
+    this.items().map((item) => ({ label: `${item.code} — ${item.name}`, value: item.id })),
+  );
   protected readonly saving = signal(false);
 
   protected readonly form = this.formBuilder.nonNullable.group({

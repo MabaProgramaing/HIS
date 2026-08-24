@@ -1,38 +1,19 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
 
 @Component({
   selector: 'his-inventory-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive],
-  template: `
-    <nav class="inventory-nav">
-      <a class="inventory-nav__link" routerLink="/items" routerLinkActive="inventory-nav__link--active">
-        <span class="inventory-nav__icon" aria-hidden="true">📦</span>
-        <span class="inventory-nav__label">Items</span>
-      </a>
-      <a class="inventory-nav__link" routerLink="/item-master-data" routerLinkActive="inventory-nav__link--active">
-        <span class="inventory-nav__icon" aria-hidden="true">🏷️</span>
-        <span class="inventory-nav__label">Categories &amp; UOM</span>
-      </a>
-      <a class="inventory-nav__link" routerLink="/warehouses" routerLinkActive="inventory-nav__link--active">
-        <span class="inventory-nav__icon" aria-hidden="true">🏬</span>
-        <span class="inventory-nav__label">Warehouses</span>
-      </a>
-      <a class="inventory-nav__link" routerLink="/suppliers" routerLinkActive="inventory-nav__link--active">
-        <span class="inventory-nav__icon" aria-hidden="true">🚚</span>
-        <span class="inventory-nav__label">Suppliers</span>
-      </a>
-      <a class="inventory-nav__link" routerLink="/purchase-orders" routerLinkActive="inventory-nav__link--active">
-        <span class="inventory-nav__icon" aria-hidden="true">🧾</span>
-        <span class="inventory-nav__label">Purchase Orders</span>
-      </a>
-      <a class="inventory-nav__link" routerLink="/ledger" routerLinkActive="inventory-nav__link--active">
-        <span class="inventory-nav__icon" aria-hidden="true">📊</span>
-        <span class="inventory-nav__label">Stock &amp; Ledger</span>
-      </a>
-    </nav>
-  `,
-  styleUrl: './inventory-nav.component.scss',
+  imports: [ModuleNavComponent],
+  template: `<gl-module-nav [items]="items" />`,
 })
-export class InventoryNavComponent {}
+export class InventoryNavComponent {
+  protected readonly items: ModuleNavItem[] = [
+    { label: 'Items', icon: 'pi-box', routerLink: '/items' },
+    { label: 'Categories & UOM', icon: 'pi-tags', routerLink: '/item-master-data' },
+    { label: 'Warehouses', icon: 'pi-warehouse', routerLink: '/warehouses' },
+    { label: 'Suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
+    { label: 'Purchase Orders', icon: 'pi-shopping-cart', routerLink: '/purchase-orders' },
+    { label: 'Stock & Ledger', icon: 'pi-chart-bar', routerLink: '/ledger' },
+  ];
+}

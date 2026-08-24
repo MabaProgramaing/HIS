@@ -1,0 +1,44 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Ripple } from 'primeng/ripple';
+
+export interface ModuleNavItem {
+  label: string;
+  /** PrimeIcons name, e.g. 'pi-box'. */
+  icon: string;
+  routerLink: string;
+  /** Match the route exactly for the active state (use for '/' home links). */
+  exact?: boolean;
+}
+
+/**
+ * The one sidebar menu used by every module (shell, EMR, inventory, ...) so navigation looks and
+ * behaves identically across the suite: same link anatomy, same active state, same PrimeIcons.
+ * Colors come from --gl-module-nav-* custom properties so the same component works on the shell's
+ * dark chrome and the modules' light sidebar without two implementations.
+ */
+@Component({
+  selector: 'gl-module-nav',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, RouterLinkActive, Ripple],
+  template: `
+    <nav class="gl-module-nav">
+      @for (item of items(); track item.routerLink) {
+        <a
+          pRipple
+          class="gl-module-nav__link"
+          [routerLink]="item.routerLink"
+          routerLinkActive="gl-module-nav__link--active"
+          [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+        >
+          <i class="gl-module-nav__icon pi {{ item.icon }}" aria-hidden="true"></i>
+          <span class="gl-module-nav__label">{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+  `,
+  styleUrl: './module-nav.component.scss',
+})
+export class ModuleNavComponent {
+  readonly items = input.required<readonly ModuleNavItem[]>();
+}

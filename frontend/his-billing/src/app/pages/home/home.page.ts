@@ -1,18 +1,21 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { MessageModule } from 'primeng/message';
+import { AppShellLayoutComponent, ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
 
 @Component({
   selector: 'his-billing-home-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent],
+  imports: [AppShellLayoutComponent, ModuleNavComponent, MessageModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
-        <p class="nav-placeholder">Billing navigation</p>
+        <gl-module-nav [items]="navItems" />
       </div>
       <h1>Billing</h1>
-      <p>This module's features are not built yet -- this is the foundation shell.</p>
+      <p-message severity="info" icon="pi pi-info-circle" text="This module's features are not built yet -- this is the foundation shell." />
     </gl-app-shell-layout>
   `,
 })
-export class HomePage {}
+export class HomePage {
+  protected readonly navItems: ModuleNavItem[] = [{ label: 'Home', icon: 'pi-home', routerLink: '/', exact: true }];
+}

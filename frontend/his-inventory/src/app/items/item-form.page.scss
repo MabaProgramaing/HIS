@@ -57,10 +57,6 @@
   margin-left: 0.15em;
 }
 
-.item-form__select {
-  @include forms.select-control;
-}
-
 .item-form__checkbox-row {
   display: flex;
   flex-wrap: wrap;

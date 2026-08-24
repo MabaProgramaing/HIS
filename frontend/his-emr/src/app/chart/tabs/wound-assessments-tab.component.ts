@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } fro
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
@@ -12,7 +13,7 @@ import { LATERALITY_OPTIONS, Laterality } from '../../imaging-studies/imaging-st
 @Component({
   selector: 'his-emr-wound-assessments-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule],
   template: `
     <div class="wound-assessments-tab">
       <section class="wound-assessments-tab__form">
@@ -58,7 +59,7 @@ import { LATERALITY_OPTIONS, Laterality } from '../../imaging-studies/imaging-st
 
           <label class="wound-assessments-tab__field">
             Follow-Up Date
-            <input type="date" formControlName="followUpDate" />
+            <input pInputText type="date" formControlName="followUpDate" />
           </label>
 
           <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Assessment</gl-button>

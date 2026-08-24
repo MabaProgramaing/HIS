@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { PurchaseOrderSummary } from './purchase-order.models';
@@ -9,7 +11,7 @@ import { PurchaseOrderService } from './purchase-order.service';
 @Component({
   selector: 'his-inventory-purchase-order-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, RouterLink, InventoryNavComponent, DatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, RouterLink, TableModule, TagModule, InventoryNavComponent, DatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,8 +24,8 @@ import { PurchaseOrderService } from './purchase-order.service';
           <gl-button routerLink="/purchase-orders/new">New Purchase Order</gl-button>
         </header>
 
-        <table class="purchase-order-list__table">
-          <thead>
+        <p-table [value]="orders()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
             <tr>
               <th>Number</th>
               <th>Supplier</th>
@@ -31,25 +33,20 @@ import { PurchaseOrderService } from './purchase-order.service';
               <th>Status</th>
               <th>Created</th>
             </tr>
-          </thead>
-          <tbody>
-            @if (loading()) {
-              <tr><td colspan="5">Loading...</td></tr>
-            } @else if (orders().length === 0) {
-              <tr><td colspan="5">No purchase orders yet.</td></tr>
-            } @else {
-              @for (order of orders(); track order.id) {
-                <tr (click)="open(order)" class="purchase-order-list__row">
-                  <td>{{ order.number }}</td>
-                  <td>{{ order.supplierName }}</td>
-                  <td>{{ order.warehouseName }}</td>
-                  <td>{{ order.status }}</td>
-                  <td>{{ order.createdAt | date: 'short' }}</td>
-                </tr>
-              }
-            }
-          </tbody>
-        </table>
+          </ng-template>
+          <ng-template #body let-order>
+            <tr (click)="open(order)" class="purchase-order-list__row">
+              <td>{{ order.number }}</td>
+              <td>{{ order.supplierName }}</td>
+              <td>{{ order.warehouseName }}</td>
+              <td><p-tag [severity]="statusSeverity(order.status)" [value]="order.status" [rounded]="true" /></td>
+              <td>{{ order.createdAt | date: 'short' }}</td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="5">No purchase orders yet.</td></tr>
+          </ng-template>
+        </p-table>
 
         @if (hasMore()) {
           <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
@@ -79,6 +76,25 @@ export class PurchaseOrderListPage {
 
   protected open(order: PurchaseOrderSummary): void {
     this.router.navigate(['/purchase-orders', order.id]);
+  }
+
+  protected statusSeverity(status: string): 'secondary' | 'info' | 'success' | 'warn' | 'danger' {
+    switch (status) {
+      case 'Draft':
+        return 'secondary';
+      case 'Submitted':
+        return 'info';
+      case 'Approved':
+        return 'success';
+      case 'PartiallyReceived':
+        return 'warn';
+      case 'Received':
+        return 'success';
+      case 'Cancelled':
+        return 'danger';
+      default:
+        return 'secondary';
+    }
   }
 
   private load(reset: boolean): void {

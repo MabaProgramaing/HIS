@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
@@ -10,7 +11,7 @@ import { PregnancyRecordService } from '../../pregnancy-records/pregnancy-record
 @Component({
   selector: 'his-emr-pregnancy-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, InputNumberModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, InputNumberModule],
   template: `
     <div class="pregnancy-tab">
       <section class="pregnancy-tab__form">
@@ -18,12 +19,12 @@ import { PregnancyRecordService } from '../../pregnancy-records/pregnancy-record
         <form [formGroup]="form" (ngSubmit)="create()">
           <label class="pregnancy-tab__field">
             Estimated Due Date
-            <input type="date" formControlName="estimatedDueDate" />
+            <input pInputText type="date" formControlName="estimatedDueDate" />
           </label>
 
           <label class="pregnancy-tab__field">
             Last Menstrual Period
-            <input type="date" formControlName="lastMenstrualPeriodDate" />
+            <input pInputText type="date" formControlName="lastMenstrualPeriodDate" />
           </label>
 
           <label class="pregnancy-tab__field" for="pregnancy-tab-gravidity">
@@ -81,7 +82,7 @@ import { PregnancyRecordService } from '../../pregnancy-records/pregnancy-record
 
             <label class="pregnancy-tab__field">
               Concluded Date
-              <input type="date" formControlName="concludedDate" />
+              <input pInputText type="date" formControlName="concludedDate" />
             </label>
 
             <gl-input label="Outcome" formControlName="outcome" />
