@@ -204,6 +204,31 @@ export const appRoutes: Route[] = [
       },
       { path: 'leave-balances', loadComponent: () => import('./leave-balances/leave-balances.page').then((m) => m.LeaveBalancesPage) },
       { path: 'absences', loadComponent: () => import('./absences/absences.page').then((m) => m.AbsencesPage) },
+
+      {
+        path: 'payroll-components',
+        loadComponent: () => import('./payroll-components/payroll-components.page').then((m) => m.PayrollComponentsPage),
+      },
+      { path: 'payroll-runs', loadComponent: () => import('./payroll-runs/payroll-runs.page').then((m) => m.PayrollRunsPage) },
+      {
+        path: 'payroll-runs/:id',
+        loadComponent: () => import('./payroll-runs/payroll-run-detail.page').then((m) => m.PayrollRunDetailPage),
+      },
+      { path: 'payslips', loadComponent: () => import('./payslips/payslips.page').then((m) => m.PayslipsPage) },
+      { path: 'payslips/:id', loadComponent: () => import('./payslips/payslip-detail.page').then((m) => m.PayslipDetailPage) },
+      {
+        path: 'payroll-bank-payments',
+        loadComponent: () => import('./payroll-bank-payments/payroll-bank-payments.page').then((m) => m.PayrollBankPaymentsPage),
+      },
+      {
+        path: 'payroll-bank-payments/:id',
+        loadComponent: () =>
+          import('./payroll-bank-payments/payroll-bank-payment-detail.page').then((m) => m.PayrollBankPaymentDetailPage),
+      },
+      {
+        path: 'payroll-accounting',
+        loadComponent: () => import('./payroll-accounting/payroll-accounting.page').then((m) => m.PayrollAccountingPage),
+      },
     ],
   },
 ];

@@ -174,6 +174,28 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">🚫</span>
         <span class="hr-nav__label">Absences</span>
       </a>
+
+      <span class="hr-nav__group-title">Payroll</span>
+      <a class="hr-nav__link" routerLink="/payroll-components" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">💵</span>
+        <span class="hr-nav__label">Payroll Components</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/payroll-runs" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🧾</span>
+        <span class="hr-nav__label">Payroll Runs</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/payslips" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📄</span>
+        <span class="hr-nav__label">Payslips</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/payroll-bank-payments" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🏦</span>
+        <span class="hr-nav__label">Bank Payments</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/payroll-accounting" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📊</span>
+        <span class="hr-nav__label">Accounting</span>
+      </a>
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',
