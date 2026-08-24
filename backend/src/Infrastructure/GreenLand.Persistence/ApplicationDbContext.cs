@@ -134,6 +134,34 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PreEmploymentCheck> PreEmploymentChecks => Set<PreEmploymentCheck>();
 
+    public DbSet<Credential> Credentials => Set<Credential>();
+
+    public DbSet<CredentialVerification> CredentialVerifications => Set<CredentialVerification>();
+
+    public DbSet<ClinicalPrivilege> ClinicalPrivileges => Set<ClinicalPrivilege>();
+
+    public DbSet<PrivilegeRequest> PrivilegeRequests => Set<PrivilegeRequest>();
+
+    public DbSet<PrivilegeApproval> PrivilegeApprovals => Set<PrivilegeApproval>();
+
+    public DbSet<PrivilegeHistory> PrivilegeHistories => Set<PrivilegeHistory>();
+
+    public DbSet<OppeEvaluation> OppeEvaluations => Set<OppeEvaluation>();
+
+    public DbSet<FppeEvaluation> FppeEvaluations => Set<FppeEvaluation>();
+
+    public DbSet<JobDescription> JobDescriptions => Set<JobDescription>();
+
+    public DbSet<JobDescriptionAcknowledgement> JobDescriptionAcknowledgements => Set<JobDescriptionAcknowledgement>();
+
+    public DbSet<Competency> Competencies => Set<Competency>();
+
+    public DbSet<PositionCompetency> PositionCompetencies => Set<PositionCompetency>();
+
+    public DbSet<EmployeeCompetency> EmployeeCompetencies => Set<EmployeeCompetency>();
+
+    public DbSet<CompetencyAssessment> CompetencyAssessments => Set<CompetencyAssessment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

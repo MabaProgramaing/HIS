@@ -130,5 +130,33 @@ public interface IApplicationDbContext
 
     DbSet<PreEmploymentCheck> PreEmploymentChecks { get; }
 
+    DbSet<Credential> Credentials { get; }
+
+    DbSet<CredentialVerification> CredentialVerifications { get; }
+
+    DbSet<ClinicalPrivilege> ClinicalPrivileges { get; }
+
+    DbSet<PrivilegeRequest> PrivilegeRequests { get; }
+
+    DbSet<PrivilegeApproval> PrivilegeApprovals { get; }
+
+    DbSet<PrivilegeHistory> PrivilegeHistories { get; }
+
+    DbSet<OppeEvaluation> OppeEvaluations { get; }
+
+    DbSet<FppeEvaluation> FppeEvaluations { get; }
+
+    DbSet<JobDescription> JobDescriptions { get; }
+
+    DbSet<JobDescriptionAcknowledgement> JobDescriptionAcknowledgements { get; }
+
+    DbSet<Competency> Competencies { get; }
+
+    DbSet<PositionCompetency> PositionCompetencies { get; }
+
+    DbSet<EmployeeCompetency> EmployeeCompetencies { get; }
+
+    DbSet<CompetencyAssessment> CompetencyAssessments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

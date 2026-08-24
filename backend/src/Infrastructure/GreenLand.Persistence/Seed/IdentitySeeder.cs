@@ -96,7 +96,19 @@ public static class IdentitySeeder
         ("hr:offers:read", "View job offers."),
         ("hr:offers:write", "Create, revise, approve, send, and respond to job offers."),
         ("hr:preemployment:read", "View pre-employment check status for an application."),
-        ("hr:preemployment:write", "Initiate and record results for pre-employment checks.")
+        ("hr:preemployment:write", "Initiate and record results for pre-employment checks."),
+        ("hr:credentials:read", "View credentials and their primary source verification history."),
+        ("hr:credentials:write", "Create, verify, suspend/reinstate, revoke, and renew credentials."),
+        ("hr:privileges:read", "View the clinical privilege catalog, privilege requests, and privilege grants."),
+        ("hr:privileges:write", "Manage the privilege catalog, drive privilege requests through governance approval, and suspend/reinstate/revoke grants."),
+        ("hr:oppe:read", "View Ongoing Professional Practice Evaluations."),
+        ("hr:oppe:write", "Create, update, and complete Ongoing Professional Practice Evaluations."),
+        ("hr:fppe:read", "View Focused Professional Practice Evaluations."),
+        ("hr:fppe:write", "Create, record progress on, and complete Focused Professional Practice Evaluations."),
+        ("hr:job-descriptions:read", "View job descriptions and employee acknowledgements."),
+        ("hr:job-descriptions:write", "Create, activate, and record employee acknowledgement of job descriptions."),
+        ("hr:competencies:read", "View the competency framework, position requirements, and employee competency status/assessments."),
+        ("hr:competencies:write", "Manage the competency framework, link competencies to positions, and record employee assessments.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
