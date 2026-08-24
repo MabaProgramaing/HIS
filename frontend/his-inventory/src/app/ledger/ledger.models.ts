@@ -71,6 +71,43 @@ export interface WarehouseShortageReport {
   lines: WarehouseShortageLine[];
 }
 
+export interface MonthlyMovement {
+  year: number;
+  month: number;
+  receivedQuantity: number;
+  issuedQuantity: number;
+  adjustedQuantity: number;
+  endOfMonthBalance: number;
+}
+
+export interface WarehouseMovementBreakdown {
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  quantityOnHand: number;
+  periodReceived: number;
+  periodIssued: number;
+}
+
+export interface ItemMovementAnalysis {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  monthsAnalyzed: number;
+  currentStockOnHand: number;
+  averageDailyIssueQuantity: number;
+  daysOfStockRemaining: number | null;
+  turnoverRate: number;
+  totalIssuedInPeriod: number;
+  totalReceivedInPeriod: number;
+  periodOverPeriodIssueTrendPercent: number;
+  peakIssueMonth: number | null;
+  peakIssueYear: number | null;
+  peakIssueQuantity: number;
+  monthlyBreakdown: MonthlyMovement[];
+  warehouseBreakdown: WarehouseMovementBreakdown[];
+}
+
 export interface PostInventoryTransactionRequest {
   type: InventoryTransactionType;
   itemId: string;

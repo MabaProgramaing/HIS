@@ -134,6 +134,15 @@ import { ItemService } from './item.service';
             </div>
 
             <div class="item-form__actions">
+              @if (isEditMode()) {
+                <p-button
+                  severity="secondary"
+                  [text]="true"
+                  icon="pi pi-chart-line"
+                  label="View Movement Analysis"
+                  [routerLink]="['/items', itemIdForLink(), 'movement-analysis']"
+                />
+              }
               <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="cancel()" />
               @if (isEditMode()) {
                 <p-button
@@ -207,6 +216,10 @@ export class ItemFormPage {
         this.isActive.set(item.isActive);
       });
     }
+  }
+
+  protected itemIdForLink(): string {
+    return this.itemId ?? '';
   }
 
   protected cancel(): void {

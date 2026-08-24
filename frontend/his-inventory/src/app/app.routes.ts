@@ -12,6 +12,11 @@ export const appRoutes: Route[] = [
       { path: 'items/new', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
       { path: 'items/:id', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
       {
+        path: 'items/:itemId/movement-analysis',
+        loadComponent: () =>
+          import('./item-movement-analysis/item-movement-analysis.page').then((m) => m.ItemMovementAnalysisPage),
+      },
+      {
         path: 'item-master-data',
         loadComponent: () => import('./item-master-data/item-master-data.page').then((m) => m.ItemMasterDataPage),
       },
