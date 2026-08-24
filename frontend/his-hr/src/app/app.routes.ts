@@ -259,6 +259,58 @@ export const appRoutes: Route[] = [
         path: 'expense-claims/:id',
         loadComponent: () => import('./expense-claims/expense-claim-detail.page').then((m) => m.ExpenseClaimDetailPage),
       },
+
+      {
+        path: 'performance-review-cycles',
+        loadComponent: () => import('./performance-review-cycles/performance-review-cycles.page').then((m) => m.PerformanceReviewCyclesPage),
+      },
+      {
+        path: 'performance-reviews',
+        loadComponent: () => import('./performance-reviews/performance-reviews.page').then((m) => m.PerformanceReviewsPage),
+      },
+      {
+        path: 'performance-reviews/:id',
+        loadComponent: () => import('./performance-reviews/performance-review-detail.page').then((m) => m.PerformanceReviewDetailPage),
+      },
+      { path: 'goals', loadComponent: () => import('./goals/goals.page').then((m) => m.GoalsPage) },
+      { path: 'goals/:id', loadComponent: () => import('./goals/goal-detail.page').then((m) => m.GoalDetailPage) },
+      {
+        path: 'calibration-sessions',
+        loadComponent: () => import('./calibration-sessions/calibration-sessions.page').then((m) => m.CalibrationSessionsPage),
+      },
+      {
+        path: 'calibration-sessions/:id',
+        loadComponent: () => import('./calibration-sessions/calibration-session-detail.page').then((m) => m.CalibrationSessionDetailPage),
+      },
+      {
+        path: 'performance-improvement-plans',
+        loadComponent: () =>
+          import('./performance-improvement-plans/performance-improvement-plans.page').then((m) => m.PerformanceImprovementPlansPage),
+      },
+      {
+        path: 'performance-improvement-plans/:id',
+        loadComponent: () =>
+          import('./performance-improvement-plans/performance-improvement-plan-detail.page').then((m) => m.PerformanceImprovementPlanDetailPage),
+      },
+      { path: 'training', loadComponent: () => import('./training/training.page').then((m) => m.TrainingPage) },
+      {
+        path: 'career-development',
+        loadComponent: () => import('./career-development/career-development.page').then((m) => m.CareerDevelopmentPage),
+      },
+      {
+        path: 'career-development/:id',
+        loadComponent: () => import('./career-development/career-development-detail.page').then((m) => m.CareerDevelopmentDetailPage),
+      },
+      {
+        path: 'succession-plans',
+        loadComponent: () => import('./succession-plans/succession-plans.page').then((m) => m.SuccessionPlansPage),
+      },
+      {
+        path: 'succession-plans/:id',
+        loadComponent: () => import('./succession-plans/succession-plan-detail.page').then((m) => m.SuccessionPlanDetailPage),
+      },
+      { path: 'talent-pool', loadComponent: () => import('./succession-plans/talent-pool.page').then((m) => m.TalentPoolPage) },
+      { path: 'promotions', loadComponent: () => import('./promotions/promotions.page').then((m) => m.PromotionsPage) },
     ],
   },
 ];

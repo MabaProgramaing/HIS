@@ -226,6 +226,48 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">🧾</span>
         <span class="hr-nav__label">Expense Claims</span>
       </a>
+
+      <span class="hr-nav__group-title">Performance &amp; Talent</span>
+      <a class="hr-nav__link" routerLink="/performance-review-cycles" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🔄</span>
+        <span class="hr-nav__label">Review Cycles</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/performance-reviews" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📝</span>
+        <span class="hr-nav__label">Performance Reviews</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/goals" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🥅</span>
+        <span class="hr-nav__label">Goals</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/calibration-sessions" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">⚖️</span>
+        <span class="hr-nav__label">Calibration</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/performance-improvement-plans" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📈</span>
+        <span class="hr-nav__label">Improvement Plans</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/training" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🎓</span>
+        <span class="hr-nav__label">Training</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/career-development" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🧭</span>
+        <span class="hr-nav__label">Career Development</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/succession-plans" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">👑</span>
+        <span class="hr-nav__label">Succession Plans</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/talent-pool" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🌟</span>
+        <span class="hr-nav__label">Talent Pool</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/promotions" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">⬆️</span>
+        <span class="hr-nav__label">Promotions</span>
+      </a>
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',
