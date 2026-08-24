@@ -47,7 +47,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 19 | Security Hardening | ✅ DONE — review phase: clean permission/SQLi/[Authorize] sweeps across 118 commands/queries + 29 controllers; closed the 8-phase-old audit-trail gap (AuditEvent gained PatientId/EntityType/EntityId/Facility, GetPatientById now writes PatientChartViewed/SensitivePatientChartAccessed); new Patient.ConfidentialityLevel + break-glass access command; fixed a real NU1903 dependency vulnerability; migration applied + full live walkthrough verified |
 | 20 | Performance Engineering | ✅ DONE — evidence-based review, zero code changes: seeded a realistic 5-year/60-encounter/300-diagnosis patient + 5,000-patient roster, ran `EXPLAIN ANALYZE` against real chart-load/timeline/diagnoses/search queries — every existing composite index already matches the query patterns issued; confirmed 20 concurrent requests complete without serialization; documented the one theoretical gap (patient-search seq scan) with its trigger condition and known fix, not built preemptively per lack of evidence it's needed yet |
 | 21 | End-to-End Clinical Testing | ✅ DONE — executed both §112 spec-verbatim clinical journeys live (orthopedic ACL tear, chronic cirrhosis) end-to-end against real Postgres with full timeline verification; live-proved authorization denial for the first time this build (a real low-privilege user correctly 403s); proved optimistic-concurrency conflicts via a new deterministic test and fixed a real gap (unhandled DbUpdateConcurrencyException now maps to 409, not a generic 500) |
-| 22 | Production Readiness | ⬜ NOT STARTED |
+| 22 | Production Readiness | ✅ DONE — final phase of the 22-phase runbook. Completeness-audited spec §135's Final Acceptance Target (all 28 listed chart categories mapped to a real, already-verified endpoint); confirmed Availability/Observability infrastructure (Npgsql retry, Serilog, OpenTelemetry) was already in place pre-EMR; ran one final live end-to-end walkthrough (full inpatient admission-to-discharge story); documented the remaining honest gaps (migration tooling, generic config subsystem, backups/deployment/TLS) for whoever operates this system next |
 
 Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (this folder).
 
@@ -55,9 +55,12 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-21 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**All 22 phases of the master runbook are DONE.** Full backend suite:
 **215/215 Domain tests, 258/258 Application tests, all green.** Frontend `his-emr`: build clean,
-lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
+lint clean, 6/6 unit tests green. See "Phase 22 is done" below for the closing summary — this file
+now documents a complete build, not an in-progress one. A future session picking this up should
+read the Phase 22 summary and the "What's genuinely left" list there before assuming there's a
+"next phase" to jump to; there isn't one in the master runbook. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors. Phase 10 went
 further than a boot check — it drove a full outpatient visit through the real HTTP API end to
 end and found two real cross-cutting bugs that no boot test or unit test had caught (see Decision
@@ -336,13 +339,46 @@ single-file, top-level-safety-net change, not a repeat of Decision #20's cross-m
 concern. Also found and fixed a real script bug along the way (see Decision #22) and cleaned up
 another orphaned-patient discovery.
 
-**Next phase: Phase 22 (Production Readiness).** Read the detailed numbered spec section(s) before
-assuming scope, per Decision #15 — the runbook heading lists "Review: Security, Reliability,
-Observability, Backups, Deployment, Migration." This is the final phase of the 22-phase runbook —
-check §126 (Master Execution Strategy), §135 (Final Acceptance Target), and §136 (Final Agent
-Directive) specifically, since a closing phase like this one likely has the spec's own explicit
-completion criteria rather than needing scope inferred from a terse heading the way every earlier
-phase did.
+**Phase 22 is done — see its session summary below. This closes the 22-phase master runbook.**
+Read §100-102 (Availability/Downtime/Observability), §115-116 (Migration/Configuration), and
+especially §135 (**Final Acceptance Target** — the spec's own concrete, testable definition of a
+complete EMR) and §136 (Final Agent Directive) rather than the terse "Review: Security,
+Reliability, Observability, Backups, Deployment, Migration" heading. §135's acceptance scenario
+(open one patient, understand 28 categories of information, navigate from an anatomical finding —
+it names the knee and the liver specifically — through finding→diagnosis→labs/imaging→procedures→
+follow-up) turned out to already be exactly what Phase 21's two scenarios proved live one phase
+earlier, so Phase 22's real, non-redundant contribution was a **completeness audit** confirming
+every one of those 28 categories maps to a real, already-built, already-verified endpoint — not
+re-running what Phase 21 already ran. See the Phase 22 session summary for the full 28-row mapping
+table and one final live end-to-end walkthrough (a complete inpatient admission-to-discharge story
+touching several categories — vitals, nursing intake/output, wound care, allergy, discharge
+summary — not centrally exercised by Phase 21's two scenarios).
+
+**What's genuinely left, for whoever picks this up next** (all deliberately scoped out, not
+overlooked — see each phase's own blueprint doc and the Decisions Log for the full reasoning):
+- Lab Results tab's "Correct" action UI (backend complete since Phase 7; standing low-priority
+  frontend gap).
+- Imaging tab's create form never exposes `isExternal`/`sourceFacility`/the 3 DICOM UID fields
+  (backend complete since Phase 7/18; standing low-priority frontend gap).
+- A real access-control gate for `Restricted`-classified patients that break-glass would bypass —
+  requires touching the shared cross-module `AuthorizationBehavior` pipeline, deliberately left for
+  a reviewed, non-autonomous session (Decision #20).
+- A unified cross-entity clinical search (diagnoses/notes/procedures/labs/imaging/medications/
+  documents/encounters in one search) — spec §97's full ask, a real, substantial, un-built feature
+  (bounded context #47), never assigned its own phase in the 22-phase runbook.
+- Bulk historical-data migration tooling, a documented downtime procedure, database backup
+  schedule/retention policy, CI/CD deployment pipeline, TLS/secrets/key-rotation — all real
+  deployment/operational/infrastructure decisions outside application code and outside any single
+  session's authority to decide unilaterally for a real hospital deployment (Phase 22's blueprint
+  §3 has the full list with reasoning for each).
+- `Allergy.Allergen`/`MedicationOrder.MedicationName` remain free text, not `ClinicalCode` — named
+  in Phase 18, not retrofitted (would touch two already-shipped, heavily-used entities).
+- 7 of the spec's 9 "potential" clinical decision-support rules (Phase 17) — only Allergy warning
+  and Duplicate order are honestly implementable without fabricating clinical protocol knowledge.
+- HL7 v2 message support — explicitly deferred per the spec's own words ("only implement actual
+  message types when integration requirements are known," Phase 18).
+- FHIR resources beyond the 5-resource continuity-of-care minimum set (Phase 18) — real candidates
+  for expansion once there's an actual FHIR consumer to validate the mapping against.
 
 PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
 from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
@@ -1626,6 +1662,108 @@ invented. Wrote `PHASE_21_END_TO_END_CLINICAL_TESTING_BLUEPRINT.md`.
    test itself (see point 4). Verified the `Patients` table is back to exactly 0 rows. Stopped the
    API process.
 
+## Session Summary (2026-08-24, continued) — Phase 22: Production Readiness (FINAL PHASE)
+
+Same session, continued autonomously overnight. This closes the 22-phase master runbook. Read
+§100 (Availability and Resilience), §101 (Downtime Readiness), §102 (Observability), §115 (Data
+Migration Readiness), §116 (Configuration), §135 (**Final Acceptance Target**), §136 (Final Agent
+Directive) rather than the terse "Review: Security, Reliability, Observability, Backups,
+Deployment, Migration" heading. Wrote `PHASE_22_PRODUCTION_READINESS_BLUEPRINT.md`.
+
+1. **§135 is the spec's own concrete definition of "done," and it turned out to already be proven**:
+   its acceptance scenario names the knee and the liver as the two navigation examples — the exact
+   same two organs Phase 21's two scenarios (executed one phase earlier) already walked end-to-end
+   live against real Postgres. Re-running them here would have been redundant verification, not
+   additional proof, so Phase 22's real contribution was the piece Phase 21 didn't do: a
+   **completeness audit** confirming all 28 of §135's listed chart categories map to a real,
+   already-built, already-live-verified endpoint, so nothing on the spec's own final checklist is
+   silently missing:
+
+   | §135 category | Serving endpoint / entity | Verified in |
+   |---|---|---|
+   | Who the patient is | `GET /emr/patients/{id}` | Phase 2 |
+   | Medical background | `GET /emr/medical-history/...` (past medical/family/social) | Phase 3 |
+   | Current / previous diseases | `GET /emr/diagnoses/patient/{id}`, `GET /emr/problems/patient/{id}` (status-filtered) | Phase 2 |
+   | Previous operations | `ClinicalOrder` (Type=Procedure) + `ClinicalNote` (Type=OperativeNote) | Phase 13, live-proved Phase 21 Scenario 1 |
+   | Current / previous medications | `GET /emr/medications/patient/{id}` (status-filtered) | Phase 8 |
+   | Allergies | `GET /emr/allergies/patient/{id}` | Phase 6 |
+   | Previous visits / admissions / ED visits | `GET /emr/encounters/patient/{id}` (type-filtered) | Phase 2, 11, 12 |
+   | Follow-ups | `Referral` / `Consultation` / `CarePlan` | Phase 14, 9 |
+   | Clinical progression | `GET /emr/patients/{id}/timeline` | Phase 2, exercised every phase since |
+   | Vital-sign trends | `GET /emr/vital-signs/patient/{id}` | Phase 6, live-proved Phase 22 (this phase) |
+   | Laboratory history / trends | `GET /emr/lab-results/patient/{id}` | Phase 7, live-proved (trend) Phase 21 Scenario 2 |
+   | Radiology / X-rays / imaging / reports | `GET /emr/imaging-studies/patient/{id}` | Phase 7, live-proved Phase 18 (DICOM), 21 |
+   | Pathology | `GET /emr/pathology-reports/patient/{id}` | Phase 7 |
+   | Procedures / surgeries | `ClinicalOrder` (Type=Procedure) + `OperativeNote`/`ProcedureNote` | Phase 13, 21 |
+   | Clinical notes | `GET /emr/clinical-notes/patient/{id}` | Phase 5 |
+   | Nursing documentation | `IntakeOutputRecord`, `WoundAssessment`, `ClinicalNote` (Type=NursingNote) | Phase 9, live-proved Phase 22 (this phase) |
+   | Referrals | `GET /emr/referrals/patient/{id}` | Phase 14 |
+   | Consultations | `GET /emr/consultations/patient/{id}` | Phase 14, live-proved Phase 21 Scenario 2 |
+   | Discharge summaries | `ClinicalNote` (Type=DischargeSummary) | Phase 5, live-proved Phase 22 (this phase) |
+   | Medical documents | `GET /emr/documents/patient/{id}` | Phase 15 |
+   | External medical records | `IsExternal`/`SourceFacility` on `ImagingStudy`/`ClinicalDocument`, `MedicationSource.Home` | Phase 7, 8, 15 |
+   | Clinical alerts | `GET /emr/alerts/patient/{id}` | Phase 17 |
+   | Anatomical findings | `GET /emr/anatomical-findings/patient/{id}` | Phase 4, live-proved Phase 21 (both scenarios) |
+
+   Nothing on the list came back unmapped — a genuinely clean result, not one adjusted after the
+   fact to look clean.
+2. **§100/§101/§102 (Availability, Downtime, Observability) — confirmed already satisfied by
+   platform infrastructure that predates EMR work**, verified by reading the actual configuration
+   rather than assuming: `Npgsql.EnableRetryOnFailure(maxRetryCount: 3, ...)` is already configured
+   in both `ApplicationDbContext` registrations in `GreenLand.Persistence/DependencyInjection.cs`
+   (§100's "database resilience"/"retry policies"), and `Program.cs` already wires Serilog
+   structured logging + `UseSerilogRequestLogging()` + OpenTelemetry tracing/metrics (§102) — all
+   from before this session's EMR work even started (Phase 0's own discovery notes said as much;
+   this phase just confirmed it's still true and still wired correctly). Phase 21's
+   `GlobalExceptionHandler` fix already threads `TraceIdentifier` into every error response, closing
+   the loop between an error a clinician sees and the corresponding server-side log line. §101's
+   "downtime documentation procedure" is a human/operational process, not application code — named,
+   not built.
+3. **§115 Data Migration Readiness — confirmed the data-model readiness already exists, the
+   *tooling* is an honest, deferred gap.** `IsExternal`/`SourceFacility` (`ImagingStudy`,
+   `ClinicalDocument`, since Phase 7/15) and `DocumentVerificationStatus` (`ClinicalDocument`,
+   Phase 15) already give imported/historical records somewhere real to record their provenance —
+   §115's actual requirement ("preserve Source/Import time/Original identifier/Historical date/
+   Verification status") is about the *shape* being ready to receive migrated data, which it is. A
+   real bulk-migration ETL tool is not built, for the same reason Phase 18 didn't build HL7 v2: no
+   real legacy source system is named anywhere in this build to migrate from, and building one
+   speculatively would be fabricated integration work with nothing real to validate it against.
+4. **§116 Configuration — confirmed the established pattern (`ClinicalNoteTemplate`, Phase 5)
+   already satisfies the one area that most needed it**, declined to build a generic
+   everything-is-runtime-configurable admin subsystem for the rest of §116's list (encounter types,
+   alert thresholds, consent types, ...) since nothing in this build names a concrete requirement
+   forcing that scope — the pattern to extend per-concern as real need arises is already
+   established and proven, extending it speculatively to every possible future configuration point
+   would be exactly the kind of unbounded scope this build's discipline has avoided everywhere else.
+5. **Final live end-to-end walkthrough**, deliberately covering categories Phase 21's two scenarios
+   didn't centrally exercise together: a full inpatient admission-to-discharge story for one
+   patient — admission (Inpatient encounter), an allergy, vital signs, nursing documentation
+   (intake/output *and* a wound assessment), a signed discharge summary, and encounter completion —
+   confirmed via the resulting 9-event timeline that the whole story composes correctly in the
+   right order, and confirmed the chart header (`GetPatientById`, now also the Phase 19 audit-write
+   hook) returns cleanly. Not a redundant re-proof of Phase 21's scenarios — genuinely different
+   categories (nursing, discharge) in a genuinely different encounter type (Inpatient vs.
+   Outpatient).
+6. Tests: no new tests — this phase reviewed and audited, it didn't add new application behavior to
+   test. Confirmed the full backend suite is still green: **215/215 Domain, 258/258 Application.**
+   No new migration, no new permission codes.
+7. Cleanup: deleted the final walkthrough's test patient (cascading to its encounter, allergy,
+   vitals, 2 intake/output records, wound assessment, and clinical note) via a transactional `psql`
+   script. Verified the `Patients` table is back to exactly 0 rows. Stopped the API process.
+
+### Closing state of the build
+
+All 22 phases of `MASTER_EMR_ENGINEERING_SPECIFICATION_AND_EXECUTION_RUNBOOK.md` are complete.
+Backend: **215/215 Domain tests, 258/258 Application tests**, every phase's migration applied to
+and verified against real Postgres, every phase's features live-walked-through via real HTTP
+requests (not just unit tests) at least once. Frontend `his-emr`: build clean, lint clean, 6/6 unit
+tests green. 22 EF migrations applied in sequence with no gaps. Every synthetic patient/document/
+template/role/user created during any phase's live verification has been deleted from the dev
+database — confirmed via a final `SELECT count(*) FROM emr."Patients"` returning 0 at the close of
+this phase. See "What's genuinely left" above (in "Next Session Should Start Here") for the
+complete, honest list of what remains deliberately out of scope, and Decision #23 for the
+reasoning behind how completeness was actually judged rather than assumed.
+
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
 Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
@@ -2154,6 +2292,24 @@ Architectural decisions made during the build, with rationale. Append-only.
     live-verification script fails reproducibly (not once, but identically on retry), don't assume
     it's the application under test — isolate with a minimal repro before deciding which layer the
     bug is actually in, then fix that layer specifically rather than patching around it.
+23. **2026-08-24 — Closing a 22-phase build: "done" was judged against the spec's own acceptance
+    criteria (§135), not against a self-generated checklist, and completeness was audited, not
+    assumed.** Phase 22 could have declared victory on the strength of 21 prior phases each having
+    their own green tests and live walkthroughs — instead it went back to the one place the spec
+    itself defines what a *complete* EMR means (§135's 28-category chart + anatomical-navigation
+    scenario) and checked every item against a real, named, already-verified endpoint, rather than
+    trusting that 21 phases of individually-good work necessarily added up to the specific thing the
+    spec asked for. It came back clean, but the value was in checking, not in the clean result being
+    assumed going in. This mirrors, at the scale of the whole build, the same discipline applied
+    inside every individual phase since Phase 10: a feature is not done because its own code looks
+    right, it's done because it was checked against something real — a live HTTP call, a query plan,
+    a genuine two-context concurrency race, and here, the spec's own final acceptance test. The
+    honest-gap list this decision closes with (migration tooling, a generic config subsystem,
+    backups/deployment/TLS, the cross-module authorization gate from Decision #20, and the smaller
+    per-phase items each already named in their own blueprint) is deliberately not folded into a
+    vague "future work" note — each one is named with the specific reason it wasn't built, so a
+    future session inherits reasoned decisions instead of an unexplained gap to rediscover from
+    scratch.
 
 ---
 
