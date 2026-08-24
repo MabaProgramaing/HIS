@@ -208,5 +208,25 @@ public interface IApplicationDbContext
 
     DbSet<AbsenceRecord> AbsenceRecords { get; }
 
+    DbSet<PayrollComponent> PayrollComponents { get; }
+
+    DbSet<PayrollRun> PayrollRuns { get; }
+
+    DbSet<PayrollRunApproval> PayrollRunApprovals { get; }
+
+    DbSet<Payslip> Payslips { get; }
+
+    DbSet<PayslipLine> PayslipLines { get; }
+
+    DbSet<PayrollBankBatch> PayrollBankBatches { get; }
+
+    DbSet<PayrollBankPaymentLine> PayrollBankPaymentLines { get; }
+
+    DbSet<PayrollAccountMapping> PayrollAccountMappings { get; }
+
+    DbSet<PayrollJournalEntry> PayrollJournalEntries { get; }
+
+    DbSet<PayrollJournalLine> PayrollJournalLines { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

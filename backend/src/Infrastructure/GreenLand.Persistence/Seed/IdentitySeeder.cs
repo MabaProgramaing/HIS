@@ -138,7 +138,17 @@ public static class IdentitySeeder
         ("hr:leave-requests:read", "View leave requests and their approval history."),
         ("hr:leave-requests:write", "Request leave and drive it through approval, rejection, or cancellation."),
         ("hr:absences:read", "View absence records."),
-        ("hr:absences:write", "Reconcile, reclassify, and escalate absence records.")
+        ("hr:absences:write", "Reconcile, reclassify, and escalate absence records."),
+        ("hr:payroll-components:read", "View the payroll earning/deduction/employer-contribution catalog."),
+        ("hr:payroll-components:write", "Manage the payroll component catalog."),
+        ("hr:payroll-runs:read", "View payroll runs, their approval history, and payslips."),
+        ("hr:payroll-runs:write", "Drive a payroll run through data collection, calculation, approval, locking, and reversal."),
+        ("hr:payslips:read", "View payslip detail and lines."),
+        ("hr:payslips:write", "Add manual payslip lines and void payslips."),
+        ("hr:bank-payments:read", "View payroll bank payment batches and lines."),
+        ("hr:bank-payments:write", "Generate, submit, reconcile, and mark payroll bank payment lines."),
+        ("hr:payroll-accounting:read", "View payroll account mappings and journal entries."),
+        ("hr:payroll-accounting:write", "Manage payroll account mappings and generate journal entries.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

@@ -212,6 +212,26 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<AbsenceRecord> AbsenceRecords => Set<AbsenceRecord>();
 
+    public DbSet<PayrollComponent> PayrollComponents => Set<PayrollComponent>();
+
+    public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
+
+    public DbSet<PayrollRunApproval> PayrollRunApprovals => Set<PayrollRunApproval>();
+
+    public DbSet<Payslip> Payslips => Set<Payslip>();
+
+    public DbSet<PayslipLine> PayslipLines => Set<PayslipLine>();
+
+    public DbSet<PayrollBankBatch> PayrollBankBatches => Set<PayrollBankBatch>();
+
+    public DbSet<PayrollBankPaymentLine> PayrollBankPaymentLines => Set<PayrollBankPaymentLine>();
+
+    public DbSet<PayrollAccountMapping> PayrollAccountMappings => Set<PayrollAccountMapping>();
+
+    public DbSet<PayrollJournalEntry> PayrollJournalEntries => Set<PayrollJournalEntry>();
+
+    public DbSet<PayrollJournalLine> PayrollJournalLines => Set<PayrollJournalLine>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

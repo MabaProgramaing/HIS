@@ -36,6 +36,9 @@ public sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.Property(e => e.AddressLine).HasMaxLength(300);
         builder.Property(e => e.City).HasMaxLength(100);
         builder.Property(e => e.Country).HasMaxLength(100);
+        builder.Property(e => e.BankName).HasMaxLength(200);
+        builder.Property(e => e.BankAccountNumber).HasMaxLength(64);
+        builder.Property(e => e.Iban).HasMaxLength(42);
         builder.Property(e => e.HireDate).IsRequired();
         builder.Property(e => e.OriginalHireDate).IsRequired();
         builder.Property(e => e.EmployeeType).HasConversion<string>().HasMaxLength(30).IsRequired();
