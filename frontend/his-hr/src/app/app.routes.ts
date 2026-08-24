@@ -229,6 +229,36 @@ export const appRoutes: Route[] = [
         path: 'payroll-accounting',
         loadComponent: () => import('./payroll-accounting/payroll-accounting.page').then((m) => m.PayrollAccountingPage),
       },
+
+      {
+        path: 'salary-structures',
+        loadComponent: () => import('./salary-structures/salary-structures.page').then((m) => m.SalaryStructuresPage),
+      },
+      {
+        path: 'compensation-requests',
+        loadComponent: () => import('./compensation-requests/compensation-requests.page').then((m) => m.CompensationRequestsPage),
+      },
+      {
+        path: 'compensation-requests/:id',
+        loadComponent: () =>
+          import('./compensation-requests/compensation-request-detail.page').then((m) => m.CompensationRequestDetailPage),
+      },
+      {
+        path: 'employee-dependents',
+        loadComponent: () => import('./employee-dependents/employee-dependents.page').then((m) => m.EmployeeDependentsPage),
+      },
+      { path: 'benefits', loadComponent: () => import('./benefits/benefits.page').then((m) => m.BenefitsPage) },
+      { path: 'insurance', loadComponent: () => import('./insurance/insurance.page').then((m) => m.InsurancePage) },
+      { path: 'loans', loadComponent: () => import('./loans/loans.page').then((m) => m.LoansPage) },
+      { path: 'loans/:id', loadComponent: () => import('./loans/loan-detail.page').then((m) => m.LoanDetailPage) },
+      {
+        path: 'expense-claims',
+        loadComponent: () => import('./expense-claims/expense-claims.page').then((m) => m.ExpenseClaimsPage),
+      },
+      {
+        path: 'expense-claims/:id',
+        loadComponent: () => import('./expense-claims/expense-claim-detail.page').then((m) => m.ExpenseClaimDetailPage),
+      },
     ],
   },
 ];

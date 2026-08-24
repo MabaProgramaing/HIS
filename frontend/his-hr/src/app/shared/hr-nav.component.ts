@@ -196,6 +196,36 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">📊</span>
         <span class="hr-nav__label">Accounting</span>
       </a>
+
+      <span class="hr-nav__group-title">Compensation &amp; Benefits</span>
+      <a class="hr-nav__link" routerLink="/salary-structures" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📈</span>
+        <span class="hr-nav__label">Salary Structures</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/compensation-requests" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">💹</span>
+        <span class="hr-nav__label">Compensation Requests</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/employee-dependents" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">👪</span>
+        <span class="hr-nav__label">Dependents</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/benefits" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🎁</span>
+        <span class="hr-nav__label">Benefits</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/insurance" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🏥</span>
+        <span class="hr-nav__label">Insurance</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/loans" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🏦</span>
+        <span class="hr-nav__label">Loans &amp; Advances</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/expense-claims" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🧾</span>
+        <span class="hr-nav__label">Expense Claims</span>
+      </a>
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',
