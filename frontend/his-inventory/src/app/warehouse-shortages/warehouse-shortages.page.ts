@@ -1,0 +1,244 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { IconFieldModule } from 'primeng/iconfield';
+import { InputIconModule } from 'primeng/inputicon';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { ShortageSeverity, WarehouseShortageLine } from '../ledger/ledger.models';
+import { LedgerService } from '../ledger/ledger.service';
+import { Warehouse } from '../warehouses/warehouse.models';
+import { WarehouseService } from '../warehouses/warehouse.service';
+
+const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | 'secondary'> = {
+  Critical: 'danger',
+  High: 'danger',
+  Medium: 'warn',
+  Low: 'info',
+};
+
+@Component({
+  selector: 'his-inventory-warehouse-shortages-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AppShellLayoutComponent,
+    RouterLink,
+    InventoryNavComponent,
+    DatePipe,
+    FormsModule,
+    ButtonModule,
+    IconFieldModule,
+    InputIconModule,
+    InputTextModule,
+    SelectModule,
+    TableModule,
+    TagModule,
+  ],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-inventory-nav />
+      </div>
+
+      <div class="warehouse-shortages">
+        <header class="warehouse-shortages__header">
+          <div>
+            <h1>Warehouse Shortages</h1>
+            <p class="warehouse-shortages__subtitle">
+              Items at or below their reorder point, with suggested suppliers drawn from purchase history.
+            </p>
+          </div>
+          <p-button severity="secondary" [outlined]="true" label="Set Reorder Points" routerLink="/items" />
+        </header>
+
+        <div class="inventory-kpi-grid">
+          <div class="inventory-kpi-card inventory-kpi-card--danger">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-circle" aria-hidden="true"></i></span>
+              Critical
+            </span>
+            <span class="inventory-kpi-card__value">{{ report()?.summary?.criticalCount ?? 0 }}</span>
+          </div>
+          <div class="inventory-kpi-card inventory-kpi-card--warning">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+              High
+            </span>
+            <span class="inventory-kpi-card__value">{{ report()?.summary?.highCount ?? 0 }}</span>
+          </div>
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-list" aria-hidden="true"></i></span>
+              Total Shortages
+            </span>
+            <span class="inventory-kpi-card__value">{{ report()?.summary?.totalRows ?? 0 }}</span>
+          </div>
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+              Total Shortage Qty
+            </span>
+            <span class="inventory-kpi-card__value">{{ report()?.summary?.totalShortageQuantity ?? 0 }}</span>
+          </div>
+        </div>
+
+        <div class="warehouse-shortages__filters">
+          <p-iconfield class="warehouse-shortages__search">
+            <p-inputicon styleClass="pi pi-search" />
+            <input
+              pInputText
+              placeholder="Search by item code or name..."
+              [ngModel]="search()"
+              (ngModelChange)="onSearchChange($event)"
+            />
+          </p-iconfield>
+
+          <p-select
+            [options]="warehouseOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="warehouseId()"
+            (ngModelChange)="onWarehouseChange($event)"
+            placeholder="All warehouses"
+          />
+        </div>
+
+        <div class="warehouse-shortages__card">
+          <p-table [value]="report()?.lines ?? []" [loading]="loading()" dataKey="itemId" styleClass="inventory-table" [rowHover]="true">
+            <ng-template #header>
+              <tr>
+                <th>Item</th>
+                <th>Warehouse</th>
+                <th>Severity</th>
+                <th class="warehouse-shortages__qty-col">On Hand / Min</th>
+                <th>Stock Fill</th>
+                <th>Suggested Supplier</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-line>
+              <tr>
+                <td>
+                  <span class="warehouse-shortages__code">{{ line.itemCode }}</span>
+                  <span class="warehouse-shortages__item-name">{{ line.itemName }}</span>
+                </td>
+                <td>{{ line.warehouseCode }} — {{ line.warehouseName }}</td>
+                <td><p-tag [severity]="severity(line.severity)" [value]="line.severity" /></td>
+                <td class="warehouse-shortages__qty-col">{{ line.quantityOnHand }} / {{ line.minQuantity }}</td>
+                <td>
+                  <div class="warehouse-shortages__fill-track">
+                    <div
+                      class="warehouse-shortages__fill-bar"
+                      [class.warehouse-shortages__fill-bar--critical]="line.severity === 'Critical'"
+                      [style.width.%]="fillPercent(line)"
+                    ></div>
+                  </div>
+                </td>
+                <td>
+                  @if (line.suggestedSuppliers.length > 0) {
+                    <span class="warehouse-shortages__supplier-chip">
+                      <i class="pi pi-star-fill" aria-hidden="true"></i>
+                      {{ line.suggestedSuppliers[0].supplierName }}
+                    </span>
+                    <span class="warehouse-shortages__supplier-meta">
+                      last ordered {{ line.suggestedSuppliers[0].lastOrderedAt | date: 'mediumDate' }}
+                    </span>
+                  } @else {
+                    <span class="warehouse-shortages__no-supplier">No purchase history</span>
+                  }
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="6">
+                  <div class="inventory-empty">
+                    <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">No shortages right now</p>
+                    <p class="inventory-empty__subtitle">
+                      Every item with a reorder point set is above its minimum quantity. Set a reorder point on
+                      more items to track them here.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './warehouse-shortages.page.scss',
+})
+export class WarehouseShortagesPage {
+  private readonly ledgerService = inject(LedgerService);
+  private readonly warehouseService = inject(WarehouseService);
+  private readonly toastService = inject(ToastService);
+
+  protected readonly report = signal<{
+    summary: { totalRows: number; criticalCount: number; highCount: number; totalShortageQuantity: number };
+    lines: WarehouseShortageLine[];
+  } | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly search = signal('');
+  protected readonly warehouseId = signal<string | null>(null);
+  protected readonly warehouseOptions = signal<{ label: string; value: string | null }[]>([
+    { label: 'All warehouses', value: null },
+  ]);
+
+  private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {
+      this.warehouseOptions.set([
+        { label: 'All warehouses', value: null },
+        ...warehouses.map((w) => ({ label: `${w.code} — ${w.name}`, value: w.id })),
+      ]);
+    });
+
+    this.load();
+  }
+
+  protected severity(value: ShortageSeverity): 'danger' | 'warn' | 'info' | 'secondary' {
+    return SEVERITY_SEVERITY[value];
+  }
+
+  protected fillPercent(line: WarehouseShortageLine): number {
+    if (line.minQuantity <= 0) {
+      return 0;
+    }
+
+    return Math.max(0, Math.min(100, (line.quantityOnHand / line.minQuantity) * 100));
+  }
+
+  protected onSearchChange(value: string): void {
+    this.search.set(value);
+    clearTimeout(this.searchDebounce);
+    this.searchDebounce = setTimeout(() => this.load(), 300);
+  }
+
+  protected onWarehouseChange(warehouseId: string | null): void {
+    this.warehouseId.set(warehouseId);
+    this.load();
+  }
+
+  private load(): void {
+    this.loading.set(true);
+
+    this.ledgerService.getWarehouseShortages(this.warehouseId(), this.search() || null).subscribe({
+      next: (report) => {
+        this.report.set(report);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to load warehouse shortages.');
+        this.loading.set(false);
+      },
+    });
+  }
+}

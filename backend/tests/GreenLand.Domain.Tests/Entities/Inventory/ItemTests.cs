@@ -43,7 +43,7 @@ public class ItemTests
         var newCategoryId = Guid.NewGuid();
         var newUomId = Guid.NewGuid();
 
-        item.Update("New Name", newCategoryId, newUomId, "اسم", "desc", true, true);
+        item.Update("New Name", newCategoryId, newUomId, "اسم", "desc", true, true, 10m);
 
         Assert.Equal("A1", item.Code);
         Assert.Equal("New Name", item.Name);
@@ -52,5 +52,22 @@ public class ItemTests
         Assert.Equal("اسم", item.ArabicName);
         Assert.True(item.LotTrackingRequired);
         Assert.True(item.ExpiryTrackingRequired);
+        Assert.Equal(10m, item.MinQuantity);
+    }
+
+    [Fact]
+    public void Create_RejectsNegativeMinQuantity()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Item.Create("A1", "Name", Guid.NewGuid(), Guid.NewGuid(), minQuantity: -1m));
+    }
+
+    [Fact]
+    public void Update_RejectsNegativeMinQuantity()
+    {
+        var item = Item.Create("A1", "Name", Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Throws<ArgumentException>(() =>
+            item.Update("Name", item.CategoryId, item.BaseUomId, null, null, false, false, -1m));
     }
 }

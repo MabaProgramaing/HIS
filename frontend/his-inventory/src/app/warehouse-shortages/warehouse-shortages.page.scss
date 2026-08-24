@@ -1,0 +1,96 @@
+@use '../shared/inventory-page' as page;
+
+.warehouse-shortages {
+  @include page.shell;
+}
+
+.warehouse-shortages__header {
+  @include page.page-header;
+}
+
+.warehouse-shortages__subtitle {
+  @include page.page-subtitle;
+}
+
+.warehouse-shortages__filters {
+  @include page.filter-bar;
+}
+
+.warehouse-shortages__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.warehouse-shortages__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.warehouse-shortages__code {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.warehouse-shortages__item-name {
+  display: block;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.warehouse-shortages__qty-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.warehouse-shortages__fill-track {
+  width: 6rem;
+  height: 0.5rem;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-border);
+  overflow: hidden;
+}
+
+.warehouse-shortages__fill-bar {
+  height: 100%;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-warning);
+  transition: width 0.2s ease;
+
+  &--critical {
+    background: var(--gl-color-danger);
+  }
+}
+
+.warehouse-shortages__supplier-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  font-weight: 600;
+  color: var(--gl-color-primary);
+
+  i {
+    font-size: 0.75rem;
+  }
+}
+
+.warehouse-shortages__supplier-meta {
+  display: block;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.warehouse-shortages__no-supplier {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

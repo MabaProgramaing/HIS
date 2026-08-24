@@ -120,7 +120,29 @@ import { ItemService } from './item.service';
               </label>
             </div>
 
+            <div class="item-form__section-title">Reorder Point</div>
+            <p class="item-form__section-hint">
+              When on-hand stock across a warehouse falls to or below this level, the item appears on the
+              Warehouse Shortages report. Leave blank to exclude this item from that report entirely.
+            </p>
+
+            <div class="item-form__row">
+              <label class="item-form__field">
+                Minimum Quantity
+                <input pInputText type="number" min="0" formControlName="minQuantity" placeholder="No threshold set" />
+              </label>
+            </div>
+
             <div class="item-form__actions">
+              @if (isEditMode()) {
+                <p-button
+                  severity="secondary"
+                  [text]="true"
+                  icon="pi pi-chart-line"
+                  label="View Movement Analysis"
+                  [routerLink]="['/items', itemIdForLink(), 'movement-analysis']"
+                />
+              }
               <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="cancel()" />
               @if (isEditMode()) {
                 <p-button
@@ -165,6 +187,7 @@ export class ItemFormPage {
     baseUomId: [null as string | null, Validators.required],
     lotTrackingRequired: [false],
     expiryTrackingRequired: [false],
+    minQuantity: [null as number | null, [Validators.min(0)]],
   });
 
   constructor() {
@@ -188,10 +211,15 @@ export class ItemFormPage {
           baseUomId: item.baseUomId,
           lotTrackingRequired: item.lotTrackingRequired,
           expiryTrackingRequired: item.expiryTrackingRequired,
+          minQuantity: item.minQuantity,
         });
         this.isActive.set(item.isActive);
       });
     }
+  }
+
+  protected itemIdForLink(): string {
+    return this.itemId ?? '';
   }
 
   protected cancel(): void {
@@ -243,6 +271,7 @@ export class ItemFormPage {
           description: value.description || null,
           lotTrackingRequired: value.lotTrackingRequired,
           expiryTrackingRequired: value.expiryTrackingRequired,
+          minQuantity: value.minQuantity,
         })
       : this.itemService.create(
           {
@@ -254,6 +283,7 @@ export class ItemFormPage {
             description: value.description || null,
             lotTrackingRequired: value.lotTrackingRequired,
             expiryTrackingRequired: value.expiryTrackingRequired,
+            minQuantity: value.minQuantity,
           },
           crypto.randomUUID(),
         );

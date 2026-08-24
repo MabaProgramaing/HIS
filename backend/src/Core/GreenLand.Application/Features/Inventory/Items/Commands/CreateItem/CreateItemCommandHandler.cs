@@ -41,7 +41,8 @@ public sealed class CreateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
             request.ArabicName,
             request.Description,
             request.LotTrackingRequired,
-            request.ExpiryTrackingRequired);
+            request.ExpiryTrackingRequired,
+            request.MinQuantity);
 
         await repository.AddAsync(item, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

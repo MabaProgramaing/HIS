@@ -5,6 +5,8 @@ using GreenLand.Application.Features.Inventory.Ledger.Commands.ReverseInventoryT
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockOverview;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.ListInventoryTransactions;
+using GreenLand.Application.Features.Inventory.Reports.Queries.GetItemMovementAnalysis;
+using GreenLand.Application.Features.Inventory.Reports.Queries.GetWarehouseShortages;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -54,6 +56,24 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
         CancellationToken cancellationToken)
     {
         var query = new GetStockOverviewQuery(search, warehouseId, excludeZeroBalance ?? true);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("shortages")]
+    public async Task<IActionResult> GetWarehouseShortages(
+        [FromQuery] Guid? warehouseId, [FromQuery] string? search, CancellationToken cancellationToken)
+    {
+        var query = new GetWarehouseShortagesQuery(warehouseId, search);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("item-analysis")]
+    public async Task<IActionResult> GetItemMovementAnalysis(
+        [FromQuery] Guid itemId, [FromQuery] int monthsBack, CancellationToken cancellationToken)
+    {
+        var query = new GetItemMovementAnalysisQuery(itemId, monthsBack == 0 ? 12 : monthsBack);
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }

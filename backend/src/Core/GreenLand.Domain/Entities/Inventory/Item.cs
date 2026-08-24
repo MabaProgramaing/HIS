@@ -20,6 +20,8 @@ public sealed class Item : AuditableEntity
 
     public bool ExpiryTrackingRequired { get; private set; }
 
+    public decimal? MinQuantity { get; private set; }
+
     public bool IsActive { get; private set; }
 
     private Item()
@@ -34,7 +36,8 @@ public sealed class Item : AuditableEntity
         string? arabicName = null,
         string? description = null,
         bool lotTrackingRequired = false,
-        bool expiryTrackingRequired = false)
+        bool expiryTrackingRequired = false,
+        decimal? minQuantity = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Item code is required.", nameof(code));
@@ -48,6 +51,9 @@ public sealed class Item : AuditableEntity
         if (baseUomId == Guid.Empty)
             throw new ArgumentException("Item base UOM is required.", nameof(baseUomId));
 
+        if (minQuantity is < 0)
+            throw new ArgumentException("Item minimum quantity cannot be negative.", nameof(minQuantity));
+
         return new Item
         {
             Code = code.Trim().ToUpperInvariant(),
@@ -58,6 +64,7 @@ public sealed class Item : AuditableEntity
             BaseUomId = baseUomId,
             LotTrackingRequired = lotTrackingRequired,
             ExpiryTrackingRequired = expiryTrackingRequired,
+            MinQuantity = minQuantity,
             IsActive = true
         };
     }
@@ -69,7 +76,8 @@ public sealed class Item : AuditableEntity
         string? arabicName,
         string? description,
         bool lotTrackingRequired,
-        bool expiryTrackingRequired)
+        bool expiryTrackingRequired,
+        decimal? minQuantity)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Item name is required.", nameof(name));
@@ -80,6 +88,9 @@ public sealed class Item : AuditableEntity
         if (baseUomId == Guid.Empty)
             throw new ArgumentException("Item base UOM is required.", nameof(baseUomId));
 
+        if (minQuantity is < 0)
+            throw new ArgumentException("Item minimum quantity cannot be negative.", nameof(minQuantity));
+
         Name = name.Trim();
         CategoryId = categoryId;
         BaseUomId = baseUomId;
@@ -87,6 +98,7 @@ public sealed class Item : AuditableEntity
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         LotTrackingRequired = lotTrackingRequired;
         ExpiryTrackingRequired = expiryTrackingRequired;
+        MinQuantity = minQuantity;
     }
 
     public void Deactivate() => IsActive = false;

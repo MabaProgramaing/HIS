@@ -12,6 +12,11 @@ export const appRoutes: Route[] = [
       { path: 'items/new', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
       { path: 'items/:id', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
       {
+        path: 'items/:itemId/movement-analysis',
+        loadComponent: () =>
+          import('./item-movement-analysis/item-movement-analysis.page').then((m) => m.ItemMovementAnalysisPage),
+      },
+      {
         path: 'item-master-data',
         loadComponent: () => import('./item-master-data/item-master-data.page').then((m) => m.ItemMasterDataPage),
       },
@@ -23,6 +28,11 @@ export const appRoutes: Route[] = [
       {
         path: 'stock-overview',
         loadComponent: () => import('./stock-overview/stock-overview.page').then((m) => m.StockOverviewPage),
+      },
+      {
+        path: 'warehouse-shortages',
+        loadComponent: () =>
+          import('./warehouse-shortages/warehouse-shortages.page').then((m) => m.WarehouseShortagesPage),
       },
       {
         path: 'goods-receipts',

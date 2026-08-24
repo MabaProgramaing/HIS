@@ -12,5 +12,6 @@ public sealed record ItemDto(
     string BaseUomCode,
     bool LotTrackingRequired,
     bool ExpiryTrackingRequired,
+    decimal? MinQuantity,
     bool IsActive,
     DateTimeOffset CreatedAt);

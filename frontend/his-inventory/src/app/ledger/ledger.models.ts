@@ -32,6 +32,82 @@ export interface StockOverviewLine {
   quantityOnHand: number;
 }
 
+export type ShortageSeverity = 'Critical' | 'High' | 'Medium' | 'Low';
+
+export interface SuggestedSupplier {
+  supplierId: string;
+  supplierName: string;
+  lastOrderedAt: string;
+  orderCount: number;
+  totalQuantityOrdered: number;
+  isPrimary: boolean;
+}
+
+export interface WarehouseShortageLine {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  quantityOnHand: number;
+  minQuantity: number;
+  shortageQuantity: number;
+  severity: ShortageSeverity;
+  suggestedSuppliers: SuggestedSupplier[];
+}
+
+export interface WarehouseShortageSummary {
+  totalRows: number;
+  criticalCount: number;
+  highCount: number;
+  mediumCount: number;
+  lowCount: number;
+  totalShortageQuantity: number;
+}
+
+export interface WarehouseShortageReport {
+  summary: WarehouseShortageSummary;
+  lines: WarehouseShortageLine[];
+}
+
+export interface MonthlyMovement {
+  year: number;
+  month: number;
+  receivedQuantity: number;
+  issuedQuantity: number;
+  adjustedQuantity: number;
+  endOfMonthBalance: number;
+}
+
+export interface WarehouseMovementBreakdown {
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  quantityOnHand: number;
+  periodReceived: number;
+  periodIssued: number;
+}
+
+export interface ItemMovementAnalysis {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  monthsAnalyzed: number;
+  currentStockOnHand: number;
+  averageDailyIssueQuantity: number;
+  daysOfStockRemaining: number | null;
+  turnoverRate: number;
+  totalIssuedInPeriod: number;
+  totalReceivedInPeriod: number;
+  periodOverPeriodIssueTrendPercent: number;
+  peakIssueMonth: number | null;
+  peakIssueYear: number | null;
+  peakIssueQuantity: number;
+  monthlyBreakdown: MonthlyMovement[];
+  warehouseBreakdown: WarehouseMovementBreakdown[];
+}
+
 export interface PostInventoryTransactionRequest {
   type: InventoryTransactionType;
   itemId: string;

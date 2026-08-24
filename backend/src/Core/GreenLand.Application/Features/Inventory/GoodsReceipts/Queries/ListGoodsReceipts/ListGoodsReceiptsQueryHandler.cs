@@ -20,24 +20,13 @@ public sealed class ListGoodsReceiptsQueryHandler(IApplicationDbContext dbContex
             query = query.Where(g => g.Number.Contains(search) || (g.ReferenceNumber != null && g.ReferenceNumber.Contains(search)));
         }
 
-        if (request.AfterId is not null)
-        {
-            var afterReceipt = await dbContext.GoodsReceipts.AsNoTracking()
-                .Where(g => g.Id == request.AfterId)
-                .Select(g => new { g.ReceivedAt, g.Id })
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (afterReceipt is not null)
-            {
-                query = query.Where(g => g.ReceivedAt < afterReceipt.ReceivedAt
-                    || (g.ReceivedAt == afterReceipt.ReceivedAt && g.Id.CompareTo(afterReceipt.Id) < 0));
-            }
-        }
+        if (request.AfterId is { } afterId)
+            query = query.Where(g => g.Id.CompareTo(afterId) < 0);
 
         var pageSize = request.PageSize <= 0 ? 20 : request.PageSize;
 
         var receipts = await query
-            .OrderByDescending(g => g.ReceivedAt).ThenByDescending(g => g.Id)
+            .OrderByDescending(g => g.Id)
             .Take(pageSize + 1)
             .Join(dbContext.PurchaseOrders.AsNoTracking(), g => g.PurchaseOrderId, p => p.Id, (g, p) => new { g, p })
             .Join(dbContext.Suppliers.AsNoTracking(), x => x.p.SupplierId, s => s.Id, (x, s) => new { x.g, x.p, s })

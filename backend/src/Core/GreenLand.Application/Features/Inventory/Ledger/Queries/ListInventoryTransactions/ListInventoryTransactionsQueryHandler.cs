@@ -20,24 +20,13 @@ public sealed class ListInventoryTransactionsQueryHandler(IApplicationDbContext 
         if (request.WarehouseId is not null)
             query = query.Where(t => t.WarehouseId == request.WarehouseId);
 
-        if (request.AfterId is not null)
-        {
-            var afterTransaction = await dbContext.InventoryTransactions.AsNoTracking()
-                .Where(t => t.Id == request.AfterId)
-                .Select(t => new { t.CreatedAt, t.Id })
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (afterTransaction is not null)
-            {
-                query = query.Where(t => t.CreatedAt < afterTransaction.CreatedAt
-                    || (t.CreatedAt == afterTransaction.CreatedAt && t.Id.CompareTo(afterTransaction.Id) < 0));
-            }
-        }
+        if (request.AfterId is { } afterId)
+            query = query.Where(t => t.Id.CompareTo(afterId) < 0);
 
         var pageSize = request.PageSize <= 0 ? 20 : request.PageSize;
 
         var transactions = await query
-            .OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id)
+            .OrderByDescending(t => t.Id)
             .Take(pageSize + 1)
             .Join(dbContext.Items.AsNoTracking(), t => t.ItemId, i => i.Id, (t, i) => new { t, i })
             .Join(dbContext.Warehouses.AsNoTracking(), x => x.t.WarehouseId, w => w.Id, (x, w) => new InventoryTransactionDto(
