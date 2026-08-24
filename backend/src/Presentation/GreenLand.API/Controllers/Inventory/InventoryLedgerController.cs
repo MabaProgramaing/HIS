@@ -12,12 +12,23 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Inventory;
 
+/// <summary>
+/// The inventory ledger is the single source of truth for stock movement: transactions are
+/// immutable once posted, never updated or deleted. Stock balances are always derived by summing
+/// the ledger, never stored directly. Corrections are made by posting a reversal transaction, not
+/// by editing history.
+/// </summary>
 [ApiController]
 [Route("api/v{version:apiVersion}/inventory/ledger")]
 [Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
 public sealed class InventoryLedgerController(ISender sender) : ControllerBase
 {
+    /// <summary>Lists posted inventory transactions, optionally filtered by item/warehouse, using cursor pagination.</summary>
+    /// <param name="afterId">The <c>id</c> of the last transaction from a previous page, to continue from.</param>
+    /// <param name="pageSize">Number of transactions to return (default 20).</param>
     [HttpGet("transactions")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ListTransactions(
         [FromQuery] Guid? itemId, [FromQuery] Guid? warehouseId, [FromQuery] Guid? afterId, [FromQuery] int pageSize,
         CancellationToken cancellationToken)
@@ -27,30 +38,55 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Posts a new inventory transaction, the only sanctioned way to change on-hand quantity. Outbound
+    /// transaction types (issue, negative adjustment, etc.) are rejected if they would take on-hand
+    /// quantity below zero for the item/warehouse. Also fails if the item, warehouse, or location does
+    /// not exist, or the location does not belong to the specified warehouse.
+    /// </summary>
     [HttpPost("transactions")]
     [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> PostTransaction(PostInventoryTransactionCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Reverses a posted transaction by posting a new transaction of the opposite direction, linked
+    /// back to the original. The original transaction is never modified or deleted. Fails if the
+    /// transaction was already reversed, or if reversing an inbound transaction would take on-hand
+    /// quantity below zero.
+    /// </summary>
+    /// <param name="id">The id of the transaction to reverse.</param>
     [HttpPost("transactions/{id:guid}/reverse")]
     [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> ReverseTransaction(Guid id, [FromBody] ReverseTransactionRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new ReverseInventoryTransactionCommand(id, request.ReasonCode), cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
+    /// <summary>Gets the current on-hand quantity for an item in a warehouse, derived by summing the ledger.</summary>
     [HttpGet("balance")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetBalance([FromQuery] Guid itemId, [FromQuery] Guid warehouseId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetStockBalanceQuery(itemId, warehouseId), cancellationToken);
         return result.ToActionResult(this);
     }
 
+    /// <summary>Lists current stock balances across items and warehouses.</summary>
+    /// <param name="search">Case-insensitive substring match against item code or name.</param>
+    /// <param name="excludeZeroBalance">When true (the default), items with zero on-hand quantity are omitted.</param>
     [HttpGet("stock-overview")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetStockOverview(
         [FromQuery] string? search, [FromQuery] Guid? warehouseId, [FromQuery] bool? excludeZeroBalance,
         CancellationToken cancellationToken)
@@ -60,7 +96,9 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Reports items whose on-hand quantity has fallen below their configured reorder threshold.</summary>
     [HttpGet("shortages")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetWarehouseShortages(
         [FromQuery] Guid? warehouseId, [FromQuery] string? search, CancellationToken cancellationToken)
     {
@@ -69,7 +107,10 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Reports an item's movement history (receipts, issues, adjustments) over a trailing window.</summary>
+    /// <param name="monthsBack">Number of months of history to include (default 12).</param>
     [HttpGet("item-analysis")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetItemMovementAnalysis(
         [FromQuery] Guid itemId, [FromQuery] int monthsBack, CancellationToken cancellationToken)
     {
