@@ -348,6 +348,88 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
   Recruitment/ATS phase — worth a dedicated look whenever the cross-cutting engines phase (15) or a
   security-hardening pass (16) comes up.
 
-### Next up: Phase 4 — Credentialing & Clinical Privileging: Credentials, Primary Source Verification,
-Expiry Engine, Clinical Privileging, OPPE, FPPE, Competency Management (§21–31). Hospital-specific and
-non-negotiable per §238.
+### 2026-08-24 — Phase 4: Credentialing & Clinical Privileging — Credentials, Primary Source
+Verification, Expiry Engine, Clinical Privileging, OPPE, FPPE, Competency Management — done
+
+Backend: `Credential` (§21–22) unifies License/Certification/Board-Certification/BLS-ACLS-etc. into one
+entity via a 14-value `CredentialCategory` enum rather than separate tables per type, with a
+`CredentialVerification` primary-source-verification workflow (Requested → InProgress → Verified/Failed)
+and a version/supersede `Renew` that mirrors `EmploymentContract`'s pattern — the prior row keeps its own
+real status (e.g. stays `Verified`) and only its `IsCurrentVersion` flag flips off, so the renewal doesn't
+retroactively make a still-valid credential look invalid while the replacement is still a `Draft` awaiting
+its own verification. `ClinicalPrivilege` (§23) is a lean catalog lookup; `PrivilegeRequest` (§23) runs a
+fixed 5-stage `PrivilegeApprovalStage` chain (Credential Review → Department Head → Medical Director →
+Credentials Committee → Medical Executive Committee) — the same sequential-approval-chain shape as Phase
+3's `RecruitmentRequisition` — with each decision on an append-only `PrivilegeApproval` row; clearing the
+final stage both approves the request and creates the resulting `PrivilegeHistory` grant (suspend/
+reinstate/revoke) in the same transaction. `OppeEvaluation`/`FppeEvaluation` (§26–27) cover ongoing and
+focused practice evaluation; `OppeEvaluation.MetricsSummary` is free text rather than a fixed per-metric
+schema, since the spec lists data sources as examples, not a mandated column set. `JobDescription` (§25)
+reuses the same version/supersede pattern a third time (Credential, Offer, JobDescription all now share
+it) with a signed-by/signed-at `JobDescriptionAcknowledgement`. `Competency`/`PositionCompetency`/
+`EmployeeCompetency`/`CompetencyAssessment` (§30) follow the "current-state row + append-only ledger"
+pattern from Phase 1's `EmploymentAssignment`: each `CompetencyAssessment` event folds into a per-employee-
+per-competency `EmployeeCompetency` row (created on first assessment, updated thereafter). Credential
+Expiry "alerts" (§24) are a real, callable `GetExpiringCredentialsQuery`, not a fake notification —
+delivery is explicitly deferred to a future Notification Engine phase (15). `Credential` deliberately gets
+no file-storage schema of its own; supporting documents are meant to reuse Phase 2's `EmployeeDocument` via
+its generic `RelatedEntityType`/`RelatedEntityId` link. No generic workflow-engine modeling for governance
+chains — a fixed enum-driven stage list, matching the `RequisitionApprovalStage` precedent. 14 new entities,
+14 EF configs, migration (`AddHrCredentialingPrivilegingCompetency`), 12 new permission codes
+(`hr:credentials/privileges/oppe/fppe/job-descriptions/competencies`, each read+write).
+
+Frontend: Credentials (list + a combined create/detail page handling Draft→Submit, inline PSV start/
+complete, Verified→Suspend/Renew, Suspended→Reinstate, and verification history), Privileging (tabbed
+Catalog + Requests, with a request-detail page driving the 5-stage approval and the resulting grant's
+suspend/reinstate/revoke), OPPE and FPPE (list + create form + expandable per-row action forms, a new
+"eval-page" expandable-row SCSS pattern reused across both plus Job Descriptions), Job Descriptions (job
+selector → version list → create/activate/acknowledge), and Competencies (tabbed Catalog / Position
+Requirements / Employee Assessments). HR nav gained a "Credentialing" group.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` clean; migration applied to the local Postgres, all 14 new `hr.*` tables
+  confirmed via `psql`.
+- A full HTTP walkthrough against the running API exercised every module end-to-end, including negative
+  paths: suspend-before-verify rejected (409), credential submit → PSV start → complete → Verified →
+  suspend/reinstate → renew (confirmed the prior row stayed `Verified` while the new row landed as
+  `Draft` at `Version+1`); privilege request approve-before-submit rejected (409), then submit → all 5
+  stages approved → confirmed the resulting grant existed and suspend/reinstate cycled; OPPE
+  complete-already-completed rejected (409); FPPE progress → complete; two job description versions
+  created and activated in sequence (confirmed v1 flipped to `Superseded` only once v2 activated); a
+  competency linked to a position and an employee's first-ever assessment recorded.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy drove every
+  page's actual create/action flow (not just page loads) for all 6 modules — credential create → submit →
+  PSV → verify → suspend/reinstate → renew; privilege catalog entry → request → submit → all 5 approval
+  stages → grant suspend/reinstate; OPPE create → update metrics → complete; FPPE create → record progress
+  → complete; job description v1 create → activate → acknowledge → v2 create → activate (confirmed v1
+  showed `Superseded`, v2 showed `Active`); competency create → link to a position → record an employee
+  assessment (confirmed it appeared in that employee's current-competencies list) — zero console errors
+  across the whole run.
+- All seeded test data (a full Organization → ... → Employee chain plus every Phase 4 row) cleaned up
+  after both the HTTP and browser passes, verified back to zero rows via `psql`.
+
+Bugs caught and fixed during that verification:
+1. **First-ever competency assessment for an employee threw `DbUpdateConcurrencyException`.**
+   `RecordCompetencyAssessmentCommandHandler` called `AddAsync(employeeCompetency)` then immediately
+   `Update(employeeCompetency)` on the same brand-new tracked instance, so EF Core tried to `UPDATE` a row
+   it hadn't inserted yet. Fixed by branching: on the create path, apply the assessment before
+   `AddAsync`; only call `Update` on an already-fetched existing row. Caught by the backend's own HTTP
+   verification pass.
+2. **Renewing a credential (or revising a contract) silently showed the old record's data on the new
+   one.** `CredentialFormPage` and Phase 2's `ContractFormPage` both read `route.snapshot.paramMap` once
+   in their constructor; Angular reuses the component instance when navigating between two instances of
+   the same parameterized route (`/credentials/:id` → a different `:id`), so the "new" page kept showing
+   the prior credential/contract's stale status instead of the freshly created `Draft` row — only caught
+   by the real browser walkthrough (an HTTP-only check can't see stale UI state). Fixed both pages to
+   subscribe to `route.paramMap` instead of reading a one-time snapshot, and reset each page's in-progress
+   "renewing"/"revising" toggle on every load so it can't leak across records either. This is a
+   pre-existing bug pattern from Phase 2, not something newly introduced here — fixed in both places since
+   the credentialing module hit the exact same shape.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+
+### Next up: Phase 5 — Attendance & Time: Raw Attendance, Attendance Engine, Adjustments, Shift
+Management, Biometric device abstraction (§32–36, §134).
