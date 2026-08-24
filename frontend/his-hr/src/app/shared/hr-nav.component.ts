@@ -68,6 +68,20 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">✉️</span>
         <span class="hr-nav__label">Letters</span>
       </a>
+
+      <span class="hr-nav__group-title">Recruitment</span>
+      <a class="hr-nav__link" routerLink="/requisitions" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📢</span>
+        <span class="hr-nav__label">Requisitions</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/candidates" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🧑‍💼</span>
+        <span class="hr-nav__label">Candidates</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/applications" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🧭</span>
+        <span class="hr-nav__label">Pipeline</span>
+      </a>
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',

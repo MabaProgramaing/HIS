@@ -100,6 +100,30 @@ export const appRoutes: Route[] = [
       { path: 'documents', loadComponent: () => import('./documents/employee-documents.page').then((m) => m.EmployeeDocumentsPage) },
 
       { path: 'letters', loadComponent: () => import('./letters/letters.page').then((m) => m.LettersPage) },
+
+      { path: 'requisitions', loadComponent: () => import('./requisitions/requisition-list.page').then((m) => m.RequisitionListPage) },
+      {
+        path: 'requisitions/new',
+        loadComponent: () => import('./requisitions/requisition-form.page').then((m) => m.RequisitionFormPage),
+      },
+      {
+        path: 'requisitions/:id',
+        loadComponent: () => import('./requisitions/requisition-form.page').then((m) => m.RequisitionFormPage),
+      },
+
+      { path: 'candidates', loadComponent: () => import('./candidates/candidate-list.page').then((m) => m.CandidateListPage) },
+      { path: 'candidates/new', loadComponent: () => import('./candidates/candidate-form.page').then((m) => m.CandidateFormPage) },
+      { path: 'candidates/:id', loadComponent: () => import('./candidates/candidate-form.page').then((m) => m.CandidateFormPage) },
+
+      { path: 'applications', loadComponent: () => import('./applications/application-list.page').then((m) => m.ApplicationListPage) },
+      {
+        path: 'applications/comparison',
+        loadComponent: () => import('./applications/application-comparison.page').then((m) => m.ApplicationComparisonPage),
+      },
+      {
+        path: 'applications/:id',
+        loadComponent: () => import('./applications/application-detail.page').then((m) => m.ApplicationDetailPage),
+      },
     ],
   },
 ];
