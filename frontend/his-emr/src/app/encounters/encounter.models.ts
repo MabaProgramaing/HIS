@@ -10,6 +10,17 @@ export type EncounterType =
 
 export type EncounterStatus = 'Planned' | 'InProgress' | 'Completed' | 'Cancelled';
 
+export type EncounterDispositionType =
+  | 'Home'
+  | 'HomeWithHomeHealth'
+  | 'AdmittedAsInpatient'
+  | 'TransferredToAnotherFacility'
+  | 'SkilledNursingFacility'
+  | 'AgainstMedicalAdvice'
+  | 'LeftWithoutBeingSeen'
+  | 'Expired'
+  | 'Other';
+
 export interface Encounter {
   id: string;
   patientId: string;
@@ -23,6 +34,8 @@ export interface Encounter {
   department: string | null;
   providerId: string | null;
   location: string | null;
+  disposition: EncounterDispositionType | null;
+  dispositionNotes: string | null;
   createdAt: string;
 }
 
@@ -45,5 +58,17 @@ export const ENCOUNTER_TYPE_OPTIONS: EncounterType[] = [
   'DaySurgery',
   'Telemedicine',
   'HomeCare',
+  'Other',
+];
+
+export const ENCOUNTER_DISPOSITION_OPTIONS: EncounterDispositionType[] = [
+  'Home',
+  'HomeWithHomeHealth',
+  'AdmittedAsInpatient',
+  'TransferredToAnotherFacility',
+  'SkilledNursingFacility',
+  'AgainstMedicalAdvice',
+  'LeftWithoutBeingSeen',
+  'Expired',
   'Other',
 ];

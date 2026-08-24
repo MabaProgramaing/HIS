@@ -35,6 +35,8 @@ services:
       Seed__AdminUsername: admin
       Seed__AdminEmail: admin@greenland.local
       Seed__AdminPassword: ${ADMIN_PASSWORD}
+    volumes:
+      - documents-data:/app/storage
     depends_on:
       - postgres
       - redis
@@ -51,3 +53,4 @@ services:
 
 volumes:
   postgres-data:
+  documents-data:

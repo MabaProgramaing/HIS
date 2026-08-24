@@ -51,6 +51,8 @@ public sealed class ListEncountersForPatientQueryHandler(IApplicationDbContext d
                 e.Department,
                 e.ProviderId,
                 e.Location,
+                e.Disposition == null ? null : e.Disposition.ToString(),
+                e.DispositionNotes,
                 e.CreatedAt))
             .ToListAsync(cancellationToken);
 

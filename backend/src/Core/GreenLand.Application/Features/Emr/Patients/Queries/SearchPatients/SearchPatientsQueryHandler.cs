@@ -58,6 +58,7 @@ public sealed class SearchPatientsQueryHandler(IApplicationDbContext dbContext)
                 p.City,
                 p.NationalId,
                 p.IsActive,
+                p.ConfidentialityLevel.ToString(),
                 p.CreatedAt))
             .ToListAsync(cancellationToken);
 

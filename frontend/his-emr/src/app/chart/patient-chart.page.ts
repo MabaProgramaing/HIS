@@ -11,8 +11,52 @@ import { ProblemsTabComponent } from './tabs/problems-tab.component';
 import { DiagnosesTabComponent } from './tabs/diagnoses-tab.component';
 import { MedicalHistoryTabComponent } from './tabs/medical-history-tab.component';
 import { TimelineTabComponent } from './tabs/timeline-tab.component';
+import { AnatomicalMapTabComponent } from './tabs/anatomical-map-tab.component';
+import { ClinicalNotesTabComponent } from './tabs/clinical-notes-tab.component';
+import { AllergiesTabComponent } from './tabs/allergies-tab.component';
+import { VitalsTabComponent } from './tabs/vitals-tab.component';
+import { AssessmentsTabComponent } from './tabs/assessments-tab.component';
+import { OrdersTabComponent } from './tabs/orders-tab.component';
+import { LabResultsTabComponent } from './tabs/lab-results-tab.component';
+import { ImagingTabComponent } from './tabs/imaging-tab.component';
+import { PathologyTabComponent } from './tabs/pathology-tab.component';
+import { MedicationsTabComponent } from './tabs/medications-tab.component';
+import { MedicationReconciliationTabComponent } from './tabs/medication-reconciliation-tab.component';
+import { CarePlansTabComponent } from './tabs/care-plans-tab.component';
+import { IntakeOutputTabComponent } from './tabs/intake-output-tab.component';
+import { WoundAssessmentsTabComponent } from './tabs/wound-assessments-tab.component';
+import { ReferralsTabComponent } from './tabs/referrals-tab.component';
+import { ConsultationsTabComponent } from './tabs/consultations-tab.component';
+import { DocumentsTabComponent } from './tabs/documents-tab.component';
+import { PregnancyTabComponent } from './tabs/pregnancy-tab.component';
+import { AlertsTabComponent } from './tabs/alerts-tab.component';
 
-type ChartTab = 'overview' | 'timeline' | 'encounters' | 'problems' | 'diagnoses' | 'history';
+type ChartTab =
+  | 'overview'
+  | 'timeline'
+  | 'encounters'
+  | 'problems'
+  | 'diagnoses'
+  | 'history'
+  | 'anatomicalMap'
+  | 'clinicalNotes'
+  | 'allergies'
+  | 'vitals'
+  | 'assessments'
+  | 'orders'
+  | 'labResults'
+  | 'imaging'
+  | 'pathology'
+  | 'medications'
+  | 'medicationReconciliation'
+  | 'carePlans'
+  | 'intakeOutput'
+  | 'woundAssessments'
+  | 'referrals'
+  | 'consultations'
+  | 'documents'
+  | 'pregnancy'
+  | 'alerts';
 
 /**
  * The Patient Clinical Chart -- the clinician's main workspace (Master EMR Spec §6). Each tab
@@ -32,6 +76,25 @@ type ChartTab = 'overview' | 'timeline' | 'encounters' | 'problems' | 'diagnoses
     DiagnosesTabComponent,
     MedicalHistoryTabComponent,
     TimelineTabComponent,
+    AnatomicalMapTabComponent,
+    ClinicalNotesTabComponent,
+    AllergiesTabComponent,
+    VitalsTabComponent,
+    AssessmentsTabComponent,
+    OrdersTabComponent,
+    LabResultsTabComponent,
+    ImagingTabComponent,
+    PathologyTabComponent,
+    MedicationsTabComponent,
+    MedicationReconciliationTabComponent,
+    CarePlansTabComponent,
+    IntakeOutputTabComponent,
+    WoundAssessmentsTabComponent,
+    ReferralsTabComponent,
+    ConsultationsTabComponent,
+    DocumentsTabComponent,
+    PregnancyTabComponent,
+    AlertsTabComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -76,6 +139,63 @@ type ChartTab = 'overview' | 'timeline' | 'encounters' | 'problems' | 'diagnoses
               @case ('timeline') {
                 <his-emr-timeline-tab [patientId]="id" />
               }
+              @case ('anatomicalMap') {
+                <his-emr-anatomical-map-tab [patientId]="id" />
+              }
+              @case ('clinicalNotes') {
+                <his-emr-clinical-notes-tab [patientId]="id" />
+              }
+              @case ('allergies') {
+                <his-emr-allergies-tab [patientId]="id" />
+              }
+              @case ('vitals') {
+                <his-emr-vitals-tab [patientId]="id" />
+              }
+              @case ('assessments') {
+                <his-emr-assessments-tab [patientId]="id" />
+              }
+              @case ('orders') {
+                <his-emr-orders-tab [patientId]="id" />
+              }
+              @case ('labResults') {
+                <his-emr-lab-results-tab [patientId]="id" />
+              }
+              @case ('imaging') {
+                <his-emr-imaging-tab [patientId]="id" />
+              }
+              @case ('pathology') {
+                <his-emr-pathology-tab [patientId]="id" />
+              }
+              @case ('medications') {
+                <his-emr-medications-tab [patientId]="id" />
+              }
+              @case ('medicationReconciliation') {
+                <his-emr-medication-reconciliation-tab [patientId]="id" />
+              }
+              @case ('carePlans') {
+                <his-emr-care-plans-tab [patientId]="id" />
+              }
+              @case ('intakeOutput') {
+                <his-emr-intake-output-tab [patientId]="id" />
+              }
+              @case ('woundAssessments') {
+                <his-emr-wound-assessments-tab [patientId]="id" />
+              }
+              @case ('referrals') {
+                <his-emr-referrals-tab [patientId]="id" />
+              }
+              @case ('consultations') {
+                <his-emr-consultations-tab [patientId]="id" />
+              }
+              @case ('documents') {
+                <his-emr-documents-tab [patientId]="id" />
+              }
+              @case ('pregnancy') {
+                <his-emr-pregnancy-tab [patientId]="id" />
+              }
+              @case ('alerts') {
+                <his-emr-alerts-tab [patientId]="id" />
+              }
             }
           </div>
         }
@@ -95,6 +215,25 @@ export class PatientChartPage {
     { key: 'encounters', label: 'Encounters' },
     { key: 'problems', label: 'Problems' },
     { key: 'diagnoses', label: 'Diagnoses' },
+    { key: 'allergies', label: 'Allergies' },
+    { key: 'vitals', label: 'Vitals' },
+    { key: 'assessments', label: 'Assessments' },
+    { key: 'orders', label: 'Orders' },
+    { key: 'labResults', label: 'Lab Results' },
+    { key: 'imaging', label: 'Imaging' },
+    { key: 'pathology', label: 'Pathology' },
+    { key: 'medications', label: 'Medications' },
+    { key: 'medicationReconciliation', label: 'Med. Reconciliation' },
+    { key: 'carePlans', label: 'Care Plans' },
+    { key: 'intakeOutput', label: 'Intake/Output' },
+    { key: 'woundAssessments', label: 'Wound Assessments' },
+    { key: 'referrals', label: 'Referrals' },
+    { key: 'consultations', label: 'Consultations' },
+    { key: 'documents', label: 'Documents' },
+    { key: 'pregnancy', label: 'Pregnancy' },
+    { key: 'alerts', label: 'Alerts' },
+    { key: 'clinicalNotes', label: 'Clinical Notes' },
+    { key: 'anatomicalMap', label: 'Anatomical Map' },
     { key: 'history', label: 'Medical History' },
     { key: 'timeline', label: 'Timeline' },
   ];

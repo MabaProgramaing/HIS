@@ -61,5 +61,55 @@ public interface IApplicationDbContext
 
     DbSet<ClinicalTimelineEvent> ClinicalTimelineEvents { get; }
 
+    DbSet<AnatomicalStructure> AnatomicalStructures { get; }
+
+    DbSet<AnatomicalFinding> AnatomicalFindings { get; }
+
+    DbSet<AnatomicalAnnotation> AnatomicalAnnotations { get; }
+
+    DbSet<ClinicalNoteTemplate> ClinicalNoteTemplates { get; }
+
+    DbSet<ClinicalNoteTemplateVersion> ClinicalNoteTemplateVersions { get; }
+
+    DbSet<ClinicalNote> ClinicalNotes { get; }
+
+    DbSet<ClinicalNoteAmendment> ClinicalNoteAmendments { get; }
+
+    DbSet<Allergy> Allergies { get; }
+
+    DbSet<VitalSigns> VitalSigns { get; }
+
+    DbSet<Assessment> Assessments { get; }
+
+    DbSet<ClinicalOrder> ClinicalOrders { get; }
+
+    DbSet<LaboratoryResult> LaboratoryResults { get; }
+
+    DbSet<ImagingStudy> ImagingStudies { get; }
+
+    DbSet<PathologyReport> PathologyReports { get; }
+
+    DbSet<PathologyReportAmendment> PathologyReportAmendments { get; }
+
+    DbSet<MedicationOrder> MedicationOrders { get; }
+
+    DbSet<MedicationReconciliation> MedicationReconciliations { get; }
+
+    DbSet<CarePlan> CarePlans { get; }
+
+    DbSet<IntakeOutputRecord> IntakeOutputRecords { get; }
+
+    DbSet<WoundAssessment> WoundAssessments { get; }
+
+    DbSet<Referral> Referrals { get; }
+
+    DbSet<Consultation> Consultations { get; }
+
+    DbSet<ClinicalDocument> ClinicalDocuments { get; }
+
+    DbSet<PregnancyRecord> PregnancyRecords { get; }
+
+    DbSet<ClinicalAlert> ClinicalAlerts { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

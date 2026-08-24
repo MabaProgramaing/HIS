@@ -20,11 +20,15 @@ public sealed class EncounterCompletedDomainEventHandler(IApplicationDbContext d
             .Select(e => new { e.Facility, e.Department, e.ProviderId })
             .FirstOrDefaultAsync(cancellationToken);
 
+        var summary = domainEvent.Disposition is null
+            ? "Encounter completed"
+            : $"Encounter completed — {domainEvent.Disposition}";
+
         var timelineEvent = ClinicalTimelineEvent.Create(
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.EncounterCompleted,
             domainEvent.EndedAt,
-            "Encounter completed",
+            summary,
             nameof(Encounter),
             domainEvent.EncounterId,
             domainEvent.EncounterId,

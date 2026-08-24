@@ -69,6 +69,22 @@ public class EncounterDomainEventHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task EncounterCompleted_WithDisposition_IncludesDispositionInSummary()
+    {
+        var handler = new EncounterCompletedDomainEventHandler(_fixture.DbContext);
+        var domainEvent = new EncounterCompletedDomainEvent(
+            _encounterId, _patientId, DateTimeOffset.UtcNow, EncounterDispositionType.AdmittedAsInpatient, "Admitted to cardiology");
+
+        await handler.Handle(new DomainEventNotification<EncounterCompletedDomainEvent>(domainEvent), CancellationToken.None);
+
+        var timelineEvent = await _fixture.DbContext.ClinicalTimelineEvents
+            .FirstOrDefaultAsync(e => e.PatientId == _patientId && e.EventType == ClinicalTimelineEventTypes.EncounterCompleted);
+
+        Assert.NotNull(timelineEvent);
+        Assert.Contains("AdmittedAsInpatient", timelineEvent!.Summary);
+    }
+
+    [Fact]
     public async Task EncounterCancelled_CreatesTimelineEventWithReasonInSummary()
     {
         var handler = new EncounterCancelledDomainEventHandler(_fixture.DbContext, new FakeDateTimeProvider());
@@ -81,6 +97,24 @@ public class EncounterDomainEventHandlerTests : IDisposable
 
         Assert.NotNull(timelineEvent);
         Assert.Contains("Patient no-show", timelineEvent!.Summary);
+    }
+
+    [Fact]
+    public async Task EncounterTransferred_CreatesTimelineEventWithFromAndToInSummary()
+    {
+        var handler = new EncounterTransferredDomainEventHandler(_fixture.DbContext);
+        var domainEvent = new EncounterTransferredDomainEvent(
+            _encounterId, _patientId, "Emergency", "ICU", "ED-Bay-3", "ICU-Room-5", "Respiratory decompensation", DateTimeOffset.UtcNow);
+
+        await handler.Handle(new DomainEventNotification<EncounterTransferredDomainEvent>(domainEvent), CancellationToken.None);
+
+        var timelineEvent = await _fixture.DbContext.ClinicalTimelineEvents
+            .FirstOrDefaultAsync(e => e.PatientId == _patientId && e.EventType == ClinicalTimelineEventTypes.EncounterTransferred);
+
+        Assert.NotNull(timelineEvent);
+        Assert.Equal(_encounterId, timelineEvent!.EncounterId);
+        Assert.Contains("Emergency", timelineEvent.Summary);
+        Assert.Contains("ICU", timelineEvent.Summary);
     }
 
     public void Dispose() => _fixture.Dispose();

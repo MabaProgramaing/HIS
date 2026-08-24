@@ -72,4 +72,35 @@ public class PatientTests
 
         Assert.False(patient.IsActive);
     }
+
+    [Fact]
+    public void Create_DefaultsToNormalConfidentiality()
+    {
+        var patient = Patient.Create(Name, new DateOnly(1990, 1, 1), BiologicalSex.Female);
+
+        Assert.Equal(PatientConfidentialityLevel.Normal, patient.ConfidentialityLevel);
+    }
+
+    [Fact]
+    public void ClassifyConfidentiality_ToNewLevel_RaisesDomainEvent()
+    {
+        var patient = Patient.Create(Name, new DateOnly(1990, 1, 1), BiologicalSex.Female);
+        patient.ClearDomainEvents();
+
+        patient.ClassifyConfidentiality(PatientConfidentialityLevel.Restricted);
+
+        Assert.Equal(PatientConfidentialityLevel.Restricted, patient.ConfidentialityLevel);
+        Assert.Single(patient.DomainEvents);
+    }
+
+    [Fact]
+    public void ClassifyConfidentiality_ToSameLevel_IsNoOp()
+    {
+        var patient = Patient.Create(Name, new DateOnly(1990, 1, 1), BiologicalSex.Female);
+        patient.ClearDomainEvents();
+
+        patient.ClassifyConfidentiality(PatientConfidentialityLevel.Normal);
+
+        Assert.Empty(patient.DomainEvents);
+    }
 }

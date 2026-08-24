@@ -43,6 +43,14 @@ export class ApiClient {
     });
   }
 
+  postFormData<T>(path: string, formData: FormData): Observable<T> {
+    return this.http.post<T>(this.url(path), formData, { withCredentials: true });
+  }
+
+  getBlob(path: string): Observable<Blob> {
+    return this.http.get(this.url(path), { withCredentials: true, responseType: 'blob' });
+  }
+
   put<T>(path: string, body: unknown): Observable<T> {
     return this.http.put<T>(this.url(path), body, { withCredentials: true });
   }

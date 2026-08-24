@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
 using GreenLand.API.Middleware;
@@ -65,7 +66,8 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddIdentity(builder.Configuration);
 
-    builder.Services.AddControllers();
+    builder.Services.AddControllers()
+        .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen();
     builder.Services.AddOpenApi();
@@ -172,6 +174,8 @@ try
             scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
             app.Configuration,
             scope.ServiceProvider.GetRequiredService<ILogger<Program>>());
+
+        await AnatomicalStructureSeeder.SeedAsync(dbContext);
     }
 
     app.UseSerilogRequestLogging();

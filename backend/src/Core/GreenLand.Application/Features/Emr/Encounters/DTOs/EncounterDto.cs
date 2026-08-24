@@ -13,4 +13,6 @@ public sealed record EncounterDto(
     string? Department,
     Guid? ProviderId,
     string? Location,
+    string? Disposition,
+    string? DispositionNotes,
     DateTimeOffset CreatedAt);

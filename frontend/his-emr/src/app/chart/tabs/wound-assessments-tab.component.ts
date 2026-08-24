@@ -1,0 +1,220 @@
+import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { SlicePipe } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { WoundAssessment } from '../../wound-assessments/wound-assessment.models';
+import { WoundAssessmentService } from '../../wound-assessments/wound-assessment.service';
+import { LATERALITY_OPTIONS, Laterality } from '../../imaging-studies/imaging-study.models';
+
+@Component({
+  selector: 'his-emr-wound-assessments-tab',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule],
+  template: `
+    <div class="wound-assessments-tab">
+      <section class="wound-assessments-tab__form">
+        <h2>Record Wound Assessment</h2>
+        <form [formGroup]="form" (ngSubmit)="record()">
+          <gl-input label="Location" formControlName="location" />
+
+          <label class="wound-assessments-tab__field" for="wound-tab-laterality">
+            Laterality
+            <p-select inputId="wound-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
+          </label>
+
+          <gl-input label="Wound Type" formControlName="woundType" />
+          <gl-input label="Stage" formControlName="stage" />
+
+          <label class="wound-assessments-tab__field" for="wound-tab-length">
+            Length (cm)
+            <p-inputnumber inputId="wound-tab-length" formControlName="lengthCm" [minFractionDigits]="1" [maxFractionDigits]="1" />
+          </label>
+
+          <label class="wound-assessments-tab__field" for="wound-tab-width">
+            Width (cm)
+            <p-inputnumber inputId="wound-tab-width" formControlName="widthCm" [minFractionDigits]="1" [maxFractionDigits]="1" />
+          </label>
+
+          <label class="wound-assessments-tab__field" for="wound-tab-depth">
+            Depth (cm)
+            <p-inputnumber inputId="wound-tab-depth" formControlName="depthCm" [minFractionDigits]="1" [maxFractionDigits]="1" />
+          </label>
+
+          <gl-input label="Appearance" formControlName="appearance" />
+          <gl-input label="Exudate" formControlName="exudate" />
+          <gl-input label="Odor" formControlName="odor" />
+          <gl-input label="Surrounding Skin" formControlName="surroundingSkin" />
+
+          <label class="wound-assessments-tab__field" for="wound-tab-pain">
+            Pain (0-10)
+            <p-inputnumber inputId="wound-tab-pain" formControlName="pain" [min]="0" [max]="10" />
+          </label>
+
+          <gl-input label="Treatment" formControlName="treatment" />
+          <gl-input label="Dressing" formControlName="dressing" />
+
+          <label class="wound-assessments-tab__field">
+            Follow-Up Date
+            <input type="date" formControlName="followUpDate" />
+          </label>
+
+          <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Assessment</gl-button>
+        </form>
+      </section>
+
+      <section>
+        <h2>Wound Assessments</h2>
+        @if (loading()) {
+          <p>Loading...</p>
+        } @else if (assessments().length === 0) {
+          <p class="wound-assessments-tab__empty">No wound assessments recorded.</p>
+        } @else {
+          <p-table [value]="assessments()">
+            <ng-template #header>
+              <tr><th>Date</th><th>Location</th><th>Type</th><th>Stage</th><th>Size (L×W×D cm)</th><th>Pain</th></tr>
+            </ng-template>
+            <ng-template #body let-assessment>
+              <tr>
+                <td>{{ assessment.assessedAt | slice: 0 : 10 }}</td>
+                <td>{{ assessment.location }} ({{ assessment.laterality }})</td>
+                <td>{{ assessment.woundType }}</td>
+                <td>{{ assessment.stage ?? '—' }}</td>
+                <td>{{ assessment.lengthCm ?? '—' }}×{{ assessment.widthCm ?? '—' }}×{{ assessment.depthCm ?? '—' }}</td>
+                <td>{{ assessment.pain ?? '—' }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+          @if (hasMore()) {
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+          }
+        }
+      </section>
+    </div>
+  `,
+})
+export class WoundAssessmentsTabComponent implements OnInit {
+  @Input({ required: true }) patientId!: string;
+
+  private readonly assessmentService = inject(WoundAssessmentService);
+  private readonly toastService = inject(ToastService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly assessments = signal<WoundAssessment[]>([]);
+  protected readonly loading = signal(false);
+  protected readonly recording = signal(false);
+  protected readonly hasMore = signal(false);
+
+  protected readonly lateralityOptions = LATERALITY_OPTIONS;
+
+  private nextCursor: string | null = null;
+
+  protected readonly form = this.formBuilder.nonNullable.group({
+    location: ['', Validators.required],
+    laterality: ['NotApplicable' as Laterality, Validators.required],
+    woundType: ['', Validators.required],
+    stage: [''],
+    lengthCm: [null as number | null],
+    widthCm: [null as number | null],
+    depthCm: [null as number | null],
+    appearance: [''],
+    exudate: [''],
+    odor: [''],
+    surroundingSkin: [''],
+    pain: [null as number | null],
+    treatment: [''],
+    dressing: [''],
+    followUpDate: [''],
+  });
+
+  ngOnInit(): void {
+    this.load(true);
+  }
+
+  protected loadMore(): void {
+    this.load(false);
+  }
+
+  protected record(): void {
+    if (this.form.invalid) {
+      return;
+    }
+
+    const value = this.form.getRawValue();
+    this.recording.set(true);
+
+    this.assessmentService
+      .record({
+        patientId: this.patientId,
+        location: value.location,
+        woundType: value.woundType,
+        encounterId: null,
+        anatomicalStructureId: null,
+        laterality: value.laterality,
+        lengthCm: value.lengthCm,
+        widthCm: value.widthCm,
+        depthCm: value.depthCm,
+        stage: value.stage || null,
+        appearance: value.appearance || null,
+        exudate: value.exudate || null,
+        odor: value.odor || null,
+        surroundingSkin: value.surroundingSkin || null,
+        pain: value.pain,
+        treatment: value.treatment || null,
+        dressing: value.dressing || null,
+        followUpDate: value.followUpDate || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Wound assessment recorded.');
+          this.form.reset({
+            location: '',
+            laterality: 'NotApplicable',
+            woundType: '',
+            stage: '',
+            lengthCm: null,
+            widthCm: null,
+            depthCm: null,
+            appearance: '',
+            exudate: '',
+            odor: '',
+            surroundingSkin: '',
+            pain: null,
+            treatment: '',
+            dressing: '',
+            followUpDate: '',
+          });
+          this.recording.set(false);
+          this.load(true);
+        },
+        error: () => {
+          this.toastService.error('Failed to record wound assessment.');
+          this.recording.set(false);
+        },
+      });
+  }
+
+  private load(reset: boolean): void {
+    if (reset) {
+      this.nextCursor = null;
+      this.assessments.set([]);
+    }
+
+    this.loading.set(true);
+
+    this.assessmentService.listForPatient(this.patientId, this.nextCursor).subscribe({
+      next: (page) => {
+        this.assessments.update((current) => [...current, ...page.items]);
+        this.nextCursor = page.nextCursor;
+        this.hasMore.set(page.hasMore);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to load wound assessments.');
+        this.loading.set(false);
+      },
+    });
+  }
+}

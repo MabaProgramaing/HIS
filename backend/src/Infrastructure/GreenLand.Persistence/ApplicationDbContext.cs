@@ -65,6 +65,56 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ClinicalTimelineEvent> ClinicalTimelineEvents => Set<ClinicalTimelineEvent>();
 
+    public DbSet<AnatomicalStructure> AnatomicalStructures => Set<AnatomicalStructure>();
+
+    public DbSet<AnatomicalFinding> AnatomicalFindings => Set<AnatomicalFinding>();
+
+    public DbSet<AnatomicalAnnotation> AnatomicalAnnotations => Set<AnatomicalAnnotation>();
+
+    public DbSet<ClinicalNoteTemplate> ClinicalNoteTemplates => Set<ClinicalNoteTemplate>();
+
+    public DbSet<ClinicalNoteTemplateVersion> ClinicalNoteTemplateVersions => Set<ClinicalNoteTemplateVersion>();
+
+    public DbSet<ClinicalNote> ClinicalNotes => Set<ClinicalNote>();
+
+    public DbSet<ClinicalNoteAmendment> ClinicalNoteAmendments => Set<ClinicalNoteAmendment>();
+
+    public DbSet<Allergy> Allergies => Set<Allergy>();
+
+    public DbSet<VitalSigns> VitalSigns => Set<VitalSigns>();
+
+    public DbSet<Assessment> Assessments => Set<Assessment>();
+
+    public DbSet<ClinicalOrder> ClinicalOrders => Set<ClinicalOrder>();
+
+    public DbSet<LaboratoryResult> LaboratoryResults => Set<LaboratoryResult>();
+
+    public DbSet<ImagingStudy> ImagingStudies => Set<ImagingStudy>();
+
+    public DbSet<PathologyReport> PathologyReports => Set<PathologyReport>();
+
+    public DbSet<PathologyReportAmendment> PathologyReportAmendments => Set<PathologyReportAmendment>();
+
+    public DbSet<MedicationOrder> MedicationOrders => Set<MedicationOrder>();
+
+    public DbSet<MedicationReconciliation> MedicationReconciliations => Set<MedicationReconciliation>();
+
+    public DbSet<CarePlan> CarePlans => Set<CarePlan>();
+
+    public DbSet<IntakeOutputRecord> IntakeOutputRecords => Set<IntakeOutputRecord>();
+
+    public DbSet<WoundAssessment> WoundAssessments => Set<WoundAssessment>();
+
+    public DbSet<Referral> Referrals => Set<Referral>();
+
+    public DbSet<Consultation> Consultations => Set<Consultation>();
+
+    public DbSet<ClinicalDocument> ClinicalDocuments => Set<ClinicalDocument>();
+
+    public DbSet<PregnancyRecord> PregnancyRecords => Set<PregnancyRecord>();
+
+    public DbSet<ClinicalAlert> ClinicalAlerts => Set<ClinicalAlert>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

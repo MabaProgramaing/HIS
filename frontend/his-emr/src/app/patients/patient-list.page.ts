@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
+import { TableModule } from 'primeng/table';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { calculateAge, fullName, Patient } from './patient.models';
 import { PatientService } from './patient.service';
@@ -9,7 +10,7 @@ import { PatientService } from './patient.service';
 @Component({
   selector: 'his-emr-patient-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, EmrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, EmrNavComponent, TableModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -29,8 +30,8 @@ import { PatientService } from './patient.service';
           (ngModelChange)="onSearchChange($event)"
         />
 
-        <table class="patient-list__table">
-          <thead>
+        <p-table [value]="patients()" [loading]="loading()">
+          <ng-template #header>
             <tr>
               <th>MRN</th>
               <th>Name</th>
@@ -39,26 +40,21 @@ import { PatientService } from './patient.service';
               <th>Phone</th>
               <th>Status</th>
             </tr>
-          </thead>
-          <tbody>
-            @if (loading()) {
-              <tr><td colspan="6">Loading...</td></tr>
-            } @else if (patients().length === 0) {
-              <tr><td colspan="6">No patients found.</td></tr>
-            } @else {
-              @for (patient of patients(); track patient.id) {
-                <tr (click)="openChart(patient)" class="patient-list__row">
-                  <td>{{ patient.mrn }}</td>
-                  <td>{{ fullName(patient) }}</td>
-                  <td>{{ calculateAge(patient.dateOfBirth) }}</td>
-                  <td>{{ patient.biologicalSex }}</td>
-                  <td>{{ patient.phoneNumber || '—' }}</td>
-                  <td>{{ patient.isActive ? 'Active' : 'Inactive' }}</td>
-                </tr>
-              }
-            }
-          </tbody>
-        </table>
+          </ng-template>
+          <ng-template #body let-patient>
+            <tr (click)="openChart(patient)" class="patient-list__row">
+              <td>{{ patient.mrn }}</td>
+              <td>{{ fullName(patient) }}</td>
+              <td>{{ calculateAge(patient.dateOfBirth) }}</td>
+              <td>{{ patient.biologicalSex }}</td>
+              <td>{{ patient.phoneNumber || '—' }}</td>
+              <td>{{ patient.isActive ? 'Active' : 'Inactive' }}</td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="6">No patients found.</td></tr>
+          </ng-template>
+        </p-table>
 
         @if (hasMore()) {
           <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>

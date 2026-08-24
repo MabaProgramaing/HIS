@@ -1,0 +1,134 @@
+using GreenLand.Domain.Common;
+using GreenLand.Domain.Events;
+using GreenLand.Domain.ValueObjects;
+
+namespace GreenLand.Domain.Entities.Emr;
+
+/// <summary>
+/// The clinical-finding layer of the three-layer separation required by spec §16 — this row is
+/// the actual clinical record and survives independently of any body-map UI. Status transitions
+/// are recorded, never deleted (spec §15), mirroring Problem's status-not-deletion rule.
+/// </summary>
+public sealed class AnatomicalFinding : AuditableEntity
+{
+    public Guid PatientId { get; private set; }
+
+    public Guid? EncounterId { get; private set; }
+
+    public Guid AnatomicalStructureId { get; private set; }
+
+    public Laterality Laterality { get; private set; }
+
+    public string? Position { get; private set; }
+
+    public string? Surface { get; private set; }
+
+    public string? Depth { get; private set; }
+
+    public FindingCategory FindingCategory { get; private set; }
+
+    public string FindingType { get; private set; } = null!;
+
+    public string Description { get; private set; } = null!;
+
+    public string? ClinicianNotes { get; private set; }
+
+    public FindingSeverity Severity { get; private set; }
+
+    public FindingClinicalStatus ClinicalStatus { get; private set; }
+
+    public FindingVerificationStatus VerificationStatus { get; private set; }
+
+    public ClinicalCode? Code { get; private set; }
+
+    public Guid? SuspectedDiagnosisId { get; private set; }
+
+    public Guid? ConfirmedDiagnosisId { get; private set; }
+
+    public DateOnly? OnsetDate { get; private set; }
+
+    public DateOnly? ResolutionDate { get; private set; }
+
+    public Guid? Author { get; private set; }
+
+    private AnatomicalFinding()
+    {
+    }
+
+    public static AnatomicalFinding Create(
+        Guid patientId,
+        Guid anatomicalStructureId,
+        Laterality laterality,
+        FindingCategory findingCategory,
+        string findingType,
+        string description,
+        FindingSeverity severity,
+        FindingVerificationStatus verificationStatus,
+        Guid? encounterId = null,
+        string? position = null,
+        string? surface = null,
+        string? depth = null,
+        string? clinicianNotes = null,
+        ClinicalCode? code = null,
+        DateOnly? onsetDate = null,
+        Guid? author = null)
+    {
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient is required.", nameof(patientId));
+
+        if (anatomicalStructureId == Guid.Empty)
+            throw new ArgumentException("Anatomical structure is required.", nameof(anatomicalStructureId));
+
+        if (string.IsNullOrWhiteSpace(findingType))
+            throw new ArgumentException("Finding type is required.", nameof(findingType));
+
+        if (string.IsNullOrWhiteSpace(description))
+            throw new ArgumentException("Description is required.", nameof(description));
+
+        var finding = new AnatomicalFinding
+        {
+            PatientId = patientId,
+            EncounterId = encounterId,
+            AnatomicalStructureId = anatomicalStructureId,
+            Laterality = laterality,
+            Position = string.IsNullOrWhiteSpace(position) ? null : position.Trim(),
+            Surface = string.IsNullOrWhiteSpace(surface) ? null : surface.Trim(),
+            Depth = string.IsNullOrWhiteSpace(depth) ? null : depth.Trim(),
+            FindingCategory = findingCategory,
+            FindingType = findingType.Trim(),
+            Description = description.Trim(),
+            ClinicianNotes = string.IsNullOrWhiteSpace(clinicianNotes) ? null : clinicianNotes.Trim(),
+            Severity = severity,
+            ClinicalStatus = FindingClinicalStatus.Active,
+            VerificationStatus = verificationStatus,
+            Code = code,
+            OnsetDate = onsetDate,
+            Author = author,
+        };
+
+        finding.AddDomainEvent(new AnatomicalFindingRecordedDomainEvent(finding.Id, finding.PatientId, finding.FindingType));
+
+        return finding;
+    }
+
+    public void ChangeStatus(FindingClinicalStatus status, DateOnly? resolutionDate = null)
+    {
+        if (status == FindingClinicalStatus.Resolved && resolutionDate is null)
+            throw new ArgumentException("A resolution date is required when marking a finding resolved.", nameof(resolutionDate));
+
+        var previousStatus = ClinicalStatus;
+        ClinicalStatus = status;
+        ResolutionDate = status == FindingClinicalStatus.Resolved ? resolutionDate : ResolutionDate;
+
+        AddDomainEvent(new AnatomicalFindingStatusChangedDomainEvent(Id, PatientId, previousStatus, status));
+    }
+
+    public void LinkDiagnoses(Guid? suspectedDiagnosisId, Guid? confirmedDiagnosisId)
+    {
+        SuspectedDiagnosisId = suspectedDiagnosisId;
+        ConfirmedDiagnosisId = confirmedDiagnosisId;
+
+        if (confirmedDiagnosisId is not null)
+            VerificationStatus = FindingVerificationStatus.Confirmed;
+    }
+}
