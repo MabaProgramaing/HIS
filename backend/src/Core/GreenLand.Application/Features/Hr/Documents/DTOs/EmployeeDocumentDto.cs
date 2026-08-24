@@ -1,0 +1,28 @@
+namespace GreenLand.Application.Features.Hr.Documents.DTOs;
+
+public sealed record EmployeeDocumentDto(
+    Guid Id,
+    Guid EmployeeId,
+    string EmployeeName,
+    string EmployeeNumber,
+    string DocumentType,
+    string? DocumentNumber,
+    DateOnly? IssueDate,
+    DateOnly? ExpiryDate,
+    string? Issuer,
+    string? Country,
+    int Version,
+    Guid? SupersedesDocumentId,
+    bool IsCurrentVersion,
+    string VerificationStatus,
+    string? VerifiedBy,
+    DateTimeOffset? VerifiedAt,
+    string? VerificationNotes,
+    string ConfidentialityLevel,
+    string FileName,
+    string ContentType,
+    long FileSizeBytes,
+    string Sha256Hash,
+    string? RelatedEntityType,
+    Guid? RelatedEntityId,
+    DateTimeOffset CreatedAt);

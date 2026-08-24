@@ -1,0 +1,134 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.Gender enum member exactly. */
+export const GENDERS = [
+  { value: 1, name: 'Male', label: 'Male' },
+  { value: 2, name: 'Female', label: 'Female' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.EmployeeType enum member exactly. */
+export const EMPLOYEE_TYPES = [
+  { value: 1, name: 'FullTime', label: 'Full-Time' },
+  { value: 2, name: 'PartTime', label: 'Part-Time' },
+  { value: 3, name: 'Permanent', label: 'Permanent' },
+  { value: 4, name: 'Temporary', label: 'Temporary' },
+  { value: 5, name: 'FixedTerm', label: 'Fixed-Term' },
+  { value: 6, name: 'Contractor', label: 'Contractor' },
+  { value: 7, name: 'Consultant', label: 'Consultant' },
+  { value: 8, name: 'Physician', label: 'Physician' },
+  { value: 9, name: 'LocumPhysician', label: 'Locum Physician' },
+  { value: 10, name: 'Resident', label: 'Resident' },
+  { value: 11, name: 'Fellow', label: 'Fellow' },
+  { value: 12, name: 'Intern', label: 'Intern' },
+  { value: 13, name: 'Trainee', label: 'Trainee' },
+  { value: 14, name: 'Student', label: 'Student' },
+  { value: 15, name: 'Volunteer', label: 'Volunteer' },
+  { value: 16, name: 'AgencyStaff', label: 'Agency Staff' },
+  { value: 17, name: 'AgencyNurse', label: 'Agency Nurse' },
+  { value: 18, name: 'OutsourcedWorker', label: 'Outsourced Worker' },
+  { value: 19, name: 'SeasonalWorker', label: 'Seasonal Worker' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.EmploymentStatus enum member exactly. */
+export const EMPLOYMENT_STATUSES = [
+  { value: 1, name: 'Active', label: 'Active' },
+  { value: 2, name: 'OnLeave', label: 'On Leave' },
+  { value: 3, name: 'Suspended', label: 'Suspended' },
+  { value: 4, name: 'Terminated', label: 'Terminated' },
+] as const;
+
+export interface Employee {
+  id: string;
+  employeeNumber: string;
+  firstName: string;
+  lastName: string;
+  middleName: string | null;
+  fullName: string;
+  arabicFullName: string | null;
+  preferredName: string | null;
+  gender: string;
+  dateOfBirth: string;
+  nationality: string | null;
+  nationalId: string | null;
+  passportNumber: string | null;
+  maritalStatus: string | null;
+  phoneNumber: string | null;
+  mobileNumber: string | null;
+  personalEmail: string | null;
+  workEmail: string | null;
+  addressLine: string | null;
+  city: string | null;
+  country: string | null;
+  hireDate: string;
+  originalHireDate: string;
+  employeeType: string;
+  employmentStatus: string;
+  currentPositionId: string;
+  currentPositionCode: string;
+  currentJobName: string;
+  currentManagerId: string | null;
+  currentManagerName: string | null;
+  fte: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface HireEmployeeRequest {
+  employeeNumber: string;
+  firstName: string;
+  lastName: string;
+  middleName: string | null;
+  gender: number;
+  dateOfBirth: string;
+  hireDate: string;
+  employeeType: number;
+  positionId: string;
+  fte: number;
+  managerId: string | null;
+  arabicFullName: string | null;
+  preferredName: string | null;
+  nationality: string | null;
+  nationalId: string | null;
+  passportNumber: string | null;
+  maritalStatus: string | null;
+  phoneNumber: string | null;
+  mobileNumber: string | null;
+  personalEmail: string | null;
+  workEmail: string | null;
+  addressLine: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface UpdateEmployeePersonalInfoRequest {
+  id: string;
+  firstName: string;
+  lastName: string;
+  middleName: string | null;
+  gender: number;
+  dateOfBirth: string;
+  arabicFullName: string | null;
+  preferredName: string | null;
+  nationality: string | null;
+  nationalId: string | null;
+  passportNumber: string | null;
+  maritalStatus: string | null;
+}
+
+export interface UpdateEmployeeContactInfoRequest {
+  id: string;
+  phoneNumber: string | null;
+  mobileNumber: string | null;
+  personalEmail: string | null;
+  workEmail: string | null;
+  addressLine: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface TransferEmployeeRequest {
+  id: string;
+  newPositionId: string;
+  newManagerId: string | null;
+  fte: number;
+  effectiveDate: string;
+  reason: string | null;
+}

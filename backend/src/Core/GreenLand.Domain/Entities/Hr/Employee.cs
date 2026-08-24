@@ -1,0 +1,200 @@
+using GreenLand.Domain.Common;
+using GreenLand.Domain.ValueObjects;
+
+namespace GreenLand.Domain.Entities.Hr;
+
+/// <summary>
+/// The employee master profile. Current position/manager/FTE live directly on this entity for query
+/// convenience; every change to them is also recorded as a closed-and-reopened period in
+/// <see cref="EmploymentAssignment"/>, so "who reported to whom, in what position, as of date X" is
+/// always answerable without destroying the current-state fields (spec §8, §127).
+/// </summary>
+public sealed class Employee : AuditableEntity
+{
+    public string EmployeeNumber { get; private set; } = null!;
+
+    public PersonName Name { get; private set; } = null!;
+
+    public string? ArabicFullName { get; private set; }
+
+    public string? PreferredName { get; private set; }
+
+    public Gender Gender { get; private set; }
+
+    public DateOnly DateOfBirth { get; private set; }
+
+    public string? Nationality { get; private set; }
+
+    public string? NationalId { get; private set; }
+
+    public string? PassportNumber { get; private set; }
+
+    public string? MaritalStatus { get; private set; }
+
+    public string? PhoneNumber { get; private set; }
+
+    public string? MobileNumber { get; private set; }
+
+    public string? PersonalEmail { get; private set; }
+
+    public string? WorkEmail { get; private set; }
+
+    public string? AddressLine { get; private set; }
+
+    public string? City { get; private set; }
+
+    public string? Country { get; private set; }
+
+    public DateOnly HireDate { get; private set; }
+
+    public DateOnly OriginalHireDate { get; private set; }
+
+    public EmployeeType EmployeeType { get; private set; }
+
+    public EmploymentStatus EmploymentStatus { get; private set; }
+
+    public Guid CurrentPositionId { get; private set; }
+
+    public Guid? CurrentManagerId { get; private set; }
+
+    public decimal Fte { get; private set; }
+
+    public bool IsActive { get; private set; }
+
+    private Employee()
+    {
+    }
+
+    public static Employee Create(
+        string employeeNumber,
+        PersonName name,
+        Gender gender,
+        DateOnly dateOfBirth,
+        DateOnly hireDate,
+        EmployeeType employeeType,
+        Guid currentPositionId,
+        decimal fte,
+        Guid? currentManagerId = null,
+        string? arabicFullName = null,
+        string? preferredName = null,
+        string? nationality = null,
+        string? nationalId = null,
+        string? passportNumber = null,
+        string? maritalStatus = null,
+        string? phoneNumber = null,
+        string? mobileNumber = null,
+        string? personalEmail = null,
+        string? workEmail = null,
+        string? addressLine = null,
+        string? city = null,
+        string? country = null)
+    {
+        if (string.IsNullOrWhiteSpace(employeeNumber))
+            throw new ArgumentException("Employee number is required.", nameof(employeeNumber));
+
+        ArgumentNullException.ThrowIfNull(name);
+
+        if (dateOfBirth > DateOnly.FromDateTime(DateTime.UtcNow.Date))
+            throw new ArgumentException("Date of birth cannot be in the future.", nameof(dateOfBirth));
+
+        if (currentPositionId == Guid.Empty)
+            throw new ArgumentException("A position is required to hire an employee.", nameof(currentPositionId));
+
+        if (fte is <= 0 or > 1)
+            throw new ArgumentException("FTE must be greater than 0 and no more than 1.", nameof(fte));
+
+        return new Employee
+        {
+            EmployeeNumber = employeeNumber.Trim().ToUpperInvariant(),
+            Name = name,
+            ArabicFullName = string.IsNullOrWhiteSpace(arabicFullName) ? null : arabicFullName.Trim(),
+            PreferredName = string.IsNullOrWhiteSpace(preferredName) ? null : preferredName.Trim(),
+            Gender = gender,
+            DateOfBirth = dateOfBirth,
+            Nationality = string.IsNullOrWhiteSpace(nationality) ? null : nationality.Trim(),
+            NationalId = string.IsNullOrWhiteSpace(nationalId) ? null : nationalId.Trim(),
+            PassportNumber = string.IsNullOrWhiteSpace(passportNumber) ? null : passportNumber.Trim(),
+            MaritalStatus = string.IsNullOrWhiteSpace(maritalStatus) ? null : maritalStatus.Trim(),
+            PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim(),
+            MobileNumber = string.IsNullOrWhiteSpace(mobileNumber) ? null : mobileNumber.Trim(),
+            PersonalEmail = string.IsNullOrWhiteSpace(personalEmail) ? null : personalEmail.Trim().ToLowerInvariant(),
+            WorkEmail = string.IsNullOrWhiteSpace(workEmail) ? null : workEmail.Trim().ToLowerInvariant(),
+            AddressLine = string.IsNullOrWhiteSpace(addressLine) ? null : addressLine.Trim(),
+            City = string.IsNullOrWhiteSpace(city) ? null : city.Trim(),
+            Country = string.IsNullOrWhiteSpace(country) ? null : country.Trim(),
+            HireDate = hireDate,
+            OriginalHireDate = hireDate,
+            EmployeeType = employeeType,
+            EmploymentStatus = EmploymentStatus.Active,
+            CurrentPositionId = currentPositionId,
+            CurrentManagerId = currentManagerId,
+            Fte = fte,
+            IsActive = true
+        };
+    }
+
+    public void UpdatePersonalInfo(
+        PersonName name,
+        Gender gender,
+        DateOnly dateOfBirth,
+        string? arabicFullName,
+        string? preferredName,
+        string? nationality,
+        string? nationalId,
+        string? passportNumber,
+        string? maritalStatus)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        if (dateOfBirth > DateOnly.FromDateTime(DateTime.UtcNow.Date))
+            throw new ArgumentException("Date of birth cannot be in the future.", nameof(dateOfBirth));
+
+        Name = name;
+        Gender = gender;
+        DateOfBirth = dateOfBirth;
+        ArabicFullName = string.IsNullOrWhiteSpace(arabicFullName) ? null : arabicFullName.Trim();
+        PreferredName = string.IsNullOrWhiteSpace(preferredName) ? null : preferredName.Trim();
+        Nationality = string.IsNullOrWhiteSpace(nationality) ? null : nationality.Trim();
+        NationalId = string.IsNullOrWhiteSpace(nationalId) ? null : nationalId.Trim();
+        PassportNumber = string.IsNullOrWhiteSpace(passportNumber) ? null : passportNumber.Trim();
+        MaritalStatus = string.IsNullOrWhiteSpace(maritalStatus) ? null : maritalStatus.Trim();
+    }
+
+    public void UpdateContactInfo(
+        string? phoneNumber,
+        string? mobileNumber,
+        string? personalEmail,
+        string? workEmail,
+        string? addressLine,
+        string? city,
+        string? country)
+    {
+        PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim();
+        MobileNumber = string.IsNullOrWhiteSpace(mobileNumber) ? null : mobileNumber.Trim();
+        PersonalEmail = string.IsNullOrWhiteSpace(personalEmail) ? null : personalEmail.Trim().ToLowerInvariant();
+        WorkEmail = string.IsNullOrWhiteSpace(workEmail) ? null : workEmail.Trim().ToLowerInvariant();
+        AddressLine = string.IsNullOrWhiteSpace(addressLine) ? null : addressLine.Trim();
+        City = string.IsNullOrWhiteSpace(city) ? null : city.Trim();
+        Country = string.IsNullOrWhiteSpace(country) ? null : country.Trim();
+    }
+
+    /// <summary>Moves the employee onto a new position/manager/FTE. The handler is responsible for closing the old <see cref="EmploymentAssignment"/> period, opening a new one, and updating old/new Position fill status.</summary>
+    public void AssignTo(Guid positionId, Guid? managerId, decimal fte)
+    {
+        if (positionId == Guid.Empty)
+            throw new ArgumentException("A position is required.", nameof(positionId));
+
+        if (fte is <= 0 or > 1)
+            throw new ArgumentException("FTE must be greater than 0 and no more than 1.", nameof(fte));
+
+        CurrentPositionId = positionId;
+        CurrentManagerId = managerId;
+        Fte = fte;
+    }
+
+    public void ChangeStatus(EmploymentStatus status) => EmploymentStatus = status;
+
+    public void Activate() => IsActive = true;
+
+    public void Deactivate() => IsActive = false;
+}

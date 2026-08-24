@@ -1,0 +1,28 @@
+namespace GreenLand.Application.Features.Hr.Offers.DTOs;
+
+public sealed record OfferDto(
+    Guid Id,
+    string OfferNumber,
+    Guid ApplicationId,
+    int Version,
+    Guid? SupersedesOfferId,
+    Guid PositionId,
+    string PositionCode,
+    string ContractType,
+    decimal Salary,
+    decimal? AllowancesTotal,
+    string? BenefitsSummary,
+    DateOnly JoiningDate,
+    int? ProbationMonths,
+    string? Conditions,
+    DateOnly? ExpiryDate,
+    string Status,
+    Guid? ApprovedByEmployeeId,
+    string? ApprovedByEmployeeName,
+    DateTimeOffset? ApprovedAt,
+    DateTimeOffset? SentAt,
+    DateTimeOffset? RespondedAt,
+    DateTimeOffset? CandidateSignedAt,
+    string? DeclineReason,
+    string? WithdrawReason,
+    DateTimeOffset CreatedAt);

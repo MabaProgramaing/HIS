@@ -1,0 +1,435 @@
+# Hospital HRMS — Implementation Roadmap
+
+Date: 2026-08-24
+Source spec: `docs/backend/HR/message (2).txt` (identical copy at `docs/frontend/his-hr/message (2).txt`) — a 241-section master
+architecture prompt describing a complete enterprise Hospital HRMS/HCM/Clinical Workforce platform (Workday/SAP
+SuccessFactors-scale). Section 240 of that spec asks for a full blueprint (domain model, DB, APIs, permissions,
+workflows, notifications, audit, reports) per module; this roadmap is the execution backlog derived from it, phased
+so the module can be built and verified incrementally instead of as one undifferentiated task.
+
+At the time this roadmap was written, `his-hr` (frontend) and the HR area of the backend were both greenfield — no
+HR entities, features, or controllers existed yet. Everything below is built on the existing conventions already
+established by the EMR and Inventory modules (Clean Architecture, MediatR CQRS, FluentValidation, EF Core/PostgreSQL,
+generic repository + UnitOfWork, `IRequirePermission`, cursor/offset pagination, Angular standalone components with
+signals, the PrimeNG-based `@greenland/his-shared` UI kit).
+
+## Phasing
+
+Each phase is built backend-first (entities → EF config → migration → CQRS features → controller → permission seed),
+verified with a real `dotnet build`/test run, then the matching frontend pages, verified with a real Angular build,
+then committed and pushed. Phases are ordered by dependency — later phases assume earlier ones exist.
+
+1. **Foundation** — Organization Management (§3: Organization/Facility/OrgUnit/CostCenter), Job Architecture (§4),
+   Position Management + Workforce Establishment (§5–6), Employee Core (§7–9: Employee Master Profile, History,
+   Types). Nothing else in the spec is buildable without this.
+2. **Employment lifecycle setup** — Contract Management (§19), Probation (§20), Onboarding (§18), Document
+   Management (§93), HR Letter Generation (§94).
+3. **Recruitment/ATS** — Requisitions, Candidates, Pipeline, Interviews, Offer Management, Pre-Employment (§10–17).
+4. **Credentialing & Clinical Privileging** — Credentials, Primary Source Verification, Expiry Engine, Clinical
+   Privileging, OPPE, FPPE, Competency Management (§21–31). Hospital-specific and non-negotiable per §238.
+5. **Attendance & Time** — Raw Attendance, Attendance Engine, Adjustments, Shift Management, Biometric device
+   abstraction (§32–36, §134).
+6. **Rostering** — Advanced E-Rostering, Roster Requirements/Rules/Conflict Detection/Lifecycle, Shift Marketplace,
+   On-Call, Call-Back, Overtime, Safe Staffing (§37–45).
+7. **Leave & Absence** — Leave types, Policy Engine, Balances/Ledger, Absence Management (§46–49).
+8. **Payroll Engine** — Earnings, Deductions, Formula Engine, Processing lifecycle, Payslips, Bank Payment,
+   Accounting Integration (§50–58). Business-record immutability (§128) applies from day one here.
+9. **Compensation & Benefits** — Salary Structures, Compensation Management, Benefits, Insurance, Loans/Advances,
+   Expenses/Claims (§59–64).
+10. **Performance & Talent** — Performance Management, Goals/KPI, Calibration, PIP, Training/LMS, Training Matrix,
+    Career Development, Succession Planning, Talent Management, Promotions, Transfers (§65–78).
+11. **Employee Relations & Occupational Health** — Case Management, Disciplinary, Grievance, Occupational Health,
+    Vaccination, Exposure Incidents, Workplace Safety (§79–85).
+12. **Workforce Planning & Analytics** — Workforce Planning, Workload-Based Staffing, Headcount Budgeting, Workforce
+    Costing, Reporting, Executive/Clinical/Payroll Dashboards, Predictive Analytics (§86–89, §106–119).
+13. **ESS/MSS & Service Desk** — Employee/Manager Self-Service, HR Service Desk, Asset Assignment, Access Management
+    integration (§90–96).
+14. **Offboarding** — Offboarding workflow, Final Settlement, Rehire, Service Breaks (§97–99, §186–187).
+15. **Cross-cutting engines** — Generic Workflow Engine, Business Rules Engine, Notification Engine, Escalation
+    Engine, HR Calendar, Public Holiday Engine (§100–105). Needed by name from phase 3 onward, so the engines
+    themselves get built as soon as a second consumer needs one — not deferred to the end.
+16. **Security & compliance hardening** — Data Scope, Field-Level Security, Sensitive Data Segregation, Maker-Checker,
+    Data Masking, Segregation of Duties, Effective-Dated Records, Business Record Immutability (§121–128, §174–184).
+    Applied incrementally per module as each is built, then swept for gaps here.
+17. **Integration** — HIS/EMR/Finance/Identity integration, event-driven integration, Integration Hub, API-first
+    polish (§131–138).
+18. **Multi-hospital & Localization** — Multi-facility policy variance, Arabic/English/RTL, configurable country
+    rules (§129–130).
+19. **Remaining hospital-life features** — Work Permits/Visas, Travel, Uniform, Badge, Parking, Transport, Housing,
+    Canteen, Wellbeing, Surveys, Exit Interview, Turnover/Retention Analytics, Committee Management (§190–209).
+20. **Advanced/optional** — AI capabilities, Roster Optimization, Predictive analytics extensions (§160–163) — spec
+    marks these "optionally," built after the core platform is stable.
+21. **Non-functional hardening** — Performance/scalability passes, HA/DR runbooks, observability, automated test
+    suites (payroll, roster, security), admin workspace, data-quality/integration-health dashboards (§155–159,
+    §218–235).
+
+## Working conventions for this build
+
+- New backend code lives under `Entities/Hr`, `Features/Hr/<SubModule>`, `Controllers/Hr` — mirrors `Emr`/`Inventory`.
+- Every HR command/query implements `IRequirePermission` (the stricter EMR convention, not Inventory's looser one) —
+  HR data includes salary, national ID, medical, and disciplinary records, so this is not optional.
+- Permission codes follow `hr:<submodule>:<read|write>` (plus finer-grained codes like `hr:employees:salary:read`
+  once compensation data exists), matching the existing `emr:*`/`admin:*` catalog in `IdentitySeeder`.
+- Master-data entities (Organization, Facility, OrgUnit, Job, Position, CostCenter, ...) follow the existing
+  Item/Warehouse pattern: soft delete + `CreatedBy`/`UpdatedBy` audit fields, Activate/Deactivate, no bespoke
+  version history.
+- Entities the spec explicitly calls out for historical/ledger tracking (Employee's position/salary/manager/contract
+  over time, leave balances, payroll results) get dedicated append-only history/ledger entities — never destructive
+  overwrites — per §8, §48, §127, §128.
+- Deep, variable hierarchies (Campus/Building/Floor/Division/Department/Section/Unit/Ward/Team) are modeled as one
+  self-referencing `OrgUnit` entity with an `OrgUnitType` enum rather than one table per level — avoids a rigid
+  fixed-depth schema while staying faithful to §142's entity list.
+- Progress notes and any escalations (money/legal/external-secret decisions) get logged as dated files in this
+  directory as phases complete.
+
+## Progress log
+
+### 2026-08-24 — Phase 1a: Organization Management (Organization / Facility / OrgUnit / CostCenter) — done
+
+Backend: entities, EF configs + migration (`AddHrOrganizationManagement`), full CQRS (create/update/
+set-active + move for OrgUnit), controllers, permission seeds. Frontend: list + create/edit pages for
+all four, wired into `his-hr` routing, `module:hr`-gated.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration applied to the local Postgres and the
+  `hr.*` tables confirmed to exist via `psql`.
+- Full CRUD + list/filter/conflict/cycle-detection exercised over real HTTP against the running API
+  (login as the seeded dev admin, create/list/get/move, then cleaned up every row created).
+- Frontend: `nx build`/`nx lint` clean; a real headless-Chromium (Playwright) walkthrough through the
+  documented SSO dev-proxy flow (`localhost:8080`) — logged in, created an Organization, a Facility,
+  and a root Org Unit through the actual forms, confirmed each appeared in its list, cleaned up after.
+
+Bugs caught and fixed during that verification (would not have been caught by a code-only review):
+1. **OrgUnit cycle-detection didn't actually reject cycles.** The visited-set guard in
+   `MoveOrgUnitCommandHandler` was pre-seeded with the org unit's own id, so the exact case it was
+   built to catch (parent → its own child) made the loop exit early via the "already visited" branch
+   before ever reaching the check that was supposed to reject it. Rewrote the walk to check the cycle
+   condition first and use a plain depth counter as the infinite-loop safety net instead.
+2. **`ListFacilitiesQuery`/`ListCostCentersQuery` 500'd.** Both built the paged query as
+   `.Join(...).Select(new XyzDto(...)).OrderBy(dto => dto.Name)` — EF Core can't translate an
+   `ORDER BY` that references a property of an already-constructed DTO record. Fixed by ordering on
+   the joined entity's raw property first, then projecting into the DTO only in the final `Select`
+   (after `Skip`/`Take`) — the same shape `ListOrgUnitsQuery`'s query-syntax version already used
+   correctly, and the shape `ListItemsQueryHandler`/`GetItemByIdQueryHandler` already establish
+   elsewhere in the codebase.
+3. **Org Units list forgot the selected facility across navigation.** Returning from the create/edit
+   form (or refreshing) reset to "pick a facility," which also hid a just-created unit until the
+   facility was re-selected. Fixed by round-tripping `facilityId` through the route's query params.
+
+Non-blocking findings noted along the way, not fixed here (out of scope for this module):
+- `nx test` fails for **every** frontend app in the workspace (his-emr included, not just his-hr) on a
+  pre-existing `jest.config.cts` / ts-node type-resolution error (`Cannot find name 'module'`) —
+  predates this work; blocks unit-test verification repo-wide until someone fixes the shared jest/ts
+  config.
+- Inventory's controllers (`ItemsController` and siblings) have no `[Authorize]` attribute, unlike
+  every EMR/Shared/new HR controller — worth a look given HR's controllers were deliberately built
+  stricter than Inventory's existing convention.
+- The app shows an "Invalid PrimeUI License" badge in dev — pre-existing, unrelated to HR.
+
+### 2026-08-24 — Phase 1b: Job Architecture, Position Management, Employee Core — done
+
+**Phase 1 (the entire HR foundation) is now complete.** Job/JobFamily/JobGrade, WorkforceEstablishment,
+Position, Employee, and the EmploymentAssignment history ledger are all built, backend and frontend.
+
+Backend: `JobFamily`/`JobGrade` are lean lookups (Create + SetActive + List only, matching the existing
+ItemCategory/UnitOfMeasure precedent for simple reference data — no Update/GetById). `Job` carries the
+spec's descriptive fields (required skills/education/qualifications, working conditions, risk
+classification) as plain text for now, not links to Competency/Credential catalogs that don't exist yet
+— those become real relationships once Competency Management (§30) and Credentialing (§21) land.
+`WorkforceEstablishment` (approved headcount plan) and `Position` (one budgeted seat, vacant/filled/
+frozen/abolished) are separate entities per spec §142. Creating a `Position` enforces the approved-
+headcount cap from §6 ("prevent unauthorized hiring beyond approved workforce establishment"). `Employee`
+keeps current position/manager/FTE on the entity for query convenience; every change is also recorded as
+a closed-and-reopened `EmploymentAssignment` period (§8, §127). Hiring requires the position to be
+Vacant; transferring vacates the old position and fills the new one; setting status to Terminated
+auto-vacates the current position.
+
+Frontend: Job Master Data (tabbed Job Families + Job Grades, matching Inventory's item-master-data
+pattern), Jobs, Workforce Plan, Positions, and Employees — each with list/create/manage screens and
+cascading Facility → OrgUnit → Position/CostCenter/JobGrade selects. HR nav is now grouped
+(Organization / Workforce) now that it holds 9 links.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean both before and after; migration applied to Postgres,
+  all 11 `hr.*` tables confirmed via `psql`.
+- Full chain exercised over real HTTP: org/facility/org-unit/cost-center → job family/grade/job →
+  workforce establishment → position → hire → transfer → terminate — including the headcount-cap
+  rejection (created a 2nd position over the approved cap, got a clean 409) and the
+  `EmploymentAssignment` ledger inspected directly in Postgres (two non-overlapping periods after a real
+  hire + transfer, `EffectiveTo` on the closed period landing exactly one day before the new period's
+  `EffectiveFrom`).
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy closed the
+  full loop from the actual UI too: Job Family → Job Grade → Job → Organization → Facility → Org Unit →
+  Workforce Establishment → Position → Hire an employee, with every cascading dropdown populating
+  correctly and the employee landing in the list with the right position/job/status.
+
+Bugs caught and fixed during that verification:
+1. **Same-day transfer would have thrown instead of failing cleanly.** `TransferEmployeeCommandHandler`
+   closes the current `EmploymentAssignment` period one day before the new one's effective date; if the
+   new date wasn't strictly after the current period's start, that subtraction produced an end date
+   before the start date, which `EmploymentAssignment.Close` rejects by throwing rather than returning a
+   `Result.Failure` (caught by review, not by a failed test — this is the one case in this phase where
+   reading the code closely mattered more than exercising it).
+2. **Position's "reporting/functional-manager" dropdown loader requested `pageSize=500`.** Every other
+   HR list call in the frontend already matched its endpoint's actual FluentValidation cap (200, except
+   OrgUnits at 500); this one didn't, and the real browser walkthrough caught the resulting 400 the
+   moment it tried to open the Position form. Fixed to 200.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+
+### 2026-08-24 — Phase 2: Contract Management, Onboarding, Probation, Document Management, HR Letter Generation — done
+
+Backend: `EmploymentContract` (Draft → Active → Suspended/Terminated/Expired, plus a `Superseded` exit
+when a `Renewal`/`Amendment`/`Replacement` revision is activated), `OnboardingTemplate` +
+`OnboardingTemplateTask` (scoped by any combination of Job/Employee Type/Org Unit/Facility, matched
+most-specific-first when onboarding starts) with tasks snapshotted into `OnboardingInstance` +
+`OnboardingTaskInstance` so later template edits never retroactively change a checklist already in
+progress, `ProbationRecord` + `ProbationReview` (checkpoint reviews that can optionally carry a decision
+outcome -- Confirm/Extend/Improvement Plan/Terminate -- with Terminate cascading the same
+employee-status + position-vacate effects as `SetEmployeeStatusCommand`), `EmployeeDocument` (versioned,
+with a real SHA-256 integrity hash, verification workflow, and a generic `RelatedEntityType`/
+`RelatedEntityId` link so other modules' attachments -- e.g. a signed contract PDF -- reuse this same
+table instead of a second file-storage mechanism), and `LetterTemplate` + `GeneratedLetter`
+(`{{Placeholder}}` merge against real Employee/Position/Job/OrgUnit/Facility/Organization/active-Contract
+data, with the merged output stored so a later salary revision can't silently alter a certificate already
+issued).
+
+This phase introduced the codebase's first file-storage capability: `IFileStorageService` (Application
+interface) / `LocalFileStorageService` (Infrastructure, disk-backed under `App_Data/uploads/` by default,
+configurable via `Storage:RootPath`). Uploaded documents are never served as static files -- every read
+goes through an authorized controller action -- since HR documents can be confidential. OCR, e-signature,
+and cryptographic digital signatures are explicitly out of scope until a real provider is chosen (spec
+§93 lists them as "support," not "build from scratch"); the SHA-256 hash is the real, honest substitute
+for now. Contract "Signatures" are likewise metadata (signed-by/signed-at per party), not a cryptographic
+e-signature flow.
+
+Frontend: Contracts (list/create/edit with a full status-bar action panel -- activate, suspend,
+reactivate, extend, terminate, sign as employee/HR, and an inline revise-to-new-draft flow), Onboarding
+(tabbed Templates + Employee Checklists page, a dedicated template-editor with a dynamic FormArray task
+list, and an instance-detail checklist page with per-task complete/skip actions), Probation (start-record
+grid + a detail page combining review history with a record-a-review form), Employee Documents
+(upload/verify/download, employee-filterable), and HR Letter Generation (tabbed Templates + Generated
+Letters, with an expandable rendered-content view). HR nav gained an "Employment Lifecycle" group
+(Contracts/Onboarding/Probation/Documents/Letters).
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration
+  (`AddHrContractsOnboardingProbationDocumentsLetters`) applied to the local Postgres, all 10 new `hr.*`
+  tables confirmed via `psql`.
+- Full HTTP walkthrough of every module against the real running API: contract create → activate → sign
+  (both parties) → suspend → reactivate → extend → revise → activate the revision (confirmed the prior
+  version flips to `Superseded` in the same request) → expiring-contracts query; onboarding template with
+  3 tasks → start (auto-matched) → complete one task, skip another → instance auto-completed once every
+  task was done/skipped; probation start → initial review (no outcome) → a review with
+  `ExtendProbation` (confirmed `CurrentEndDate`/`ExtensionCount` moved) → a final review with
+  `ConfirmEmployment`; document upload → SHA-256 verified against a locally computed hash → verify →
+  download (byte-identical) → upload a v2 superseding it (confirmed v1 flips `IsCurrentVersion=false`,
+  v2 lands at `Version=2`); letter template → generate → confirmed every placeholder resolved against
+  real data with zero leftover `{{...}}` tokens. A second pass exercised 5 negative paths (re-activating
+  a non-draft contract, an invalid extend date, reviewing an already-decided probation record, verifying
+  with an invalid status, uploading for a non-existent employee) -- all clean 400/409s, no 500s.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy exercised
+  every new page's actual create/action flow end-to-end (not just page-loads): create+activate a
+  contract, create an onboarding template and complete its task through the real checklist UI, start
+  probation and record a review, upload+verify a document, and generate a letter and confirm the
+  rendered text in the browser -- cleaning up all seeded test data (Organization → ... → Employee chain,
+  every record created, and the uploaded files on disk) afterward.
+
+Bugs caught and fixed during that verification:
+1. **Seven primary action buttons across the new pages did nothing when clicked** -- Contract's Save and
+   Create Revision, Onboarding Template's Save, Probation's Start Probation and Submit (review),
+   Documents' Upload, and Letters' Create/Update Template and Generate. `gl-button` always renders its
+   inner element as `type="button"` (confirmed in `button.component.ts`), so it never triggers a
+   form's native `(ngSubmit)`; every one of these needs an explicit `(pressed)="..."` handler, and these
+   seven didn't have one -- a copy-paste gap from the Position/Employee forms that DO wire it correctly.
+   Silent no-op on click, no console error, no failed request -- only caught by actually clicking through
+   the real UI, not by compilation or HTTP-only testing.
+2. **Dev environment infra gap, not a product bug**: `tools/dev-proxy.mjs` hardcoded port 8080, which is
+   already bound by an unrelated local service (Oracle's TNS listener) on this machine. Moved the whole
+   local dev stack to port 8090 (`dev-proxy.mjs`, `sso-e2e.mjs`, and every app's
+   `environment.development.ts`) -- a one-line-per-file, dev-only, reversible change.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- One pre-existing `hr.Organizations` row (not matching this session's own test-data naming convention)
+  was found still in the dev DB after cleanup -- likely a leftover from Phase 1's interactive browser
+  testing that its own cleanup missed. Harmless (no Facilities/Employees hang off it) and not touched,
+  since it predates this session's work.
+
+### 2026-08-24 — Phase 3: Recruitment/ATS — Requisitions, Candidates, Pipeline, Interviews, Offers,
+Pre-Employment — done
+
+Backend: `RecruitmentRequisition` (spec §11) targets one specific vacant `Position` and runs a sequential
+`RequisitionApprovalStage` chain (Department Manager → HR → Finance → Executive), each decision recorded
+in an append-only `RequisitionApproval` row; `VacancyCount`/`FilledCount` let it auto-close once every
+vacancy is filled. `Candidate` (§12) carries the full applicant-tracking profile plus `CandidateEducation`/
+`CandidateEmploymentHistory` child records and `CandidateDocument` (CV/attachments, reusing Phase 2's
+SHA-256 file-integrity approach as a separate lean table since candidates aren't employees yet); skills/
+licenses/certifications stay free text for now, the same scoping call already made for `Job.RequiredSkills`,
+pending the Competency/Credential catalogs. `JobApplication` (§13, named to avoid colliding with the
+hosting-model "application") drives candidates through the spec's 17-stage pipeline with an append-only
+`ApplicationStageHistory` ledger that Recruitment Analytics is computed from. `Interview` (§14) supports a
+multi-member panel with conflict-of-interest declarations and one `InterviewScorecard` per panelist, plus a
+comparison endpoint for structured candidate-vs-candidate scoring. `Offer` (§16) reuses Phase 2's
+`ContractType` enum and mirrors `EmploymentContract`'s version/supersede pattern for revisions; acceptance
+is candidate-confirmed signed-by/signed-at metadata, the same honest substitute already used for contract
+signatures pending a real e-signature provider. `PreEmploymentCheck` (§17) seeds the spec's 11 mandatory
+checks per application; `HireCandidateCommand` — the pipeline's closing step — blocks hiring until every
+seeded check clears, then builds a real `Employee` from the candidate's data against the accepted offer's
+position, closing the loop back into the Employee Core and Employment Lifecycle modules built in Phases
+1–2. Recruitment Analytics (§15) computes Time to Fill/Time to Hire/conversion/offer-acceptance/source-
+effectiveness from data this build actually captures; Cost per Hire and diversity analytics are left out
+since no cost tracking or demographic capture exists to compute them honestly. 12 new permission codes
+(`hr:requisitions/candidates/applications/interviews/offers/preemployment`, each read+write).
+
+Frontend: Requisitions (list/create/edit with a full status-bar action panel for the approval chain,
+approval-history timeline, and a link into candidate comparison once published), Candidates (profile
+create/edit plus inline add-forms for education/employment history and a document upload/download panel),
+and a consolidated Pipeline area — an applications list with a recruitment-analytics summary panel, and a
+single tabbed application-detail page (Overview/Interviews/Offers/Pre-Employment) carrying the rest of the
+pipeline for one candidate: stage moves/reject/hire, interview scheduling with a dynamic panel-member
+FormArray plus scorecards, the full offer lifecycle, and pre-employment check initiation/recording. A
+comparison page renders the structured candidate-vs-candidate scoring table. HR nav gained a "Recruitment"
+group.
+
+Verified for real:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration (`AddHrRecruitmentAts`) applied to the local
+  Postgres, all 13 new `hr.*` tables confirmed via `psql`.
+- A full HTTP walkthrough against the running API exercised the entire pipeline end-to-end: requisition
+  create → reject-before-submit (409) → submit → approve through all 4 stages → publish; candidate create
+  with education/employment history; application create → duplicate-active rejected (409) → stage moves;
+  interview schedule with a panel member → complete → scorecard; pre-employment checks initiated (11 rows)
+  and all resolved; offer create → submit → approve → accept-before-send rejected (409) → send → accept
+  (confirmed the application auto-advanced to Accepted in the same transaction); hire (confirmed a real
+  Employee was created, the Position flipped to Filled, and the requisition auto-closed at
+  `FilledCount=VacancyCount`) → re-hire on the same application rejected (409) → new requisition against
+  the now-filled position rejected (409); comparison and analytics endpoints both returned correct data.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy exercised the
+  entire pipeline through the actual UI (not just page loads): create a requisition against a seeded
+  vacant position → submit → approve through all four stages → publish; create a candidate with an
+  education record; apply the candidate to the published requisition; schedule an interview, complete it,
+  submit a scorecard; create an offer and walk it through submit → approve → send → accept; initiate all
+  11 pre-employment checks and mark each Passed; hire the candidate (confirmed the application reached
+  Hired and the requisition auto-closed); confirm the comparison page rendered the right scoring row.
+- All test data cleaned up after every pass (HTTP and browser), verified back to zero rows via `psql`.
+
+Bugs caught and fixed during that verification:
+1. **Scheduling an interview 500'd for any client not in UTC+0.** `ScheduleInterviewCommand.ScheduledAt`
+   was the first place in this codebase where a client-supplied `DateTimeOffset` flowed straight into a
+   `timestamptz` column — every other `DateTimeOffset` here is server-computed via `IDateTimeProvider.
+   UtcNow`, which is always already UTC. Npgsql rejects any other offset outright. Fixed by normalizing
+   with `.ToUniversalTime()` in both `ScheduleInterviewCommandHandler` and `RescheduleInterviewCommand
+   Handler` — caught by the backend's own real HTTP verification pass, not by code review.
+2. **Pre-employment check initiation 415'd from the real frontend, though the backend's own HTTP
+   verification pass hadn't caught it.** `POST /hr/pre-employment-checks/initiate` took the application id
+   as a raw `[FromBody] Guid`. Angular's `HttpClient` doesn't set `Content-Type: application/json` for a
+   plain string body, so ASP.NET Core's JSON body binder rejected the real browser call — only caught by
+   the actual frontend walkthrough, since the backend verification script posted a JSON-serialized value
+   directly and never hit this gap. Fixed by moving the id into the route (`{applicationId}/initiate`),
+   matching every other single-id action endpoint already in this codebase.
+3. **Not a bug, but worth recording:** the Hire action's generic error toast didn't explain a real, correct
+   validation failure hit during testing (a candidate missing gender/date-of-birth, which `Hire
+   CandidateCommandHandler` deliberately requires). Broadened the toast to name every precondition Hire
+   actually checks.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- **New this phase:** the shared `authInterceptor`'s refresh-token flow isn't safe against concurrent
+  401s — when several requests 401 close together (easy to trigger on a page that fires several parallel
+  loads, like the new application-detail page's Overview+Interviews+Offers+Pre-Employment data), more than
+  one refresh call can fire at once; since refresh tokens rotate on use, only the first one to land
+  succeeds and the rest 401 outright. Didn't cause any visible data loss in this session's testing (the
+  underlying request that triggered the failed refresh appears to succeed on a later retry), but it's a
+  real race condition in shared infrastructure used by every module, not something to fix inside a
+  Recruitment/ATS phase — worth a dedicated look whenever the cross-cutting engines phase (15) or a
+  security-hardening pass (16) comes up.
+
+### 2026-08-24 — Phase 4: Credentialing & Clinical Privileging — Credentials, Primary Source
+Verification, Expiry Engine, Clinical Privileging, OPPE, FPPE, Competency Management — done
+
+Backend: `Credential` (§21–22) unifies License/Certification/Board-Certification/BLS-ACLS-etc. into one
+entity via a 14-value `CredentialCategory` enum rather than separate tables per type, with a
+`CredentialVerification` primary-source-verification workflow (Requested → InProgress → Verified/Failed)
+and a version/supersede `Renew` that mirrors `EmploymentContract`'s pattern — the prior row keeps its own
+real status (e.g. stays `Verified`) and only its `IsCurrentVersion` flag flips off, so the renewal doesn't
+retroactively make a still-valid credential look invalid while the replacement is still a `Draft` awaiting
+its own verification. `ClinicalPrivilege` (§23) is a lean catalog lookup; `PrivilegeRequest` (§23) runs a
+fixed 5-stage `PrivilegeApprovalStage` chain (Credential Review → Department Head → Medical Director →
+Credentials Committee → Medical Executive Committee) — the same sequential-approval-chain shape as Phase
+3's `RecruitmentRequisition` — with each decision on an append-only `PrivilegeApproval` row; clearing the
+final stage both approves the request and creates the resulting `PrivilegeHistory` grant (suspend/
+reinstate/revoke) in the same transaction. `OppeEvaluation`/`FppeEvaluation` (§26–27) cover ongoing and
+focused practice evaluation; `OppeEvaluation.MetricsSummary` is free text rather than a fixed per-metric
+schema, since the spec lists data sources as examples, not a mandated column set. `JobDescription` (§25)
+reuses the same version/supersede pattern a third time (Credential, Offer, JobDescription all now share
+it) with a signed-by/signed-at `JobDescriptionAcknowledgement`. `Competency`/`PositionCompetency`/
+`EmployeeCompetency`/`CompetencyAssessment` (§30) follow the "current-state row + append-only ledger"
+pattern from Phase 1's `EmploymentAssignment`: each `CompetencyAssessment` event folds into a per-employee-
+per-competency `EmployeeCompetency` row (created on first assessment, updated thereafter). Credential
+Expiry "alerts" (§24) are a real, callable `GetExpiringCredentialsQuery`, not a fake notification —
+delivery is explicitly deferred to a future Notification Engine phase (15). `Credential` deliberately gets
+no file-storage schema of its own; supporting documents are meant to reuse Phase 2's `EmployeeDocument` via
+its generic `RelatedEntityType`/`RelatedEntityId` link. No generic workflow-engine modeling for governance
+chains — a fixed enum-driven stage list, matching the `RequisitionApprovalStage` precedent. 14 new entities,
+14 EF configs, migration (`AddHrCredentialingPrivilegingCompetency`), 12 new permission codes
+(`hr:credentials/privileges/oppe/fppe/job-descriptions/competencies`, each read+write).
+
+Frontend: Credentials (list + a combined create/detail page handling Draft→Submit, inline PSV start/
+complete, Verified→Suspend/Renew, Suspended→Reinstate, and verification history), Privileging (tabbed
+Catalog + Requests, with a request-detail page driving the 5-stage approval and the resulting grant's
+suspend/reinstate/revoke), OPPE and FPPE (list + create form + expandable per-row action forms, a new
+"eval-page" expandable-row SCSS pattern reused across both plus Job Descriptions), Job Descriptions (job
+selector → version list → create/activate/acknowledge), and Competencies (tabbed Catalog / Position
+Requirements / Employee Assessments). HR nav gained a "Credentialing" group.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` clean; migration applied to the local Postgres, all 14 new `hr.*` tables
+  confirmed via `psql`.
+- A full HTTP walkthrough against the running API exercised every module end-to-end, including negative
+  paths: suspend-before-verify rejected (409), credential submit → PSV start → complete → Verified →
+  suspend/reinstate → renew (confirmed the prior row stayed `Verified` while the new row landed as
+  `Draft` at `Version+1`); privilege request approve-before-submit rejected (409), then submit → all 5
+  stages approved → confirmed the resulting grant existed and suspend/reinstate cycled; OPPE
+  complete-already-completed rejected (409); FPPE progress → complete; two job description versions
+  created and activated in sequence (confirmed v1 flipped to `Superseded` only once v2 activated); a
+  competency linked to a position and an employee's first-ever assessment recorded.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy drove every
+  page's actual create/action flow (not just page loads) for all 6 modules — credential create → submit →
+  PSV → verify → suspend/reinstate → renew; privilege catalog entry → request → submit → all 5 approval
+  stages → grant suspend/reinstate; OPPE create → update metrics → complete; FPPE create → record progress
+  → complete; job description v1 create → activate → acknowledge → v2 create → activate (confirmed v1
+  showed `Superseded`, v2 showed `Active`); competency create → link to a position → record an employee
+  assessment (confirmed it appeared in that employee's current-competencies list) — zero console errors
+  across the whole run.
+- All seeded test data (a full Organization → ... → Employee chain plus every Phase 4 row) cleaned up
+  after both the HTTP and browser passes, verified back to zero rows via `psql`.
+
+Bugs caught and fixed during that verification:
+1. **First-ever competency assessment for an employee threw `DbUpdateConcurrencyException`.**
+   `RecordCompetencyAssessmentCommandHandler` called `AddAsync(employeeCompetency)` then immediately
+   `Update(employeeCompetency)` on the same brand-new tracked instance, so EF Core tried to `UPDATE` a row
+   it hadn't inserted yet. Fixed by branching: on the create path, apply the assessment before
+   `AddAsync`; only call `Update` on an already-fetched existing row. Caught by the backend's own HTTP
+   verification pass.
+2. **Renewing a credential (or revising a contract) silently showed the old record's data on the new
+   one.** `CredentialFormPage` and Phase 2's `ContractFormPage` both read `route.snapshot.paramMap` once
+   in their constructor; Angular reuses the component instance when navigating between two instances of
+   the same parameterized route (`/credentials/:id` → a different `:id`), so the "new" page kept showing
+   the prior credential/contract's stale status instead of the freshly created `Draft` row — only caught
+   by the real browser walkthrough (an HTTP-only check can't see stale UI state). Fixed both pages to
+   subscribe to `route.paramMap` instead of reading a one-time snapshot, and reset each page's in-progress
+   "renewing"/"revising" toggle on every load so it can't leak across records either. This is a
+   pre-existing bug pattern from Phase 2, not something newly introduced here — fixed in both places since
+   the credentialing module hit the exact same shape.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+
+### Next up: Phase 5 — Attendance & Time: Raw Attendance, Attendance Engine, Adjustments, Shift
+Management, Biometric device abstraction (§32–36, §134).

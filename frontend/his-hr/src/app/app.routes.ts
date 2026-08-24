@@ -6,6 +6,144 @@ export const appRoutes: Route[] = [
     path: '',
     canActivate: [authGuard, permissionGuard],
     data: { permission: 'module:hr' },
-    loadComponent: () => import('./pages/home/home.page').then((m) => m.HomePage),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'organizations' },
+
+      {
+        path: 'organizations',
+        loadComponent: () => import('./organizations/organization-list.page').then((m) => m.OrganizationListPage),
+      },
+      {
+        path: 'organizations/new',
+        loadComponent: () => import('./organizations/organization-form.page').then((m) => m.OrganizationFormPage),
+      },
+      {
+        path: 'organizations/:id',
+        loadComponent: () => import('./organizations/organization-form.page').then((m) => m.OrganizationFormPage),
+      },
+
+      { path: 'facilities', loadComponent: () => import('./facilities/facility-list.page').then((m) => m.FacilityListPage) },
+      { path: 'facilities/new', loadComponent: () => import('./facilities/facility-form.page').then((m) => m.FacilityFormPage) },
+      { path: 'facilities/:id', loadComponent: () => import('./facilities/facility-form.page').then((m) => m.FacilityFormPage) },
+
+      { path: 'org-units', loadComponent: () => import('./org-units/org-unit-list.page').then((m) => m.OrgUnitListPage) },
+      { path: 'org-units/new', loadComponent: () => import('./org-units/org-unit-form.page').then((m) => m.OrgUnitFormPage) },
+      { path: 'org-units/:id', loadComponent: () => import('./org-units/org-unit-form.page').then((m) => m.OrgUnitFormPage) },
+
+      {
+        path: 'cost-centers',
+        loadComponent: () => import('./cost-centers/cost-center-list.page').then((m) => m.CostCenterListPage),
+      },
+      {
+        path: 'cost-centers/new',
+        loadComponent: () => import('./cost-centers/cost-center-form.page').then((m) => m.CostCenterFormPage),
+      },
+      {
+        path: 'cost-centers/:id',
+        loadComponent: () => import('./cost-centers/cost-center-form.page').then((m) => m.CostCenterFormPage),
+      },
+
+      {
+        path: 'job-master-data',
+        loadComponent: () => import('./job-master-data/job-master-data.page').then((m) => m.JobMasterDataPage),
+      },
+
+      { path: 'jobs', loadComponent: () => import('./jobs/job-list.page').then((m) => m.JobListPage) },
+      { path: 'jobs/new', loadComponent: () => import('./jobs/job-form.page').then((m) => m.JobFormPage) },
+      { path: 'jobs/:id', loadComponent: () => import('./jobs/job-form.page').then((m) => m.JobFormPage) },
+
+      {
+        path: 'workforce-establishments',
+        loadComponent: () =>
+          import('./workforce-establishments/workforce-establishment-list.page').then((m) => m.WorkforceEstablishmentListPage),
+      },
+      {
+        path: 'workforce-establishments/new',
+        loadComponent: () =>
+          import('./workforce-establishments/workforce-establishment-form.page').then((m) => m.WorkforceEstablishmentFormPage),
+      },
+      {
+        path: 'workforce-establishments/:id',
+        loadComponent: () =>
+          import('./workforce-establishments/workforce-establishment-form.page').then((m) => m.WorkforceEstablishmentFormPage),
+      },
+
+      { path: 'positions', loadComponent: () => import('./positions/position-list.page').then((m) => m.PositionListPage) },
+      { path: 'positions/new', loadComponent: () => import('./positions/position-form.page').then((m) => m.PositionFormPage) },
+      { path: 'positions/:id', loadComponent: () => import('./positions/position-form.page').then((m) => m.PositionFormPage) },
+
+      { path: 'employees', loadComponent: () => import('./employees/employee-list.page').then((m) => m.EmployeeListPage) },
+      { path: 'employees/new', loadComponent: () => import('./employees/employee-hire.page').then((m) => m.EmployeeHirePage) },
+      { path: 'employees/:id', loadComponent: () => import('./employees/employee-detail.page').then((m) => m.EmployeeDetailPage) },
+
+      { path: 'contracts', loadComponent: () => import('./contracts/contract-list.page').then((m) => m.ContractListPage) },
+      { path: 'contracts/new', loadComponent: () => import('./contracts/contract-form.page').then((m) => m.ContractFormPage) },
+      { path: 'contracts/:id', loadComponent: () => import('./contracts/contract-form.page').then((m) => m.ContractFormPage) },
+
+      { path: 'onboarding', loadComponent: () => import('./onboarding/onboarding.page').then((m) => m.OnboardingPage) },
+      {
+        path: 'onboarding/templates/new',
+        loadComponent: () => import('./onboarding/onboarding-template-form.page').then((m) => m.OnboardingTemplateFormPage),
+      },
+      {
+        path: 'onboarding/templates/:id',
+        loadComponent: () => import('./onboarding/onboarding-template-form.page').then((m) => m.OnboardingTemplateFormPage),
+      },
+      {
+        path: 'onboarding/instances/:id',
+        loadComponent: () => import('./onboarding/onboarding-instance-detail.page').then((m) => m.OnboardingInstanceDetailPage),
+      },
+
+      { path: 'probation', loadComponent: () => import('./probation/probation-list.page').then((m) => m.ProbationListPage) },
+      { path: 'probation/:id', loadComponent: () => import('./probation/probation-detail.page').then((m) => m.ProbationDetailPage) },
+
+      { path: 'documents', loadComponent: () => import('./documents/employee-documents.page').then((m) => m.EmployeeDocumentsPage) },
+
+      { path: 'letters', loadComponent: () => import('./letters/letters.page').then((m) => m.LettersPage) },
+
+      { path: 'requisitions', loadComponent: () => import('./requisitions/requisition-list.page').then((m) => m.RequisitionListPage) },
+      {
+        path: 'requisitions/new',
+        loadComponent: () => import('./requisitions/requisition-form.page').then((m) => m.RequisitionFormPage),
+      },
+      {
+        path: 'requisitions/:id',
+        loadComponent: () => import('./requisitions/requisition-form.page').then((m) => m.RequisitionFormPage),
+      },
+
+      { path: 'candidates', loadComponent: () => import('./candidates/candidate-list.page').then((m) => m.CandidateListPage) },
+      { path: 'candidates/new', loadComponent: () => import('./candidates/candidate-form.page').then((m) => m.CandidateFormPage) },
+      { path: 'candidates/:id', loadComponent: () => import('./candidates/candidate-form.page').then((m) => m.CandidateFormPage) },
+
+      { path: 'applications', loadComponent: () => import('./applications/application-list.page').then((m) => m.ApplicationListPage) },
+      {
+        path: 'applications/comparison',
+        loadComponent: () => import('./applications/application-comparison.page').then((m) => m.ApplicationComparisonPage),
+      },
+      {
+        path: 'applications/:id',
+        loadComponent: () => import('./applications/application-detail.page').then((m) => m.ApplicationDetailPage),
+      },
+
+      { path: 'credentials', loadComponent: () => import('./credentials/credential-list.page').then((m) => m.CredentialListPage) },
+      { path: 'credentials/new', loadComponent: () => import('./credentials/credential-form.page').then((m) => m.CredentialFormPage) },
+      { path: 'credentials/:id', loadComponent: () => import('./credentials/credential-form.page').then((m) => m.CredentialFormPage) },
+
+      { path: 'privileges', loadComponent: () => import('./privileges/privileges.page').then((m) => m.PrivilegesPage) },
+      {
+        path: 'privileges/requests/:id',
+        loadComponent: () => import('./privileges/privilege-request-detail.page').then((m) => m.PrivilegeRequestDetailPage),
+      },
+
+      { path: 'oppe', loadComponent: () => import('./oppe/oppe.page').then((m) => m.OppePage) },
+      { path: 'fppe', loadComponent: () => import('./fppe/fppe.page').then((m) => m.FppePage) },
+
+      {
+        path: 'job-descriptions',
+        loadComponent: () => import('./job-descriptions/job-descriptions.page').then((m) => m.JobDescriptionsPage),
+      },
+
+      { path: 'competencies', loadComponent: () => import('./competencies/competencies.page').then((m) => m.CompetenciesPage) },
+    ],
   },
 ];

@@ -1,17 +1,20 @@
 namespace GreenLand.Application.Common.Interfaces;
 
-/// <summary>
-/// Storage abstraction for clinical file bytes (spec §57) -- clinical entities only ever hold a
-/// StorageKey, never a filesystem path or provider-specific detail, so the concrete backend can
-/// change later without touching domain code. No delete method: this codebase never hard-deletes
-/// (AuditableEntity.IsDeleted is the universal soft-delete convention), so there is nothing yet
-/// that needs one.
-/// </summary>
+public sealed record FileStorageResult(string StoragePath, long FileSizeBytes, string Sha256Hash);
+
+/// <summary>Stores uploaded binary content outside the database, keyed by an opaque storage path the
+/// caller persists and later hands back to read or delete the file. <see cref="SaveAsync"/>'s category
+/// namespaces files by feature (e.g. "hr/employee-documents", "emr/clinical-documents") so different
+/// modules never collide on disk. Entities only ever hold the storage path (spec §57), never a
+/// filesystem path or provider-specific detail, so the concrete backend can change later without
+/// touching domain code; <see cref="ProviderName"/> is what document records stamp for provenance.</summary>
 public interface IFileStorageService
 {
     string ProviderName { get; }
 
-    Task<string> SaveAsync(Stream content, string fileName, CancellationToken cancellationToken = default);
+    Task<FileStorageResult> SaveAsync(Stream content, string fileName, string category, CancellationToken cancellationToken = default);
 
-    Task<Stream> ReadAsync(string storageKey, CancellationToken cancellationToken = default);
+    Task<Stream> OpenReadAsync(string storagePath, CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(string storagePath, CancellationToken cancellationToken = default);
 }

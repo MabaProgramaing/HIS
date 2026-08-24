@@ -37,7 +37,7 @@ public sealed class UploadDocumentCommandHandler(IUnitOfWork unitOfWork, IApplic
         var checksum = Convert.ToHexString(await SHA256.HashDataAsync(request.Content, cancellationToken)).ToLowerInvariant();
         request.Content.Position = 0;
 
-        var storageKey = await fileStorage.SaveAsync(request.Content, request.FileName, cancellationToken);
+        var storageKey = (await fileStorage.SaveAsync(request.Content, request.FileName, "emr/clinical-documents", cancellationToken)).StoragePath;
 
         ClinicalDocument document;
 

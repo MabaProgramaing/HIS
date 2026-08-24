@@ -1,4 +1,5 @@
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -110,6 +111,102 @@ public interface IApplicationDbContext
     DbSet<PregnancyRecord> PregnancyRecords { get; }
 
     DbSet<ClinicalAlert> ClinicalAlerts { get; }
+
+    DbSet<Organization> Organizations { get; }
+
+    DbSet<Facility> Facilities { get; }
+
+    DbSet<OrgUnit> OrgUnits { get; }
+
+    DbSet<CostCenter> CostCenters { get; }
+
+    DbSet<JobFamily> JobFamilies { get; }
+
+    DbSet<JobGrade> JobGrades { get; }
+
+    DbSet<Job> Jobs { get; }
+
+    DbSet<WorkforceEstablishment> WorkforceEstablishments { get; }
+
+    DbSet<Position> Positions { get; }
+
+    DbSet<Employee> Employees { get; }
+
+    DbSet<EmploymentAssignment> EmploymentAssignments { get; }
+
+    DbSet<EmploymentContract> EmploymentContracts { get; }
+
+    DbSet<OnboardingTemplate> OnboardingTemplates { get; }
+
+    DbSet<OnboardingTemplateTask> OnboardingTemplateTasks { get; }
+
+    DbSet<OnboardingInstance> OnboardingInstances { get; }
+
+    DbSet<OnboardingTaskInstance> OnboardingTaskInstances { get; }
+
+    DbSet<ProbationRecord> ProbationRecords { get; }
+
+    DbSet<ProbationReview> ProbationReviews { get; }
+
+    DbSet<EmployeeDocument> EmployeeDocuments { get; }
+
+    DbSet<LetterTemplate> LetterTemplates { get; }
+
+    DbSet<GeneratedLetter> GeneratedLetters { get; }
+
+    DbSet<RecruitmentRequisition> RecruitmentRequisitions { get; }
+
+    DbSet<RequisitionApproval> RequisitionApprovals { get; }
+
+    DbSet<Candidate> Candidates { get; }
+
+    DbSet<CandidateEducation> CandidateEducations { get; }
+
+    DbSet<CandidateEmploymentHistory> CandidateEmploymentHistories { get; }
+
+    DbSet<CandidateDocument> CandidateDocuments { get; }
+
+    DbSet<JobApplication> JobApplications { get; }
+
+    DbSet<ApplicationStageHistory> ApplicationStageHistories { get; }
+
+    DbSet<Interview> Interviews { get; }
+
+    DbSet<InterviewPanelMember> InterviewPanelMembers { get; }
+
+    DbSet<InterviewScorecard> InterviewScorecards { get; }
+
+    DbSet<Offer> Offers { get; }
+
+    DbSet<PreEmploymentCheck> PreEmploymentChecks { get; }
+
+    DbSet<Credential> Credentials { get; }
+
+    DbSet<CredentialVerification> CredentialVerifications { get; }
+
+    DbSet<ClinicalPrivilege> ClinicalPrivileges { get; }
+
+    DbSet<PrivilegeRequest> PrivilegeRequests { get; }
+
+    DbSet<PrivilegeApproval> PrivilegeApprovals { get; }
+
+    DbSet<PrivilegeHistory> PrivilegeHistories { get; }
+
+    DbSet<OppeEvaluation> OppeEvaluations { get; }
+
+    DbSet<FppeEvaluation> FppeEvaluations { get; }
+
+    DbSet<JobDescription> JobDescriptions { get; }
+
+    DbSet<JobDescriptionAcknowledgement> JobDescriptionAcknowledgements { get; }
+
+    DbSet<Competency> Competencies { get; }
+
+    DbSet<PositionCompetency> PositionCompetencies { get; }
+
+    DbSet<EmployeeCompetency> EmployeeCompetencies { get; }
+
+    DbSet<CompetencyAssessment> CompetencyAssessments { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

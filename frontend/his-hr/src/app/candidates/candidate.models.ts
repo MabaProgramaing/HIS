@@ -1,0 +1,135 @@
+import { GENDERS } from '../employees/employee.models';
+
+export { GENDERS };
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.RecruitmentSource enum member exactly. */
+export const RECRUITMENT_SOURCES = [
+  { value: 1, name: 'JobBoard', label: 'Job Board' },
+  { value: 2, name: 'Referral', label: 'Referral' },
+  { value: 3, name: 'Agency', label: 'Agency' },
+  { value: 4, name: 'Website', label: 'Website' },
+  { value: 5, name: 'SocialMedia', label: 'Social Media' },
+  { value: 6, name: 'CareerFair', label: 'Career Fair' },
+  { value: 7, name: 'WalkIn', label: 'Walk-In' },
+  { value: 8, name: 'Rehire', label: 'Rehire' },
+  { value: 9, name: 'Other', label: 'Other' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.CandidateDocumentType enum member exactly. */
+export const CANDIDATE_DOCUMENT_TYPES = [
+  { value: 1, name: 'Cv', label: 'CV / Resume' },
+  { value: 2, name: 'Certificate', label: 'Certificate' },
+  { value: 3, name: 'License', label: 'License' },
+  { value: 4, name: 'IdDocument', label: 'ID Document' },
+  { value: 5, name: 'Photo', label: 'Photo' },
+  { value: 6, name: 'Other', label: 'Other' },
+] as const;
+
+export interface Candidate {
+  id: string;
+  candidateNumber: string;
+  firstName: string;
+  lastName: string;
+  middleName: string | null;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  dateOfBirth: string | null;
+  gender: string | null;
+  nationality: string | null;
+  nationalId: string | null;
+  passportNumber: string | null;
+  currentEmployer: string | null;
+  currentJobTitle: string | null;
+  currentSalary: number | null;
+  expectedSalary: number | null;
+  noticePeriodDays: number | null;
+  availabilityDate: string | null;
+  specialty: string | null;
+  skillsSummary: string | null;
+  licensesSummary: string | null;
+  certificationsSummary: string | null;
+  recruitmentSource: string;
+  referredByEmployeeId: string | null;
+  referredByEmployeeName: string | null;
+  notes: string | null;
+  isBlacklisted: boolean;
+  blacklistReason: string | null;
+  consentGivenAt: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CandidateEducation {
+  id: string;
+  candidateId: string;
+  institution: string;
+  degree: string;
+  fieldOfStudy: string | null;
+  startYear: number | null;
+  endYear: number | null;
+  gradeOrGpa: string | null;
+}
+
+export interface CandidateEmploymentHistory {
+  id: string;
+  candidateId: string;
+  employerName: string;
+  jobTitle: string;
+  startDate: string;
+  endDate: string | null;
+  isCurrent: boolean;
+  responsibilities: string | null;
+}
+
+export interface CandidateDocument {
+  id: string;
+  candidateId: string;
+  documentType: string;
+  fileName: string;
+  contentType: string;
+  fileSizeBytes: number;
+  sha256Hash: string;
+  createdAt: string;
+}
+
+export interface CandidateDetail {
+  candidate: Candidate;
+  education: CandidateEducation[];
+  employmentHistory: CandidateEmploymentHistory[];
+  documents: CandidateDocument[];
+}
+
+export interface CandidateProfileFields {
+  firstName: string;
+  lastName: string;
+  middleName: string | null;
+  email: string;
+  phone: string | null;
+  dateOfBirth: string | null;
+  gender: number | null;
+  nationality: string | null;
+  nationalId: string | null;
+  passportNumber: string | null;
+  currentEmployer: string | null;
+  currentJobTitle: string | null;
+  currentSalary: number | null;
+  expectedSalary: number | null;
+  noticePeriodDays: number | null;
+  availabilityDate: string | null;
+  specialty: string | null;
+  skillsSummary: string | null;
+  licensesSummary: string | null;
+  certificationsSummary: string | null;
+  notes: string | null;
+}
+
+/** RecruitmentSource/ReferredByEmployeeId are set once at creation only -- Candidate.UpdateProfile does not touch them. */
+export interface CreateCandidateRequest extends CandidateProfileFields {
+  recruitmentSource: number;
+  referredByEmployeeId: string | null;
+}
+
+export interface UpdateCandidateRequest extends CandidateProfileFields {
+  id: string;
+}

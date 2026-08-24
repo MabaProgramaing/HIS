@@ -73,7 +73,7 @@ public class UploadDocumentCommandHandlerTests : IDisposable
             CancellationToken.None);
 
         var document = await _fixture.DbContext.ClinicalDocuments.FindAsync(result.Value);
-        await using var stored = await _fileStorage.ReadAsync(document!.StorageKey);
+        await using var stored = await _fileStorage.OpenReadAsync(document!.StorageKey);
         using var reader = new StreamReader(stored);
 
         Assert.Equal("hello clinical document", await reader.ReadToEndAsync());

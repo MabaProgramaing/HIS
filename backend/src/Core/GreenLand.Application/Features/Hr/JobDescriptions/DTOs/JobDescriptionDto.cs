@@ -1,0 +1,25 @@
+namespace GreenLand.Application.Features.Hr.JobDescriptions.DTOs;
+
+public sealed record JobDescriptionDto(
+    Guid Id,
+    Guid JobId,
+    string JobName,
+    int Version,
+    Guid? SupersedesJobDescriptionId,
+    string Purpose,
+    string? Duties,
+    string? Responsibilities,
+    string? Authorities,
+    string? ReportingRelationships,
+    string? RequiredEducation,
+    string? RequiredExperience,
+    string? RequiredSkills,
+    string? RequiredCertifications,
+    string? RequiredLicenses,
+    string? RequiredCompetencies,
+    string? Kpis,
+    string? PhysicalRequirements,
+    string? WorkingConditions,
+    string? RiskExposure,
+    string Status,
+    DateTimeOffset CreatedAt);

@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 
-const BASE = 'http://localhost:8080';
+const BASE = 'http://localhost:8090';
 const USERNAME = 'e2euser';
 const PASSWORD = 'P@ssw0rd123';
 
@@ -30,7 +30,7 @@ async function waitForUrlContains(page, fragment, timeoutMs = 8000) {
     await shellPage.fill('#gl-input-0', USERNAME);
     await shellPage.fill('#gl-input-1', PASSWORD);
     await shellPage.click('button:has-text("Sign in")');
-    await waitForUrlContains(shellPage, 'localhost:8080/');
+    await waitForUrlContains(shellPage, 'localhost:8090/');
     await shellPage.waitForSelector('.launcher-tile', { timeout: 8000 });
     const tileCodes = await shellPage.$$eval('.launcher-tile__code', (els) => els.map((e) => e.textContent?.trim()));
     assert(tileCodes.includes('EMR'), `launcher shows EMR tile (got: ${tileCodes.join(',')})`);

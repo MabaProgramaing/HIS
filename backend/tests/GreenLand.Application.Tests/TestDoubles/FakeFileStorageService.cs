@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using GreenLand.Application.Common.Interfaces;
 
 namespace GreenLand.Application.Tests.TestDoubles;
@@ -9,22 +10,29 @@ public sealed class FakeFileStorageService : IFileStorageService
 
     public string ProviderName => "Fake";
 
-    public async Task<string> SaveAsync(Stream content, string fileName, CancellationToken cancellationToken = default)
+    public async Task<FileStorageResult> SaveAsync(Stream content, string fileName, string category, CancellationToken cancellationToken = default)
     {
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
 
-        var storageKey = Guid.NewGuid().ToString("N");
-        _store[storageKey] = buffer.ToArray();
+        var bytes = buffer.ToArray();
+        var storagePath = $"{category}/{Guid.NewGuid():N}";
+        _store[storagePath] = bytes;
 
-        return storageKey;
+        return new FileStorageResult(storagePath, bytes.Length, Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 
-    public Task<Stream> ReadAsync(string storageKey, CancellationToken cancellationToken = default)
+    public Task<Stream> OpenReadAsync(string storagePath, CancellationToken cancellationToken = default)
     {
-        if (!_store.TryGetValue(storageKey, out var bytes))
-            throw new FileNotFoundException($"Stored document '{storageKey}' was not found.");
+        if (!_store.TryGetValue(storagePath, out var bytes))
+            throw new FileNotFoundException($"Stored document '{storagePath}' was not found.");
 
         return Task.FromResult<Stream>(new MemoryStream(bytes));
+    }
+
+    public Task DeleteAsync(string storagePath, CancellationToken cancellationToken = default)
+    {
+        _store.Remove(storagePath);
+        return Task.CompletedTask;
     }
 }

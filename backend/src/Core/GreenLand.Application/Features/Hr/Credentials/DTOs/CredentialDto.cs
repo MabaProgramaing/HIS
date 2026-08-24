@@ -1,0 +1,25 @@
+namespace GreenLand.Application.Features.Hr.Credentials.DTOs;
+
+public sealed record CredentialDto(
+    Guid Id,
+    Guid EmployeeId,
+    string EmployeeName,
+    string EmployeeNumber,
+    string Category,
+    string CredentialNumber,
+    string IssuingAuthority,
+    string? IssuingCountry,
+    DateOnly? IssueDate,
+    DateOnly? ExpiryDate,
+    string Status,
+    string? VerifiedBy,
+    DateTimeOffset? VerificationDate,
+    string? VerificationMethod,
+    string? VerificationSource,
+    bool IsPrimarySourceVerified,
+    string? Notes,
+    string? Restrictions,
+    int Version,
+    Guid? SupersedesCredentialId,
+    bool IsCurrentVersion,
+    DateTimeOffset CreatedAt);

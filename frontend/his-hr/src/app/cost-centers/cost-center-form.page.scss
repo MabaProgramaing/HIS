@@ -1,0 +1,57 @@
+@use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
+
+.cost-center-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+  max-width: 48rem;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.cost-center-form__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-6);
+}
+
+.cost-center-form__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gl-space-4);
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cost-center-form__field {
+  @include forms.field-label;
+}
+
+.cost-center-form__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.cost-center-form__select {
+  @include forms.select-control;
+}
+
+.cost-center-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-3);
+  margin-top: var(--gl-space-2);
+  padding-top: var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-border);
+}

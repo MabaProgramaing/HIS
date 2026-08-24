@@ -95,6 +95,64 @@ public static class IdentitySeeder
         ("emr:patients:break-glass", "Record an explicit, audited emergency break-glass access to a patient record.")
     ];
 
+    private static readonly (string Code, string Description)[] HrPermissions =
+    [
+        ("hr:organizations:read", "View HR organizations (companies/healthcare groups)."),
+        ("hr:organizations:write", "Create and update HR organizations."),
+        ("hr:facilities:read", "View HR facilities (hospitals, clinics, labs, pharmacies)."),
+        ("hr:facilities:write", "Create and update HR facilities."),
+        ("hr:org-units:read", "View the HR org unit tree (campus/building/division/department/unit/ward/team)."),
+        ("hr:org-units:write", "Create, update, and reparent HR org units."),
+        ("hr:cost-centers:read", "View HR cost centers."),
+        ("hr:cost-centers:write", "Create and update HR cost centers."),
+        ("hr:job-families:read", "View job families."),
+        ("hr:job-families:write", "Create and update job families."),
+        ("hr:job-grades:read", "View job grades."),
+        ("hr:job-grades:write", "Create and update job grades."),
+        ("hr:jobs:read", "View jobs."),
+        ("hr:jobs:write", "Create and update jobs."),
+        ("hr:workforce-establishments:read", "View approved workforce establishment plans."),
+        ("hr:workforce-establishments:write", "Create and update approved workforce establishment plans."),
+        ("hr:positions:read", "View positions."),
+        ("hr:positions:write", "Create, update, freeze/unfreeze, and abolish positions."),
+        ("hr:employees:read", "View employee profiles."),
+        ("hr:employees:write", "Hire employees and update their profile, assignment, and status."),
+        ("hr:contracts:read", "View employment contracts."),
+        ("hr:contracts:write", "Create, revise, sign, and change the status of employment contracts."),
+        ("hr:onboarding:read", "View onboarding templates and an employee's onboarding checklist."),
+        ("hr:onboarding:write", "Manage onboarding templates and start/progress an employee's onboarding checklist."),
+        ("hr:probation:read", "View probation records and reviews."),
+        ("hr:probation:write", "Start probation and record probation reviews/decisions."),
+        ("hr:documents:read", "View and download employee documents."),
+        ("hr:documents:write", "Upload, verify, and delete employee documents."),
+        ("hr:letters:read", "View letter templates and generated letters."),
+        ("hr:letters:write", "Manage letter templates and generate letters."),
+        ("hr:requisitions:read", "View job requisitions and their approval history."),
+        ("hr:requisitions:write", "Create requisitions and drive them through approval, publication, and closure."),
+        ("hr:candidates:read", "View candidate profiles and their documents."),
+        ("hr:candidates:write", "Create and update candidates, manage their profile, and upload/delete documents."),
+        ("hr:applications:read", "View job applications, pipeline stage history, comparisons, and recruitment analytics."),
+        ("hr:applications:write", "Create applications, move them through the pipeline, reject, and hire."),
+        ("hr:interviews:read", "View interviews, panels, and scorecards."),
+        ("hr:interviews:write", "Schedule, reschedule, cancel, and complete interviews, and submit scorecards."),
+        ("hr:offers:read", "View job offers."),
+        ("hr:offers:write", "Create, revise, approve, send, and respond to job offers."),
+        ("hr:preemployment:read", "View pre-employment check status for an application."),
+        ("hr:preemployment:write", "Initiate and record results for pre-employment checks."),
+        ("hr:credentials:read", "View credentials and their primary source verification history."),
+        ("hr:credentials:write", "Create, verify, suspend/reinstate, revoke, and renew credentials."),
+        ("hr:privileges:read", "View the clinical privilege catalog, privilege requests, and privilege grants."),
+        ("hr:privileges:write", "Manage the privilege catalog, drive privilege requests through governance approval, and suspend/reinstate/revoke grants."),
+        ("hr:oppe:read", "View Ongoing Professional Practice Evaluations."),
+        ("hr:oppe:write", "Create, update, and complete Ongoing Professional Practice Evaluations."),
+        ("hr:fppe:read", "View Focused Professional Practice Evaluations."),
+        ("hr:fppe:write", "Create, record progress on, and complete Focused Professional Practice Evaluations."),
+        ("hr:job-descriptions:read", "View job descriptions and employee acknowledgements."),
+        ("hr:job-descriptions:write", "Create, activate, and record employee acknowledgement of job descriptions."),
+        ("hr:competencies:read", "View the competency framework, position requirements, and employee competency status/assessments."),
+        ("hr:competencies:write", "Manage the competency framework, link competencies to positions, and record employee assessments.")
+    ];
+
     private const string AdministratorRoleName = "Administrator";
 
     public static async Task SeedAsync(
@@ -105,7 +163,7 @@ public static class IdentitySeeder
         CancellationToken cancellationToken = default)
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
-        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions);
+        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))

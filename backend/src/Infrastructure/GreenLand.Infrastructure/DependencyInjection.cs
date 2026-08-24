@@ -26,7 +26,7 @@ public static class DependencyInjection
 
         services.Configure<SessionSecuritySettings>(configuration.GetSection(SessionSecuritySettings.SectionName));
         services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
-        services.Configure<FileStorageSettings>(configuration.GetSection(FileStorageSettings.SectionName));
+        services.Configure<StorageSettings>(configuration.GetSection(StorageSettings.SectionName));
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
@@ -36,7 +36,7 @@ public static class DependencyInjection
         services.AddScoped<ICacheService, CacheService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IEmailService, SmtpEmailService>();
-        services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
+        services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
         return services;

@@ -18,7 +18,7 @@ public sealed class GetDocumentContentQueryHandler(IApplicationDbContext dbConte
         if (document is null)
             return Result.Failure<DocumentContentResult>(Error.NotFound("ClinicalDocument.NotFound", $"Document '{request.Id}' was not found."));
 
-        var content = await fileStorage.ReadAsync(document.StorageKey, cancellationToken);
+        var content = await fileStorage.OpenReadAsync(document.StorageKey, cancellationToken);
 
         return Result.Success(new DocumentContentResult(content, document.FileName, document.ContentType));
     }

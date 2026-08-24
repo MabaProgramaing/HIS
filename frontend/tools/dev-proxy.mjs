@@ -1,11 +1,14 @@
-// Unifies every module app + the API under one local origin (http://localhost:8080), the same
+// Unifies every module app + the API under one local origin (http://localhost:8090), the same
 // way Nginx will in production (his.greenland.com/emr, /billing, ... + /api). Cookie- and
 // BroadcastChannel-based SSO only actually works same-origin, so this proxy is what makes the
 // local E2E verification of the SSO loop faithful instead of a partial simulation.
+// Port 8090 (not the conventional 8080) because 8080 is occupied on some dev machines by an
+// unrelated local service (e.g. Oracle's TNS listener) -- keep this in sync with every app's
+// environment.development.ts apiBaseUrl/shellUrl/moduleUrls and tools/sso-e2e.mjs.
 import http from 'node:http';
 import httpProxy from 'http-proxy';
 
-const PROXY_PORT = 8080;
+const PROXY_PORT = 8090;
 
 const routes = [
   // The API owns the /api namespace itself (its routes are literally `api/v{version}/...`), so
