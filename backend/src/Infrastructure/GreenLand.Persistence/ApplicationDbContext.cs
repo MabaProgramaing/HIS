@@ -108,6 +108,32 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<GeneratedLetter> GeneratedLetters => Set<GeneratedLetter>();
 
+    public DbSet<RecruitmentRequisition> RecruitmentRequisitions => Set<RecruitmentRequisition>();
+
+    public DbSet<RequisitionApproval> RequisitionApprovals => Set<RequisitionApproval>();
+
+    public DbSet<Candidate> Candidates => Set<Candidate>();
+
+    public DbSet<CandidateEducation> CandidateEducations => Set<CandidateEducation>();
+
+    public DbSet<CandidateEmploymentHistory> CandidateEmploymentHistories => Set<CandidateEmploymentHistory>();
+
+    public DbSet<CandidateDocument> CandidateDocuments => Set<CandidateDocument>();
+
+    public DbSet<JobApplication> JobApplications => Set<JobApplication>();
+
+    public DbSet<ApplicationStageHistory> ApplicationStageHistories => Set<ApplicationStageHistory>();
+
+    public DbSet<Interview> Interviews => Set<Interview>();
+
+    public DbSet<InterviewPanelMember> InterviewPanelMembers => Set<InterviewPanelMember>();
+
+    public DbSet<InterviewScorecard> InterviewScorecards => Set<InterviewScorecard>();
+
+    public DbSet<Offer> Offers => Set<Offer>();
+
+    public DbSet<PreEmploymentCheck> PreEmploymentChecks => Set<PreEmploymentCheck>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

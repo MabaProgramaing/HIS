@@ -104,5 +104,31 @@ public interface IApplicationDbContext
 
     DbSet<GeneratedLetter> GeneratedLetters { get; }
 
+    DbSet<RecruitmentRequisition> RecruitmentRequisitions { get; }
+
+    DbSet<RequisitionApproval> RequisitionApprovals { get; }
+
+    DbSet<Candidate> Candidates { get; }
+
+    DbSet<CandidateEducation> CandidateEducations { get; }
+
+    DbSet<CandidateEmploymentHistory> CandidateEmploymentHistories { get; }
+
+    DbSet<CandidateDocument> CandidateDocuments { get; }
+
+    DbSet<JobApplication> JobApplications { get; }
+
+    DbSet<ApplicationStageHistory> ApplicationStageHistories { get; }
+
+    DbSet<Interview> Interviews { get; }
+
+    DbSet<InterviewPanelMember> InterviewPanelMembers { get; }
+
+    DbSet<InterviewScorecard> InterviewScorecards { get; }
+
+    DbSet<Offer> Offers { get; }
+
+    DbSet<PreEmploymentCheck> PreEmploymentChecks { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

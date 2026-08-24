@@ -84,7 +84,19 @@ public static class IdentitySeeder
         ("hr:documents:read", "View and download employee documents."),
         ("hr:documents:write", "Upload, verify, and delete employee documents."),
         ("hr:letters:read", "View letter templates and generated letters."),
-        ("hr:letters:write", "Manage letter templates and generate letters.")
+        ("hr:letters:write", "Manage letter templates and generate letters."),
+        ("hr:requisitions:read", "View job requisitions and their approval history."),
+        ("hr:requisitions:write", "Create requisitions and drive them through approval, publication, and closure."),
+        ("hr:candidates:read", "View candidate profiles and their documents."),
+        ("hr:candidates:write", "Create and update candidates, manage their profile, and upload/delete documents."),
+        ("hr:applications:read", "View job applications, pipeline stage history, comparisons, and recruitment analytics."),
+        ("hr:applications:write", "Create applications, move them through the pipeline, reject, and hire."),
+        ("hr:interviews:read", "View interviews, panels, and scorecards."),
+        ("hr:interviews:write", "Schedule, reschedule, cancel, and complete interviews, and submit scorecards."),
+        ("hr:offers:read", "View job offers."),
+        ("hr:offers:write", "Create, revise, approve, send, and respond to job offers."),
+        ("hr:preemployment:read", "View pre-employment check status for an application."),
+        ("hr:preemployment:write", "Initiate and record results for pre-employment checks.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
