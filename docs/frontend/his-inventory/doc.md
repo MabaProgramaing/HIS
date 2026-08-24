@@ -31,7 +31,7 @@ plan runs continuously with full autonomy (including schema-changing migrations,
 saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 1. Close in-flight professional-discipline gaps (CI test-gating, 30 new handler tests, Stock
    Overview 500 fix) — **done, see below**.
-2. Swagger/OpenAPI documentation made real (XML doc comments, `[ProducesResponseType]`).
+2. Swagger/OpenAPI documentation made real (XML doc comments, `[ProducesResponseType]`) — **done, see below**.
 3. Barcode/SKU identifier on Item + lookup endpoint.
 4. Lot/batch and expiry tracking on the ledger, for real (not just decorative flags).
 5. Warehouse-to-warehouse transfers with a shortage pre-validation guard.
@@ -47,6 +47,20 @@ Each phase gets its own "Done" entry below as it lands, per the plan's working r
 
 ## Done
 
+- **Phase 2 of the 12-phase roadmap: Swagger/OpenAPI documentation made real.** Previously boilerplate
+  — `AddSwaggerGen()`/`AddOpenApi()` with no XML doc comments wired in and no `[ProducesResponseType]`
+  anywhere, so Swagger UI showed only auto-generated route/type reflection with no human-authored
+  descriptions (flagged in both audits this session as the one remaining real gap in the
+  professional-discipline comparison). Enabled `GenerateDocumentationFile` + suppressed the
+  missing-comment warning (`CS1591`, since not every internal type needs a comment) on
+  `GreenLand.API.csproj` and `GreenLand.Application.csproj` (DTOs live there); `Program.cs`'s
+  `AddSwaggerGen` now loops every `GreenLand.*.xml` file next to the built assemblies and calls
+  `IncludeXmlComments` on each. Added real `/// <summary>` comments (what the resource is, any
+  non-obvious lifecycle rule like "never hard-deleted") and `[ProducesResponseType]` attributes to
+  every action across all 9 Inventory controllers — the response codes were sourced from actually
+  reading each action's handler (`Error.Conflict(...)` → 409, `Error.NotFound(...)` → 404, etc.),
+  not guessed. Verified: XML files confirmed landing in the API's build output, `dotnet build`
+  clean, `dotnet test` 597/597 passing.
 - **Phase 1 of the 12-phase roadmap: closed the in-flight professional-discipline gaps.**
   - **CI now actually gates on tests, not just build.** `.github/workflows/deploy.yml`'s `verify`
     job previously ran `dotnet build` but never `dotnet test` — a regression in any of the (then
