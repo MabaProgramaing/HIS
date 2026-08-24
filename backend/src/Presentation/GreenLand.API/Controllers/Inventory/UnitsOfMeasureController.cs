@@ -2,6 +2,7 @@ using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Commands.CreateUnitOfMeasure;
 using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Commands.SetUnitOfMeasureActive;
+using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Commands.UpdateUnitOfMeasure;
 using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Queries.ListUnitsOfMeasure;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -14,9 +15,10 @@ namespace GreenLand.API.Controllers.Inventory;
 public sealed class UnitsOfMeasureController(ISender sender) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] bool includeInactive, CancellationToken cancellationToken)
+    public async Task<IActionResult> List(
+        [FromQuery] bool includeInactive, [FromQuery] string? search, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ListUnitsOfMeasureQuery(includeInactive), cancellationToken);
+        var result = await sender.Send(new ListUnitsOfMeasureQuery(includeInactive, search), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -26,6 +28,16 @@ public sealed class UnitsOfMeasureController(ISender sender) : ControllerBase
     {
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUnitOfMeasureCommand command, CancellationToken cancellationToken)
+    {
+        if (id != command.Id)
+            return BadRequest();
+
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
     }
 
     [HttpPut("{id:guid}/active")]

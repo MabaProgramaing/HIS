@@ -1,0 +1,11 @@
+namespace GreenLand.Application.Features.Inventory.GoodsReceipts.DTOs;
+
+public sealed record GoodsReceiptSummaryDto(
+    Guid Id,
+    string Number,
+    Guid PurchaseOrderId,
+    string PurchaseOrderNumber,
+    string SupplierName,
+    string WarehouseName,
+    DateTimeOffset ReceivedAt,
+    string? ReferenceNumber);

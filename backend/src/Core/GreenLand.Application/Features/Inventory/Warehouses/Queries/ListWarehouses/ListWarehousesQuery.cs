@@ -4,4 +4,5 @@ using GreenLand.Application.Features.Inventory.Warehouses.DTOs;
 
 namespace GreenLand.Application.Features.Inventory.Warehouses.Queries.ListWarehouses;
 
-public sealed record ListWarehousesQuery(bool IncludeInactive = false) : IQuery<Result<IReadOnlyList<WarehouseDto>>>;
+public sealed record ListWarehousesQuery(bool IncludeInactive = false, string? Search = null)
+    : IQuery<Result<IReadOnlyList<WarehouseDto>>>;

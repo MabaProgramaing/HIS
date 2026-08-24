@@ -4,4 +4,5 @@ using GreenLand.Application.Features.Inventory.Suppliers.DTOs;
 
 namespace GreenLand.Application.Features.Inventory.Suppliers.Queries.ListSuppliers;
 
-public sealed record ListSuppliersQuery(bool IncludeInactive = false) : IQuery<Result<IReadOnlyList<SupplierDto>>>;
+public sealed record ListSuppliersQuery(bool IncludeInactive = false, string? Search = null)
+    : IQuery<Result<IReadOnlyList<SupplierDto>>>;

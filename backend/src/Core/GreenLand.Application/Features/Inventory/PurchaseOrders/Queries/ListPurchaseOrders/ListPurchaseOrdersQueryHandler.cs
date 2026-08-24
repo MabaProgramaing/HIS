@@ -17,6 +17,18 @@ public sealed class ListPurchaseOrdersQueryHandler(IApplicationDbContext dbConte
         if (request.Status is not null)
             query = query.Where(p => p.Status == request.Status);
 
+        if (request.SupplierId is not null)
+            query = query.Where(p => p.SupplierId == request.SupplierId);
+
+        if (request.WarehouseId is not null)
+            query = query.Where(p => p.WarehouseId == request.WarehouseId);
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var search = request.Search.Trim();
+            query = query.Where(p => p.Number.Contains(search));
+        }
+
         if (request.AfterId is not null)
         {
             var afterOrder = await dbContext.PurchaseOrders.AsNoTracking()
