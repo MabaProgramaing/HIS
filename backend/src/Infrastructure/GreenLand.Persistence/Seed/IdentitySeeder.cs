@@ -74,7 +74,17 @@ public static class IdentitySeeder
         ("hr:positions:read", "View positions."),
         ("hr:positions:write", "Create, update, freeze/unfreeze, and abolish positions."),
         ("hr:employees:read", "View employee profiles."),
-        ("hr:employees:write", "Hire employees and update their profile, assignment, and status.")
+        ("hr:employees:write", "Hire employees and update their profile, assignment, and status."),
+        ("hr:contracts:read", "View employment contracts."),
+        ("hr:contracts:write", "Create, revise, sign, and change the status of employment contracts."),
+        ("hr:onboarding:read", "View onboarding templates and an employee's onboarding checklist."),
+        ("hr:onboarding:write", "Manage onboarding templates and start/progress an employee's onboarding checklist."),
+        ("hr:probation:read", "View probation records and reviews."),
+        ("hr:probation:write", "Start probation and record probation reviews/decisions."),
+        ("hr:documents:read", "View and download employee documents."),
+        ("hr:documents:write", "Upload, verify, and delete employee documents."),
+        ("hr:letters:read", "View letter templates and generated letters."),
+        ("hr:letters:write", "Manage letter templates and generate letters.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

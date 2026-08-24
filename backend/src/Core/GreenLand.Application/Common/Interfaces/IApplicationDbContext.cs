@@ -84,5 +84,25 @@ public interface IApplicationDbContext
 
     DbSet<EmploymentAssignment> EmploymentAssignments { get; }
 
+    DbSet<EmploymentContract> EmploymentContracts { get; }
+
+    DbSet<OnboardingTemplate> OnboardingTemplates { get; }
+
+    DbSet<OnboardingTemplateTask> OnboardingTemplateTasks { get; }
+
+    DbSet<OnboardingInstance> OnboardingInstances { get; }
+
+    DbSet<OnboardingTaskInstance> OnboardingTaskInstances { get; }
+
+    DbSet<ProbationRecord> ProbationRecords { get; }
+
+    DbSet<ProbationReview> ProbationReviews { get; }
+
+    DbSet<EmployeeDocument> EmployeeDocuments { get; }
+
+    DbSet<LetterTemplate> LetterTemplates { get; }
+
+    DbSet<GeneratedLetter> GeneratedLetters { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

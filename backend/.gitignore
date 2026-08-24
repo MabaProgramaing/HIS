@@ -11,6 +11,9 @@ obj/
 ## EF Core
 *.db
 
+## Uploaded file storage (local dev default -- see StorageSettings.RootPath)
+src/Presentation/GreenLand.API/App_Data/
+
 ## OS
 .DS_Store
 Thumbs.db

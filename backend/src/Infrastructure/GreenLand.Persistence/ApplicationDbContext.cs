@@ -88,6 +88,26 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<EmploymentAssignment> EmploymentAssignments => Set<EmploymentAssignment>();
 
+    public DbSet<EmploymentContract> EmploymentContracts => Set<EmploymentContract>();
+
+    public DbSet<OnboardingTemplate> OnboardingTemplates => Set<OnboardingTemplate>();
+
+    public DbSet<OnboardingTemplateTask> OnboardingTemplateTasks => Set<OnboardingTemplateTask>();
+
+    public DbSet<OnboardingInstance> OnboardingInstances => Set<OnboardingInstance>();
+
+    public DbSet<OnboardingTaskInstance> OnboardingTaskInstances => Set<OnboardingTaskInstance>();
+
+    public DbSet<ProbationRecord> ProbationRecords => Set<ProbationRecord>();
+
+    public DbSet<ProbationReview> ProbationReviews => Set<ProbationReview>();
+
+    public DbSet<EmployeeDocument> EmployeeDocuments => Set<EmployeeDocument>();
+
+    public DbSet<LetterTemplate> LetterTemplates => Set<LetterTemplate>();
+
+    public DbSet<GeneratedLetter> GeneratedLetters => Set<GeneratedLetter>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
