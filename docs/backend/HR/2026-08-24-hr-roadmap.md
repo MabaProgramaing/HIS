@@ -179,5 +179,86 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
 - `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
 - Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
 
-### Next up: Phase 2 — Contract Management, Onboarding, Probation, Document Management, HR Letter
-Generation (§18–20, §93–94). First layer on top of the now-complete foundation.
+### 2026-08-24 — Phase 2: Contract Management, Onboarding, Probation, Document Management, HR Letter Generation — done
+
+Backend: `EmploymentContract` (Draft → Active → Suspended/Terminated/Expired, plus a `Superseded` exit
+when a `Renewal`/`Amendment`/`Replacement` revision is activated), `OnboardingTemplate` +
+`OnboardingTemplateTask` (scoped by any combination of Job/Employee Type/Org Unit/Facility, matched
+most-specific-first when onboarding starts) with tasks snapshotted into `OnboardingInstance` +
+`OnboardingTaskInstance` so later template edits never retroactively change a checklist already in
+progress, `ProbationRecord` + `ProbationReview` (checkpoint reviews that can optionally carry a decision
+outcome -- Confirm/Extend/Improvement Plan/Terminate -- with Terminate cascading the same
+employee-status + position-vacate effects as `SetEmployeeStatusCommand`), `EmployeeDocument` (versioned,
+with a real SHA-256 integrity hash, verification workflow, and a generic `RelatedEntityType`/
+`RelatedEntityId` link so other modules' attachments -- e.g. a signed contract PDF -- reuse this same
+table instead of a second file-storage mechanism), and `LetterTemplate` + `GeneratedLetter`
+(`{{Placeholder}}` merge against real Employee/Position/Job/OrgUnit/Facility/Organization/active-Contract
+data, with the merged output stored so a later salary revision can't silently alter a certificate already
+issued).
+
+This phase introduced the codebase's first file-storage capability: `IFileStorageService` (Application
+interface) / `LocalFileStorageService` (Infrastructure, disk-backed under `App_Data/uploads/` by default,
+configurable via `Storage:RootPath`). Uploaded documents are never served as static files -- every read
+goes through an authorized controller action -- since HR documents can be confidential. OCR, e-signature,
+and cryptographic digital signatures are explicitly out of scope until a real provider is chosen (spec
+§93 lists them as "support," not "build from scratch"); the SHA-256 hash is the real, honest substitute
+for now. Contract "Signatures" are likewise metadata (signed-by/signed-at per party), not a cryptographic
+e-signature flow.
+
+Frontend: Contracts (list/create/edit with a full status-bar action panel -- activate, suspend,
+reactivate, extend, terminate, sign as employee/HR, and an inline revise-to-new-draft flow), Onboarding
+(tabbed Templates + Employee Checklists page, a dedicated template-editor with a dynamic FormArray task
+list, and an instance-detail checklist page with per-task complete/skip actions), Probation (start-record
+grid + a detail page combining review history with a record-a-review form), Employee Documents
+(upload/verify/download, employee-filterable), and HR Letter Generation (tabbed Templates + Generated
+Letters, with an expandable rendered-content view). HR nav gained an "Employment Lifecycle" group
+(Contracts/Onboarding/Probation/Documents/Letters).
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration
+  (`AddHrContractsOnboardingProbationDocumentsLetters`) applied to the local Postgres, all 10 new `hr.*`
+  tables confirmed via `psql`.
+- Full HTTP walkthrough of every module against the real running API: contract create → activate → sign
+  (both parties) → suspend → reactivate → extend → revise → activate the revision (confirmed the prior
+  version flips to `Superseded` in the same request) → expiring-contracts query; onboarding template with
+  3 tasks → start (auto-matched) → complete one task, skip another → instance auto-completed once every
+  task was done/skipped; probation start → initial review (no outcome) → a review with
+  `ExtendProbation` (confirmed `CurrentEndDate`/`ExtensionCount` moved) → a final review with
+  `ConfirmEmployment`; document upload → SHA-256 verified against a locally computed hash → verify →
+  download (byte-identical) → upload a v2 superseding it (confirmed v1 flips `IsCurrentVersion=false`,
+  v2 lands at `Version=2`); letter template → generate → confirmed every placeholder resolved against
+  real data with zero leftover `{{...}}` tokens. A second pass exercised 5 negative paths (re-activating
+  a non-draft contract, an invalid extend date, reviewing an already-decided probation record, verifying
+  with an invalid status, uploading for a non-existent employee) -- all clean 400/409s, no 500s.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy exercised
+  every new page's actual create/action flow end-to-end (not just page-loads): create+activate a
+  contract, create an onboarding template and complete its task through the real checklist UI, start
+  probation and record a review, upload+verify a document, and generate a letter and confirm the
+  rendered text in the browser -- cleaning up all seeded test data (Organization → ... → Employee chain,
+  every record created, and the uploaded files on disk) afterward.
+
+Bugs caught and fixed during that verification:
+1. **Seven primary action buttons across the new pages did nothing when clicked** -- Contract's Save and
+   Create Revision, Onboarding Template's Save, Probation's Start Probation and Submit (review),
+   Documents' Upload, and Letters' Create/Update Template and Generate. `gl-button` always renders its
+   inner element as `type="button"` (confirmed in `button.component.ts`), so it never triggers a
+   form's native `(ngSubmit)`; every one of these needs an explicit `(pressed)="..."` handler, and these
+   seven didn't have one -- a copy-paste gap from the Position/Employee forms that DO wire it correctly.
+   Silent no-op on click, no console error, no failed request -- only caught by actually clicking through
+   the real UI, not by compilation or HTTP-only testing.
+2. **Dev environment infra gap, not a product bug**: `tools/dev-proxy.mjs` hardcoded port 8080, which is
+   already bound by an unrelated local service (Oracle's TNS listener) on this machine. Moved the whole
+   local dev stack to port 8090 (`dev-proxy.mjs`, `sso-e2e.mjs`, and every app's
+   `environment.development.ts`) -- a one-line-per-file, dev-only, reversible change.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- One pre-existing `hr.Organizations` row (not matching this session's own test-data naming convention)
+  was found still in the dev DB after cleanup -- likely a leftover from Phase 1's interactive browser
+  testing that its own cleanup missed. Harmless (no Facilities/Employees hang off it) and not touched,
+  since it predates this session's work.
+
+### Next up: Phase 3 — Recruitment/ATS: Requisitions, Candidates, Pipeline, Interviews, Offer Management,
+Pre-Employment (§10–17). First phase that runs largely independently of Phase 2's employment-lifecycle
+work, on top of the same Phase 1 foundation.
