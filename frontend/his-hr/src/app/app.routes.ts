@@ -144,6 +144,38 @@ export const appRoutes: Route[] = [
       },
 
       { path: 'competencies', loadComponent: () => import('./competencies/competencies.page').then((m) => m.CompetenciesPage) },
+
+      { path: 'shifts', loadComponent: () => import('./shifts/shifts.page').then((m) => m.ShiftsPage) },
+
+      {
+        path: 'public-holidays',
+        loadComponent: () => import('./public-holidays/public-holidays.page').then((m) => m.PublicHolidaysPage),
+      },
+
+      {
+        path: 'biometric-devices',
+        loadComponent: () => import('./biometric-devices/biometric-device-list.page').then((m) => m.BiometricDeviceListPage),
+      },
+      {
+        path: 'biometric-devices/new',
+        loadComponent: () => import('./biometric-devices/biometric-device-form.page').then((m) => m.BiometricDeviceFormPage),
+      },
+      {
+        path: 'biometric-devices/:id',
+        loadComponent: () => import('./biometric-devices/biometric-device-form.page').then((m) => m.BiometricDeviceFormPage),
+      },
+
+      { path: 'attendance', loadComponent: () => import('./attendance/attendance.page').then((m) => m.AttendancePage) },
+
+      {
+        path: 'attendance-adjustments',
+        loadComponent: () => import('./attendance-adjustments/attendance-adjustments.page').then((m) => m.AttendanceAdjustmentsPage),
+      },
+      {
+        path: 'attendance-adjustments/:id',
+        loadComponent: () =>
+          import('./attendance-adjustments/attendance-adjustment-detail.page').then((m) => m.AttendanceAdjustmentDetailPage),
+      },
     ],
   },
 ];

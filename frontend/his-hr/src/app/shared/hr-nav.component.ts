@@ -108,6 +108,28 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">🎯</span>
         <span class="hr-nav__label">Competencies</span>
       </a>
+
+      <span class="hr-nav__group-title">Attendance &amp; Time</span>
+      <a class="hr-nav__link" routerLink="/shifts" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🕐</span>
+        <span class="hr-nav__label">Shifts</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/public-holidays" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📅</span>
+        <span class="hr-nav__label">Public Holidays</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/biometric-devices" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🖐️</span>
+        <span class="hr-nav__label">Biometric Devices</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/attendance" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🗓️</span>
+        <span class="hr-nav__label">Attendance</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/attendance-adjustments" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">✏️</span>
+        <span class="hr-nav__label">Attendance Adjustments</span>
+      </a>
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',
