@@ -16,6 +16,12 @@ public sealed class ListUnitsOfMeasureQueryHandler(IApplicationDbContext dbConte
         if (!request.IncludeInactive)
             query = query.Where(u => u.IsActive);
 
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var search = request.Search.Trim();
+            query = query.Where(u => u.Code.Contains(search) || u.Name.Contains(search));
+        }
+
         var uoms = await query
             .OrderBy(u => u.Code)
             .Select(u => new UnitOfMeasureDto(u.Id, u.Code, u.Name, u.ArabicName, u.IsActive))

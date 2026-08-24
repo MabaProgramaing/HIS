@@ -4,4 +4,5 @@ using GreenLand.Application.Features.Inventory.ItemCategories.DTOs;
 
 namespace GreenLand.Application.Features.Inventory.ItemCategories.Queries.ListItemCategories;
 
-public sealed record ListItemCategoriesQuery(bool IncludeInactive = false) : IQuery<Result<IReadOnlyList<ItemCategoryDto>>>;
+public sealed record ListItemCategoriesQuery(bool IncludeInactive = false, string? Search = null)
+    : IQuery<Result<IReadOnlyList<ItemCategoryDto>>>;

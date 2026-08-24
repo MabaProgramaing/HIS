@@ -3,6 +3,7 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.PostInventoryTransaction;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.ReverseInventoryTransaction;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
+using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockOverview;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.ListInventoryTransactions;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -44,6 +45,16 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetBalance([FromQuery] Guid itemId, [FromQuery] Guid warehouseId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetStockBalanceQuery(itemId, warehouseId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("stock-overview")]
+    public async Task<IActionResult> GetStockOverview(
+        [FromQuery] string? search, [FromQuery] Guid? warehouseId, [FromQuery] bool? excludeZeroBalance,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetStockOverviewQuery(search, warehouseId, excludeZeroBalance ?? true);
+        var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }
 }

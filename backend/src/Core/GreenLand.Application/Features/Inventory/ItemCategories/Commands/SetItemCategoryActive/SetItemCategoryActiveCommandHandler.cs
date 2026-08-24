@@ -17,7 +17,9 @@ public sealed class SetItemCategoryActiveCommandHandler(IUnitOfWork unitOfWork)
         if (category is null)
             return Result.Failure(Error.NotFound("ItemCategory.NotFound", $"Item category '{request.Id}' was not found."));
 
-        if (!request.IsActive)
+        if (request.IsActive)
+            category.Activate();
+        else
             category.Deactivate();
 
         repository.Update(category);

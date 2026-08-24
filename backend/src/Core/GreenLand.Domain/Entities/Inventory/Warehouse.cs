@@ -30,5 +30,15 @@ public sealed class Warehouse : AuditableEntity
         };
     }
 
+    public void Update(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Warehouse name is required.", nameof(name));
+
+        Name = name.Trim();
+    }
+
     public void Deactivate() => IsActive = false;
+
+    public void Activate() => IsActive = true;
 }

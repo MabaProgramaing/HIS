@@ -19,9 +19,15 @@ public sealed class PurchaseOrdersController(ISender sender) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List(
-        [FromQuery] PurchaseOrderStatus? status, [FromQuery] Guid? afterId, [FromQuery] int pageSize, CancellationToken cancellationToken)
+        [FromQuery] PurchaseOrderStatus? status,
+        [FromQuery] Guid? supplierId,
+        [FromQuery] Guid? warehouseId,
+        [FromQuery] string? search,
+        [FromQuery] Guid? afterId,
+        [FromQuery] int pageSize,
+        CancellationToken cancellationToken)
     {
-        var query = new ListPurchaseOrdersQuery(status, afterId, pageSize == 0 ? 20 : pageSize);
+        var query = new ListPurchaseOrdersQuery(status, supplierId, warehouseId, search, afterId, pageSize == 0 ? 20 : pageSize);
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }
