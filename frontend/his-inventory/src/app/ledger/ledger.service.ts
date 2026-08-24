@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { InventoryTransaction, PostInventoryTransactionRequest, StockBalance } from './ledger.models';
+import { InventoryTransaction, PostInventoryTransactionRequest, StockBalance, StockOverviewLine } from './ledger.models';
 
 @Injectable({ providedIn: 'root' })
 export class LedgerService {
@@ -21,6 +21,18 @@ export class LedgerService {
 
   getBalance(itemId: string, warehouseId: string): Observable<StockBalance> {
     return this.apiClient.get<StockBalance>('/inventory/ledger/balance', { itemId, warehouseId });
+  }
+
+  getStockOverview(
+    search: string | null = null,
+    warehouseId: string | null = null,
+    excludeZeroBalance = true,
+  ): Observable<StockOverviewLine[]> {
+    return this.apiClient.get<StockOverviewLine[]>('/inventory/ledger/stock-overview', {
+      search: search ?? undefined,
+      warehouseId: warehouseId ?? undefined,
+      excludeZeroBalance,
+    });
   }
 
   postTransaction(request: PostInventoryTransactionRequest, idempotencyKey: string): Observable<{ id: string }> {

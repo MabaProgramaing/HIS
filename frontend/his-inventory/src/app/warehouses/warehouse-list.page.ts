@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Observable, Subject, debounceTime } from 'rxjs';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { IconFieldModule } from 'primeng/iconfield';
+import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -22,6 +25,8 @@ import { WarehouseService } from './warehouse.service';
     ButtonModule,
     CardModule,
     CheckboxModule,
+    IconFieldModule,
+    InputIconModule,
     InputTextModule,
     TableModule,
     TagModule,
@@ -36,22 +41,27 @@ import { WarehouseService } from './warehouse.service';
         <h1>Warehouses</h1>
 
         <div class="warehouse-page__grid">
-          <p-card header="New Warehouse">
-            <form [formGroup]="warehouseForm" (ngSubmit)="createWarehouse()" class="warehouse-page__form">
-              <label class="warehouse-page__field">
-                Code <span class="warehouse-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" />
-              </label>
+          <p-card [header]="editingWarehouseId() ? 'Edit Warehouse' : 'New Warehouse'">
+            <form [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()" class="warehouse-page__form">
+              @if (!editingWarehouseId()) {
+                <label class="warehouse-page__field">
+                  Code <span class="warehouse-page__required" aria-hidden="true">*</span>
+                  <input pInputText formControlName="code" />
+                </label>
+              }
               <label class="warehouse-page__field">
                 Name <span class="warehouse-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <div class="warehouse-page__form-actions">
+                @if (editingWarehouseId()) {
+                  <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelEditWarehouse()" />
+                }
                 <p-button
                   type="submit"
                   [loading]="creatingWarehouse()"
                   [disabled]="warehouseForm.invalid"
-                  label="Add Warehouse"
+                  [label]="editingWarehouseId() ? 'Save Changes' : 'Add Warehouse'"
                 />
               </div>
             </form>
@@ -72,6 +82,17 @@ import { WarehouseService } from './warehouse.service';
                 </label>
               </div>
             </ng-template>
+
+            <p-iconfield class="warehouse-page__search">
+              <p-inputicon styleClass="pi pi-search" />
+              <input
+                pInputText
+                placeholder="Search warehouses..."
+                [ngModel]="warehouseSearch()"
+                (ngModelChange)="onWarehouseSearchChange($event)"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            </p-iconfield>
 
             @if (warehouses().length === 0) {
               <div class="warehouse-page__empty">
@@ -101,6 +122,7 @@ import { WarehouseService } from './warehouse.service';
                     <td>{{ warehouse.name }}</td>
                     <td><p-tag [severity]="warehouse.isActive ? 'success' : 'secondary'" [value]="warehouse.isActive ? 'Active' : 'Inactive'" /></td>
                     <td class="warehouse-page__actions-col">
+                      <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditWarehouse(warehouse)" />
                       <p-button
                         severity="secondary"
                         [text]="true"
@@ -117,22 +139,27 @@ import { WarehouseService } from './warehouse.service';
 
         @if (selectedWarehouse(); as warehouse) {
           <div class="warehouse-page__grid">
-            <p-card header="New Location">
-              <form [formGroup]="locationForm" (ngSubmit)="createLocation(warehouse.id)" class="warehouse-page__form">
-                <label class="warehouse-page__field">
-                  Code <span class="warehouse-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="code" />
-                </label>
+            <p-card [header]="editingLocationId() ? 'Edit Location' : 'New Location'">
+              <form [formGroup]="locationForm" (ngSubmit)="saveLocation(warehouse.id)" class="warehouse-page__form">
+                @if (!editingLocationId()) {
+                  <label class="warehouse-page__field">
+                    Code <span class="warehouse-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="code" />
+                  </label>
+                }
                 <label class="warehouse-page__field">
                   Name <span class="warehouse-page__required" aria-hidden="true">*</span>
                   <input pInputText formControlName="name" />
                 </label>
                 <div class="warehouse-page__form-actions">
+                  @if (editingLocationId()) {
+                    <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelEditLocation()" />
+                  }
                   <p-button
                     type="submit"
                     [loading]="creatingLocation()"
                     [disabled]="locationForm.invalid"
-                    label="Add Location"
+                    [label]="editingLocationId() ? 'Save Changes' : 'Add Location'"
                   />
                 </div>
               </form>
@@ -154,6 +181,17 @@ import { WarehouseService } from './warehouse.service';
                 </div>
               </ng-template>
 
+              <p-iconfield class="warehouse-page__search">
+                <p-inputicon styleClass="pi pi-search" />
+                <input
+                  pInputText
+                  placeholder="Search locations..."
+                  [ngModel]="locationSearch()"
+                  (ngModelChange)="onLocationSearchChange($event, warehouse.id)"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+              </p-iconfield>
+
               @if (locations().length === 0) {
                 <div class="warehouse-page__empty">
                   <i class="pi pi-map-marker warehouse-page__empty-icon" aria-hidden="true"></i>
@@ -169,12 +207,15 @@ import { WarehouseService } from './warehouse.service';
                         <span>{{ location.name }}</span>
                         <p-tag [severity]="location.isActive ? 'success' : 'secondary'" [value]="location.isActive ? 'Active' : 'Inactive'" />
                       </span>
-                      <p-button
-                        severity="secondary"
-                        [text]="true"
-                        [label]="location.isActive ? 'Deactivate' : 'Activate'"
-                        (onClick)="toggleLocationActive(warehouse.id, location)"
-                      />
+                      <span>
+                        <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditLocation(location)" />
+                        <p-button
+                          severity="secondary"
+                          [text]="true"
+                          [label]="location.isActive ? 'Deactivate' : 'Activate'"
+                          (onClick)="toggleLocationActive(warehouse.id, location)"
+                        />
+                      </span>
                     </li>
                   }
                 </ul>
@@ -200,6 +241,13 @@ export class WarehouseListPage {
   protected readonly creatingLocation = signal(false);
   protected readonly showInactiveWarehouses = signal(false);
   protected readonly showInactiveLocations = signal(false);
+  protected readonly warehouseSearch = signal('');
+  protected readonly locationSearch = signal('');
+  protected readonly editingWarehouseId = signal<string | null>(null);
+  protected readonly editingLocationId = signal<string | null>(null);
+
+  private readonly warehouseSearchChanged = new Subject<string>();
+  private readonly locationSearchChanged = new Subject<{ search: string; warehouseId: string }>();
 
   protected readonly warehouseForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -213,6 +261,24 @@ export class WarehouseListPage {
 
   constructor() {
     this.loadWarehouses();
+
+    this.warehouseSearchChanged.pipe(debounceTime(300)).subscribe((search) => {
+      this.warehouseSearch.set(search);
+      this.loadWarehouses();
+    });
+
+    this.locationSearchChanged.pipe(debounceTime(300)).subscribe(({ search, warehouseId }) => {
+      this.locationSearch.set(search);
+      this.loadLocations(warehouseId);
+    });
+  }
+
+  protected onWarehouseSearchChange(search: string): void {
+    this.warehouseSearchChanged.next(search);
+  }
+
+  protected onLocationSearchChange(search: string, warehouseId: string): void {
+    this.locationSearchChanged.next({ search, warehouseId });
   }
 
   protected onWarehouseRowSelect(data: Warehouse | Warehouse[] | undefined): void {
@@ -224,6 +290,9 @@ export class WarehouseListPage {
   protected selectWarehouse(warehouse: Warehouse): void {
     this.selectedWarehouse.set(warehouse);
     this.showInactiveLocations.set(false);
+    this.locationSearch.set('');
+    this.editingLocationId.set(null);
+    this.locationForm.reset();
     this.loadLocations(warehouse.id);
   }
 
@@ -237,43 +306,77 @@ export class WarehouseListPage {
     this.loadLocations(warehouseId);
   }
 
-  protected createWarehouse(): void {
+  protected startEditWarehouse(warehouse: Warehouse): void {
+    this.editingWarehouseId.set(warehouse.id);
+    this.warehouseForm.patchValue({ code: warehouse.code, name: warehouse.name });
+  }
+
+  protected cancelEditWarehouse(): void {
+    this.editingWarehouseId.set(null);
+    this.warehouseForm.reset();
+  }
+
+  protected startEditLocation(location: WarehouseLocation): void {
+    this.editingLocationId.set(location.id);
+    this.locationForm.patchValue({ code: location.code, name: location.name });
+  }
+
+  protected cancelEditLocation(): void {
+    this.editingLocationId.set(null);
+    this.locationForm.reset();
+  }
+
+  protected saveWarehouse(): void {
     if (this.warehouseForm.invalid) {
       return;
     }
 
+    const value = this.warehouseForm.getRawValue();
+    const editingId = this.editingWarehouseId();
     this.creatingWarehouse.set(true);
 
-    this.warehouseService.create(this.warehouseForm.getRawValue(), crypto.randomUUID()).subscribe({
+    const request$: Observable<unknown> = editingId
+      ? this.warehouseService.update(editingId, { name: value.name })
+      : this.warehouseService.create(value, crypto.randomUUID());
+
+    request$.subscribe({
       next: () => {
-        this.toastService.success('Warehouse created.');
+        this.toastService.success(editingId ? 'Warehouse updated.' : 'Warehouse created.');
         this.warehouseForm.reset();
+        this.editingWarehouseId.set(null);
         this.creatingWarehouse.set(false);
         this.loadWarehouses();
       },
       error: () => {
-        this.toastService.error('Failed to create warehouse.');
+        this.toastService.error(editingId ? 'Failed to update warehouse.' : 'Failed to create warehouse.');
         this.creatingWarehouse.set(false);
       },
     });
   }
 
-  protected createLocation(warehouseId: string): void {
+  protected saveLocation(warehouseId: string): void {
     if (this.locationForm.invalid) {
       return;
     }
 
+    const value = this.locationForm.getRawValue();
+    const editingId = this.editingLocationId();
     this.creatingLocation.set(true);
 
-    this.warehouseService.createLocation(warehouseId, this.locationForm.getRawValue(), crypto.randomUUID()).subscribe({
+    const request$: Observable<unknown> = editingId
+      ? this.warehouseService.updateLocation(warehouseId, editingId, { name: value.name })
+      : this.warehouseService.createLocation(warehouseId, value, crypto.randomUUID());
+
+    request$.subscribe({
       next: () => {
-        this.toastService.success('Location created.');
+        this.toastService.success(editingId ? 'Location updated.' : 'Location created.');
         this.locationForm.reset();
+        this.editingLocationId.set(null);
         this.creatingLocation.set(false);
         this.loadLocations(warehouseId);
       },
       error: () => {
-        this.toastService.error('Failed to create location.');
+        this.toastService.error(editingId ? 'Failed to update location.' : 'Failed to create location.');
         this.creatingLocation.set(false);
       },
     });
@@ -333,12 +436,14 @@ export class WarehouseListPage {
   }
 
   private loadWarehouses(): void {
-    this.warehouseService.list(this.showInactiveWarehouses()).subscribe((warehouses) => this.warehouses.set(warehouses));
+    this.warehouseService
+      .list(this.showInactiveWarehouses(), this.warehouseSearch() || null)
+      .subscribe((warehouses) => this.warehouses.set(warehouses));
   }
 
   private loadLocations(warehouseId: string): void {
     this.warehouseService
-      .listLocations(warehouseId, this.showInactiveLocations())
+      .listLocations(warehouseId, this.showInactiveLocations(), this.locationSearch() || null)
       .subscribe((locations) => this.locations.set(locations));
   }
 }

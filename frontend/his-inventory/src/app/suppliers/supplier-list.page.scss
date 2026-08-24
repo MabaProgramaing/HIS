@@ -112,3 +112,13 @@
   margin: 0;
   font-size: var(--gl-font-size-sm);
 }
+
+.supplier-page__search {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--gl-space-3);
+
+  input {
+    width: 100%;
+  }
+}

@@ -10,10 +10,16 @@ export class PurchaseOrderService {
   list(
     status: PurchaseOrderStatus | null,
     afterId: string | null,
+    search: string | null = null,
+    supplierId: string | null = null,
+    warehouseId: string | null = null,
   ): Observable<PaginatedResponse<PurchaseOrderSummary>> {
     return this.apiClient.get<PaginatedResponse<PurchaseOrderSummary>>('/inventory/purchase-orders', {
       status: status ?? undefined,
       afterId: afterId ?? undefined,
+      search: search ?? undefined,
+      supplierId: supplierId ?? undefined,
+      warehouseId: warehouseId ?? undefined,
     });
   }
 

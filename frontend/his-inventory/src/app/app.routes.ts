@@ -21,6 +21,15 @@ export const appRoutes: Route[] = [
       },
       { path: 'ledger', loadComponent: () => import('./ledger/ledger.page').then((m) => m.LedgerPage) },
       {
+        path: 'stock-overview',
+        loadComponent: () => import('./stock-overview/stock-overview.page').then((m) => m.StockOverviewPage),
+      },
+      {
+        path: 'goods-receipts',
+        loadComponent: () =>
+          import('./goods-receipts/goods-receipt-list.page').then((m) => m.GoodsReceiptListPage),
+      },
+      {
         path: 'suppliers',
         loadComponent: () => import('./suppliers/supplier-list.page').then((m) => m.SupplierListPage),
       },

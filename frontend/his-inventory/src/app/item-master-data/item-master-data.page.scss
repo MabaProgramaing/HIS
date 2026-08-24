@@ -81,6 +81,16 @@
   margin-top: var(--gl-space-2);
 }
 
+.master-data-page__search {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--gl-space-3);
+
+  input {
+    width: 100%;
+  }
+}
+
 // Table -------------------------------------------------------------------
 
 .master-data-page__code {

@@ -31,8 +31,11 @@ export class ItemService {
     return this.apiClient.put<void>(`/inventory/items/${id}/active`, { isActive });
   }
 
-  listCategories(includeInactive = false): Observable<ItemCategory[]> {
-    return this.apiClient.get<ItemCategory[]>('/inventory/item-categories', { includeInactive });
+  listCategories(includeInactive = false, search: string | null = null): Observable<ItemCategory[]> {
+    return this.apiClient.get<ItemCategory[]>('/inventory/item-categories', {
+      includeInactive,
+      search: search ?? undefined,
+    });
   }
 
   createCategory(
@@ -42,12 +45,19 @@ export class ItemService {
     return this.apiClient.post<{ id: string }>('/inventory/item-categories', request, idempotencyKey);
   }
 
+  updateCategory(id: string, request: { name: string; arabicName: string | null }): Observable<void> {
+    return this.apiClient.put<void>(`/inventory/item-categories/${id}`, { id, ...request });
+  }
+
   setCategoryActive(id: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/inventory/item-categories/${id}/active`, { isActive });
   }
 
-  listUnitsOfMeasure(includeInactive = false): Observable<UnitOfMeasure[]> {
-    return this.apiClient.get<UnitOfMeasure[]>('/inventory/units-of-measure', { includeInactive });
+  listUnitsOfMeasure(includeInactive = false, search: string | null = null): Observable<UnitOfMeasure[]> {
+    return this.apiClient.get<UnitOfMeasure[]>('/inventory/units-of-measure', {
+      includeInactive,
+      search: search ?? undefined,
+    });
   }
 
   createUnitOfMeasure(
@@ -55,6 +65,10 @@ export class ItemService {
     idempotencyKey: string,
   ): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/inventory/units-of-measure', request, idempotencyKey);
+  }
+
+  updateUnitOfMeasure(id: string, request: { name: string; arabicName: string | null }): Observable<void> {
+    return this.apiClient.put<void>(`/inventory/units-of-measure/${id}`, { id, ...request });
   }
 
   setUnitOfMeasureActive(id: string, isActive: boolean): Observable<void> {
