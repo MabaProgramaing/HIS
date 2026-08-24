@@ -17,10 +17,13 @@ public sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEven
         builder.Property(e => e.Result).HasMaxLength(32).IsRequired();
         builder.Property(e => e.IpAddress).HasMaxLength(64);
         builder.Property(e => e.Metadata).HasColumnType("jsonb");
+        builder.Property(e => e.EntityType).HasMaxLength(100);
+        builder.Property(e => e.Facility).HasMaxLength(300);
 
         builder.HasIndex(e => e.OccurredAt);
         builder.HasIndex(e => e.EventType);
         builder.HasIndex(e => e.ActorUserId);
         builder.HasIndex(e => e.SubjectUserId);
+        builder.HasIndex(e => e.PatientId);
     }
 }

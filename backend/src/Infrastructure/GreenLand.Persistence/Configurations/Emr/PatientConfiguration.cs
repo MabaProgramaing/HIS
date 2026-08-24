@@ -31,6 +31,7 @@ public sealed class PatientConfiguration : IEntityTypeConfiguration<Patient>
         builder.Property(p => p.City).HasMaxLength(100);
         builder.Property(p => p.NationalId).HasMaxLength(64);
         builder.Property(p => p.IsActive).IsRequired();
+        builder.Property(p => p.ConfidentialityLevel).IsRequired().HasConversion<string>().HasMaxLength(16);
 
         builder.Property(p => p.CreatedAt).IsRequired();
         builder.Property(p => p.RowVersion).IsConcurrencyToken();

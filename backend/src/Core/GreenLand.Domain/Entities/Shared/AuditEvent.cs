@@ -27,6 +27,14 @@ public sealed class AuditEvent
 
     public string? Metadata { get; private init; }
 
+    public Guid? PatientId { get; private init; }
+
+    public string? EntityType { get; private init; }
+
+    public Guid? EntityId { get; private init; }
+
+    public string? Facility { get; private init; }
+
     private AuditEvent()
     {
     }
@@ -38,7 +46,11 @@ public sealed class AuditEvent
         string? actorUsername = null,
         Guid? subjectUserId = null,
         string? ipAddress = null,
-        string? metadata = null)
+        string? metadata = null,
+        Guid? patientId = null,
+        string? entityType = null,
+        Guid? entityId = null,
+        string? facility = null)
     {
         if (string.IsNullOrWhiteSpace(eventType))
             throw new ArgumentException("Event type is required.", nameof(eventType));
@@ -55,7 +67,11 @@ public sealed class AuditEvent
             SubjectUserId = subjectUserId,
             Result = result,
             IpAddress = ipAddress,
-            Metadata = metadata
+            Metadata = metadata,
+            PatientId = patientId,
+            EntityType = entityType,
+            EntityId = entityId,
+            Facility = facility,
         };
     }
 }

@@ -44,7 +44,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 16 | Specialty Extensions | ✅ DONE — proved Phase 5's ClinicalNoteTemplate mechanism already IS the reusable specialty-extension pattern (§65/66/68/69/70, zero new code); one genuine exception (§67 Pregnancy) got a small new `PregnancyRecord` entity |
 | 17 | Clinical Decision Support | ✅ DONE — new `ClinicalAlert` entity + rule-evaluation handler reacting to the existing Phase-8 `MedicationOrderPrescribedDomainEvent`; only 2 of the spec's 9 "potential rules" honestly implementable (Allergy warning, Duplicate order); migration applied + full live walkthrough verified |
 | 18 | Interoperability | ✅ DONE — read-only FHIR R4 export mapping (Patient/Encounter/Condition/AllergyIntolerance/MedicationRequest) + DICOM Study/Series/Instance UID fields on ImagingStudy; confirmed Terminology (§71/§72) already existed via pre-session `ClinicalCode`; HL7 v2 explicitly deferred per spec's own words; migration applied + full live walkthrough verified |
-| 19 | Security Hardening | ⬜ NOT STARTED |
+| 19 | Security Hardening | ✅ DONE — review phase: clean permission/SQLi/[Authorize] sweeps across 118 commands/queries + 29 controllers; closed the 8-phase-old audit-trail gap (AuditEvent gained PatientId/EntityType/EntityId/Facility, GetPatientById now writes PatientChartViewed/SensitivePatientChartAccessed); new Patient.ConfidentialityLevel + break-glass access command; fixed a real NU1903 dependency vulnerability; migration applied + full live walkthrough verified |
 | 20 | Performance Engineering | ⬜ NOT STARTED |
 | 21 | End-to-End Clinical Testing | ⬜ NOT STARTED |
 | 22 | Production Readiness | ⬜ NOT STARTED |
@@ -55,8 +55,8 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-18 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**212/212 Domain tests, 249/249 Application tests, all green.** Frontend `his-emr`: build clean,
+**Phases 0-19 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**215/215 Domain tests, 257/257 Application tests, all green.** Frontend `his-emr`: build clean,
 lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors. Phase 10 went
 further than a boot check — it drove a full outpatient visit through the real HTTP API end to
@@ -239,13 +239,46 @@ touched: the Imaging tab's create form has never exposed `isExternal`/`sourceFac
 3 new DICOM fields) as UI — same shape as the standing Lab Results "Correct" action gap from Phase
 7, low priority, not this phase's job to fix.
 
-**Next phase: Phase 19 (Security Hardening).** Read the detailed numbered spec section(s) before
-assuming scope, per Decision #15 — the runbook heading lists "Permission review, Record-level
-authorization tests, File security, Break-glass verification, Audit verification, Sensitive data
-review." Note Decision #2a already deferred full chart-access audit logging (spec §86) to this
-exact phase specifically so it could be designed holistically — start there. "Break-glass" (emergency
-override access) has no existing mechanism anywhere in this codebase yet — check whether it's a
-real, scoped, buildable feature or another spec item needing the honest-subset treatment.
+**Phase 19 is done — see its session summary below.** Read §83-88 (Role-Based Clinical Access,
+Break-Glass Access, Sensitive Record Segmentation, Audit Trail, Privacy, Security) rather than the
+terse "Permission review, Record-level authorization tests, File security, Break-glass
+verification, Audit verification, Sensitive data review" heading — this phase's runbook verbs
+("review," "verification," "tests") mark it as substantially a review of 18 phases of accumulated
+code, not a new-feature phase. **Review findings, all verified with real sweeps, not memory**:
+every one of 118 EMR commands/queries has `IRequirePermission` (zero gaps), every one of 29 EMR
+controllers has `[Authorize]`, zero raw/unparameterized SQL exists anywhere (one
+`ExecuteSqlInterpolatedAsync` call in Inventory's concurrency lock — the EF-safe parameterized
+form, and its two interpolated values are `int` hashcodes anyway). 17 commands rely on domain-level
+`ArgumentException` guards instead of a dedicated FluentValidation validator — confirmed this is a
+minor error-taxonomy inconsistency (`Conflict` instead of `Validation` error codes), not a security
+gap (every one is still caught and converted, nothing reaches the DB unvalidated) — documented, not
+mass-fixed, to avoid disproportionate churn for a cosmetic finding. **Closed Decision #2a's
+8-phase-old promise**: `AuditEvent`/`IAuditService` gained `PatientId`/`EntityType`/`EntityId`/
+`Facility` (all optional, every existing auth/identity call site keeps compiling unchanged) and
+`GetPatientByIdQueryHandler` — the one place a chart is actually "opened" — now writes
+`PatientChartViewed` or `SensitivePatientChartAccessed` depending on the patient's new
+`ConfidentialityLevel` (Normal/Sensitive/Restricted, spec §85, a different grain from
+`ClinicalDocument`'s existing per-document confidentiality level). New
+`RecordBreakGlassAccessCommand` (spec §84) is the audit/accountability half of break-glass — an
+explicit, reason-required, always-audited action — deliberately does NOT gate normal reads behind a
+bypassable block, since wiring a real access-control gate into the shared cross-module
+`AuthorizationBehavior` pipeline was judged too high a blast radius for an autonomous, EMR-scoped
+session to make unreviewed (see Decision #20 and the blueprint §3 for the full reasoning). Also
+fixed a real `NU1903` high-severity dependency vulnerability (`SQLitePCLRaw.lib.e_sqlite3`
+2.1.11 → 2.1.13, test-only, confirmed no production exposure since Postgres/Npgsql is the real
+provider) that had been silently appearing in every test-run log this entire session. New migration
+`AddPatientConfidentialityAndAuditEventExtensions` — **caught and fixed a real bug in the
+autogenerated migration before applying it**: EF defaulted the new `ConfidentialityLevel` column to
+`defaultValue: ""` (empty string) for existing rows, which would have failed to deserialize back
+into the enum; corrected to `defaultValue: "Normal"` before running it against Postgres.
+
+**Next phase: Phase 20 (Performance Engineering).** Read the detailed numbered spec section(s)
+before assuming scope, per Decision #15 — the runbook heading lists "Benchmark: Patient chart
+load, Timeline, Lab history, Imaging history, Search, Concurrent users. Fix bottlenecks based on
+evidence." This is a "measure first" phase by its own instruction — don't guess at optimizations,
+profile the real, now-19-phases-large system against realistic data volumes first and let evidence
+decide what (if anything) needs fixing, matching this build's "verified reality over assumed
+correctness" discipline applied to performance instead of correctness this time.
 
 PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
 from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
@@ -1188,6 +1221,139 @@ DICOM/Terminology... based on actual integration priorities" heading. Wrote
    schema), so the practical impact is zero today — documented honestly rather than silently
    accepted or over-engineered around.
 
+## Session Summary (2026-08-24, continued) — Phase 19: Security Hardening
+
+Same session, continued autonomously overnight. Read §83 (Role-Based Clinical Access), §84
+(Break-Glass Access), §85 (Sensitive Record Segmentation), §86 (Audit Trail), §87 (Privacy), §88
+(Security) rather than the terse "Permission review/Record-level authorization tests/File
+security/Break-glass verification/Audit verification/Sensitive data review" heading. Wrote
+`PHASE_19_SECURITY_HARDENING_BLUEPRINT.md`.
+
+1. **This phase's own runbook verbs ("review," "verification," "tests") mark it as fundamentally
+   different from Phases 10-18** — a review of 18 phases of accumulated code plus a small number of
+   genuinely missing, real, bounded mechanisms the review reveals, not another "build feature Y"
+   phase. Ran the review *before* writing any code, not from memory:
+   - **Permission sweep** (§83): `grep`'d every `: ICommand<`/`: IQuery<` implementer in
+     `Features/Emr` (118 files) against `IRequirePermission` — zero gaps.
+   - **`[Authorize]` sweep** (§88): all 29 EMR controllers have it (58 matches / 29 files = exactly
+     2 each, `[ApiController]` + `[Authorize]`).
+   - **SQL injection sweep** (§88): `grep`'d for `FromSqlRaw`/`ExecuteSqlRaw`/`*Interpolated` across
+     the whole backend — one hit, `InventoryConcurrencyLock.cs`'s `ExecuteSqlInterpolatedAsync` for
+     a Postgres advisory lock. This is EF Core's *safe*, officially-parameterized interpolated-SQL
+     API (despite the `$"..."` syntax looking like raw concatenation), and its two interpolated
+     values are `int` hash codes, not user strings — confirmed clean, zero real injection surface
+     anywhere in this codebase.
+   - **FluentValidation coverage**: 73 commands, 56 dedicated validator files — investigated the
+     17-command gap rather than assuming it was fine or that it needed mass-fixing. Spot-checked
+     `RecordImagingReportCommandHandler` (a `Report` free-text field with no validator): the domain
+     entity's own `ArgumentException` guard (`ImagingStudy.RecordReport`) is caught by the handler
+     and correctly converted to a `Result.Failure` — nothing unvalidated reaches the database or
+     crashes the server. This is a real but *minor* finding (the 17 handlers return `Conflict`-typed
+     errors for what are really validation failures, an error-taxonomy inconsistency, not a security
+     hole) — documented, not mass-fixed with 17 new validator files, since that would be
+     disproportionate churn for a cosmetic-severity finding in a phase whose actual job is
+     verification, not refactoring.
+   - **Record-level authorization** (§83's Department/Facility/Patient-relationship dimensions):
+     confirmed no staff roster/department-assignment data model exists anywhere in this codebase —
+     building real record-level authorization would mean inventing an organizational structure this
+     session has no real information about. Honest gap, same class of decision as Phase 8's drug
+     interactions.
+2. **Closed Decision #2a's 8-phase-old promise**: §86 Audit Trail requires tracking
+   "User, Action, Time, **Patient, Entity, Record, Facility**" but `AuditEvent`
+   (`Domain/Entities/Shared/AuditEvent.cs`) only ever had identity-shaped fields (`ActorUserId`,
+   `ActorUsername`, `SubjectUserId`) — confirmed via `AuditEventTypes.cs`, which is 100%
+   auth/identity-shaped, that zero clinical "chart viewed"/"sensitive chart accessed" audit events
+   have ever existed in this build. Added `PatientId`/`EntityType`/`EntityId`/`Facility` as new
+   *optional* fields on `AuditEvent.Create`/`IAuditService.RecordAsync` (every existing
+   login/MFA/password/session/role-change call site keeps compiling unchanged, same "extend with
+   optional params" convention this build has used since Phase 12's `Complete()`). New
+   `ClinicalAuditEventTypes.cs` (separate from `AuditEventTypes`, mirroring the existing
+   `ClinicalTimelineEventTypes`-vs-`AuditEventTypes` split from Decision #2b) with
+   `PatientChartViewed`/`SensitivePatientChartAccessed`/`BreakGlassAccessRequested`.
+3. **`GetPatientByIdQueryHandler` is the first query handler in this entire codebase to call
+   `IAuditService`** — every prior caller across 18 phases was a command handler. This is the one
+   place a patient chart is actually "opened" (the frontend's patient-chart page fetches it once on
+   load), so it's the correct, single hook point — not every one of the 20+ per-tab list queries
+   (spec says "chart viewed," not "every tab click"), and deliberately *not*
+   `SearchPatientsQueryHandler` either (a search result list is browsing a directory, not opening a
+   chart — auditing every row of every search would be disproportionate noise, not what §86 means).
+4. **`Patient.ConfidentialityLevel`** (new enum, Normal/Sensitive/Restricted, spec §85) is a
+   deliberately separate, patient-level classification from `ClinicalDocument`'s existing
+   per-document `ConfidentialityLevel` (Phase 15) — different grain, both legitimate (a whole chart
+   can be sensitive, e.g. a staff member registered as a patient, independent of any one document's
+   sensitivity). `GetPatientByIdQueryHandler` picks `PatientChartViewed` vs
+   `SensitivePatientChartAccessed` based on this field — giving §86's two chart-audit event types a
+   real trigger condition, not an empty stub. New `ClassifyPatientConfidentialityCommand` for
+   reclassification, projected to `ClinicalTimelineEvent` (a reclassification is legitimate clinical
+   context for any clinician with chart access, not a secret from them — unlike break-glass, which
+   is audit-only, never duplicated onto the clinical timeline, per Decision #2b's clean split).
+5. **`RecordBreakGlassAccessCommand`** (spec §84) is the audit/accountability half of break-glass —
+   an explicit, reason-required, permission-gated (`emr:patients:break-glass`, new code, distinct
+   from ordinary `emr:patients:read`) action that writes a strong, structured
+   `BreakGlassAccessRequested` audit event (actor/patient/reason-in-metadata/timestamp — all
+   capturable now after step 2's extension). Satisfies §84's explicit "never implement break-glass
+   as a hidden admin bypass" — it's a permissioned, always-audited, explicit action. **Deliberately
+   does not gate normal reads behind a bypassable block**: since no record-level authorization
+   exists to break through (§1's finding), a real access-control gate would require touching the
+   shared, cross-module `AuthorizationBehavior` pipeline every module in this platform depends on —
+   judged too high a blast radius for an autonomous, EMR-scoped session to modify unreviewed. See
+   Decision #20 for the full reasoning.
+6. **Fixed a real `NU1903` high-severity dependency vulnerability**
+   (`SQLitePCLRaw.lib.e_sqlite3` 2.1.11, `GHSA-2m69-gcr7-jv3q`) that had been silently printing in
+   every test-run log this entire session without ever being investigated. Confirmed test-only
+   (transitive via `Microsoft.EntityFrameworkCore.Sqlite`, not reachable in production, which uses
+   Npgsql) — pinned a direct override to `SQLitePCLRaw.lib.e_sqlite3` 2.1.13 (latest 2.1.x patch,
+   avoided the 3.x major line to minimize breaking-change risk), confirmed `dotnet list package
+   --vulnerable` comes back clean, confirmed the full Application suite (249 tests, pre-Phase-19
+   count) still passes unchanged after the bump.
+7. **Caught a real bug in the autogenerated EF migration before applying it**:
+   `dotnet ef migrations add` defaulted the new non-nullable `Patients.ConfidentialityLevel` column
+   to `defaultValue: ""` (empty string) for backfilling existing rows — since the column is a
+   string-converted enum, an empty string would fail to deserialize back into
+   `PatientConfidentialityLevel` for any pre-existing patient row in a real deployment. Caught by
+   reading the generated migration file before running it (not assumed correct because `dotnet ef`
+   generated it), corrected to `defaultValue: "Normal"`. New migration
+   `AddPatientConfidentialityAndAuditEventExtensions`. New permission code
+   `emr:patients:break-glass` added to `IdentitySeeder.EmrPermissions`.
+8. Tests: 3 new Domain tests (`PatientTests` — default confidentiality, classify raises event,
+   classify to the same level is a no-op). 8 new Application tests across 4 files
+   (`GetPatientByIdQueryHandlerTests` gained 3 audit-focused tests + kept its original 2;
+   `ClassifyPatientConfidentialityCommandHandlerTests`; `RecordBreakGlassAccessCommandHandlerTests`;
+   `PatientConfidentialityChangedDomainEventHandlerTests`). Updated the shared `FakeAuditService`
+   test double's `RecordedAuditEvent` shape to capture the 4 new fields (purely additive — the 5
+   pre-existing Auth-feature test files that already used it needed no changes, since they only read
+   `.Events` via property access, never positional construction). Final backend suite: **215/215
+   Domain, 257/257 Application — all green.**
+9. Frontend: `Patient`/`CreatePatientRequest` gained `confidentialityLevel`; new
+   `classifyConfidentiality`/`recordBreakGlassAccess` methods on `PatientService`. Added a
+   confidentiality badge and a break-glass action directly to `PatientHeaderComponent` (shown only
+   for Sensitive/Restricted patients) — this is the one component every chart view already passes
+   through, matching where the backend hook landed. Kept the action inside the header component
+   itself (injecting `PatientService`/`ToastService` directly) rather than emitting an `Output()` up
+   to the page component, consistent with how every chart tab component in this build already
+   injects its own services rather than routing everything through a parent. Build clean, lint
+   clean, 6/6 tests green (no new component-level tests, matching every other chart-UI change this
+   build has made).
+10. **Live walkthrough against real Postgres, not just unit tests**: created a Normal-confidentiality
+    patient, opened the chart once (confirmed exactly one `PatientChartViewed` audit row),
+    reclassified to Restricted, opened the chart again (confirmed a *second* audit row, this time
+    correctly `SensitivePatientChartAccessed`), recorded a break-glass access with a real reason
+    (confirmed the audit row's `Metadata` JSONB column carries the exact reason text), confirmed an
+    empty break-glass reason 400s, confirmed classifying with an invalid enum string 400s, and
+    confirmed the confidentiality reclassification shows correctly in the patient's
+    `ClinicalTimelineEvent` feed. **Found and immediately resolved a false-alarm test failure**:
+    testing "break-glass on an unknown patient" with the all-zeros GUID
+    (`00000000-...-000000000000`) returned 400, not the expected 404 — investigated rather than
+    assumed a bug, and confirmed it's `FluentValidation`'s `.NotEmpty()` on the `Guid PatientId`
+    correctly rejecting `Guid.Empty` *before* the handler ever runs (an all-zeros GUID is never a
+    real ID in this Guid-v7-based system, so 400 is actually more correct than 404 here) — retested
+    with a proper random, syntactically-valid, non-existent GUID and confirmed the real 404 path
+    works exactly as coded. Recorded here so the same false alarm isn't re-investigated from scratch
+    next time a break-glass/not-found test is written.
+11. Cleanup: deleted the test patient (cascading to its 3 audit events and 2 timeline events) via a
+    transactional `psql` script scoped by `PatientId`. Verified 0 rows remain. Stopped the API
+    process.
+
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
 Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
@@ -1652,6 +1818,27 @@ Architectural decisions made during the build, with rationale. Append-only.
     `ClinicalCode` had already solved this phase's "Terminology" requirement before the phase even
     began. This is now a standing first step for any new phase, not just a lesson from one prior
     phase.
+20. **2026-08-24 — A security-critical, cross-cutting, shared-infrastructure change (the
+    `AuthorizationBehavior` pipeline every module in this platform depends on) is a different risk
+    class from an EMR-scoped feature, even inside a "Security Hardening" phase whose whole job is
+    security work.** Phase 19 built `RecordBreakGlassAccessCommand` (spec §84) but deliberately did
+    NOT wire a real access-control gate for `Restricted`-classified patients that break-glass would
+    bypass — doing that correctly would mean modifying the shared `AuthorizationBehavior` used by
+    every command/query across every module (billing/pharmacy/lab/inventory/hr, not just EMR), in an
+    autonomous session with no human review before the change ships. This is a deliberate,
+    proportionate pullback, not scope-cutting for convenience: the *value* of break-glass — an
+    explicit, reason-required, always-audited action creating real accountability — holds even
+    without a bypassable block behind it, and the blast radius of getting a cross-module
+    authorization change wrong (locking out or wrongly admitting access platform-wide) is
+    categorically worse than the blast radius of any single EMR feature this build has shipped so
+    far. **Rule of thumb for future phases**: "security hardening" work that stays inside one
+    module's own command/query/entity boundary (adding audit fields, adding a classification enum,
+    adding a new permission-gated command) is proportionate for an autonomous EMR-scoped session;
+    work that requires modifying shared, cross-module infrastructure genuinely warrants pausing for
+    review even under a standing "don't stop" directive, because the cost of an unreviewed mistake
+    there is platform-wide, not feature-local. Documented explicitly as a named gap (not silently
+    dropped) precisely so a future session with the right context/review capacity picks it up
+    deliberately rather than rediscovering the gap from scratch.
 
 ---
 

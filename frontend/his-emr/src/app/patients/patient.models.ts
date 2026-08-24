@@ -1,5 +1,7 @@
 export type BiologicalSex = 'Unknown' | 'Male' | 'Female' | 'Other';
 
+export type PatientConfidentialityLevel = 'Normal' | 'Sensitive' | 'Restricted';
+
 export type BloodType =
   | 'Unknown'
   | 'APositive'
@@ -27,6 +29,7 @@ export interface Patient {
   city: string | null;
   nationalId: string | null;
   isActive: boolean;
+  confidentialityLevel: PatientConfidentialityLevel;
   createdAt: string;
 }
 
@@ -73,6 +76,8 @@ export const BLOOD_TYPE_OPTIONS: BloodType[] = [
   'OPositive',
   'ONegative',
 ];
+
+export const PATIENT_CONFIDENTIALITY_LEVEL_OPTIONS: PatientConfidentialityLevel[] = ['Normal', 'Sensitive', 'Restricted'];
 
 export function fullName(patient: Pick<Patient, 'firstName' | 'lastName' | 'middleName'>): string {
   return patient.middleName

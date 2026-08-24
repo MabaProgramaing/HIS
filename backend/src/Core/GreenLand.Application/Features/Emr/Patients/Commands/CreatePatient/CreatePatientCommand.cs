@@ -16,7 +16,8 @@ public sealed record CreatePatientCommand(
     string? Email,
     string? AddressLine,
     string? City,
-    string? NationalId) : ICommand<Result<Guid>>, IRequirePermission
+    string? NationalId,
+    PatientConfidentialityLevel ConfidentialityLevel = PatientConfidentialityLevel.Normal) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:patients:write";
 }

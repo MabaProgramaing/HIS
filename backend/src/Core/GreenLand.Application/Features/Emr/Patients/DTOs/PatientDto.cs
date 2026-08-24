@@ -16,4 +16,5 @@ public sealed record PatientDto(
     string? City,
     string? NationalId,
     bool IsActive,
+    string ConfidentialityLevel,
     DateTimeOffset CreatedAt);

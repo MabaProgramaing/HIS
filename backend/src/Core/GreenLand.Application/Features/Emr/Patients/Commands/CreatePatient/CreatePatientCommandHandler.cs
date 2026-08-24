@@ -31,7 +31,8 @@ public sealed class CreatePatientCommandHandler(IUnitOfWork unitOfWork, IApplica
             request.Email,
             request.AddressLine,
             request.City,
-            request.NationalId);
+            request.NationalId,
+            request.ConfidentialityLevel);
 
         var repository = unitOfWork.Repository<Patient>();
         await repository.AddAsync(patient, cancellationToken);
