@@ -1,7 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { ItemService } from '../items/item.service';
 import { Item } from '../items/item.models';
@@ -21,7 +27,19 @@ const TRANSACTION_TYPES: InventoryTransactionType[] = [
 @Component({
   selector: 'his-inventory-ledger-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, InventoryNavComponent, DatePipe],
+  imports: [
+    AppShellLayoutComponent,
+    FormsModule,
+    ReactiveFormsModule,
+    InventoryNavComponent,
+    DatePipe,
+    ButtonModule,
+    CardModule,
+    InputTextModule,
+    SelectModule,
+    TableModule,
+    TagModule,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -32,51 +50,79 @@ const TRANSACTION_TYPES: InventoryTransactionType[] = [
         <h1>Stock &amp; Ledger</h1>
 
         <div class="ledger-page__selectors">
-          <label class="ledger-page__field">
+          <label class="ledger-page__field" for="ledger-item-select">
             Item
-            <select [formControl]="itemControl" (change)="onSelectionChange()">
-              <option [ngValue]="null">Select item...</option>
-              @for (item of items(); track item.id) {
-                <option [ngValue]="item.id">{{ item.code }} — {{ item.name }}</option>
-              }
-            </select>
+            <p-select
+              inputId="ledger-item-select"
+              [formControl]="itemControl"
+              [options]="items()"
+              optionLabel="code"
+              optionValue="id"
+              placeholder="Select item..."
+              (onChange)="onSelectionChange()"
+            >
+              <ng-template #selectedItem let-selected>
+                {{ itemLabel(selected) }}
+              </ng-template>
+              <ng-template #item let-option>
+                {{ itemLabel(option) }}
+              </ng-template>
+            </p-select>
           </label>
 
-          <label class="ledger-page__field">
+          <label class="ledger-page__field" for="ledger-warehouse-select">
             Warehouse
-            <select [formControl]="warehouseControl" (change)="onSelectionChange()">
-              <option [ngValue]="null">Select warehouse...</option>
-              @for (warehouse of warehouses(); track warehouse.id) {
-                <option [ngValue]="warehouse.id">{{ warehouse.code }} — {{ warehouse.name }}</option>
-              }
-            </select>
+            <p-select
+              inputId="ledger-warehouse-select"
+              [formControl]="warehouseControl"
+              [options]="warehouses()"
+              optionLabel="code"
+              optionValue="id"
+              placeholder="Select warehouse..."
+              (onChange)="onSelectionChange()"
+            >
+              <ng-template #selectedItem let-selected>
+                {{ warehouseLabel(selected) }}
+              </ng-template>
+              <ng-template #item let-option>
+                {{ warehouseLabel(option) }}
+              </ng-template>
+            </p-select>
           </label>
         </div>
 
         @if (itemControl.value && warehouseControl.value) {
-          <section class="ledger-page__balance">
-            <strong>On hand:</strong> {{ balance() ?? '—' }}
-          </section>
+          <p-card>
+            <span class="ledger-page__balance-label">On hand</span>
+            <span class="ledger-page__balance-value">{{ balance() ?? '—' }}</span>
+          </p-card>
 
-          <form [formGroup]="postForm" (ngSubmit)="postTransaction()" class="ledger-page__post-form">
-            <label class="ledger-page__field">
-              Type
-              <select formControlName="type">
-                @for (type of transactionTypes; track type) {
-                  <option [value]="type">{{ type }}</option>
-                }
-              </select>
-            </label>
+          <p-card header="Post Transaction">
+            <form [formGroup]="postForm" (ngSubmit)="postTransaction()" class="ledger-page__post-form">
+              <label class="ledger-page__field" for="ledger-post-type">
+                Type
+                <p-select inputId="ledger-post-type" formControlName="type" [options]="transactionTypes" />
+              </label>
 
-            <gl-input label="Quantity" type="number" formControlName="quantity" />
-            <gl-input label="Reference Number" formControlName="referenceNumber" />
-            <gl-input label="Reason Code" formControlName="reasonCode" />
+              <label class="ledger-page__field">
+                Quantity
+                <input pInputText type="number" formControlName="quantity" />
+              </label>
+              <label class="ledger-page__field">
+                Reference Number
+                <input pInputText formControlName="referenceNumber" />
+              </label>
+              <label class="ledger-page__field">
+                Reason Code
+                <input pInputText formControlName="reasonCode" />
+              </label>
 
-            <gl-button [loading]="posting()" [disabled]="postForm.invalid">Post Transaction</gl-button>
-          </form>
+              <p-button type="submit" [loading]="posting()" [disabled]="postForm.invalid" label="Post Transaction" />
+            </form>
+          </p-card>
 
-          <table class="ledger-page__table">
-            <thead>
+          <p-table [value]="transactions()" [loading]="loadingTransactions()" dataKey="id">
+            <ng-template #header>
               <tr>
                 <th>Date</th>
                 <th>Type</th>
@@ -86,50 +132,52 @@ const TRANSACTION_TYPES: InventoryTransactionType[] = [
                 <th>By</th>
                 <th></th>
               </tr>
-            </thead>
-            <tbody>
-              @if (loadingTransactions()) {
-                <tr><td colspan="7">Loading...</td></tr>
-              } @else if (transactions().length === 0) {
-                <tr><td colspan="7">No transactions yet.</td></tr>
-              } @else {
-                @for (transaction of transactions(); track transaction.id) {
-                  <tr>
-                    <td>{{ transaction.createdAt | date: 'short' }}</td>
-                    <td>{{ transaction.type }}</td>
-                    <td>{{ transaction.quantity }}</td>
-                    <td>{{ transaction.referenceNumber || '—' }}</td>
-                    <td>{{ transaction.reasonCode || '—' }}</td>
-                    <td>{{ transaction.createdBy || '—' }}</td>
-                    <td>
-                      @if (transaction.reversalOfTransactionId) {
-                        <span class="ledger-page__reversal-badge">reversal</span>
-                      } @else if (reversingTransactionId() === transaction.id) {
-                        <div class="ledger-page__reverse-inline">
-                          <gl-input label="" placeholder="Reason" [formControl]="reverseReasonControl" />
-                          <gl-button
-                            variant="danger"
-                            [loading]="reversing()"
-                            [disabled]="reverseReasonControl.invalid"
-                            (pressed)="confirmReversal(transaction.id, itemControl.value!, warehouseControl.value!)"
-                          >
-                            Confirm
-                          </gl-button>
-                          <gl-button variant="secondary" (pressed)="cancelReversal()">Cancel</gl-button>
-                        </div>
-                      } @else {
-                        <gl-button variant="ghost" (pressed)="startReversal(transaction.id)">Reverse</gl-button>
-                      }
-                    </td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
+            </ng-template>
+            <ng-template #body let-transaction>
+              <tr>
+                <td>{{ transaction.createdAt | date: 'short' }}</td>
+                <td>{{ transaction.type }}</td>
+                <td>{{ transaction.quantity }}</td>
+                <td>{{ transaction.referenceNumber || '—' }}</td>
+                <td>{{ transaction.reasonCode || '—' }}</td>
+                <td>{{ transaction.createdBy || '—' }}</td>
+                <td>
+                  @if (transaction.reversalOfTransactionId) {
+                    <p-tag severity="info" value="Reversal" />
+                  } @else if (reversingTransactionId() === transaction.id) {
+                    <div class="ledger-page__reverse-inline">
+                      <input pInputText placeholder="Reason" [formControl]="reverseReasonControl" />
+                      <p-button
+                        severity="danger"
+                        [loading]="reversing()"
+                        [disabled]="reverseReasonControl.invalid"
+                        label="Confirm"
+                        (onClick)="confirmReversal(transaction.id, itemControl.value!, warehouseControl.value!)"
+                      />
+                      <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelReversal()" />
+                    </div>
+                  } @else {
+                    <p-button severity="secondary" [text]="true" label="Reverse" (onClick)="startReversal(transaction.id)" />
+                  }
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="7">
+                  <div class="ledger-page__empty">
+                    <i class="pi pi-history ledger-page__empty-icon" aria-hidden="true"></i>
+                    <p class="ledger-page__empty-title">No transactions yet</p>
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
         }
       </div>
     </gl-app-shell-layout>
   `,
+  styleUrl: './ledger.page.scss',
 })
 export class LedgerPage {
   private readonly itemService = inject(ItemService);
@@ -163,6 +211,14 @@ export class LedgerPage {
   constructor() {
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
+  }
+
+  protected itemLabel(item: Item | undefined): string {
+    return item ? `${item.code} — ${item.name}` : '';
+  }
+
+  protected warehouseLabel(warehouse: Warehouse | undefined): string {
+    return warehouse ? `${warehouse.code} — ${warehouse.name}` : '';
   }
 
   protected onSelectionChange(): void {

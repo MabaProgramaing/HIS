@@ -65,9 +65,10 @@ import { ItemService } from './item.service';
             <div class="item-form__section-title">Classification</div>
 
             <div class="item-form__row">
-              <label class="item-form__field">
+              <label class="item-form__field" for="item-form-category">
                 Category <span class="item-form__required" aria-hidden="true">*</span>
                 <p-select
+                  inputId="item-form-category"
                   formControlName="categoryId"
                   [options]="categories()"
                   optionLabel="name"
@@ -76,9 +77,10 @@ import { ItemService } from './item.service';
                 />
               </label>
 
-              <label class="item-form__field">
+              <label class="item-form__field" for="item-form-uom">
                 Base Unit of Measure <span class="item-form__required" aria-hidden="true">*</span>
                 <p-select
+                  inputId="item-form-uom"
                   formControlName="baseUomId"
                   [options]="unitsOfMeasure()"
                   optionLabel="name"
@@ -91,13 +93,13 @@ import { ItemService } from './item.service';
             <div class="item-form__section-title">Tracking</div>
 
             <div class="item-form__checkbox-row">
-              <label class="item-form__checkbox">
-                <p-checkbox formControlName="lotTrackingRequired" [binary]="true" />
+              <label class="item-form__checkbox" for="item-form-lot-tracking">
+                <p-checkbox inputId="item-form-lot-tracking" formControlName="lotTrackingRequired" [binary]="true" />
                 Lot tracking required
               </label>
 
-              <label class="item-form__checkbox">
-                <p-checkbox formControlName="expiryTrackingRequired" [binary]="true" />
+              <label class="item-form__checkbox" for="item-form-expiry-tracking">
+                <p-checkbox inputId="item-form-expiry-tracking" formControlName="expiryTrackingRequired" [binary]="true" />
                 Expiry tracking required
               </label>
             </div>

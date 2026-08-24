@@ -1,15 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ButtonComponent,
-  ConfirmDialogService,
-  InputComponent,
-  ToastService,
-} from '@greenland/his-shared';
-import { EmptyStateComponent } from '../shared/empty-state.component';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { CheckboxModule } from 'primeng/checkbox';
+import { InputTextModule } from 'primeng/inputtext';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { StatusBadgeComponent } from '../shared/status-badge.component';
 import { Supplier } from './supplier.models';
 import { SupplierService } from './supplier.service';
 
@@ -18,12 +16,15 @@ import { SupplierService } from './supplier.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
-    ButtonComponent,
-    InputComponent,
+    FormsModule,
     ReactiveFormsModule,
     InventoryNavComponent,
-    EmptyStateComponent,
-    StatusBadgeComponent,
+    ButtonModule,
+    CardModule,
+    CheckboxModule,
+    InputTextModule,
+    TableModule,
+    TagModule,
   ],
   template: `
     <gl-app-shell-layout>
@@ -35,65 +36,90 @@ import { SupplierService } from './supplier.service';
         <h1>Suppliers</h1>
 
         <div class="supplier-page__grid">
-          <section class="supplier-page__card">
-            <h2 class="supplier-page__card-title">New Supplier</h2>
-
+          <p-card header="New Supplier">
             <form [formGroup]="form" (ngSubmit)="create()" class="supplier-page__form">
-              <gl-input label="Code" formControlName="code" [required]="true" />
-              <gl-input label="Name" formControlName="name" [required]="true" />
-              <gl-input label="Contact Email" formControlName="contactEmail" type="email" />
-              <gl-input label="Contact Phone" formControlName="contactPhone" />
+              <label class="supplier-page__field">
+                Code <span class="supplier-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="code" />
+              </label>
+              <label class="supplier-page__field">
+                Name <span class="supplier-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" />
+              </label>
+              <label class="supplier-page__field">
+                Contact Email
+                <input pInputText type="email" formControlName="contactEmail" />
+              </label>
+              <label class="supplier-page__field">
+                Contact Phone
+                <input pInputText formControlName="contactPhone" />
+              </label>
 
               <div class="supplier-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Add Supplier</gl-button>
+                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Supplier" />
               </div>
             </form>
-          </section>
+          </p-card>
 
-          <section class="supplier-page__card">
-            <div class="supplier-page__card-header">
-              <h2 class="supplier-page__card-title">Suppliers</h2>
-              <label class="supplier-page__toggle">
-                <input type="checkbox" [checked]="showInactive()" (change)="toggleShowInactive()" />
-                Show inactive
-              </label>
-            </div>
-
-            @if (suppliers().length === 0) {
-              <his-inventory-empty-state icon="🚚" title="No suppliers yet" subtitle="Add one using the form on the left." />
-            } @else {
-              <div class="supplier-page__table-wrap">
-                <table class="supplier-page__table">
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Phone</th>
-                      <th>Status</th>
-                      <th class="supplier-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (supplier of suppliers(); track supplier.id) {
-                      <tr>
-                        <td class="supplier-page__code">{{ supplier.code }}</td>
-                        <td>{{ supplier.name }}</td>
-                        <td>{{ supplier.contactEmail || '—' }}</td>
-                        <td>{{ supplier.contactPhone || '—' }}</td>
-                        <td><his-inventory-status-badge [isActive]="supplier.isActive" /></td>
-                        <td class="supplier-page__actions-col">
-                          <gl-button variant="ghost" (pressed)="toggleActive(supplier)">
-                            {{ supplier.isActive ? 'Deactivate' : 'Activate' }}
-                          </gl-button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
+          <p-card>
+            <ng-template #header>
+              <div class="supplier-page__card-header">
+                <span class="supplier-page__card-title">Suppliers</span>
+                <label class="supplier-page__toggle" for="supplier-show-inactive">
+                  <p-checkbox
+                    inputId="supplier-show-inactive"
+                    [ngModel]="showInactive()"
+                    (ngModelChange)="toggleShowInactive()"
+                    [binary]="true"
+                  />
+                  Show inactive
+                </label>
               </div>
-            }
-          </section>
+            </ng-template>
+
+            <p-table [value]="suppliers()" dataKey="id" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Code</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Status</th>
+                  <th class="supplier-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-supplier>
+                <tr>
+                  <td class="supplier-page__code">{{ supplier.code }}</td>
+                  <td>{{ supplier.name }}</td>
+                  <td>{{ supplier.contactEmail || '—' }}</td>
+                  <td>{{ supplier.contactPhone || '—' }}</td>
+                  <td>
+                    <p-tag [severity]="supplier.isActive ? 'success' : 'secondary'" [value]="supplier.isActive ? 'Active' : 'Inactive'" />
+                  </td>
+                  <td class="supplier-page__actions-col">
+                    <p-button
+                      severity="secondary"
+                      [text]="true"
+                      [label]="supplier.isActive ? 'Deactivate' : 'Activate'"
+                      (onClick)="toggleActive(supplier)"
+                    />
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="6">
+                    <div class="supplier-page__empty">
+                      <i class="pi pi-truck supplier-page__empty-icon" aria-hidden="true"></i>
+                      <p class="supplier-page__empty-title">No suppliers yet</p>
+                      <p class="supplier-page__empty-subtitle">Add one using the form on the left.</p>
+                    </div>
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </p-card>
         </div>
       </div>
     </gl-app-shell-layout>

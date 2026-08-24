@@ -22,21 +22,12 @@
   }
 }
 
-.supplier-page__card {
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
-}
-
 .supplier-page__card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--gl-space-3);
+  width: 100%;
 }
 
 .supplier-page__card-title {
@@ -53,11 +44,6 @@
   color: var(--gl-color-text-muted);
   cursor: pointer;
   white-space: nowrap;
-
-  input[type='checkbox'] {
-    accent-color: var(--gl-color-primary);
-    cursor: pointer;
-  }
 }
 
 .supplier-page__form {
@@ -66,37 +52,27 @@
   gap: var(--gl-space-4);
 }
 
+.supplier-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input {
+    width: 100%;
+  }
+}
+
+.supplier-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
 .supplier-page__form-actions {
   display: flex;
   justify-content: flex-end;
-}
-
-.supplier-page__table-wrap {
-  overflow-x: auto;
-}
-
-.supplier-page__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
-
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3);
-    border-bottom: 1px solid var(--gl-color-border);
-    vertical-align: middle;
-  }
-
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  tbody tr:hover {
-    background: var(--gl-color-surface);
-  }
 }
 
 .supplier-page__code {
@@ -107,4 +83,32 @@
 .supplier-page__actions-col {
   text-align: right;
   white-space: nowrap;
+}
+
+.supplier-page__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-8) var(--gl-space-4);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}
+
+.supplier-page__empty-icon {
+  font-size: 2.25rem;
+  opacity: 0.7;
+}
+
+.supplier-page__empty-title {
+  margin: 0;
+  font-size: var(--gl-font-size-base);
+  font-weight: 600;
+  color: var(--gl-color-text);
+}
+
+.supplier-page__empty-subtitle {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
 }

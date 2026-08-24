@@ -1,15 +1,27 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { PurchaseOrderSummary } from './purchase-order.models';
+import { PurchaseOrderStatus, PurchaseOrderSummary } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
+
+const STATUS_SEVERITY: Record<PurchaseOrderStatus, 'secondary' | 'info' | 'success' | 'warn' | 'danger'> = {
+  Draft: 'secondary',
+  Submitted: 'info',
+  Approved: 'info',
+  PartiallyReceived: 'warn',
+  Received: 'success',
+  Cancelled: 'danger',
+};
 
 @Component({
   selector: 'his-inventory-purchase-order-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, RouterLink, InventoryNavComponent, DatePipe],
+  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, DatePipe, ButtonModule, TableModule, TagModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -19,11 +31,11 @@ import { PurchaseOrderService } from './purchase-order.service';
       <div class="purchase-order-list">
         <header class="purchase-order-list__header">
           <h1>Purchase Orders</h1>
-          <gl-button routerLink="/purchase-orders/new">New Purchase Order</gl-button>
+          <p-button icon="pi pi-plus" label="New Purchase Order" routerLink="/purchase-orders/new" />
         </header>
 
-        <table class="purchase-order-list__table">
-          <thead>
+        <p-table [value]="orders()" [loading]="loading()" dataKey="id" [rowHover]="true">
+          <ng-template #header>
             <tr>
               <th>Number</th>
               <th>Supplier</th>
@@ -31,32 +43,43 @@ import { PurchaseOrderService } from './purchase-order.service';
               <th>Status</th>
               <th>Created</th>
             </tr>
-          </thead>
-          <tbody>
-            @if (loading()) {
-              <tr><td colspan="5">Loading...</td></tr>
-            } @else if (orders().length === 0) {
-              <tr><td colspan="5">No purchase orders yet.</td></tr>
-            } @else {
-              @for (order of orders(); track order.id) {
-                <tr (click)="open(order)" class="purchase-order-list__row">
-                  <td>{{ order.number }}</td>
-                  <td>{{ order.supplierName }}</td>
-                  <td>{{ order.warehouseName }}</td>
-                  <td>{{ order.status }}</td>
-                  <td>{{ order.createdAt | date: 'short' }}</td>
-                </tr>
-              }
-            }
-          </tbody>
-        </table>
+          </ng-template>
+          <ng-template #body let-order>
+            <tr (click)="open(order)" class="purchase-order-list__row">
+              <td>{{ order.number }}</td>
+              <td>{{ order.supplierName }}</td>
+              <td>{{ order.warehouseName }}</td>
+              <td><p-tag [severity]="severity(order.status)" [value]="order.status" /></td>
+              <td>{{ order.createdAt | date: 'short' }}</td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr>
+              <td colspan="5">
+                <div class="purchase-order-list__empty">
+                  <i class="pi pi-file purchase-order-list__empty-icon" aria-hidden="true"></i>
+                  <p class="purchase-order-list__empty-title">No purchase orders yet</p>
+                </div>
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
 
         @if (hasMore()) {
-          <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+          <div class="purchase-order-list__load-more">
+            <p-button
+              severity="secondary"
+              [outlined]="true"
+              [loading]="loading()"
+              label="Load more"
+              (onClick)="loadMore()"
+            />
+          </div>
         }
       </div>
     </gl-app-shell-layout>
   `,
+  styleUrl: './purchase-order-list.page.scss',
 })
 export class PurchaseOrderListPage {
   private readonly purchaseOrderService = inject(PurchaseOrderService);
@@ -71,6 +94,10 @@ export class PurchaseOrderListPage {
 
   constructor() {
     this.load(true);
+  }
+
+  protected severity(status: PurchaseOrderStatus): 'secondary' | 'info' | 'success' | 'warn' | 'danger' {
+    return STATUS_SEVERITY[status];
   }
 
   protected loadMore(): void {

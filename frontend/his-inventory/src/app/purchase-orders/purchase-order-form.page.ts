@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
@@ -14,7 +18,15 @@ import { PurchaseOrderService } from './purchase-order.service';
 @Component({
   selector: 'his-inventory-purchase-order-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, InventoryNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ReactiveFormsModule,
+    InventoryNavComponent,
+    ButtonModule,
+    CardModule,
+    InputTextModule,
+    SelectModule,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,59 +36,86 @@ import { PurchaseOrderService } from './purchase-order.service';
       <div class="purchase-order-form">
         <h1>New Purchase Order</h1>
 
-        <form [formGroup]="form" (ngSubmit)="save()">
-          <label class="purchase-order-form__field">
-            Supplier
-            <select formControlName="supplierId">
-              <option [ngValue]="null">Select supplier...</option>
-              @for (supplier of suppliers(); track supplier.id) {
-                <option [ngValue]="supplier.id">{{ supplier.name }}</option>
+        <p-card>
+          <form [formGroup]="form" (ngSubmit)="save()" class="purchase-order-form__form">
+            <div class="purchase-order-form__row">
+              <label class="purchase-order-form__field" for="po-form-supplier">
+                Supplier
+                <p-select
+                  inputId="po-form-supplier"
+                  formControlName="supplierId"
+                  [options]="suppliers()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select supplier..."
+                />
+              </label>
+
+              <label class="purchase-order-form__field" for="po-form-warehouse">
+                Warehouse
+                <p-select
+                  inputId="po-form-warehouse"
+                  formControlName="warehouseId"
+                  [options]="warehouses()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select warehouse..."
+                />
+              </label>
+            </div>
+
+            <div class="purchase-order-form__section-title">Lines</div>
+
+            <div formArrayName="lines" class="purchase-order-form__lines">
+              @for (line of lines.controls; track $index; let i = $index) {
+                <div [formGroupName]="i" class="purchase-order-form__line">
+                  <label class="purchase-order-form__field" [attr.for]="'po-form-line-item-' + i">
+                    Item
+                    <p-select
+                      [inputId]="'po-form-line-item-' + i"
+                      formControlName="itemId"
+                      [options]="items()"
+                      optionLabel="code"
+                      optionValue="id"
+                      placeholder="Select item..."
+                    >
+                      <ng-template #selectedItem let-selected>
+                        {{ itemLabel(selected) }}
+                      </ng-template>
+                      <ng-template #item let-option>
+                        {{ itemLabel(option) }}
+                      </ng-template>
+                    </p-select>
+                  </label>
+
+                  <label class="purchase-order-form__field">
+                    Quantity
+                    <input pInputText type="number" formControlName="orderedQuantity" />
+                  </label>
+
+                  <p-button
+                    severity="secondary"
+                    [text]="true"
+                    icon="pi pi-trash"
+                    label="Remove"
+                    (onClick)="removeLine(i)"
+                  />
+                </div>
               }
-            </select>
-          </label>
+            </div>
 
-          <label class="purchase-order-form__field">
-            Warehouse
-            <select formControlName="warehouseId">
-              <option [ngValue]="null">Select warehouse...</option>
-              @for (warehouse of warehouses(); track warehouse.id) {
-                <option [ngValue]="warehouse.id">{{ warehouse.name }}</option>
-              }
-            </select>
-          </label>
+            <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" label="Add Line" (onClick)="addLine()" />
 
-          <h2>Lines</h2>
-
-          <div formArrayName="lines">
-            @for (line of lines.controls; track $index; let i = $index) {
-              <div [formGroupName]="i" class="purchase-order-form__line">
-                <label class="purchase-order-form__field">
-                  Item
-                  <select formControlName="itemId">
-                    <option [ngValue]="null">Select item...</option>
-                    @for (item of items(); track item.id) {
-                      <option [ngValue]="item.id">{{ item.code }} — {{ item.name }}</option>
-                    }
-                  </select>
-                </label>
-
-                <gl-input label="Quantity" type="number" formControlName="orderedQuantity" />
-
-                <gl-button variant="ghost" (pressed)="removeLine(i)">Remove</gl-button>
-              </div>
-            }
-          </div>
-
-          <gl-button variant="secondary" (pressed)="addLine()">Add Line</gl-button>
-
-          <div class="purchase-order-form__actions">
-            <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Create</gl-button>
-          </div>
-        </form>
+            <div class="purchase-order-form__actions">
+              <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancel()" />
+              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Create" />
+            </div>
+          </form>
+        </p-card>
       </div>
     </gl-app-shell-layout>
   `,
+  styleUrl: './purchase-order-form.page.scss',
 })
 export class PurchaseOrderFormPage {
   private readonly purchaseOrderService = inject(PurchaseOrderService);
@@ -106,6 +145,10 @@ export class PurchaseOrderFormPage {
     this.supplierService.list().subscribe((suppliers) => this.suppliers.set(suppliers));
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+  }
+
+  protected itemLabel(item: Item | undefined): string {
+    return item ? `${item.code} — ${item.name}` : '';
   }
 
   protected addLine(): void {
