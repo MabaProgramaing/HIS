@@ -124,28 +124,9 @@
   }
 }
 
-.warehouse-page__list-item {
-  appearance: none;
-  border: none;
-  background: transparent;
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-  padding: var(--gl-space-2) var(--gl-space-3);
-  font-family: var(--gl-font-family);
-  font-size: var(--gl-font-size-base);
-  color: var(--gl-color-text);
-  cursor: pointer;
-  border-radius: var(--gl-radius);
-
-  &--selected {
-    background: color-mix(in srgb, var(--gl-color-primary) 10%, transparent);
-    color: var(--gl-color-primary);
-    font-weight: 600;
-  }
+.warehouse-page__actions-col {
+  text-align: right;
+  white-space: nowrap;
 }
 
 .warehouse-page__location-name {

@@ -5,6 +5,7 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
+import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { Warehouse, WarehouseLocation } from './warehouse.models';
@@ -22,6 +23,7 @@ import { WarehouseService } from './warehouse.service';
     CardModule,
     CheckboxModule,
     InputTextModule,
+    TableModule,
     TagModule,
   ],
   template: `
@@ -78,28 +80,37 @@ import { WarehouseService } from './warehouse.service';
                 <p class="warehouse-page__empty-subtitle">Add one using the form on the left.</p>
               </div>
             } @else {
-              <ul class="warehouse-page__list">
-                @for (warehouse of warehouses(); track warehouse.id) {
-                  <li class="warehouse-page__list-row">
-                    <button
-                      type="button"
-                      class="warehouse-page__list-item"
-                      [class.warehouse-page__list-item--selected]="selectedWarehouse()?.id === warehouse.id"
-                      (click)="selectWarehouse(warehouse)"
-                    >
-                      <span class="warehouse-page__code">{{ warehouse.code }}</span>
-                      <span>{{ warehouse.name }}</span>
-                      <p-tag [severity]="warehouse.isActive ? 'success' : 'secondary'" [value]="warehouse.isActive ? 'Active' : 'Inactive'" />
-                    </button>
-                    <p-button
-                      severity="secondary"
-                      [text]="true"
-                      [label]="warehouse.isActive ? 'Deactivate' : 'Activate'"
-                      (onClick)="toggleWarehouseActive(warehouse)"
-                    />
-                  </li>
-                }
-              </ul>
+              <p-table
+                [value]="warehouses()"
+                selectionMode="single"
+                [selection]="selectedWarehouse()"
+                dataKey="id"
+                (onRowSelect)="onWarehouseRowSelect($event.data)"
+              >
+                <ng-template #header>
+                  <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Status</th>
+                    <th class="warehouse-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-warehouse>
+                  <tr [pSelectableRow]="warehouse">
+                    <td class="warehouse-page__code">{{ warehouse.code }}</td>
+                    <td>{{ warehouse.name }}</td>
+                    <td><p-tag [severity]="warehouse.isActive ? 'success' : 'secondary'" [value]="warehouse.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="warehouse-page__actions-col">
+                      <p-button
+                        severity="secondary"
+                        [text]="true"
+                        [label]="warehouse.isActive ? 'Deactivate' : 'Activate'"
+                        (onClick)="toggleWarehouseActive(warehouse)"
+                      />
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
             }
           </p-card>
         </div>
@@ -202,6 +213,12 @@ export class WarehouseListPage {
 
   constructor() {
     this.loadWarehouses();
+  }
+
+  protected onWarehouseRowSelect(data: Warehouse | Warehouse[] | undefined): void {
+    if (data && !Array.isArray(data)) {
+      this.selectWarehouse(data);
+    }
   }
 
   protected selectWarehouse(warehouse: Warehouse): void {
