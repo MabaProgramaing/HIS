@@ -1177,5 +1177,94 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
 - No HR Application-layer (MediatR handler) unit tests exist for any phase — see Phase 9 entry; still
   the single most likely gap to let a real bug through without a live HTTP pass catching it.
 
-### Next up: Phase 11 — Employee Relations & Occupational Health: Case Management, Disciplinary,
-Grievance, Occupational Health, Vaccination, Exposure Incidents, Workplace Safety (§79–85).
+### 2026-08-25 — Phase 11: Employee Relations & Occupational Health — Disciplinary Management,
+Grievance Management, Occupational Health, Vaccination Management, Exposure Incidents, Workplace
+Safety — done
+
+Backend: §79 "Employee Relations" is a section header, not a concrete entity — its content is fully
+covered by §80–85 below, matching the honest-scoping precedent Phase 10 set for Talent Management (no
+redundant catch-all entity invented). `DisciplinaryCase` (§80) runs Reported→UnderInvestigation→
+HearingScheduled→DecisionMade→Closed; one or more `DisciplinaryAction` child rows (Verbal/Written/Final
+Warning, Suspension, Other, Termination) are added once a decision is on record, each independently
+HR-approved, issued, and appealable — `Close` refuses while any action is still open
+(Proposed/HrApproved/Appealed), the same "caller pre-checks and passes the answer in" shape
+`PerformanceImprovementPlan.Close` established in Phase 10. `Grievance` (§81) supports anonymous filing
+(a cross-field guard: anonymous requires no `EmployeeId`, non-anonymous requires one) through
+Filed→UnderReview→Resolved/Escalated/Dismissed, with a `GrievanceInvestigationNote` append-only ledger
+and a single appeal step. `OccupationalHealthAssessment` (§82) and `VaccinationRecord` (§83) are kept as
+two distinct entities rather than one merged "health record" — their field lists don't actually overlap
+(fitness-for-duty status/restrictions vs. dose/booster/titer tracking) — but `VaccinationRecord`'s
+expiring-boosters query is a direct analog of Phase 4's `GetExpiringCredentialsQuery` (a real, callable
+query, not a fake engine), sharing the *pattern*, not the tables. `ExposureIncident` (§84) tracks
+assessment/prophylaxis, a lift-able work restriction, clearance, and an `ExposureFollowUpTest` child
+ledger — `Close` refuses while any test result is still pending, the same shape as `DisciplinaryCase`.
+`SafetyIncident` (§85) is a structurally similar but independent entity (Reported→UnderInvestigation→
+ActionTaken→Closed) rather than sharing a table with `ExposureIncident`, since this codebase has no
+entity-inheritance precedent anywhere else — a `LinkedExposureIncidentId` cross-reference covers the one
+real overlap case (an exposure that also triggers a formal safety incident) without merging the models.
+15 new entities/enums, 9 EF configs, migration `AddHrEmployeeRelationsOccupationalHealth`, 12 new
+permission codes (`hr:disciplinary/grievances/occupational-health/vaccination/exposure-incidents/
+workplace-safety`, each read+write). Domain/EF/migration/permissions built by one agent first; the four
+independently-parallelizable CQRS+controller slices (Disciplinary; Grievance; Occupational Health +
+Vaccination; Exposure Incidents + Workplace Safety) were delegated to four agents running concurrently,
+explicitly instructed this time to be waited on to real completion rather than trusting an orchestrator's
+self-reported "done" (see the Phase 10 coordination note) — held correctly this round.
+
+Frontend: Disciplinary Cases (list+create plus a lifecycle detail page: an actions table with an
+Add-Action mini-form and per-row Approve/Reject/Issue/Appeal/Resolve-Appeal, gating Close on every
+action reaching Issued/AppealResolved), Grievances (list+create with the anonymous/employeeId
+conditional field, plus a detail page with the investigation-notes list and appeal flow), Occupational
+Health (a single page: schedule form + list with an All/Due-Soon toggle and per-row Complete/Cancel),
+Vaccinations (a single page: create form + list with an All/Expiring toggle and per-row titer-result
+recording), Exposure Incidents (list+create plus a detail page: Assess→Work-Restriction/Clear→Close,
+with a follow-up-tests table), and Safety Incidents (list+create plus a detail page: Start
+Investigation→Record Actions→Return-to-Work/Close). HR nav gained an "Employee Relations & Health"
+group.
+
+Verified for real, not assumed:
+- `dotnet build` clean (0 warnings introduced, 0 errors); `dotnet test` clean on both projects, both
+  before and after the bug-fix pass below: 289/289 Domain tests (86 new) and 96/96 Application tests
+  (all pre-existing). Migration applied to the local Postgres, all 9 new `hr.*` tables confirmed via
+  `psql`.
+- An independent guard-clause re-audit covering all 37 new command handlers against every entity's
+  actual guard clauses (including every parent/child pair: `DisciplinaryAction` under `DisciplinaryCase`,
+  `GrievanceInvestigationNote` under `Grievance`, `ExposureFollowUpTest` under `ExposureIncident`) found
+  **zero** bugs this round — the Phase 9/10 postmortem discipline held cleanly for the first time across
+  a whole phase with no follow-up fixes needed on this specific class of bug.
+- A full HTTP walkthrough against the running API then caught a *different* real bug the guard-clause
+  audit couldn't: `DisciplinaryCase.HearingDate`/`DecisionDate` were typed `DateTimeOffset` instead of
+  `DateOnly` (the established convention for every other pure-calendar-date field in this 11-phase
+  codebase) — scheduling a hearing 500'd for any client not in UTC+0, the exact same non-UTC-offset
+  class of bug fixed once before in Phase 3's interview scheduling. Fixed by retyping both fields
+  end-to-end (entity, both commands, the DTO, the controller's local request records) to `DateOnly` and
+  regenerating the migration (confirmed via `psql`: both columns are now `date`, not `timestamptz`).
+  After the fix, the full walkthrough exercised every module end-to-end with real assertions: a
+  disciplinary case → investigation → hearing → decision → a Suspension action (rejected without dates,
+  400) → HR-approved → issued → appealed → resolved (`Modified`) → case closed only once the action left
+  every "open" state; an anonymous grievance (non-anonymous with no employeeId correctly rejected, 400)
+  → investigator assigned → a note recorded → escalated → resolved → appealed → appeal resolved
+  (`Upheld`); an occupational health assessment completed as `Restricted` with restriction details, a
+  second one cancelled; a vaccination record's titer result flipping `ImmunityStatus` to `Immune` and
+  appearing in the expiring-boosters query; an exposure incident — closing before clearing correctly
+  rejected (409), closing with a pending follow-up test result correctly rejected (409), `Lift` correctly
+  flipping `WorkRestrictionApplied` back to `false` while preserving the historical restriction details
+  text, then closing cleanly once cleared and every test resolved; a safety incident walked start-to-close
+  including a real return-to-work date. All seeded test data cleaned up afterward, verified back to zero
+  rows via `psql`.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy loaded all
+  6 new pages with the new nav group rendering correctly and zero console errors, then created a
+  disciplinary case through the actual form and confirmed the app navigated to its real detail page
+  showing the submitted data (reported-by, incident date, description) with the correct `Reported`
+  status bar and an empty actions table. All seeded test data cleaned up afterward, verified back to
+  zero rows via `psql`.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry).
+- No HR Application-layer (MediatR handler) unit tests exist for any phase — see Phase 9 entry.
+
+### Next up: Phase 12 — Workforce Planning & Analytics: Workforce Planning, Workload-Based Staffing,
+Headcount Budgeting, Workforce Costing, Reporting, Executive/Clinical/Payroll Dashboards, Predictive
+Analytics (§86–89, §106–119).
