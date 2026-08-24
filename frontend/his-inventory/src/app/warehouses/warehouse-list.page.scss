@@ -1,14 +1,20 @@
+@use '../shared/inventory-page' as page;
+
 .warehouse-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-6);
-  font-family: var(--gl-font-family);
-  color: var(--gl-color-text);
+  @include page.shell;
 
   h1 {
     margin: 0;
     font-size: var(--gl-font-size-xl);
   }
+}
+
+.warehouse-page__header {
+  @include page.page-header;
+}
+
+.warehouse-page__subtitle {
+  @include page.page-subtitle;
 }
 
 .warehouse-page__grid {
@@ -47,31 +53,13 @@
 }
 
 .warehouse-page__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--gl-space-2);
-  padding: var(--gl-space-8) var(--gl-space-4);
-  text-align: center;
-  color: var(--gl-color-text-muted);
+  @include page.empty-state;
 }
 
-.warehouse-page__empty-icon {
-  font-size: 2.25rem;
-  opacity: 0.7;
-}
-
-.warehouse-page__empty-title {
-  margin: 0;
-  font-size: var(--gl-font-size-base);
-  font-weight: 600;
-  color: var(--gl-color-text);
-}
-
-.warehouse-page__empty-subtitle {
-  margin: 0;
+.warehouse-page__hint {
+  margin: 0 0 var(--gl-space-4);
   font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
 }
 
 .warehouse-page__form {
@@ -110,6 +98,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-1);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  overflow: hidden;
 }
 
 .warehouse-page__list-row {
@@ -117,7 +108,12 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--gl-space-3);
-  border-radius: var(--gl-radius);
+  border-bottom: 1px solid var(--gl-color-border);
+  transition: background-color 0.12s ease;
+
+  &:last-child {
+    border-bottom: none;
+  }
 
   &:hover {
     background: var(--gl-color-surface);

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -28,6 +28,7 @@ const STATUS_SEVERITY: Record<PurchaseOrderStatus, 'secondary' | 'info' | 'succe
   imports: [
     AppShellLayoutComponent,
     ReactiveFormsModule,
+    RouterLink,
     InventoryNavComponent,
     DatePipe,
     ButtonModule,
@@ -44,68 +45,85 @@ const STATUS_SEVERITY: Record<PurchaseOrderStatus, 'secondary' | 'info' | 'succe
 
       @if (order(); as order) {
         <div class="purchase-order-detail">
+          <p-button
+            severity="secondary"
+            [text]="true"
+            icon="pi pi-arrow-left"
+            label="Back to Purchase Orders"
+            routerLink="/purchase-orders"
+          />
+
           <header class="purchase-order-detail__header">
-            <h1>{{ order.number }}</h1>
-            <p-tag [severity]="severity(order.status)" [value]="order.status" />
+            <div class="purchase-order-detail__title-row">
+              <h1>{{ order.number }}</h1>
+              <p-tag class="purchase-order-detail__status" [severity]="severity(order.status)" [value]="order.status" />
+            </div>
+
+            <dl class="purchase-order-detail__meta">
+              <dt>Supplier</dt>
+              <dd>{{ order.supplierName }}</dd>
+              <dt>Warehouse</dt>
+              <dd>{{ order.warehouseName }}</dd>
+              <dt>Created</dt>
+              <dd>{{ order.createdAt | date: 'medium' }}</dd>
+            </dl>
+
+            <div class="purchase-order-detail__actions">
+              @if (order.status === 'Draft') {
+                <p-button [loading]="actioning()" label="Submit" (onClick)="submit(order.id)" />
+                <p-button severity="danger" [outlined]="true" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
+              }
+              @if (order.status === 'Submitted') {
+                <p-button [loading]="actioning()" label="Approve" (onClick)="approve(order.id)" />
+                <p-button severity="danger" [outlined]="true" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
+              }
+              @if (order.status === 'Approved' || order.status === 'PartiallyReceived') {
+                <p-button severity="danger" [outlined]="true" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
+              }
+            </div>
           </header>
 
-          <dl class="purchase-order-detail__meta">
-            <dt>Supplier</dt>
-            <dd>{{ order.supplierName }}</dd>
-            <dt>Warehouse</dt>
-            <dd>{{ order.warehouseName }}</dd>
-            <dt>Created</dt>
-            <dd>{{ order.createdAt | date: 'medium' }}</dd>
-          </dl>
+          <div class="purchase-order-detail__section-title">Order Lines</div>
 
-          <div class="purchase-order-detail__actions">
-            @if (order.status === 'Draft') {
-              <p-button [loading]="actioning()" label="Submit" (onClick)="submit(order.id)" />
-              <p-button severity="danger" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
-            }
-            @if (order.status === 'Submitted') {
-              <p-button [loading]="actioning()" label="Approve" (onClick)="approve(order.id)" />
-              <p-button severity="danger" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
-            }
-            @if (order.status === 'Approved' || order.status === 'PartiallyReceived') {
-              <p-button severity="danger" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
-            }
+          <div class="purchase-order-detail__card">
+            <p-table [value]="order.lines" dataKey="id" styleClass="inventory-table">
+              <ng-template #header>
+                <tr>
+                  <th>Item</th>
+                  <th>Ordered</th>
+                  <th>Received</th>
+                  <th>Remaining</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-line>
+                <tr>
+                  <td>{{ line.itemCode }}</td>
+                  <td>{{ line.orderedQuantity }}</td>
+                  <td>{{ line.receivedQuantity }}</td>
+                  <td>{{ line.orderedQuantity - line.receivedQuantity }}</td>
+                </tr>
+              </ng-template>
+            </p-table>
           </div>
-
-          <p-table [value]="order.lines" dataKey="id">
-            <ng-template #header>
-              <tr>
-                <th>Item</th>
-                <th>Ordered</th>
-                <th>Received</th>
-                <th>Remaining</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>{{ line.itemCode }}</td>
-                <td>{{ line.orderedQuantity }}</td>
-                <td>{{ line.receivedQuantity }}</td>
-                <td>{{ line.orderedQuantity - line.receivedQuantity }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
 
           @if (canReceive(order)) {
             <p-card header="Receive Goods">
+              <p class="purchase-order-detail__section-hint">
+                Enter received quantities for the remaining lines. Leave a line at zero to skip it.
+              </p>
               <form [formGroup]="receiveForm" (ngSubmit)="receiveGoods(order.id)" class="purchase-order-detail__receive-form">
-                <label class="purchase-order-detail__field">
+                <label class="purchase-order-detail__field" for="po-detail-reference">
                   Reference Number
-                  <input pInputText formControlName="referenceNumber" />
+                  <input id="po-detail-reference" pInputText formControlName="referenceNumber" />
                 </label>
 
                 <div formArrayName="lines">
                   @for (lineGroup of receiveLines.controls; track $index; let i = $index) {
                     <div [formGroupName]="i" class="purchase-order-detail__receive-line">
                       <span>{{ remainingLines()[i].itemCode }} (remaining: {{ remainingLines()[i].remaining }})</span>
-                      <label class="purchase-order-detail__field">
+                      <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-qty-' + i">
                         Quantity
-                        <input pInputText type="number" formControlName="quantity" />
+                        <input [id]="'po-detail-line-qty-' + i" pInputText type="number" formControlName="quantity" />
                       </label>
                     </div>
                   }

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -18,7 +18,6 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
   imports: [
     AppShellLayoutComponent,
     FormsModule,
-    RouterLink,
     InventoryNavComponent,
     DatePipe,
     ButtonModule,
@@ -35,54 +34,59 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
 
       <div class="goods-receipt-list">
         <header class="goods-receipt-list__header">
-          <h1>Goods Receipts</h1>
+          <div>
+            <h1>Goods Receipts</h1>
+            <p class="goods-receipt-list__subtitle">Review goods received against approved purchase orders.</p>
+          </div>
         </header>
 
-        <p-iconfield class="goods-receipt-list__search">
-          <p-inputicon styleClass="pi pi-search" />
-          <input
-            pInputText
-            placeholder="Search by receipt or reference number..."
-            [ngModel]="search()"
-            (ngModelChange)="onSearchChange($event)"
-          />
-        </p-iconfield>
+        <div class="goods-receipt-list__filters">
+          <p-iconfield class="goods-receipt-list__search">
+            <p-inputicon styleClass="pi pi-search" />
+            <input
+              pInputText
+              placeholder="Search by receipt or reference number..."
+              [ngModel]="search()"
+              (ngModelChange)="onSearchChange($event)"
+            />
+          </p-iconfield>
+        </div>
 
-        <p-table [value]="receipts()" [loading]="loading()" dataKey="id" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>Number</th>
-              <th>Purchase Order</th>
-              <th>Supplier</th>
-              <th>Warehouse</th>
-              <th>Reference</th>
-              <th>Received</th>
-            </tr>
-          </ng-template>
-          <ng-template #body let-receipt>
-            <tr (click)="open(receipt)" class="goods-receipt-list__row">
-              <td>{{ receipt.number }}</td>
-              <td>{{ receipt.purchaseOrderNumber }}</td>
-              <td>{{ receipt.supplierName }}</td>
-              <td>{{ receipt.warehouseName }}</td>
-              <td>{{ receipt.referenceNumber || '—' }}</td>
-              <td>{{ receipt.receivedAt | date: 'short' }}</td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="6">
-                <div class="goods-receipt-list__empty">
-                  <i class="pi pi-inbox goods-receipt-list__empty-icon" aria-hidden="true"></i>
-                  <p class="goods-receipt-list__empty-title">No goods receipts found</p>
-                  <p class="goods-receipt-list__empty-subtitle">
-                    Receive against an approved purchase order to create one.
-                  </p>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
+        <div class="goods-receipt-list__card">
+          <p-table [value]="receipts()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
+            <ng-template #header>
+              <tr>
+                <th>Number</th>
+                <th>Purchase Order</th>
+                <th>Supplier</th>
+                <th>Warehouse</th>
+                <th>Reference</th>
+                <th>Received</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-receipt>
+              <tr (click)="open(receipt)" class="goods-receipt-list__row">
+                <td>{{ receipt.number }}</td>
+                <td>{{ receipt.purchaseOrderNumber }}</td>
+                <td>{{ receipt.supplierName }}</td>
+                <td>{{ receipt.warehouseName }}</td>
+                <td>{{ receipt.referenceNumber || '—' }}</td>
+                <td>{{ receipt.receivedAt | date: 'short' }}</td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="6">
+                  <div class="inventory-empty">
+                    <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">No goods receipts found</p>
+                    <p class="inventory-empty__subtitle">Receive against an approved purchase order to create one.</p>
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
 
         @if (hasMore()) {
           <div class="goods-receipt-list__load-more">

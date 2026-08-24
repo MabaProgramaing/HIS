@@ -42,7 +42,12 @@ type MasterDataTab = 'categories' | 'uom';
       </div>
 
       <div class="master-data-page">
-        <h1>Item Master Data</h1>
+        <header class="master-data-page__header">
+          <div>
+            <h1>Item Master Data</h1>
+            <p class="master-data-page__subtitle">Manage the categories and units of measure used by the item catalog.</p>
+          </div>
+        </header>
 
         <p-tabs [value]="activeTab()" (valueChange)="activeTab.set($any($event))">
           <p-tablist>
@@ -54,6 +59,9 @@ type MasterDataTab = 'categories' | 'uom';
             <p-tabpanel value="categories">
               <div class="master-data-page__grid">
                 <p-card [header]="editingCategoryId() ? 'Edit Category' : 'New Category'">
+                  <p class="master-data-page__hint">
+                    Categories group items for reporting and filtering across the catalog.
+                  </p>
                   <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()" class="master-data-page__form">
                     @if (!editingCategoryId()) {
                       <label class="master-data-page__field">
@@ -111,7 +119,7 @@ type MasterDataTab = 'categories' | 'uom';
                     />
                   </p-iconfield>
 
-                  <p-table [value]="categories()" dataKey="id" [rowHover]="true">
+                  <p-table [value]="categories()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
                     <ng-template #header>
                       <tr>
                         <th>Code</th>
@@ -144,9 +152,9 @@ type MasterDataTab = 'categories' | 'uom';
                       <tr>
                         <td colspan="5">
                           <div class="master-data-page__empty">
-                            <i class="pi pi-tag master-data-page__empty-icon" aria-hidden="true"></i>
-                            <p class="master-data-page__empty-title">No categories yet</p>
-                            <p class="master-data-page__empty-subtitle">Add your first item category using the form on the left.</p>
+                            <span class="inventory-empty__icon"><i class="pi pi-tag" aria-hidden="true"></i></span>
+                            <p class="inventory-empty__title">No categories yet</p>
+                            <p class="inventory-empty__subtitle">Add your first item category using the form on the left.</p>
                           </div>
                         </td>
                       </tr>
@@ -159,6 +167,9 @@ type MasterDataTab = 'categories' | 'uom';
             <p-tabpanel value="uom">
               <div class="master-data-page__grid">
                 <p-card [header]="editingUomId() ? 'Edit Unit of Measure' : 'New Unit of Measure'">
+                  <p class="master-data-page__hint">
+                    Units of measure define how item quantities are counted and stocked.
+                  </p>
                   <form [formGroup]="uomForm" (ngSubmit)="saveUom()" class="master-data-page__form">
                     @if (!editingUomId()) {
                       <label class="master-data-page__field">
@@ -216,7 +227,7 @@ type MasterDataTab = 'categories' | 'uom';
                     />
                   </p-iconfield>
 
-                  <p-table [value]="unitsOfMeasure()" dataKey="id" [rowHover]="true">
+                  <p-table [value]="unitsOfMeasure()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
                     <ng-template #header>
                       <tr>
                         <th>Code</th>
@@ -249,9 +260,9 @@ type MasterDataTab = 'categories' | 'uom';
                       <tr>
                         <td colspan="5">
                           <div class="master-data-page__empty">
-                            <i class="pi pi-box master-data-page__empty-icon" aria-hidden="true"></i>
-                            <p class="master-data-page__empty-title">No units of measure yet</p>
-                            <p class="master-data-page__empty-subtitle">Add your first UOM using the form on the left.</p>
+                            <span class="inventory-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+                            <p class="inventory-empty__title">No units of measure yet</p>
+                            <p class="inventory-empty__subtitle">Add your first UOM using the form on the left.</p>
                           </div>
                         </td>
                       </tr>

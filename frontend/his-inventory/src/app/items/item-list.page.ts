@@ -35,60 +35,67 @@ import { ItemService } from './item.service';
 
       <div class="item-list">
         <header class="item-list__header">
-          <h1>Items</h1>
+          <div>
+            <h1>Items</h1>
+            <p class="item-list__subtitle">Manage the item master used across warehouses and purchase orders.</p>
+          </div>
           <p-button icon="pi pi-plus" label="New Item" routerLink="/items/new" />
         </header>
 
-        <p-iconfield class="item-list__search">
-          <p-inputicon styleClass="pi pi-search" />
-          <input
-            pInputText
-            type="text"
-            placeholder="Search by code or name..."
-            [ngModel]="search()"
-            (ngModelChange)="onSearchChange($event)"
-          />
-        </p-iconfield>
+        <div class="item-list__toolbar">
+          <p-iconfield class="item-list__search">
+            <p-inputicon styleClass="pi pi-search" />
+            <input
+              pInputText
+              type="text"
+              placeholder="Search by code or name..."
+              [ngModel]="search()"
+              (ngModelChange)="onSearchChange($event)"
+            />
+          </p-iconfield>
+        </div>
 
-        <p-table
-          [value]="items()"
-          [loading]="loading()"
-          dataKey="id"
-          styleClass="item-list__table"
-          [rowHover]="true"
-        >
-          <ng-template #header>
-            <tr>
-              <th>Code</th>
-              <th>Name</th>
-              <th>Category</th>
-              <th>UOM</th>
-              <th>Status</th>
-            </tr>
-          </ng-template>
-          <ng-template #body let-item>
-            <tr (click)="edit(item)" class="item-list__row">
-              <td class="item-list__code">{{ item.code }}</td>
-              <td>{{ item.name }}</td>
-              <td>{{ item.categoryName }}</td>
-              <td>{{ item.baseUomCode }}</td>
-              <td>
-                <p-tag [severity]="item.isActive ? 'success' : 'secondary'" [value]="item.isActive ? 'Active' : 'Inactive'" />
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="5">
-                <div class="item-list__empty">
-                  <i class="pi pi-inbox item-list__empty-icon" aria-hidden="true"></i>
-                  <p class="item-list__empty-title">No items found</p>
-                  <p class="item-list__empty-subtitle">Try a different search, or create a new item to get started.</p>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
+        <div class="item-list__card">
+          <p-table
+            [value]="items()"
+            [loading]="loading()"
+            dataKey="id"
+            styleClass="inventory-table"
+            [rowHover]="true"
+          >
+            <ng-template #header>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Category</th>
+                <th>UOM</th>
+                <th>Status</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-item>
+              <tr (click)="edit(item)" class="item-list__row">
+                <td class="item-list__code">{{ item.code }}</td>
+                <td>{{ item.name }}</td>
+                <td>{{ item.categoryName }}</td>
+                <td>{{ item.baseUomCode }}</td>
+                <td>
+                  <p-tag [severity]="item.isActive ? 'success' : 'secondary'" [value]="item.isActive ? 'Active' : 'Inactive'" />
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="5">
+                  <div class="item-list__empty">
+                    <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">No items found</p>
+                    <p class="inventory-empty__subtitle">Try a different search, or create a new item to get started.</p>
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
 
         @if (hasMore()) {
           <div class="item-list__load-more">

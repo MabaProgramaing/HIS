@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
@@ -24,6 +24,14 @@ const TRANSACTION_TYPES: InventoryTransactionType[] = [
   'NegativeAdjustment',
 ];
 
+const TRANSACTION_DIRECTION: Record<InventoryTransactionType, 'Inbound' | 'Outbound'> = {
+  OpeningBalance: 'Inbound',
+  Receipt: 'Inbound',
+  PositiveAdjustment: 'Inbound',
+  Issue: 'Outbound',
+  NegativeAdjustment: 'Outbound',
+};
+
 @Component({
   selector: 'his-inventory-ledger-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,18 +55,25 @@ const TRANSACTION_TYPES: InventoryTransactionType[] = [
       </div>
 
       <div class="ledger-page">
-        <h1>Stock &amp; Ledger</h1>
+        <header class="ledger-page__header">
+          <h1>Stock &amp; Ledger</h1>
+          <p class="ledger-page__subtitle">
+            Post and reverse inventory transactions, and review the movement history for a specific item and warehouse.
+          </p>
+        </header>
 
-        <div class="ledger-page__selectors">
+        <div class="ledger-page__query-bar">
           <label class="ledger-page__field" for="ledger-item-select">
-            Item
+            <span class="ledger-page__field-label"><i class="pi pi-box" aria-hidden="true"></i> Item</span>
             <p-select
               inputId="ledger-item-select"
               [formControl]="itemControl"
               [options]="items()"
               optionLabel="code"
               optionValue="id"
-              placeholder="Select item..."
+              filter="true"
+              filterBy="code,name"
+              placeholder="Search item by code or name..."
               (onChange)="onSelectionChange()"
             >
               <ng-template #selectedItem let-selected>
@@ -71,13 +86,15 @@ const TRANSACTION_TYPES: InventoryTransactionType[] = [
           </label>
 
           <label class="ledger-page__field" for="ledger-warehouse-select">
-            Warehouse
+            <span class="ledger-page__field-label"><i class="pi pi-building" aria-hidden="true"></i> Warehouse</span>
             <p-select
               inputId="ledger-warehouse-select"
               [formControl]="warehouseControl"
               [options]="warehouses()"
               optionLabel="code"
               optionValue="id"
+              filter="true"
+              filterBy="code,name"
               placeholder="Select warehouse..."
               (onChange)="onSelectionChange()"
             >
@@ -92,87 +109,137 @@ const TRANSACTION_TYPES: InventoryTransactionType[] = [
         </div>
 
         @if (itemControl.value && warehouseControl.value) {
-          <p-card>
-            <span class="ledger-page__balance-label">On hand</span>
-            <span class="ledger-page__balance-value">{{ balance() ?? '—' }}</span>
-          </p-card>
+          <div class="inventory-kpi-grid">
+            <div class="inventory-kpi-card inventory-kpi-card--success">
+              <span class="inventory-kpi-card__label">
+                <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+                Current Stock
+              </span>
+              <span class="inventory-kpi-card__value">{{ balance() ?? '—' }}</span>
+            </div>
+            <div class="inventory-kpi-card">
+              <span class="inventory-kpi-card__label">
+                <span class="inventory-kpi-card__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
+                Transactions Shown
+              </span>
+              <span class="inventory-kpi-card__value">{{ transactions().length }}</span>
+            </div>
+            <div class="inventory-kpi-card">
+              <span class="inventory-kpi-card__label">
+                <span class="inventory-kpi-card__icon"><i class="pi pi-clock" aria-hidden="true"></i></span>
+                Last Movement
+              </span>
+              <span class="inventory-kpi-card__value ledger-page__kpi-date">{{ lastMovementLabel() }}</span>
+            </div>
+          </div>
 
           <p-card header="Post Transaction">
+            <p class="ledger-page__hint">
+              Records a new movement against this item and warehouse. Corrections should use Reverse on the
+              transaction below rather than posting an opposite entry manually.
+            </p>
             <form [formGroup]="postForm" (ngSubmit)="postTransaction()" class="ledger-page__post-form">
               <label class="ledger-page__field" for="ledger-post-type">
-                Type
+                Type <span class="ledger-page__required" aria-hidden="true">*</span>
                 <p-select inputId="ledger-post-type" formControlName="type" [options]="transactionTypes" />
               </label>
 
               <label class="ledger-page__field">
-                Quantity
+                Quantity <span class="ledger-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" formControlName="quantity" />
               </label>
               <label class="ledger-page__field">
                 Reference Number
-                <input pInputText formControlName="referenceNumber" />
+                <input pInputText formControlName="referenceNumber" placeholder="PO / GRN number..." />
               </label>
               <label class="ledger-page__field">
                 Reason Code
-                <input pInputText formControlName="reasonCode" />
+                <input pInputText formControlName="reasonCode" placeholder="Optional..." />
               </label>
 
               <p-button type="submit" [loading]="posting()" [disabled]="postForm.invalid" label="Post Transaction" />
             </form>
           </p-card>
 
-          <p-table [value]="transactions()" [loading]="loadingTransactions()" dataKey="id">
-            <ng-template #header>
-              <tr>
-                <th>Date</th>
-                <th>Type</th>
-                <th>Quantity</th>
-                <th>Reference</th>
-                <th>Reason</th>
-                <th>By</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-transaction>
-              <tr>
-                <td>{{ transaction.createdAt | date: 'short' }}</td>
-                <td>{{ transaction.type }}</td>
-                <td>{{ transaction.quantity }}</td>
-                <td>{{ transaction.referenceNumber || '—' }}</td>
-                <td>{{ transaction.reasonCode || '—' }}</td>
-                <td>{{ transaction.createdBy || '—' }}</td>
-                <td>
-                  @if (transaction.reversalOfTransactionId) {
-                    <p-tag severity="info" value="Reversal" />
-                  } @else if (reversingTransactionId() === transaction.id) {
-                    <div class="ledger-page__reverse-inline">
-                      <input pInputText placeholder="Reason" [formControl]="reverseReasonControl" />
-                      <p-button
-                        severity="danger"
-                        [loading]="reversing()"
-                        [disabled]="reverseReasonControl.invalid"
-                        label="Confirm"
-                        (onClick)="confirmReversal(transaction.id, itemControl.value!, warehouseControl.value!)"
-                      />
-                      <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelReversal()" />
+          <div class="ledger-page__card">
+            <div class="ledger-page__card-header">
+              <span class="ledger-page__card-title">Transaction History</span>
+            </div>
+
+            <p-table [value]="transactionRows()" [loading]="loadingTransactions()" dataKey="id" styleClass="inventory-table">
+              <ng-template #header>
+                <tr>
+                  <th>Date</th>
+                  <th>Reference #</th>
+                  <th>Type</th>
+                  <th class="ledger-page__qty-col">Quantity</th>
+                  <th class="ledger-page__qty-col">Balance After</th>
+                  <th>Operator</th>
+                  <th></th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-row>
+                <tr>
+                  <td>{{ row.transaction.createdAt | date: 'short' }}</td>
+                  <td>{{ row.transaction.referenceNumber || row.transaction.reasonCode || '—' }}</td>
+                  <td>
+                    <p-tag
+                      [severity]="direction(row.transaction.type) === 'Inbound' ? 'success' : 'danger'"
+                      [value]="row.transaction.type"
+                    />
+                  </td>
+                  <td class="ledger-page__qty-col" [class.ledger-page__qty--out]="direction(row.transaction.type) === 'Outbound'">
+                    {{ direction(row.transaction.type) === 'Outbound' ? '-' : '+' }}{{ row.transaction.quantity }}
+                  </td>
+                  <td class="ledger-page__qty-col">{{ row.balanceAfter }}</td>
+                  <td>{{ row.transaction.createdBy || '—' }}</td>
+                  <td>
+                    @if (row.transaction.reversalOfTransactionId) {
+                      <p-tag severity="info" value="Reversal" />
+                    } @else if (reversingTransactionId() === row.transaction.id) {
+                      <div class="ledger-page__reverse-inline">
+                        <input pInputText placeholder="Reason" [formControl]="reverseReasonControl" />
+                        <p-button
+                          severity="danger"
+                          [loading]="reversing()"
+                          [disabled]="reverseReasonControl.invalid"
+                          label="Confirm"
+                          (onClick)="confirmReversal(row.transaction.id, itemControl.value!, warehouseControl.value!)"
+                        />
+                        <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelReversal()" />
+                      </div>
+                    } @else {
+                      <p-button severity="secondary" [text]="true" label="Reverse" (onClick)="startReversal(row.transaction.id)" />
+                    }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="7">
+                    <div class="inventory-empty">
+                      <span class="inventory-empty__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
+                      <p class="inventory-empty__title">No transactions yet</p>
+                      <p class="inventory-empty__subtitle">
+                        Post a transaction above to start building the movement history for this item and warehouse.
+                      </p>
                     </div>
-                  } @else {
-                    <p-button severity="secondary" [text]="true" label="Reverse" (onClick)="startReversal(transaction.id)" />
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">
-                  <div class="ledger-page__empty">
-                    <i class="pi pi-history ledger-page__empty-icon" aria-hidden="true"></i>
-                    <p class="ledger-page__empty-title">No transactions yet</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </div>
+        } @else {
+          <div class="ledger-page__card">
+            <div class="inventory-empty">
+              <span class="inventory-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+              <p class="inventory-empty__title">Select an item and a warehouse</p>
+              <p class="inventory-empty__subtitle">
+                Choose both above to see current stock and post or reverse transactions. Looking for stock across
+                every item and warehouse instead? Visit Stock Overview.
+              </p>
+            </div>
+          </div>
         }
       </div>
     </gl-app-shell-layout>
@@ -208,6 +275,33 @@ export class LedgerPage {
     reasonCode: [''],
   });
 
+  // Transactions arrive newest-first; walk backwards from the current balance to derive each
+  // row's running balance without a dedicated backend endpoint (list order is unaffected).
+  protected readonly transactionRows = computed(() => {
+    const currentBalance = this.balance();
+    const rows = this.transactions();
+
+    if (currentBalance === null) {
+      return rows.map((transaction) => ({ transaction, balanceAfter: transaction.quantity }));
+    }
+
+    let runningBalance = currentBalance;
+    const result: { transaction: InventoryTransaction; balanceAfter: number }[] = [];
+
+    for (const transaction of rows) {
+      result.push({ transaction, balanceAfter: runningBalance });
+      const signedQuantity = this.direction(transaction.type) === 'Outbound' ? -transaction.quantity : transaction.quantity;
+      runningBalance -= signedQuantity;
+    }
+
+    return result;
+  });
+
+  protected readonly lastMovementLabel = computed(() => {
+    const [latest] = this.transactions();
+    return latest ? new Date(latest.createdAt).toLocaleDateString() : '—';
+  });
+
   constructor() {
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
@@ -219,6 +313,10 @@ export class LedgerPage {
 
   protected warehouseLabel(warehouse: Warehouse | undefined): string {
     return warehouse ? `${warehouse.code} — ${warehouse.name}` : '';
+  }
+
+  protected direction(type: InventoryTransactionType): 'Inbound' | 'Outbound' {
+    return TRANSACTION_DIRECTION[type];
   }
 
   protected onSelectionChange(): void {

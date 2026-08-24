@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -21,6 +21,7 @@ import { PurchaseOrderService } from './purchase-order.service';
   imports: [
     AppShellLayoutComponent,
     ReactiveFormsModule,
+    RouterLink,
     InventoryNavComponent,
     ButtonModule,
     CardModule,
@@ -34,10 +35,23 @@ import { PurchaseOrderService } from './purchase-order.service';
       </div>
 
       <div class="purchase-order-form">
-        <h1>New Purchase Order</h1>
+        <header class="purchase-order-form__header">
+          <p-button
+            severity="secondary"
+            [text]="true"
+            icon="pi pi-arrow-left"
+            label="Back to Purchase Orders"
+            routerLink="/purchase-orders"
+          />
+          <h1>New Purchase Order</h1>
+          <p class="purchase-order-form__subtitle">Create a draft order and add lines before submitting it for approval.</p>
+        </header>
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="purchase-order-form__form">
+            <div class="purchase-order-form__section-title">Order Details</div>
+            <p class="purchase-order-form__section-hint">Choose the supplier to order from and the warehouse to receive into.</p>
+
             <div class="purchase-order-form__row">
               <label class="purchase-order-form__field" for="po-form-supplier">
                 Supplier
@@ -65,6 +79,7 @@ import { PurchaseOrderService } from './purchase-order.service';
             </div>
 
             <div class="purchase-order-form__section-title">Lines</div>
+            <p class="purchase-order-form__section-hint">Add at least one item and the quantity to order.</p>
 
             <div formArrayName="lines" class="purchase-order-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
@@ -88,9 +103,9 @@ import { PurchaseOrderService } from './purchase-order.service';
                     </p-select>
                   </label>
 
-                  <label class="purchase-order-form__field">
+                  <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-' + i">
                     Quantity
-                    <input pInputText type="number" formControlName="orderedQuantity" />
+                    <input [id]="'po-form-line-qty-' + i" pInputText type="number" formControlName="orderedQuantity" />
                   </label>
 
                   <p-button

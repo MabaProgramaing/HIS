@@ -1,0 +1,213 @@
+// Shared visual language for every Inventory screen. Imported with
+// `@use '../shared/inventory-page' as page;` and applied via `@include page.shell;` on each
+// page's root wrapper class, plus the standalone classes below (kpi-grid, badge, etc.) used
+// directly in templates. Scoped to this app only -- @greenland/his-shared is unaffected.
+
+@mixin shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+  max-width: 96rem;
+  margin: 0 auto;
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+@mixin page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-4);
+  flex-wrap: wrap;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-2xl);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+}
+
+@mixin page-subtitle {
+  margin: calc(var(--gl-space-1) * -1) 0 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+@mixin card {
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  box-shadow: var(--gl-shadow-sm);
+}
+
+@mixin filter-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+  padding: var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+}
+
+@mixin empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-12) var(--gl-space-6);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+
+  .inventory-empty__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: var(--gl-radius-full);
+    background: var(--gl-color-surface);
+    font-size: 1.5rem;
+    color: var(--gl-color-text-muted);
+  }
+
+  .inventory-empty__title {
+    margin: 0;
+    font-size: var(--gl-font-size-lg);
+    font-weight: 700;
+    color: var(--gl-color-text);
+  }
+
+  .inventory-empty__subtitle {
+    margin: 0;
+    font-size: var(--gl-font-size-sm);
+    max-width: 28rem;
+  }
+}
+
+// KPI summary cards -- used on Purchase Orders and Stock & Ledger.
+.inventory-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
+.inventory-kpi-card {
+  @include card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-5);
+
+  &__label {
+    display: flex;
+    align-items: center;
+    gap: var(--gl-space-2);
+    font-size: var(--gl-font-size-sm);
+    font-weight: 600;
+    color: var(--gl-color-text-muted);
+  }
+
+  &__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--gl-radius);
+    background: var(--gl-color-primary-light);
+    color: var(--gl-color-primary);
+    font-size: 0.9rem;
+  }
+
+  &__value {
+    font-size: var(--gl-font-size-2xl);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+
+  &--warning &__icon {
+    background: #fef3c7;
+    color: #b45309;
+  }
+
+  &--success &__icon {
+    background: #def7ec;
+    color: #03543f;
+  }
+
+  &--danger &__icon {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+}
+
+// Soft pill badges, matching PrimeNG's p-tag footprint so they can drop in as a replacement
+// where a custom tone is needed beyond p-tag's built-in severities.
+.inventory-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  padding: 0.1875rem 0.625rem;
+  border-radius: var(--gl-radius-full);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+
+  &--success {
+    background: #def7ec;
+    color: #03543f;
+  }
+
+  &--warning {
+    background: #fef3c7;
+    color: #92400e;
+  }
+
+  &--danger {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+
+  &--info {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
+  &--neutral {
+    background: var(--gl-color-surface);
+    color: var(--gl-color-text-muted);
+    border: 1px solid var(--gl-color-border);
+  }
+}
+
+// Sticky, subtly-elevated table header shared by every p-table on these pages. PrimeNG renders
+// its markup inline (no shadow DOM), so plain descendant selectors reach it under emulated
+// encapsulation without needing ::ng-deep.
+.inventory-table {
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--gl-color-surface);
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid var(--gl-color-border);
+  }
+
+  tbody tr {
+    transition: background-color 0.12s ease;
+  }
+
+  tbody tr:hover {
+    background: var(--gl-color-surface);
+  }
+}
