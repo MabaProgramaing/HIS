@@ -46,6 +46,28 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">🧑‍⚕️</span>
         <span class="hr-nav__label">Employees</span>
       </a>
+
+      <span class="hr-nav__group-title">Employment Lifecycle</span>
+      <a class="hr-nav__link" routerLink="/contracts" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📄</span>
+        <span class="hr-nav__label">Contracts</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/onboarding" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">✅</span>
+        <span class="hr-nav__label">Onboarding</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/probation" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">⏳</span>
+        <span class="hr-nav__label">Probation</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/documents" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📎</span>
+        <span class="hr-nav__label">Documents</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/letters" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">✉️</span>
+        <span class="hr-nav__label">Letters</span>
+      </a>
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',

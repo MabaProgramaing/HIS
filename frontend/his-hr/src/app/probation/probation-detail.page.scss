@@ -1,0 +1,125 @@
+@use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
+
+.probation-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+  max-width: 52rem;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.probation-detail__status-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-4);
+  flex-wrap: wrap;
+  padding: var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font-size: var(--gl-font-size-base);
+}
+
+.probation-detail__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-6);
+}
+
+.probation-detail__card-title {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+}
+
+.probation-detail__empty {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.probation-detail__reviews {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.probation-detail__review {
+  padding: var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+}
+
+.probation-detail__review-header {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+}
+
+.probation-detail__outcome-badge {
+  margin-left: auto;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  padding: 0.1em 0.6em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gl-color-primary) 15%, transparent);
+  color: var(--gl-color-primary);
+}
+
+.probation-detail__review-meta {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  margin-top: var(--gl-space-1);
+}
+
+.probation-detail__review-notes {
+  margin: var(--gl-space-2) 0 0;
+  font-size: var(--gl-font-size-sm);
+}
+
+.probation-detail__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.probation-detail__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gl-space-4);
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.probation-detail__field {
+  @include forms.field-label;
+}
+
+.probation-detail__select {
+  @include forms.select-control;
+}
+
+.probation-detail__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.probation-detail__form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--gl-space-2);
+  padding-top: var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-border);
+}

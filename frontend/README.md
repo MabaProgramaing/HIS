@@ -9,7 +9,8 @@ Each app runs on its own port during `nx serve`, but SSO (the shared refresh-tok
 CSRF cookie, and cross-tab logout via `BroadcastChannel`) only works when every app is served
 from the **same origin** -- exactly like production, where Nginx puts them all under
 `his.greenland.com/<module>`. `tools/dev-proxy.mjs` reproduces that locally by unifying
-everything under `http://localhost:8080`.
+everything under `http://localhost:8090` (not the conventional 8080 -- kept free in case a local
+machine already has something bound to it, e.g. Oracle's TNS listener).
 
 ```bash
 npm run build:dev-all                 # builds every app with its dev environment + subpath baseHref
@@ -20,10 +21,10 @@ npm run dev:serve:emr                 # :4201
 npm run dev:serve:billing             # :4202
 # ...pharmacy/lab/inventory/hr the same way, as needed
 
-npm run dev:proxy                     # :8080 -> unifies all of the above + the backend API
+npm run dev:proxy                     # :8090 -> unifies all of the above + the backend API
 ```
 
-Then open `http://localhost:8080`. The backend (`../backend`) must be running on `:5080`.
+Then open `http://localhost:8090`. The backend (`../backend`) must be running on `:5080`.
 
 For quick iteration on a single app without the proxy, `nx serve his-emr` still works, but that
 app will be on its own origin and SSO against a session started elsewhere won't apply.

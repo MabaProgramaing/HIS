@@ -1,0 +1,159 @@
+@use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
+
+.probation-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.probation-page__grid {
+  display: grid;
+  grid-template-columns: minmax(18rem, 22rem) 1fr;
+  gap: var(--gl-space-6);
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.probation-page__card {
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.probation-page__card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+}
+
+.probation-page__card-title {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+}
+
+.probation-page__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    accent-color: var(--gl-color-primary);
+    cursor: pointer;
+  }
+}
+
+.probation-page__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.probation-page__form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--gl-space-2);
+}
+
+.probation-page__field {
+  @include forms.field-label;
+}
+
+.probation-page__select {
+  @include forms.select-control;
+}
+
+.probation-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.probation-page__empty {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.probation-page__table-wrap {
+  overflow-x: auto;
+}
+
+.probation-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    text-align: left;
+    padding: var(--gl-space-3);
+    border-bottom: 1px solid var(--gl-color-border);
+  }
+
+  th {
+    color: var(--gl-color-text-muted);
+    font-weight: 600;
+  }
+}
+
+.probation-page__row {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
+.probation-page__code {
+  font-weight: 600;
+}
+
+.probation-page__status {
+  display: inline-block;
+  padding: 0.2em 0.6em;
+  border-radius: 999px;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+
+  &[data-status='InProgress'] {
+    background: color-mix(in srgb, #3b82f6 15%, transparent);
+    color: #3b82f6;
+  }
+
+  &[data-status='Extended'] {
+    background: color-mix(in srgb, #f59e0b 15%, transparent);
+    color: #f59e0b;
+  }
+
+  &[data-status='ImprovementPlan'] {
+    background: color-mix(in srgb, #f59e0b 15%, transparent);
+    color: #f59e0b;
+  }
+
+  &[data-status='Confirmed'] {
+    background: color-mix(in srgb, var(--gl-color-success, green) 15%, transparent);
+    color: var(--gl-color-success, green);
+  }
+
+  &[data-status='Terminated'] {
+    background: color-mix(in srgb, var(--gl-color-danger) 15%, transparent);
+    color: var(--gl-color-danger);
+  }
+}

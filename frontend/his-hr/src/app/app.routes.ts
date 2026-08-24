@@ -75,6 +75,31 @@ export const appRoutes: Route[] = [
       { path: 'employees', loadComponent: () => import('./employees/employee-list.page').then((m) => m.EmployeeListPage) },
       { path: 'employees/new', loadComponent: () => import('./employees/employee-hire.page').then((m) => m.EmployeeHirePage) },
       { path: 'employees/:id', loadComponent: () => import('./employees/employee-detail.page').then((m) => m.EmployeeDetailPage) },
+
+      { path: 'contracts', loadComponent: () => import('./contracts/contract-list.page').then((m) => m.ContractListPage) },
+      { path: 'contracts/new', loadComponent: () => import('./contracts/contract-form.page').then((m) => m.ContractFormPage) },
+      { path: 'contracts/:id', loadComponent: () => import('./contracts/contract-form.page').then((m) => m.ContractFormPage) },
+
+      { path: 'onboarding', loadComponent: () => import('./onboarding/onboarding.page').then((m) => m.OnboardingPage) },
+      {
+        path: 'onboarding/templates/new',
+        loadComponent: () => import('./onboarding/onboarding-template-form.page').then((m) => m.OnboardingTemplateFormPage),
+      },
+      {
+        path: 'onboarding/templates/:id',
+        loadComponent: () => import('./onboarding/onboarding-template-form.page').then((m) => m.OnboardingTemplateFormPage),
+      },
+      {
+        path: 'onboarding/instances/:id',
+        loadComponent: () => import('./onboarding/onboarding-instance-detail.page').then((m) => m.OnboardingInstanceDetailPage),
+      },
+
+      { path: 'probation', loadComponent: () => import('./probation/probation-list.page').then((m) => m.ProbationListPage) },
+      { path: 'probation/:id', loadComponent: () => import('./probation/probation-detail.page').then((m) => m.ProbationDetailPage) },
+
+      { path: 'documents', loadComponent: () => import('./documents/employee-documents.page').then((m) => m.EmployeeDocumentsPage) },
+
+      { path: 'letters', loadComponent: () => import('./letters/letters.page').then((m) => m.LettersPage) },
     ],
   },
 ];
