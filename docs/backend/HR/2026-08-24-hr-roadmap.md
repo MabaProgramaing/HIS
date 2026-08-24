@@ -431,5 +431,99 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
 - Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
 - The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
 
-### Next up: Phase 5 — Attendance & Time: Raw Attendance, Attendance Engine, Adjustments, Shift
-Management, Biometric device abstraction (§32–36, §134).
+### 2026-08-24 — Phase 5: Attendance & Time — Raw Attendance, Attendance Engine, Adjustments,
+Shift Management, Biometric Integration — done
+
+Backend: `RawAttendanceTransaction` (§33) is a strictly append-only table — no Update/Delete on the
+entity at all — separate from the calculated `AttendanceRecord` (§34), matching the spec's explicit
+"raw attendance transactions must remain separate from calculated attendance records" requirement.
+`Shift` (§36) carries the weekend/night-differential/grace-period rules directly as fields (start/end
+time, break, grace period, min/max hours, an optional night window, up to two weekend `DayOfWeek`s)
+since no generic rule engine exists yet; `EmployeeShiftAssignment` reuses the closed-and-reopened
+effective-dated ledger shape from Phase 1's `EmploymentAssignment`, deliberately not the full Advanced
+E-Rostering calendar (spec §37, a later phase) — just enough for the engine to know "what shift was this
+employee on for date X." `PublicHoliday` (§105) is a facility-scoped (or global, when `FacilityId` is
+null) subset of the spec's full HR Calendar (§104) — only the piece the Attendance Engine actually
+depends on, not the unrelated payroll/training/contract-expiry event types that calendar also lists.
+`BiometricDevice` (§25, §134) is a vendor-agnostic catalog; the real device abstraction is that every
+vendor's punches funnel through one normalized ingestion endpoint that only needs a `DeviceId` and a
+list of punches, so the domain layer never encodes a specific manufacturer's protocol. `AttendanceRecord`
+distinguishes raw check-in/check-out from an `AdjustedCheckInAt`/`AdjustedCheckOutAt` override pair that
+only an approved `AttendanceAdjustmentRequest` ever sets — the raw row is never touched, matching
+"never overwrite historical raw transactions."
+
+The Attendance Engine itself is a pure `AttendanceCalculator.Calculate` (Domain layer, no I/O) fed by an
+Application-layer `AttendanceRecalculationRunner` that resolves the employee's facility timezone
+(reusing Phase 1's `Facility.TimeZone` field — the first real consumer of it), the shift assignment
+covering that date, the raw punches in a timezone-aware window, and whether the date is a holiday, then
+classifies working/late/early-leave/overtime/night/weekend/holiday minutes. It's exposed as a real,
+synchronously-callable command (`RecalculateAttendanceCommand`, mirroring the `GetExpiringCredentialsQuery`
+"real engine, not a fake background job" precedent from Phase 4) and also runs inline after every punch
+ingestion and every adjustment approval. Documented v1 simplifications: break duration always uses the
+shift's configured minutes rather than measured Break-Start/Break-End punch pairs, and a whole day's
+worked minutes count toward the weekend/holiday bucket rather than splitting at the exact boundary.
+Attendance adjustments (§35) run through the same fixed 2-stage approval-chain shape used everywhere else
+in this build (Manager Review → HR Review, reusing the shared `ApprovalDecision` enum) — clearing HR
+review overlays the requested times onto the `AttendanceRecord` and re-runs the engine in the same
+request. 24 new entities/enums, 8 new EF configs, migration (`AddHrAttendanceShiftBiometric`), 10 new
+permission codes (`hr:shifts/holidays/biometric-devices/attendance/attendance-adjustments`, each
+read+write).
+
+Frontend: Shifts (tabbed Shift Templates + Employee Assignments), Public Holidays, Biometric Devices
+(list + combined create/edit form), Attendance (tabbed Attendance Records with an exceptions filter and
+an on-demand Recalculate action, and Raw Punches with inline manual-punch entry), and Attendance
+Adjustments (list + create form, plus a detail page driving the 2-stage approval — mirrors
+`privilege-request-detail.page.ts` exactly). HR nav gained an "Attendance & Time" group.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration applied to the local Postgres, all 8 new
+  `hr.*` tables confirmed via `psql`.
+- A full HTTP walkthrough against the running API exercised every classification path with hand-computed
+  expected values, all matching exactly: an on-time day with 1 hour of real overtime, a 15-minute-late
+  arrival with a missing checkout, a scheduled day with zero punches (absence), a weekend day, a
+  facility holiday, and a night shift crossing midnight with 30 minutes of genuine overtime past its
+  nominal end — plus the full 2-stage adjustment approval chain (including a reject path) and negative
+  paths (duplicate shift code, invalid device, invalid approver, re-approving an already-applied request)
+  all returning clean 400/404/409s.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy exercised
+  every module's actual create/action flow: creating a shift and assigning it to an employee, recording
+  manual check-in/check-out punches and confirming the resulting attendance record's working/late/
+  overtime minutes, creating and driving an adjustment request through both approval stages to Applied,
+  and creating a public holiday and a biometric device (including editing and deactivating the device) —
+  zero console errors across every page.
+- All seeded test data (a full Organization → ... → Employee chain plus every Phase 5 row, both HTTP and
+  browser passes) cleaned up afterward, verified back to zero rows via `psql`.
+
+Bugs caught and fixed during that verification, both only visible through the real HTTP pass (an
+HTTP-only smoke test that didn't hand-verify actual minute values, or a code review, would have missed
+both):
+1. **The engine never saw the punches it had just been given.** `IngestDevicePunchesCommandHandler` and
+   `RecordManualPunchCommandHandler` added the new `RawAttendanceTransaction` row(s) via the repository,
+   then immediately ran the Attendance Engine in the same unsaved unit of work — but the engine reads
+   punches back via a plain LINQ query against the DbContext, which hits the database, not this session's
+   tracked-but-unsaved changes. Every freshly ingested punch was invisible to its own triggering
+   recalculation, so every calculated field came back zero even though the boolean flags (which don't
+   depend on the punch window) looked right. Fixed by calling `SaveChangesAsync` once to persist the raw
+   punches before running recalculation, then again after.
+2. **A night shift's overtime checkout got attributed to the wrong calendar day, creating a duplicate
+   record.** The first fix attempt for "which date does this punch belong to" compared the punch's local
+   time-of-day against the shift's bare `EndTime` — which broke the moment a checkout ran even 30 minutes
+   past the shift's nominal end (a completely normal amount of overtime), causing the tail of a
+   cross-midnight shift to be double-counted under both its real date and the next day. Fixed by comparing
+   the punch's actual local `DateTime` against the previous day's shift window anchored to its real
+   start/end (with a 4-hour overtime allowance), not a bare time-of-day cutoff.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is already wired into this codebase (dashboard + background server configured in `Program.cs`)
+  but has zero actual recurring jobs registered anywhere — a real nightly attendance-recalculation sweep
+  would be a natural fit for it. Deliberately not added here: the spec's Attendance Engine requirement is
+  about calculation correctness, not scheduling, and the callable-engine pattern (matching Credential
+  Expiry) already covers the real need; verifying an actual scheduled job's firing isn't practical within
+  a single session anyway. Worth a look whenever a background-jobs/scheduling need becomes real.
+
+### Next up: Phase 6 — Rostering: Advanced E-Rostering, Roster Requirements, Roster Rule Engine, Roster
+Conflict Detection, Roster Lifecycle, Shift Marketplace, On-Call Management, Call-Back Management,
+Overtime Management, Safe Staffing Management (§37–45).
