@@ -1,0 +1,66 @@
+.goods-receipt-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.goods-receipt-list__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-4);
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.goods-receipt-list__search {
+  max-width: 24rem;
+  width: 100%;
+
+  input {
+    width: 100%;
+  }
+}
+
+.goods-receipt-list__row {
+  cursor: pointer;
+}
+
+.goods-receipt-list__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-8) var(--gl-space-4);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}
+
+.goods-receipt-list__empty-icon {
+  font-size: 2.25rem;
+  opacity: 0.7;
+}
+
+.goods-receipt-list__empty-title {
+  margin: 0;
+  font-size: var(--gl-font-size-base);
+  font-weight: 600;
+  color: var(--gl-color-text);
+}
+
+.goods-receipt-list__empty-subtitle {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  max-width: 24rem;
+}
+
+.goods-receipt-list__load-more {
+  display: flex;
+  justify-content: center;
+}

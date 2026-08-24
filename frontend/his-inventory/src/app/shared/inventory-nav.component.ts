@@ -14,6 +14,8 @@ export class InventoryNavComponent {
     { label: 'Warehouses', icon: 'pi-warehouse', routerLink: '/warehouses' },
     { label: 'Suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
     { label: 'Purchase Orders', icon: 'pi-shopping-cart', routerLink: '/purchase-orders' },
-    { label: 'Stock & Ledger', icon: 'pi-chart-bar', routerLink: '/ledger' },
+    { label: 'Goods Receipts', icon: 'pi-inbox', routerLink: '/goods-receipts' },
+    { label: 'Stock Overview', icon: 'pi-chart-bar', routerLink: '/stock-overview' },
+    { label: 'Ledger', icon: 'pi-book', routerLink: '/ledger' },
   ];
 }

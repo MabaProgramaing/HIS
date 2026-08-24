@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Observable, Subject, debounceTime } from 'rxjs';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { IconFieldModule } from 'primeng/iconfield';
+import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
@@ -25,6 +28,8 @@ type MasterDataTab = 'categories' | 'uom';
     ButtonModule,
     CardModule,
     CheckboxModule,
+    IconFieldModule,
+    InputIconModule,
     InputTextModule,
     TableModule,
     TabsModule,
@@ -48,12 +53,14 @@ type MasterDataTab = 'categories' | 'uom';
           <p-tabpanels>
             <p-tabpanel value="categories">
               <div class="master-data-page__grid">
-                <p-card header="New Category">
-                  <form [formGroup]="categoryForm" (ngSubmit)="createCategory()" class="master-data-page__form">
-                    <label class="master-data-page__field">
-                      Code <span class="master-data-page__required" aria-hidden="true">*</span>
-                      <input pInputText formControlName="code" placeholder="e.g. SURG" />
-                    </label>
+                <p-card [header]="editingCategoryId() ? 'Edit Category' : 'New Category'">
+                  <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()" class="master-data-page__form">
+                    @if (!editingCategoryId()) {
+                      <label class="master-data-page__field">
+                        Code <span class="master-data-page__required" aria-hidden="true">*</span>
+                        <input pInputText formControlName="code" placeholder="e.g. SURG" />
+                      </label>
+                    }
                     <label class="master-data-page__field">
                       Name (English) <span class="master-data-page__required" aria-hidden="true">*</span>
                       <input pInputText formControlName="name" placeholder="Surgical Supplies" />
@@ -64,11 +71,14 @@ type MasterDataTab = 'categories' | 'uom';
                     </label>
 
                     <div class="master-data-page__form-actions">
+                      @if (editingCategoryId()) {
+                        <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelEditCategory()" />
+                      }
                       <p-button
                         type="submit"
                         [loading]="creatingCategory()"
                         [disabled]="categoryForm.invalid"
-                        label="Add Category"
+                        [label]="editingCategoryId() ? 'Save Changes' : 'Add Category'"
                       />
                     </div>
                   </form>
@@ -90,6 +100,17 @@ type MasterDataTab = 'categories' | 'uom';
                     </div>
                   </ng-template>
 
+                  <p-iconfield class="master-data-page__search">
+                    <p-inputicon styleClass="pi pi-search" />
+                    <input
+                      pInputText
+                      placeholder="Search categories..."
+                      [ngModel]="categorySearch()"
+                      (ngModelChange)="onCategorySearchChange($event)"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                  </p-iconfield>
+
                   <p-table [value]="categories()" dataKey="id" [rowHover]="true">
                     <ng-template #header>
                       <tr>
@@ -109,6 +130,7 @@ type MasterDataTab = 'categories' | 'uom';
                           <p-tag [severity]="category.isActive ? 'success' : 'secondary'" [value]="category.isActive ? 'Active' : 'Inactive'" />
                         </td>
                         <td class="master-data-page__actions-col">
+                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditCategory(category)" />
                           <p-button
                             severity="secondary"
                             [text]="true"
@@ -136,12 +158,14 @@ type MasterDataTab = 'categories' | 'uom';
 
             <p-tabpanel value="uom">
               <div class="master-data-page__grid">
-                <p-card header="New Unit of Measure">
-                  <form [formGroup]="uomForm" (ngSubmit)="createUom()" class="master-data-page__form">
-                    <label class="master-data-page__field">
-                      Code <span class="master-data-page__required" aria-hidden="true">*</span>
-                      <input pInputText formControlName="code" placeholder="e.g. BOX" />
-                    </label>
+                <p-card [header]="editingUomId() ? 'Edit Unit of Measure' : 'New Unit of Measure'">
+                  <form [formGroup]="uomForm" (ngSubmit)="saveUom()" class="master-data-page__form">
+                    @if (!editingUomId()) {
+                      <label class="master-data-page__field">
+                        Code <span class="master-data-page__required" aria-hidden="true">*</span>
+                        <input pInputText formControlName="code" placeholder="e.g. BOX" />
+                      </label>
+                    }
                     <label class="master-data-page__field">
                       Name (English) <span class="master-data-page__required" aria-hidden="true">*</span>
                       <input pInputText formControlName="name" placeholder="Box" />
@@ -152,7 +176,15 @@ type MasterDataTab = 'categories' | 'uom';
                     </label>
 
                     <div class="master-data-page__form-actions">
-                      <p-button type="submit" [loading]="creatingUom()" [disabled]="uomForm.invalid" label="Add UOM" />
+                      @if (editingUomId()) {
+                        <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelEditUom()" />
+                      }
+                      <p-button
+                        type="submit"
+                        [loading]="creatingUom()"
+                        [disabled]="uomForm.invalid"
+                        [label]="editingUomId() ? 'Save Changes' : 'Add UOM'"
+                      />
                     </div>
                   </form>
                 </p-card>
@@ -173,6 +205,17 @@ type MasterDataTab = 'categories' | 'uom';
                     </div>
                   </ng-template>
 
+                  <p-iconfield class="master-data-page__search">
+                    <p-inputicon styleClass="pi pi-search" />
+                    <input
+                      pInputText
+                      placeholder="Search units of measure..."
+                      [ngModel]="uomSearch()"
+                      (ngModelChange)="onUomSearchChange($event)"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                  </p-iconfield>
+
                   <p-table [value]="unitsOfMeasure()" dataKey="id" [rowHover]="true">
                     <ng-template #header>
                       <tr>
@@ -192,6 +235,7 @@ type MasterDataTab = 'categories' | 'uom';
                           <p-tag [severity]="uom.isActive ? 'success' : 'secondary'" [value]="uom.isActive ? 'Active' : 'Inactive'" />
                         </td>
                         <td class="master-data-page__actions-col">
+                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditUom(uom)" />
                           <p-button
                             severity="secondary"
                             [text]="true"
@@ -237,6 +281,13 @@ export class ItemMasterDataPage {
   protected readonly creatingUom = signal(false);
   protected readonly showInactiveCategories = signal(false);
   protected readonly showInactiveUom = signal(false);
+  protected readonly categorySearch = signal('');
+  protected readonly uomSearch = signal('');
+  protected readonly editingCategoryId = signal<string | null>(null);
+  protected readonly editingUomId = signal<string | null>(null);
+
+  private readonly categorySearchChanged = new Subject<string>();
+  private readonly uomSearchChanged = new Subject<string>();
 
   protected readonly categoryForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -253,60 +304,106 @@ export class ItemMasterDataPage {
   constructor() {
     this.loadCategories();
     this.loadUnitsOfMeasure();
+
+    this.categorySearchChanged.pipe(debounceTime(300)).subscribe((search) => {
+      this.categorySearch.set(search);
+      this.loadCategories();
+    });
+
+    this.uomSearchChanged.pipe(debounceTime(300)).subscribe((search) => {
+      this.uomSearch.set(search);
+      this.loadUnitsOfMeasure();
+    });
   }
 
-  protected createCategory(): void {
+  protected onCategorySearchChange(search: string): void {
+    this.categorySearchChanged.next(search);
+  }
+
+  protected onUomSearchChange(search: string): void {
+    this.uomSearchChanged.next(search);
+  }
+
+  protected startEditCategory(category: ItemCategory): void {
+    this.editingCategoryId.set(category.id);
+    this.categoryForm.patchValue({ code: category.code, name: category.name, arabicName: category.arabicName ?? '' });
+  }
+
+  protected cancelEditCategory(): void {
+    this.editingCategoryId.set(null);
+    this.categoryForm.reset();
+  }
+
+  protected startEditUom(uom: UnitOfMeasure): void {
+    this.editingUomId.set(uom.id);
+    this.uomForm.patchValue({ code: uom.code, name: uom.name, arabicName: uom.arabicName ?? '' });
+  }
+
+  protected cancelEditUom(): void {
+    this.editingUomId.set(null);
+    this.uomForm.reset();
+  }
+
+  protected saveCategory(): void {
     if (this.categoryForm.invalid) {
       return;
     }
 
     const value = this.categoryForm.getRawValue();
+    const editingId = this.editingCategoryId();
     this.creatingCategory.set(true);
 
-    this.itemService
-      .createCategory(
-        { code: value.code, name: value.name, arabicName: value.arabicName || null },
-        crypto.randomUUID(),
-      )
-      .subscribe({
-        next: () => {
-          this.toastService.success('Category created.');
-          this.categoryForm.reset();
-          this.creatingCategory.set(false);
-          this.loadCategories();
-        },
-        error: () => {
-          this.toastService.error('Failed to create category.');
-          this.creatingCategory.set(false);
-        },
-      });
+    const request$: Observable<unknown> = editingId
+      ? this.itemService.updateCategory(editingId, { name: value.name, arabicName: value.arabicName || null })
+      : this.itemService.createCategory(
+          { code: value.code, name: value.name, arabicName: value.arabicName || null },
+          crypto.randomUUID(),
+        );
+
+    request$.subscribe({
+      next: () => {
+        this.toastService.success(editingId ? 'Category updated.' : 'Category created.');
+        this.categoryForm.reset();
+        this.editingCategoryId.set(null);
+        this.creatingCategory.set(false);
+        this.loadCategories();
+      },
+      error: () => {
+        this.toastService.error(editingId ? 'Failed to update category.' : 'Failed to create category.');
+        this.creatingCategory.set(false);
+      },
+    });
   }
 
-  protected createUom(): void {
+  protected saveUom(): void {
     if (this.uomForm.invalid) {
       return;
     }
 
     const value = this.uomForm.getRawValue();
+    const editingId = this.editingUomId();
     this.creatingUom.set(true);
 
-    this.itemService
-      .createUnitOfMeasure(
-        { code: value.code, name: value.name, arabicName: value.arabicName || null },
-        crypto.randomUUID(),
-      )
-      .subscribe({
-        next: () => {
-          this.toastService.success('Unit of measure created.');
-          this.uomForm.reset();
-          this.creatingUom.set(false);
-          this.loadUnitsOfMeasure();
-        },
-        error: () => {
-          this.toastService.error('Failed to create unit of measure.');
-          this.creatingUom.set(false);
-        },
-      });
+    const request$: Observable<unknown> = editingId
+      ? this.itemService.updateUnitOfMeasure(editingId, { name: value.name, arabicName: value.arabicName || null })
+      : this.itemService.createUnitOfMeasure(
+          { code: value.code, name: value.name, arabicName: value.arabicName || null },
+          crypto.randomUUID(),
+        );
+
+    request$.subscribe({
+      next: () => {
+        this.toastService.success(editingId ? 'Unit of measure updated.' : 'Unit of measure created.');
+        this.uomForm.reset();
+        this.editingUomId.set(null);
+        this.creatingUom.set(false);
+        this.loadUnitsOfMeasure();
+      },
+      error: () => {
+        this.toastService.error(editingId ? 'Failed to update unit of measure.' : 'Failed to create unit of measure.');
+        this.creatingUom.set(false);
+      },
+    });
   }
 
   protected toggleShowInactiveCategories(): void {
@@ -370,10 +467,14 @@ export class ItemMasterDataPage {
   }
 
   private loadCategories(): void {
-    this.itemService.listCategories(this.showInactiveCategories()).subscribe((categories) => this.categories.set(categories));
+    this.itemService
+      .listCategories(this.showInactiveCategories(), this.categorySearch() || null)
+      .subscribe((categories) => this.categories.set(categories));
   }
 
   private loadUnitsOfMeasure(): void {
-    this.itemService.listUnitsOfMeasure(this.showInactiveUom()).subscribe((uoms) => this.unitsOfMeasure.set(uoms));
+    this.itemService
+      .listUnitsOfMeasure(this.showInactiveUom(), this.uomSearch() || null)
+      .subscribe((uoms) => this.unitsOfMeasure.set(uoms));
   }
 }
