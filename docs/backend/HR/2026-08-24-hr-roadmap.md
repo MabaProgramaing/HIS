@@ -259,6 +259,95 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
   testing that its own cleanup missed. Harmless (no Facilities/Employees hang off it) and not touched,
   since it predates this session's work.
 
-### Next up: Phase 3 — Recruitment/ATS: Requisitions, Candidates, Pipeline, Interviews, Offer Management,
-Pre-Employment (§10–17). First phase that runs largely independently of Phase 2's employment-lifecycle
-work, on top of the same Phase 1 foundation.
+### 2026-08-24 — Phase 3: Recruitment/ATS — Requisitions, Candidates, Pipeline, Interviews, Offers,
+Pre-Employment — done
+
+Backend: `RecruitmentRequisition` (spec §11) targets one specific vacant `Position` and runs a sequential
+`RequisitionApprovalStage` chain (Department Manager → HR → Finance → Executive), each decision recorded
+in an append-only `RequisitionApproval` row; `VacancyCount`/`FilledCount` let it auto-close once every
+vacancy is filled. `Candidate` (§12) carries the full applicant-tracking profile plus `CandidateEducation`/
+`CandidateEmploymentHistory` child records and `CandidateDocument` (CV/attachments, reusing Phase 2's
+SHA-256 file-integrity approach as a separate lean table since candidates aren't employees yet); skills/
+licenses/certifications stay free text for now, the same scoping call already made for `Job.RequiredSkills`,
+pending the Competency/Credential catalogs. `JobApplication` (§13, named to avoid colliding with the
+hosting-model "application") drives candidates through the spec's 17-stage pipeline with an append-only
+`ApplicationStageHistory` ledger that Recruitment Analytics is computed from. `Interview` (§14) supports a
+multi-member panel with conflict-of-interest declarations and one `InterviewScorecard` per panelist, plus a
+comparison endpoint for structured candidate-vs-candidate scoring. `Offer` (§16) reuses Phase 2's
+`ContractType` enum and mirrors `EmploymentContract`'s version/supersede pattern for revisions; acceptance
+is candidate-confirmed signed-by/signed-at metadata, the same honest substitute already used for contract
+signatures pending a real e-signature provider. `PreEmploymentCheck` (§17) seeds the spec's 11 mandatory
+checks per application; `HireCandidateCommand` — the pipeline's closing step — blocks hiring until every
+seeded check clears, then builds a real `Employee` from the candidate's data against the accepted offer's
+position, closing the loop back into the Employee Core and Employment Lifecycle modules built in Phases
+1–2. Recruitment Analytics (§15) computes Time to Fill/Time to Hire/conversion/offer-acceptance/source-
+effectiveness from data this build actually captures; Cost per Hire and diversity analytics are left out
+since no cost tracking or demographic capture exists to compute them honestly. 12 new permission codes
+(`hr:requisitions/candidates/applications/interviews/offers/preemployment`, each read+write).
+
+Frontend: Requisitions (list/create/edit with a full status-bar action panel for the approval chain,
+approval-history timeline, and a link into candidate comparison once published), Candidates (profile
+create/edit plus inline add-forms for education/employment history and a document upload/download panel),
+and a consolidated Pipeline area — an applications list with a recruitment-analytics summary panel, and a
+single tabbed application-detail page (Overview/Interviews/Offers/Pre-Employment) carrying the rest of the
+pipeline for one candidate: stage moves/reject/hire, interview scheduling with a dynamic panel-member
+FormArray plus scorecards, the full offer lifecycle, and pre-employment check initiation/recording. A
+comparison page renders the structured candidate-vs-candidate scoring table. HR nav gained a "Recruitment"
+group.
+
+Verified for real:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration (`AddHrRecruitmentAts`) applied to the local
+  Postgres, all 13 new `hr.*` tables confirmed via `psql`.
+- A full HTTP walkthrough against the running API exercised the entire pipeline end-to-end: requisition
+  create → reject-before-submit (409) → submit → approve through all 4 stages → publish; candidate create
+  with education/employment history; application create → duplicate-active rejected (409) → stage moves;
+  interview schedule with a panel member → complete → scorecard; pre-employment checks initiated (11 rows)
+  and all resolved; offer create → submit → approve → accept-before-send rejected (409) → send → accept
+  (confirmed the application auto-advanced to Accepted in the same transaction); hire (confirmed a real
+  Employee was created, the Position flipped to Filled, and the requisition auto-closed at
+  `FilledCount=VacancyCount`) → re-hire on the same application rejected (409) → new requisition against
+  the now-filled position rejected (409); comparison and analytics endpoints both returned correct data.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy exercised the
+  entire pipeline through the actual UI (not just page loads): create a requisition against a seeded
+  vacant position → submit → approve through all four stages → publish; create a candidate with an
+  education record; apply the candidate to the published requisition; schedule an interview, complete it,
+  submit a scorecard; create an offer and walk it through submit → approve → send → accept; initiate all
+  11 pre-employment checks and mark each Passed; hire the candidate (confirmed the application reached
+  Hired and the requisition auto-closed); confirm the comparison page rendered the right scoring row.
+- All test data cleaned up after every pass (HTTP and browser), verified back to zero rows via `psql`.
+
+Bugs caught and fixed during that verification:
+1. **Scheduling an interview 500'd for any client not in UTC+0.** `ScheduleInterviewCommand.ScheduledAt`
+   was the first place in this codebase where a client-supplied `DateTimeOffset` flowed straight into a
+   `timestamptz` column — every other `DateTimeOffset` here is server-computed via `IDateTimeProvider.
+   UtcNow`, which is always already UTC. Npgsql rejects any other offset outright. Fixed by normalizing
+   with `.ToUniversalTime()` in both `ScheduleInterviewCommandHandler` and `RescheduleInterviewCommand
+   Handler` — caught by the backend's own real HTTP verification pass, not by code review.
+2. **Pre-employment check initiation 415'd from the real frontend, though the backend's own HTTP
+   verification pass hadn't caught it.** `POST /hr/pre-employment-checks/initiate` took the application id
+   as a raw `[FromBody] Guid`. Angular's `HttpClient` doesn't set `Content-Type: application/json` for a
+   plain string body, so ASP.NET Core's JSON body binder rejected the real browser call — only caught by
+   the actual frontend walkthrough, since the backend verification script posted a JSON-serialized value
+   directly and never hit this gap. Fixed by moving the id into the route (`{applicationId}/initiate`),
+   matching every other single-id action endpoint already in this codebase.
+3. **Not a bug, but worth recording:** the Hire action's generic error toast didn't explain a real, correct
+   validation failure hit during testing (a candidate missing gender/date-of-birth, which `Hire
+   CandidateCommandHandler` deliberately requires). Broadened the toast to name every precondition Hire
+   actually checks.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- **New this phase:** the shared `authInterceptor`'s refresh-token flow isn't safe against concurrent
+  401s — when several requests 401 close together (easy to trigger on a page that fires several parallel
+  loads, like the new application-detail page's Overview+Interviews+Offers+Pre-Employment data), more than
+  one refresh call can fire at once; since refresh tokens rotate on use, only the first one to land
+  succeeds and the rest 401 outright. Didn't cause any visible data loss in this session's testing (the
+  underlying request that triggered the failed refresh appears to succeed on a later retry), but it's a
+  real race condition in shared infrastructure used by every module, not something to fix inside a
+  Recruitment/ATS phase — worth a dedicated look whenever the cross-cutting engines phase (15) or a
+  security-hardening pass (16) comes up.
+
+### Next up: Phase 4 — Credentialing & Clinical Privileging: Credentials, Primary Source Verification,
+Expiry Engine, Clinical Privileging, OPPE, FPPE, Competency Management (§21–31). Hospital-specific and
+non-negotiable per §238.
