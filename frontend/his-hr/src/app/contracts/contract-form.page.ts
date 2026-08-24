@@ -235,17 +235,19 @@ export class ContractFormPage {
   });
 
   constructor() {
-    const id = this.route.snapshot.paramMap.get('id');
+    this.route.paramMap.subscribe((params) => {
+      const id = params.get('id');
 
-    if (id) {
-      this.contractId = id;
-      this.isEditMode.set(true);
-      this.form.controls.employeeId.disable();
-      this.form.controls.contractNumber.disable();
-      this.load();
-    } else {
-      this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
-    }
+      if (id) {
+        this.contractId = id;
+        this.isEditMode.set(true);
+        this.form.controls.employeeId.disable();
+        this.form.controls.contractNumber.disable();
+        this.load();
+      } else {
+        this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+      }
+    });
   }
 
   private load(): void {
@@ -253,6 +255,7 @@ export class ContractFormPage {
       return;
     }
 
+    this.revising.set(false);
     this.contractService.getById(this.contractId).subscribe((contract) => this.applyContract(contract));
   }
 
