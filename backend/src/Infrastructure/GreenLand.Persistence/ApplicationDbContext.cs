@@ -109,6 +109,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Consultation> Consultations => Set<Consultation>();
 
+    public DbSet<ClinicalDocument> ClinicalDocuments => Set<ClinicalDocument>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

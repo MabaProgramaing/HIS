@@ -40,7 +40,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 12 | Emergency Workflow | ✅ DONE — one new concept (Encounter.Disposition, generic not Emergency-only), rest is composition (Triage reuses Assessment); full arrival→triage→disposition walkthrough verified |
 | 13 | Surgery and Procedures | ✅ DONE — zero new entities (pure composition), but the walkthrough surfaced a real pre-existing gap (Medical History never wrote to the timeline) that led to a full sweep finding + fixing 5 missing domain-event handlers total (MedicalHistory x3, Patient x2) |
 | 14 | Referrals / Consultations / Follow-Up | ✅ DONE — 2 real new entities (Referral, Consultation, spec §49/§50), first non-validation-only phase since 9; migration applied + API boot verified + full live walkthrough |
-| 15 | Documents and Clinical Assets | ⬜ NOT STARTED |
+| 15 | Documents and Clinical Assets | ✅ DONE — from-scratch storage abstraction (IFileStorageService/LocalDisk) + ClinicalDocument entity; migration applied + real upload/download/checksum round-trip verified against real disk |
 | 16 | Specialty Extensions | ⬜ NOT STARTED |
 | 17 | Clinical Decision Support | ⬜ NOT STARTED |
 | 18 | Interoperability | ⬜ NOT STARTED |
@@ -55,8 +55,8 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-14 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**190/190 Domain tests, 212/212 Application tests, all green.** Frontend `his-emr`: build clean,
+**Phases 0-15 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**195/195 Domain tests, 218/218 Application tests, all green.** Frontend `his-emr`: build clean,
 lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors. Phase 10 went
 further than a boot check — it drove a full outpatient visit through the real HTTP API end to
@@ -70,9 +70,14 @@ its walkthrough still found a real pre-existing gap: Medical History entries (pa
 family/social, all from Phase 3) never wrote to `ClinicalTimelineEvent` at all, unlike every
 other clinical fact recorded since Phase 4. Fixed (see its session summary and Decision #14).
 **Phase 14 broke that streak** — spec §49/§50's detailed field lists needed two real new entities
-(`Referral`, `Consultation`), the first non-validation-only phase since Phase 9. All
-fixed/verified, the full suite is still green, and every synthetic test patient created during
-any walkthrough has been deleted from the dev database.
+(`Referral`, `Consultation`), the first non-validation-only phase since Phase 9. **Phase 15 went
+further still**: confirmed via research that this codebase has *zero* file-storage capability
+anywhere (no interface, no implementation, no config, no frontend upload UI) — the whole
+abstraction (`IFileStorageService`/`LocalDiskFileStorageService`) plus a `ClinicalDocument` entity
+were built from scratch, verified with a real upload → disk write → DB metadata → download →
+byte-for-byte checksum match round-trip. All fixed/verified, the full suite is still green, and
+every synthetic test patient/document created during any walkthrough has been deleted from the
+dev database and local disk.
 
 **Deferred piece of Phase 7** (still open): `LaboratoryResult.CreateCorrection` is fully
 implemented and tested on the backend (`POST /emr/lab-results/{id}/correction`), but the Lab
@@ -145,14 +150,27 @@ phase with new entities: the Administrator role only gets a permission if it's i
 array, and forgetting it causes silent 403s that a live walkthrough (but not a unit test) will
 catch immediately.
 
-**Next phase: Phase 15 (Documents and Clinical Assets).** Spec: "Medical document metadata,
-Attachments, Medical images, External records, Secure access, Storage abstraction." This is the
-file-storage gap referenced as a documented deferral in Phases 9/11/13/14 (wound assessment
-images, referral "supporting records", consultation attachments) — expect this to be a real
-new-entities phase (probably `DocumentMetadata`/similar + a storage-abstraction interface), not
-composition. Check whether any storage abstraction already exists anywhere in the codebase
-(outside EMR — inventory/billing modules might have needed file upload already) before building
-one from scratch.
+**Phase 15 is done — see its session summary below.** `IFileStorageService` (`Application/Common/
+Interfaces`) + `LocalDiskFileStorageService` (`Infrastructure/Services`, settings-driven root
+path) mirrors `IEmailService`/`SmtpEmailService`'s exact shape — confirmed via research this was a
+genuine from-scratch build, nothing storage-related existed anywhere in the codebase before this.
+`ClinicalDocument` only covers document types with no existing structured home (spec explicitly
+warns: *"do not treat an X-ray as an ordinary random attachment if medical imaging infrastructure
+is available"* — `ImagingStudy`/`LaboratoryResult`/`PathologyReport`/`ClinicalNote`/`Referral`/
+`Consultation` already cover the rest). New `docker-compose.yml` volume `documents-data:/app/
+storage` — without it, uploaded files would be lost on every container restart in production; a
+real gap worth closing immediately since it was a one-line fix, unlike the genuinely-deferred
+gaps (malware scanning, presigned URLs — see Phase 15's blueprint §1 for the honest mapping of
+every §58 File Security requirement). **New permission codes again**: `emr:documents:read/write`
+added to `IdentitySeeder.EmrPermissions` (see Phase 14's same reminder — this is now the second
+phase in a row that needed it, worth checking every time a phase adds new entities).
+
+**Next phase: Phase 16 (Specialty Extensions).** Spec: "Build reusable specialty extensions. Do
+not copy the entire EMR for each department." One line — read whatever detailed numbered spec
+section(s) it maps to before assuming scope, per Decision #15. This phase sounds architectural
+(an extension-point pattern for department-specific fields/workflows) rather than a concrete new
+entity — worth understanding what "specialty" concretely means here (e.g. cardiology-specific
+structured fields, OB/GYN-specific fields) before designing anything.
 
 PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
 from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
@@ -758,6 +776,94 @@ or losing real fields — the same call Phase 8 made for `MedicationOrder`.
    diagnosis, 1 referral, 1 consultation, 9 timeline events — matched exactly what the walkthrough
    created before deletion).
 
+## Session Summary (2026-08-24, continued) — Phase 15: Documents and Clinical Assets
+
+Same session, continued autonomously overnight. Confirmed via a dedicated research pass (not
+assumed) that this codebase has zero file-storage capability anywhere — no interface, no
+implementation, no config, no storage NuGet package, no `IFormFile`/multipart handling at the API
+layer, no upload UI or multipart helper in the frontend `ApiClient`, in EMR or any other module.
+Wrote `PHASE_15_DOCUMENTS_AND_CLINICAL_ASSETS_BLUEPRINT.md`, reading spec §55 (Clinical Documents
+and Patient Files), §56 (Clinical Asset Metadata), §57 (Storage Abstraction), §58 (File Security)
+rather than just the terse Phase-15 heading.
+
+1. **§55's document-type list overlaps heavily with entities already built structurally, and the
+   spec itself says not to duplicate them** (line 1442: *"Do not treat an X-ray as an ordinary
+   random attachment if medical imaging infrastructure is available"*). `ImagingStudy`/
+   `LaboratoryResult`/`PathologyReport` (Phase 7), `ClinicalNote` (Phase 5), `Referral`/
+   `Consultation` (Phase 14) already cover most of §55's list. `ClinicalDocumentType` only needed
+   the categories with no existing structured home: `ScannedPaperRecord`, `ConsentDocument`,
+   `ClinicalPhotograph`, `WoundPhotograph`, `ExternalMedicalReport`, `OfficeDocument`,
+   `PdfReport`, `Other`.
+2. **Storage abstraction**: `IFileStorageService` (`SaveAsync`/`ReadAsync` only — no `Delete`,
+   nothing in this codebase ever hard-deletes) in `Application/Common/Interfaces`, backed by
+   `LocalDiskFileStorageService` in `Infrastructure/Services`, mirroring `IEmailService`/
+   `SmtpEmailService`'s exact shape (settings class + `IOptions<T>` constructor injection). Swaps
+   for real cloud storage later touch only one new class, never `ClinicalDocument` or any command.
+3. **`ClinicalDocument`** entity: `RelatedEntityType`/`RelatedEntityId` (a generic polymorphic
+   pair, not five nullable FKs, for §56's "related order"/"related study" which could point at
+   `ClinicalOrder`/`ImagingStudy`/`LaboratoryResult`/`PathologyReport` — mirrors
+   `ClinicalTimelineEvent`'s own `SourceEntityType`/`SourceEntityId` pattern). `DiagnosisId` stays
+   a direct FK (single well-known target, matching `Referral.DiagnosisId`'s precedent). §56's
+   "clinical category" and "document type" collapsed into one `DocumentType` enum, not two
+   overlapping classification axes. Only `Create` and `Verify` — no "replace file" method, a
+   corrected document is a new row (same never-silently-rewrite principle as everywhere else).
+4. **§58 File Security mapped honestly, not faked**: authorization via the existing `[Authorize]`
+   + `IRequirePermission` pipeline; MIME/extension allowlist (pdf/jpeg/png) and a 25 MB size cap
+   enforced in the upload validator; SHA-256 checksum computed at upload for content integrity.
+   Malware scanning, presigned/expiring URLs, and platform-specific encryption are **documented
+   gaps** (no AV engine or cloud storage backend available in this environment — same honesty as
+   Phase 8's drug-interaction gap). Access-audit logging (who viewed/downloaded what) is
+   **deliberately not built** — Decision #2a already scoped that exact feature to Phase 19
+   Security Hardening; building a one-off version here would duplicate that later work.
+5. **Genuinely new API-layer ground**: multipart/form-data upload via `[FromForm]` binding + a
+   combined request model with an `IFormFile` property (nothing in this codebase had done this
+   before). The controller reads the upload into a `MemoryStream` and passes a plain `Stream` to
+   the command — `Microsoft.AspNetCore.Http.IFormFile` never crosses into the Application layer,
+   same Clean Architecture boundary as everywhere else. Storage write happens *before* the DB
+   insert (an orphaned file on DB failure is acceptable; the reverse order would risk a DB row
+   referencing bytes that were never written). Download streams back via `File(...)` with the
+   original `ContentType`/`FileName` — not routed through the standard `ToActionResult` helper,
+   since that assumes a JSON body, not a raw stream.
+6. New permission codes `emr:documents:read/write` added to `IdentitySeeder.EmrPermissions` before
+   the live walkthrough (now two phases in a row that needed this reminder from Phase 14).
+7. Tests: 5 new Domain tests, 6 new Application tests — including a `FakeFileStorageService` test
+   double (new `TestDoubles/` file, in-memory dictionary-backed) so handler tests never touch real
+   disk. Final backend suite: **195/195 Domain, 218/218 Application — all green.**
+8. Frontend: extended `his-shared`'s `ApiClient` with `postFormData`/`getBlob` (also new ground —
+   no prior multipart or blob-response handling anywhere in the frontend). New `documents-tab`
+   with a native `<input type="file">` (no existing file-picker component to reuse) alongside
+   `gl-input`/`p-select` for the rest of the form, a download action that triggers a browser save
+   via an object URL, and a Verify action. Build clean, lint clean, 6/6 tests green. (Ran
+   `his-shared`'s own lint separately and found a pre-existing, unrelated `@nx/dependency-checks`
+   failure about missing PrimeNG peer-dependencies from the earlier PrimeNG conversion — confirmed
+   it predates this phase's change and left it alone, since `his-shared` is explicitly owned by
+   another concurrent session per this file's "Working Notes" section.)
+9. **Closed a real production gap while here**: `docker-compose.yml`'s `api` service had no
+   volume at all, meaning every uploaded file would vanish on the next container
+   restart/redeploy. Added a `documents-data:/app/storage` named volume (mirrors the existing
+   `postgres-data` pattern exactly) plus an explicit `FileStorage:RootPath` in `appsettings.json`.
+   Fixed rather than just documented because it was a one-line, zero-risk config addition using
+   infrastructure already in the compose file — unlike the malware-scanning/presigned-URL gaps,
+   which need external services this environment doesn't have.
+10. Live walkthrough against the real API+Postgres+local disk: uploaded a real small text/PDF
+    fixture as a `ScannedPaperRecord` — confirmed the server-computed SHA-256 checksum and file
+    size matched the local file exactly, downloaded the content back and confirmed byte-for-byte
+    identity (`sha256sum` on both the original and downloaded files, and separately on the actual
+    on-disk stored file — all three identical), confirmed the extension/MIME allowlist rejects a
+    `.exe` upload with a clear 400, verified the document, and confirmed the timeline showed all
+    three events (`Patient registered` → `Document uploaded: test-document.pdf
+    (ScannedPaperRecord)` → `Document verified`) in order. Cleanup removed the DB rows, the
+    `ClinicalTimelineEvents`, and the actual file + generated `storage/` directory from disk
+    (also added `storage/` to `backend/.gitignore` so a future test run's output can never be
+    accidentally committed).
+11. **Worktree-safety note for whoever runs curl uploads next**: `curl -F "file=@/tmp/..."` fails
+    silently in this environment with `curl: (26) Failed to open/read local data from file` when
+    given the Bash tool's MSYS-style `/tmp/...` path — curl.exe needs the real Windows path
+    (`cygpath -w /tmp/foo.pdf` resolves it, e.g. to `C:\Users\...\AppData\Local\Temp\foo.pdf`).
+    Output redirection (`-o /tmp/...`) does not have this problem, only the `-F file=@` upload
+    path. Same root cause as the earlier `node -e "fs.readFileSync('/tmp/...')"` issue from Phase
+    10, different tool hitting it.
+
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
 Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
@@ -1143,6 +1249,27 @@ Architectural decisions made during the build, with rationale. Append-only.
     deciding whether a phase is reuse-only or needs real new domain modeling. Getting this wrong
     in the "assume reuse" direction is worse than the reverse, since it means shipping a phase
     that silently drops real fields the spec asked for.
+16. **2026-08-24 — File storage gets exactly the same shape as every other external-integration
+    interface in this codebase: one small interface + one settings-driven implementation, not a
+    bespoke pattern.** `IFileStorageService`/`LocalDiskFileStorageService` mirrors `IEmailService`/
+    `SmtpEmailService` deliberately — same folder locations, same `IOptions<T>` constructor
+    injection, same DI registration shape. This is the reusable template for any future
+    external-system integration this build needs (a real cloud storage provider later, an SMS
+    gateway, a payment processor) — check for an existing `I*Service` interface + settings-class
+    pair before inventing a new registration pattern. Also: a spec's "File Security" checklist
+    (§58 here, and compliance-flavored sections generally) is not something to fake for the
+    appearance of completeness. Some items map to infrastructure that already exists
+    (authorization → the existing permission pipeline), some are genuinely implementable now
+    (checksums, size/MIME limits), and some need external services this environment doesn't have
+    (malware scanning, presigned URLs) or duplicate work already scoped elsewhere (access-audit
+    logging → Decision #2a's Phase 19 deferral). Document which is which explicitly, the way
+    Phase 15's blueprint §1 does, rather than silently building a subset and letting the gaps go
+    unstated. Separately: closed a real, adjacent gap found while implementing this (no Docker
+    volume for the API container at all, meaning uploaded files would vanish on every
+    redeploy) because it was a zero-risk one-line fix using infrastructure already in
+    `docker-compose.yml` (the `postgres-data` volume pattern) — worth distinguishing "gap I can
+    close safely right now" from "gap that needs a product/infrastructure decision outside this
+    session's scope" rather than reflexively documenting every gap as deferred.
 
 ---
 

@@ -85,7 +85,9 @@ public static class IdentitySeeder
         ("emr:referrals:read", "View patient referrals."),
         ("emr:referrals:write", "Create referrals and update their status."),
         ("emr:consultations:read", "View patient consultations."),
-        ("emr:consultations:write", "Request consultations and record their responses.")
+        ("emr:consultations:write", "Request consultations and record their responses."),
+        ("emr:documents:read", "View and download patient clinical documents."),
+        ("emr:documents:write", "Upload and verify patient clinical documents.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

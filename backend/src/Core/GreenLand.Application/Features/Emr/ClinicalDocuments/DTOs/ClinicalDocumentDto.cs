@@ -1,0 +1,26 @@
+namespace GreenLand.Application.Features.Emr.ClinicalDocuments.DTOs;
+
+public sealed record ClinicalDocumentDto(
+    Guid Id,
+    Guid PatientId,
+    Guid? EncounterId,
+    string DocumentType,
+    string FileName,
+    string ContentType,
+    long FileSizeBytes,
+    string Checksum,
+    DateOnly? DocumentDate,
+    DateTimeOffset UploadedAt,
+    Guid UploadedBy,
+    string? SourceFacility,
+    string? SourceProvider,
+    string? Department,
+    string? Description,
+    string ConfidentialityLevel,
+    Guid? DiagnosisId,
+    string? RelatedEntityType,
+    Guid? RelatedEntityId,
+    string VerificationStatus,
+    Guid? VerifiedBy,
+    DateTimeOffset? VerifiedAt,
+    DateTimeOffset CreatedAt);

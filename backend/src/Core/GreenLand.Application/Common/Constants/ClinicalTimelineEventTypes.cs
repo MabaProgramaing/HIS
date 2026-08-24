@@ -47,4 +47,6 @@ public static class ClinicalTimelineEventTypes
     public const string ReferralStatusChanged = "emr.referral.status_changed";
     public const string ConsultationRequested = "emr.consultation.requested";
     public const string ConsultationStatusChanged = "emr.consultation.status_changed";
+    public const string DocumentUploaded = "emr.document.uploaded";
+    public const string DocumentVerified = "emr.document.verified";
 }
