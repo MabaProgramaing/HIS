@@ -11,4 +11,5 @@ public sealed record UpdateItemCommand(
     string? ArabicName,
     string? Description,
     bool LotTrackingRequired,
-    bool ExpiryTrackingRequired) : ICommand<Result>;
+    bool ExpiryTrackingRequired,
+    decimal? MinQuantity) : ICommand<Result>;

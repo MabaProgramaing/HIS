@@ -27,6 +27,7 @@ public sealed class GetItemByIdQueryHandler(IApplicationDbContext dbContext)
                 u.Code,
                 x.i.LotTrackingRequired,
                 x.i.ExpiryTrackingRequired,
+                x.i.MinQuantity,
                 x.i.IsActive,
                 x.i.CreatedAt))
             .FirstOrDefaultAsync(cancellationToken);

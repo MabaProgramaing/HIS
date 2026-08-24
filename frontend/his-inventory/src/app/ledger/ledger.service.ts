@@ -1,7 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { InventoryTransaction, PostInventoryTransactionRequest, StockBalance, StockOverviewLine } from './ledger.models';
+import {
+  InventoryTransaction,
+  PostInventoryTransactionRequest,
+  StockBalance,
+  StockOverviewLine,
+  WarehouseShortageReport,
+} from './ledger.models';
 
 @Injectable({ providedIn: 'root' })
 export class LedgerService {
@@ -32,6 +38,13 @@ export class LedgerService {
       search: search ?? undefined,
       warehouseId: warehouseId ?? undefined,
       excludeZeroBalance,
+    });
+  }
+
+  getWarehouseShortages(warehouseId: string | null = null, search: string | null = null): Observable<WarehouseShortageReport> {
+    return this.apiClient.get<WarehouseShortageReport>('/inventory/ledger/shortages', {
+      warehouseId: warehouseId ?? undefined,
+      search: search ?? undefined,
     });
   }
 

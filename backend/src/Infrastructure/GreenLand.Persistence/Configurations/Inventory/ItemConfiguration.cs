@@ -20,6 +20,7 @@ public sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.BaseUomId).IsRequired();
         builder.Property(i => i.LotTrackingRequired).IsRequired();
         builder.Property(i => i.ExpiryTrackingRequired).IsRequired();
+        builder.Property(i => i.MinQuantity).HasPrecision(18, 4);
         builder.Property(i => i.IsActive).IsRequired();
 
         builder.Property(i => i.CreatedAt).IsRequired();

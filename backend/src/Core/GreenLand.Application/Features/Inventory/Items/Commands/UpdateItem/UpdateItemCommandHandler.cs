@@ -37,7 +37,8 @@ public sealed class UpdateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
             request.ArabicName,
             request.Description,
             request.LotTrackingRequired,
-            request.ExpiryTrackingRequired);
+            request.ExpiryTrackingRequired,
+            request.MinQuantity);
 
         repository.Update(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);

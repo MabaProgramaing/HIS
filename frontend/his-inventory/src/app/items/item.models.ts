@@ -10,6 +10,7 @@ export interface Item {
   baseUomCode: string;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
+  minQuantity: number | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -39,6 +40,7 @@ export interface CreateItemRequest {
   description: string | null;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
+  minQuantity: number | null;
 }
 
 export interface UpdateItemRequest {
@@ -50,4 +52,5 @@ export interface UpdateItemRequest {
   description: string | null;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
+  minQuantity: number | null;
 }

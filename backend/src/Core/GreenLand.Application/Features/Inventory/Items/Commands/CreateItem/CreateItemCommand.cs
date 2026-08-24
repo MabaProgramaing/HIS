@@ -11,4 +11,5 @@ public sealed record CreateItemCommand(
     string? ArabicName,
     string? Description,
     bool LotTrackingRequired,
-    bool ExpiryTrackingRequired) : ICommand<Result<Guid>>;
+    bool ExpiryTrackingRequired,
+    decimal? MinQuantity) : ICommand<Result<Guid>>;

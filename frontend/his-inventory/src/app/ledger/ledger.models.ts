@@ -32,6 +32,45 @@ export interface StockOverviewLine {
   quantityOnHand: number;
 }
 
+export type ShortageSeverity = 'Critical' | 'High' | 'Medium' | 'Low';
+
+export interface SuggestedSupplier {
+  supplierId: string;
+  supplierName: string;
+  lastOrderedAt: string;
+  orderCount: number;
+  totalQuantityOrdered: number;
+  isPrimary: boolean;
+}
+
+export interface WarehouseShortageLine {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  quantityOnHand: number;
+  minQuantity: number;
+  shortageQuantity: number;
+  severity: ShortageSeverity;
+  suggestedSuppliers: SuggestedSupplier[];
+}
+
+export interface WarehouseShortageSummary {
+  totalRows: number;
+  criticalCount: number;
+  highCount: number;
+  mediumCount: number;
+  lowCount: number;
+  totalShortageQuantity: number;
+}
+
+export interface WarehouseShortageReport {
+  summary: WarehouseShortageSummary;
+  lines: WarehouseShortageLine[];
+}
+
 export interface PostInventoryTransactionRequest {
   type: InventoryTransactionType;
   itemId: string;

@@ -7194,6 +7194,10 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<bool>("LotTrackingRequired")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal?>("MinQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(300)
