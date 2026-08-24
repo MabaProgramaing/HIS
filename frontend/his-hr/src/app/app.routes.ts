@@ -124,6 +124,26 @@ export const appRoutes: Route[] = [
         path: 'applications/:id',
         loadComponent: () => import('./applications/application-detail.page').then((m) => m.ApplicationDetailPage),
       },
+
+      { path: 'credentials', loadComponent: () => import('./credentials/credential-list.page').then((m) => m.CredentialListPage) },
+      { path: 'credentials/new', loadComponent: () => import('./credentials/credential-form.page').then((m) => m.CredentialFormPage) },
+      { path: 'credentials/:id', loadComponent: () => import('./credentials/credential-form.page').then((m) => m.CredentialFormPage) },
+
+      { path: 'privileges', loadComponent: () => import('./privileges/privileges.page').then((m) => m.PrivilegesPage) },
+      {
+        path: 'privileges/requests/:id',
+        loadComponent: () => import('./privileges/privilege-request-detail.page').then((m) => m.PrivilegeRequestDetailPage),
+      },
+
+      { path: 'oppe', loadComponent: () => import('./oppe/oppe.page').then((m) => m.OppePage) },
+      { path: 'fppe', loadComponent: () => import('./fppe/fppe.page').then((m) => m.FppePage) },
+
+      {
+        path: 'job-descriptions',
+        loadComponent: () => import('./job-descriptions/job-descriptions.page').then((m) => m.JobDescriptionsPage),
+      },
+
+      { path: 'competencies', loadComponent: () => import('./competencies/competencies.page').then((m) => m.CompetenciesPage) },
     ],
   },
 ];

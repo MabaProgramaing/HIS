@@ -82,6 +82,32 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">🧭</span>
         <span class="hr-nav__label">Pipeline</span>
       </a>
+
+      <span class="hr-nav__group-title">Credentialing</span>
+      <a class="hr-nav__link" routerLink="/credentials" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🪪</span>
+        <span class="hr-nav__label">Credentials</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/privileges" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">⚕️</span>
+        <span class="hr-nav__label">Privileging</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/oppe" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📊</span>
+        <span class="hr-nav__label">OPPE</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/fppe" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🔎</span>
+        <span class="hr-nav__label">FPPE</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/job-descriptions" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📝</span>
+        <span class="hr-nav__label">Job Descriptions</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/competencies" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🎯</span>
+        <span class="hr-nav__label">Competencies</span>
+      </a>
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',
