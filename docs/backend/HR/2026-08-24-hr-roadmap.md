@@ -880,8 +880,191 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
   flagged rather than fabricated (see the Backend paragraph above); worth a look whenever a real
   provider/format is chosen.
 
-### Next up: Phase 9 — Compensation & Benefits: Salary Structures, Compensation Management, Benefits,
-Insurance, Loans and Advances, Expenses and Claims (§59–64). Notably, Loans and Advances requires real
-payroll integration ("automatically integrate installments with payroll" per spec) — expected to extend
-`PayrollCalculationRunner` with a per-employee loan-installment deduction line, reusing the nullable
-`PayrollComponentId` pattern Phase 8 already established for Basic Salary.
+### 2026-08-24 — Phase 9: Compensation & Benefits — Salary Structures, Compensation Management,
+Benefits, Insurance, Loans and Advances, Expenses and Claims — done
+
+Backend: `SalaryBand` (§59) hangs directly off the existing `JobGrade` rather than inventing a
+parallel "Salary Grade" concept, with Min/Mid/Max fields (guard: Min ≤ Mid ≤ Max) and an optional
+`FacilityId` for the same "all null = org-wide, more specific wins" scoping convention `LeavePolicy`/
+`PayrollComponent` already use. `SalaryStep` is a fixed ordered amount within a band (no computed
+progression formula, matching this build's zero-generic-engine rule); `EmploymentContract` gained a
+nullable `SalaryStepId` (backward-compatible trailing parameter on `Create`, also threaded through
+`CreateContractCommand`/`ReviseContractCommand`) so a contract can optionally be band/step-driven.
+"Annual Increments" (§59) is a real, callable `AdvanceSalaryStepCommand` — not a scheduled job — that
+moves an employee to the next step by creating and immediately activating a new `EmploymentContract`
+revision (reusing Phase 2's version/supersede pattern: the prior contract is marked `Superseded` in the
+same transaction). Compa-Ratio is computed at read time in `GetEmployeeCompensationSummaryQuery`
+(current salary ÷ band midpoint), never a stored column.
+
+`CompensationChangeRequest` (§60) runs the same fixed HR-then-Finance sequential-approval-chain shape
+as `PayrollRun`/`LeaveRequest` (`CompensationApprovalStage` + `AdvanceApproval`), with each decision
+recorded on an append-only `CompensationChangeRequestApproval` row (mirroring `PayrollRunApproval`,
+the precedent this phase's other two approval chains — Expense Claims and, implicitly, Loans — also
+follow). `CurrentSalary` is snapshotted at proposal time so a later contract change can't retroactively
+alter what was actually reviewed. Performance Score and Department Budget are honest nullable fields —
+no real Performance or Budget module exists yet to source them from, so HR/Finance enter a number by
+hand or leave it blank rather than this build fabricating a computed source. Grade Range/Compa-Ratio
+are computed at read time from the employee's matched `SalaryBand`, not stored. Final (Finance) approval
+creates a new `EmploymentContract` revision carrying the proposed salary and activates it in the same
+transaction, exactly like `AdvanceSalaryStepCommand` — both reuse Phase 2's contract-revision mechanism
+rather than duplicating it.
+
+`BenefitPlan` (§61, catalog: Transportation/Housing/Meals/Mobile/Education/EmployeeDiscount/Wellness/
+Retirement/Pension) and `BenefitEnrollment` (employee + optional single dependent, no approval chain —
+spec §61's own field list never calls out "Approval" for generic benefits, unlike §62) needed a
+dependent/family-member entity that did not exist anywhere in this codebase before this phase (confirmed
+by search): `EmployeeDependent`, shared by both Benefits and Insurance rather than each module inventing
+its own. Insurance Management (§62) is kept deliberately separate from generic Benefits per the spec's
+own section split: `InsuranceProvider` (catalog) → `InsurancePlan` (catalog, belongs to a provider, one
+of Medical/Life/Family coverage types) → `InsuranceEnrollment` (employee, Start/End Date, Employee/
+Employer contribution, Card Number, and a real single-stage HR `Approve`/`Reject` step before the
+enrollment takes effect) with covered dependents tracked as child `InsuranceEnrollmentDependent` rows
+(an enrollment can cover several, e.g. a Family plan) — the richer tracked fields §62 explicitly calls
+out that generic Benefits doesn't need.
+
+`EmployeeLoan` (§63: EmployeeLoan/SalaryAdvance/EmergencyAdvance) is the one sub-module the spec
+explicitly requires real payroll integration for. `TotalRepayable`/`MonthlyInstallment` are computed
+once at `Create` from simple (non-compounding) flat interest — a real, honest formula, not a generic
+amortization engine. A real approval step (`Approve`, requiring `Employee` as approver) gates
+`Disburse`, which is what makes the loan `Active` and eligible for `ApplyInstallment` — the method
+`PayrollCalculationRunner` now calls once per pay period for every `Active` loan with `Balance > 0`,
+posting a synthetic "Loan Repayment" deduction `PayslipLine` (`PayrollComponentId` stays null, reusing
+the same nullable-catalog-reference pattern Phase 8 established for the Basic Salary line) and shrinking
+the loan's balance in the same calculation pass. `ApplyInstallment` caps the deducted amount at the
+remaining balance and flips the loan to `Completed` once it reaches zero, so the final installment never
+overdraws the loan. A real design problem surfaced and fixed before ever running anything: `Calculate`
+can be re-invoked for the same still-open `PayrollRun` (a documented, existing behavior for
+re-calculating after a correction), which would have decremented a loan's balance a second time for a
+recalculation that changes nothing about the loan itself. Fixed by reading back the previously-applied
+installment amount from the payslip's own soft-deleted line history (keyed by a fixed "LOAN" component
+code plus the loan id trailing the line's name snapshot, since the code-snapshot column is too short to
+hold a full id) before ever calling `ApplyInstallment` again — a recalculation reuses the amount already
+charged instead of double-charging a real ledger balance. Honest scoping gap, not fabricated: reversing
+a payroll run does not credit a loan's balance back, since `ReversePayrollRunCommandHandler` generically
+negates every existing line's amount without re-deriving domain-specific side effects — documented in
+`PayrollCalculationRunner`'s own doc comment rather than silently left ambiguous.
+
+`ExpenseClaim` (§64) header + `ExpenseClaimLine` (Category: Travel/Transportation/Accommodation/
+Conference/Training/Medical/Meals/Other) runs a fixed Manager-then-Finance 2-stage chain for every
+claim (`ExpenseApprovalStage` + `ExpenseClaimApproval` ledger, the same shape as Compensation/Payroll) —
+no configurable per-category/amount approval-threshold catalog exists anywhere in this build to
+condition the Finance stage on, so every claim goes through both stages rather than this phase
+fabricating a threshold system the spec never defines. `Status` (approval) and `ReimbursementStatus`
+are deliberately two separate tracked fields, matching spec §64's own field list. Receipts deliberately
+get no new file-storage field or table: Phase 2's `EmployeeDocument` already carries the generic
+`RelatedEntityType`/`RelatedEntityId` link built exactly for this ("other modules' attachments...
+reuse this same table"), so a receipt attaches as `RelatedEntityType="ExpenseClaimLine"` — added a
+`Receipt` value to the existing `DocumentType` enum for it, no new mechanism. Reimbursement stops at a
+real `ReimbursedAt` timestamp; it deliberately does not also fabricate a payslip line — unlike Loans,
+the spec never says "integrate with payroll" for expense reimbursement, and this build's bank-payment
+machinery has no honest way to disburse outside a payroll run today.
+
+15 new entities (`SalaryBand`, `SalaryStep`, `CompensationChangeRequest`,
+`CompensationChangeRequestApproval`, `EmployeeDependent`, `BenefitPlan`, `BenefitEnrollment`,
+`InsuranceProvider`, `InsurancePlan`, `InsuranceEnrollment`, `InsuranceEnrollmentDependent`,
+`EmployeeLoan`, `ExpenseClaim`, `ExpenseClaimLine`, `ExpenseClaimApproval`), 15 new EF configs, one
+migration (`AddHrCompensationBenefits`, also adding `EmploymentContracts.SalaryStepId`), full CQRS
+trees under `Features/Hr/{SalaryStructures,CompensationManagement,Benefits,Insurance,
+LoansAndAdvances,ExpenseClaims}` (184 command/query/DTO/validator files), 9 new controllers under
+`Controllers/Hr`, 12 new permission codes
+(`hr:salary-structures/compensation/benefits/insurance/loans/expense-claims`, each read+write).
+
+Frontend: Salary Structures (a job-grade selector driving bands+inline steps, plus an employee
+compa-ratio panel with an "Advance to Next Step" action), Compensation Requests (list+create and a
+two-stage HR/Finance lifecycle detail page mirroring `payroll-run-detail.page.ts`'s approval section),
+Dependents (employee-scoped CRUD, reused by both Benefits' and Insurance's enrollment forms), Benefits
+and Insurance (2- and 3-tab catalog+enrollment pages mirroring `payroll-accounting.page.ts`'s tab
+pattern), Loans & Advances (a lifecycle detail page noting installments deduct automatically via
+payroll), and Expense Claims (line-item CRUD while Draft, then the same two-stage Manager/Finance
+approval shape). HR nav gained a "Compensation & Benefits" group. Built in two passes after the first
+attempt was interrupted mid-way (all 10 routes and the full nav group were already wired, but only
+2 of ~24 files existed) — the second pass picked up cleanly from the partial state without duplicating
+or redoing the completed pieces.
+
+Verified for real, not assumed:
+- `dotnet build` clean (0 warnings, 0 errors) on the full API project (pulls in every layer);
+  `dotnet test` clean on both test projects, both before and after the bug-fix pass below: 116/116
+  Domain tests (60 pre-existing + 56 new, covering `SalaryBand`/`SalaryStep` range and amount guards,
+  `EmployeeLoan`'s flat-interest/installment/rounding-remainder math including the exact
+  recalculation-idempotency edge case described above, `CompensationChangeRequest`'s and
+  `ExpenseClaim`'s full HR/Finance and Manager/Finance approval-chain transitions, and
+  `BenefitEnrollment`/`InsuranceEnrollment` lifecycle guards) and 96/96 Application tests (all
+  pre-existing — no HR Application-layer tests existed before this phase in any prior phase, a
+  pre-existing gap noted below, not one this phase's own new code introduced).
+- Migration applied to the local Postgres; all 15 new `hr.*` tables and the new
+  `EmploymentContracts.SalaryStepId` column confirmed to exist via `psql`/`information_schema`.
+- A full HTTP walkthrough against the running API exercised every module end-to-end with hand-computed
+  expected values: a job grade's salary band (Min=2000/Mid=3000/Max=4000) with two steps (2500, 3200);
+  an employee hired on Step 1 → `compaRatio` confirmed = 2500/3000 = 0.83 exactly → `AdvanceSalaryStep`
+  → confirmed the new contract carries `BaseSalary=3200` (Step 2) and is `Active`, the old contract
+  flipped to `Superseded`; a compensation change request (proposed 3600, Merit) → submit → HR approve →
+  Finance approve → confirmed `Status=Approved` AND a third new contract was created and activated with
+  `BaseSalary=3600`, the prior one superseded — the real contract-revision integration working, not
+  just a status flip; a dependent, a benefit plan enrollment, an insurance provider→plan→enrollment
+  with a dependent attached, approved with a card number; a loan (principal 1200, 0% interest, 4
+  installments → `MonthlyInstallment=300`) approved and disbursed → a payroll run calculated →
+  confirmed the payslip carried a `LOAN` deduction line of exactly 300, `GrossEarnings=3600`,
+  `TotalDeductions=300`, `NetPay=3300`, and the loan's own `Balance` dropped to 900 — then the run was
+  **recalculated** (the same still-open run) and the loan balance was confirmed to stay at exactly 900,
+  proving the idempotency fix documented in the Backend paragraph actually holds under a real repeated
+  call, not just in the unit test that covers its math in isolation; an expense claim with two lines
+  (500 + 50) → submit → Manager approve → Finance approve → confirmed `TotalAmount=550` → reimburse →
+  confirmed `ReimbursementStatus=Reimbursed`. Two negative paths were also exercised: a compensation
+  request proposing a salary below the current one, and double-approving an already-approved loan — both
+  now return clean 400/409s (see the bug below; they 500'd before the fix). All seeded test data cleaned
+  up afterward, verified back to zero rows via `psql`.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy loaded all
+  7 new pages (Salary Structures, Compensation Requests, Dependents, Benefits, Insurance, Loans,
+  Expense Claims) with the new nav group rendering correctly and zero console errors, then created a
+  loan through the actual form and confirmed the app navigated straight to its detail page showing the
+  real backend response (`Status=PendingApproval`, `Principal=1200`, `MonthlyInstallment=1200`,
+  `Balance=1200`) — proving the create→detail flow works end-to-end, not just that the pages load. All
+  seeded test data cleaned up afterward, verified back to zero rows via `psql`. (A first frontend-build
+  attempt was interrupted before finishing — caught immediately by checking `git status` before trusting
+  the "done" report, since only 2 of ~24 files existed; a second pass completed it cleanly.)
+
+Bugs caught and fixed during that verification — a single systemic pattern, not one-off mistakes:
+1. **16 command handlers across all 6 new sub-modules let a domain entity's own guard-clause exception
+   escape as a raw HTTP 500 instead of being caught before the call.** The first two were found directly
+   by the HTTP verification pass itself: `CreateCompensationChangeRequestCommandHandler` called
+   `CompensationChangeRequest.Create(...)` without first checking `proposedSalary > currentSalary` (the
+   entity's own `Create` throws `ArgumentException` otherwise), and `ApproveEmployeeLoanCommandHandler`
+   called `loan.Approve(...)` without first checking `Status == PendingApproval` (the entity's own
+   `Approve` throws `InvalidOperationException` otherwise). Since this smelled like it could be a
+   systemic gap rather than two isolated slips, a full audit of every remaining command handler in
+   `SalaryStructures`/`CompensationManagement`/`Benefits`/`Insurance`/`LoansAndAdvances`/`ExpenseClaims`
+   against each entity method's actual guard clauses found **14 more** of the identical pattern:
+   `SubmitCompensationChangeRequest`/`CancelCompensationChangeRequest`,
+   `TerminateBenefitEnrollment`/`CancelBenefitEnrollment`,
+   `ApproveInsuranceEnrollment`/`RejectInsuranceEnrollment`/`TerminateInsuranceEnrollment`/
+   `SetInsuranceCardNumber`, `RejectEmployeeLoan`/`DisburseEmployeeLoan`/`CancelEmployeeLoan`, and
+   `SubmitExpenseClaim`/`CancelExpenseClaim`/`MarkExpenseClaimReimbursed`. Every one of the 16 was fixed
+   the same way: an explicit status/precondition check added before the entity method call, returning
+   `Result.Failure`/`Result.Failure<T>` with `Error.Conflict`/`Error.Validation` — matching the
+   guard-then-fail convention every other phase's handlers already follow correctly (confirmed by the
+   same audit: the *other* ~30 handlers in this phase, and the handful that needed the loaded status for
+   another reason anyway like `ApproveCompensationChangeRequest`/`ApproveExpenseClaim`, already had the
+   check right — this was an inconsistency within the phase's own new code, not a codebase-wide gap).
+   `dotnet build`/`dotnet test` re-confirmed clean after all 16 fixes, then the full HTTP pass above was
+   re-run start to finish and passed.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- No HR Application-layer (MediatR handler) unit tests exist for any phase 1-9 module, only Domain
+  entity tests — `GreenLand.Application.Tests` currently covers only Auth/EMR/Inventory. This phase
+  added Domain-layer coverage for its own new entities (the pattern the brief specifically asked for)
+  but didn't retroactively add handler-level tests for itself or prior phases; worth a dedicated pass
+  whenever this build's non-functional hardening phase (21) comes up — handler-level tests would very
+  likely have caught the 16-handler guard-clause gap above earlier than a live HTTP pass did.
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry).
+- No real bank file format, GL posting integration, or tax-bracket/social-insurance-rate table exist
+  (see Phase 8 entry) — still open, unrelated to this phase's own work.
+
+### Next up: Phase 10 — Performance & Talent: Performance Management, Goals/KPI, Calibration, PIP,
+Training/LMS, Training Matrix, Career Development, Succession Planning, Talent Management, Promotions,
+Transfers (§65–78). Notably, Phase 9's `CompensationChangeRequest.PerformanceScore` and
+`GetEmployeeCompensationSummaryQuery` were left as honest optional/computed fields pending a real
+Performance module — Phase 10 is where that module actually gets built, closing that gap for real
+rather than leaving it a permanent nullable placeholder.
