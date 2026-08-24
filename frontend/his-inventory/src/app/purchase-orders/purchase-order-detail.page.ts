@@ -2,32 +2,39 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import {
-  AppShellLayoutComponent,
-  ButtonComponent,
-  ConfirmDialogService,
-  InputComponent,
-  ToastService,
-} from '@greenland/his-shared';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { GoodsReceiptService } from './goods-receipt.service';
-import { PurchaseOrder, PurchaseOrderLine } from './purchase-order.models';
+import { PurchaseOrder, PurchaseOrderLine, PurchaseOrderStatus } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
+
+const STATUS_SEVERITY: Record<PurchaseOrderStatus, 'secondary' | 'info' | 'success' | 'warn' | 'danger'> = {
+  Draft: 'secondary',
+  Submitted: 'info',
+  Approved: 'info',
+  PartiallyReceived: 'warn',
+  Received: 'success',
+  Cancelled: 'danger',
+};
 
 @Component({
   selector: 'his-inventory-purchase-order-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
-    ButtonComponent,
-    InputComponent,
     ReactiveFormsModule,
-    TableModule,
-    TagModule,
     InventoryNavComponent,
     DatePipe,
+    ButtonModule,
+    CardModule,
+    InputTextModule,
+    TableModule,
+    TagModule,
   ],
   template: `
     <gl-app-shell-layout>
@@ -39,7 +46,7 @@ import { PurchaseOrderService } from './purchase-order.service';
         <div class="purchase-order-detail">
           <header class="purchase-order-detail__header">
             <h1>{{ order.number }}</h1>
-            <p-tag [value]="order.status" [rounded]="true" />
+            <p-tag [severity]="severity(order.status)" [value]="order.status" />
           </header>
 
           <dl class="purchase-order-detail__meta">
@@ -53,19 +60,19 @@ import { PurchaseOrderService } from './purchase-order.service';
 
           <div class="purchase-order-detail__actions">
             @if (order.status === 'Draft') {
-              <gl-button [loading]="actioning()" (pressed)="submit(order.id)">Submit</gl-button>
-              <gl-button variant="danger" [loading]="actioning()" (pressed)="cancel(order.id)">Cancel</gl-button>
+              <p-button [loading]="actioning()" label="Submit" (onClick)="submit(order.id)" />
+              <p-button severity="danger" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
             }
             @if (order.status === 'Submitted') {
-              <gl-button [loading]="actioning()" (pressed)="approve(order.id)">Approve</gl-button>
-              <gl-button variant="danger" [loading]="actioning()" (pressed)="cancel(order.id)">Cancel</gl-button>
+              <p-button [loading]="actioning()" label="Approve" (onClick)="approve(order.id)" />
+              <p-button severity="danger" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
             }
             @if (order.status === 'Approved' || order.status === 'PartiallyReceived') {
-              <gl-button variant="danger" [loading]="actioning()" (pressed)="cancel(order.id)">Cancel</gl-button>
+              <p-button severity="danger" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
             }
           </div>
 
-          <p-table [value]="order.lines">
+          <p-table [value]="order.lines" dataKey="id">
             <ng-template #header>
               <tr>
                 <th>Item</th>
@@ -85,26 +92,33 @@ import { PurchaseOrderService } from './purchase-order.service';
           </p-table>
 
           @if (canReceive(order)) {
-            <section class="purchase-order-detail__receive">
-              <h2>Receive Goods</h2>
-
-              <form [formGroup]="receiveForm" (ngSubmit)="receiveGoods(order.id)">
-                <gl-input label="Reference Number" formControlName="referenceNumber" />
+            <p-card header="Receive Goods">
+              <form [formGroup]="receiveForm" (ngSubmit)="receiveGoods(order.id)" class="purchase-order-detail__receive-form">
+                <label class="purchase-order-detail__field">
+                  Reference Number
+                  <input pInputText formControlName="referenceNumber" />
+                </label>
 
                 <div formArrayName="lines">
                   @for (lineGroup of receiveLines.controls; track $index; let i = $index) {
                     <div [formGroupName]="i" class="purchase-order-detail__receive-line">
                       <span>{{ remainingLines()[i].itemCode }} (remaining: {{ remainingLines()[i].remaining }})</span>
-                      <gl-input label="Quantity" type="number" formControlName="quantity" />
+                      <label class="purchase-order-detail__field">
+                        Quantity
+                        <input pInputText type="number" formControlName="quantity" />
+                      </label>
                     </div>
                   }
                 </div>
 
-                <gl-button [loading]="receiving()" [disabled]="receiveForm.invalid" (pressed)="receiveGoods(order.id)">
-                  Confirm Receipt
-                </gl-button>
+                <p-button
+                  type="submit"
+                  [loading]="receiving()"
+                  [disabled]="receiveForm.invalid"
+                  label="Confirm Receipt"
+                />
               </form>
-            </section>
+            </p-card>
           }
         </div>
       } @else {
@@ -112,6 +126,7 @@ import { PurchaseOrderService } from './purchase-order.service';
       }
     </gl-app-shell-layout>
   `,
+  styleUrl: './purchase-order-detail.page.scss',
 })
 export class PurchaseOrderDetailPage {
   private readonly purchaseOrderService = inject(PurchaseOrderService);
@@ -152,6 +167,10 @@ export class PurchaseOrderDetailPage {
     if (id) {
       this.load(id);
     }
+  }
+
+  protected severity(status: PurchaseOrderStatus): 'secondary' | 'info' | 'success' | 'warn' | 'danger' {
+    return STATUS_SEVERITY[status];
   }
 
   protected canReceive(order: PurchaseOrder): boolean {

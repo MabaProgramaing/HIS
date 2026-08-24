@@ -1,5 +1,3 @@
-@use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
-
 .item-form {
   display: flex;
   flex-direction: column;
@@ -14,14 +12,10 @@
   }
 }
 
-.item-form__card {
+.item-form__form {
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-4);
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-6);
 }
 
 .item-form__section-title {
@@ -49,7 +43,17 @@
 }
 
 .item-form__field {
-  @include forms.field-label;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input,
+  p-select {
+    width: 100%;
+  }
 }
 
 .item-form__required {
@@ -64,7 +68,14 @@
 }
 
 .item-form__checkbox {
-  @include forms.checkbox-label;
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-base);
+  font-weight: 400;
+  color: var(--gl-color-text);
+  cursor: pointer;
 }
 
 .item-form__actions {

@@ -1,10 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
-import { CheckboxModule } from 'primeng/checkbox';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { CheckboxModule } from 'primeng/checkbox';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { ItemCategory, UnitOfMeasure } from './item.models';
 import { ItemService } from './item.service';
@@ -14,12 +17,13 @@ import { ItemService } from './item.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
-    ButtonComponent,
-    InputComponent,
     ReactiveFormsModule,
-    SelectModule,
-    CheckboxModule,
     InventoryNavComponent,
+    ButtonModule,
+    CardModule,
+    CheckboxModule,
+    InputTextModule,
+    SelectModule,
   ],
   template: `
     <gl-app-shell-layout>
@@ -30,75 +34,91 @@ import { ItemService } from './item.service';
       <div class="item-form">
         <h1>{{ isEditMode() ? 'Edit Item' : 'New Item' }}</h1>
 
-        <form [formGroup]="form" (ngSubmit)="save()" class="item-form__card">
-          <div class="item-form__section-title">Identification</div>
+        <p-card>
+          <form [formGroup]="form" (ngSubmit)="save()" class="item-form__form">
+            <div class="item-form__section-title">Identification</div>
 
-          <div class="item-form__row">
-            @if (!isEditMode()) {
-              <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. GLV-100" />
-            }
-            <gl-input label="Name (English)" formControlName="name" [required]="true" placeholder="Nitrile Gloves" />
-          </div>
+            <div class="item-form__row">
+              @if (!isEditMode()) {
+                <label class="item-form__field">
+                  Code <span class="item-form__required" aria-hidden="true">*</span>
+                  <input pInputText formControlName="code" placeholder="e.g. GLV-100" />
+                </label>
+              }
+              <label class="item-form__field">
+                Name (English) <span class="item-form__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" placeholder="Nitrile Gloves" />
+              </label>
+            </div>
 
-          <div class="item-form__row">
-            <gl-input label="Name (Arabic)" formControlName="arabicName" dir="rtl" placeholder="قفازات نيتريل" />
-            <gl-input label="Description" formControlName="description" placeholder="Optional notes" />
-          </div>
+            <div class="item-form__row">
+              <label class="item-form__field">
+                Name (Arabic)
+                <input pInputText formControlName="arabicName" dir="rtl" placeholder="قفازات نيتريل" />
+              </label>
+              <label class="item-form__field">
+                Description
+                <input pInputText formControlName="description" placeholder="Optional notes" />
+              </label>
+            </div>
 
-          <div class="item-form__section-title">Classification</div>
+            <div class="item-form__section-title">Classification</div>
 
-          <div class="item-form__row">
-            <label class="item-form__field" for="item-form-category">
-              Category <span class="item-form__required" aria-hidden="true">*</span>
-              <p-select
-                inputId="item-form-category"
-                formControlName="categoryId"
-                [options]="categories()"
-                optionLabel="name"
-                optionValue="id"
-                placeholder="Select category..."
-                fluid
-              />
-            </label>
+            <div class="item-form__row">
+              <label class="item-form__field" for="item-form-category">
+                Category <span class="item-form__required" aria-hidden="true">*</span>
+                <p-select
+                  inputId="item-form-category"
+                  formControlName="categoryId"
+                  [options]="categories()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select category..."
+                />
+              </label>
 
-            <label class="item-form__field" for="item-form-uom">
-              Base Unit of Measure <span class="item-form__required" aria-hidden="true">*</span>
-              <p-select
-                inputId="item-form-uom"
-                formControlName="baseUomId"
-                [options]="uomOptions()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select UOM..."
-                fluid
-              />
-            </label>
-          </div>
+              <label class="item-form__field" for="item-form-uom">
+                Base Unit of Measure <span class="item-form__required" aria-hidden="true">*</span>
+                <p-select
+                  inputId="item-form-uom"
+                  formControlName="baseUomId"
+                  [options]="unitsOfMeasure()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select UOM..."
+                />
+              </label>
+            </div>
 
-          <div class="item-form__section-title">Tracking</div>
+            <div class="item-form__section-title">Tracking</div>
 
-          <div class="item-form__checkbox-row">
-            <label class="item-form__checkbox" for="item-form-lot-tracking">
-              <p-checkbox inputId="item-form-lot-tracking" formControlName="lotTrackingRequired" [binary]="true" />
-              Lot tracking required
-            </label>
+            <div class="item-form__checkbox-row">
+              <label class="item-form__checkbox" for="item-form-lot-tracking">
+                <p-checkbox inputId="item-form-lot-tracking" formControlName="lotTrackingRequired" [binary]="true" />
+                Lot tracking required
+              </label>
 
-            <label class="item-form__checkbox" for="item-form-expiry-tracking">
-              <p-checkbox inputId="item-form-expiry-tracking" formControlName="expiryTrackingRequired" [binary]="true" />
-              Expiry tracking required
-            </label>
-          </div>
+              <label class="item-form__checkbox" for="item-form-expiry-tracking">
+                <p-checkbox inputId="item-form-expiry-tracking" formControlName="expiryTrackingRequired" [binary]="true" />
+                Expiry tracking required
+              </label>
+            </div>
 
-          <div class="item-form__actions">
-            <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
-            @if (isEditMode()) {
-              <gl-button variant="danger" [loading]="togglingActive()" (pressed)="toggleActive()">
-                {{ isActive() ? 'Deactivate' : 'Activate' }}
-              </gl-button>
-            }
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
-          </div>
-        </form>
+            <div class="item-form__actions">
+              <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="cancel()" />
+              @if (isEditMode()) {
+                <p-button
+                  severity="danger"
+                  [outlined]="true"
+                  [loading]="togglingActive()"
+                  [label]="isActive() ? 'Deactivate' : 'Activate'"
+                  (onClick)="toggleActive()"
+                />
+              }
+              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Save" />
+            </div>
+          </form>
+        </p-card>
       </div>
     </gl-app-shell-layout>
   `,
@@ -113,9 +133,6 @@ export class ItemFormPage {
 
   protected readonly categories = signal<ItemCategory[]>([]);
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);
-  protected readonly uomOptions = computed(() =>
-    this.unitsOfMeasure().map((uom) => ({ label: `${uom.name} (${uom.code})`, value: uom.id })),
-  );
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
   protected readonly isActive = signal(true);

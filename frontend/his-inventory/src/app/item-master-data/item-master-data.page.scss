@@ -1,5 +1,3 @@
-@use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
-
 .master-data-page {
   display: flex;
   flex-direction: column;
@@ -20,20 +18,11 @@
   grid-template-columns: minmax(18rem, 22rem) 1fr;
   gap: var(--gl-space-6);
   align-items: start;
+  padding-top: var(--gl-space-4);
 
   @media (max-width: 900px) {
     grid-template-columns: 1fr;
   }
-}
-
-.master-data-page__card {
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
 }
 
 .master-data-page__card-header {
@@ -41,6 +30,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--gl-space-3);
+  width: 100%;
 }
 
 .master-data-page__toggle {
@@ -67,11 +57,31 @@
   gap: var(--gl-space-4);
 }
 
+.master-data-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input {
+    width: 100%;
+  }
+}
+
+.master-data-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
 .master-data-page__form-actions {
   display: flex;
   justify-content: flex-end;
   margin-top: var(--gl-space-2);
 }
+
+// Table -------------------------------------------------------------------
 
 .master-data-page__code {
   font-weight: 600;
@@ -86,4 +96,34 @@
 .master-data-page__actions-col {
   text-align: right;
   white-space: nowrap;
+}
+
+// Empty state ---------------------------------------------------------------
+
+.master-data-page__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-8) var(--gl-space-4);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}
+
+.master-data-page__empty-icon {
+  font-size: 2.25rem;
+  opacity: 0.7;
+}
+
+.master-data-page__empty-title {
+  margin: 0;
+  font-size: var(--gl-font-size-base);
+  font-weight: 600;
+  color: var(--gl-color-text);
+}
+
+.master-data-page__empty-subtitle {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
 }

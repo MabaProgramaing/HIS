@@ -1,17 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { TableModule } from 'primeng/table';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
-import {
-  AppShellLayoutComponent,
-  ButtonComponent,
-  ConfirmDialogService,
-  InputComponent,
-  ToastService,
-} from '@greenland/his-shared';
-import { EmptyStateComponent } from '../shared/empty-state.component';
+import { InputTextModule } from 'primeng/inputtext';
+import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { StatusBadgeComponent } from '../shared/status-badge.component';
 import { Warehouse, WarehouseLocation } from './warehouse.models';
 import { WarehouseService } from './warehouse.service';
 
@@ -20,15 +15,14 @@ import { WarehouseService } from './warehouse.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
-    ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
     FormsModule,
-    TableModule,
-    CheckboxModule,
+    ReactiveFormsModule,
     InventoryNavComponent,
-    EmptyStateComponent,
-    StatusBadgeComponent,
+    ButtonModule,
+    CardModule,
+    CheckboxModule,
+    InputTextModule,
+    TagModule,
   ],
   template: `
     <gl-app-shell-layout>
@@ -40,130 +34,141 @@ import { WarehouseService } from './warehouse.service';
         <h1>Warehouses</h1>
 
         <div class="warehouse-page__grid">
-          <section class="warehouse-page__card">
-            <h2 class="warehouse-page__card-title">New Warehouse</h2>
-
+          <p-card header="New Warehouse">
             <form [formGroup]="warehouseForm" (ngSubmit)="createWarehouse()" class="warehouse-page__form">
-              <gl-input label="Code" formControlName="code" [required]="true" />
-              <gl-input label="Name" formControlName="name" [required]="true" />
+              <label class="warehouse-page__field">
+                Code <span class="warehouse-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="code" />
+              </label>
+              <label class="warehouse-page__field">
+                Name <span class="warehouse-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" />
+              </label>
               <div class="warehouse-page__form-actions">
-                <gl-button [loading]="creatingWarehouse()" [disabled]="warehouseForm.invalid" (pressed)="createWarehouse()">
-                  Add Warehouse
-                </gl-button>
+                <p-button
+                  type="submit"
+                  [loading]="creatingWarehouse()"
+                  [disabled]="warehouseForm.invalid"
+                  label="Add Warehouse"
+                />
               </div>
             </form>
-          </section>
+          </p-card>
 
-          <section class="warehouse-page__card">
-            <div class="warehouse-page__card-header">
-              <h2 class="warehouse-page__card-title">Warehouses</h2>
-              <label class="warehouse-page__toggle" for="warehouse-show-inactive">
-                <p-checkbox
-                  inputId="warehouse-show-inactive"
-                  [binary]="true"
-                  [ngModel]="showInactiveWarehouses()"
-                  (onChange)="toggleShowInactiveWarehouses()"
-                />
-                Show inactive
-              </label>
-            </div>
-
-            @if (warehouses().length === 0) {
-              <his-inventory-empty-state icon="pi-warehouse" title="No warehouses yet" subtitle="Add one using the form on the left." />
-            } @else {
-              <p-table
-                [value]="warehouses()"
-                selectionMode="single"
-                [selection]="selectedWarehouse()"
-                dataKey="id"
-                (onRowSelect)="onWarehouseRowSelect($event.data)"
-              >
-                <ng-template #header>
-                  <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Status</th>
-                    <th class="warehouse-page__actions-col">Actions</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-warehouse>
-                  <tr [pSelectableRow]="warehouse">
-                    <td class="warehouse-page__code">{{ warehouse.code }}</td>
-                    <td>{{ warehouse.name }}</td>
-                    <td><his-inventory-status-badge [isActive]="warehouse.isActive" /></td>
-                    <td class="warehouse-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleWarehouseActive(warehouse)">
-                        {{ warehouse.isActive ? 'Deactivate' : 'Activate' }}
-                      </gl-button>
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </section>
-        </div>
-
-        @if (selectedWarehouse(); as warehouse) {
-          <div class="warehouse-page__grid">
-            <section class="warehouse-page__card">
-              <h2 class="warehouse-page__card-title">New Location</h2>
-
-              <form [formGroup]="locationForm" (ngSubmit)="createLocation(warehouse.id)" class="warehouse-page__form">
-                <gl-input label="Code" formControlName="code" [required]="true" />
-                <gl-input label="Name" formControlName="name" [required]="true" />
-                <div class="warehouse-page__form-actions">
-                  <gl-button
-                    [loading]="creatingLocation()"
-                    [disabled]="locationForm.invalid"
-                    (pressed)="createLocation(warehouse.id)"
-                  >
-                    Add Location
-                  </gl-button>
-                </div>
-              </form>
-            </section>
-
-            <section class="warehouse-page__card">
+          <p-card>
+            <ng-template #header>
               <div class="warehouse-page__card-header">
-                <h2 class="warehouse-page__card-title">Locations in {{ warehouse.name }}</h2>
-                <label class="warehouse-page__toggle" for="location-show-inactive">
+                <span class="warehouse-page__card-title">Warehouses</span>
+                <label class="warehouse-page__toggle" for="warehouse-show-inactive">
                   <p-checkbox
-                    inputId="location-show-inactive"
+                    inputId="warehouse-show-inactive"
+                    [ngModel]="showInactiveWarehouses()"
+                    (ngModelChange)="toggleShowInactiveWarehouses()"
                     [binary]="true"
-                    [ngModel]="showInactiveLocations()"
-                    (onChange)="toggleShowInactiveLocations(warehouse.id)"
                   />
                   Show inactive
                 </label>
               </div>
+            </ng-template>
+
+            @if (warehouses().length === 0) {
+              <div class="warehouse-page__empty">
+                <i class="pi pi-building warehouse-page__empty-icon" aria-hidden="true"></i>
+                <p class="warehouse-page__empty-title">No warehouses yet</p>
+                <p class="warehouse-page__empty-subtitle">Add one using the form on the left.</p>
+              </div>
+            } @else {
+              <ul class="warehouse-page__list">
+                @for (warehouse of warehouses(); track warehouse.id) {
+                  <li class="warehouse-page__list-row">
+                    <button
+                      type="button"
+                      class="warehouse-page__list-item"
+                      [class.warehouse-page__list-item--selected]="selectedWarehouse()?.id === warehouse.id"
+                      (click)="selectWarehouse(warehouse)"
+                    >
+                      <span class="warehouse-page__code">{{ warehouse.code }}</span>
+                      <span>{{ warehouse.name }}</span>
+                      <p-tag [severity]="warehouse.isActive ? 'success' : 'secondary'" [value]="warehouse.isActive ? 'Active' : 'Inactive'" />
+                    </button>
+                    <p-button
+                      severity="secondary"
+                      [text]="true"
+                      [label]="warehouse.isActive ? 'Deactivate' : 'Activate'"
+                      (onClick)="toggleWarehouseActive(warehouse)"
+                    />
+                  </li>
+                }
+              </ul>
+            }
+          </p-card>
+        </div>
+
+        @if (selectedWarehouse(); as warehouse) {
+          <div class="warehouse-page__grid">
+            <p-card header="New Location">
+              <form [formGroup]="locationForm" (ngSubmit)="createLocation(warehouse.id)" class="warehouse-page__form">
+                <label class="warehouse-page__field">
+                  Code <span class="warehouse-page__required" aria-hidden="true">*</span>
+                  <input pInputText formControlName="code" />
+                </label>
+                <label class="warehouse-page__field">
+                  Name <span class="warehouse-page__required" aria-hidden="true">*</span>
+                  <input pInputText formControlName="name" />
+                </label>
+                <div class="warehouse-page__form-actions">
+                  <p-button
+                    type="submit"
+                    [loading]="creatingLocation()"
+                    [disabled]="locationForm.invalid"
+                    label="Add Location"
+                  />
+                </div>
+              </form>
+            </p-card>
+
+            <p-card>
+              <ng-template #header>
+                <div class="warehouse-page__card-header">
+                  <span class="warehouse-page__card-title">Locations in {{ warehouse.name }}</span>
+                  <label class="warehouse-page__toggle" for="warehouse-locations-show-inactive">
+                    <p-checkbox
+                      inputId="warehouse-locations-show-inactive"
+                      [ngModel]="showInactiveLocations()"
+                      (ngModelChange)="toggleShowInactiveLocations(warehouse.id)"
+                      [binary]="true"
+                    />
+                    Show inactive
+                  </label>
+                </div>
+              </ng-template>
 
               @if (locations().length === 0) {
-                <his-inventory-empty-state icon="pi-map-marker" title="No locations yet" subtitle="Add one using the form on the left." />
+                <div class="warehouse-page__empty">
+                  <i class="pi pi-map-marker warehouse-page__empty-icon" aria-hidden="true"></i>
+                  <p class="warehouse-page__empty-title">No locations yet</p>
+                  <p class="warehouse-page__empty-subtitle">Add one using the form on the left.</p>
+                </div>
               } @else {
-                <p-table [value]="locations()">
-                  <ng-template #header>
-                    <tr>
-                      <th>Code</th>
-                      <th>Name</th>
-                      <th>Status</th>
-                      <th class="warehouse-page__actions-col">Actions</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-location>
-                    <tr>
-                      <td class="warehouse-page__code">{{ location.code }}</td>
-                      <td>{{ location.name }}</td>
-                      <td><his-inventory-status-badge [isActive]="location.isActive" /></td>
-                      <td class="warehouse-page__actions-col">
-                        <gl-button variant="ghost" (pressed)="toggleLocationActive(warehouse.id, location)">
-                          {{ location.isActive ? 'Deactivate' : 'Activate' }}
-                        </gl-button>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                <ul class="warehouse-page__list">
+                  @for (location of locations(); track location.id) {
+                    <li class="warehouse-page__list-row">
+                      <span class="warehouse-page__location-name">
+                        <span class="warehouse-page__code">{{ location.code }}</span>
+                        <span>{{ location.name }}</span>
+                        <p-tag [severity]="location.isActive ? 'success' : 'secondary'" [value]="location.isActive ? 'Active' : 'Inactive'" />
+                      </span>
+                      <p-button
+                        severity="secondary"
+                        [text]="true"
+                        [label]="location.isActive ? 'Deactivate' : 'Activate'"
+                        (onClick)="toggleLocationActive(warehouse.id, location)"
+                      />
+                    </li>
+                  }
+                </ul>
               }
-            </section>
+            </p-card>
           </div>
         }
       </div>
@@ -197,12 +202,6 @@ export class WarehouseListPage {
 
   constructor() {
     this.loadWarehouses();
-  }
-
-  protected onWarehouseRowSelect(data: Warehouse | Warehouse[] | undefined): void {
-    if (data && !Array.isArray(data)) {
-      this.selectWarehouse(data);
-    }
   }
 
   protected selectWarehouse(warehouse: Warehouse): void {
