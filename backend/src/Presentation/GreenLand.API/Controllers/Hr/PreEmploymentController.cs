@@ -25,9 +25,9 @@ public sealed class PreEmploymentController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
-    [HttpPost("initiate")]
+    [HttpPost("{applicationId:guid}/initiate")]
     [Idempotent]
-    public async Task<IActionResult> Initiate([FromBody] Guid applicationId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Initiate(Guid applicationId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new InitiatePreEmploymentChecksCommand(applicationId), cancellationToken);
         return result.ToActionResult(this);
