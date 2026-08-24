@@ -1,0 +1,238 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { HrNavComponent } from '../shared/hr-nav.component';
+import { Employee } from '../employees/employee.models';
+import { EmployeeService } from '../employees/employee.service';
+import { OVERTIME_TYPES, OvertimeRequest } from './overtime.models';
+import { OvertimeService } from './overtime.service';
+
+@Component({
+  selector: 'his-hr-overtime-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-hr-nav />
+      </div>
+
+      <div class="master-data-page">
+        <h1>Overtime Management</h1>
+
+        <div class="master-data-page__grid">
+          <section class="master-data-page__card">
+            <h2 class="master-data-page__card-title">New Overtime Request</h2>
+
+            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
+              <label class="master-data-page__field">
+                Employee <span aria-hidden="true">*</span>
+                <select class="master-data-page__select" formControlName="employeeId">
+                  <option [ngValue]="null">Select employee...</option>
+                  @for (e of employees(); track e.id) {
+                    <option [ngValue]="e.id">{{ e.fullName }}</option>
+                  }
+                </select>
+              </label>
+              <label class="master-data-page__field">
+                Requested By <span aria-hidden="true">*</span>
+                <select class="master-data-page__select" formControlName="requestedByEmployeeId">
+                  <option [ngValue]="null">Select employee...</option>
+                  @for (e of employees(); track e.id) {
+                    <option [ngValue]="e.id">{{ e.fullName }}</option>
+                  }
+                </select>
+              </label>
+              <label class="master-data-page__field">
+                Type <span aria-hidden="true">*</span>
+                <select class="master-data-page__select" formControlName="type">
+                  @for (t of types; track t.value) {
+                    <option [ngValue]="t.value">{{ t.label }}</option>
+                  }
+                </select>
+              </label>
+              <gl-input label="Overtime Date" type="text" placeholder="YYYY-MM-DD" formControlName="overtimeDate" [required]="true" />
+              <gl-input label="Requested Hours" type="number" formControlName="requestedHours" [required]="true" />
+              <gl-input label="Reason" formControlName="reason" />
+              <div class="master-data-page__form-actions">
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Request</gl-button>
+              </div>
+            </form>
+          </section>
+
+          <section class="master-data-page__card">
+            <h2 class="master-data-page__card-title">Requests</h2>
+
+            @if (requests().length === 0) {
+              <p class="master-data-page__empty">No overtime requests yet.</p>
+            } @else {
+              <div class="eval-page__list">
+                @for (r of requests(); track r.id) {
+                  <div class="eval-page__item">
+                    <button type="button" class="eval-page__item-header" (click)="toggleExpanded(r.id)">
+                      <span>{{ r.employeeName }}</span>
+                      <span>{{ r.overtimeDate }} — {{ r.type }}</span>
+                      <span>{{ r.requestedHours }}h</span>
+                      <span class="eval-page__status-badge">{{ r.status }}</span>
+                    </button>
+
+                    @if (expandedId() === r.id) {
+                      <div class="eval-page__item-body">
+                        @if (r.reason) { <p>Reason: {{ r.reason }}</p> }
+                        @if (r.approverName) { <p>Decided by {{ r.approverName }}@if (r.approvalComments) { — {{ r.approvalComments }} }</p> }
+                        @if (r.validatedActualMinutes !== null) { <p>Validated actual: {{ r.validatedActualMinutes }} minutes</p> }
+
+                        @if (r.status === 'Pending') {
+                          <div class="eval-page__row">
+                            <label class="master-data-page__field">
+                              Approver
+                              <select class="master-data-page__select" [(ngModel)]="approverIdInput" [ngModelOptions]="{ standalone: true }">
+                                <option [ngValue]="null">Select employee...</option>
+                                @for (e of employees(); track e.id) {
+                                  <option [ngValue]="e.id">{{ e.fullName }}</option>
+                                }
+                              </select>
+                            </label>
+                            <gl-input label="Comments" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
+                          </div>
+                          <div class="eval-page__actions">
+                            <gl-button [disabled]="!approverIdInput" (pressed)="approve(r)">Approve</gl-button>
+                            <gl-button variant="danger" [disabled]="!approverIdInput" (pressed)="reject(r)">Reject</gl-button>
+                          </div>
+                        }
+
+                        @if (r.status === 'Approved') {
+                          <div class="eval-page__actions">
+                            <gl-button (pressed)="validate(r)">Validate Against Attendance</gl-button>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        </div>
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: '../oppe/oppe.page.scss',
+})
+export class OvertimePage {
+  private readonly overtimeService = inject(OvertimeService);
+  private readonly employeeService = inject(EmployeeService);
+  private readonly toastService = inject(ToastService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly types = OVERTIME_TYPES;
+  protected readonly employees = signal<Employee[]>([]);
+  protected readonly requests = signal<OvertimeRequest[]>([]);
+  protected readonly creating = signal(false);
+  protected readonly expandedId = signal<string | null>(null);
+
+  protected approverIdInput: string | null = null;
+  protected commentsInput = '';
+
+  protected readonly form = this.formBuilder.nonNullable.group({
+    employeeId: [null as string | null, Validators.required],
+    requestedByEmployeeId: [null as string | null, Validators.required],
+    type: [1, Validators.required],
+    overtimeDate: ['', Validators.required],
+    requestedHours: [1, Validators.required],
+    reason: [null as string | null],
+  });
+
+  constructor() {
+    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.loadRequests();
+  }
+
+  protected create(): void {
+    if (this.form.invalid) {
+      return;
+    }
+
+    const value = this.form.getRawValue();
+
+    if (!value.employeeId || !value.requestedByEmployeeId) {
+      return;
+    }
+
+    this.creating.set(true);
+
+    this.overtimeService
+      .create(
+        {
+          employeeId: value.employeeId,
+          requestedByEmployeeId: value.requestedByEmployeeId,
+          type: value.type,
+          overtimeDate: value.overtimeDate,
+          requestedHours: value.requestedHours,
+          reason: value.reason,
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Overtime request created.');
+          this.creating.set(false);
+          this.form.reset({ type: 1, requestedHours: 1 });
+          this.loadRequests();
+        },
+        error: () => {
+          this.toastService.error('Failed to create overtime request.');
+          this.creating.set(false);
+        },
+      });
+  }
+
+  protected toggleExpanded(id: string): void {
+    this.expandedId.set(this.expandedId() === id ? null : id);
+    this.approverIdInput = null;
+    this.commentsInput = '';
+  }
+
+  protected approve(request: OvertimeRequest): void {
+    if (!this.approverIdInput) {
+      return;
+    }
+
+    this.overtimeService.approve(request.id, this.approverIdInput, this.commentsInput || null).subscribe({
+      next: () => {
+        this.toastService.success('Overtime request approved.');
+        this.loadRequests();
+      },
+      error: () => this.toastService.error('Failed to approve overtime request.'),
+    });
+  }
+
+  protected reject(request: OvertimeRequest): void {
+    if (!this.approverIdInput) {
+      return;
+    }
+
+    this.overtimeService.reject(request.id, this.approverIdInput, this.commentsInput || null).subscribe({
+      next: () => {
+        this.toastService.success('Overtime request rejected.');
+        this.expandedId.set(null);
+        this.loadRequests();
+      },
+      error: () => this.toastService.error('Failed to reject overtime request.'),
+    });
+  }
+
+  protected validate(request: OvertimeRequest): void {
+    this.overtimeService.validate(request.id).subscribe({
+      next: () => {
+        this.toastService.success('Overtime request validated against attendance.');
+        this.loadRequests();
+      },
+      error: () => this.toastService.error('Failed to validate overtime request. Make sure attendance has been recalculated for this date.'),
+    });
+  }
+
+  private loadRequests(): void {
+    this.overtimeService.list(null, null).subscribe((requests) => this.requests.set([...requests]));
+  }
+}

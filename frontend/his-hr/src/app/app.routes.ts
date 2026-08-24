@@ -176,6 +176,25 @@ export const appRoutes: Route[] = [
         loadComponent: () =>
           import('./attendance-adjustments/attendance-adjustment-detail.page').then((m) => m.AttendanceAdjustmentDetailPage),
       },
+
+      {
+        path: 'roster-requirements',
+        loadComponent: () => import('./rostering/roster-requirements.page').then((m) => m.RosterRequirementsPage),
+      },
+      { path: 'roster-periods', loadComponent: () => import('./rostering/roster-periods.page').then((m) => m.RosterPeriodsPage) },
+      {
+        path: 'roster-periods/:id',
+        loadComponent: () => import('./rostering/roster-period-detail.page').then((m) => m.RosterPeriodDetailPage),
+      },
+
+      {
+        path: 'shift-marketplace',
+        loadComponent: () => import('./shift-marketplace/shift-marketplace.page').then((m) => m.ShiftMarketplacePage),
+      },
+
+      { path: 'on-call', loadComponent: () => import('./on-call/on-call.page').then((m) => m.OnCallPage) },
+      { path: 'call-back', loadComponent: () => import('./call-back/call-back.page').then((m) => m.CallBackPage) },
+      { path: 'overtime', loadComponent: () => import('./overtime/overtime.page').then((m) => m.OvertimePage) },
     ],
   },
 ];

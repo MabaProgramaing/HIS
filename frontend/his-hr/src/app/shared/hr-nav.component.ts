@@ -130,6 +130,32 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">✏️</span>
         <span class="hr-nav__label">Attendance Adjustments</span>
       </a>
+
+      <span class="hr-nav__group-title">Rostering</span>
+      <a class="hr-nav__link" routerLink="/roster-requirements" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📐</span>
+        <span class="hr-nav__label">Roster Requirements</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/roster-periods" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🗒️</span>
+        <span class="hr-nav__label">Roster Periods</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/shift-marketplace" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🔄</span>
+        <span class="hr-nav__label">Shift Marketplace</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/on-call" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📟</span>
+        <span class="hr-nav__label">On-Call</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/call-back" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🚨</span>
+        <span class="hr-nav__label">Call-Back</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/overtime" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">⏱️</span>
+        <span class="hr-nav__label">Overtime</span>
+      </a>
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',
