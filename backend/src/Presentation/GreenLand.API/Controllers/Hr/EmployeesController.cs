@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Hr.Employees.Commands.HireEmployee;
 using GreenLand.Application.Features.Hr.Employees.Commands.SetEmployeeActive;
 using GreenLand.Application.Features.Hr.Employees.Commands.SetEmployeeStatus;
 using GreenLand.Application.Features.Hr.Employees.Commands.TransferEmployee;
+using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeeBankingInfo;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeeContactInfo;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeePersonalInfo;
 using GreenLand.Application.Features.Hr.Employees.Queries.GetEmployeeById;
@@ -70,6 +71,17 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     [HttpPut("{id:guid}/contact-info")]
     public async Task<IActionResult> UpdateContactInfo(
         Guid id, [FromBody] UpdateEmployeeContactInfoCommand command, CancellationToken cancellationToken)
+    {
+        if (id != command.Id)
+            return BadRequest();
+
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/banking-info")]
+    public async Task<IActionResult> UpdateBankingInfo(
+        Guid id, [FromBody] UpdateEmployeeBankingInfoCommand command, CancellationToken cancellationToken)
     {
         if (id != command.Id)
             return BadRequest();

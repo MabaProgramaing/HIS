@@ -65,6 +65,35 @@
   font-size: var(--gl-font-size-sm);
 }
 
+.master-data-page__table-wrap {
+  overflow-x: auto;
+}
+
+.master-data-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    text-align: left;
+    padding: var(--gl-space-3);
+    border-bottom: 1px solid var(--gl-color-border);
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--gl-color-text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
+.master-data-page__actions-col {
+  text-align: right;
+  white-space: nowrap;
+}
+
 .eval-page__list {
   display: flex;
   flex-direction: column;

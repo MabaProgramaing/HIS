@@ -431,5 +431,457 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
 - Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
 - The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
 
-### Next up: Phase 5 — Attendance & Time: Raw Attendance, Attendance Engine, Adjustments, Shift
-Management, Biometric device abstraction (§32–36, §134).
+### 2026-08-24 — Phase 5: Attendance & Time — Raw Attendance, Attendance Engine, Adjustments,
+Shift Management, Biometric Integration — done
+
+Backend: `RawAttendanceTransaction` (§33) is a strictly append-only table — no Update/Delete on the
+entity at all — separate from the calculated `AttendanceRecord` (§34), matching the spec's explicit
+"raw attendance transactions must remain separate from calculated attendance records" requirement.
+`Shift` (§36) carries the weekend/night-differential/grace-period rules directly as fields (start/end
+time, break, grace period, min/max hours, an optional night window, up to two weekend `DayOfWeek`s)
+since no generic rule engine exists yet; `EmployeeShiftAssignment` reuses the closed-and-reopened
+effective-dated ledger shape from Phase 1's `EmploymentAssignment`, deliberately not the full Advanced
+E-Rostering calendar (spec §37, a later phase) — just enough for the engine to know "what shift was this
+employee on for date X." `PublicHoliday` (§105) is a facility-scoped (or global, when `FacilityId` is
+null) subset of the spec's full HR Calendar (§104) — only the piece the Attendance Engine actually
+depends on, not the unrelated payroll/training/contract-expiry event types that calendar also lists.
+`BiometricDevice` (§25, §134) is a vendor-agnostic catalog; the real device abstraction is that every
+vendor's punches funnel through one normalized ingestion endpoint that only needs a `DeviceId` and a
+list of punches, so the domain layer never encodes a specific manufacturer's protocol. `AttendanceRecord`
+distinguishes raw check-in/check-out from an `AdjustedCheckInAt`/`AdjustedCheckOutAt` override pair that
+only an approved `AttendanceAdjustmentRequest` ever sets — the raw row is never touched, matching
+"never overwrite historical raw transactions."
+
+The Attendance Engine itself is a pure `AttendanceCalculator.Calculate` (Domain layer, no I/O) fed by an
+Application-layer `AttendanceRecalculationRunner` that resolves the employee's facility timezone
+(reusing Phase 1's `Facility.TimeZone` field — the first real consumer of it), the shift assignment
+covering that date, the raw punches in a timezone-aware window, and whether the date is a holiday, then
+classifies working/late/early-leave/overtime/night/weekend/holiday minutes. It's exposed as a real,
+synchronously-callable command (`RecalculateAttendanceCommand`, mirroring the `GetExpiringCredentialsQuery`
+"real engine, not a fake background job" precedent from Phase 4) and also runs inline after every punch
+ingestion and every adjustment approval. Documented v1 simplifications: break duration always uses the
+shift's configured minutes rather than measured Break-Start/Break-End punch pairs, and a whole day's
+worked minutes count toward the weekend/holiday bucket rather than splitting at the exact boundary.
+Attendance adjustments (§35) run through the same fixed 2-stage approval-chain shape used everywhere else
+in this build (Manager Review → HR Review, reusing the shared `ApprovalDecision` enum) — clearing HR
+review overlays the requested times onto the `AttendanceRecord` and re-runs the engine in the same
+request. 24 new entities/enums, 8 new EF configs, migration (`AddHrAttendanceShiftBiometric`), 10 new
+permission codes (`hr:shifts/holidays/biometric-devices/attendance/attendance-adjustments`, each
+read+write).
+
+Frontend: Shifts (tabbed Shift Templates + Employee Assignments), Public Holidays, Biometric Devices
+(list + combined create/edit form), Attendance (tabbed Attendance Records with an exceptions filter and
+an on-demand Recalculate action, and Raw Punches with inline manual-punch entry), and Attendance
+Adjustments (list + create form, plus a detail page driving the 2-stage approval — mirrors
+`privilege-request-detail.page.ts` exactly). HR nav gained an "Attendance & Time" group.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration applied to the local Postgres, all 8 new
+  `hr.*` tables confirmed via `psql`.
+- A full HTTP walkthrough against the running API exercised every classification path with hand-computed
+  expected values, all matching exactly: an on-time day with 1 hour of real overtime, a 15-minute-late
+  arrival with a missing checkout, a scheduled day with zero punches (absence), a weekend day, a
+  facility holiday, and a night shift crossing midnight with 30 minutes of genuine overtime past its
+  nominal end — plus the full 2-stage adjustment approval chain (including a reject path) and negative
+  paths (duplicate shift code, invalid device, invalid approver, re-approving an already-applied request)
+  all returning clean 400/404/409s.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy exercised
+  every module's actual create/action flow: creating a shift and assigning it to an employee, recording
+  manual check-in/check-out punches and confirming the resulting attendance record's working/late/
+  overtime minutes, creating and driving an adjustment request through both approval stages to Applied,
+  and creating a public holiday and a biometric device (including editing and deactivating the device) —
+  zero console errors across every page.
+- All seeded test data (a full Organization → ... → Employee chain plus every Phase 5 row, both HTTP and
+  browser passes) cleaned up afterward, verified back to zero rows via `psql`.
+
+Bugs caught and fixed during that verification, both only visible through the real HTTP pass (an
+HTTP-only smoke test that didn't hand-verify actual minute values, or a code review, would have missed
+both):
+1. **The engine never saw the punches it had just been given.** `IngestDevicePunchesCommandHandler` and
+   `RecordManualPunchCommandHandler` added the new `RawAttendanceTransaction` row(s) via the repository,
+   then immediately ran the Attendance Engine in the same unsaved unit of work — but the engine reads
+   punches back via a plain LINQ query against the DbContext, which hits the database, not this session's
+   tracked-but-unsaved changes. Every freshly ingested punch was invisible to its own triggering
+   recalculation, so every calculated field came back zero even though the boolean flags (which don't
+   depend on the punch window) looked right. Fixed by calling `SaveChangesAsync` once to persist the raw
+   punches before running recalculation, then again after.
+2. **A night shift's overtime checkout got attributed to the wrong calendar day, creating a duplicate
+   record.** The first fix attempt for "which date does this punch belong to" compared the punch's local
+   time-of-day against the shift's bare `EndTime` — which broke the moment a checkout ran even 30 minutes
+   past the shift's nominal end (a completely normal amount of overtime), causing the tail of a
+   cross-midnight shift to be double-counted under both its real date and the next day. Fixed by comparing
+   the punch's actual local `DateTime` against the previous day's shift window anchored to its real
+   start/end (with a 4-hour overtime allowance), not a bare time-of-day cutoff.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is already wired into this codebase (dashboard + background server configured in `Program.cs`)
+  but has zero actual recurring jobs registered anywhere — a real nightly attendance-recalculation sweep
+  would be a natural fit for it. Deliberately not added here: the spec's Attendance Engine requirement is
+  about calculation correctness, not scheduling, and the callable-engine pattern (matching Credential
+  Expiry) already covers the real need; verifying an actual scheduled job's firing isn't practical within
+  a single session anyway. Worth a look whenever a background-jobs/scheduling need becomes real.
+
+### 2026-08-24 — Phase 6: Rostering — Roster Requirements, Roster Rule Engine, Conflict Detection,
+Roster Lifecycle, Shift Marketplace, On-Call, Call-Back, Overtime — done
+
+Backend: `RosterRequirement` (per Org Unit/Shift/Job/optional day-of-week minimum headcount, with an
+optional minimum job grade level) drives the Roster Rule Engine. `RosterPeriod` runs a `Draft → Review →
+Approval → Published → Modified → Locked → Closed` lifecycle (guard-then-fail throughout, matching every
+prior lifecycle entity in this build); `RosterEntry` is the actual per-date/per-shift assignment
+(nullable `EmployeeId` = an open/unfilled shift), reassigned or removed with an optional reason.
+`RosterEntryChangeLog` is an append-only ledger — but, matching the spec's real intent ("track every
+change after publishing"), a row is only ever written when the parent period is already `Published`/
+`Modified`; ordinary Draft-stage edits are just drafting, not a tracked change. `RosterConflictDetector`
+(Application layer, no DI registration — a pure function over the period id, matching the
+`AttendanceRecalculationRunner` "callable engine" shape) is the Roster Rule Engine itself: understaffing
+(`Blocking` severity when a required slot has zero qualified staff, `Critical` when merely short),
+double-booking (`Blocking`), rest-period/consecutive-day violations (11-hour minimum rest, 6-day maximum
+consecutive — `Critical`/`Warning`), and expired-competency/invalid-credential checks that reuse Phase
+4's `EmployeeCompetency`/`Credential` tables as real inputs rather than duplicating that data. `Publish`
+refuses outright (`Result.Failure`, no publish) while any unresolved `Blocking` conflict exists for the
+period — confirmed reachable end-to-end through the real UI during this session's verification, not just
+at the HTTP layer. Honest scoping calls, matching this build's established pattern of not inventing
+data that doesn't exist yet: no generic rule/workflow engine (fixed checks, same as `Shift`'s own
+fields and the Credential Expiry precedent); overstaffing isn't modeled (the spec never defines a
+maximum-headcount field to check against); missing-required-skill is folded into understaffing rather
+than duplicated as its own conflict type; excessive-overtime/leave-conflict/training-conflict roster
+checks are skipped for now since a roster period being planned is, by definition, for dates that don't
+have real Attendance/Leave/Training data yet. `ShiftSwapRequest` (Swap/Offer/Pickup) was simplified
+mid-build to always require a named `TargetEmployeeId` — the original "broadcast to anyone" open-
+marketplace-board concept was cut as out of scope, documented in the entity's own doc comment.
+`OnCallAssignment`/`OnCallActivation` track a schedule and its real call/response/arrival timestamps
+(allowance is captured, not computed — no compensation-rules engine exists yet). `CallBackEvent` captures
+worked hours and compensation as real, ready-to-consume fields for a future Payroll module rather than
+faking an integration that doesn't exist. `OvertimeRequest` reuses Phase 5's `AttendanceRecord.
+OvertimeMinutes` as a real input to its `Validate` step and deliberately stops at a `Validated` status —
+there's no Payroll module yet to advance it further. Safe Staffing Management (§45) is the same
+understaffing-detection logic already built, not a separate module. Migration
+`AddHrRosteringOnCallOvertime`, 10 new `hr.*` tables, 10 new permission codes
+(`hr:rostering/shift-marketplace/on-call/call-back/overtime`, each read+write). Rostering/Shift
+Marketplace were built directly; On-Call/Call-Back/Overtime were delegated to a background agent and
+spot-checked against the same conventions before trusting them.
+
+Frontend: Roster Requirements (Facility→Org Unit cascade, day-of-week/min-count/min-grade form), Roster
+Periods (create) plus a full lifecycle detail page (entries table with add/reassign/remove, the reassign
+and conflict-detect/resolve actions, and every status-bar lifecycle button), Shift Marketplace, On-Call,
+Call-Back, and Overtime (all three using the "eval-page" expandable-row list pattern from Phase 4/5, with
+inline per-row action sub-forms). HR nav gained a "Rostering" group.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` clean; migration applied to the local Postgres, all 10 new `hr.*` tables
+  confirmed via `psql`.
+- A full HTTP walkthrough against the running API exercised every module with hand-computed expected
+  values: roster requirement → period → entries across several days deliberately left short → conflict
+  detection correctly returning `Blocking` understaffing for the fully-unstaffed days and `Critical` for
+  the merely-short ones → resolve → publish; a double-booking and a rest-violation both detected
+  correctly; shift marketplace pickup/swap create → approve/reject/cancel; on-call schedule → call →
+  response → arrival; call-back create → record attendance → approve; overtime create → approve →
+  validate-against-attendance (confirmed it reuses the real `AttendanceRecord.OvertimeMinutes` computed
+  in Phase 5).
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy drove every
+  one of the 6 new pages through its actual create/action flow, not just page loads: created a roster
+  requirement; created a roster period and walked it through the entire lifecycle from the real UI —
+  added 3 entries (including one deliberately left open), reassigned one, ran Detect Conflicts (found the
+  expected understaffing conflicts for the fully-unstaffed day), resolved every one of them, then
+  Submit for Review → Submit for Approval → Publish → Lock → Close, confirming the status bar updated
+  correctly at every step; created and approved a shift-marketplace pickup request against an open entry
+  from that same period; scheduled an on-call assignment and recorded its call/response/arrival; recorded
+  and approved a call-back event; created and approved an overtime request and exercised its Validate
+  action. All seeded test data (a full Organization → ... → Employee chain plus every Phase 6 row, both
+  HTTP and browser passes) cleaned up afterward, verified back to zero rows via `psql`.
+
+Bugs caught and fixed during that verification:
+1. **`ListRosterConflictsQuery`'s `orderby Severity descending` would have sorted alphabetically instead
+   of by real severity.** `Severity` is a `HasConversion<string>()` column, so an EF Core `ORDER BY`
+   translates to a SQL string sort ("Blocking" < "Critical" < "Information" < "Warning") — the exact
+   wrong order for a field whose whole purpose is severity ranking. Caught by review before ever running
+   it; fixed by materializing the query first, then ordering client-side by the real enum value (the same
+   gotcha already documented, and fixed the same way, for other `HasConversion<string>()` columns in this
+   codebase).
+2. **`RosterPeriodsController.RemoveEntry` couldn't be called from the real frontend.** It was written as
+   `[HttpDelete]` with `[FromBody] RemoveRequest`, but the shared `ApiClient.delete<T>(path)` used by
+   every Angular app in this workspace takes only a path — no body parameter exists at all. Fixed the
+   controller to accept the optional reason via `[FromQuery] string? reason` instead (removing the
+   now-dead `RemoveRequest` record) and updated `roster.service.ts`'s `removeEntry` to build the query
+   string itself — caught by design review before the frontend was even built, not by a failed request.
+3. **On-Call's assignment rows rendered with zero layout.** `on-call.page.ts` pointed its `styleUrl` at
+   `privileges.page.scss`, which never gained the `.eval-page__item`/`.eval-page__item-header`/
+   `.eval-page__item-body`/`.eval-page__status-badge` classes its expandable-row template actually needs
+   (only `oppe.page.scss` and the two other Phase 6 pages that copied it — Call-Back, Overtime — have the
+   full set). Every assignment row rendered as one unstyled button with all its text run together, only
+   visible by actually looking at the rendered page, not from a build or lint pass. Fixed by pointing it
+   at `oppe.page.scss`, matching Call-Back and Overtime; confirmed via `getComputedStyle` before/after
+   showing the grid layout actually applying.
+4. **Roster Period Detail's entries table and add-entry/reassign controls were completely unstyled
+   browser defaults.** `roster-period-detail.page.ts` reuses `privilege-request-detail.page.scss` (for
+   its status bar and conflicts list, which do work), but that stylesheet predates the newer
+   `master-data-page__table`/`__field`/`__select`/`__form-actions`/`__toggle` and `eval-page__row`/
+   `__actions` classes this page's entries table and forms use — `getComputedStyle` confirmed the table
+   had zero custom CSS applied (default browser `border-collapse: separate`, centered `<th>` text) despite
+   looking superficially plausible in a screenshot at normal zoom. Fixed by adding the missing class
+   definitions (copied verbatim from `privileges.page.scss`/`oppe.page.scss`, which already had them) into
+   `privilege-request-detail.page.scss` — safe for its other two consumers (Privilege Request Detail,
+   Attendance Adjustment Detail) since it's a pure addition, not a change to any existing selector.
+5. **Not a bug, confirmed correct:** the first attempt to Publish a roster with only 1 of 6 detected
+   conflicts resolved was correctly refused by `PublishRosterPeriodCommandHandler`'s blocking-conflict
+   guard, with the status staying at `Approval` and a clean error rather than a 500 — real end-to-end
+   proof the Roster Rule Engine's publish gate works through the actual UI, not just over HTTP.
+- **Dev-environment-only gap, not a product bug**: the API's `launchSettings.json` binds to port 5185 by
+  default, but `frontend/tools/dev-proxy.mjs`'s `/api` route hardcodes `http://localhost:5080` (the port
+  the whole SSO-proxied dev flow — and every app's `environment.development.ts` — actually depends on).
+  Running `dotnet run` without an explicit `--urls http://localhost:5080` override left the proxy 502ing
+  every request. Not touched in source (this is exactly the kind of one-off local process-start detail
+  the proxy's own header comment already warns about keeping in sync); just run with the explicit port
+  override going forward.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry) — a nightly roster-conflict
+  re-scan across all open periods would be a natural fit whenever a background-jobs need becomes real.
+
+### 2026-08-24 — Phase 7: Leave & Absence — Leave Types, Policy Engine, Balances/Ledger, Leave
+Requests, Absence Management — done
+
+Backend: `LeaveType` is an HR-editable catalog (not a fixed enum — spec §46 explicitly says "support
+unlimited leave types"); the one real behavioral flag it carries is `IsPaid`, everything else about how a
+type behaves lives on `LeavePolicy`. `LeavePolicy` (§47) carries every field the spec lists — Eligibility
+(Probation/Service-Months/Employee-Type/Gender/Job-Grade-Level), Entitlement, Accrual (Monthly/Annual/
+Upfront), Carry Forward (+limit+expiry), Min/Max Request Days, Attachment Requirement, Approval Workflow
+(Manager-only vs Manager+HR), Encashment, Negative Balance — as fixed columns, not a generic rules engine,
+matching the precedent `Shift`/`RosterRequirement`/`OnboardingTemplate` already set; its scope fields
+(Facility/EmployeeType/Gender/MinJobGradeLevel) follow `OnboardingTemplate`'s exact "all null = applies to
+everyone, most-specific wins" matching convention (`LeavePolicyMatcher`). `LeaveBalance` (§48) is a
+current-state projection whose `RemainingBalance` is never set directly — `LeaveBalance.Apply` is the only
+way any bucket moves, always paired 1:1 with an append-only `LeaveLedgerEntry` row in the same call
+(`LeaveLedgerPoster`, the sole code path allowed to write either), the concrete mechanism behind the spec's
+"never calculate balances from one editable number only — maintain a leave ledger." `LeaveRequest` runs
+Draft→Pending→Approved/Rejected/Cancelled through the same fixed sequential-approval-chain shape as
+`AttendanceAdjustmentRequest`, one call away from Pending (mirroring that entity's one-shot create-and-
+submit UX); `TotalDays` and whether HR approval is required are both snapshotted at submission from the
+matched policy and the employee's actual weekend/holiday calendar (`LeaveWorkingDaysCalculator`), so a
+later policy or calendar edit never retroactively changes an already-submitted request. `AbsenceRecord`
+(§49) is populated by a real classifier (`AbsenceReconciliationRunner`, the same "callable engine, not a
+background job" shape as `AttendanceRecalculationRunner`/`RosterConflictDetector`) that only ever
+auto-assigns what the data can actually support — `ApprovedLeave`, `NoShow`, `PartialAbsence`,
+`RosterAbsence` (distinguishing a recurring-shift no-show from a specific-date roster no-show, the two
+different scheduling mechanisms this build has) — and deliberately never auto-assigns
+`UnauthorizedAbsence`/`SickLeaveUnconfirmed`, since that's an HR judgment call made via `Reclassify`, not
+something the data alone can determine; `Escalate` captures the real HR action of flagging an absence for
+discipline without a fake link into a Disciplinary Case module that doesn't exist yet (a later phase).
+`AttendanceCalculator` (Phase 5) gained one additive parameter, `isOnApprovedLeave`, so an approved leave
+day no longer shows up as a false `IsAbsent`/`HasMissingPunch` exception — required wiring, not optional,
+confirmed by re-reading the calculator directly before starting. Honest scoping: Encashment computes a
+real day count against a real policy but stops short of paying it out (no Payroll module yet, matching
+Call-Back/Overtime's Phase 6 precedent); accrual is a single fixed formula per policy (no generic
+expression engine), exposed as a real synchronous `RunLeaveAccrualCommand`, not a scheduled job (Hangfire
+still unused, same non-blocking note as every prior phase). 7 new entities, 5 new enums, migration
+`AddHrLeaveAndAbsence`, 10 new permission codes (`hr:leave-types/leave-policies/leave-balances/
+leave-requests/absences`, each read+write).
+
+Frontend: Leave Configuration (tabbed Leave Types + Leave Policies, every policy field on one form), Leave
+Requests (create + a detail page driving approve/reject/cancel and approval history — mirrors
+`attendance-adjustment-detail.page.ts`), Leave Balances (filterable list with an expandable ledger
+drill-down, a manual-adjustment form, and an on-demand accrual-run form), and Absences (reconciliation run
++ per-record reclassify/escalate). HR nav gained a "Leave & Absence" group.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration applied to the local Postgres, all 7 new
+  `hr.*` tables confirmed via `psql`, plus the new `AttendanceRecords.IsOnApprovedLeave` column.
+- A full HTTP walkthrough against the running API exercised the entire mechanism with hand-computed
+  expected values at every step: accrual (8 elapsed months × 1.75/month = 14.0 days, exactly matched);
+  a leave request spanning a facility holiday and a Friday weekend correctly computed `TotalDays=2` (not
+  the raw 4 calendar days); the reserve→approve→consume ledger sequence, a reject (reservation released),
+  a cancel-while-pending (reservation released), and a cancel-of-an-approved-but-not-yet-started request
+  (consumption returned via an Adjustment entry) all round-tripped the balance back to the exact same
+  12.0 remaining; the Attendance Engine touchpoint confirmed end-to-end — a day pre-marked `IsAbsent=true`
+  flipped to `IsAbsent=false`/`IsOnApprovedLeave=true` the moment the covering leave request was approved;
+  absence reconciliation correctly auto-classified a fully-absent shift day as `NoShow`, was idempotent on
+  a second run, and HR reclassify/escalate both worked, including escalating an already-escalated record
+  cleanly rejected with 409; 5 negative paths (over-limit request with no negative balance allowed,
+  sick leave over its attachment threshold with no attachment, a fabricated attachment document id,
+  double-approving an already-approved request, double-escalating an absence) all returned clean 400/404/409s.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy drove every
+  page's actual create/action flow: created a leave type and a leave policy from the real UI, submitted a
+  leave request and approved it through the detail page (confirmed the status bar and approval history
+  rendered correctly), filtered Leave Balances to the test employee and expanded its ledger (confirmed the
+  Accrual/Reservation/Consumption rows and the Opening/Accrued/.../Remaining breakdown matched the HTTP
+  pass's numbers exactly), and ran absence reconciliation from the Absences page — zero console errors.
+  All seeded test data (both HTTP and browser passes) cleaned up afterward, verified back to zero rows via
+  `psql`.
+
+Bugs caught and fixed during that verification, all only visible through the real HTTP pass:
+1. **`LeaveLedgerPoster` threw `DbUpdateConcurrencyException` posting the very first ledger entry for a
+   new balance.** It called `AddAsync` on a brand-new `LeaveBalance`, then unconditionally called `Update`
+   on that same not-yet-persisted instance to apply the ledger movement — EF Core emitted an UPDATE for a
+   row that had never been INSERTed. The exact same shape already fixed once in Phase 4 for a first-ever
+   `EmployeeCompetency`. Fixed by having `GetOrCreateBalanceAsync` return whether the balance is new, and
+   branching in `PostAsync`: apply the mutation before `AddAsync` on the new-balance path, only call
+   `Update` on an already-fetched existing one.
+2. **Approving a leave request never actually cleared the false attendance absence it was supposed to.**
+   `ApproveLeaveRequestCommandHandler` advanced the request to Approved, then immediately ran the
+   Attendance Engine recalculation loop in the same unsaved unit of work — but the engine reads the
+   request's status back via a raw `dbContext` query, which hits the database, not this request's own
+   tracked-but-unsaved change. The exact same "read-after-unsaved-write" gotcha already documented once in
+   Phase 5 for punch ingestion, recurring here for a different entity. Fixed by calling `SaveChangesAsync`
+   once right after posting the approval, before running the recalculation loop.
+3. **A nonexistent `AttachmentDocumentId` would have hit a raw FK constraint violation (500), not a clean
+   error.** `CreateLeaveRequestCommandHandler` never checked the id existed before letting `LeaveRequest`
+   reference it. Caught by design review before ever running it — added a guard-then-fail existence check,
+   returning a clean 404 instead.
+4. **`ListAttendanceRecordsQuery`'s DTO never carried the new `IsOnApprovedLeave` field**, because that
+   Phase 5 query predates this phase's addition to `AttendanceRecord` — the browser-facing symptom (the
+   field silently missing from JSON, not merely `false`) was only visible once the touchpoint test actually
+   read it back. Fixed by adding the field to both the DTO and the query's projection.
+- **Near-miss, fixed proactively this time**: before wiring `leave-balances.page.ts`/`absences.page.ts` to
+  `oppe.page.scss`, checked its actual class list first (learned from Phase 6's two stylesheet-mismatch
+  bugs) and found it was missing `master-data-page__table`/`__table-wrap`/`__actions-col` — added them
+  before either page was ever rendered, instead of discovering it via a broken screenshot afterward.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry) — a monthly leave-accrual sweep
+  across all employees would be a natural fit whenever a background-jobs need becomes real.
+- Leave Encashment computes a real day count but has no `PaidAt`/payroll reference fields yet to mark it
+  actually paid — deliberately deferred to Phase 8 (Payroll Engine), the same "real fields, no fake
+  integration" scoping already applied to Call-Back/Overtime compensation in Phase 6.
+
+### 2026-08-24 — Phase 8: Payroll Engine — Earnings, Deductions, Formula Engine, Processing lifecycle,
+Payslips, Bank Payment, Accounting Integration — done
+
+Backend: `PayrollComponent` (§51–52) is an HR-editable catalog — not a generic formula DSL —
+covering both Earnings and Deductions through one `PayrollComponentType` enum plus a fixed
+`PayrollCalculationMethod` enum (§53's Formula Engine, honestly translated to real fields):
+FixedAmount, PercentageOfBasicSalary, PercentageOfGrossEarnings, OvertimeHoursRate,
+LateMinutesRate/NightMinutesRate/WeekendMinutesRate/HolidayMinutesRate, UnpaidLeaveDaysRate, and
+SourceEventAmount (Call-Back Compensation / On-Call Allowance / Leave Encashment). `PayrollRun`
+(§54) drives a `Draft → DataCollection → Calculated → Validated → ExceptionReview → PendingApproval
+→ Finalized → Locked → BankPaymentGenerated → Posted` lifecycle with a two-stage HR→Finance approval
+(`CurrentApprovalStage` + one `AdvanceApproval` method, the same shape `LeaveRequest` already
+established) plus `Cancel`/`Reject`/`Reverse` side branches — `Reverse` is a dedicated
+`PayrollRun.CreateReversal` factory that builds the mirror run already at `Status=Locked`,
+deliberately bypassing the whole approval pipeline since the original run's real approval already
+happened. `PayslipCalculationRunner` (Application layer, the same "callable engine, not a fake
+background job" shape as `AttendanceRecalculationRunner`/`RosterConflictDetector`) reuses real data
+from every prior phase instead of duplicating it: `EmploymentContract.BaseSalary` (Phase 2),
+`AttendanceRecord`'s classified late/night/weekend/holiday minutes (Phase 5), only
+`OvertimeStatus.Validated` `OvertimeRequest` minutes (Phase 6 — an `Approved`-but-not-yet-Validated
+request surfaces as a payroll exception, never silently paid), `CallBackEvent`/`OnCallActivation`
+amounts (Phase 6), and unpaid `LeaveRequest` days (Phase 7). `Payslip`/`PayslipLine` (§56) are the
+literal first case of spec §128 (Business Record Immutability) applied from day one: no `Update`
+method exists on either entity at any status — the only post-calculation actions are `Void`,
+`Reverse`, and (pre-lock only) a fresh recalculation that soft-deletes and recreates the line set.
+`PayslipLine.PayrollComponentId` is nullable — the one synthetic "Basic Salary" line every payslip
+gets is sourced from the contract, not the HR-editable catalog, so there is no catalog row to
+reference. Leave Encashment is deliberately never auto-computed (unlike Call-Back/On-Call, "how many
+days to encash this run" has no natural period-based trigger) — it is always posted through
+`AddManualPayslipLineCommand`, which reuses Phase 7's `LeaveLedgerPoster` verbatim to post the real
+`Encashment` ledger entry, the literal completion of what Phase 7 deliberately deferred.
+`PayrollBankBatch`/`PayrollBankPaymentLine` (§57) stop at a correct, exportable batch — no real
+SWIFT/ACH per-bank file format exists to honestly build against. `PayrollJournalEntry`/
+`PayrollJournalLine` (§58) generate a balanced double-entry export (debit every Earning component
+total, credit every Deduction component total plus one balancing Net Pay Payable line) that a human
+keys into a real GL, since no GL system exists in this codebase; Employer Contributions are
+deliberately excluded from the journal (would need a second, currently-undeterminable payable
+account). No real tax-bracket/social-insurance-rate table exists either — `PayrollComponent.
+RequiresManualAmountPerRun` is the honest substitute. 10 new entities/enums, 10 EF configs,
+migration `AddHrPayrollEngine`, 10 new permission codes (`hr:payroll-components/payroll-runs/
+payslips/bank-payments/payroll-accounting`, each read+write), plus `Employee.BankName`/
+`BankAccountNumber`/`Iban` added for bank payment generation.
+
+Frontend: Payroll Components (master-data create + activate/deactivate — no edit UI, since
+`UpdatePayrollComponentCommand` deliberately excludes `Code`/`ComponentType` as immutable-after-
+creation), Payroll Runs (list+create plus a full lifecycle detail page mirroring
+`roster-period-detail.page.ts`'s status-bar-driven pattern for all 12 actions, an approver picker
+for Approve/Reject, and an embedded payslips table linking into payslip detail), Payslips (list
+filterable by run/employee, detail page with Void and the Add-Manual-Line form — showing leave-type/
+encashed-days fields only when the selected component's `SourceEventType` is `LeaveEncashment`),
+Bank Payments (batch generation restricted to `Locked` runs, batch detail with Submit/Reconcile and
+per-line Mark-Paid/Reject), and Payroll Accounting (tabbed Account Mappings / Journal Entries,
+reusing the existing `CostCenterService`). HR nav gained a "Payroll" group.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration applied to the local Postgres, all 10
+  new `hr.*` tables confirmed via `psql`, plus `Employees.BankName`/`BankAccountNumber`/`Iban` and
+  `PayslipLines.PayrollComponentId`'s nullability confirmed.
+- A full HTTP walkthrough against the running API drove one payroll run through its entire lifecycle
+  with hand-computed expected values, all matching exactly: an employee with `BaseSalary=3000`, a day
+  with exactly 15 late minutes and a separate day with exactly 120 validated overtime minutes, 4
+  components (Housing Allowance 500 fixed, Overtime Pay @10/hour, Late Deduction @1/minute, Social
+  Insurance 5% of basic) → Calculate → confirmed `GrossEarnings=3520` (3000 basic + 500 housing + 20
+  overtime), `TotalDeductions=165` (15 late + 150 social insurance), `NetPay=3355` → Validate →
+  CompleteExceptionReview → SubmitForApproval → Approve as HR → Approve as Finance → confirmed
+  Finalized → Lock → confirmed the payslip's YTD fields matched exactly (first locked payslip of the
+  year) → GenerateBankBatch → confirmed the payment line's amount equalled NetPay exactly → Submit →
+  MarkPaid → Reconcile → Post → GenerateJournalEntry → confirmed total debits = total credits = 3520
+  exactly. A second, separate run was driven to Locked then Reversed, confirming the new reversal
+  run's payslip had every amount exactly negated except `BaseSalarySnapshot` (correctly NOT negated —
+  base salary itself isn't "reversed"). Negative paths all returned clean 409s: a manual line added
+  after lock, a double-approve on an already-Finalized run, and a cancel on a Locked run.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy created a
+  payroll component and a payroll run through the actual forms, then drove the run through Start Data
+  Collection → Calculate against the live API from the real detail page, confirming the status bar,
+  action buttons, and toast feedback updated correctly at every step with zero console errors. All
+  seeded test data (both the HTTP and browser passes) cleaned up afterward, verified back to zero rows
+  via `psql`.
+
+Bugs caught and fixed during that verification:
+1. **`CalculatePayrollRunCommand` 500'd with a foreign-key violation on `PayslipLines` for every
+   brand-new payslip.** `PayrollCalculationRunner` called `AddAsync(payslip)` for a first-time
+   payslip, then unconditionally called `Update(payslip)` again after computing its totals — the same
+   "AddAsync then Update on the same untracked instance" shape already fixed twice before, in Phase 4
+   (`EmployeeCompetency`) and Phase 7 (`LeaveLedgerPoster`), recurring here for a third entity. EF
+   Core's `DbSet.Update` forcibly resets the tracked state to `Modified` even on an entity that's still
+   `Added`, so the payslip's own INSERT never ran while its `PayslipLine` children's INSERTs — which
+   reference its id — did, hitting the FK constraint. Fixed with the same `isNew` flag pattern used in
+   both prior fixes: only call `Update` on the already-existing-payslip branch.
+2. **`ReversePayrollRunCommandHandler` hit the identical bug** in its own payslip-creation loop —
+   `AddAsync(reversalPayslip)` followed by an unconditional `Update(reversalPayslip)` after
+   `Recalculate`/`Lock`. Fixed by removing the redundant `Update` call entirely, since the entity was
+   already tracked as `Added` and its mutated properties are picked up automatically at
+   `SaveChangesAsync`. Both bugs were caught by the real HTTP verification pass, not by code review —
+   an audit of every other `AddAsync`+`Update` pair across the whole backend (36 files) afterward found
+   no further occurrences.
+3. **Dev-environment infra bug, not a product bug, but a real blocker for every future phase's live UI
+   verification**: `frontend/tools/dev-proxy.mjs` stripped each module app's URL prefix (`/hr`, `/emr`,
+   ...) before forwarding to that app's dev server, but every app's `project.json` sets `baseHref` to
+   that exact same prefix for both its production AND development build configurations — so the
+   Angular dev-server rejected every proxied request with a "configured with a public base URL of /x"
+   error, for all 6 module apps, not just HR. This wasn't a Phase 8 regression; it surfaced only
+   because this was the first phase to hit it in this exact way. Fixed by no longer stripping the
+   prefix (matching how a real path-based Nginx reverse proxy behaves in production, which is the
+   proxy file's own stated purpose) — confirmed the fix restores live SSO verification for HR and
+   should for every other module app too.
+- **Self-caught design gap, fixed before ever running anything**: the calculation runner's first draft
+  never created a payslip line for Basic Salary itself, which would have made `GrossEarnings` exclude
+  the employee's actual base pay entirely. Fixed by making `PayslipLine.PayrollComponentId` nullable
+  and adding a synthetic "Basic Salary" line first in every calculation, which cascaded cleanly through
+  the EF config (FK auto-optional), the journal account-resolution logic, and the DTO.
+- **Follow-on bug from that same fix, also self-caught**: the journal's account-resolution fallback
+  would, for the componentId-less Basic Salary line, incorrectly match against ANY generic mapping
+  with a null `PayrollComponentId` regardless of its `ComponentType`, mis-mapping Basic Salary to
+  whatever Deduction-type generic mapping happened to exist. Fixed with an explicit null guard before
+  the fallback lookup.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry) — a scheduled monthly payroll
+  run kickoff would be a natural fit whenever a background-jobs need becomes real.
+- No real bank file format (SWIFT/ACH/per-bank), no real GL posting integration, and no real tax-
+  bracket/social-insurance-rate table exist anywhere in this codebase — all three are explicitly
+  flagged rather than fabricated (see the Backend paragraph above); worth a look whenever a real
+  provider/format is chosen.
+
+### Next up: Phase 9 — Compensation & Benefits: Salary Structures, Compensation Management, Benefits,
+Insurance, Loans and Advances, Expenses and Claims (§59–64). Notably, Loans and Advances requires real
+payroll integration ("automatically integrate installments with payroll" per spec) — expected to extend
+`PayrollCalculationRunner` with a per-employee loan-installment deduction line, reusing the nullable
+`PayrollComponentId` pattern Phase 8 already established for Basic Salary.

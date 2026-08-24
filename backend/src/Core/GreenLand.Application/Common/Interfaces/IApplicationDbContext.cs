@@ -208,5 +208,105 @@ public interface IApplicationDbContext
 
     DbSet<CompetencyAssessment> CompetencyAssessments { get; }
 
+    DbSet<Shift> Shifts { get; }
+
+    DbSet<EmployeeShiftAssignment> EmployeeShiftAssignments { get; }
+
+    DbSet<RawAttendanceTransaction> RawAttendanceTransactions { get; }
+
+    DbSet<AttendanceRecord> AttendanceRecords { get; }
+
+    DbSet<PublicHoliday> PublicHolidays { get; }
+
+    DbSet<BiometricDevice> BiometricDevices { get; }
+
+    DbSet<AttendanceAdjustmentRequest> AttendanceAdjustmentRequests { get; }
+
+    DbSet<AttendanceAdjustmentApproval> AttendanceAdjustmentApprovals { get; }
+
+    DbSet<RosterRequirement> RosterRequirements { get; }
+
+    DbSet<RosterPeriod> RosterPeriods { get; }
+
+    DbSet<RosterEntry> RosterEntries { get; }
+
+    DbSet<RosterEntryChangeLog> RosterEntryChangeLogs { get; }
+
+    DbSet<RosterConflict> RosterConflicts { get; }
+
+    DbSet<ShiftSwapRequest> ShiftSwapRequests { get; }
+
+    DbSet<OnCallAssignment> OnCallAssignments { get; }
+
+    DbSet<OnCallActivation> OnCallActivations { get; }
+
+    DbSet<CallBackEvent> CallBackEvents { get; }
+
+    DbSet<OvertimeRequest> OvertimeRequests { get; }
+
+    DbSet<LeaveType> LeaveTypes { get; }
+
+    DbSet<LeavePolicy> LeavePolicies { get; }
+
+    DbSet<LeaveBalance> LeaveBalances { get; }
+
+    DbSet<LeaveLedgerEntry> LeaveLedgerEntries { get; }
+
+    DbSet<LeaveRequest> LeaveRequests { get; }
+
+    DbSet<LeaveRequestApproval> LeaveRequestApprovals { get; }
+
+    DbSet<AbsenceRecord> AbsenceRecords { get; }
+
+    DbSet<PayrollComponent> PayrollComponents { get; }
+
+    DbSet<PayrollRun> PayrollRuns { get; }
+
+    DbSet<PayrollRunApproval> PayrollRunApprovals { get; }
+
+    DbSet<Payslip> Payslips { get; }
+
+    DbSet<PayslipLine> PayslipLines { get; }
+
+    DbSet<PayrollBankBatch> PayrollBankBatches { get; }
+
+    DbSet<PayrollBankPaymentLine> PayrollBankPaymentLines { get; }
+
+    DbSet<PayrollAccountMapping> PayrollAccountMappings { get; }
+
+    DbSet<PayrollJournalEntry> PayrollJournalEntries { get; }
+
+    DbSet<PayrollJournalLine> PayrollJournalLines { get; }
+
+    DbSet<SalaryBand> SalaryBands { get; }
+
+    DbSet<SalaryStep> SalarySteps { get; }
+
+    DbSet<CompensationChangeRequest> CompensationChangeRequests { get; }
+
+    DbSet<CompensationChangeRequestApproval> CompensationChangeRequestApprovals { get; }
+
+    DbSet<EmployeeDependent> EmployeeDependents { get; }
+
+    DbSet<BenefitPlan> BenefitPlans { get; }
+
+    DbSet<BenefitEnrollment> BenefitEnrollments { get; }
+
+    DbSet<InsuranceProvider> InsuranceProviders { get; }
+
+    DbSet<InsurancePlan> InsurancePlans { get; }
+
+    DbSet<InsuranceEnrollment> InsuranceEnrollments { get; }
+
+    DbSet<InsuranceEnrollmentDependent> InsuranceEnrollmentDependents { get; }
+
+    DbSet<EmployeeLoan> EmployeeLoans { get; }
+
+    DbSet<ExpenseClaim> ExpenseClaims { get; }
+
+    DbSet<ExpenseClaimLine> ExpenseClaimLines { get; }
+
+    DbSet<ExpenseClaimApproval> ExpenseClaimApprovals { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

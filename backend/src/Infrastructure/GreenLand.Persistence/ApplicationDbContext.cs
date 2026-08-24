@@ -212,6 +212,106 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<CompetencyAssessment> CompetencyAssessments => Set<CompetencyAssessment>();
 
+    public DbSet<Shift> Shifts => Set<Shift>();
+
+    public DbSet<EmployeeShiftAssignment> EmployeeShiftAssignments => Set<EmployeeShiftAssignment>();
+
+    public DbSet<RawAttendanceTransaction> RawAttendanceTransactions => Set<RawAttendanceTransaction>();
+
+    public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
+
+    public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
+
+    public DbSet<BiometricDevice> BiometricDevices => Set<BiometricDevice>();
+
+    public DbSet<AttendanceAdjustmentRequest> AttendanceAdjustmentRequests => Set<AttendanceAdjustmentRequest>();
+
+    public DbSet<AttendanceAdjustmentApproval> AttendanceAdjustmentApprovals => Set<AttendanceAdjustmentApproval>();
+
+    public DbSet<RosterRequirement> RosterRequirements => Set<RosterRequirement>();
+
+    public DbSet<RosterPeriod> RosterPeriods => Set<RosterPeriod>();
+
+    public DbSet<RosterEntry> RosterEntries => Set<RosterEntry>();
+
+    public DbSet<RosterEntryChangeLog> RosterEntryChangeLogs => Set<RosterEntryChangeLog>();
+
+    public DbSet<RosterConflict> RosterConflicts => Set<RosterConflict>();
+
+    public DbSet<ShiftSwapRequest> ShiftSwapRequests => Set<ShiftSwapRequest>();
+
+    public DbSet<OnCallAssignment> OnCallAssignments => Set<OnCallAssignment>();
+
+    public DbSet<OnCallActivation> OnCallActivations => Set<OnCallActivation>();
+
+    public DbSet<CallBackEvent> CallBackEvents => Set<CallBackEvent>();
+
+    public DbSet<OvertimeRequest> OvertimeRequests => Set<OvertimeRequest>();
+
+    public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
+
+    public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
+
+    public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();
+
+    public DbSet<LeaveLedgerEntry> LeaveLedgerEntries => Set<LeaveLedgerEntry>();
+
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+
+    public DbSet<LeaveRequestApproval> LeaveRequestApprovals => Set<LeaveRequestApproval>();
+
+    public DbSet<AbsenceRecord> AbsenceRecords => Set<AbsenceRecord>();
+
+    public DbSet<PayrollComponent> PayrollComponents => Set<PayrollComponent>();
+
+    public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
+
+    public DbSet<PayrollRunApproval> PayrollRunApprovals => Set<PayrollRunApproval>();
+
+    public DbSet<Payslip> Payslips => Set<Payslip>();
+
+    public DbSet<PayslipLine> PayslipLines => Set<PayslipLine>();
+
+    public DbSet<PayrollBankBatch> PayrollBankBatches => Set<PayrollBankBatch>();
+
+    public DbSet<PayrollBankPaymentLine> PayrollBankPaymentLines => Set<PayrollBankPaymentLine>();
+
+    public DbSet<PayrollAccountMapping> PayrollAccountMappings => Set<PayrollAccountMapping>();
+
+    public DbSet<PayrollJournalEntry> PayrollJournalEntries => Set<PayrollJournalEntry>();
+
+    public DbSet<PayrollJournalLine> PayrollJournalLines => Set<PayrollJournalLine>();
+
+    public DbSet<SalaryBand> SalaryBands => Set<SalaryBand>();
+
+    public DbSet<SalaryStep> SalarySteps => Set<SalaryStep>();
+
+    public DbSet<CompensationChangeRequest> CompensationChangeRequests => Set<CompensationChangeRequest>();
+
+    public DbSet<CompensationChangeRequestApproval> CompensationChangeRequestApprovals => Set<CompensationChangeRequestApproval>();
+
+    public DbSet<EmployeeDependent> EmployeeDependents => Set<EmployeeDependent>();
+
+    public DbSet<BenefitPlan> BenefitPlans => Set<BenefitPlan>();
+
+    public DbSet<BenefitEnrollment> BenefitEnrollments => Set<BenefitEnrollment>();
+
+    public DbSet<InsuranceProvider> InsuranceProviders => Set<InsuranceProvider>();
+
+    public DbSet<InsurancePlan> InsurancePlans => Set<InsurancePlan>();
+
+    public DbSet<InsuranceEnrollment> InsuranceEnrollments => Set<InsuranceEnrollment>();
+
+    public DbSet<InsuranceEnrollmentDependent> InsuranceEnrollmentDependents => Set<InsuranceEnrollmentDependent>();
+
+    public DbSet<EmployeeLoan> EmployeeLoans => Set<EmployeeLoan>();
+
+    public DbSet<ExpenseClaim> ExpenseClaims => Set<ExpenseClaim>();
+
+    public DbSet<ExpenseClaimLine> ExpenseClaimLines => Set<ExpenseClaimLine>();
+
+    public DbSet<ExpenseClaimApproval> ExpenseClaimApprovals => Set<ExpenseClaimApproval>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

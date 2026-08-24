@@ -12,5 +12,6 @@ public enum DocumentType
     Contract,
     Photo,
     BankDetails,
+    Receipt,
     Other
 }

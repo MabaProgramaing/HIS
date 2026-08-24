@@ -1,0 +1,28 @@
+namespace GreenLand.Application.Features.Hr.LeavePolicies.DTOs;
+
+public sealed record LeavePolicyDto(
+    Guid Id,
+    Guid LeaveTypeId,
+    string LeaveTypeName,
+    Guid? FacilityId,
+    string? FacilityName,
+    string? EmployeeType,
+    string? Gender,
+    int? MinJobGradeLevel,
+    decimal AnnualEntitlementDays,
+    string AccrualFrequency,
+    decimal AccrualAmountPerPeriod,
+    bool RequiresProbationComplete,
+    int? MinServiceMonths,
+    decimal? MinRequestDays,
+    decimal? MaxRequestDays,
+    bool CarryForwardAllowed,
+    decimal? CarryForwardMaxDays,
+    int? ExpiryMonthsAfterYearEnd,
+    decimal? RequiresAttachmentAboveDays,
+    bool RequiresHrApproval,
+    bool AllowEncashment,
+    decimal? MaxEncashmentDaysPerYear,
+    bool AllowNegativeBalance,
+    decimal? MaxNegativeBalanceDays,
+    bool IsActive);

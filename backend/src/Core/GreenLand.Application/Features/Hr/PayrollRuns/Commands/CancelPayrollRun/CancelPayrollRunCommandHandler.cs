@@ -1,0 +1,31 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Hr;
+using MediatR;
+
+namespace GreenLand.Application.Features.Hr.PayrollRuns.Commands.CancelPayrollRun;
+
+public sealed class CancelPayrollRunCommandHandler(IUnitOfWork unitOfWork)
+    : IRequestHandler<CancelPayrollRunCommand, Result>
+{
+    public async Task<Result> Handle(CancelPayrollRunCommand request, CancellationToken cancellationToken)
+    {
+        var repository = unitOfWork.Repository<PayrollRun>();
+        var run = await repository.GetByIdAsync(request.PayrollRunId, cancellationToken);
+
+        if (run is null)
+            return Result.Failure(Error.NotFound("PayrollRun.NotFound", $"Payroll run '{request.PayrollRunId}' was not found."));
+
+        if (run.Status is PayrollRunStatus.Finalized or PayrollRunStatus.Locked or PayrollRunStatus.BankPaymentGenerated
+            or PayrollRunStatus.Posted or PayrollRunStatus.Cancelled or PayrollRunStatus.Reversed or PayrollRunStatus.Rejected)
+        {
+            return Result.Failure(Error.Conflict("PayrollRun.CannotCancel", "A finalized, locked, paid, rejected, or already-closed run cannot be cancelled."));
+        }
+
+        run.Cancel(request.Reason);
+        repository.Update(run);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

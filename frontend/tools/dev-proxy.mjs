@@ -12,15 +12,20 @@ const PROXY_PORT = 8090;
 
 const routes = [
   // The API owns the /api namespace itself (its routes are literally `api/v{version}/...`), so
-  // it is NOT stripped -- only the static-app routes below are, since those apps' own files/
-  // routes are unaware they're mounted under a sub-path.
+  // it is NOT stripped. The module apps below are NOT stripped either: each one's project.json
+  // sets `baseHref` to its own mount prefix (e.g. his-hr -> "/hr/") for both its production AND
+  // development build configurations, so its dev server only recognizes requests that still
+  // carry that prefix -- stripping it here causes the Angular dev-server to reject every request
+  // with a "configured with a public base URL of /x" error. Keeping the prefix also matches how
+  // a real path-based Nginx reverse proxy behaves in production (it forwards the full path, it
+  // doesn't rewrite it), which is the whole point of this proxy per the file-level comment above.
   { prefix: '/api', target: 'http://localhost:5080', stripPrefix: false },
-  { prefix: '/emr', target: 'http://localhost:4201', stripPrefix: true },
-  { prefix: '/billing', target: 'http://localhost:4202', stripPrefix: true },
-  { prefix: '/pharmacy', target: 'http://localhost:4203', stripPrefix: true },
-  { prefix: '/lab', target: 'http://localhost:4204', stripPrefix: true },
-  { prefix: '/inventory', target: 'http://localhost:4205', stripPrefix: true },
-  { prefix: '/hr', target: 'http://localhost:4206', stripPrefix: true },
+  { prefix: '/emr', target: 'http://localhost:4201', stripPrefix: false },
+  { prefix: '/billing', target: 'http://localhost:4202', stripPrefix: false },
+  { prefix: '/pharmacy', target: 'http://localhost:4203', stripPrefix: false },
+  { prefix: '/lab', target: 'http://localhost:4204', stripPrefix: false },
+  { prefix: '/inventory', target: 'http://localhost:4205', stripPrefix: false },
+  { prefix: '/hr', target: 'http://localhost:4206', stripPrefix: false },
   { prefix: '/', target: 'http://localhost:4200', stripPrefix: false }, // his-shell -- must stay last (catch-all)
 ];
 

@@ -45,6 +45,12 @@ public sealed class Employee : AuditableEntity
 
     public string? Country { get; private set; }
 
+    public string? BankName { get; private set; }
+
+    public string? BankAccountNumber { get; private set; }
+
+    public string? Iban { get; private set; }
+
     public DateOnly HireDate { get; private set; }
 
     public DateOnly OriginalHireDate { get; private set; }
@@ -176,6 +182,13 @@ public sealed class Employee : AuditableEntity
         AddressLine = string.IsNullOrWhiteSpace(addressLine) ? null : addressLine.Trim();
         City = string.IsNullOrWhiteSpace(city) ? null : city.Trim();
         Country = string.IsNullOrWhiteSpace(country) ? null : country.Trim();
+    }
+
+    public void UpdateBankingInfo(string? bankName, string? bankAccountNumber, string? iban)
+    {
+        BankName = string.IsNullOrWhiteSpace(bankName) ? null : bankName.Trim();
+        BankAccountNumber = string.IsNullOrWhiteSpace(bankAccountNumber) ? null : bankAccountNumber.Trim();
+        Iban = string.IsNullOrWhiteSpace(iban) ? null : iban.Trim().ToUpperInvariant();
     }
 
     /// <summary>Moves the employee onto a new position/manager/FTE. The handler is responsible for closing the old <see cref="EmploymentAssignment"/> period, opening a new one, and updating old/new Position fill status.</summary>

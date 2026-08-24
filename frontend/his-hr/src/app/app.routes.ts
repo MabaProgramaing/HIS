@@ -144,6 +144,91 @@ export const appRoutes: Route[] = [
       },
 
       { path: 'competencies', loadComponent: () => import('./competencies/competencies.page').then((m) => m.CompetenciesPage) },
+
+      { path: 'shifts', loadComponent: () => import('./shifts/shifts.page').then((m) => m.ShiftsPage) },
+
+      {
+        path: 'public-holidays',
+        loadComponent: () => import('./public-holidays/public-holidays.page').then((m) => m.PublicHolidaysPage),
+      },
+
+      {
+        path: 'biometric-devices',
+        loadComponent: () => import('./biometric-devices/biometric-device-list.page').then((m) => m.BiometricDeviceListPage),
+      },
+      {
+        path: 'biometric-devices/new',
+        loadComponent: () => import('./biometric-devices/biometric-device-form.page').then((m) => m.BiometricDeviceFormPage),
+      },
+      {
+        path: 'biometric-devices/:id',
+        loadComponent: () => import('./biometric-devices/biometric-device-form.page').then((m) => m.BiometricDeviceFormPage),
+      },
+
+      { path: 'attendance', loadComponent: () => import('./attendance/attendance.page').then((m) => m.AttendancePage) },
+
+      {
+        path: 'attendance-adjustments',
+        loadComponent: () => import('./attendance-adjustments/attendance-adjustments.page').then((m) => m.AttendanceAdjustmentsPage),
+      },
+      {
+        path: 'attendance-adjustments/:id',
+        loadComponent: () =>
+          import('./attendance-adjustments/attendance-adjustment-detail.page').then((m) => m.AttendanceAdjustmentDetailPage),
+      },
+
+      {
+        path: 'roster-requirements',
+        loadComponent: () => import('./rostering/roster-requirements.page').then((m) => m.RosterRequirementsPage),
+      },
+      { path: 'roster-periods', loadComponent: () => import('./rostering/roster-periods.page').then((m) => m.RosterPeriodsPage) },
+      {
+        path: 'roster-periods/:id',
+        loadComponent: () => import('./rostering/roster-period-detail.page').then((m) => m.RosterPeriodDetailPage),
+      },
+
+      {
+        path: 'shift-marketplace',
+        loadComponent: () => import('./shift-marketplace/shift-marketplace.page').then((m) => m.ShiftMarketplacePage),
+      },
+
+      { path: 'on-call', loadComponent: () => import('./on-call/on-call.page').then((m) => m.OnCallPage) },
+      { path: 'call-back', loadComponent: () => import('./call-back/call-back.page').then((m) => m.CallBackPage) },
+      { path: 'overtime', loadComponent: () => import('./overtime/overtime.page').then((m) => m.OvertimePage) },
+
+      { path: 'leave-config', loadComponent: () => import('./leave-config/leave-config.page').then((m) => m.LeaveConfigPage) },
+      { path: 'leave-requests', loadComponent: () => import('./leave-requests/leave-requests.page').then((m) => m.LeaveRequestsPage) },
+      {
+        path: 'leave-requests/:id',
+        loadComponent: () => import('./leave-requests/leave-request-detail.page').then((m) => m.LeaveRequestDetailPage),
+      },
+      { path: 'leave-balances', loadComponent: () => import('./leave-balances/leave-balances.page').then((m) => m.LeaveBalancesPage) },
+      { path: 'absences', loadComponent: () => import('./absences/absences.page').then((m) => m.AbsencesPage) },
+
+      {
+        path: 'payroll-components',
+        loadComponent: () => import('./payroll-components/payroll-components.page').then((m) => m.PayrollComponentsPage),
+      },
+      { path: 'payroll-runs', loadComponent: () => import('./payroll-runs/payroll-runs.page').then((m) => m.PayrollRunsPage) },
+      {
+        path: 'payroll-runs/:id',
+        loadComponent: () => import('./payroll-runs/payroll-run-detail.page').then((m) => m.PayrollRunDetailPage),
+      },
+      { path: 'payslips', loadComponent: () => import('./payslips/payslips.page').then((m) => m.PayslipsPage) },
+      { path: 'payslips/:id', loadComponent: () => import('./payslips/payslip-detail.page').then((m) => m.PayslipDetailPage) },
+      {
+        path: 'payroll-bank-payments',
+        loadComponent: () => import('./payroll-bank-payments/payroll-bank-payments.page').then((m) => m.PayrollBankPaymentsPage),
+      },
+      {
+        path: 'payroll-bank-payments/:id',
+        loadComponent: () =>
+          import('./payroll-bank-payments/payroll-bank-payment-detail.page').then((m) => m.PayrollBankPaymentDetailPage),
+      },
+      {
+        path: 'payroll-accounting',
+        loadComponent: () => import('./payroll-accounting/payroll-accounting.page').then((m) => m.PayrollAccountingPage),
+      },
     ],
   },
 ];

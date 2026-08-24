@@ -1,0 +1,60 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Hr;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Hr.PayrollRuns.Commands.CalculatePayrollRun;
+
+public sealed class CalculatePayrollRunCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+    : IRequestHandler<CalculatePayrollRunCommand, Result<int>>
+{
+    public async Task<Result<int>> Handle(CalculatePayrollRunCommand request, CancellationToken cancellationToken)
+    {
+        var repository = unitOfWork.Repository<PayrollRun>();
+        var run = await repository.GetByIdAsync(request.PayrollRunId, cancellationToken);
+
+        if (run is null)
+            return Result.Failure<int>(Error.NotFound("PayrollRun.NotFound", $"Payroll run '{request.PayrollRunId}' was not found."));
+
+        if (run.Status is not (PayrollRunStatus.DataCollection or PayrollRunStatus.Calculated))
+            return Result.Failure<int>(Error.Conflict("PayrollRun.NotCalculable", "Only a run in data collection, or already calculated, can be (re)calculated."));
+
+        var employeeQuery =
+            from e in dbContext.Employees.AsNoTracking()
+            join p in dbContext.Positions.AsNoTracking() on e.CurrentPositionId equals p.Id
+            where e.IsActive && e.EmploymentStatus == EmploymentStatus.Active
+            select new { e.Id, p.FacilityId };
+
+        if (run.FacilityId is not null)
+            employeeQuery = employeeQuery.Where(x => x.FacilityId == run.FacilityId);
+
+        var employeeIds = await employeeQuery.Select(x => x.Id).ToListAsync(cancellationToken);
+
+        var exceptionMessages = new List<string>();
+        var calculatedCount = 0;
+
+        foreach (var employeeId in employeeIds)
+        {
+            var result = await PayrollCalculationRunner.CalculateForEmployeeAsync(unitOfWork, dbContext, run, employeeId, cancellationToken);
+
+            if (!result.Success)
+            {
+                exceptionMessages.Add(result.ExceptionMessage!);
+                continue;
+            }
+
+            calculatedCount++;
+
+            if (result.ExceptionMessage is not null)
+                exceptionMessages.Add(result.ExceptionMessage);
+        }
+
+        run.Calculate(exceptionMessages.Count > 0, string.Join(" | ", exceptionMessages));
+        repository.Update(run);
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(calculatedCount);
+    }
+}

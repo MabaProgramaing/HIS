@@ -39,6 +39,11 @@ public sealed class EmploymentContract : AuditableEntity
 
     public decimal? WorkHoursPerWeek { get; private set; }
 
+    /// <summary>Set only when this contract's <see cref="BaseSalary"/> is band/step-driven (spec §59) --
+    /// null for a contract whose salary was negotiated/entered directly, e.g. at initial hire before any
+    /// <see cref="SalaryStep"/> catalog exists for the role.</summary>
+    public Guid? SalaryStepId { get; private set; }
+
     public string? Clauses { get; private set; }
 
     public ContractStatus Status { get; private set; }
@@ -74,7 +79,8 @@ public sealed class EmploymentContract : AuditableEntity
         string? clauses,
         int version = 1,
         Guid? supersedesContractId = null,
-        ContractRevisionType? revisionType = null)
+        ContractRevisionType? revisionType = null,
+        Guid? salaryStepId = null)
     {
         if (string.IsNullOrWhiteSpace(contractNumber))
             throw new ArgumentException("Contract number is required.", nameof(contractNumber));
@@ -104,6 +110,7 @@ public sealed class EmploymentContract : AuditableEntity
             BaseSalary = baseSalary,
             AllowancesTotal = allowancesTotal,
             WorkHoursPerWeek = workHoursPerWeek,
+            SalaryStepId = salaryStepId,
             Clauses = string.IsNullOrWhiteSpace(clauses) ? null : clauses.Trim(),
             Status = ContractStatus.Draft
         };

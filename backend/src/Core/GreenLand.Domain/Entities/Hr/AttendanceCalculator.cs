@@ -1,0 +1,118 @@
+namespace GreenLand.Domain.Entities.Hr;
+
+/// <summary>The Attendance Engine (spec §34) -- a pure, stateless calculation with no repository/I-O
+/// access of its own, so the caller is always responsible for fetching the shift, the raw punches already
+/// scoped to the right window, and whether the date is a holiday. Documented v1 simplifications: break
+/// duration always uses the shift's configured <see cref="Shift.BreakMinutes"/> rather than measured
+/// Break-Start/Break-End punch pairs, and a day that is a weekend or holiday counts its entire worked
+/// duration toward that bucket rather than splitting minutes at the boundary.</summary>
+public static class AttendanceCalculator
+{
+    public static AttendanceCalculationResult Calculate(
+        DateOnly attendanceDate,
+        Shift? shift,
+        IReadOnlyList<RawAttendanceTransaction> punchesInWindow,
+        bool isHoliday,
+        TimeZoneInfo timeZone,
+        DateTimeOffset? adjustedCheckInAt,
+        DateTimeOffset? adjustedCheckOutAt,
+        bool isOnApprovedLeave = false)
+    {
+        var rawCheckIn = punchesInWindow
+            .Where(p => p.PunchType == PunchType.CheckIn)
+            .OrderBy(p => p.PunchTimestamp)
+            .FirstOrDefault();
+
+        var rawCheckOut = punchesInWindow
+            .Where(p => p.PunchType == PunchType.CheckOut)
+            .OrderByDescending(p => p.PunchTimestamp)
+            .FirstOrDefault();
+
+        var effectiveCheckInAt = adjustedCheckInAt ?? rawCheckIn?.PunchTimestamp;
+        var effectiveCheckOutAt = adjustedCheckOutAt ?? rawCheckOut?.PunchTimestamp;
+
+        var localMidnight = attendanceDate.ToDateTime(TimeOnly.MinValue);
+
+        DateTime? checkInLocal = effectiveCheckInAt is null ? null : TimeZoneInfo.ConvertTime(effectiveCheckInAt.Value, timeZone).DateTime;
+        DateTime? checkOutLocal = effectiveCheckOutAt is null ? null : TimeZoneInfo.ConvertTime(effectiveCheckOutAt.Value, timeZone).DateTime;
+
+        var isWeekend = shift is not null && (attendanceDate.DayOfWeek == shift.WeekendDay1 || attendanceDate.DayOfWeek == shift.WeekendDay2);
+        var hasMissingPunch = shift is not null && checkInLocal.HasValue != checkOutLocal.HasValue && !isOnApprovedLeave;
+        var isAbsent = shift is not null && checkInLocal is null && checkOutLocal is null && !isOnApprovedLeave;
+
+        var breakMinutes = shift is not null && checkInLocal.HasValue && checkOutLocal.HasValue ? shift.BreakMinutes : 0;
+
+        var workingMinutes = 0;
+        if (checkInLocal.HasValue && checkOutLocal.HasValue && checkOutLocal > checkInLocal)
+        {
+            var grossMinutes = (int)(checkOutLocal.Value - checkInLocal.Value).TotalMinutes;
+            workingMinutes = Math.Max(0, grossMinutes - breakMinutes);
+        }
+
+        var requiredMinutes = shift is not null ? (int)(shift.MinimumHours * 60) : 0;
+        var overtimeMinutes = Math.Max(0, workingMinutes - requiredMinutes);
+
+        var lateMinutes = 0;
+        var earlyLeaveMinutes = 0;
+        var nightMinutes = 0;
+
+        if (shift is not null)
+        {
+            var expectedStartLocal = localMidnight.Add(shift.StartTime.ToTimeSpan());
+            var shiftSpan = shift.CrossesMidnight
+                ? shift.EndTime.ToTimeSpan() + TimeSpan.FromDays(1) - shift.StartTime.ToTimeSpan()
+                : shift.EndTime.ToTimeSpan() - shift.StartTime.ToTimeSpan();
+            var expectedEndLocal = expectedStartLocal + shiftSpan;
+            var grace = TimeSpan.FromMinutes(shift.GracePeriodMinutes);
+
+            if (checkInLocal.HasValue)
+            {
+                lateMinutes = Math.Max(0, (int)(checkInLocal.Value - (expectedStartLocal + grace)).TotalMinutes);
+            }
+
+            if (checkOutLocal.HasValue)
+            {
+                earlyLeaveMinutes = Math.Max(0, (int)(expectedEndLocal - checkOutLocal.Value).TotalMinutes);
+            }
+
+            if (shift.NightWindowStart is not null && shift.NightWindowEnd is not null && checkInLocal.HasValue && checkOutLocal.HasValue)
+            {
+                var nightStartLocal = localMidnight.Add(shift.NightWindowStart.Value.ToTimeSpan());
+                var nightSpan = shift.NightWindowEnd.Value < shift.NightWindowStart.Value
+                    ? shift.NightWindowEnd.Value.ToTimeSpan() + TimeSpan.FromDays(1) - shift.NightWindowStart.Value.ToTimeSpan()
+                    : shift.NightWindowEnd.Value.ToTimeSpan() - shift.NightWindowStart.Value.ToTimeSpan();
+                var nightEndLocal = nightStartLocal + nightSpan;
+
+                var overlapStart = checkInLocal.Value > nightStartLocal ? checkInLocal.Value : nightStartLocal;
+                var overlapEnd = checkOutLocal.Value < nightEndLocal ? checkOutLocal.Value : nightEndLocal;
+
+                if (overlapEnd > overlapStart)
+                {
+                    nightMinutes = (int)(overlapEnd - overlapStart).TotalMinutes;
+                }
+            }
+        }
+
+        var weekendMinutes = isWeekend ? workingMinutes : 0;
+        var holidayMinutes = isHoliday ? workingMinutes : 0;
+
+        return new AttendanceCalculationResult(
+            shift?.Id,
+            effectiveCheckInAt,
+            effectiveCheckOutAt,
+            workingMinutes,
+            requiredMinutes,
+            lateMinutes,
+            earlyLeaveMinutes,
+            overtimeMinutes,
+            nightMinutes,
+            weekendMinutes,
+            holidayMinutes,
+            breakMinutes,
+            hasMissingPunch,
+            isAbsent,
+            isHoliday,
+            isWeekend,
+            isOnApprovedLeave);
+    }
+}
