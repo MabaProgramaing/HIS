@@ -46,7 +46,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 18 | Interoperability | ✅ DONE — read-only FHIR R4 export mapping (Patient/Encounter/Condition/AllergyIntolerance/MedicationRequest) + DICOM Study/Series/Instance UID fields on ImagingStudy; confirmed Terminology (§71/§72) already existed via pre-session `ClinicalCode`; HL7 v2 explicitly deferred per spec's own words; migration applied + full live walkthrough verified |
 | 19 | Security Hardening | ✅ DONE — review phase: clean permission/SQLi/[Authorize] sweeps across 118 commands/queries + 29 controllers; closed the 8-phase-old audit-trail gap (AuditEvent gained PatientId/EntityType/EntityId/Facility, GetPatientById now writes PatientChartViewed/SensitivePatientChartAccessed); new Patient.ConfidentialityLevel + break-glass access command; fixed a real NU1903 dependency vulnerability; migration applied + full live walkthrough verified |
 | 20 | Performance Engineering | ✅ DONE — evidence-based review, zero code changes: seeded a realistic 5-year/60-encounter/300-diagnosis patient + 5,000-patient roster, ran `EXPLAIN ANALYZE` against real chart-load/timeline/diagnoses/search queries — every existing composite index already matches the query patterns issued; confirmed 20 concurrent requests complete without serialization; documented the one theoretical gap (patient-search seq scan) with its trigger condition and known fix, not built preemptively per lack of evidence it's needed yet |
-| 21 | End-to-End Clinical Testing | ⬜ NOT STARTED |
+| 21 | End-to-End Clinical Testing | ✅ DONE — executed both §112 spec-verbatim clinical journeys live (orthopedic ACL tear, chronic cirrhosis) end-to-end against real Postgres with full timeline verification; live-proved authorization denial for the first time this build (a real low-privilege user correctly 403s); proved optimistic-concurrency conflicts via a new deterministic test and fixed a real gap (unhandled DbUpdateConcurrencyException now maps to 409, not a generic 500) |
 | 22 | Production Readiness | ⬜ NOT STARTED |
 
 Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (this folder).
@@ -55,10 +55,9 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-20 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**215/215 Domain tests, 257/257 Application tests, all green** (unchanged since Phase 19 — Phase 20
-was a pure benchmark/review phase with zero code changes, see below). Frontend `his-emr`: build
-clean, lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
+**Phases 0-21 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**215/215 Domain tests, 258/258 Application tests, all green.** Frontend `his-emr`: build clean,
+lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors. Phase 10 went
 further than a boot check — it drove a full outpatient visit through the real HTTP API end to
 end and found two real cross-cutting bugs that no boot test or unit test had caught (see Decision
@@ -314,16 +313,36 @@ setup script had actually successfully created the patient row before the respon
 found and fixed, and the Phase 17 cleanup script only ever targeted the later corrected run's
 patient ID, missing this one entirely until this phase's baseline row-count check surfaced it.
 
-**Next phase: Phase 21 (End-to-End Clinical Testing).** Read the detailed numbered spec section(s)
-before assuming scope, per Decision #15 — the runbook heading lists "Create realistic patient
-journeys. Test: Outpatient, Emergency, Inpatient, Surgery, Follow-up, Chronic disease, Complex
-medical history." Phases 10-14 already drove real, live, multi-step walkthroughs through most of
-these exact journeys as part of finishing each phase (Phase 10 outpatient, 11 inpatient, 12
-emergency, 13 surgery/procedures, 14 follow-up/referrals) — check what Phase 21 adds beyond what's
-already been proven live: likely durable, repeatable, multi-encounter journeys spanning *complete*
-patient lifecycles (not single-encounter proofs) and explicitly the "complex medical history" /
-"chronic disease" cases that haven't had a dedicated end-to-end run yet, rather than re-proving
-what every phase's own live verification has already established works.
+**Phase 21 is done — see its session summary below.** Read §111 (Automated Testing categories) and
+§112 (Clinical Workflow Test Scenarios, which gives two concrete example journeys *verbatim* — used
+them exactly as written rather than inventing new ones) rather than the terse "Create realistic
+patient journeys" heading. Executed both §112 examples live end-to-end against real Postgres
+(orthopedic ACL tear: presentation → anatomical finding → suspected→confirmed diagnosis evolution →
+MRI → surgery → operative note → rehab referral → resolution, 15 timeline events; chronic cirrhosis:
+diagnosis → anatomical finding → 3 rounds of lab monitoring showing a real trend → ultrasound →
+medication adjustment → hepatology consultation → progress note, 21 timeline events) — both fully
+coherent, spec-matching narratives, not just individually-working features. Also ran the two §111
+test categories no prior phase had ever actually exercised: **live-proved authorization denial**
+(created a real low-privilege test user via the Roles/AppUsers admin API, confirmed a write action
+they lack permission for correctly 403s while a read action they do have permission for correctly
+succeeds — every walkthrough in 20 prior phases had only ever used the all-permissions admin
+account) and **live-proved optimistic concurrency** (a new deterministic xUnit test using two
+independent `ApplicationDbContext` instances against the same row confirms `DbUpdateConcurrencyException`
+genuinely fires in this codebase's real repository configuration) — which surfaced a real gap:
+**zero handlers anywhere in this codebase caught that exception**, so any real "two clinicians
+editing the same record" conflict would have surfaced as an unhelpful generic 500. Fixed in
+`GlobalExceptionHandler` (maps it to a proper 409 with an actionable message) — a small, safe,
+single-file, top-level-safety-net change, not a repeat of Decision #20's cross-module pipeline
+concern. Also found and fixed a real script bug along the way (see Decision #22) and cleaned up
+another orphaned-patient discovery.
+
+**Next phase: Phase 22 (Production Readiness).** Read the detailed numbered spec section(s) before
+assuming scope, per Decision #15 — the runbook heading lists "Review: Security, Reliability,
+Observability, Backups, Deployment, Migration." This is the final phase of the 22-phase runbook —
+check §126 (Master Execution Strategy), §135 (Final Acceptance Target), and §136 (Final Agent
+Directive) specifically, since a closing phase like this one likely has the spec's own explicit
+completion criteria rather than needing scope inferred from a terse heading the way every earlier
+phase did.
 
 PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
 from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
@@ -1494,6 +1513,119 @@ warns against.
     tests, no new permission codes — there was no new code to test or gate, matching the
     "review/benchmark, not build" shape of this phase.
 
+## Session Summary (2026-08-24, continued) — Phase 21: End-to-End Clinical Testing
+
+Same session, continued autonomously overnight. Read §111 (Automated Testing categories) and §112
+(Clinical Workflow Test Scenarios) rather than the terse "Create realistic patient journeys" —
+§112 hands over two detailed example journeys *verbatim*, used exactly as specified rather than
+invented. Wrote `PHASE_21_END_TO_END_CLINICAL_TESTING_BLUEPRINT.md`.
+
+1. **Scoped against what 20 prior phases already proved, not from scratch**: Phases 10-14 each
+   drove a real live walkthrough while finishing their own phase, but each proved its *own*
+   feature set in isolation on a single or few-encounter patient — none proved a full multi-month
+   clinical *narrative* combining anatomical findings, diagnosis evolution, orders/results, a
+   procedure, and follow-up into one coherent story on one patient's timeline. §112's two examples
+   are exactly that kind of test, and nothing like them existed yet.
+2. **Scenario 1 (§112 Example 1 — orthopedic ACL tear)** executed live end-to-end, step for step
+   against the spec's own 14-step list: encounter → anatomical finding (right knee, via the body-map
+   mechanism from Phase 4) → suspected ACL tear (Differential diagnosis) → MRI ordered → imaging
+   report recorded (confirms complete rupture) → confirmed ACL tear (a second, Confirmed diagnosis)
+   → **both diagnoses linked to the anatomical finding via `LinkAnatomicalFindingDiagnosisCommand`'s
+   `SuspectedDiagnosisId`/`ConfirmedDiagnosisId` pair** (confirmed this command's two-field shape is
+   *exactly* built for a suspected→confirmed evolution like this one, not a coincidence) → surgery
+   planned (a `Procedure`-type `ClinicalOrder`) → operation documented (an `OperativeNote`, signed)
+   → order advanced `Placed → InProgress → Completed` (confirmed `AdvanceClinicalOrderStatus`
+   correctly rejects a direct `Placed → Completed` jump with 409 — the state machine's forward-only
+   transition rules, working as designed, not a bug, see the Decision #22 note on the actual script
+   bug this surfaced) → rehab follow-up (new encounter + Physical Therapy referral) → condition
+   improves (diagnosis and finding both marked `Resolved`) → **the full 15-event timeline verified
+   in correct chronological order**, exactly matching spec step 14's "Timeline displays complete
+   evolution."
+3. **Scenario 2 (§112 Example 2 — chronic cirrhosis)** executed live end-to-end against the spec's
+   8-step list: cirrhosis diagnosed (Confirmed) → liver anatomical finding → **three separate
+   monitoring encounters**, each placing a real `Laboratory`-type order and recording a real
+   Bilirubin result (2.8 → 3.4 → 2.1 mg/dL — a genuine trend, not one static value) → ultrasound
+   (report confirms cirrhotic morphology) → medication adjusted (discontinued Furosemide with a
+   reason, started Spironolactone — a real "adjustment," not just one prescription) → hepatology
+   consultation (requested → completed with a real clinical response/recommendations) → a
+   `ProgressNote` documenting the trend, signed → **the full 21-event timeline verified**, showing
+   real longitudinal progress exactly matching spec step 8's "Progress visible longitudinally."
+   Incidentally confirmed `CompleteConsultationCommand` can proceed directly from `Requested` status
+   without a prior `Accept` — the same permissive "completion doesn't require every intermediate
+   status" pattern already established for `Referral.Complete` in Phase 14, not new behavior.
+4. **§111 "Authorization Tests: ensure roles cannot access prohibited information" — live-verified
+   for the first time in this entire build.** Phase 19's permission sweep confirmed every command
+   *declares* `IRequirePermission`, but every walkthrough across 20 prior phases used the
+   all-permissions admin account, so denial itself had never actually been exercised. Created a
+   real `Role` (`emr:patients:read` only) and a real `AppUser` via the existing Roles/AppUsers admin
+   API, logged in as that user, confirmed a write action (`POST /emr/patients`) correctly 403s with
+   `Auth.Forbidden` and the exact missing-permission message, and confirmed a read action they *do*
+   have permission for correctly succeeds (200) — a complete two-sided proof, not just the denial
+   half. Cleanup used the same lifecycle the system itself enforces: `DELETE /app-users/{id}/roles/
+   {roleId}` to unassign before `DELETE /roles/{id}` would even permit deleting the role (confirmed
+   live: deleting an in-use role is correctly rejected with `Role.InUse` until unassigned), then
+   deactivated the test user via `PATCH .../status` (soft-lifecycle only, no hard-delete endpoint
+   exists for `AppUser` — deliberate, matching the same audit-preserving reasoning as every other
+   `AuditableEntity` in this codebase, confirmed by reading `DeleteRoleCommandHandler`'s own
+   soft-delete implementation rather than assumed).
+5. **§111 "Concurrency Tests: multiple clinicians editing" — live-verified via a new deterministic
+   test, and a real gap found and fixed.** A genuine two-in-flight-HTTP-requests race is not
+   reliably reproducible without debugger-level control over request timing, so this was verified
+   the *reliable* way instead: a new `PatientConcurrencyTests.cs` opens two independent
+   `ApplicationDbContext` instances against the same SQLite-backed row (mirroring two separate
+   scoped requests), saves the first (succeeds), then saves the second still holding its
+   now-stale tracked `RowVersion` — confirmed `DbUpdateConcurrencyException` is genuinely thrown by
+   this codebase's actual repository/interceptor configuration, not just a theoretical EF Core
+   guarantee. **This is what surfaced the real gap**: `grep`ping the whole backend for
+   `DbUpdateConcurrencyException` found exactly one handler catching it anywhere (`Auth/
+   RefreshAccessToken`, unrelated to EMR) — meaning every one of the ~90 EMR command handlers built
+   across 19 phases would let a real conflict fall through to `GlobalExceptionHandler`'s generic
+   500 branch, which returns "An unexpected error occurred" with no indication the record was
+   simply edited by someone else. Fixed with a small, safe, single-file change: added a
+   `DbUpdateConcurrencyException` branch to `GlobalExceptionHandler` mapping it to 409 with an
+   actionable "reload and try again" message. This is *not* the kind of cross-module
+   `AuthorizationBehavior`-pipeline change Decision #20 was cautious about — it's an addition to the
+   already-existing, already-generic top-level safety net, touching one file, changing behavior
+   only for an exception type that previously had no defined handling at all.
+6. **A real, reproducible script bug found and fixed along the way, not brushed past**: the
+   Scenario 1 walkthrough script failed identically three times in a row at the exact same line
+   (`echo "$RESPONSE" | python -c "...json.load(sys.stdin)['id']"`) with `TypeError: string indices
+   must be integers, not 'str'`, despite the raw response body printing as valid `{"id":"..."}` JSON
+   immediately before the failure. A minimal repro with the identical hardcoded string worked fine,
+   ruling out both the JSON content and the extraction pattern itself — this pointed at a Windows/
+   Git-Bash subprocess-piping quirk under rapid repeated `python` spawns (consistent with this
+   environment's already-documented friction with native-Windows-binary subprocess I/O — Phase 15's
+   session summary above documents the same class of issue for `curl.exe` path resolution on
+   `-F file=@/tmp/...` uploads, fixed there via `cygpath -w`; this is a different tool hitting
+   similar underlying friction, not the same bug recurring). Fixed by replacing every simple
+   `{"id":"<guid>"}`/bare-`"<guid>"`
+   extraction with a dependency-free `grep -oE '<guid-regex>' | head -1` pull, reserving `python`
+   only for genuinely structured parsing (the login token, the anatomical-structures array filter,
+   the final timeline pretty-printer) — completely eliminated the failure across both scenario
+   scripts on the next run. Recorded as a new, distinct entry in the tooling-workarounds list rather
+   than merged into the existing node/curl one, since the underlying trigger (a python subprocess
+   spawned immediately after ~15 rapid preceding `curl`+subprocess calls) is different enough to be
+   worth naming on its own if it recurs.
+7. **Found and cleaned up a second orphaned test patient** (Phase 20 found the first, from Phase
+   17): a baseline check before Scenario 1's third retry surfaced no new orphan this time, but the
+   *first two* failed Scenario-1 attempts (before the script bug above was fixed) each left a
+   partial patient + encounter + diagnosis + finding + order + note behind when the script aborted
+   mid-run — cleaned up immediately after each failed attempt rather than batching it for later,
+   applying the exact lesson Phase 20 had just recorded ("check whether steps before a failure point
+   already committed real side effects").
+8. Tests: 1 new Domain-adjacent... *(none — the concurrency test is an Application-layer
+   integration test, not a Domain test)*. 1 new Application test (`PatientConcurrencyTests`,
+   real two-context conflict proof). Final backend suite: **215/215 Domain, 258/258 Application —
+   all green.** No new migration (the `GlobalExceptionHandler` fix touches only exception-mapping
+   code, no schema change), no new permission codes.
+9. Cleanup: deleted both scenario patients (cascading to all their clinical data — 2 encounters +
+   1 finding + 2 diagnoses + 1 imaging study + 1 order + 1 note + 1 referral for Scenario 1; 4
+   encounters + 1 finding + 1 diagnosis + 2 imaging-adjacent + 1 order + 3 lab results + 2
+   medication orders + 1 consultation + 1 note for Scenario 2) via transactional `psql` scripts.
+   The authorization-test user/role were cleaned up through the application's own API during the
+   test itself (see point 4). Verified the `Patients` table is back to exactly 0 rows. Stopped the
+   API process.
+
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
 Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
@@ -2001,6 +2133,27 @@ Architectural decisions made during the build, with rationale. Append-only.
     dedicated measurement phase actually cashes it in, which is itself a reason to keep such
     conventions consistent even when no single phase's own verification would have caught a
     violation.
+22. **2026-08-24 — Testing phases find real bugs in two different layers: the application, and the
+    test tooling itself — and both are worth fixing rather than working around blindly.** Phase 21
+    found one of each. (a) Application-layer: zero handlers in this entire codebase caught
+    `DbUpdateConcurrencyException` — a real "two clinicians editing the same record" conflict would
+    have surfaced as an unhelpful generic 500 instead of a clear, actionable 409. Verified this was
+    a real, live-reachable gap (not theoretical) with a new deterministic test before fixing it, and
+    fixed it at the correct layer: `GlobalExceptionHandler` (the already-existing generic top-level
+    safety net), not by threading concurrency-conflict handling into ~90 individual EMR command
+    handlers piecemeal. This is a different risk class from Decision #20's `AuthorizationBehavior`
+    caution — that was a cross-module, security-sensitive pipeline; this is a single-file addition
+    to an already-generic catch-all, changing behavior only for an exception type that previously
+    had zero defined handling. (b) Tooling-layer: a live walkthrough script failed identically three
+    times at the same line with a Python `TypeError` despite the piped JSON content visibly being
+    valid — traced to a Windows/Git-Bash subprocess-piping quirk under rapid repeated `python`
+    spawns (not a data bug, confirmed via a minimal repro with the exact same string succeeding in
+    isolation), and fixed by switching simple ID-extraction to a dependency-free `grep -oE`
+    pull instead of a fresh `python` subprocess per call, eliminating the failure entirely rather
+    than adding a retry loop or otherwise working around a symptom. **Rule of thumb**: when a
+    live-verification script fails reproducibly (not once, but identically on retry), don't assume
+    it's the application under test — isolate with a minimal repro before deciding which layer the
+    bug is actually in, then fix that layer specifically rather than patching around it.
 
 ---
 
