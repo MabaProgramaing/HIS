@@ -311,6 +311,41 @@ export const appRoutes: Route[] = [
       },
       { path: 'talent-pool', loadComponent: () => import('./succession-plans/talent-pool.page').then((m) => m.TalentPoolPage) },
       { path: 'promotions', loadComponent: () => import('./promotions/promotions.page').then((m) => m.PromotionsPage) },
+
+      {
+        path: 'disciplinary-cases',
+        loadComponent: () => import('./disciplinary-cases/disciplinary-cases.page').then((m) => m.DisciplinaryCasesPage),
+      },
+      {
+        path: 'disciplinary-cases/:id',
+        loadComponent: () => import('./disciplinary-cases/disciplinary-case-detail.page').then((m) => m.DisciplinaryCaseDetailPage),
+      },
+      { path: 'grievances', loadComponent: () => import('./grievances/grievances.page').then((m) => m.GrievancesPage) },
+      {
+        path: 'grievances/:id',
+        loadComponent: () => import('./grievances/grievance-detail.page').then((m) => m.GrievanceDetailPage),
+      },
+      {
+        path: 'occupational-health',
+        loadComponent: () => import('./occupational-health/occupational-health.page').then((m) => m.OccupationalHealthPage),
+      },
+      { path: 'vaccinations', loadComponent: () => import('./vaccinations/vaccinations.page').then((m) => m.VaccinationsPage) },
+      {
+        path: 'exposure-incidents',
+        loadComponent: () => import('./exposure-incidents/exposure-incidents.page').then((m) => m.ExposureIncidentsPage),
+      },
+      {
+        path: 'exposure-incidents/:id',
+        loadComponent: () => import('./exposure-incidents/exposure-incident-detail.page').then((m) => m.ExposureIncidentDetailPage),
+      },
+      {
+        path: 'safety-incidents',
+        loadComponent: () => import('./safety-incidents/safety-incidents.page').then((m) => m.SafetyIncidentsPage),
+      },
+      {
+        path: 'safety-incidents/:id',
+        loadComponent: () => import('./safety-incidents/safety-incident-detail.page').then((m) => m.SafetyIncidentDetailPage),
+      },
     ],
   },
 ];

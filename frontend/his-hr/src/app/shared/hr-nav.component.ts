@@ -268,6 +268,32 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">⬆️</span>
         <span class="hr-nav__label">Promotions</span>
       </a>
+
+      <span class="hr-nav__group-title">Employee Relations &amp; Health</span>
+      <a class="hr-nav__link" routerLink="/disciplinary-cases" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">⚖️</span>
+        <span class="hr-nav__label">Disciplinary Cases</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/grievances" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📢</span>
+        <span class="hr-nav__label">Grievances</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/occupational-health" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🩺</span>
+        <span class="hr-nav__label">Occupational Health</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/vaccinations" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">💉</span>
+        <span class="hr-nav__label">Vaccinations</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/exposure-incidents" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">☣️</span>
+        <span class="hr-nav__label">Exposure Incidents</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/safety-incidents" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🦺</span>
+        <span class="hr-nav__label">Safety Incidents</span>
+      </a>
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',
