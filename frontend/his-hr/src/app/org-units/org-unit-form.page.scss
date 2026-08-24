@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .org-unit-form {
@@ -25,13 +26,7 @@
 }
 
 .org-unit-form__row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--gl-space-4);
-
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-  }
+  @include layout.form-row;
 }
 
 .org-unit-form__field {

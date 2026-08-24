@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .documents-page {
@@ -35,28 +36,19 @@
 }
 
 .documents-page__card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-3);
+  @include layout.card-header;
 }
 
 .documents-page__card-title {
-  margin: 0;
-  font-size: var(--gl-font-size-lg);
-  font-weight: 700;
+  @include layout.card-title;
 }
 
 .documents-page__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .documents-page__form-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--gl-space-2);
+  @include layout.form-actions;
 }
 
 .documents-page__field {
@@ -83,8 +75,7 @@
 }
 
 .documents-page__empty {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
+  @include layout.empty-note;
 }
 
 .documents-page__table-wrap {
@@ -135,6 +126,5 @@
 }
 
 .documents-page__actions-col {
-  text-align: right;
-  white-space: nowrap;
+  @include layout.actions-col;
 }

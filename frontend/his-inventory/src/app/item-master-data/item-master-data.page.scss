@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
 .master-data-page {
@@ -20,39 +21,19 @@
 // Two-column grid --------------------------------------------------------
 
 .master-data-page__grid {
-  display: grid;
-  grid-template-columns: minmax(18rem, 22rem) 1fr;
-  gap: var(--gl-space-6);
-  align-items: start;
-  padding-top: var(--gl-space-4);
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
+  @include layout.sidebar-grid;
 }
 
 .master-data-page__card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-3);
-  width: 100%;
+  @include layout.card-header;
 }
 
 .master-data-page__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
-  cursor: pointer;
-  white-space: nowrap;
+  @include layout.toggle-label;
 }
 
 .master-data-page__card-title {
-  margin: 0;
-  font-size: var(--gl-font-size-lg);
-  font-weight: 700;
+  @include layout.card-title;
 }
 
 // Form ------------------------------------------------------------------
@@ -64,9 +45,7 @@
 }
 
 .master-data-page__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .master-data-page__field {
@@ -88,9 +67,7 @@
 }
 
 .master-data-page__form-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--gl-space-2);
+  @include layout.form-actions;
 }
 
 .master-data-page__search {
@@ -106,8 +83,7 @@
 // Table -------------------------------------------------------------------
 
 .master-data-page__code {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  @include layout.code-cell;
 }
 
 .master-data-page__arabic {
@@ -116,8 +92,7 @@
 }
 
 .master-data-page__actions-col {
-  text-align: right;
-  white-space: nowrap;
+  @include layout.actions-col;
 }
 
 // Empty state ---------------------------------------------------------------

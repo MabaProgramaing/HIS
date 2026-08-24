@@ -1,21 +1,10 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 .organization-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-6);
-  font-family: var(--gl-font-family);
-  color: var(--gl-color-text);
+  @include layout.page;
 }
 
 .organization-list__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-4);
-
-  h1 {
-    margin: 0;
-    font-size: var(--gl-font-size-xl);
-  }
+  @include layout.page-header;
 }
 
 .organization-list__search {
@@ -52,30 +41,19 @@
 }
 
 .organization-list__row {
-  cursor: pointer;
-  transition: background-color 0.1s ease;
-
-  &:hover {
-    background: var(--gl-color-surface);
-  }
+  @include layout.clickable-row;
 }
 
 .organization-list__code {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  @include layout.code-cell;
 }
 
 .organization-list__loading {
-  text-align: center;
-  color: var(--gl-color-text-muted);
-  padding: var(--gl-space-6);
+  @include layout.loading-cell;
 }
 
 .organization-list__pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--gl-space-4);
+  @include layout.pager;
 }
 
 .organization-list__pager-label {

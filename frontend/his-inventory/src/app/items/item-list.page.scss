@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
 .item-list {
@@ -31,7 +32,7 @@
 }
 
 .item-list__row {
-  cursor: pointer;
+  @include layout.clickable-row;
 }
 
 .item-list__code {

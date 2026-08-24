@@ -1,3 +1,4 @@
+@use '../../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 // Shared by every admin list/detail page (users, roles, audit) -- @use'd, not copy-pasted, so the
 // create-form and toolbar look identical everywhere without three near-duplicate stylesheets.
 
@@ -48,9 +49,7 @@
 // p-card's own gap only spaces its *direct* projected children -- the <form> nested inside an
 // .admin-form card needs the same flex/gap treatment for its own fields to space out.
 .admin-form__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .admin-form__row {

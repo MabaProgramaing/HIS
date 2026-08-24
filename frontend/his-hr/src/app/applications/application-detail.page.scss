@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .app-detail {
@@ -135,8 +136,7 @@
 }
 
 .app-detail__empty {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
+  @include layout.empty-note;
 }
 
 .app-detail__status-badge {

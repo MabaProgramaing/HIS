@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .contract-form {
@@ -104,8 +105,7 @@
 }
 
 .privilege-detail__empty {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
+  @include layout.empty-note;
 }
 
 .master-data-page__field {
@@ -117,9 +117,7 @@
 }
 
 .master-data-page__form-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--gl-space-2);
+  @include layout.form-actions;
 }
 
 .master-data-page__table-wrap {
@@ -147,23 +145,11 @@
 }
 
 .master-data-page__actions-col {
-  text-align: right;
-  white-space: nowrap;
+  @include layout.actions-col;
 }
 
 .master-data-page__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
-  cursor: pointer;
-  white-space: nowrap;
-
-  input[type='checkbox'] {
-    accent-color: var(--gl-color-primary);
-    cursor: pointer;
-  }
+  @include layout.toggle-label;
 }
 
 .eval-page__row {

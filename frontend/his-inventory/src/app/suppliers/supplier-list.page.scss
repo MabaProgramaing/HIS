@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
 .supplier-page {
@@ -18,38 +19,19 @@
 }
 
 .supplier-page__grid {
-  display: grid;
-  grid-template-columns: minmax(18rem, 22rem) 1fr;
-  gap: var(--gl-space-6);
-  align-items: start;
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
+  @include layout.sidebar-grid;
 }
 
 .supplier-page__card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-3);
-  width: 100%;
+  @include layout.card-header;
 }
 
 .supplier-page__card-title {
-  margin: 0;
-  font-size: var(--gl-font-size-lg);
-  font-weight: 700;
+  @include layout.card-title;
 }
 
 .supplier-page__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
-  cursor: pointer;
-  white-space: nowrap;
+  @include layout.toggle-label;
 }
 
 .supplier-page__hint {
@@ -59,9 +41,7 @@
 }
 
 .supplier-page__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .supplier-page__field {
@@ -83,18 +63,15 @@
 }
 
 .supplier-page__form-actions {
-  display: flex;
-  justify-content: flex-end;
+  @include layout.form-actions;
 }
 
 .supplier-page__code {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  @include layout.code-cell;
 }
 
 .supplier-page__actions-col {
-  text-align: right;
-  white-space: nowrap;
+  @include layout.actions-col;
 }
 
 .supplier-page__empty {

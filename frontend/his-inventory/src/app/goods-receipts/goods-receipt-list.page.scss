@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
 .goods-receipt-list {
@@ -31,7 +32,7 @@
 }
 
 .goods-receipt-list__row {
-  cursor: pointer;
+  @include layout.clickable-row;
 }
 
 .inventory-empty {

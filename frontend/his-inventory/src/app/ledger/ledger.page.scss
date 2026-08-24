@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 .ledger-page {
   display: flex;
   flex-direction: column;
@@ -74,24 +75,13 @@
 }
 
 .ledger-page__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--gl-space-2);
-  padding: var(--gl-space-8) var(--gl-space-4);
-  text-align: center;
-  color: var(--gl-color-text-muted);
+  @include layout.empty-state;
 }
 
 .ledger-page__empty-icon {
-  font-size: 2.25rem;
-  opacity: 0.7;
+  @include layout.empty-state-icon;
 }
 
 .ledger-page__empty-title {
-  margin: 0;
-  font-size: var(--gl-font-size-base);
-  font-weight: 600;
-  color: var(--gl-color-text);
+  @include layout.empty-state-title;
 }

@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 // Shared by every unauthenticated auth page (login, forgot-password, reset-password) -- @use'd,
 // not copy-pasted, so the split brand/form layout is identical everywhere without near-duplicate
 // stylesheets.
@@ -48,9 +49,7 @@
 }
 
 .login-card__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .login-card__title {

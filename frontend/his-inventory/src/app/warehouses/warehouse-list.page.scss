@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
 .warehouse-page {
@@ -29,27 +30,15 @@
 }
 
 .warehouse-page__card-title {
-  margin: 0;
-  font-size: var(--gl-font-size-lg);
-  font-weight: 700;
+  @include layout.card-title;
 }
 
 .warehouse-page__card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-3);
-  width: 100%;
+  @include layout.card-header;
 }
 
 .warehouse-page__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
-  cursor: pointer;
-  white-space: nowrap;
+  @include layout.toggle-label;
 }
 
 .warehouse-page__empty {
@@ -63,9 +52,7 @@
 }
 
 .warehouse-page__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .warehouse-page__field {
@@ -87,8 +74,7 @@
 }
 
 .warehouse-page__form-actions {
-  display: flex;
-  justify-content: flex-end;
+  @include layout.form-actions;
 }
 
 .warehouse-page__list {
@@ -121,8 +107,7 @@
 }
 
 .warehouse-page__actions-col {
-  text-align: right;
-  white-space: nowrap;
+  @include layout.actions-col;
 }
 
 .warehouse-page__location-name {
