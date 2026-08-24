@@ -1,15 +1,27 @@
+@use '../shared/inventory-page' as page;
+
 .item-form {
+  @include page.shell;
+  max-width: 48rem;
+}
+
+.item-form__header {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-6);
-  font-family: var(--gl-font-family);
-  color: var(--gl-color-text);
-  max-width: 48rem;
+  align-items: flex-start;
+  gap: var(--gl-space-1);
 
   h1 {
     margin: 0;
-    font-size: var(--gl-font-size-xl);
+    font-size: var(--gl-font-size-2xl);
+    font-weight: 700;
   }
+}
+
+.item-form__subtitle {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
 }
 
 .item-form__form {
@@ -30,6 +42,12 @@
     padding-top: var(--gl-space-4);
     border-top: 1px solid var(--gl-color-border);
   }
+}
+
+.item-form__section-hint {
+  margin: -0.25rem 0 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
 }
 
 .item-form__row {

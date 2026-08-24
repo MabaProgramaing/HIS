@@ -1,14 +1,20 @@
+@use '../shared/inventory-page' as page;
+
 .supplier-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-6);
-  font-family: var(--gl-font-family);
-  color: var(--gl-color-text);
+  @include page.shell;
 
   h1 {
     margin: 0;
     font-size: var(--gl-font-size-xl);
   }
+}
+
+.supplier-page__header {
+  @include page.page-header;
+}
+
+.supplier-page__subtitle {
+  @include page.page-subtitle;
 }
 
 .supplier-page__grid {
@@ -44,6 +50,12 @@
   color: var(--gl-color-text-muted);
   cursor: pointer;
   white-space: nowrap;
+}
+
+.supplier-page__hint {
+  margin: 0 0 var(--gl-space-4);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
 }
 
 .supplier-page__form {
@@ -86,31 +98,7 @@
 }
 
 .supplier-page__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--gl-space-2);
-  padding: var(--gl-space-8) var(--gl-space-4);
-  text-align: center;
-  color: var(--gl-color-text-muted);
-}
-
-.supplier-page__empty-icon {
-  font-size: 2.25rem;
-  opacity: 0.7;
-}
-
-.supplier-page__empty-title {
-  margin: 0;
-  font-size: var(--gl-font-size-base);
-  font-weight: 600;
-  color: var(--gl-color-text);
-}
-
-.supplier-page__empty-subtitle {
-  margin: 0;
-  font-size: var(--gl-font-size-sm);
+  @include page.empty-state;
 }
 
 .supplier-page__search {

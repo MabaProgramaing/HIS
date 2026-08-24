@@ -38,10 +38,16 @@ import { SupplierService } from './supplier.service';
       </div>
 
       <div class="supplier-page">
-        <h1>Suppliers</h1>
+        <header class="supplier-page__header">
+          <div>
+            <h1>Suppliers</h1>
+            <p class="supplier-page__subtitle">Manage supplier records used on purchase orders.</p>
+          </div>
+        </header>
 
         <div class="supplier-page__grid">
           <p-card [header]="editingSupplierId() ? 'Edit Supplier' : 'New Supplier'">
+            <p class="supplier-page__hint">Suppliers are the vendors items are purchased from; they appear as choices when creating purchase orders.</p>
             <form [formGroup]="form" (ngSubmit)="saveSupplier()" class="supplier-page__form">
               @if (!editingSupplierId()) {
                 <label class="supplier-page__field">
@@ -103,7 +109,7 @@ import { SupplierService } from './supplier.service';
               />
             </p-iconfield>
 
-            <p-table [value]="suppliers()" dataKey="id" [rowHover]="true">
+            <p-table [value]="suppliers()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
               <ng-template #header>
                 <tr>
                   <th>Code</th>
@@ -138,9 +144,9 @@ import { SupplierService } from './supplier.service';
                 <tr>
                   <td colspan="6">
                     <div class="supplier-page__empty">
-                      <i class="pi pi-truck supplier-page__empty-icon" aria-hidden="true"></i>
-                      <p class="supplier-page__empty-title">No suppliers yet</p>
-                      <p class="supplier-page__empty-subtitle">Add one using the form on the left.</p>
+                      <span class="inventory-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
+                      <p class="inventory-empty__title">No suppliers yet</p>
+                      <p class="inventory-empty__subtitle">Add one using the form on the left.</p>
                     </div>
                   </td>
                 </tr>

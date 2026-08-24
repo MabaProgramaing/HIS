@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
@@ -18,6 +18,7 @@ import { ItemService } from './item.service';
   imports: [
     AppShellLayoutComponent,
     ReactiveFormsModule,
+    RouterLink,
     InventoryNavComponent,
     ButtonModule,
     CardModule,
@@ -32,11 +33,24 @@ import { ItemService } from './item.service';
       </div>
 
       <div class="item-form">
-        <h1>{{ isEditMode() ? 'Edit Item' : 'New Item' }}</h1>
+        <header class="item-form__header">
+          <p-button
+            severity="secondary"
+            [text]="true"
+            icon="pi pi-arrow-left"
+            label="Back to Items"
+            routerLink="/items"
+          />
+          <h1>{{ isEditMode() ? 'Edit Item' : 'New Item' }}</h1>
+          <p class="item-form__subtitle">
+            {{ isEditMode() ? 'Update this item, its classification, and tracking rules.' : 'Add a new item to the master catalog.' }}
+          </p>
+        </header>
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="item-form__form">
             <div class="item-form__section-title">Identification</div>
+            <p class="item-form__section-hint">The code is permanent once created and cannot be changed later.</p>
 
             <div class="item-form__row">
               @if (!isEditMode()) {
@@ -63,6 +77,7 @@ import { ItemService } from './item.service';
             </div>
 
             <div class="item-form__section-title">Classification</div>
+            <p class="item-form__section-hint">Determines which reports and pickers this item appears in.</p>
 
             <div class="item-form__row">
               <label class="item-form__field" for="item-form-category">
@@ -91,6 +106,7 @@ import { ItemService } from './item.service';
             </div>
 
             <div class="item-form__section-title">Tracking</div>
+            <p class="item-form__section-hint">Controls whether receiving and issuing this item require lot/expiry capture.</p>
 
             <div class="item-form__checkbox-row">
               <label class="item-form__checkbox" for="item-form-lot-tracking">

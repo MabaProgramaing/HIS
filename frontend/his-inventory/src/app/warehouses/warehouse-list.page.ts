@@ -38,10 +38,16 @@ import { WarehouseService } from './warehouse.service';
       </div>
 
       <div class="warehouse-page">
-        <h1>Warehouses</h1>
+        <header class="warehouse-page__header">
+          <div>
+            <h1>Warehouses</h1>
+            <p class="warehouse-page__subtitle">Manage warehouses and the storage locations within each of them.</p>
+          </div>
+        </header>
 
         <div class="warehouse-page__grid">
           <p-card [header]="editingWarehouseId() ? 'Edit Warehouse' : 'New Warehouse'">
+            <p class="warehouse-page__hint">Warehouses represent physical or logical storage sites used across inventory and purchasing.</p>
             <form [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()" class="warehouse-page__form">
               @if (!editingWarehouseId()) {
                 <label class="warehouse-page__field">
@@ -96,9 +102,9 @@ import { WarehouseService } from './warehouse.service';
 
             @if (warehouses().length === 0) {
               <div class="warehouse-page__empty">
-                <i class="pi pi-building warehouse-page__empty-icon" aria-hidden="true"></i>
-                <p class="warehouse-page__empty-title">No warehouses yet</p>
-                <p class="warehouse-page__empty-subtitle">Add one using the form on the left.</p>
+                <span class="inventory-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
+                <p class="inventory-empty__title">No warehouses yet</p>
+                <p class="inventory-empty__subtitle">Add one using the form on the left.</p>
               </div>
             } @else {
               <p-table
@@ -106,6 +112,7 @@ import { WarehouseService } from './warehouse.service';
                 selectionMode="single"
                 [selection]="selectedWarehouse()"
                 dataKey="id"
+                styleClass="inventory-table"
                 (onRowSelect)="onWarehouseRowSelect($event.data)"
               >
                 <ng-template #header>
@@ -140,6 +147,7 @@ import { WarehouseService } from './warehouse.service';
         @if (selectedWarehouse(); as warehouse) {
           <div class="warehouse-page__grid">
             <p-card [header]="editingLocationId() ? 'Edit Location' : 'New Location'">
+              <p class="warehouse-page__hint">Locations are specific bins, shelves, or areas within this warehouse used for stock placement.</p>
               <form [formGroup]="locationForm" (ngSubmit)="saveLocation(warehouse.id)" class="warehouse-page__form">
                 @if (!editingLocationId()) {
                   <label class="warehouse-page__field">
@@ -194,9 +202,9 @@ import { WarehouseService } from './warehouse.service';
 
               @if (locations().length === 0) {
                 <div class="warehouse-page__empty">
-                  <i class="pi pi-map-marker warehouse-page__empty-icon" aria-hidden="true"></i>
-                  <p class="warehouse-page__empty-title">No locations yet</p>
-                  <p class="warehouse-page__empty-subtitle">Add one using the form on the left.</p>
+                  <span class="inventory-empty__icon"><i class="pi pi-map-marker" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">No locations yet</p>
+                  <p class="inventory-empty__subtitle">Add one using the form on the left.</p>
                 </div>
               } @else {
                 <ul class="warehouse-page__list">

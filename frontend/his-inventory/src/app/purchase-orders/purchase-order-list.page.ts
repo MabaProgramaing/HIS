@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -59,9 +59,43 @@ const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
 
       <div class="purchase-order-list">
         <header class="purchase-order-list__header">
-          <h1>Purchase Orders</h1>
+          <div>
+            <h1>Purchase Orders</h1>
+            <p class="purchase-order-list__subtitle">Track purchase orders from draft through receipt.</p>
+          </div>
           <p-button icon="pi pi-plus" label="New Purchase Order" routerLink="/purchase-orders/new" />
         </header>
+
+        <div class="inventory-kpi-grid">
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-shopping-cart" aria-hidden="true"></i></span>
+              Total Orders
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().total }}</span>
+          </div>
+          <div class="inventory-kpi-card inventory-kpi-card--warning">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-clock" aria-hidden="true"></i></span>
+              Pending Approval
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().pendingApproval }}</span>
+          </div>
+          <div class="inventory-kpi-card inventory-kpi-card--success">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+              Received
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().received }}</span>
+          </div>
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
+              Total Drafts
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().drafts }}</span>
+          </div>
+        </div>
 
         <div class="purchase-order-list__filters">
           <p-iconfield class="purchase-order-list__search">
@@ -86,36 +120,40 @@ const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
           />
         </div>
 
-        <p-table [value]="orders()" [loading]="loading()" dataKey="id" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>Number</th>
-              <th>Supplier</th>
-              <th>Warehouse</th>
-              <th>Status</th>
-              <th>Created</th>
-            </tr>
-          </ng-template>
-          <ng-template #body let-order>
-            <tr (click)="open(order)" class="purchase-order-list__row">
-              <td>{{ order.number }}</td>
-              <td>{{ order.supplierName }}</td>
-              <td>{{ order.warehouseName }}</td>
-              <td><p-tag [severity]="severity(order.status)" [value]="order.status" /></td>
-              <td>{{ order.createdAt | date: 'short' }}</td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="5">
-                <div class="purchase-order-list__empty">
-                  <i class="pi pi-file purchase-order-list__empty-icon" aria-hidden="true"></i>
-                  <p class="purchase-order-list__empty-title">No purchase orders found</p>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
+        <div class="purchase-order-list__card">
+          <p-table [value]="orders()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
+            <ng-template #header>
+              <tr>
+                <th>Number</th>
+                <th>Supplier</th>
+                <th>Warehouse</th>
+                <th>Status</th>
+                <th>Created</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-order>
+              <tr (click)="open(order)" class="purchase-order-list__row">
+                <td>{{ order.number }}</td>
+                <td>{{ order.supplierName }}</td>
+                <td>{{ order.warehouseName }}</td>
+                <td><p-tag [severity]="severity(order.status)" [value]="order.status" /></td>
+                <td>{{ order.createdAt | date: 'short' }}</td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="5">
+                  <div class="inventory-empty">
+                    <span class="inventory-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">No purchase orders found</p>
+                    <p class="inventory-empty__subtitle">Create your first PO to start tracking inventory.</p>
+                    <p-button icon="pi pi-plus" label="Create Purchase Order" routerLink="/purchase-orders/new" />
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
 
         @if (hasMore()) {
           <div class="purchase-order-list__load-more">
@@ -145,6 +183,16 @@ export class PurchaseOrderListPage {
   protected readonly hasMore = signal(false);
   protected readonly search = signal('');
   protected readonly status = signal<PurchaseOrderStatus | null>(null);
+
+  protected readonly kpis = computed(() => {
+    const orders = this.orders();
+    return {
+      total: orders.length,
+      pendingApproval: orders.filter((order) => order.status === 'Submitted').length,
+      received: orders.filter((order) => order.status === 'Received').length,
+      drafts: orders.filter((order) => order.status === 'Draft').length,
+    };
+  });
 
   private readonly searchChanged = new Subject<string>();
   private nextCursor: string | null = null;

@@ -1,30 +1,33 @@
+@use '../shared/inventory-page' as page;
+
 .item-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-6);
-  font-family: var(--gl-font-family);
-  color: var(--gl-color-text);
+  @include page.shell;
 }
 
 .item-list__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-4);
+  @include page.page-header;
+}
 
-  h1 {
-    margin: 0;
-    font-size: var(--gl-font-size-xl);
-  }
+.item-list__subtitle {
+  @include page.page-subtitle;
+}
+
+.item-list__toolbar {
+  @include page.filter-bar;
 }
 
 .item-list__search {
-  max-width: 24rem;
-  width: 100%;
+  flex: 1;
+  min-width: 16rem;
 
   input {
     width: 100%;
   }
+}
+
+.item-list__card {
+  @include page.card;
+  overflow: hidden;
 }
 
 .item-list__row {
@@ -34,35 +37,11 @@
 .item-list__code {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-.item-list__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--gl-space-2);
-  padding: var(--gl-space-8) var(--gl-space-4);
-  text-align: center;
-  color: var(--gl-color-text-muted);
-}
-
-.item-list__empty-icon {
-  font-size: 2.25rem;
-  opacity: 0.7;
-}
-
-.item-list__empty-title {
-  margin: 0;
-  font-size: var(--gl-font-size-base);
-  font-weight: 600;
   color: var(--gl-color-text);
 }
 
-.item-list__empty-subtitle {
-  margin: 0;
-  font-size: var(--gl-font-size-sm);
-  max-width: 24rem;
+.item-list__empty {
+  @include page.empty-state;
 }
 
 .item-list__load-more {
