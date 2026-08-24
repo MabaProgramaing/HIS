@@ -644,5 +644,114 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
 - Hangfire is still unused for real recurring jobs (see Phase 5 entry) — a nightly roster-conflict
   re-scan across all open periods would be a natural fit whenever a background-jobs need becomes real.
 
-### Next up: Phase 7 — Leave & Absence: Leave types, Policy Engine, Balances/Ledger, Absence Management
-(§46–49).
+### 2026-08-24 — Phase 7: Leave & Absence — Leave Types, Policy Engine, Balances/Ledger, Leave
+Requests, Absence Management — done
+
+Backend: `LeaveType` is an HR-editable catalog (not a fixed enum — spec §46 explicitly says "support
+unlimited leave types"); the one real behavioral flag it carries is `IsPaid`, everything else about how a
+type behaves lives on `LeavePolicy`. `LeavePolicy` (§47) carries every field the spec lists — Eligibility
+(Probation/Service-Months/Employee-Type/Gender/Job-Grade-Level), Entitlement, Accrual (Monthly/Annual/
+Upfront), Carry Forward (+limit+expiry), Min/Max Request Days, Attachment Requirement, Approval Workflow
+(Manager-only vs Manager+HR), Encashment, Negative Balance — as fixed columns, not a generic rules engine,
+matching the precedent `Shift`/`RosterRequirement`/`OnboardingTemplate` already set; its scope fields
+(Facility/EmployeeType/Gender/MinJobGradeLevel) follow `OnboardingTemplate`'s exact "all null = applies to
+everyone, most-specific wins" matching convention (`LeavePolicyMatcher`). `LeaveBalance` (§48) is a
+current-state projection whose `RemainingBalance` is never set directly — `LeaveBalance.Apply` is the only
+way any bucket moves, always paired 1:1 with an append-only `LeaveLedgerEntry` row in the same call
+(`LeaveLedgerPoster`, the sole code path allowed to write either), the concrete mechanism behind the spec's
+"never calculate balances from one editable number only — maintain a leave ledger." `LeaveRequest` runs
+Draft→Pending→Approved/Rejected/Cancelled through the same fixed sequential-approval-chain shape as
+`AttendanceAdjustmentRequest`, one call away from Pending (mirroring that entity's one-shot create-and-
+submit UX); `TotalDays` and whether HR approval is required are both snapshotted at submission from the
+matched policy and the employee's actual weekend/holiday calendar (`LeaveWorkingDaysCalculator`), so a
+later policy or calendar edit never retroactively changes an already-submitted request. `AbsenceRecord`
+(§49) is populated by a real classifier (`AbsenceReconciliationRunner`, the same "callable engine, not a
+background job" shape as `AttendanceRecalculationRunner`/`RosterConflictDetector`) that only ever
+auto-assigns what the data can actually support — `ApprovedLeave`, `NoShow`, `PartialAbsence`,
+`RosterAbsence` (distinguishing a recurring-shift no-show from a specific-date roster no-show, the two
+different scheduling mechanisms this build has) — and deliberately never auto-assigns
+`UnauthorizedAbsence`/`SickLeaveUnconfirmed`, since that's an HR judgment call made via `Reclassify`, not
+something the data alone can determine; `Escalate` captures the real HR action of flagging an absence for
+discipline without a fake link into a Disciplinary Case module that doesn't exist yet (a later phase).
+`AttendanceCalculator` (Phase 5) gained one additive parameter, `isOnApprovedLeave`, so an approved leave
+day no longer shows up as a false `IsAbsent`/`HasMissingPunch` exception — required wiring, not optional,
+confirmed by re-reading the calculator directly before starting. Honest scoping: Encashment computes a
+real day count against a real policy but stops short of paying it out (no Payroll module yet, matching
+Call-Back/Overtime's Phase 6 precedent); accrual is a single fixed formula per policy (no generic
+expression engine), exposed as a real synchronous `RunLeaveAccrualCommand`, not a scheduled job (Hangfire
+still unused, same non-blocking note as every prior phase). 7 new entities, 5 new enums, migration
+`AddHrLeaveAndAbsence`, 10 new permission codes (`hr:leave-types/leave-policies/leave-balances/
+leave-requests/absences`, each read+write).
+
+Frontend: Leave Configuration (tabbed Leave Types + Leave Policies, every policy field on one form), Leave
+Requests (create + a detail page driving approve/reject/cancel and approval history — mirrors
+`attendance-adjustment-detail.page.ts`), Leave Balances (filterable list with an expandable ledger
+drill-down, a manual-adjustment form, and an on-demand accrual-run form), and Absences (reconciliation run
++ per-record reclassify/escalate). HR nav gained a "Leave & Absence" group.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration applied to the local Postgres, all 7 new
+  `hr.*` tables confirmed via `psql`, plus the new `AttendanceRecords.IsOnApprovedLeave` column.
+- A full HTTP walkthrough against the running API exercised the entire mechanism with hand-computed
+  expected values at every step: accrual (8 elapsed months × 1.75/month = 14.0 days, exactly matched);
+  a leave request spanning a facility holiday and a Friday weekend correctly computed `TotalDays=2` (not
+  the raw 4 calendar days); the reserve→approve→consume ledger sequence, a reject (reservation released),
+  a cancel-while-pending (reservation released), and a cancel-of-an-approved-but-not-yet-started request
+  (consumption returned via an Adjustment entry) all round-tripped the balance back to the exact same
+  12.0 remaining; the Attendance Engine touchpoint confirmed end-to-end — a day pre-marked `IsAbsent=true`
+  flipped to `IsAbsent=false`/`IsOnApprovedLeave=true` the moment the covering leave request was approved;
+  absence reconciliation correctly auto-classified a fully-absent shift day as `NoShow`, was idempotent on
+  a second run, and HR reclassify/escalate both worked, including escalating an already-escalated record
+  cleanly rejected with 409; 5 negative paths (over-limit request with no negative balance allowed,
+  sick leave over its attachment threshold with no attachment, a fabricated attachment document id,
+  double-approving an already-approved request, double-escalating an absence) all returned clean 400/404/409s.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy drove every
+  page's actual create/action flow: created a leave type and a leave policy from the real UI, submitted a
+  leave request and approved it through the detail page (confirmed the status bar and approval history
+  rendered correctly), filtered Leave Balances to the test employee and expanded its ledger (confirmed the
+  Accrual/Reservation/Consumption rows and the Opening/Accrued/.../Remaining breakdown matched the HTTP
+  pass's numbers exactly), and ran absence reconciliation from the Absences page — zero console errors.
+  All seeded test data (both HTTP and browser passes) cleaned up afterward, verified back to zero rows via
+  `psql`.
+
+Bugs caught and fixed during that verification, all only visible through the real HTTP pass:
+1. **`LeaveLedgerPoster` threw `DbUpdateConcurrencyException` posting the very first ledger entry for a
+   new balance.** It called `AddAsync` on a brand-new `LeaveBalance`, then unconditionally called `Update`
+   on that same not-yet-persisted instance to apply the ledger movement — EF Core emitted an UPDATE for a
+   row that had never been INSERTed. The exact same shape already fixed once in Phase 4 for a first-ever
+   `EmployeeCompetency`. Fixed by having `GetOrCreateBalanceAsync` return whether the balance is new, and
+   branching in `PostAsync`: apply the mutation before `AddAsync` on the new-balance path, only call
+   `Update` on an already-fetched existing one.
+2. **Approving a leave request never actually cleared the false attendance absence it was supposed to.**
+   `ApproveLeaveRequestCommandHandler` advanced the request to Approved, then immediately ran the
+   Attendance Engine recalculation loop in the same unsaved unit of work — but the engine reads the
+   request's status back via a raw `dbContext` query, which hits the database, not this request's own
+   tracked-but-unsaved change. The exact same "read-after-unsaved-write" gotcha already documented once in
+   Phase 5 for punch ingestion, recurring here for a different entity. Fixed by calling `SaveChangesAsync`
+   once right after posting the approval, before running the recalculation loop.
+3. **A nonexistent `AttachmentDocumentId` would have hit a raw FK constraint violation (500), not a clean
+   error.** `CreateLeaveRequestCommandHandler` never checked the id existed before letting `LeaveRequest`
+   reference it. Caught by design review before ever running it — added a guard-then-fail existence check,
+   returning a clean 404 instead.
+4. **`ListAttendanceRecordsQuery`'s DTO never carried the new `IsOnApprovedLeave` field**, because that
+   Phase 5 query predates this phase's addition to `AttendanceRecord` — the browser-facing symptom (the
+   field silently missing from JSON, not merely `false`) was only visible once the touchpoint test actually
+   read it back. Fixed by adding the field to both the DTO and the query's projection.
+- **Near-miss, fixed proactively this time**: before wiring `leave-balances.page.ts`/`absences.page.ts` to
+  `oppe.page.scss`, checked its actual class list first (learned from Phase 6's two stylesheet-mismatch
+  bugs) and found it was missing `master-data-page__table`/`__table-wrap`/`__actions-col` — added them
+  before either page was ever rendered, instead of discovering it via a broken screenshot afterward.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry) — a monthly leave-accrual sweep
+  across all employees would be a natural fit whenever a background-jobs need becomes real.
+- Leave Encashment computes a real day count but has no `PaidAt`/payroll reference fields yet to mark it
+  actually paid — deliberately deferred to Phase 8 (Payroll Engine), the same "real fields, no fake
+  integration" scoping already applied to Call-Back/Overtime compensation in Phase 6.
+
+### Next up: Phase 8 — Payroll Engine: Earnings, Deductions, Formula Engine, Processing lifecycle,
+Payslips, Bank Payment, Accounting Integration (§50–58). Business-record immutability (§128) applies from
+day one here.
