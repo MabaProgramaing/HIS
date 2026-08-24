@@ -176,7 +176,19 @@ public static class IdentitySeeder
         ("hr:succession-planning:read", "View succession plans and candidates."),
         ("hr:succession-planning:write", "Manage succession plans and candidate assessments."),
         ("hr:promotions:read", "View promotion history."),
-        ("hr:promotions:write", "Promote an employee to a higher-graded position, optionally proposing a compensation change.")
+        ("hr:promotions:write", "Promote an employee to a higher-graded position, optionally proposing a compensation change."),
+        ("hr:disciplinary:read", "View disciplinary cases and their actions."),
+        ("hr:disciplinary:write", "Manage disciplinary cases through investigation, hearing, decision, HR-approved actions, appeal, and closure."),
+        ("hr:grievances:read", "View grievances and their investigation notes."),
+        ("hr:grievances:write", "File grievances and drive them through investigation, escalation, resolution, dismissal, and appeal."),
+        ("hr:occupational-health:read", "View occupational health assessments."),
+        ("hr:occupational-health:write", "Schedule, complete, and cancel occupational health assessments."),
+        ("hr:vaccinations:read", "View employee vaccination records."),
+        ("hr:vaccinations:write", "Record vaccination doses and titer/immunity results."),
+        ("hr:exposure-incidents:read", "View exposure incidents and their follow-up tests."),
+        ("hr:exposure-incidents:write", "Manage exposure incidents through assessment, work restrictions, follow-up testing, clearance, and closure."),
+        ("hr:workplace-safety:read", "View workplace safety incidents."),
+        ("hr:workplace-safety:write", "Manage workplace safety incidents through investigation, corrective/preventive actions, and closure.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

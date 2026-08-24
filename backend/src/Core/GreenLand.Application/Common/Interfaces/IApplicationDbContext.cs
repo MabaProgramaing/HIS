@@ -288,5 +288,23 @@ public interface IApplicationDbContext
 
     DbSet<SuccessionCandidate> SuccessionCandidates { get; }
 
+    DbSet<DisciplinaryCase> DisciplinaryCases { get; }
+
+    DbSet<DisciplinaryAction> DisciplinaryActions { get; }
+
+    DbSet<Grievance> Grievances { get; }
+
+    DbSet<GrievanceInvestigationNote> GrievanceInvestigationNotes { get; }
+
+    DbSet<OccupationalHealthAssessment> OccupationalHealthAssessments { get; }
+
+    DbSet<VaccinationRecord> VaccinationRecords { get; }
+
+    DbSet<ExposureIncident> ExposureIncidents { get; }
+
+    DbSet<ExposureFollowUpTest> ExposureFollowUpTests { get; }
+
+    DbSet<SafetyIncident> SafetyIncidents { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
