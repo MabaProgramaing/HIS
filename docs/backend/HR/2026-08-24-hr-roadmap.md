@@ -1062,9 +1062,120 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
 - No real bank file format, GL posting integration, or tax-bracket/social-insurance-rate table exist
   (see Phase 8 entry) — still open, unrelated to this phase's own work.
 
-### Next up: Phase 10 — Performance & Talent: Performance Management, Goals/KPI, Calibration, PIP,
+### 2026-08-24 — Phase 10: Performance & Talent — Performance Management, Goals/KPI, Calibration, PIP,
 Training/LMS, Training Matrix, Career Development, Succession Planning, Talent Management, Promotions,
-Transfers (§65–78). Notably, Phase 9's `CompensationChangeRequest.PerformanceScore` and
-`GetEmployeeCompensationSummaryQuery` were left as honest optional/computed fields pending a real
-Performance module — Phase 10 is where that module actually gets built, closing that gap for real
-rather than leaving it a permanent nullable placeholder.
+Transfers — done
+
+Backend: `PerformanceReviewCycle` (§65–66) carries four fixed component weights (Goals/Competencies/
+Behavior/Attendance) that must sum to exactly 100 — no generic weighted-rubric engine, matching this
+build's zero-generic-engine rule — editable only while `Draft`. `PerformanceReview` runs
+Draft→InProgress→Submitted→Acknowledged; `Submit` requires all four component scores already recorded
+and computes `OverallScore` by reading its own cycle's weights **at submit time**, so a later edit to
+the cycle's weights (still possible pre-`Active`) can never retroactively reweight an already-submitted
+review. `PerformanceGoal` (§67) follows the "current-state + append-only ledger" pattern already
+established by `LeaveBalance`/`EmployeeCompetency`: `GoalProgressUpdate` rows are the real history,
+never an overwritten percentage. `CalibrationSession`/`CalibrationAdjustment` (§68) never overwrite a
+manager's original score — an adjustment is a new row layered on top, snapshotting `OriginalScore` from
+the review's own `OverallScore` server-side, both numbers staying visible forever. `PerformanceImprovementPlan`/
+`PipObjective` (§69) block closing a plan as `Successful` while any objective is still `Open` — the
+first entity in this build to establish the "handler must independently check the PARENT's status
+before allowing a CHILD mutation" pattern, since `PipObjective`'s own factory has no knowledge of its
+parent plan's lifecycle.
+
+`TrainingCourse`/`TrainingSession`/`TrainingEnrollment` (§70–72) reuse the "all null = applies to
+everyone, most-specific wins" mandatory-training scoping convention already used by `LeavePolicy`/
+`PayrollComponent`/`SalaryBand`. Training Matrix / Healthcare Mandatory Training (§71, §73) are not a
+separate mechanism — `GetExpiringMandatoryTrainingsQuery`/`GetTrainingComplianceMatrixQuery` are a
+direct analog of Phase 4's `GetExpiringCredentialsQuery` (a real, callable query, not a fake engine)
+applied to training completions instead of credentials, sharing the *pattern*, not the tables.
+`CareerDevelopmentPlan`/`DevelopmentActivity` (§74) are deliberately lightweight, matching what the
+spec actually asks for. `SuccessionPlan`/`SuccessionCandidate` (§75) hang off the existing `Position`
+entity (one plan per position, enforced) rather than inventing a parallel "key role" catalog;
+`SuccessionCandidate.PotentialRating`/`RetentionRisk` also close spec §76's Talent Management ask
+(High-Potential Employees, Retention Risk) — documented directly on the entity's own doc comment why no
+separate `TalentProfile` entity exists: every one of §76's bullet points already has a home in
+`SuccessionCandidate`, `CareerDevelopmentPlan`, or Phase 4's Competency catalog. "Performance" (also
+part of §75's own field list) is deliberately not a stored column — read at query time from the
+candidate's latest submitted `PerformanceReview.OverallScore`, the same "computed, never persisted"
+precedent Phase 9's Compa-Ratio already set.
+
+Promotions and Transfers (§77–78) deliberately reuse existing machinery rather than duplicating it.
+`TransferEmployeeCommand` (Phase 1) gained one optional field, `AssignmentChangeType` (9 values
+covering every transfer nature §78 lists plus `Promotion`), tagged onto the `EmploymentAssignment` row
+it opens — a validator explicitly rejects `Promotion` on this endpoint ("use the promote-employee
+endpoint"). `PromoteEmployeeCommand` is new but reuses everything it can: the identical position-vacate/
+position-fill/close-open-assignment mechanism `TransferEmployeeCommand` already has, a job-grade-level
+eligibility check (new position's `JobGrade.Level` must be strictly greater), an *unconditional* new
+`EmploymentContract` revision for the position change (reusing Phase 2's version/supersede pattern) —
+but the salary itself never changes directly. A salary increase only happens through an optional linked
+`CompensationChangeRequest` (Phase 9's existing HR→Finance approval chain, reused verbatim) created only
+when the caller supplies a `ProposedSalary`; its `PerformanceScore` is auto-derived (not caller-supplied)
+from the employee's latest submitted review, rescaled from the 1.0–5.0 `OverallScore` to a 0–100 figure.
+The promotion itself never bumps pay — only Finance's approval of the linked request does. 22 new
+entities/enums, 22 EF configs, migration `AddHrPerformanceTalent`, 12 new permission codes
+(`hr:performance/goals/calibration/pip/training/career-development/succession/promotions`, each
+read+write). Domain built by one agent; the three independently-parallelizable CQRS+controller slices
+(Performance/Goals/Calibration/PIP; Training/LMS/Compliance-Matrix; Career-Development/Succession) were
+delegated to three agents running concurrently, then integrated and verified as one whole.
+
+Frontend: Performance Review Cycles (list+create+weights-edit), Performance Reviews (list+create plus a
+lifecycle detail page: Draft→Start, InProgress→record-4-scores→Submit, Submitted→Acknowledge, overall
+score shown prominently), Goals (list+create plus a detail page with a progress-recording mini-form and
+history table), Calibration (list+create plus a detail page with an add-adjustment form showing
+Original vs Adjusted score), Performance Improvement Plans (list+create plus a detail page with an
+objectives table gating Close-Successful on every objective being Completed), Training (a 3-tab page:
+Courses/Sessions/Compliance, with session→enrollments drill-down), Career Development (list+create plus
+a detail page with an activities table and a gap-analysis lookup panel), Succession Planning (list+create
+plus a detail page with candidate assessment editing) and a separate cross-plan Talent Pool view, and
+Promotions (a single page: promote form + history table, linking out to Phase 9's existing Compensation
+Requests screens for the salary-approval follow-up rather than building a parallel approval UI). The
+existing Employee Transfer form gained an optional Change Type select. HR nav gained a "Performance &
+Talent" group.
+
+Verified for real, not assumed:
+- `dotnet build` clean (0 warnings, 0 errors); `dotnet test` clean on both projects, both before and
+  after the bug-fix pass below: 203/203 Domain tests (87 new, covering every new entity's guard rails)
+  and 96/96 Application tests (all pre-existing, unaffected). Migration applied to the local Postgres,
+  all 22 new `hr.*` tables confirmed via `psql`.
+- An independent guard-clause re-audit (the Phase 9 postmortem rule: every handler must pre-check an
+  entity's precondition before calling a state-transition method with a throwing guard clause) covering
+  all 52 new command handlers found **zero** instances of the primary Phase 9-style "raw exception →
+  500" bug — the postmortem briefing held. It did catch 3 real parent/child data-integrity gaps in
+  `CareerDevelopment` (`AddDevelopmentActivity`/`StartDevelopmentActivity`/`CompleteDevelopmentActivity`
+  never checked the parent `CareerDevelopmentPlan.Status == Active` before mutating a child activity —
+  the exact risk the PIP feature was specifically built to close, present here because CareerDevelopment
+  wasn't extended to the same cross-entity check). Fixed all 3 before any HTTP call was made.
+- A full HTTP walkthrough against the running API exercised every module end-to-end with hand-computed
+  expected values, all matching exactly: a review cycle (weights 40/30/20/10) → a goal → 2 progress
+  updates → completed; a performance review scored 4.5/4.0/3.5/5.0 → submitted → confirmed
+  `OverallScore = 4.5×.4+4.0×.3+3.5×.2+5.0×.1 = 4.2` exactly → acknowledged; a calibration adjustment
+  confirmed `OriginalScore` snapshotted at exactly 4.2 (the review's own score) with `AdjustedScore=4.4`
+  recorded separately; a PIP with 2 objectives — closing as Successful with 1 still open correctly
+  rejected (409), completing the 2nd then closing Successful confirmed `Outcome=Successful`; a
+  capacity-1 training session — a 2nd enrollment correctly rejected (409 Full); a career development
+  plan → activity → started → completed → plan marked Achieved; a succession plan for a vacant position
+  → a candidate → a 2nd plan for the same position correctly rejected (409); a promotion — first rejected
+  correctly for a same-grade vacant position (400) and for an already-occupied position (409), then a
+  real promotion to a higher-graded vacant position with `proposedSalary=3600` confirmed: the new
+  contract carried the new position **at the unchanged salary (3000)**, the linked compensation change
+  request carried `changeType=Promotion`, `proposedSalary=3600`, and `performanceScore=84` (auto-derived
+  as `4.2×20` exactly) — then walking that request through Phase 9's real HR→Finance approval produced a
+  *third* contract at the full `3600`, with the old position flipping to `Vacant` and the new one to
+  `Filled`, proving the promotion→compensation-approval integration closes correctly end-to-end, not
+  just that each piece works in isolation.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy loaded all
+  10 new pages with the new nav group rendering correctly and zero console errors, then created a review
+  cycle through the actual form and confirmed the real toast and the new row's weights/status appearing
+  in the table. All seeded test data (both the HTTP and browser passes) cleaned up afterward, verified
+  back to zero rows via `psql`.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry).
+- No HR Application-layer (MediatR handler) unit tests exist for any phase — see Phase 9 entry; still
+  the single most likely gap to let a real bug through without a live HTTP pass catching it.
+
+### Next up: Phase 11 — Employee Relations & Occupational Health: Case Management, Disciplinary,
+Grievance, Occupational Health, Vaccination, Exposure Incidents, Workplace Safety (§79–85).
