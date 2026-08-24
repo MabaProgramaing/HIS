@@ -752,6 +752,136 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
   actually paid — deliberately deferred to Phase 8 (Payroll Engine), the same "real fields, no fake
   integration" scoping already applied to Call-Back/Overtime compensation in Phase 6.
 
-### Next up: Phase 8 — Payroll Engine: Earnings, Deductions, Formula Engine, Processing lifecycle,
-Payslips, Bank Payment, Accounting Integration (§50–58). Business-record immutability (§128) applies from
-day one here.
+### 2026-08-24 — Phase 8: Payroll Engine — Earnings, Deductions, Formula Engine, Processing lifecycle,
+Payslips, Bank Payment, Accounting Integration — done
+
+Backend: `PayrollComponent` (§51–52) is an HR-editable catalog — not a generic formula DSL —
+covering both Earnings and Deductions through one `PayrollComponentType` enum plus a fixed
+`PayrollCalculationMethod` enum (§53's Formula Engine, honestly translated to real fields):
+FixedAmount, PercentageOfBasicSalary, PercentageOfGrossEarnings, OvertimeHoursRate,
+LateMinutesRate/NightMinutesRate/WeekendMinutesRate/HolidayMinutesRate, UnpaidLeaveDaysRate, and
+SourceEventAmount (Call-Back Compensation / On-Call Allowance / Leave Encashment). `PayrollRun`
+(§54) drives a `Draft → DataCollection → Calculated → Validated → ExceptionReview → PendingApproval
+→ Finalized → Locked → BankPaymentGenerated → Posted` lifecycle with a two-stage HR→Finance approval
+(`CurrentApprovalStage` + one `AdvanceApproval` method, the same shape `LeaveRequest` already
+established) plus `Cancel`/`Reject`/`Reverse` side branches — `Reverse` is a dedicated
+`PayrollRun.CreateReversal` factory that builds the mirror run already at `Status=Locked`,
+deliberately bypassing the whole approval pipeline since the original run's real approval already
+happened. `PayslipCalculationRunner` (Application layer, the same "callable engine, not a fake
+background job" shape as `AttendanceRecalculationRunner`/`RosterConflictDetector`) reuses real data
+from every prior phase instead of duplicating it: `EmploymentContract.BaseSalary` (Phase 2),
+`AttendanceRecord`'s classified late/night/weekend/holiday minutes (Phase 5), only
+`OvertimeStatus.Validated` `OvertimeRequest` minutes (Phase 6 — an `Approved`-but-not-yet-Validated
+request surfaces as a payroll exception, never silently paid), `CallBackEvent`/`OnCallActivation`
+amounts (Phase 6), and unpaid `LeaveRequest` days (Phase 7). `Payslip`/`PayslipLine` (§56) are the
+literal first case of spec §128 (Business Record Immutability) applied from day one: no `Update`
+method exists on either entity at any status — the only post-calculation actions are `Void`,
+`Reverse`, and (pre-lock only) a fresh recalculation that soft-deletes and recreates the line set.
+`PayslipLine.PayrollComponentId` is nullable — the one synthetic "Basic Salary" line every payslip
+gets is sourced from the contract, not the HR-editable catalog, so there is no catalog row to
+reference. Leave Encashment is deliberately never auto-computed (unlike Call-Back/On-Call, "how many
+days to encash this run" has no natural period-based trigger) — it is always posted through
+`AddManualPayslipLineCommand`, which reuses Phase 7's `LeaveLedgerPoster` verbatim to post the real
+`Encashment` ledger entry, the literal completion of what Phase 7 deliberately deferred.
+`PayrollBankBatch`/`PayrollBankPaymentLine` (§57) stop at a correct, exportable batch — no real
+SWIFT/ACH per-bank file format exists to honestly build against. `PayrollJournalEntry`/
+`PayrollJournalLine` (§58) generate a balanced double-entry export (debit every Earning component
+total, credit every Deduction component total plus one balancing Net Pay Payable line) that a human
+keys into a real GL, since no GL system exists in this codebase; Employer Contributions are
+deliberately excluded from the journal (would need a second, currently-undeterminable payable
+account). No real tax-bracket/social-insurance-rate table exists either — `PayrollComponent.
+RequiresManualAmountPerRun` is the honest substitute. 10 new entities/enums, 10 EF configs,
+migration `AddHrPayrollEngine`, 10 new permission codes (`hr:payroll-components/payroll-runs/
+payslips/bank-payments/payroll-accounting`, each read+write), plus `Employee.BankName`/
+`BankAccountNumber`/`Iban` added for bank payment generation.
+
+Frontend: Payroll Components (master-data create + activate/deactivate — no edit UI, since
+`UpdatePayrollComponentCommand` deliberately excludes `Code`/`ComponentType` as immutable-after-
+creation), Payroll Runs (list+create plus a full lifecycle detail page mirroring
+`roster-period-detail.page.ts`'s status-bar-driven pattern for all 12 actions, an approver picker
+for Approve/Reject, and an embedded payslips table linking into payslip detail), Payslips (list
+filterable by run/employee, detail page with Void and the Add-Manual-Line form — showing leave-type/
+encashed-days fields only when the selected component's `SourceEventType` is `LeaveEncashment`),
+Bank Payments (batch generation restricted to `Locked` runs, batch detail with Submit/Reconcile and
+per-line Mark-Paid/Reject), and Payroll Accounting (tabbed Account Mappings / Journal Entries,
+reusing the existing `CostCenterService`). HR nav gained a "Payroll" group.
+
+Verified for real, not assumed:
+- `dotnet build` + `dotnet test` (154 tests) clean; migration applied to the local Postgres, all 10
+  new `hr.*` tables confirmed via `psql`, plus `Employees.BankName`/`BankAccountNumber`/`Iban` and
+  `PayslipLines.PayrollComponentId`'s nullability confirmed.
+- A full HTTP walkthrough against the running API drove one payroll run through its entire lifecycle
+  with hand-computed expected values, all matching exactly: an employee with `BaseSalary=3000`, a day
+  with exactly 15 late minutes and a separate day with exactly 120 validated overtime minutes, 4
+  components (Housing Allowance 500 fixed, Overtime Pay @10/hour, Late Deduction @1/minute, Social
+  Insurance 5% of basic) → Calculate → confirmed `GrossEarnings=3520` (3000 basic + 500 housing + 20
+  overtime), `TotalDeductions=165` (15 late + 150 social insurance), `NetPay=3355` → Validate →
+  CompleteExceptionReview → SubmitForApproval → Approve as HR → Approve as Finance → confirmed
+  Finalized → Lock → confirmed the payslip's YTD fields matched exactly (first locked payslip of the
+  year) → GenerateBankBatch → confirmed the payment line's amount equalled NetPay exactly → Submit →
+  MarkPaid → Reconcile → Post → GenerateJournalEntry → confirmed total debits = total credits = 3520
+  exactly. A second, separate run was driven to Locked then Reversed, confirming the new reversal
+  run's payslip had every amount exactly negated except `BaseSalarySnapshot` (correctly NOT negated —
+  base salary itself isn't "reversed"). Negative paths all returned clean 409s: a manual line added
+  after lock, a double-approve on an already-Finalized run, and a cancel on a Locked run.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy created a
+  payroll component and a payroll run through the actual forms, then drove the run through Start Data
+  Collection → Calculate against the live API from the real detail page, confirming the status bar,
+  action buttons, and toast feedback updated correctly at every step with zero console errors. All
+  seeded test data (both the HTTP and browser passes) cleaned up afterward, verified back to zero rows
+  via `psql`.
+
+Bugs caught and fixed during that verification:
+1. **`CalculatePayrollRunCommand` 500'd with a foreign-key violation on `PayslipLines` for every
+   brand-new payslip.** `PayrollCalculationRunner` called `AddAsync(payslip)` for a first-time
+   payslip, then unconditionally called `Update(payslip)` again after computing its totals — the same
+   "AddAsync then Update on the same untracked instance" shape already fixed twice before, in Phase 4
+   (`EmployeeCompetency`) and Phase 7 (`LeaveLedgerPoster`), recurring here for a third entity. EF
+   Core's `DbSet.Update` forcibly resets the tracked state to `Modified` even on an entity that's still
+   `Added`, so the payslip's own INSERT never ran while its `PayslipLine` children's INSERTs — which
+   reference its id — did, hitting the FK constraint. Fixed with the same `isNew` flag pattern used in
+   both prior fixes: only call `Update` on the already-existing-payslip branch.
+2. **`ReversePayrollRunCommandHandler` hit the identical bug** in its own payslip-creation loop —
+   `AddAsync(reversalPayslip)` followed by an unconditional `Update(reversalPayslip)` after
+   `Recalculate`/`Lock`. Fixed by removing the redundant `Update` call entirely, since the entity was
+   already tracked as `Added` and its mutated properties are picked up automatically at
+   `SaveChangesAsync`. Both bugs were caught by the real HTTP verification pass, not by code review —
+   an audit of every other `AddAsync`+`Update` pair across the whole backend (36 files) afterward found
+   no further occurrences.
+3. **Dev-environment infra bug, not a product bug, but a real blocker for every future phase's live UI
+   verification**: `frontend/tools/dev-proxy.mjs` stripped each module app's URL prefix (`/hr`, `/emr`,
+   ...) before forwarding to that app's dev server, but every app's `project.json` sets `baseHref` to
+   that exact same prefix for both its production AND development build configurations — so the
+   Angular dev-server rejected every proxied request with a "configured with a public base URL of /x"
+   error, for all 6 module apps, not just HR. This wasn't a Phase 8 regression; it surfaced only
+   because this was the first phase to hit it in this exact way. Fixed by no longer stripping the
+   prefix (matching how a real path-based Nginx reverse proxy behaves in production, which is the
+   proxy file's own stated purpose) — confirmed the fix restores live SSO verification for HR and
+   should for every other module app too.
+- **Self-caught design gap, fixed before ever running anything**: the calculation runner's first draft
+  never created a payslip line for Basic Salary itself, which would have made `GrossEarnings` exclude
+  the employee's actual base pay entirely. Fixed by making `PayslipLine.PayrollComponentId` nullable
+  and adding a synthetic "Basic Salary" line first in every calculation, which cascaded cleanly through
+  the EF config (FK auto-optional), the journal account-resolution logic, and the DTO.
+- **Follow-on bug from that same fix, also self-caught**: the journal's account-resolution fallback
+  would, for the componentId-less Basic Salary line, incorrectly match against ANY generic mapping
+  with a null `PayrollComponentId` regardless of its `ComponentType`, mis-mapping Basic Salary to
+  whatever Deduction-type generic mapping happened to exist. Fixed with an explicit null guard before
+  the fallback lookup.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry) — a scheduled monthly payroll
+  run kickoff would be a natural fit whenever a background-jobs need becomes real.
+- No real bank file format (SWIFT/ACH/per-bank), no real GL posting integration, and no real tax-
+  bracket/social-insurance-rate table exist anywhere in this codebase — all three are explicitly
+  flagged rather than fabricated (see the Backend paragraph above); worth a look whenever a real
+  provider/format is chosen.
+
+### Next up: Phase 9 — Compensation & Benefits: Salary Structures, Compensation Management, Benefits,
+Insurance, Loans and Advances, Expenses and Claims (§59–64). Notably, Loans and Advances requires real
+payroll integration ("automatically integrate installments with payroll" per spec) — expected to extend
+`PayrollCalculationRunner` with a per-employee loan-installment deduction line, reusing the nullable
+`PayrollComponentId` pattern Phase 8 already established for Basic Salary.
