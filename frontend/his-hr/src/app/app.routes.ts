@@ -195,6 +195,15 @@ export const appRoutes: Route[] = [
       { path: 'on-call', loadComponent: () => import('./on-call/on-call.page').then((m) => m.OnCallPage) },
       { path: 'call-back', loadComponent: () => import('./call-back/call-back.page').then((m) => m.CallBackPage) },
       { path: 'overtime', loadComponent: () => import('./overtime/overtime.page').then((m) => m.OvertimePage) },
+
+      { path: 'leave-config', loadComponent: () => import('./leave-config/leave-config.page').then((m) => m.LeaveConfigPage) },
+      { path: 'leave-requests', loadComponent: () => import('./leave-requests/leave-requests.page').then((m) => m.LeaveRequestsPage) },
+      {
+        path: 'leave-requests/:id',
+        loadComponent: () => import('./leave-requests/leave-request-detail.page').then((m) => m.LeaveRequestDetailPage),
+      },
+      { path: 'leave-balances', loadComponent: () => import('./leave-balances/leave-balances.page').then((m) => m.LeaveBalancesPage) },
+      { path: 'absences', loadComponent: () => import('./absences/absences.page').then((m) => m.AbsencesPage) },
     ],
   },
 ];

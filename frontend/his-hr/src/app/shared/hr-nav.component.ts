@@ -156,6 +156,24 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">⏱️</span>
         <span class="hr-nav__label">Overtime</span>
       </a>
+
+      <span class="hr-nav__group-title">Leave &amp; Absence</span>
+      <a class="hr-nav__link" routerLink="/leave-config" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">⚙️</span>
+        <span class="hr-nav__label">Leave Configuration</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/leave-requests" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🏖️</span>
+        <span class="hr-nav__label">Leave Requests</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/leave-balances" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📒</span>
+        <span class="hr-nav__label">Leave Balances</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/absences" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🚫</span>
+        <span class="hr-nav__label">Absences</span>
+      </a>
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',
