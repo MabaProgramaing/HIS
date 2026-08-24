@@ -39,7 +39,7 @@ commit after each completed vertical slice. See working-rules memory for full de
 | 11 | Inpatient Workflow | ✅ DONE — one new concept (Encounter.Transfer + timeline event), rest is composition; full admit→transfer→discharge walkthrough verified against real API+Postgres |
 | 12 | Emergency Workflow | ✅ DONE — one new concept (Encounter.Disposition, generic not Emergency-only), rest is composition (Triage reuses Assessment); full arrival→triage→disposition walkthrough verified |
 | 13 | Surgery and Procedures | ✅ DONE — zero new entities (pure composition), but the walkthrough surfaced a real pre-existing gap (Medical History never wrote to the timeline) that led to a full sweep finding + fixing 5 missing domain-event handlers total (MedicalHistory x3, Patient x2) |
-| 14 | Referrals / Consultations / Follow-Up | ⬜ NOT STARTED |
+| 14 | Referrals / Consultations / Follow-Up | ✅ DONE — 2 real new entities (Referral, Consultation, spec §49/§50), first non-validation-only phase since 9; migration applied + API boot verified + full live walkthrough |
 | 15 | Documents and Clinical Assets | ⬜ NOT STARTED |
 | 16 | Specialty Extensions | ⬜ NOT STARTED |
 | 17 | Clinical Decision Support | ⬜ NOT STARTED |
@@ -55,8 +55,8 @@ Deliverables for phases 0–1: `PHASE_0_DISCOVERY.md`, `PHASE_1_BLUEPRINT.md` (t
 
 ## Next Session Should Start Here
 
-**Phases 0-13 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
-**176/176 Domain tests, 198/198 Application tests, all green.** Frontend `his-emr`: build clean,
+**Phases 0-14 are all fully DONE** (backend+frontend, built+tested). Full backend suite:
+**190/190 Domain tests, 212/212 Application tests, all green.** Frontend `his-emr`: build clean,
 lint clean, 6/6 unit tests green. Every phase's migration has been applied to a live local
 Postgres instance and the full API booted against it with no DI/startup errors. Phase 10 went
 further than a boot check — it drove a full outpatient visit through the real HTTP API end to
@@ -68,7 +68,9 @@ Phase 12 did the same for the emergency path (arrival → triage → disposition
 summary). Phase 13 (Surgery and Procedures) needed **zero new entities** — pure composition — but
 its walkthrough still found a real pre-existing gap: Medical History entries (past medical/
 family/social, all from Phase 3) never wrote to `ClinicalTimelineEvent` at all, unlike every
-other clinical fact recorded since Phase 4. Fixed (see its session summary and Decision #14). All
+other clinical fact recorded since Phase 4. Fixed (see its session summary and Decision #14).
+**Phase 14 broke that streak** — spec §49/§50's detailed field lists needed two real new entities
+(`Referral`, `Consultation`), the first non-validation-only phase since Phase 9. All
 fixed/verified, the full suite is still green, and every synthetic test patient created during
 any walkthrough has been deleted from the dev database.
 
@@ -126,17 +128,31 @@ entire category of clinical facts since Phase 3. Fixed with three new handlers f
 exact pattern every other feature already uses — see Decision #14 for why this was worth fixing
 now rather than deferring.
 
-**Next phase: Phase 14 (Referrals / Consultations / Follow-Up).** Spec: "Implement complete
-longitudinal continuity-of-care workflows." One line, like Phase 10 — likely another
-composition/validation phase rather than a new-entities one. Check first whether Referral/
-Consultation concepts already have a home: `ClinicalNoteType.ConsultationNote`/`SpecialistNote`
-exist (Phase 5), `OrderType.Consultation` exists (Phase 7) — a referral may turn out to be a
-`ClinicalOrder` with `OrderType.Consultation` plus a `ConsultationNote` written by the receiving
-specialist, same shape as how Lab/Imaging/Pathology attach their result entity back to a
-`ClinicalOrder`. "Follow-Up" already has `ClinicalNoteType.FollowUpNote` (Phase 5). Verify via a
-live walkthrough before assuming, same discipline as every phase since 10 — that discipline has
-found a real pre-existing bug in 2 of 4 phases so far (10 and 13; 11 and 12 were clean), so don't
-skip it just because a walkthrough sometimes turns out clean.
+**Phase 14 is done — see its session summary below.** The one-line Phase-14 heading ("Implement
+complete longitudinal continuity-of-care workflows") looked like another pure-composition phase
+at first, matching Phase 10-13's pattern — but it wasn't. **Lesson recorded as Decision #15**:
+check the *detailed numbered spec sections* (§49 Referrals, §50 Consultations in this case), not
+just the terse Phase-X heading, before concluding a phase is composition-only. Two new entities:
+`Referral` (§49 — referring/receiving provider, specialty, reason, urgency, diagnosis link,
+Internal/External × Outgoing/Incoming, status, outcome) and `Consultation` (§50 — request +
+response fields on one entity, not split into two like ClinicalOrder/LaboratoryResult, since §50
+describes one continuous lifecycle). Both are `AuditableEntity`, both write to
+`ClinicalTimelineEvent` (§50 explicitly requires this), both got a full command/query/controller/
+test/frontend-tab build like Phases 6-9, not the light Phase 10-13 treatment. New migration
+`AddReferralsAndConsultations`. **New permission codes added to `IdentitySeeder.EmrPermissions`**
+(`emr:referrals:read/write`, `emr:consultations:read/write`) — remember this step for any future
+phase with new entities: the Administrator role only gets a permission if it's in that catalog
+array, and forgetting it causes silent 403s that a live walkthrough (but not a unit test) will
+catch immediately.
+
+**Next phase: Phase 15 (Documents and Clinical Assets).** Spec: "Medical document metadata,
+Attachments, Medical images, External records, Secure access, Storage abstraction." This is the
+file-storage gap referenced as a documented deferral in Phases 9/11/13/14 (wound assessment
+images, referral "supporting records", consultation attachments) — expect this to be a real
+new-entities phase (probably `DocumentMetadata`/similar + a storage-abstraction interface), not
+composition. Check whether any storage abstraction already exists anywhere in the codebase
+(outside EMR — inventory/billing modules might have needed file upload already) before building
+one from scratch.
 
 PrimeNG is the established direction for any EMR UI still to come after this; follow the patterns
 from Phase 6-9 (`p-select` for dropdowns/enums, `p-table` for lists, `p-inputnumber` for numeric
@@ -677,6 +693,71 @@ phases, so this would be the first phase this session with zero new backend enti
    entry, 1 social entry, 10 timeline events; the timeline-fix verification patient: 1 patient,
    2 timeline events — both matched exactly what was created before deletion).
 
+## Session Summary (2026-08-24, continued) — Phase 14: Referrals / Consultations / Follow-Up
+
+Same session, continued autonomously overnight. Wrote `PHASE_14_REFERRALS_CONSULTATIONS_FOLLOWUP_
+BLUEPRINT.md` first. Started from the same "check for pure composition" hypothesis that worked
+for Phases 10-13, but this time it was wrong — see Decision #15. Reading the detailed spec
+sections (§49 Referrals, §50 Consultations, not just the terse one-line Phase-14 heading) showed
+field lists too rich to force into `ClinicalOrder` without either a giant nullable-column entity
+or losing real fields — the same call Phase 8 made for `MedicationOrder`.
+
+1. **`Referral`** (§49): `ReferringProviderId` (from `ICurrentUserService`, matching every other
+   phase's "creator" convention — not a client-supplied field), `ReceivingProviderId` (nullable),
+   `Specialty`/`Reason` (free text), `Urgency` (reused `OrderPriority` rather than inventing a
+   near-duplicate 3-level enum), `DiagnosisId` (nullable FK), `SupportingNotes` (free text —
+   "supporting records" simplified since there's no file-attachment infrastructure yet, a gap now
+   also referenced from Phase 15's pointer below), `ReferralType` (Internal/External),
+   `Direction` (Outgoing/Incoming), `Status` (Pending/Accepted/Completed/Declined/Cancelled).
+   `Decline`/`Cancel` write their reason into the same `Outcome` field `Complete` uses — one "how
+   this ended" field, matching `Encounter.Cancel`'s single-reason pattern rather than parallel
+   fields for each terminal state.
+2. **`Consultation`** (§50): request and response fields on *one* entity, not split into a
+   request/result pair like `ClinicalOrder`/`LaboratoryResult` — §50 lists both under one
+   continuous "Consultations shall support," describing a single lifecycle
+   (`Requested → Accepted → Completed`) rather than two linked facts. Optionally references a
+   `Referral` via nullable `ReferralId`, but stands alone otherwise — §50 gives `Consultation` its
+   own `RequestedSpecialty`/`ClinicalQuestion`, so a same-admission "curbside" consult with no
+   formal referral is a first-class case, confirmed in the live walkthrough below by requesting a
+   pharmacy consultation with no `ReferralId` at all.
+3. **Forgot, then remembered, the permission catalog**: `IdentitySeeder.EmrPermissions` is where
+   every valid `emr:*` code is enumerated — the Administrator role only receives permissions that
+   are literally in that array (confirmed by reading `SeedAsync`: it's idempotent and additive on
+   every boot, so a missing code isn't a one-time-seed problem, but it's still 100% silent until
+   something calls the endpoint and gets 403). Added `emr:referrals:read/write` and
+   `emr:consultations:read/write` before the first live-walkthrough call, having learned from
+   nothing going wrong yet this session but recognizing the risk before hitting it — worth calling
+   out explicitly for whoever builds Phase 15 onward, since it's an easy step to forget when a
+   phase's own blueprint doesn't mention it.
+4. Both new domain events (`ReferralCreatedDomainEvent`/`ReferralStatusChangedDomainEvent`,
+   `ConsultationRequestedDomainEvent`/`ConsultationStatusChangedDomainEvent`) got real
+   `EventHandlers/` from the start — no repeat of Decision #14's gap, since that lesson was still
+   fresh from earlier this same session.
+5. Full command/query/controller/test/frontend-tab build, matching Phases 6-9's depth rather than
+   Phase 10-13's validation-only treatment: `CreateReferral`/`AcceptReferral`/`CompleteReferral`/
+   `DeclineReferral`/`CancelReferral` + `ListReferralsForPatient`; `RequestConsultation`/
+   `AcceptConsultation`/`CompleteConsultation`/`DeclineConsultation`/`CancelConsultation` +
+   `ListConsultationsForPatient`. New migration `AddReferralsAndConsultations` (2 tables). Two new
+   chart tabs (`referrals-tab`, `consultations-tab`) following the established pattern from
+   `orders-tab` for encounter selection (a patient has no `@Input` encounterId passed down from
+   `patient-chart.page.ts` — every tab that needs one loads the patient's encounters itself and
+   shows a `p-select` populated via a `computed()` `{label, value}[]` signal).
+6. Tests: 14 new Domain tests (7 `Referral`, 7 `Consultation` — create, full lifecycle, decline,
+   invalid-transition, empty-field guards), 14 new Application tests (5 command-handler + 2
+   domain-event-handler tests each). Final backend suite: **190/190 Domain, 212/212 Application —
+   all green.** Frontend: build clean, lint clean, 6/6 tests green.
+7. Live walkthrough against the real API+Postgres: registered a patient, opened an outpatient
+   encounter, added a working diagnosis → created an **outgoing external Cardiology referral**
+   linked to that diagnosis → accepted it → completed it with an outcome → separately **requested
+   a standalone Pharmacy consultation** (no referral link) → accepted it (assigned a consultant) →
+   completed it with response/recommendations/follow-up → confirmed a repeat `Complete` call on
+   the already-completed referral is correctly rejected with `Referral.InvalidStatus` (409) →
+   read back both list endpoints and the timeline: **9 correctly-ordered events**, each summary
+   showing the right specialty/urgency/outcome/response text embedded exactly as designed.
+8. Cleanup: single-transaction-by-PatientId, verified 0 rows remain (1 patient, 1 encounter, 1
+   diagnosis, 1 referral, 1 consultation, 9 timeline events — matched exactly what the walkthrough
+   created before deletion).
+
 ## Session Summary (2026-08-23, continued) — Phase 4 Backend
 
 Built after the user asked EMR work to move off the shared `main` checkout onto its own branch
@@ -1047,6 +1128,21 @@ Architectural decisions made during the build, with rationale. Append-only.
     these five fixes (3 MedicalHistory + 2 Patient) — every remaining domain event in the codebase
     has at least one registered handler. Future phases should still re-run the same `grep` sweep
     after adding new domain events, since nothing stops the gap recurring.
+15. **2026-08-24 — A terse one-line Phase-X heading in the runbook does not mean the phase is
+    composition-only; check the detailed numbered spec sections before concluding that.** Phases
+    10-13 all turned out to need zero or one small new concept, which built a (false) expectation
+    that Phase 14 ("Implement complete longitudinal continuity-of-care workflows" — one line, same
+    shape as Phase 10's one-liner) would too. It didn't: §49 (Referrals) and §50 (Consultations)
+    have rich field lists — receiving provider, specialty, Internal/External, Incoming/Outgoing,
+    outcome for referrals; clinical question, consultant, response, recommendations for
+    consultations — that don't fit `ClinicalOrder`'s generic shape, the same kind of gap that
+    justified `MedicationOrder` as its own entity in Phase 8 over reusing `ClinicalOrder`. Built
+    `Referral` and `Consultation` as real new entities (see the Phase 14 session summary). **Rule
+    for future phases**: read the runbook's terse Phase-X summary as a pointer, not the actual
+    spec — always cross-reference the numbered spec sections (§1-136) it corresponds to before
+    deciding whether a phase is reuse-only or needs real new domain modeling. Getting this wrong
+    in the "assume reuse" direction is worse than the reverse, since it means shipping a phase
+    that silently drops real fields the spec asked for.
 
 ---
 

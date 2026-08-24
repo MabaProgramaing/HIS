@@ -101,5 +101,9 @@ public interface IApplicationDbContext
 
     DbSet<WoundAssessment> WoundAssessments { get; }
 
+    DbSet<Referral> Referrals { get; }
+
+    DbSet<Consultation> Consultations { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

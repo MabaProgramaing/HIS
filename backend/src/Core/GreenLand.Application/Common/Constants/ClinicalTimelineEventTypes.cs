@@ -43,4 +43,8 @@ public static class ClinicalTimelineEventTypes
     public const string PastMedicalHistoryAdded = "emr.past_medical_history.added";
     public const string FamilyHistoryAdded = "emr.family_history.added";
     public const string SocialHistoryAdded = "emr.social_history.added";
+    public const string ReferralCreated = "emr.referral.created";
+    public const string ReferralStatusChanged = "emr.referral.status_changed";
+    public const string ConsultationRequested = "emr.consultation.requested";
+    public const string ConsultationStatusChanged = "emr.consultation.status_changed";
 }

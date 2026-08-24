@@ -81,7 +81,11 @@ public static class IdentitySeeder
         ("emr:intake-output:read", "View patient intake/output records."),
         ("emr:intake-output:write", "Record intake/output observations."),
         ("emr:wound-assessments:read", "View wound assessments."),
-        ("emr:wound-assessments:write", "Record wound assessments.")
+        ("emr:wound-assessments:write", "Record wound assessments."),
+        ("emr:referrals:read", "View patient referrals."),
+        ("emr:referrals:write", "Create referrals and update their status."),
+        ("emr:consultations:read", "View patient consultations."),
+        ("emr:consultations:write", "Request consultations and record their responses.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

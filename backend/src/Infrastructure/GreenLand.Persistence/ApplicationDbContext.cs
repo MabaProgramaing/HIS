@@ -105,6 +105,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WoundAssessment> WoundAssessments => Set<WoundAssessment>();
 
+    public DbSet<Referral> Referrals => Set<Referral>();
+
+    public DbSet<Consultation> Consultations => Set<Consultation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

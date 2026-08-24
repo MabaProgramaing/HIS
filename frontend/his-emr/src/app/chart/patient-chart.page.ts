@@ -25,6 +25,8 @@ import { MedicationReconciliationTabComponent } from './tabs/medication-reconcil
 import { CarePlansTabComponent } from './tabs/care-plans-tab.component';
 import { IntakeOutputTabComponent } from './tabs/intake-output-tab.component';
 import { WoundAssessmentsTabComponent } from './tabs/wound-assessments-tab.component';
+import { ReferralsTabComponent } from './tabs/referrals-tab.component';
+import { ConsultationsTabComponent } from './tabs/consultations-tab.component';
 
 type ChartTab =
   | 'overview'
@@ -46,7 +48,9 @@ type ChartTab =
   | 'medicationReconciliation'
   | 'carePlans'
   | 'intakeOutput'
-  | 'woundAssessments';
+  | 'woundAssessments'
+  | 'referrals'
+  | 'consultations';
 
 /**
  * The Patient Clinical Chart -- the clinician's main workspace (Master EMR Spec §6). Each tab
@@ -80,6 +84,8 @@ type ChartTab =
     CarePlansTabComponent,
     IntakeOutputTabComponent,
     WoundAssessmentsTabComponent,
+    ReferralsTabComponent,
+    ConsultationsTabComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -166,6 +172,12 @@ type ChartTab =
               @case ('woundAssessments') {
                 <his-emr-wound-assessments-tab [patientId]="id" />
               }
+              @case ('referrals') {
+                <his-emr-referrals-tab [patientId]="id" />
+              }
+              @case ('consultations') {
+                <his-emr-consultations-tab [patientId]="id" />
+              }
             }
           </div>
         }
@@ -197,6 +209,8 @@ export class PatientChartPage {
     { key: 'carePlans', label: 'Care Plans' },
     { key: 'intakeOutput', label: 'Intake/Output' },
     { key: 'woundAssessments', label: 'Wound Assessments' },
+    { key: 'referrals', label: 'Referrals' },
+    { key: 'consultations', label: 'Consultations' },
     { key: 'clinicalNotes', label: 'Clinical Notes' },
     { key: 'anatomicalMap', label: 'Anatomical Map' },
     { key: 'history', label: 'Medical History' },
