@@ -4,10 +4,12 @@ using GreenLand.Domain.Events;
 namespace GreenLand.Domain.Entities.Emr;
 
 /// <summary>
-/// Radiology/imaging study metadata and report (spec §38-40). Deliberately does not model DICOM
-/// Study/Series/Instance -- ExternalImageReference is a placeholder for a real PACS viewer URL/
-/// accession number, see PHASE_7_ORDERS_AND_RESULTS_BLUEPRINT.md §1 for why DICOM/PACS is a
-/// documented gap, not built here.
+/// Radiology/imaging study metadata and report (spec §38-40). Preserves DICOM Study/Series/
+/// Instance identifiers when a real external source provides them (spec §77) via
+/// StudyInstanceUid/SeriesInstanceUid/SopInstanceUid, but does not model the full DICOM
+/// hierarchy or duplicate PACS functionality -- ExternalImageReference remains the placeholder
+/// for a real PACS viewer URL/accession number. See PHASE_18_INTEROPERABILITY_BLUEPRINT.md §1 for
+/// the full reasoning on what DICOM support this build does and doesn't include.
 /// </summary>
 public sealed class ImagingStudy : AuditableEntity
 {
@@ -49,6 +51,12 @@ public sealed class ImagingStudy : AuditableEntity
 
     public string? SourceFacility { get; private set; }
 
+    public string? StudyInstanceUid { get; private set; }
+
+    public string? SeriesInstanceUid { get; private set; }
+
+    public string? SopInstanceUid { get; private set; }
+
     private ImagingStudy()
     {
     }
@@ -66,7 +74,10 @@ public sealed class ImagingStudy : AuditableEntity
         Guid? relatedDiagnosisId = null,
         string? externalImageReference = null,
         bool isExternal = false,
-        string? sourceFacility = null)
+        string? sourceFacility = null,
+        string? studyInstanceUid = null,
+        string? seriesInstanceUid = null,
+        string? sopInstanceUid = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -82,6 +93,9 @@ public sealed class ImagingStudy : AuditableEntity
 
         if (isExternal && string.IsNullOrWhiteSpace(sourceFacility))
             throw new ArgumentException("Source facility is required for an external study.", nameof(sourceFacility));
+
+        if (!isExternal && (studyInstanceUid is not null || seriesInstanceUid is not null || sopInstanceUid is not null))
+            throw new ArgumentException("DICOM identifiers can only be recorded for an external study.", nameof(isExternal));
 
         var study = new ImagingStudy
         {
@@ -99,6 +113,9 @@ public sealed class ImagingStudy : AuditableEntity
             ExternalImageReference = string.IsNullOrWhiteSpace(externalImageReference) ? null : externalImageReference.Trim(),
             IsExternal = isExternal,
             SourceFacility = string.IsNullOrWhiteSpace(sourceFacility) ? null : sourceFacility.Trim(),
+            StudyInstanceUid = string.IsNullOrWhiteSpace(studyInstanceUid) ? null : studyInstanceUid.Trim(),
+            SeriesInstanceUid = string.IsNullOrWhiteSpace(seriesInstanceUid) ? null : seriesInstanceUid.Trim(),
+            SopInstanceUid = string.IsNullOrWhiteSpace(sopInstanceUid) ? null : sopInstanceUid.Trim(),
         };
 
         study.AddDomainEvent(new ImagingStudyRecordedDomainEvent(study.Id, study.PatientId, study.Modality, study.BodyPart));

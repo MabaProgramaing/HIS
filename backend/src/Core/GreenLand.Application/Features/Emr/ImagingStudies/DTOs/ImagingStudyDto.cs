@@ -20,4 +20,7 @@ public sealed record ImagingStudyDto(
     Guid? RelatedDiagnosisId,
     string? ExternalImageReference,
     bool IsExternal,
-    string? SourceFacility);
+    string? SourceFacility,
+    string? StudyInstanceUid,
+    string? SeriesInstanceUid,
+    string? SopInstanceUid);

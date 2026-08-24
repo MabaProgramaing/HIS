@@ -39,7 +39,8 @@ public sealed class ListImagingStudiesForPatientQueryHandler(IApplicationDbConte
             .Select(s => new ImagingStudyDto(
                 s.Id, s.PatientId, s.EncounterId, s.ClinicalOrderId, s.Modality.ToString(), s.BodyPart, s.Laterality.ToString(),
                 s.RequestedAt, s.PerformedAt, s.OrderingProviderId, s.Indication, s.Status.ToString(), s.RadiologistId,
-                s.Report, s.Impression, s.Findings, s.RelatedDiagnosisId, s.ExternalImageReference, s.IsExternal, s.SourceFacility))
+                s.Report, s.Impression, s.Findings, s.RelatedDiagnosisId, s.ExternalImageReference, s.IsExternal, s.SourceFacility,
+                s.StudyInstanceUid, s.SeriesInstanceUid, s.SopInstanceUid))
             .ToListAsync(cancellationToken);
 
         var hasMore = studies.Count > pageSize;

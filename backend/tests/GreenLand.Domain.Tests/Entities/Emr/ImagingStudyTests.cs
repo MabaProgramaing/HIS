@@ -31,6 +31,28 @@ public class ImagingStudyTests
     }
 
     [Fact]
+    public void Create_External_WithDicomIdentifiers_SetsThem()
+    {
+        var study = ImagingStudy.Create(
+            Guid.NewGuid(), ImagingModality.CT, "Head", Laterality.NotApplicable, Guid.NewGuid(), "Trauma",
+            isExternal: true, sourceFacility: "City Hospital",
+            studyInstanceUid: "1.2.840.10008.1", seriesInstanceUid: "1.2.840.10008.2", sopInstanceUid: "1.2.840.10008.3");
+
+        Assert.Equal("1.2.840.10008.1", study.StudyInstanceUid);
+        Assert.Equal("1.2.840.10008.2", study.SeriesInstanceUid);
+        Assert.Equal("1.2.840.10008.3", study.SopInstanceUid);
+    }
+
+    [Fact]
+    public void Create_NotExternal_WithDicomIdentifiers_Throws()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            ImagingStudy.Create(
+                Guid.NewGuid(), ImagingModality.XRay, "Chest", Laterality.NotApplicable, Guid.NewGuid(), "Cough",
+                studyInstanceUid: "1.2.840.10008.1"));
+    }
+
+    [Fact]
     public void RecordReport_SetsStatusReported()
     {
         var study = CreateStudy();

@@ -31,6 +31,9 @@ public sealed class ImagingStudyConfiguration : IEntityTypeConfiguration<Imaging
         builder.Property(s => s.ExternalImageReference).HasMaxLength(500);
         builder.Property(s => s.IsExternal).IsRequired();
         builder.Property(s => s.SourceFacility).HasMaxLength(300);
+        builder.Property(s => s.StudyInstanceUid).HasMaxLength(128);
+        builder.Property(s => s.SeriesInstanceUid).HasMaxLength(128);
+        builder.Property(s => s.SopInstanceUid).HasMaxLength(128);
 
         builder.Property(s => s.CreatedAt).IsRequired();
         builder.Property(s => s.RowVersion).IsConcurrencyToken();

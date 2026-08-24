@@ -36,7 +36,10 @@ public sealed class OrderImagingStudyCommandHandler(IUnitOfWork unitOfWork, IApp
                 request.RelatedDiagnosisId,
                 request.ExternalImageReference,
                 request.IsExternal,
-                request.SourceFacility);
+                request.SourceFacility,
+                request.StudyInstanceUid,
+                request.SeriesInstanceUid,
+                request.SopInstanceUid);
         }
         catch (ArgumentException ex)
         {
