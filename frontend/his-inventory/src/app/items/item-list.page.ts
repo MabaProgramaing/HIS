@@ -1,10 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
-import { EmptyStateComponent } from '../shared/empty-state.component';
+import { ButtonModule } from 'primeng/button';
+import { IconFieldModule } from 'primeng/iconfield';
+import { InputIconModule } from 'primeng/inputicon';
+import { InputTextModule } from 'primeng/inputtext';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { StatusBadgeComponent } from '../shared/status-badge.component';
 import { Item } from './item.models';
 import { ItemService } from './item.service';
 
@@ -13,13 +17,15 @@ import { ItemService } from './item.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
-    ButtonComponent,
-    InputComponent,
     FormsModule,
     RouterLink,
     InventoryNavComponent,
-    EmptyStateComponent,
-    StatusBadgeComponent,
+    ButtonModule,
+    InputTextModule,
+    IconFieldModule,
+    InputIconModule,
+    TableModule,
+    TagModule,
   ],
   template: `
     <gl-app-shell-layout>
@@ -30,59 +36,70 @@ import { ItemService } from './item.service';
       <div class="item-list">
         <header class="item-list__header">
           <h1>Items</h1>
-          <gl-button routerLink="/items/new">+ New Item</gl-button>
+          <p-button icon="pi pi-plus" label="New Item" routerLink="/items/new" />
         </header>
 
-        <div class="item-list__search">
-          <gl-input
-            label="Search"
+        <p-iconfield class="item-list__search">
+          <p-inputicon styleClass="pi pi-search" />
+          <input
+            pInputText
+            type="text"
             placeholder="Search by code or name..."
             [ngModel]="search()"
             (ngModelChange)="onSearchChange($event)"
           />
-        </div>
+        </p-iconfield>
 
-        @if (!loading() && items().length === 0) {
-          <his-inventory-empty-state
-            icon="📦"
-            title="No items found"
-            subtitle="Try a different search, or create a new item to get started."
-          />
-        } @else {
-          <div class="item-list__table-wrap">
-            <table class="item-list__table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Category</th>
-                  <th>UOM</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @if (loading()) {
-                  <tr><td colspan="5" class="item-list__loading">Loading...</td></tr>
-                } @else {
-                  @for (item of items(); track item.id) {
-                    <tr (click)="edit(item)" class="item-list__row">
-                      <td class="item-list__code">{{ item.code }}</td>
-                      <td>{{ item.name }}</td>
-                      <td>{{ item.categoryName }}</td>
-                      <td>{{ item.baseUomCode }}</td>
-                      <td><his-inventory-status-badge [isActive]="item.isActive" /></td>
-                    </tr>
-                  }
-                }
-              </tbody>
-            </table>
+        <p-table
+          [value]="items()"
+          [loading]="loading()"
+          dataKey="id"
+          styleClass="item-list__table"
+          [rowHover]="true"
+        >
+          <ng-template #header>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>Category</th>
+              <th>UOM</th>
+              <th>Status</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-item>
+            <tr (click)="edit(item)" class="item-list__row">
+              <td class="item-list__code">{{ item.code }}</td>
+              <td>{{ item.name }}</td>
+              <td>{{ item.categoryName }}</td>
+              <td>{{ item.baseUomCode }}</td>
+              <td>
+                <p-tag [severity]="item.isActive ? 'success' : 'secondary'" [value]="item.isActive ? 'Active' : 'Inactive'" />
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr>
+              <td colspan="5">
+                <div class="item-list__empty">
+                  <i class="pi pi-inbox item-list__empty-icon" aria-hidden="true"></i>
+                  <p class="item-list__empty-title">No items found</p>
+                  <p class="item-list__empty-subtitle">Try a different search, or create a new item to get started.</p>
+                </div>
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+
+        @if (hasMore()) {
+          <div class="item-list__load-more">
+            <p-button
+              severity="secondary"
+              [outlined]="true"
+              [loading]="loading()"
+              label="Load more"
+              (onClick)="loadMore()"
+            />
           </div>
-
-          @if (hasMore()) {
-            <div class="item-list__load-more">
-              <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
-            </div>
-          }
         }
       </div>
     </gl-app-shell-layout>
