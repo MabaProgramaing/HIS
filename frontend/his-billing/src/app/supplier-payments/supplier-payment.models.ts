@@ -10,11 +10,13 @@ export interface SupplierPayment {
   supplierId: string;
   supplierCode: string;
   supplierName: string;
+  fiscalPeriodId: string;
   paymentDate: string;
   description: string | null;
   cashAccountId: string;
   amount: number;
   journalEntryId: string;
+  status: 'Posted' | 'Cancelled';
   allocations: SupplierPaymentAllocation[];
 }
 
@@ -30,4 +32,10 @@ export interface RecordSupplierPaymentRequest {
   cashAccountId: string;
   description: string | null;
   allocations: SupplierPaymentAllocationInput[];
+}
+
+export interface CancelSupplierPaymentRequest {
+  fiscalPeriodId: string;
+  entryDate: string;
+  description: string | null;
 }

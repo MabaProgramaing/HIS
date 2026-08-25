@@ -290,8 +290,10 @@ public static class IdentitySeeder
         ("billing:purchase-invoices:post", "Post and void purchase invoices -- the checker side of maker-checker, distinct from drafting."),
         ("billing:customer-payments:read", "View payments received from customers."),
         ("billing:customer-payments:write", "Record a payment against a posted sales invoice -- posts its own journal entry immediately, since recording a payment is itself the source financial event."),
+        ("billing:customer-payments:cancel", "Cancel a recorded customer payment -- reverses its journal entry and rolls back the allocated invoices' paid amounts. The checker side of maker-checker, distinct from recording."),
         ("billing:supplier-payments:read", "View payments made to suppliers."),
-        ("billing:supplier-payments:write", "Record a payment against a posted purchase invoice -- posts its own journal entry immediately, since recording a payment is itself the source financial event.")
+        ("billing:supplier-payments:write", "Record a payment against a posted purchase invoice -- posts its own journal entry immediately, since recording a payment is itself the source financial event."),
+        ("billing:supplier-payments:cancel", "Cancel a recorded supplier payment -- reverses its journal entry and rolls back the allocated invoices' paid amounts. The checker side of maker-checker, distinct from recording.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

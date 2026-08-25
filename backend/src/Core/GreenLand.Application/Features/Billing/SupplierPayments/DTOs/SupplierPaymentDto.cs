@@ -8,9 +8,11 @@ public sealed record SupplierPaymentDto(
     Guid SupplierId,
     string SupplierCode,
     string SupplierName,
+    Guid FiscalPeriodId,
     DateOnly PaymentDate,
     string? Description,
     Guid CashAccountId,
     decimal Amount,
     Guid JournalEntryId,
+    string Status,
     IReadOnlyList<SupplierPaymentAllocationDto> Allocations);

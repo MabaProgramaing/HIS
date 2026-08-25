@@ -17,6 +17,7 @@ public class CustomerPaymentTests
         Assert.Equal(0m, payment.Amount);
         Assert.Empty(payment.Allocations);
         Assert.False(string.IsNullOrWhiteSpace(payment.Number));
+        Assert.Equal(CustomerPaymentStatus.Posted, payment.Status);
     }
 
     [Fact]
@@ -70,5 +71,24 @@ public class CustomerPaymentTests
         payment.AddAllocation(invoiceId, 100m);
 
         Assert.Throws<ArgumentException>(() => payment.AddAllocation(invoiceId, 50m));
+    }
+
+    [Fact]
+    public void Cancel_PostedPayment_TransitionsToCancelled()
+    {
+        var payment = CreatePayment();
+
+        payment.Cancel();
+
+        Assert.Equal(CustomerPaymentStatus.Cancelled, payment.Status);
+    }
+
+    [Fact]
+    public void Cancel_AlreadyCancelledPayment_Throws()
+    {
+        var payment = CreatePayment();
+        payment.Cancel();
+
+        Assert.Throws<InvalidOperationException>(() => payment.Cancel());
     }
 }

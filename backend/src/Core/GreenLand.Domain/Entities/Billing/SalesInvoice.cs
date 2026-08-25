@@ -130,4 +130,23 @@ public sealed class SalesInvoice : AuditableEntity
         AmountPaid += amount;
         Status = Balance == 0 ? SalesInvoiceStatus.Paid : SalesInvoiceStatus.PartiallyPaid;
     }
+
+    /// <summary>The inverse of <see cref="ApplyPayment"/>, used when a <see cref="CustomerPayment"/>
+    /// allocated against this invoice is cancelled. Reachable from Paid or PartiallyPaid only --
+    /// there is always a payment to undo by construction, since a payment can only have reached
+    /// either status by having applied at least this same amount already.</summary>
+    public void UndoPayment(decimal amount)
+    {
+        if (Status is not (SalesInvoiceStatus.Paid or SalesInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot undo a payment on an invoice in {Status} status -- it must be Paid or PartiallyPaid.");
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Payment amount must be greater than zero.");
+
+        if (amount > AmountPaid)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountPaid} has been paid.");
+
+        AmountPaid -= amount;
+        Status = AmountPaid == 0 ? SalesInvoiceStatus.Posted : SalesInvoiceStatus.PartiallyPaid;
+    }
 }

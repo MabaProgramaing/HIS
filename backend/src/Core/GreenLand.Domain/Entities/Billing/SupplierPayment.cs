@@ -22,6 +22,8 @@ public sealed class SupplierPayment : AuditableEntity
 
     public Guid JournalEntryId { get; private set; }
 
+    public SupplierPaymentStatus Status { get; private set; }
+
     private readonly List<SupplierPaymentAllocation> _allocations = [];
 
     public IReadOnlyCollection<SupplierPaymentAllocation> Allocations => _allocations.AsReadOnly();
@@ -61,7 +63,8 @@ public sealed class SupplierPayment : AuditableEntity
             Description = description?.Trim(),
             CashAccountId = cashAccountId,
             JournalEntryId = journalEntryId,
-            Amount = 0m
+            Amount = 0m,
+            Status = SupplierPaymentStatus.Posted
         };
 
         var number = numberFactory(payment.Id);
@@ -83,5 +86,14 @@ public sealed class SupplierPayment : AuditableEntity
         allocation.AssignToPayment(Id);
         _allocations.Add(allocation);
         Amount += amount;
+    }
+
+    /// <summary>Mirrors <see cref="CustomerPayment.Cancel"/> for the AP side.</summary>
+    public void Cancel()
+    {
+        if (Status != SupplierPaymentStatus.Posted)
+            throw new InvalidOperationException($"Cannot cancel a payment in {Status} status.");
+
+        Status = SupplierPaymentStatus.Cancelled;
     }
 }

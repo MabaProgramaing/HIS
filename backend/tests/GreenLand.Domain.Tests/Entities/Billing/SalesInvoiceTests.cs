@@ -162,4 +162,50 @@ public class SalesInvoiceTests
 
         Assert.Throws<InvalidOperationException>(() => invoice.ApplyPayment(1m));
     }
+
+    [Fact]
+    public void UndoPayment_FullyPaidInvoice_TransitionsBackToPartiallyPaid()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+        invoice.ApplyPayment(100m);
+
+        invoice.UndoPayment(40m);
+
+        Assert.Equal(SalesInvoiceStatus.PartiallyPaid, invoice.Status);
+        Assert.Equal(60m, invoice.AmountPaid);
+        Assert.Equal(40m, invoice.Balance);
+    }
+
+    [Fact]
+    public void UndoPayment_EntirePaymentOnPartiallyPaidInvoice_TransitionsBackToPosted()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+        invoice.ApplyPayment(40m);
+
+        invoice.UndoPayment(40m);
+
+        Assert.Equal(SalesInvoiceStatus.Posted, invoice.Status);
+        Assert.Equal(0m, invoice.AmountPaid);
+        Assert.Equal(100m, invoice.Balance);
+    }
+
+    [Fact]
+    public void UndoPayment_FromDraft_Throws()
+    {
+        var invoice = CreateDraft();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.UndoPayment(1m));
+    }
+
+    [Fact]
+    public void UndoPayment_MoreThanAmountPaid_Throws()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+        invoice.ApplyPayment(40m);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => invoice.UndoPayment(41m));
+    }
 }

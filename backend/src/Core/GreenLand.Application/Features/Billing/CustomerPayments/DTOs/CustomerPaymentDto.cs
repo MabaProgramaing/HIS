@@ -8,9 +8,11 @@ public sealed record CustomerPaymentDto(
     Guid CustomerId,
     string CustomerCode,
     string CustomerName,
+    Guid FiscalPeriodId,
     DateOnly PaymentDate,
     string? Description,
     Guid CashAccountId,
     decimal Amount,
     Guid JournalEntryId,
+    string Status,
     IReadOnlyList<CustomerPaymentAllocationDto> Allocations);

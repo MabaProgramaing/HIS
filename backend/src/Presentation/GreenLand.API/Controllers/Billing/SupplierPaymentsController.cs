@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.SupplierPayments.Commands.CancelSupplierPayment;
 using GreenLand.Application.Features.Billing.SupplierPayments.Commands.RecordSupplierPayment;
 using GreenLand.Application.Features.Billing.SupplierPayments.Queries.ListSupplierPayments;
 using MediatR;
@@ -39,4 +40,21 @@ public sealed class SupplierPaymentsController(ISender sender) : ControllerBase
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
+
+    /// <summary>Cancels a mistakenly-recorded payment: reverses its journal entry and rolls back the
+    /// amount paid on every invoice it was allocated against. Not a refund -- no money is modeled as
+    /// leaving the business, this only corrects a recording mistake.</summary>
+    [HttpPost("{id:guid}/cancel")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Cancel(Guid id, [FromBody] CancelSupplierPaymentRequest request, CancellationToken cancellationToken)
+    {
+        var command = new CancelSupplierPaymentCommand(id, request.FiscalPeriodId, request.EntryDate, request.Description);
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { reversalJournalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record CancelSupplierPaymentRequest(Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
 }

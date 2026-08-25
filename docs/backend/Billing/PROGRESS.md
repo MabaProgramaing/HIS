@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid) and now also across multiple invoices in one payment (spec §80 Payment Allocation, both directions), each payment posting its own balanced Cash-side entry (spec §78 Payment Engine, §79 Payment Status); still no line items/tax, no "payment on account" leftover credit (a payment's allocations must exactly cover chosen invoices, no partial-invoice-plus-remainder-as-credit), no aging/credit-limit enforcement, no supplier advances/credit notes/reconciliation (spec §14) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), and now cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), each payment posting its own balanced Cash-side entry (spec §78 Payment Engine); still no line items/tax, no "payment on account" leftover credit (a payment's allocations must exactly cover chosen invoices), no Overpaid/Refunded status or Refund Engine, no aging/credit-limit enforcement, no supplier advances/credit notes/reconciliation (spec §14) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -580,6 +580,68 @@ fully proven; only the live-in-browser click-through of the new UI is unconfirme
 invoices, multiple payment methods, Overpaid/Refunded status, and a Refund Engine -- all still
 outstanding, unchanged by this one.
 
+## Vertical slice done end-to-end: Payment Cancellation
+
+The twelfth slice. Once a payment posts (unlike an invoice or a plain journal entry, it has no
+Draft stage -- recording *is* posting), there was previously no way to undo a mistake: a payment
+recorded against the wrong invoice, for the wrong amount, or twice by accident could not be
+corrected without going around the domain model and editing rows directly. This closes that gap,
+adding the `Cancelled` half of spec §79's Payment Status (`Overpaid`/`Refunded`/`Partially Refunded`
+remain out of scope -- those need the separate Refund Engine, spec §81).
+
+- **Domain**: new `CustomerPaymentStatus`/`SupplierPaymentStatus` enums (`Posted`/`Cancelled`,
+  stored as strings like every other status in this codebase). `CustomerPayment`/`SupplierPayment`
+  gained a `Status` field (starts `Posted`) and a `Cancel()` method (only reachable from `Posted`).
+  `SalesInvoice`/`PurchaseInvoice` gained `UndoPayment(amount)`, the exact inverse of the existing
+  `ApplyPayment(amount)`: reachable from `Paid`/`PartiallyPaid`, decrements `AmountPaid`, and drops
+  back to `PartiallyPaid` or all the way to `Posted` once `AmountPaid` reaches zero.
+- **`CancelCustomerPaymentCommandHandler`/`CancelSupplierPaymentCommandHandler`**: mirror the
+  existing `ReverseJournalEntryCommandHandler` almost exactly -- same shape (caller supplies which
+  fiscal period and date the reversal posts into, since the payment's own period may since have
+  closed), same mechanism (`JournalEntry.CreateReversal` then immediately
+  Submit/Approve/Post, `MarkReversed` on the original). The one thing a plain journal-entry-level
+  reversal can't do on its own, since it has no idea a payment or an invoice exists: this handler
+  additionally calls `UndoPayment` on every invoice the payment was allocated against, and
+  `Cancel()`s the payment itself, all in the same transaction. A distinct
+  `billing:customer-payments:cancel`/`billing:supplier-payments:cancel` permission from recording a
+  payment -- the same maker-checker-style separation journal entry reversal already uses.
+- **Persistence**: migration `AddPaymentCancellation` adds a `Status` column to both payment
+  tables, backfilled to `'Posted'` for the existing rows via the `AddColumn` default rather than a
+  separate `UPDATE` (simpler than the child-table backfill the previous two migrations needed,
+  since this is a same-table column addition with no data reshaping).
+- **API**: `POST /billing/{customer,supplier}-payments/{id}/cancel`, taking the same
+  `{fiscalPeriodId, entryDate, description}` shape as journal entry reversal, returning the new
+  reversal's id.
+- **Frontend**: both payment screens' history table gained a Status tag (`success`/`danger`) and a
+  Cancel action (danger-styled button, confirmation dialog first) that only shows for a still-`Posted`
+  row -- exactly mirroring the Journal Entries screen's existing Reverse button, down to reusing the
+  payment's own `fiscalPeriodId` and dating the reversal "today" the same way.
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 550/550 -- 12 new: 2
+Customer/SupplierPayment `Cancel()` tests each, 4 `UndoPayment` tests each on Sales/PurchaseInvoice;
+Application 462/462 -- 9 new). Migration applied against the live database; confirmed via `psql`
+that all 5 pre-existing payments backfilled to `Status = 'Posted'`. Full flow smoke-tested against
+the live API on both AR and AP: created a fresh invoice, posted it, paid it in full, cancelled the
+payment, and confirmed via `psql` in one pass that (a) the invoice dropped back to `Posted` with
+`AmountPaid = 0`, (b) the payment itself is `Cancelled` (its `Amount` unchanged -- the historical
+record isn't erased), (c) the original Journal Entry is `Reversed` and correctly links to (d) a new
+`Posted` reversal entry with debit/credit swapped from the original. Confirmed attempting to cancel
+an already-cancelled payment is rejected with `CustomerPayment.AlreadyCancelled`. Confirmed the list
+endpoint's new `status`/`fiscalPeriodId` fields both come back correctly. `nx run
+his-billing:build:development` clean, both payment-list-page chunks grew as expected with the new
+Cancel button. Browser click-through of the new Cancel button specifically was not attempted this
+session, for the same environment reason noted in the Payment Allocation slice above and expanded
+on in the session log below -- root-caused this session to a hard limitation of the remote
+browser-automation tool itself (it blocks the dynamic `import()` mechanism every lazy-loaded
+Angular route in this app uses), not anything about this feature; the backend/API/DB path covers
+every code path this slice adds.
+
+**Not** part of this slice: Overpaid/Refunded/Partially Refunded status, a Refund Engine, and
+"payment on account" leftover credit -- all still outstanding, unchanged by this one. Cancelling a
+payment does not currently check whether the fiscal period the *original* payment posted into is
+still open (only the reversal's target period is checked) -- mirrors the same choice
+`ReverseJournalEntryCommandHandler` already made for plain journal entries, not a new gap.
+
 ## Session log
 
 ### 2026-08-25
@@ -884,3 +946,37 @@ outstanding, unchanged by this one.
   though still short of a full Refund Engine), (b) FX gain/loss + revaluation (still blocked on
   AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a
   Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-26
+- Continued autonomously: chose Payment Cancellation over the other candidates above -- a payment
+  posts immediately with no Draft stage, so until now a payment recorded against the wrong invoice,
+  for the wrong amount, or twice by mistake had genuinely no correction path in the domain model at
+  all (see "Vertical slice: Payment Cancellation" above for full detail). This is the `Cancelled`
+  half of spec §79's Payment Status; `Overpaid`/`Refunded`/`Partially Refunded` remain out of scope
+  since those need the separate Refund Engine (spec §81), not attempted here.
+- Confirmed the general-purpose `ReverseJournalEntryCommandHandler` already existed and is callable
+  on *any* posted journal entry including a payment's own -- but it has no idea a payment or invoice
+  exists, so using it directly on a payment's entry would zero out the GL correctly while silently
+  leaving the invoice's `AmountPaid`/status wrong. `CancelCustomerPaymentCommandHandler` mirrors it
+  almost line-for-line (same reversal mechanism, same caller-chooses-fiscal-period shape) while
+  additionally rolling back every allocated invoice via a new `UndoPayment(amount)` -- the exact
+  inverse of the existing `ApplyPayment(amount)` -- and marking the payment itself `Cancelled`.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 550/550 -- 12 new; Application
+  462/462 -- 9 new); migration `AddPaymentCancellation` applied and the 5 pre-existing payments
+  confirmed backfilled to `Status = 'Posted'` via `psql`; full flow smoke-tested against the live
+  API on both AR and AP -- created and posted a fresh invoice, paid it in full, cancelled the
+  payment, confirmed via `psql` in one pass that the invoice dropped back to `Posted` with zero
+  `AmountPaid`, the payment is `Cancelled`, the original entry is `Reversed`, and a new balanced
+  `Posted` reversal entry exists with debit/credit swapped; confirmed cancelling an
+  already-cancelled payment is rejected with `CustomerPayment.AlreadyCancelled`. `nx run
+  his-billing:build:development` clean, both payment screens gained a Status tag and a Cancel
+  button mirroring the Journal Entries screen's existing Reverse action.
+- Browser click-through of the new Cancel button was not attempted, following directly from this
+  session's own diagnosis of the Payment Allocation slice's environment finding just above (the
+  remote browser-automation tool blocks the dynamic `import()` mechanism every lazy-loaded route in
+  this app depends on) -- re-litigating that would have been pure repetition, not new information.
+- Next-session candidates: (a) "payment on account" leftover credit for an overpayment (a small,
+  natural follow-up to this slice and the last one, still short of a full Refund Engine), (b) FX
+  gain/loss + revaluation (still blocked on AR/AP staying base-currency-only), or (c) Step 10
+  (Inventory accounting integration, needs a Valuation Architecture first) or Step 11 (Sales),
+  continuing Phase 2 breadth.

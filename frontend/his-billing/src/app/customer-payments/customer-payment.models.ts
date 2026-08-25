@@ -10,11 +10,13 @@ export interface CustomerPayment {
   customerId: string;
   customerCode: string;
   customerName: string;
+  fiscalPeriodId: string;
   paymentDate: string;
   description: string | null;
   cashAccountId: string;
   amount: number;
   journalEntryId: string;
+  status: 'Posted' | 'Cancelled';
   allocations: CustomerPaymentAllocation[];
 }
 
@@ -30,4 +32,10 @@ export interface RecordCustomerPaymentRequest {
   cashAccountId: string;
   description: string | null;
   allocations: CustomerPaymentAllocationInput[];
+}
+
+export interface CancelCustomerPaymentRequest {
+  fiscalPeriodId: string;
+  entryDate: string;
+  description: string | null;
 }

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { RecordSupplierPaymentRequest, SupplierPayment } from './supplier-payment.models';
+import { CancelSupplierPaymentRequest, RecordSupplierPaymentRequest, SupplierPayment } from './supplier-payment.models';
 
 @Injectable({ providedIn: 'root' })
 export class SupplierPaymentService {
@@ -13,5 +13,9 @@ export class SupplierPaymentService {
 
   record(request: RecordSupplierPaymentRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/billing/supplier-payments', request, idempotencyKey);
+  }
+
+  cancel(id: string, request: CancelSupplierPaymentRequest, idempotencyKey: string): Observable<{ reversalJournalEntryId: string }> {
+    return this.apiClient.post<{ reversalJournalEntryId: string }>(`/billing/supplier-payments/${id}/cancel`, request, idempotencyKey);
   }
 }

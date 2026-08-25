@@ -31,6 +31,8 @@ public sealed class CustomerPayment : AuditableEntity
 
     public Guid JournalEntryId { get; private set; }
 
+    public CustomerPaymentStatus Status { get; private set; }
+
     private readonly List<CustomerPaymentAllocation> _allocations = [];
 
     public IReadOnlyCollection<CustomerPaymentAllocation> Allocations => _allocations.AsReadOnly();
@@ -70,7 +72,8 @@ public sealed class CustomerPayment : AuditableEntity
             Description = description?.Trim(),
             CashAccountId = cashAccountId,
             JournalEntryId = journalEntryId,
-            Amount = 0m
+            Amount = 0m,
+            Status = CustomerPaymentStatus.Posted
         };
 
         var number = numberFactory(payment.Id);
@@ -94,5 +97,19 @@ public sealed class CustomerPayment : AuditableEntity
         allocation.AssignToPayment(Id);
         _allocations.Add(allocation);
         Amount += amount;
+    }
+
+    /// <summary>Undoes a mistakenly-recorded payment: the application layer reverses this payment's
+    /// <see cref="JournalEntry"/> and rolls back <see cref="Amount"/> paid on every allocated invoice
+    /// separately, then calls this to mark the payment itself as no longer standing. Not a refund
+    /// (spec §81 Refund Engine) -- no money is modeled as leaving the business, this only corrects a
+    /// recording mistake, the same distinction <see cref="JournalEntry.MarkReversed"/> draws for GL
+    /// entries.</summary>
+    public void Cancel()
+    {
+        if (Status != CustomerPaymentStatus.Posted)
+            throw new InvalidOperationException($"Cannot cancel a payment in {Status} status.");
+
+        Status = CustomerPaymentStatus.Cancelled;
     }
 }

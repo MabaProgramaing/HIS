@@ -128,4 +128,20 @@ public sealed class PurchaseInvoice : AuditableEntity
         AmountPaid += amount;
         Status = Balance == 0 ? PurchaseInvoiceStatus.Paid : PurchaseInvoiceStatus.PartiallyPaid;
     }
+
+    /// <summary>Mirrors SalesInvoice.UndoPayment -- reachable from Paid or PartiallyPaid only.</summary>
+    public void UndoPayment(decimal amount)
+    {
+        if (Status is not (PurchaseInvoiceStatus.Paid or PurchaseInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot undo a payment on an invoice in {Status} status -- it must be Paid or PartiallyPaid.");
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Payment amount must be greater than zero.");
+
+        if (amount > AmountPaid)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountPaid} has been paid.");
+
+        AmountPaid -= amount;
+        Status = AmountPaid == 0 ? PurchaseInvoiceStatus.Posted : PurchaseInvoiceStatus.PartiallyPaid;
+    }
 }

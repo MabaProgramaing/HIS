@@ -16,6 +16,7 @@ public sealed class SupplierPaymentConfiguration : IEntityTypeConfiguration<Supp
         builder.Property(p => p.PaymentDate).IsRequired();
         builder.Property(p => p.Description).HasMaxLength(1000);
         builder.Property(p => p.Amount).HasPrecision(18, 4).IsRequired();
+        builder.Property(p => p.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
 
         builder.Property(p => p.CreatedAt).IsRequired();
         builder.Property(p => p.RowVersion).IsConcurrencyToken();

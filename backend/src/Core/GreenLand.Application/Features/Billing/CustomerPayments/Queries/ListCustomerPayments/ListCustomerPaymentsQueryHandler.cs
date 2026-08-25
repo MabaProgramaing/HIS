@@ -38,8 +38,8 @@ public sealed class ListCustomerPaymentsQueryHandler(IApplicationDbContext dbCon
             .ToDictionaryAsync(i => i.Id, i => i.Number, cancellationToken);
 
         var dtos = payments.Select(p => new CustomerPaymentDto(
-            p.Id, p.Number, p.CustomerId, customersById[p.CustomerId].Code, customersById[p.CustomerId].Name,
-            p.PaymentDate, p.Description, p.CashAccountId, p.Amount, p.JournalEntryId,
+            p.Id, p.Number, p.CustomerId, customersById[p.CustomerId].Code, customersById[p.CustomerId].Name, p.FiscalPeriodId,
+            p.PaymentDate, p.Description, p.CashAccountId, p.Amount, p.JournalEntryId, p.Status.ToString(),
             p.Allocations.Select(a => new CustomerPaymentAllocationDto(a.SalesInvoiceId, invoiceNumbersById[a.SalesInvoiceId], a.Amount)).ToList()))
             .ToList();
 

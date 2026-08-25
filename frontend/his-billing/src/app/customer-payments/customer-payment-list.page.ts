@@ -1,13 +1,14 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
 import { Customer } from '../customers/customer.models';
@@ -28,6 +29,10 @@ function today(): string {
 
 function balanceOf(invoice: SalesInvoice): number {
   return invoice.amount - invoice.amountPaid;
+}
+
+function invoicePlural(count: number): string {
+  return count === 1 ? 'the invoice' : `all ${count} invoices`;
 }
 
 interface AllocationRow {
@@ -51,6 +56,7 @@ interface AllocationRow {
     InputTextModule,
     SelectModule,
     TableModule,
+    TagModule,
   ],
   template: `
     <gl-app-shell-layout>
@@ -152,6 +158,8 @@ interface AllocationRow {
                   <th>Invoices</th>
                   <th>Date</th>
                   <th>Amount</th>
+                  <th>Status</th>
+                  <th></th>
                 </tr>
               </ng-template>
               <ng-template #body let-payment>
@@ -161,6 +169,12 @@ interface AllocationRow {
                   <td>{{ invoiceListLabel(payment) }}</td>
                   <td>{{ payment.paymentDate }}</td>
                   <td>{{ payment.amount | number: '1.2-2' }}</td>
+                  <td><p-tag [severity]="statusSeverity(payment.status)" [value]="payment.status" /></td>
+                  <td>
+                    @if (payment.status === 'Posted') {
+                      <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancel(payment)" />
+                    }
+                  </td>
                 </tr>
               </ng-template>
             </p-table>
@@ -178,6 +192,7 @@ export class CustomerPaymentListPage {
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly payments = signal<CustomerPayment[]>([]);
@@ -219,6 +234,37 @@ export class CustomerPaymentListPage {
 
   protected invoiceListLabel(payment: CustomerPayment): string {
     return payment.allocations.map((a) => a.salesInvoiceNumber).join(', ');
+  }
+
+  protected statusSeverity(status: CustomerPayment['status']): 'success' | 'danger' {
+    return status === 'Cancelled' ? 'danger' : 'success';
+  }
+
+  protected async cancel(payment: CustomerPayment): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Cancel payment',
+      message: `Cancel "${payment.number}"? This reverses its journal entry and rolls back the paid amount on ${invoicePlural(payment.allocations.length)} it settled. This does not refund the customer -- it only corrects a recording mistake.`,
+      confirmLabel: 'Cancel Payment',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.customerPaymentService
+      .cancel(
+        payment.id,
+        { fiscalPeriodId: payment.fiscalPeriodId, entryDate: today(), description: `Reversal of ${payment.number}` },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Payment cancelled.');
+          this.loadPayments();
+        },
+        error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to cancel payment.'),
+      });
   }
 
   protected onCustomerChange(customerId: string | null): void {
