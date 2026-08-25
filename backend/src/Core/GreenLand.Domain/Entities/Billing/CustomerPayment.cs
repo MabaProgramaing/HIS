@@ -10,7 +10,11 @@ namespace GreenLand.Domain.Entities.Billing;
 /// checked against the invoice's live remaining balance at record time. Recording a payment is
 /// itself the source event (like a bank statement line), not a draft awaiting review, so unlike
 /// <see cref="SalesInvoice"/> there is no separate create-then-post step -- the application layer
-/// builds and posts the Journal Entry in the same handler that creates this record.</summary>
+/// builds and posts the Journal Entry in the same handler that creates this record. A payment can
+/// also carry an <see cref="UnappliedAmount"/> (spec §80's "payment on account") received but not
+/// yet allocated to any invoice -- recorded via a dedicated advance-recording command rather than
+/// mixed into the normal allocate-to-invoices flow, and (in this slice) fixed at creation with no
+/// way to later apply it to a new invoice.</summary>
 public sealed class CustomerPayment : AuditableEntity
 {
     public string Number { get; private set; } = null!;
@@ -25,9 +29,15 @@ public sealed class CustomerPayment : AuditableEntity
 
     public Guid CashAccountId { get; private set; }
 
-    /// <summary>The total received, always equal to the sum of <see cref="Allocations"/> -- there is
-    /// no unallocated remainder (spec §80's "payment on account" concept is not built).</summary>
+    /// <summary>The total received: the sum of <see cref="Allocations"/> plus
+    /// <see cref="UnappliedAmount"/>.</summary>
     public decimal Amount { get; private set; }
+
+    /// <summary>The portion of <see cref="Amount"/> not allocated to any invoice -- an advance/"on
+    /// account" balance (spec §80, §14 Supplier Advances). Always zero for a normal
+    /// allocate-to-invoices payment; set once at <see cref="Create"/> time for a dedicated advance
+    /// and never changes afterward -- consuming it against a future invoice is not built.</summary>
+    public decimal UnappliedAmount { get; private set; }
 
     public Guid JournalEntryId { get; private set; }
 
@@ -48,7 +58,8 @@ public sealed class CustomerPayment : AuditableEntity
         DateOnly paymentDate,
         Guid cashAccountId,
         Guid journalEntryId,
-        string? description = null)
+        string? description = null,
+        decimal unappliedAmount = 0m)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
@@ -64,6 +75,9 @@ public sealed class CustomerPayment : AuditableEntity
         if (journalEntryId == Guid.Empty)
             throw new ArgumentException("Journal entry is required.", nameof(journalEntryId));
 
+        if (unappliedAmount < 0)
+            throw new ArgumentOutOfRangeException(nameof(unappliedAmount), "Unapplied amount cannot be negative.");
+
         var payment = new CustomerPayment
         {
             CustomerId = customerId,
@@ -72,7 +86,8 @@ public sealed class CustomerPayment : AuditableEntity
             Description = description?.Trim(),
             CashAccountId = cashAccountId,
             JournalEntryId = journalEntryId,
-            Amount = 0m,
+            Amount = unappliedAmount,
+            UnappliedAmount = unappliedAmount,
             Status = CustomerPaymentStatus.Posted
         };
 

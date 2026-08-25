@@ -15,6 +15,7 @@ export interface SupplierPayment {
   description: string | null;
   cashAccountId: string;
   amount: number;
+  unappliedAmount: number;
   journalEntryId: string;
   status: 'Posted' | 'Cancelled';
   allocations: SupplierPaymentAllocation[];
@@ -37,5 +38,15 @@ export interface RecordSupplierPaymentRequest {
 export interface CancelSupplierPaymentRequest {
   fiscalPeriodId: string;
   entryDate: string;
+  description: string | null;
+}
+
+export interface RecordSupplierAdvanceRequest {
+  supplierId: string;
+  fiscalPeriodId: string;
+  paymentDate: string;
+  cashAccountId: string;
+  advanceAccountId: string;
+  amount: number;
   description: string | null;
 }

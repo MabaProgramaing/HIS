@@ -15,9 +15,30 @@ public class SupplierPaymentTests
         var payment = CreatePayment();
 
         Assert.Equal(0m, payment.Amount);
+        Assert.Equal(0m, payment.UnappliedAmount);
         Assert.Empty(payment.Allocations);
         Assert.False(string.IsNullOrWhiteSpace(payment.Number));
         Assert.Equal(SupplierPaymentStatus.Posted, payment.Status);
+    }
+
+    [Fact]
+    public void Create_WithUnappliedAmount_SetsAmountAndUnappliedAmountWithNoAllocations()
+    {
+        var payment = SupplierPayment.Create(
+            id => $"PMT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(),
+            DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), unappliedAmount: 200m);
+
+        Assert.Equal(200m, payment.Amount);
+        Assert.Equal(200m, payment.UnappliedAmount);
+        Assert.Empty(payment.Allocations);
+    }
+
+    [Fact]
+    public void Create_WithNegativeUnappliedAmount_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SupplierPayment.Create(id => $"PMT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(),
+                DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), unappliedAmount: -1m));
     }
 
     [Fact]

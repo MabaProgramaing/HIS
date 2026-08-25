@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.CancelCustomerPayment;
+using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerAdvance;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerPayment;
 using GreenLand.Application.Features.Billing.CustomerPayments.Queries.ListCustomerPayments;
 using MediatR;
@@ -60,4 +61,18 @@ public sealed class CustomerPaymentsController(ISender sender) : ControllerBase
     }
 
     public sealed record CancelCustomerPaymentRequest(Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
+
+    /// <summary>Records a payment received with no invoice to allocate it against yet -- a deposit,
+    /// prepayment, or "on account" credit (spec §80, §13 Available Credit). Posts Dr Cash, Cr the
+    /// caller-chosen advance account; applying it to a future invoice is not built.</summary>
+    [HttpPost("advance")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> RecordAdvance(RecordCustomerAdvanceCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
 }

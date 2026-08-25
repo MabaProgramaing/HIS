@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), and now cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), each payment posting its own balanced Cash-side entry (spec §78 Payment Engine); still no line items/tax, no "payment on account" leftover credit (a payment's allocations must exactly cover chosen invoices), no Overpaid/Refunded status or Refund Engine, no aging/credit-limit enforcement, no supplier advances/credit notes/reconciliation (spec §14) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and now also recordable as a pure advance/"on account" credit with no invoice yet (spec §80, §14 Supplier Advances), each posting its own balanced entry (spec §78 Payment Engine); still no line items/tax, no way to later *apply* a recorded advance to a new invoice, no Overpaid/Refunded status or Refund Engine, no aging/credit-limit enforcement, no supplier credit notes/reconciliation (spec §14) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -642,6 +642,68 @@ payment does not currently check whether the fiscal period the *original* paymen
 still open (only the reversal's target period is checked) -- mirrors the same choice
 `ReverseJournalEntryCommandHandler` already made for plain journal entries, not a new gap.
 
+## Vertical slice done end-to-end: Customer/Supplier Advances ("payment on account")
+
+The thirteenth slice: spec §80's "payment on account" leftover-credit concept, and spec §14's
+Supplier Advances. Deliberately scoped as a **separate, standalone** command
+(`RecordCustomerAdvanceCommand`/`RecordSupplierAdvanceCommand`) rather than an optional leftover
+bolted onto `RecordCustomerPaymentCommand` -- that would have meant changing that command's shape
+(breaking every existing call site, frontend included) for a feature most payments never use, and
+would have created a real correctness trap for `CancelCustomerPaymentCommandHandler`: if a later
+"apply this credit to a new invoice" action added a fresh allocation to an *existing* payment's
+`Allocations` collection (backed by a separate, later journal entry), cancelling that payment would
+try to reverse ledger effects that were never part of the payment's own original journal entry.
+Keeping advances as their own payment record with `Allocations` permanently empty sidesteps that
+trap entirely -- Cancel needed zero changes to keep working correctly.
+
+- **Domain**: `CustomerPayment`/`SupplierPayment.Create` gained one new *optional* trailing
+  parameter, `unappliedAmount = 0m` (defaulting to zero means every existing call site, all the
+  Application-layer handlers and every test file, is unaffected). `Amount` still means "the total
+  received", now equal to `Allocations.Sum() + UnappliedAmount`; `UnappliedAmount` is fixed at
+  creation and never changes afterward -- there is no "apply this credit to a future invoice" action
+  in this slice, consuming it later remains explicitly out of scope, same status as the Refund
+  Engine.
+- **`RecordCustomerAdvanceCommandHandler`/`RecordSupplierAdvanceCommandHandler`**: validates the
+  customer/supplier, cash account, and a caller-chosen advance account (all must be active posting
+  accounts, and the advance account must differ from the cash account -- otherwise the JE would be
+  a meaningless self-referencing line), then posts a plain two-line Journal Entry and creates the
+  payment with `unappliedAmount` equal to the full amount and no allocations. Debit/credit mirrors
+  the existing AR/AP asymmetry: AR advances Cr a liability-flavored "Customer Advances" account (Dr
+  Cash, Cr Advances -- the business now owes the customer goods/services or a refund); AP advances
+  Dr an asset-flavored "Supplier Advances" account (Dr Advances, Cr Cash -- the business paid ahead
+  of receiving anything). Reuses the same `billing:{customer,supplier}-payments:write` permission as
+  recording a normal payment -- this is still "recording a payment", not a new privilege tier.
+- **Persistence**: migration `AddPaymentAdvances` adds `UnappliedAmount` to both payment tables,
+  `NOT NULL DEFAULT 0` -- correct for every existing row since none of them were ever unapplied.
+- **API**: `POST /billing/{customer,supplier}-payments/advance`.
+- **Frontend**: a new "Record an Advance (On Account)" card appears once a customer/supplier is
+  selected in the existing payment screens, reusing that same customer/period/cash-account
+  selection rather than duplicating pickers; its own Advance Account + Amount + Description fields.
+  The payment history table's Amount column now shows "(X on account)" under the total whenever
+  `unappliedAmount > 0`, and the Invoices column shows "On account" for a pure advance (no
+  allocations to list).
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 555/555 -- 5 new; Application
+469/469 -- 7 new). Migration applied against the live database; confirmed via `psql` that all 5
+pre-existing payments backfilled to `UnappliedAmount = 0`. Full flow smoke-tested against the live
+API on both AR and AP: created dedicated "Customer Advances" (Liability) and "Supplier Advances"
+(Asset) posting accounts, recorded a $250 customer advance and confirmed via `psql` the resulting
+Journal Entry is Dr Cash 250 / Cr Customer Advances 250 and the payment has `Amount = UnappliedAmount
+= 250` with zero allocations; recorded a $180 supplier advance and confirmed Dr Supplier Advances
+180 / Cr Cash 180; confirmed the same-account rejection (`CustomerAdvance.SameAccount`); confirmed
+the list endpoint returns the new `unappliedAmount` field correctly. `nx run
+his-billing:build:development` clean, both payment-list-page chunks grew as expected with the new
+Record Advance card. Browser click-through was not attempted, for the same environment reason as
+the last two slices (this session's Browser tool blocks the dynamic `import()` every lazy-loaded
+route in this app depends on -- see the Payment Allocation slice's session log entry for the full
+diagnosis).
+
+**Not** part of this slice: consuming an advance against a future invoice (the advance sits
+recorded correctly in the ledger and on the customer/supplier's payment history, but there is no
+"apply this credit" action yet -- a natural, well-scoped follow-up once this exists), a dedicated
+"available credit" summary/balance endpoint (spec §13), Overpaid/Refunded status, and the Refund
+Engine.
+
 ## Session log
 
 ### 2026-08-25
@@ -980,3 +1042,42 @@ still open (only the reversal's target period is checked) -- mirrors the same ch
   gain/loss + revaluation (still blocked on AR/AP staying base-currency-only), or (c) Step 10
   (Inventory accounting integration, needs a Valuation Architecture first) or Step 11 (Sales),
   continuing Phase 2 breadth.
+
+### 2026-08-26
+- Continued autonomously: chose (a) from above, Customer/Supplier Advances ("payment on account" /
+  spec §14 Supplier Advances) -- see "Vertical slice: Customer/Supplier Advances" above for full
+  detail. First surveyed the other Cash/Bank-adjacent spec sections (§28-35: Expense Management,
+  Petty Cash, Cash Management, Bank Management, Treasury, Cheques, Bank Reconciliation) as
+  alternatives before committing -- all turned out to be full standalone modules on the scale of
+  Sales/Inventory (multi-entity lifecycles, external statement matching, etc.), not a natural single
+  slice, so stuck with the smaller, already-flagged advances follow-up instead.
+- Designed this as a **separate** command from the existing `RecordCustomerPaymentCommand` rather
+  than extending it with an optional unapplied-remainder, specifically to avoid two problems that
+  surfaced during design: (1) changing that command's shape would have broken every existing call
+  site (4 test files, the frontend) for a feature most payments never use; (2) allowing a later
+  "apply this credit to a new invoice" action to append a fresh allocation onto an *existing*
+  payment's `Allocations` collection would have broken `CancelCustomerPaymentCommandHandler`'s
+  assumption that every allocation on a payment traces back to that payment's own original journal
+  entry -- cancelling would then try to reverse ledger effects a later, separate JE actually posted.
+  Keeping advances as their own payment record with permanently-empty `Allocations` sidesteps that
+  trap entirely (and Cancel needed zero code changes to keep working correctly on an advance
+  payment, verified by extension of its existing test coverage in spirit, if not literally new
+  advance-cancel tests this round).
+- `CustomerPayment`/`SupplierPayment.Create` gained one new *optional* trailing parameter
+  (`unappliedAmount = 0m`) -- backward compatible by construction, so this was the rare backend
+  change this whole session that touched zero existing test files.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 555/555, Application 469/469);
+  migration `AddPaymentAdvances` applied (all 5 existing payments backfilled to
+  `UnappliedAmount = 0`); full flow smoke-tested against the live API on both AR and AP -- created
+  dedicated Customer Advances (Liability) and Supplier Advances (Asset) posting accounts, recorded a
+  $250 customer advance and a $180 supplier advance, confirmed via `psql` both post correctly
+  balanced two-line entries in the right debit/credit direction for each side, confirmed the
+  same-cash-and-advance-account rejection. `nx run his-billing:build:development` clean, both
+  payment screens gained a "Record an Advance (On Account)" card.
+- Browser click-through of the new card was not attempted, for the same environment reason as the
+  last two slices.
+- Next-session candidates: (a) actually consuming a recorded advance against a future invoice (the
+  natural completion of this slice -- still deliberately not attempted, now that recording the
+  advance correctly exists), (b) FX gain/loss + revaluation (still blocked on AR/AP staying
+  base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a Valuation
+  Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.

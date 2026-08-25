@@ -18,7 +18,13 @@ public sealed class SupplierPayment : AuditableEntity
 
     public Guid CashAccountId { get; private set; }
 
+    /// <summary>The total received: the sum of <see cref="Allocations"/> plus
+    /// <see cref="UnappliedAmount"/>.</summary>
     public decimal Amount { get; private set; }
+
+    /// <summary>Mirrors <see cref="CustomerPayment.UnappliedAmount"/> for the AP side (a supplier
+    /// advance, spec §14).</summary>
+    public decimal UnappliedAmount { get; private set; }
 
     public Guid JournalEntryId { get; private set; }
 
@@ -39,7 +45,8 @@ public sealed class SupplierPayment : AuditableEntity
         DateOnly paymentDate,
         Guid cashAccountId,
         Guid journalEntryId,
-        string? description = null)
+        string? description = null,
+        decimal unappliedAmount = 0m)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
@@ -55,6 +62,9 @@ public sealed class SupplierPayment : AuditableEntity
         if (journalEntryId == Guid.Empty)
             throw new ArgumentException("Journal entry is required.", nameof(journalEntryId));
 
+        if (unappliedAmount < 0)
+            throw new ArgumentOutOfRangeException(nameof(unappliedAmount), "Unapplied amount cannot be negative.");
+
         var payment = new SupplierPayment
         {
             SupplierId = supplierId,
@@ -63,7 +73,8 @@ public sealed class SupplierPayment : AuditableEntity
             Description = description?.Trim(),
             CashAccountId = cashAccountId,
             JournalEntryId = journalEntryId,
-            Amount = 0m,
+            Amount = unappliedAmount,
+            UnappliedAmount = unappliedAmount,
             Status = SupplierPaymentStatus.Posted
         };
 

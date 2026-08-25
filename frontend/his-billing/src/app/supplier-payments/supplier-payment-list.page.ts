@@ -142,6 +142,35 @@ interface AllocationRow {
           </form>
         </p-card>
 
+        @if (selectedSupplierId() !== null) {
+          <p-card header="Record an Advance (On Account)">
+            <p class="spay-page__subtitle">A deposit or prepayment to this supplier with no invoice to apply it to yet -- posts Dr the account below, Cr Cash. Uses the supplier/period/cash account selected above. Applying this later against a future invoice is not supported yet; it only records the advance and shows it as "On Account" in the payment history below.</p>
+            <form [formGroup]="advanceForm" (ngSubmit)="saveAdvance()" class="spay-page__form">
+              <div class="spay-page__row">
+                <label class="spay-page__field">
+                  Advance / On-Account Account <span class="spay-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="advanceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                    <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                    <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                  </p-select>
+                </label>
+                <label class="spay-page__field">
+                  Amount <span class="spay-page__required" aria-hidden="true">*</span>
+                  <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
+                </label>
+              </div>
+              <label class="spay-page__field">
+                Description
+                <input pInputText formControlName="description" />
+              </label>
+              <div class="spay-page__form-actions">
+                <span></span>
+                <p-button type="submit" [loading]="recordingAdvance()" [disabled]="advanceForm.invalid || form.get('fiscalPeriodId')!.invalid || form.get('cashAccountId')!.invalid" label="Record Advance" severity="secondary" />
+              </div>
+            </form>
+          </p-card>
+        }
+
         <p-card header="Payments">
           @if (payments().length === 0) {
             <div class="spay-page__empty">
@@ -166,9 +195,14 @@ interface AllocationRow {
                 <tr>
                   <td class="spay-page__number">{{ payment.number }}</td>
                   <td>{{ payment.supplierCode }} -- {{ payment.supplierName }}</td>
-                  <td>{{ invoiceListLabel(payment) }}</td>
+                  <td>{{ invoiceListLabel(payment) || (payment.unappliedAmount > 0 ? 'On account' : '') }}</td>
                   <td>{{ payment.paymentDate }}</td>
-                  <td>{{ payment.amount | number: '1.2-2' }}</td>
+                  <td>
+                    {{ payment.amount | number: '1.2-2' }}
+                    @if (payment.unappliedAmount > 0) {
+                      <span class="spay-page__on-account">({{ payment.unappliedAmount | number: '1.2-2' }} on account)</span>
+                    }
+                  </td>
                   <td><p-tag [severity]="statusSeverity(payment.status)" [value]="payment.status" /></td>
                   <td>
                     @if (payment.status === 'Posted') {
@@ -216,6 +250,14 @@ export class SupplierPaymentListPage {
     fiscalPeriodId: [null as string | null, Validators.required],
     paymentDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     cashAccountId: [null as string | null, Validators.required],
+    description: [''],
+  });
+
+  protected readonly recordingAdvance = signal(false);
+
+  protected readonly advanceForm = this.formBuilder.nonNullable.group({
+    advanceAccountId: [null as string | null, Validators.required],
+    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
     description: [''],
   });
 
@@ -339,6 +381,50 @@ export class SupplierPaymentListPage {
         error: (err) => {
           this.toastService.error(err?.error?.detail ?? 'Failed to record payment.');
           this.recording.set(false);
+        },
+      });
+  }
+
+  protected saveAdvance(): void {
+    const supplierId = this.selectedSupplierId();
+    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
+    const cashAccountId = this.form.getRawValue().cashAccountId;
+
+    if (this.advanceForm.invalid || supplierId === null || fiscalPeriodId === null || cashAccountId === null) {
+      return;
+    }
+
+    const value = this.advanceForm.getRawValue();
+
+    if (value.advanceAccountId === null || value.amount === null) {
+      return;
+    }
+
+    this.recordingAdvance.set(true);
+
+    this.supplierPaymentService
+      .recordAdvance(
+        {
+          supplierId,
+          fiscalPeriodId,
+          paymentDate: this.form.getRawValue().paymentDate,
+          cashAccountId,
+          advanceAccountId: value.advanceAccountId,
+          amount: value.amount,
+          description: value.description || null,
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Advance recorded.');
+          this.advanceForm.reset({ advanceAccountId: null, amount: null, description: '' });
+          this.recordingAdvance.set(false);
+          this.loadPayments();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to record advance.');
+          this.recordingAdvance.set(false);
         },
       });
   }

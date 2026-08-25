@@ -15,9 +15,44 @@ public class CustomerPaymentTests
         var payment = CreatePayment();
 
         Assert.Equal(0m, payment.Amount);
+        Assert.Equal(0m, payment.UnappliedAmount);
         Assert.Empty(payment.Allocations);
         Assert.False(string.IsNullOrWhiteSpace(payment.Number));
         Assert.Equal(CustomerPaymentStatus.Posted, payment.Status);
+    }
+
+    [Fact]
+    public void Create_WithUnappliedAmount_SetsAmountAndUnappliedAmountWithNoAllocations()
+    {
+        var payment = CustomerPayment.Create(
+            id => $"RCPT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(),
+            DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), unappliedAmount: 300m);
+
+        Assert.Equal(300m, payment.Amount);
+        Assert.Equal(300m, payment.UnappliedAmount);
+        Assert.Empty(payment.Allocations);
+    }
+
+    [Fact]
+    public void Create_WithNegativeUnappliedAmount_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            CustomerPayment.Create(id => $"RCPT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(),
+                DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), unappliedAmount: -1m));
+    }
+
+    [Fact]
+    public void AddAllocation_OnPaymentWithUnappliedAmount_AddsOnTopOfIt()
+    {
+        var payment = CustomerPayment.Create(
+            id => $"RCPT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(),
+            DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), unappliedAmount: 300m);
+
+        payment.AddAllocation(Guid.NewGuid(), 100m);
+
+        Assert.Equal(400m, payment.Amount);
+        Assert.Equal(300m, payment.UnappliedAmount);
+        Assert.Single(payment.Allocations);
     }
 
     [Fact]

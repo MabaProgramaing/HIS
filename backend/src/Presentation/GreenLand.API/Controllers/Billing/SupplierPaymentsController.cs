@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.SupplierPayments.Commands.CancelSupplierPayment;
+using GreenLand.Application.Features.Billing.SupplierPayments.Commands.RecordSupplierAdvance;
 using GreenLand.Application.Features.Billing.SupplierPayments.Commands.RecordSupplierPayment;
 using GreenLand.Application.Features.Billing.SupplierPayments.Queries.ListSupplierPayments;
 using MediatR;
@@ -57,4 +58,18 @@ public sealed class SupplierPaymentsController(ISender sender) : ControllerBase
     }
 
     public sealed record CancelSupplierPaymentRequest(Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
+
+    /// <summary>Records a payment made with no invoice to allocate it against yet -- a supplier
+    /// advance (spec §14). Posts Dr the caller-chosen advance account, Cr Cash; applying it to a
+    /// future invoice is not built.</summary>
+    [HttpPost("advance")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> RecordAdvance(RecordSupplierAdvanceCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
 }

@@ -73,6 +73,12 @@
   color: var(--gl-color-text-muted);
 }
 
+.cpay-page__on-account {
+  display: block;
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
 .cpay-page__no-invoices {
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
