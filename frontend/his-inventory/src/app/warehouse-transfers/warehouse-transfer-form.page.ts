@@ -99,7 +99,15 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
 
               <label class="warehouse-transfer-form__field" for="xfr-form-reference">
                 Reference Number
-                <input id="xfr-form-reference" pInputText formControlName="referenceNumber" />
+                <input
+                  id="xfr-form-reference"
+                  pInputText
+                  formControlName="referenceNumber"
+                  placeholder="Requisition slip or external reference..."
+                />
+                <p class="warehouse-transfer-form__field-hint">
+                  Optional external reference only. The transfer number is generated automatically.
+                </p>
               </label>
             </div>
 

@@ -280,7 +280,15 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
               </label>
               <label class="ledger-page__field">
                 Reference Number
-                <input pInputText formControlName="referenceNumber" placeholder="PO / GRN number..." />
+                <input
+                  pInputText
+                  formControlName="referenceNumber"
+                  placeholder="Requisition slip, external PO, patient ID..."
+                />
+                <p class="ledger-page__hint">
+                  Optional external reference only. Document numbers for orders, receipts, and transfers are
+                  generated automatically and don't need to be entered here.
+                </p>
               </label>
               <label class="ledger-page__field">
                 Reason Code

@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 18)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 19)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -22,7 +22,9 @@ pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`.
 17. Cross-Entity Audit/Activity Log — **done, see below**.
 18. Sequential Document Numbering Service (gapless PO/GRN/CycleCount/Transfer numbers, replacing the
     Guid-suffix scheme) — **done, see below**.
-19-26. (not yet started — see the plan file for full phase descriptions)
+19. Reference-Number UI Clarity Pass (labeling/hints on the manual Reference Number fields, audit
+    sweep of auto-generated number display) — **done, see below**.
+20-26. (not yet started — see the plan file for full phase descriptions)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -86,6 +88,38 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 19 of the second roadmap: Reference-Number UI Clarity Pass.** Follow-up to the user's
+  question "some records like orders or cycle counts need a manual reference number — where does
+  this come from, is there no automation?" Investigation (Phases 13-18) had already confirmed
+  document numbers are fully automated; this phase addressed the likely real source of the
+  confusion, the optional free-text "Reference Number" field on the manual Ledger "Post
+  Transaction" dialog and the Warehouse Transfer form, which looks like it could be a document
+  number but is actually a supplementary external cross-reference (a requisition slip number, an
+  external PO number, a patient ID). Pure frontend labeling/UX text, no backend changes:
+  - Ledger "Post Transaction" dialog (`ledger.page.ts`): the Reference Number field's placeholder
+    now reads "Requisition slip, external PO, patient ID..." and a muted helper line beneath it
+    reads "Optional external reference only. Document numbers for orders, receipts, and transfers
+    are generated automatically and don't need to be entered here."
+  - Warehouse Transfer form (`warehouse-transfer-form.page.ts`): same treatment -- placeholder
+    "Requisition slip or external reference..." plus a helper line noting the transfer number is
+    generated automatically. Added a shared `field-hint` mixin to `inventory-page.scss` for this
+    (the ledger page ended up reusing its existing `.ledger-page__hint` class instead to stay under
+    the 6kb component-style budget).
+  - Issue Stock form (`issue-stock-form.page.ts`, Phase 16) was audited and left unchanged: its
+    "Issued To" (required, department/requester name) and "Reason" fields are already
+    self-explanatory and not document-number-shaped, so no relabeling was needed there.
+  - Audit sweep of every document-creating page's display of its generated `Number`: Purchase
+    Order, Cycle Count, and Warehouse Transfer detail pages show the number as a prominent `<h1>`
+    heading (e.g. `PO-2026-000123`) with a status tag beside it -- unambiguous, not editable-looking.
+    Purchase Order, Cycle Count, Warehouse Transfer, and Goods Receipt list pages show it as a plain
+    read-only table cell alongside other non-editable columns (supplier, warehouse, status) -- also
+    unambiguous in a list-row context. No page in this sweep displayed the number in a way that
+    could be mistaken for an editable field, so none needed a "(auto-generated)" caption or extra
+    visual treatment; this part of the audit found no issues.
+
+  Verified: `nx lint/test/build --projects=his-inventory --skip-nx-cache` clean -- 0 lint errors, 2/2
+  tests passing, production build succeeds with no component-style budget warnings.
 
 - **Phase 18 of the second roadmap: Sequential Document Numbering Service.** Purchase Orders, Goods
   Receipts, Cycle Counts, and Warehouse Transfers previously got their document numbers from an

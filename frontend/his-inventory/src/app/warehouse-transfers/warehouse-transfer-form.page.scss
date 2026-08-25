@@ -96,6 +96,10 @@
   }
 }
 
+.warehouse-transfer-form__field-hint {
+  @include page.field-hint;
+}
+
 .warehouse-transfer-form__option {
   display: flex;
   align-items: center;
