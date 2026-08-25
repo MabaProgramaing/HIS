@@ -18,6 +18,8 @@ public interface IApplicationDbContext
 
     DbSet<AuditEvent> AuditEvents { get; }
 
+    DbSet<AuditLog> AuditLogs { get; }
+
     DbSet<MfaRecoveryCode> MfaRecoveryCodes { get; }
 
     DbSet<WebAuthnCredential> WebAuthnCredentials { get; }

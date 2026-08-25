@@ -9,7 +9,9 @@ public sealed record CreateWarehouseTransferCommand(
     Guid SourceWarehouseId,
     Guid DestinationWarehouseId,
     string? ReferenceNumber,
-    IReadOnlyList<CreateWarehouseTransferLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission
+    IReadOnlyList<CreateWarehouseTransferLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:transfers:write";
+
+    public string EntityName => "WarehouseTransfer";
 }

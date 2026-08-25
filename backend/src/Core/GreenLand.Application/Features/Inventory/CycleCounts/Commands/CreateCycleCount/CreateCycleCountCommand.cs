@@ -14,7 +14,9 @@ public sealed record CreateCycleCountCommand(
     Guid WarehouseId,
     DateOnly ScheduledDate,
     string? Notes,
-    IReadOnlyList<Guid>? ItemIds) : ICommand<Result<Guid>>, IRequirePermission
+    IReadOnlyList<Guid>? ItemIds) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:cycle-counts:write";
+
+    public string EntityName => "CycleCount";
 }

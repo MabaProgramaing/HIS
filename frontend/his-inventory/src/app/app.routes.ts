@@ -105,6 +105,12 @@ export const appRoutes: Route[] = [
         path: 'cycle-counts/:id',
         loadComponent: () => import('./cycle-counts/cycle-count-detail.page').then((m) => m.CycleCountDetailPage),
       },
+      {
+        path: 'audit-log',
+        canActivate: [permissionGuard],
+        data: { permission: 'audit:log:read' },
+        loadComponent: () => import('./audit-log/audit-log.page').then((m) => m.AuditLogPage),
+      },
     ],
   },
 ];

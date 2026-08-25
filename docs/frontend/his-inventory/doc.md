@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 16)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 17)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -19,7 +19,8 @@ pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`.
 15. Hospital departments as destination warehouses (general mechanism, uses the Phase 13 type +
     Phase 5 transfer machinery) — **done, see below**.
 16. Dedicated Issue/Consumption Workflow & Report Page — **done, see below**.
-17-26. (not yet started — see the plan file for full phase descriptions)
+17. Cross-Entity Audit/Activity Log — **done, see below**.
+18-26. (not yet started — see the plan file for full phase descriptions)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -83,6 +84,148 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 17 of the second roadmap: Cross-Entity Audit/Activity Log.** The user asked for "a real
+  working log for the user who does the things" -- a genuine, hospital-appropriate "who did what
+  when" record. `AuditableEntity` only ever captured per-row `CreatedBy`/`UpdatedBy`/`DeletedBy` on
+  each entity; there was no separate, cross-entity, queryable log an admin could browse to see "show
+  me everything User X did today" or "who deactivated this warehouse and when."
+  - **Distinct from the existing `AuditEvent`/`IAuditService`/`admin:audit:read` system.** That system
+    (unchanged by this phase) is a hand-written security/auth trail -- login, logout, MFA, session
+    revocation, patient break-glass access -- recorded explicitly by handlers via `IAuditService` on
+    its own short-lived `DbContext` instance, specifically so it survives a rolled-back business
+    transaction. The new `AuditLog`/`GetAuditLogQuery`/`audit:log:read` is the deliberate opposite: a
+    generic, MediatR-pipeline-driven business-activity log populated automatically for any command
+    that opts in, written inside the SAME transaction as the command it describes -- a row exists if
+    and only if the command it records actually committed. Both trails now coexist; nothing about the
+    existing security-audit path changed.
+  - **New domain entity:** `GreenLand.Domain.Entities.Shared.AuditLog`
+    (`backend/src/Core/GreenLand.Domain/Entities/Shared/AuditLog.cs`), in the same `Entities/Shared`
+    folder as `AuditEvent` since it's cross-cutting rather than module-specific. Fields: `Id`,
+    `OccurredAtUtc`, `UserId`/`UserName` (denormalized so the log stays readable after a user is
+    later deleted/deactivated), `Action` (the MediatR request type name, e.g.
+    `CreateWarehouseCommand`), `EntityName`/`EntityId` (best-effort, e.g. `"Warehouse"` +
+    the created/targeted id), `Summary` (a generic `"{RequestName} executed successfully."` message
+    for this first version -- no per-command custom summary logic), and nullable
+    `OldValueJson`/`NewValueJson` for future diff data (unused by this phase). Not an
+    `AuditableEntity` -- like `AuditEvent`, an audit record of its own actions is never itself updated
+    or soft-deleted. Table `shared.AuditLogs`, migration `20260825181137_AddAuditLog`.
+  - **New marker interface:** `IAuditableAction`
+    (`backend/src/Core/GreenLand.Application/Common/Messaging/IAuditableAction.cs`), mirroring
+    `IRequirePermission`'s simple-interface style. Exposes `string EntityName` plus an optional
+    `string? EntityId => null` default-interface-method for commands that already know their target
+    id up front (updates/deletes); create-style commands leave it `null` and the behavior falls back
+    to reading the id out of a `Result<Guid>` response after the handler runs.
+  - **New pipeline behavior:** `AuditLoggingBehavior<TRequest, TResponse>`
+    (`backend/src/Core/GreenLand.Application/Common/Behaviors/AuditLoggingBehavior.cs`), structurally
+    modeled on `AuthorizationBehavior`. No-ops immediately (`return await next(...)`) for any request
+    that doesn't implement `IAuditableAction` -- in particular every query, satisfying "no query
+    logging" from scope. For a marked command, it calls `next()` first and inspects the returned
+    `Result`/`Result<T>`'s `IsSuccess` -- only on success does it construct and add an `AuditLog` row
+    via the injected `IApplicationDbContext` and call `SaveChangesAsync`. A thrown exception or a
+    `Result.Failure` both leave zero rows (an exception propagates past this behavior untouched, same
+    as every other behavior; `ExceptionHandlingBehavior`, registered outermost, is what turns
+    exceptions into a `Result` at the API boundary -- this behavior never needs a try/catch of its
+    own).
+  - **Registration order and WHY (the trickiest part of this phase):** registered in
+    `GreenLand.Application/DependencyInjection.cs` immediately AFTER `TransactionBehavior` and before
+    `PerformanceBehavior`:
+    `ExceptionHandlingBehavior -> LoggingBehavior -> ValidationBehavior -> AuthorizationBehavior ->
+    TransactionBehavior -> AuditLoggingBehavior -> PerformanceBehavior`. `AddOpenBehavior` registers
+    behaviors outermost-first, so `AuditLoggingBehavior` is more deeply nested than
+    `TransactionBehavior`, meaning by the time control reaches it, `TransactionBehavior` has already
+    opened the real DB transaction (via `IUnitOfWork.ExecuteInTransactionAsync`) and is blocked
+    waiting on this behavior's `next()` to return. Because `AuditLoggingBehavior` adds the row and
+    calls `SaveChangesAsync` on the SAME scoped `IApplicationDbContext` instance used by the command
+    handler itself, and does so BEFORE returning control back up to `TransactionBehavior`, the audit
+    write is flushed strictly inside the still-open transaction: a subsequent rollback rolls the audit
+    row back with it, and a commit commits it with it. Registering it any earlier (outside
+    `TransactionBehavior`) would either write outside the transaction entirely (defeating the
+    atomicity guarantee -- an audit row could exist for a command whose actual data change got rolled
+    back) or, worse, run before the command executes at all, before success is even known.
+  - **Commands marked `IAuditableAction` (inventory-module only, per this phase's explicit scope) and
+    why:** `CreateWarehouseCommand`, `UpdateWarehouseCommand`, `SetWarehouseActiveCommand` (warehouse
+    lifecycle -- creating/renaming/deactivating a storeroom is exactly the kind of fact an
+    administrator needs a durable trail of); `PostInventoryTransactionCommand`,
+    `ReverseInventoryTransactionCommand` (every stock movement and every reversal -- the ledger itself
+    is already immutable/append-only, but there was no cross-cutting "who posted/reversed this" view
+    outside per-row `CreatedBy` on the transaction); `CreateWarehouseTransferCommand` (moving stock
+    between warehouses); `CreateGoodsReceiptCommand` (confirming a receipt against a PO, which
+    increases on-hand stock and can affect valuation); `CreateCycleCountCommand`,
+    `CompleteCycleCountCommand` (the state-changing bookends of the cycle-count workflow -- starting
+    and finalizing a count, not the intermediate line-recording steps, which are lower-stakes data
+    entry rather than a workflow-defining state transition). Deliberately NOT marked: any query, any
+    EMR/HR/Billing command (explicitly out of scope for this Inventory-only phase), and
+    `StartCycleCount`/`CancelCycleCount`/`RecordCycleCountLines` (judged non-essential noise for a
+    first version; can be added later if an admin specifically asks for finer-grained cycle-count
+    history).
+  - **New query:** `GetAuditLogQuery` + handler
+    (`backend/src/Core/GreenLand.Application/Features/Shared/AuditLog/Queries/GetAuditLog/`),
+    filterable by date range / user / entity name / action, using the same `Guid.CompareTo`-descending
+    cursor-pagination convention as `GetIssuesListQueryHandler` (works because `AuditLog.Id` is a
+    version-7, time-ordered GUID, so ordering by `Id` descending is equivalent to ordering by
+    `OccurredAtUtc` descending without a separate composite cursor).
+  - **New permission:** `audit:log:read`, added to `IdentitySeeder`'s permission catalog the same way
+    `inventory:issues:read` was added in Phase 16. Deliberately Administrator-only by convention, not
+    by special-casing: `IdentitySeeder` already grants the seeded `Administrator` role every permission
+    in the catalog automatically, so simply seeding the permission code (and not granting it to any
+    other role) is sufficient -- matches the existing authorization model exactly.
+  - **New controller:** `AuditLogController`
+    (`backend/src/Presentation/GreenLand.API/Controllers/Shared/AuditLogController.cs`), placed under
+    `Controllers/Shared/` alongside `AuditEventsController` (both are cross-cutting, not
+    inventory-specific) exposing `GET /api/v{version}/audit-log` with the filter query params, XML
+    doc comments, and `[ProducesResponseType]`.
+  - **Explicit exclusions (all as specified in scope, none silently dropped):** no field-level diff
+    viewer -- `OldValueJson`/`NewValueJson` exist on the entity for future use but nothing populates
+    them yet; the frontend's "View raw JSON" `<details>` disclosure is the only nicety, not a rendered
+    diff. No logging of read/query actions -- `AuditLoggingBehavior` no-ops on anything that isn't
+    `IAuditableAction`, which no query implements. No cryptographic tamper-evidence chaining (e.g.
+    hash-chaining rows to detect deletion/edits at the DB layer) -- flagged here explicitly as future
+    hardening, not attempted this phase. No retrofitting onto EMr/HR/Billing commands -- scoped to
+    Inventory per the overall second roadmap's scope.
+  - **Frontend:** new `/audit-log` route inside `his-inventory`
+    (`frontend/his-inventory/src/app/audit-log/`) -- chosen over a separate cross-cutting "admin" app
+    because none exists yet and `his-inventory` is where this whole roadmap already lives; documented
+    here as the choice rather than inventing new app-shell infrastructure for one page. Gated at the
+    route level with `canActivate: [permissionGuard]` / `data: { permission: 'audit:log:read' }`,
+    nested inside the existing `module:inventory`-gated parent route (same two-layer pattern the app
+    already uses elsewhere). A new "Activity Log" entry was added to `InventoryNavComponent` -- it's
+    visible to every inventory user in the sidebar (nav items aren't individually
+    permission-filtered anywhere in this app today), but the route guard itself redirects a
+    non-admin to `/access-denied`, matching how every other permission-gated route already behaves.
+    The page (`audit-log.page.ts`/`.scss`) follows the `issues-list.page.ts` template exactly:
+    `AppShellLayoutComponent` + `InventoryNavComponent`, a filter bar (date range, entity name, action
+    -- free-text rather than dropdowns since entity/action values are open-ended request-type names,
+    not a small fixed set like warehouses), a `p-table` with cursor-based "Load More", and the shared
+    `inventory-page.scss` mixins/logical-CSS tokens used by every other Inventory screen (Phase 14's
+    RTL-safe convention). No new `DirectionService` usage was needed -- like every other
+    Inventory page, this one already avoids any hardcoded left/right in favor of the shared
+    `--gl-*` logical tokens.
+  - **Verification (all real, all green):**
+    - `dotnet build GreenLand.slnx -c Release`: 0 errors (6 pre-existing warnings, unrelated to this
+      phase, e.g. API-versioning analyzer suggestions in `Program.cs`).
+    - `dotnet test GreenLand.slnx -c Release --no-build`, run 3 times consecutively: **545 + 484 =
+      1029 tests, 0 failures, all 3 runs**, including the new pipeline-integration test suite
+      `AuditLoggingBehaviorThroughPipelineTests` (`backend/tests/GreenLand.Application.Tests/Features/Shared/AuditLog/`),
+      which -- per the testing requirement -- runs commands through a real `ServiceCollection` +
+      `AddMediatR` pipeline with `TransactionBehavior` and `AuditLoggingBehavior` both registered
+      against the real `SqliteInMemoryFixture` (same pattern as
+      `InventoryCommandsThroughPipelineTests`, reused rather than reinvented), not just calling
+      handlers directly: (1) a marked command (`CreateWarehouseCommand`) that succeeds writes exactly
+      one `AuditLog` row with the correct `UserId`/`UserName`/`Action`/`EntityName`/`EntityId`; (2) the
+      same command sent twice with a duplicate warehouse code -- the second call returns
+      `Result.Failure` (a `Conflict` error, no exception) -- writes zero additional rows, one total;
+      (3) an unmarked query (`GetStockBalanceQuery`) writes zero rows.
+    - `nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache`: clean --
+      lint passed with no errors, 2/2 existing Jest tests passed, production build succeeded (bundle
+      budgets unaffected; the new lazy-loaded `audit-log` chunk loads on its own route).
+    - Read the generated migration file
+      (`backend/src/Infrastructure/GreenLand.Persistence/Migrations/20260825181137_AddAuditLog.cs`)
+      to confirm it: creates `shared.AuditLogs` with the expected columns/types (`uuid`,
+      `timestamp with time zone`, `character varying(n)`, `jsonb` for the two JSON columns), a
+      `PK_AuditLogs` primary key, and four indexes (`OccurredAtUtc`, `UserId`, `EntityName`,
+      `Action`) matching the query's filter predicates -- no surprises, no destructive `Down`
+      beyond dropping the new table.
 
 - **Phase 16 of the second roadmap: Dedicated Issue/Consumption Workflow & Report Page.** The Issue
   transaction type already existed on the ledger (`InventoryTransactionType.Issue`,

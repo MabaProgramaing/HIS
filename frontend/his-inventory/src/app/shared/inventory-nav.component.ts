@@ -24,5 +24,6 @@ export class InventoryNavComponent {
     { label: 'Expiring Stock', icon: 'pi-calendar-times', routerLink: '/expiring-stock' },
     { label: 'Stock Valuation', icon: 'pi-wallet', routerLink: '/stock-valuation' },
     { label: 'Ledger', icon: 'pi-book', routerLink: '/ledger' },
+    { label: 'Activity Log', icon: 'pi-history', routerLink: '/audit-log' },
   ];
 }

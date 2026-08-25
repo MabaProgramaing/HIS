@@ -261,6 +261,11 @@ public static class IdentitySeeder
         ("inventory:issues:read", "View the issue/consumption history report.")
     ];
 
+    private static readonly (string Code, string Description)[] AuditLogPermissions =
+    [
+        ("audit:log:read", "View the cross-entity activity log (who did what, when) -- Administrator-level by design.")
+    ];
+
     private const string AdministratorRoleName = "Administrator";
 
     public static async Task SeedAsync(
@@ -271,7 +276,8 @@ public static class IdentitySeeder
         CancellationToken cancellationToken = default)
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
-        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions);
+        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
+            .Concat(AuditLogPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))

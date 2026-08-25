@@ -13,7 +13,9 @@ public sealed record PostInventoryTransactionCommand(
     string? ReferenceNumber,
     string? ReasonCode,
     string? LotNumber = null,
-    DateOnly? ExpiryDate = null) : ICommand<Result<Guid>>, IRequirePermission
+    DateOnly? ExpiryDate = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:ledger:write";
+
+    public string EntityName => "InventoryTransaction";
 }
