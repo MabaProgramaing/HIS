@@ -271,7 +271,9 @@ public static class IdentitySeeder
         ("billing:journal-entries:read", "View journal entries."),
         ("billing:journal-entries:write", "Create draft journal entries, submit them for approval, and cancel them."),
         ("billing:journal-entries:approve", "Approve and post journal entries -- the checker side of maker-checker, distinct from drafting."),
-        ("billing:journal-entries:reverse", "Reverse a posted journal entry.")
+        ("billing:journal-entries:reverse", "Reverse a posted journal entry."),
+        ("billing:exchange-rates:read", "View exchange rates."),
+        ("billing:exchange-rates:write", "Record new exchange rates.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

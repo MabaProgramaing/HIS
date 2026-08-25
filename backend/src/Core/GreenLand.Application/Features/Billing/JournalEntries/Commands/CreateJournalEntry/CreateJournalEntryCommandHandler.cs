@@ -51,14 +51,32 @@ public sealed class CreateJournalEntryCommandHandler(
         if (currencies.Count != currencyCodes.Count)
             return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidCurrency", "One or more specified currencies do not exist."));
 
-        // No exchange rate engine exists yet (spec §45) -- only the base currency can be posted in
-        // until it does, rather than silently guessing a rate.
-        var nonBaseCurrency = currencies.Values.FirstOrDefault(c => !c.IsBaseCurrency);
+        var baseCurrency = await dbContext.Currencies.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
 
-        if (nonBaseCurrency is not null)
-            return Result.Failure<Guid>(Error.Validation(
-                "JournalEntry.UnsupportedCurrency",
-                $"Currency '{nonBaseCurrency.Code}' is not the base currency. Only base-currency lines are supported until the exchange rate engine is built."));
+        if (baseCurrency is null)
+            return Result.Failure<Guid>(Error.Validation("JournalEntry.NoBaseCurrency", "No base currency is configured yet."));
+
+        // For each non-base currency in use, the rate effective on/before the entry date (spec §45
+        // "as-of" lookup, matching how a period-end revaluation or a back-dated entry needs the rate
+        // that was actually in force then, not today's).
+        var nonBaseCurrencyCodes = currencyCodes.Where(code => code != baseCurrency.Code).ToList();
+        var ratesByCurrency = new Dictionary<string, decimal>();
+
+        foreach (var currencyCode in nonBaseCurrencyCodes)
+        {
+            var rate = await dbContext.ExchangeRates.AsNoTracking()
+                .Where(r => r.CurrencyCode == currencyCode && r.EffectiveDate <= request.EntryDate)
+                .OrderByDescending(r => r.EffectiveDate)
+                .Select(r => (decimal?)r.Rate)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (rate is null)
+                return Result.Failure<Guid>(Error.Validation(
+                    "JournalEntry.NoExchangeRate", $"No exchange rate for '{currencyCode}' is effective on or before {request.EntryDate}."));
+
+            ratesByCurrency[currencyCode] = rate.Value;
+        }
 
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
@@ -69,6 +87,13 @@ public sealed class CreateJournalEntryCommandHandler(
         foreach (var line in request.Lines)
         {
             var currencyCode = line.CurrencyCode.Trim().ToUpperInvariant();
+            var exchangeRate = currencyCode == baseCurrency.Code ? 1m : ratesByCurrency[currencyCode];
+
+            // No configurable Rounding Engine exists yet (spec §94) -- rounds to the base currency's
+            // own decimal places, away from zero, which is correct for the base-currency case
+            // (rate=1, no rounding actually occurs) and a reasonable default for converted amounts.
+            var baseDebit = Math.Round(line.DebitAmount * exchangeRate, baseCurrency.DecimalPlaces, MidpointRounding.AwayFromZero);
+            var baseCredit = Math.Round(line.CreditAmount * exchangeRate, baseCurrency.DecimalPlaces, MidpointRounding.AwayFromZero);
 
             try
             {
@@ -77,9 +102,9 @@ public sealed class CreateJournalEntryCommandHandler(
                     line.DebitAmount,
                     line.CreditAmount,
                     currencyCode,
-                    exchangeRate: 1m,
-                    baseCurrencyDebitAmount: line.DebitAmount,
-                    baseCurrencyCreditAmount: line.CreditAmount,
+                    exchangeRate,
+                    baseCurrencyDebitAmount: baseDebit,
+                    baseCurrencyCreditAmount: baseCredit,
                     line.Description));
             }
             catch (ArgumentException ex)

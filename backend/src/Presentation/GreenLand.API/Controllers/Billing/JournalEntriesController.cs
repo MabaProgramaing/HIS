@@ -17,8 +17,9 @@ namespace GreenLand.API.Controllers.Billing;
 /// <summary>
 /// The General Ledger's posting engine. A Journal Entry moves Draft -> PendingApproval -> Approved
 /// -> Posted; once Posted it is financially immutable (spec §157) -- corrections go through
-/// <see cref="Reverse"/>, never an edit of this one. Only base-currency lines against active
-/// posting accounts are accepted until the exchange rate engine (spec §45) exists.
+/// <see cref="Reverse"/>, never an edit of this one. Every line must target an active posting
+/// account; a non-base-currency line additionally needs an <see cref="ExchangeRatesController"/>
+/// rate effective on or before the entry date (spec §45).
 /// </summary>
 [Authorize]
 [ApiController]

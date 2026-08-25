@@ -47,8 +47,8 @@ Confirmed by direct codebase inventory:
 | **Phase 1 — Financial Core** | | | |
 | 1 | Domain Model (Financial Core) | §1-3 Accounting Philosophy, GL, JE Lifecycle | **In Progress** |
 | 2 | Accounting Model | §1, §2, §6, §7, §8, §9, §11, §156-158 | **In Progress** — double-entry balance rule, JE lifecycle, and reversal-based correction now run for real through the API, not just domain unit tests; §6 Financial Statements, §7-9 Dimensions/Cost/Profit Centers not started |
-| 3 | Database Architecture | §93, §150, §219, §220 | **In Progress** — `billing` schema + all 6 Step-1 tables migrated (see below) |
-| 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks, base-currency-only check enforced on every line; no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
+| 3 | Database Architecture | §93, §150, §219, §220 | **In Progress** — `billing` schema + all 7 tables (6 Step-1 + `ExchangeRates`) migrated (see below) |
+| 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines (was a hard rejection last session); no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
 | 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
 | 6 | Financial Dimensions | §7, §8, §9 | Not Started |
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
@@ -66,11 +66,13 @@ Confirmed by direct codebase inventory:
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | Not Started |
 | **Phase 5 — Enterprise Extensions** | | | |
-| 18 | UI | §138-140 | **In Progress** — four real screens (Chart of Accounts, Currencies, Fiscal Years & Periods, Journal Entries with full lifecycle actions), everything else still nothing |
+| 18 | UI | §138-140 | **In Progress** — five real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
 
 Cross-cutting concerns that apply across *every* step above, per spec (not a single step to
-"finish" and move past): Multi-Currency (§44-46), Multi-Company/Consolidation (§47-50), Discount
+"finish" and move past): Multi-Currency (§44-46, **in progress** — real `ExchangeRate` lookup and
+conversion now runs on every Journal Entry line, but no FX gain/loss (§46) or period-end
+revaluation yet), Multi-Company/Consolidation (§47-50), Discount
 Engine (§42-43), Document Numbering (§65-67), Idempotency/Concurrency (§89-91), Money/DB Precision
 & Rounding (§92-94), Master Data Management (§105-111), Business Document State Machines (§112),
 Validation Engine (§113), Reconciliation Center (§115), Reference System (§159), Change History
@@ -206,11 +208,39 @@ rather than just master data:
   running debit/credit totals with an unbalanced warning) and per-status lifecycle action buttons
   in the list (Submit/Approve/Post/Cancel/Reverse), reachable from the module nav.
 
-**Not** part of this slice: financial dimensions on lines, the exchange rate engine (non-base
-currencies are rejected, not converted), a configurable Accounting Rules Engine / Posting Profiles
-(today's rules are hardcoded in `CreateJournalEntryCommandHandler`, not data-driven per spec §83-84),
-and Financial Events / Event Outbox (spec §165-167) — no other module can trigger a posting yet,
+**Not** part of this slice (at the time it was written; the exchange rate engine below closes one
+of these): financial dimensions on lines, the exchange rate engine (non-base currencies were
+rejected, not converted), a configurable Accounting Rules Engine / Posting Profiles (today's rules
+are hardcoded in `CreateJournalEntryCommandHandler`, not data-driven per spec §83-84), and
+Financial Events / Event Outbox (spec §165-167) — no other module can trigger a posting yet,
 only a human manually creating a Journal Entry through this screen or the API directly.
+
+## Vertical slice done end-to-end: Exchange Rates (multi-currency posting)
+
+The fifth slice, closing the "non-base currencies are rejected" gap called out above.
+
+- **Domain**: `ExchangeRate` (`CurrencyCode`, `Rate`, `EffectiveDate`, `Source`) — never edited or
+  deleted once recorded (spec §157); correcting a rate means adding a new one with a later
+  effective date, enforced by a unique `(CurrencyCode, EffectiveDate)` index rather than allowing
+  a second row to silently overwrite the lookup for that date.
+- **`CreateJournalEntryCommandHandler` now converts instead of rejecting**: for each non-base
+  currency used on a line, it looks up the rate effective on or before the entry's date (an
+  "as-of" lookup, not just "the latest rate," so a back-dated entry uses the rate that was
+  actually in force then) and computes the base-currency debit/credit from it, rounded to the
+  base currency's own decimal places. A currency with no rate effective by that date is still
+  rejected, now with a specific "no exchange rate for X effective on or before Y" error instead of
+  a blanket "unsupported currency."
+- **API**: `Controllers/Billing/ExchangeRatesController` — `GET/POST /api/v1/billing/exchange-rates`.
+- **Permissions**: `billing:exchange-rates:{read,write}`.
+- **Frontend**: an Exchange Rates screen (list + create form, non-base currencies only in the
+  picker); the Journal Entry line form now has a per-line currency dropdown instead of being
+  hardcoded to the base currency, with the page's descriptive copy updated to match (previously
+  claimed "only base-currency lines" are accepted, which was true then and is stale now).
+
+**Not** part of this slice: FX gain/loss (realized or unrealized, spec §46), period-end currency
+revaluation, buy/sell/average rate variants (only a single `Rate` per currency/date exists), and
+still no configurable Rounding Engine (spec §94) — rounding is a fixed `MidpointRounding.AwayFromZero`
+call in the handler, not a configurable policy.
 
 ## Session log
 
@@ -279,3 +309,22 @@ only a human manually creating a Journal Entry through this screen or the API di
   carry more than just an account, (b) a real Exchange Rate entity so non-base-currency lines stop
   being rejected outright, or (c) move on to Step 6-8 breadth (Security/Audit hardening, RBAC data
   scoping) before Phase 2 (AR/AP) — worth a decision before continuing.
+- Continued same-day: chose (b) since it directly closed a gap this same session had just flagged
+  as a known limitation. Built the `ExchangeRate` entity and wired `CreateJournalEntryCommandHandler`
+  to actually look up and apply a real rate for non-base-currency lines instead of rejecting them
+  (see "Vertical slice: Exchange Rates" above).
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 484/484 — 4 new; Application
+  391/391); `nx run his-billing:build:development` clean; migration `AddExchangeRates` applied
+  automatically on the next backend start. Smoke-tested against the live API: rejected an attempt
+  to set a rate for the base currency itself; created a EUR currency and a 1.08 EUR->USD rate;
+  created a 200 EUR journal entry and confirmed both lines show `exchangeRate: 1.08` and
+  `baseCurrencyDebitAmount`/`baseCurrencyCreditAmount` of exactly `216.00` -- the actual converted
+  figure, not a placeholder; created a third currency (GBP) with no rate configured and confirmed
+  posting in it is rejected with a specific `JournalEntry.NoExchangeRate` error naming the missing
+  currency and date. Confirmed both the new Exchange Rates screen and the updated per-line currency
+  picker on the Journal Entry screen render correctly in the browser, and caught/fixed one piece of
+  now-stale UI copy ("only base-currency lines accepted") that this same change made false.
+- Multi-currency posting is now real, not just modeled. Remaining next-session candidates:
+  (a) Financial Dimensions (Cost Center/Profit Center), (b) FX gain/loss + period-end revaluation
+  (spec §46) now that real rates exist to revalue against, or (c) Step 6-8 breadth (Security/Audit
+  hardening, RBAC data scoping) before Phase 2 (AR/AP).

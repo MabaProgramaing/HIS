@@ -361,6 +361,8 @@ public interface IApplicationDbContext
 
     DbSet<Currency> Currencies { get; }
 
+    DbSet<ExchangeRate> ExchangeRates { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }

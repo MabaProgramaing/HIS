@@ -53,7 +53,7 @@ function today(): string {
           <div>
             <h1>Journal Entries</h1>
             <p class="je-page__subtitle">
-              Draft &rarr; Pending Approval &rarr; Approved &rarr; Posted. Only base-currency lines against active posting accounts are accepted.
+              Draft &rarr; Pending Approval &rarr; Approved &rarr; Posted. Lines must target active posting accounts; non-base-currency lines need an exchange rate effective on or before the entry date.
             </p>
           </div>
         </header>
@@ -111,6 +111,10 @@ function today(): string {
                   <label class="je-page__field" [attr.for]="'je-line-credit-' + i">
                     Credit
                     <input [id]="'je-line-credit-' + i" pInputText type="number" min="0" step="0.01" formControlName="creditAmount" />
+                  </label>
+                  <label class="je-page__field" [attr.for]="'je-line-currency-' + i">
+                    Currency
+                    <p-select [inputId]="'je-line-currency-' + i" formControlName="currencyCode" [options]="currencies()" optionLabel="code" optionValue="code" />
                   </label>
                   <p-button severity="secondary" [text]="true" icon="pi pi-trash" label="Remove" (onClick)="removeLine(i)" />
                 </div>
@@ -279,13 +283,6 @@ export class JournalEntryListPage {
       return;
     }
 
-    const currency = this.baseCurrency();
-
-    if (!currency) {
-      this.toastService.error('No base currency is configured yet.');
-      return;
-    }
-
     const value = this.form.getRawValue();
 
     if (value.fiscalPeriodId === null) {
@@ -301,12 +298,12 @@ export class JournalEntryListPage {
           entryDate: value.entryDate,
           description: value.description || null,
           lines: value.lines
-            .filter((line) => line.accountId !== null)
+            .filter((line) => line.accountId !== null && line.currencyCode !== null)
             .map((line) => ({
               accountId: line.accountId as string,
               debitAmount: line.debitAmount || 0,
               creditAmount: line.creditAmount || 0,
-              currencyCode: currency.code,
+              currencyCode: line.currencyCode as string,
               description: null,
             })),
         },
@@ -408,6 +405,7 @@ export class JournalEntryListPage {
       accountId: [null as string | null, Validators.required],
       debitAmount: [0, [Validators.min(0)]],
       creditAmount: [0, [Validators.min(0)]],
+      currencyCode: [this.baseCurrency()?.code ?? null, Validators.required],
     });
   }
 

@@ -11,6 +11,7 @@ export class BillingNavComponent {
   protected readonly items: ModuleNavItem[] = [
     { label: 'Chart of Accounts', icon: 'pi-sitemap', routerLink: '/accounts' },
     { label: 'Currencies', icon: 'pi-money-bill', routerLink: '/currencies' },
+    { label: 'Exchange Rates', icon: 'pi-percentage', routerLink: '/exchange-rates' },
     { label: 'Fiscal Years', icon: 'pi-calendar', routerLink: '/fiscal-years' },
     { label: 'Journal Entries', icon: 'pi-book', routerLink: '/journal-entries' },
   ];
