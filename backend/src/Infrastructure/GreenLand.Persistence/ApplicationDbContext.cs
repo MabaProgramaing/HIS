@@ -320,6 +320,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<TicketComment> TicketComments => Set<TicketComment>();
 
+    public DbSet<OffboardingCase> OffboardingCases => Set<OffboardingCase>();
+
+    public DbSet<OffboardingClearance> OffboardingClearances => Set<OffboardingClearance>();
+
+    public DbSet<ServiceBreak> ServiceBreaks => Set<ServiceBreak>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

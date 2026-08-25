@@ -1506,5 +1506,164 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
   explicit in code comments, not spec-mandated; revisit if a real customer conversation surfaces a
   different expectation.
 
-### Next up: Phase 14 — Offboarding: Offboarding workflow, Final Settlement, Rehire, Service Breaks
-(§97–99, §186–187).
+### 2026-08-25 — Phase 14: Offboarding — Offboarding Workflow, Final Settlement, Rehire, Service
+Breaks — backend done (frontend deferred, out of scope this pass)
+
+Backend: `OffboardingCase` (spec §97-98) follows the established case-management shape (compare
+`DisciplinaryCase`/`Grievance`, Phase 11): a `TerminationReason` enum matching the spec's exact 7-value
+list, `NoticeDate`/`LastWorkingDate` (`DateOnly`), and a 7-state machine (Initiated →
+ManagerAcknowledged → HrReviewed → ClearanceInProgress → ClearanceComplete → FinalSettlementApproved →
+Closed) that only gates on the steps that genuinely block progress — spec §98's 18 "possible steps" would
+make a rigid one-state-per-bullet machine, so Exit Interview/Knowledge Transfer/Experience Certificate are
+recorded as free-text/flag data (`RecordExitInterview`/`RecordKnowledgeTransfer`/
+`MarkExperienceCertificateIssued`, callable anytime pre-Closed, never blocking), and Final
+Payroll/End-of-Service/Final Approval collapse into the single `ApproveFinalSettlement` gate (documented
+in the entity's own doc-comment, the same "document the non-obvious modeling choice" discipline every
+prior phase followed). `OffboardingClearance` is an append-only child row per area — spec's "IT clearance"
+and "Access revocation" collapse into one `AccessRevocation` value (this build has exactly one real system,
+the Identity `AppUser`, to check either against — no separate device/network system exists, so a second
+enum value would be a fake duplicate check); `AssetReturn`/`AccessRevocation`/`LoanSettlement` each get a
+real-data precheck in `CompleteOffboardingClearanceCommandHandler` (no `EmployeeAsset` left `Issued`;
+composes the existing `RevokeEmployeeUserAccountCommandHandler` directly, Phase 13's exact reuse pattern;
+outstanding `EmployeeLoan.Balance` blocks completion unless HR explicitly acknowledges it will be deducted
+from the Final Settlement) — Finance/Department clearance have no real other-system check anywhere in this
+codebase, so they are HR's own recorded sign-off, not a fabricated gate. Pharmacy/Laboratory/Library
+clearances (spec's "if relevant") are created only when the employee's Position's OrgUnit name or Job
+name/category text-matches the area — the one real signal available, no structured department-category
+field exists. `Close` refuses while any clearance is still pending, the same shape as
+`DisciplinaryCase.Close`, and is the only point `Employee.EmploymentStatus` transitions to `Terminated`
+through the real workflow — mirrors `SetEmployeeStatusCommandHandler`'s position-vacating side effect
+(that handler's own doc-comment named this phase as its real replacement; both remain callable since
+removing the blunt override wasn't asked for), then goes further: terminates the active/suspended
+`EmploymentContract` (reusing `TerminateContractCommandHandler`'s exact guard) and closes the open
+`EmploymentAssignment` period (the same step `TransferEmployeeCommandHandler` performs for a transfer).
+
+Final Settlement (spec §99): `FinalSettlementCalculator`, a plain static class (compare
+`WorkforceCostingCalculator`), computes every line from real data — Outstanding Salary and Leave
+Encashment reuse the exact `baseSalary / calendarDaysInPeriod` daily-rate formula already established in
+`PayrollCalculationRunner`/Phase 12's leave-liability report, with the rate period taken from the
+employee's own most recent actually-paid `PayrollRun` (falling back to the calendar month for a
+never-yet-paid employee); Overtime prices any `Validated` overtime dated after the last paid period against
+the same `OvertimeHoursRate` `PayrollComponent` match `PayrollCalculationRunner` uses, honestly 0 if none is
+configured; End-of-Service Benefit uses a documented 21-days-per-completed-year formula (tenure from
+`OriginalHireDate`, less any `ServiceBreak` days flagged `CountsAgainstEndOfService`) — a common regional
+gratuity convention, since no EOS policy configuration entity exists anywhere in this codebase (matches
+`EmployeeLoan`'s "fixed fields, never a DSL" precedent); Loans/Advances sum the full remaining
+`EmployeeLoan.Balance` regardless of `LoanType`. Bonuses/Allowances/Deductions are honestly 0 (no
+pending-balance tracking for any of the three exists outside an already-processed ordinary payroll run
+anywhere in this codebase — HR can add a real amount to the created run via the existing
+`AddManualPayslipLineCommand`, exactly like any other payroll run) and Asset Liabilities is always `null`
+(`EmployeeAsset` carries no cost/value field anywhere in this build). `CalculateFinalSettlementCommand`
+creates the real "Final Payroll" step — a `PayrollRun` of `PayrollRunType.FinalSettlement` (already
+anticipated by Phase 8) seeded with the calculated amounts as ordinary `PayslipLine` rows (synthetic
+null-`PayrollComponentId` lines, the exact shape `PayrollCalculationRunner` already established for its own
+BASIC/LOAN lines) — deliberately does NOT reuse `PayrollCalculationRunner.CalculateForEmployeeAsync`
+wholesale, since that runner's Basic-Salary/loan-installment semantics target a full ordinary pay period,
+not a prorated stint-closing settlement; posts the real leave-encashment ledger entries via
+`LeaveLedgerPoster`; pays off every active loan in full via `EmployeeLoan.ApplyInstallment(Balance)`. The
+run then continues through its own ordinary Draft-through-Posted lifecycle via the existing PayrollRuns
+commands — not reinvented here.
+
+Rehire (spec §186): `Employee.RehireOfEmployeeId` (nullable self-referencing FK), set only via
+`RehireEmployeeCommand`. Deliberately does NOT compose `HireEmployeeCommandHandler` — that command's record
+is client-bound (the `POST /hr/employees` body), so giving it a settable `RehireOfEmployeeId` would let any
+ordinary Hire caller self-link an arbitrary previous employee, the exact "never trust a client-supplied id
+for a sensitive link" bug class the ESS/MSS security discipline (Phase 13) exists to prevent; instead
+`RehireEmployeeCommandHandler` replicates the hire checks directly and calls `Employee.Create` with the one
+parameter only this internal path can set. Eligibility reads `OffboardingCase.RehireEligible` (set by HR
+only at `Close`, spec's "rehire eligibility") from the previous employee's most recent closed case;
+refuses (guard-then-fail) unless eligible or HR passes `OverrideIneligibility` — a simple override, not a
+second approval workflow, since no maker-checker engine exists yet to hang one off. `OriginalHireDate`
+deliberately does NOT carry forward to the new stint (each `Employee` row is a distinct legal employment
+period, matching "creates a genuinely new Employee row"); cross-stint continuity is the
+`RehireOfEmployeeId` link plus a real, auto-created `ServiceBreak` (spec §187) spanning the previous
+stint's `LastWorkingDate` to the new `HireDate`, flagged against all four downstream calculations by
+default (the conservative real default for "not employed here at all").
+
+Service Breaks (spec §187): `ServiceBreak` records real gaps with four `CountsAgainst*` flags
+(Seniority/Leave/Benefits/EndOfService) for whether the gap should interrupt that calculation. Deliberately
+does NOT retrofit every downstream calculator (leave accrual, seniority-based pay, pension) to read these
+flags — an honestly-scoped, explicitly-deferred gap (see below); today they are consumed only by this
+phase's own Final Settlement tenure calculation, the one real in-scope consumer.
+
+7 new entities/enums (`TerminationReason`, `OffboardingCaseStatus`, `OffboardingCase`,
+`OffboardingClearanceArea`, `OffboardingClearanceStatus`, `OffboardingClearance`, `ServiceBreak`) +
+`Employee.RehireOfEmployeeId`, 3 new EF configs, migration `AddHrOffboarding`, 4 new permission codes
+(`hr:offboarding:read/write`, `hr:service-breaks:read/write`; Rehire reuses the existing
+`hr:employees:write`). 39 new Domain tests (`OffboardingCaseTests`, `OffboardingClearanceTests`,
+`ServiceBreakTests`, plus two new `EmployeeTests` cases for the rehire link).
+
+Verified for real, not assumed:
+- `dotnet build` clean (0 errors, 0 warnings introduced); `dotnet test` clean: 353/353 Domain tests (39
+  new), 96/96 Application tests. Migration applied to the local Postgres; all 3 new `hr.*` tables and
+  `Employees.RehireOfEmployeeId` confirmed via `psql`, every pure-calendar-date column confirmed `date`
+  (not `timestamptz`) — the non-UTC-offset bug class fixed in Phases 3/11 did not recur.
+- A full HTTP walkthrough against the running API (login as the seeded dev admin, build a real
+  Organization → Facility → OrgUnit → Job → Position → hire an employee → activate a salaried contract)
+  exercised the entire offboarding lifecycle end-to-end with real assertions: a case created (a duplicate
+  open case for the same employee correctly rejected, 409); acknowledged → HR-reviewed (re-acknowledging
+  an already-reviewed case correctly rejected 409, not 500 — the guard-clause discipline holding under
+  real HTTP, not just unit tests); exit interview/knowledge transfer recorded; clearance started (exactly
+  the 6 core areas created, no Pharmacy/Lab/Library — correct, the test org unit/job names didn't match);
+  completing the clearance stage while clearances were still pending correctly rejected (409); all 6
+  clearances completed; the Final Settlement preview and the actual calculation returned identical
+  hand-verifiable numbers (base salary 1200, daily rate 38.71, 6 completed years of tenure → EOS benefit
+  1200×0 + 6×21×38.71 = 4877.46, matching exactly); the created `PayrollRun` (`FinalSettlement` type,
+  `Calculated` status) and its `Payslip`/`PayslipLine`s (`OUTSTANDING_SALARY`/`EOS_BENEFIT`, net pay
+  6077.47) confirmed via the existing PayrollRuns/Payslips endpoints; the case closed → the employee's
+  `EmploymentStatus` flipped to `Terminated`, the position flipped to `Vacant`, the contract flipped to
+  `Terminated` — all confirmed by re-fetching each resource. A second walkthrough exercised the two
+  highest-risk guard paths specifically: the `LoanSettlement` clearance correctly blocked (409) on a real
+  outstanding `EmployeeLoan` balance without acknowledgement, then completed (204) once acknowledged; a
+  rehire attempt against a case explicitly closed with `RehireEligible=false` was correctly rejected (409)
+  without override and correctly succeeded (201) with explicit override, with the new employee's
+  `RehireOfEmployeeId` link and a real auto-created `ServiceBreak` (exact date span, all four flags true)
+  both confirmed via the API.
+- Caught and fixed two real bugs neither `dotnet build`/`dotnet test` nor the guard-clause self-review
+  could have (both only surfaced under a real Postgres FK constraint, not the tests' in-memory provider):
+  1. Three call sites construct `EmployeeDto` positionally (`GetEmployeeByIdQueryHandler`,
+     `ListEmployeesQueryHandler`, and Phase 13's `MssGetTeamProfileQuery`) — adding
+     `RehireOfEmployeeId` to the record without updating all three failed the build immediately (caught by
+     `dotnet build`, not runtime); fixed by adding the field to all three projections.
+  2. `CalculateFinalSettlementCommandHandler` originally built the new `PayrollRun`, `Payslip`, and every
+     `PayslipLine`, then updated the already-tracked `OffboardingCase.FinalSettlementPayrollRunId` to point
+     at the new run, all in one `SaveChangesAsync` call. `OffboardingCase.FinalSettlementPayrollRunId` and
+     `Payslip.PayrollRunId`/`PayslipLine.PayslipId` are all plain scalar FKs with no navigation property on
+     either side (this build's established shape for master-data-catalog-style references, e.g. the
+     BASIC/LOAN lines), so EF Core's change tracker had no relationship fixup to order the parent inserts
+     ahead of dependents referencing them within a single batch — Postgres rejected the batch with a real
+     foreign-key violation. A unit test never caught this because the Application test suite's in-memory
+     provider doesn't enforce the constraint the same way a real Postgres FK does. Fixed by splitting the
+     handler into save-per-parent steps (save after creating the run, again after the payslip, again
+     before the case update) — the same incremental-`SaveChangesAsync` shape `AddManualPayslipLineCommand`
+     already used, just not one this exact "create-run-and-calculate-in-one-call" combination had
+     exercised before (every prior phase always had Create and Calculate as two separate commands with a
+     save in between).
+- All seeded test data cleaned up afterward — every `hr.*` table touched by the walkthroughs (Employees,
+  Positions, OffboardingCases, OffboardingClearances, ServiceBreaks, PayrollRuns, Payslips, PayslipLines,
+  EmployeeLoans, EmploymentContracts, EmploymentAssignments, Jobs, JobFamilies, OrgUnits, Facilities,
+  Organizations — all confirmed empty before this phase's testing began) truncated back to zero rows,
+  verified via `psql`; the seeded `Permissions`/`Roles`/`AppUsers` catalog (a different schema, real
+  infrastructure, not test data) confirmed untouched, with the 4 new permission codes present.
+
+Deliberately deferred, not built this pass:
+- Frontend: no `his-hr` screens for Offboarding/Final Settlement/Rehire/Service Breaks — explicitly out of
+  scope for this pass per the task brief; a real follow-up, not an oversight (every prior phase built
+  backend and frontend together, this is the first exception).
+- `ServiceBreak`'s `CountsAgainst*` flags are read only by this phase's own Final Settlement tenure
+  calculation. Leave accrual (Phase 7), seniority-based pay/promotion eligibility (Phase 10), and any
+  future pension calculation do not yet consult them — an honest, explicitly-scoped gap (see the entity's
+  own doc-comment), not a fabricated integration; revisit if/when those calculators need real
+  break-adjusted tenure.
+- Phase 12's turnover/leave-liability reports still use `Employee.UpdatedAt` as a termination-date proxy;
+  this phase's real `OffboardingCase.LastWorkingDate` is a "now-available real signal, not yet wired into
+  Phase 12 reports" — explicitly out of scope for this pass per the task brief, not rewired here.
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry).
+- No HR Application-layer (MediatR handler) unit tests exist for any phase — see Phase 9 entry.
+
+### Next up: Phase 14's frontend (Offboarding/Final Settlement/Rehire/Service Breaks screens), then Phase
+15 — Cross-cutting engines: Generic Workflow Engine, Business Rules Engine, Notification Engine,
+Escalation Engine, HR Calendar, Public Holiday Engine (§100–105).

@@ -76,6 +76,17 @@ public sealed class Employee : AuditableEntity
     /// </summary>
     public Guid? UserId { get; private set; }
 
+    /// <summary>
+    /// Set only via <see cref="Create"/>'s <c>rehireOfEmployeeId</c> parameter, itself only ever passed by
+    /// <c>RehireEmployeeCommand</c> (spec §186) -- points at the previous (terminated) <see cref="Employee"/>
+    /// row this one continues. A rehire is deliberately a brand-new row (new <see cref="Id"/>,
+    /// <see cref="HireDate"/>/<see cref="OriginalHireDate"/> both reset to the new stint's start) rather than
+    /// reopening the old one -- each row is a distinct legal employment period. Cross-stint continuity is
+    /// this link plus the <see cref="ServiceBreak"/> row <c>RehireEmployeeCommand</c> auto-creates for the
+    /// gap, not a carried-forward <see cref="OriginalHireDate"/>; see the Phase 14 roadmap note for why.
+    /// </summary>
+    public Guid? RehireOfEmployeeId { get; private set; }
+
     private Employee()
     {
     }
@@ -102,7 +113,8 @@ public sealed class Employee : AuditableEntity
         string? workEmail = null,
         string? addressLine = null,
         string? city = null,
-        string? country = null)
+        string? country = null,
+        Guid? rehireOfEmployeeId = null)
     {
         if (string.IsNullOrWhiteSpace(employeeNumber))
             throw new ArgumentException("Employee number is required.", nameof(employeeNumber));
@@ -144,7 +156,8 @@ public sealed class Employee : AuditableEntity
             CurrentPositionId = currentPositionId,
             CurrentManagerId = currentManagerId,
             Fte = fte,
-            IsActive = true
+            IsActive = true,
+            RehireOfEmployeeId = rehireOfEmployeeId
         };
     }
 

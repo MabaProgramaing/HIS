@@ -67,6 +67,26 @@ public class EmployeeTests
         Assert.Throws<InvalidOperationException>(() => employee.UnlinkUserAccount());
     }
 
+    [Fact]
+    public void Create_WithoutRehireOfEmployeeId_LeavesItNull()
+    {
+        var employee = CreateValidEmployee();
+
+        Assert.Null(employee.RehireOfEmployeeId);
+    }
+
+    [Fact]
+    public void Create_WithRehireOfEmployeeId_SetsLink()
+    {
+        var previousEmployeeId = Guid.NewGuid();
+
+        var employee = Employee.Create(
+            "EMP-0002", PersonName.Create("Jane", "Doe"), Gender.Female, DateOfBirth, HireDate,
+            EmployeeType.FullTime, Guid.NewGuid(), 1.0m, rehireOfEmployeeId: previousEmployeeId);
+
+        Assert.Equal(previousEmployeeId, employee.RehireOfEmployeeId);
+    }
+
     private static Employee CreateValidEmployee() =>
         Employee.Create(
             "EMP-0001", PersonName.Create("Jane", "Doe"), Gender.Female, DateOfBirth, HireDate,

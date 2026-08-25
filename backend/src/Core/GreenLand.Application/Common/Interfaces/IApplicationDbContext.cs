@@ -316,5 +316,11 @@ public interface IApplicationDbContext
 
     DbSet<TicketComment> TicketComments { get; }
 
+    DbSet<OffboardingCase> OffboardingCases { get; }
+
+    DbSet<OffboardingClearance> OffboardingClearances { get; }
+
+    DbSet<ServiceBreak> ServiceBreaks { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

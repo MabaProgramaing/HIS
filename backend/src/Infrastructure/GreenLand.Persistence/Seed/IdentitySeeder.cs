@@ -203,7 +203,11 @@ public static class IdentitySeeder
         ("hr:service-desk:read", "View HR service desk tickets and their comments."),
         ("hr:service-desk:write", "Assign, escalate, resolve, and close HR service desk tickets."),
         ("hr:ess:access", "Employee Self-Service: view and act on your own HR data."),
-        ("hr:mss:access", "Manager Self-Service: view and act on your direct reports' HR data.")
+        ("hr:mss:access", "Manager Self-Service: view and act on your direct reports' HR data."),
+        ("hr:offboarding:read", "View offboarding cases, their clearances, and Final Settlement calculations."),
+        ("hr:offboarding:write", "Run the offboarding workflow: acknowledge, review, clearances, Final Settlement, and case closure."),
+        ("hr:service-breaks:read", "View an employee's recorded service breaks."),
+        ("hr:service-breaks:write", "Record and close an employee's service breaks.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

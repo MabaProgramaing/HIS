@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Employees.Commands.HireEmployee;
+using GreenLand.Application.Features.Hr.Employees.Commands.RehireEmployee;
 using GreenLand.Application.Features.Hr.Employees.Commands.SetEmployeeActive;
 using GreenLand.Application.Features.Hr.Employees.Commands.SetEmployeeStatus;
 using GreenLand.Application.Features.Hr.Employees.Commands.TransferEmployee;
@@ -49,6 +50,17 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     [HttpPost]
     [Idempotent]
     public async Task<IActionResult> Hire(HireEmployeeCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetById), new { id = result.Value, version = "1" }, new { id = result.Value })
+            : result.ToActionResult(this);
+    }
+
+    [HttpPost("rehire")]
+    [Idempotent]
+    public async Task<IActionResult> Rehire(RehireEmployeeCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
 
