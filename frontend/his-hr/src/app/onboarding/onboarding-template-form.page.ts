@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EMPLOYEE_TYPES } from '../employees/employee.models';
 import { Job } from '../jobs/job.models';
@@ -15,7 +17,7 @@ import { OnboardingService } from './onboarding.service';
 @Component({
   selector: 'his-hr-onboarding-template-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, CheckboxModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -36,44 +38,60 @@ import { OnboardingService } from './onboarding.service';
           <div class="template-form__section-title">Scope (leave blank for "applies to everyone")</div>
 
           <div class="template-form__row">
-            <label class="template-form__field">
+            <label class="template-form__field" for="onboarding-jobId-1">
               Job
-              <select class="template-form__select" formControlName="jobId">
-                <option [ngValue]="null">— (any job)</option>
-                @for (job of jobs(); track job.id) {
-                  <option [ngValue]="job.id">{{ job.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="onboarding-jobId-1"
+                formControlName="jobId"
+                [options]="jobs()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="— (any job)"
+                [showClear]="true"
+                fluid
+              />
             </label>
-            <label class="template-form__field">
+            <label class="template-form__field" for="onboarding-employeeType-2">
               Employee Type
-              <select class="template-form__select" formControlName="employeeType">
-                <option [ngValue]="null">— (any type)</option>
-                @for (type of employeeTypes; track type.value) {
-                  <option [ngValue]="type.value">{{ type.label }}</option>
-                }
-              </select>
+              <p-select
+                inputId="onboarding-employeeType-2"
+                formControlName="employeeType"
+                [options]="employeeTypes"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="— (any type)"
+                [showClear]="true"
+                fluid
+              />
             </label>
           </div>
 
           <div class="template-form__row">
-            <label class="template-form__field">
+            <label class="template-form__field" for="onboarding-facilityId-3">
               Facility
-              <select class="template-form__select" formControlName="facilityId">
-                <option [ngValue]="null">— (any facility)</option>
-                @for (facility of facilities(); track facility.id) {
-                  <option [ngValue]="facility.id">{{ facility.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="onboarding-facilityId-3"
+                formControlName="facilityId"
+                [options]="facilities()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="— (any facility)"
+                [showClear]="true"
+                fluid
+              />
             </label>
-            <label class="template-form__field">
+            <label class="template-form__field" for="onboarding-orgUnitId-4">
               Org Unit
-              <select class="template-form__select" formControlName="orgUnitId">
-                <option [ngValue]="null">— (any org unit)</option>
-                @for (unit of orgUnits(); track unit.id) {
-                  <option [ngValue]="unit.id">{{ unit.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="onboarding-orgUnitId-4"
+                formControlName="orgUnitId"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="— (any org unit)"
+                [showClear]="true"
+                fluid
+              />
             </label>
           </div>
 
@@ -92,8 +110,8 @@ import { OnboardingService } from './onboarding.service';
                 </div>
                 <div class="template-form__row">
                   <gl-input label="Description" formControlName="description" />
-                  <label class="template-form__checkbox">
-                    <input type="checkbox" formControlName="isMandatory" />
+                  <label class="template-form__checkbox" [attr.for]="'onboarding-mandatory-' + i">
+                    <p-checkbox [inputId]="'onboarding-mandatory-' + i" [binary]="true" formControlName="isMandatory" />
                     Mandatory
                   </label>
                 </div>
@@ -135,7 +153,7 @@ export class OnboardingTemplateFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly employeeTypes = EMPLOYEE_TYPES;
+  protected readonly employeeTypes = [...EMPLOYEE_TYPES];
   protected readonly jobs = signal<Job[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
