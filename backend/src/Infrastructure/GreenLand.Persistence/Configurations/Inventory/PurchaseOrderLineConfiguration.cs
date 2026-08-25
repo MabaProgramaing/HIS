@@ -17,6 +17,7 @@ public sealed class PurchaseOrderLineConfiguration : IEntityTypeConfiguration<Pu
         builder.Property(l => l.OrderedQuantity).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.ReceivedQuantity).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.BonusQuantity).HasPrecision(18, 4);
+        builder.Property(l => l.UnitCost).HasPrecision(18, 4);
 
         builder.Ignore(l => l.RemainingQuantity);
         builder.Ignore(l => l.IsFullyReceived);

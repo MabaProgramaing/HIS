@@ -19,6 +19,7 @@ export class InventoryNavComponent {
     { label: 'Stock Overview', icon: 'pi-chart-bar', routerLink: '/stock-overview' },
     { label: 'Warehouse Shortages', icon: 'pi-exclamation-triangle', routerLink: '/warehouse-shortages' },
     { label: 'Expiring Stock', icon: 'pi-calendar-times', routerLink: '/expiring-stock' },
+    { label: 'Stock Valuation', icon: 'pi-wallet', routerLink: '/stock-valuation' },
     { label: 'Ledger', icon: 'pi-book', routerLink: '/ledger' },
   ];
 }

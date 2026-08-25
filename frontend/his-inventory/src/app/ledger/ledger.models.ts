@@ -139,3 +139,35 @@ export interface ExpiringStockReport {
   totalRows: number;
   lines: ExpiringStockLine[];
 }
+
+export interface StockValuationLine {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  quantityOnHand: number;
+  unitCost: number | null;
+  estimatedValue: number | null;
+  hasKnownCost: boolean;
+}
+
+export interface StockValuationSummary {
+  totalRows: number;
+  rowsWithKnownCost: number;
+  rowsWithUnknownCost: number;
+  totalEstimatedValue: number;
+}
+
+/**
+ * IsApproximate is always true and ApproximationNote always populated for this report -- it is not
+ * true FIFO/weighted-average costing, only last-known-cost x on-hand-quantity. Surface both
+ * prominently in the UI rather than treating them as incidental metadata.
+ */
+export interface StockValuationReport {
+  summary: StockValuationSummary;
+  lines: StockValuationLine[];
+  isApproximate: boolean;
+  approximationNote: string;
+}

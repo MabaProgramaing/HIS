@@ -16,7 +16,8 @@ public sealed record CreateGoodsReceiptLineInput(
     decimal? QuantityInCartons = null,
     decimal? BonusQuantity = null,
     string? LotNumber = null,
-    DateOnly? ExpiryDate = null);
+    DateOnly? ExpiryDate = null,
+    decimal? UnitCost = null);
 
 public sealed record CreateGoodsReceiptCommand(
     Guid PurchaseOrderId,

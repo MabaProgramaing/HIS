@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Phase 6)_
+_Last updated: 2026-08-25 (Phase 7)_
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
@@ -36,7 +36,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 4. Lot/batch and expiry tracking on the ledger, for real (not just decorative flags) — **done, see below**.
 5. Warehouse-to-warehouse transfers with a shortage pre-validation guard — **done, see below**.
 6. Bonus/free-goods quantity + UOM carton conversion on Purchase Order lines — **done, see below**.
-7. Stock valuation report (adds `UnitCost` to PO/Receipt lines).
+7. Stock valuation report (adds `UnitCost` to PO/Receipt lines) — **done, see below**.
 8. Cycle counting workflow.
 9. Supplier evaluation/scorecarding (3 data-derived criteria, no fabricated scores).
 10. UI workflow polish pass 2 (quick actions, role-scoped dashboard).
@@ -47,6 +47,64 @@ Each phase gets its own "Done" entry below as it lands, per the plan's working r
 
 ## Done
 
+- **Phase 7 of the 12-phase roadmap: Stock Valuation report (adds `UnitCost` to PO/Receipt lines).**
+  Added `UnitCost` (nullable `decimal`, must be `>= 0` if set — same validation shape as `BonusQuantity`
+  in Phase 6) to both `PurchaseOrderLine` and `GoodsReceiptLine`. `CreatePurchaseOrderLineInput` and
+  `CreateGoodsReceiptLineInput` each gained an optional `UnitCost` that flows straight through
+  `PurchaseOrder.AddLine`/`GoodsReceipt.AddLine` into the entity factory methods, with a matching
+  FluentValidation `GreaterThanOrEqualTo(0).When(HasValue)` rule alongside the existing
+  `BonusQuantity` rule. `PurchaseOrderLineDto`/`GoodsReceiptLineDto` and their query-handler
+  projections (`GetPurchaseOrderByIdQueryHandler`, `GetGoodsReceiptByIdQueryHandler`) surface the new
+  field.
+  New read-only report: `GetStockValuationQuery`/`GetStockValuationQueryHandler`
+  (`GET /inventory/ledger/valuation`, reusing the existing `inventory:reports:read` permission code —
+  the same one `GetWarehouseShortagesQuery`/`GetExpiringStockQuery` already use, no new code needed).
+  For each (item, warehouse) with non-zero on-hand quantity (same ledger-aggregation pattern as
+  `GetStockOverviewQueryHandler`/`GetWarehouseShortagesQueryHandler`: materialize transactions to a
+  `List<>` before the `GroupBy`/conditional `Sum`, since Npgsql cannot translate the
+  `InventoryTransaction.IsInbound(...) ? Quantity : -Quantity` expression inside an aggregate), the
+  handler finds each item's most recent `GoodsReceiptLine.UnitCost` (joined to `GoodsReceipt.ReceivedAt`
+  to pick the latest by date, not by insertion order) and multiplies by on-hand quantity for an
+  `EstimatedValue`. Deliberate design calls, each noted in the response DTO's own doc comment so the
+  reasoning travels with the code:
+  - Cost is sourced from `GoodsReceiptLine.UnitCost` (what was actually paid on arrival), never
+    `PurchaseOrderLine.UnitCost` (only the agreed/quoted price) — the PO-line field exists for future
+    quote-vs-actual comparison reporting, out of scope this phase, not for valuation itself.
+  - Cost is keyed by item only, not by (item, warehouse) — a receipt's cost is item-level information;
+    the same last-known cost is applied to that item's balance in every warehouse. This is called out
+    explicitly in a test (`Handle_MultiWarehouseBalances_AggregatePerWarehouse`) so it reads as an
+    intentional approximation-report property, not a latent bug.
+  - Items with no `GoodsReceiptLine.UnitCost` ever recorded show `UnitCost`/`EstimatedValue` as `null`
+    and `HasKnownCost: false` — never defaulted to zero, which would silently understate the total and
+    look like a real (if low) valuation rather than an admitted gap.
+  - The report is explicitly **not** FIFO/weighted-average costing — it does not track cost layers
+    across multiple receipts of stock still on hand, just last-known-cost x current-quantity. This is
+    the same limitation flagged in this session's earlier audit as a real, disclosed gap rather than
+    something to quietly build around. `StockValuationReportDto` carries `IsApproximate: true` and a
+    populated `ApproximationNote` string on every response (not just as a doc comment) specifically so
+    API consumers can't miss it, and the frontend surfaces the same note in an unmissable, non-closable
+    warning banner rather than a caption.
+  Frontend: new `frontend/his-inventory/src/app/stock-valuation/` page mirroring
+  `warehouse-shortages/`'s shape (search + warehouse filter, KPI cards, PrimeNG table), added to
+  `app.routes.ts` and `InventoryNavComponent`. KPIs: estimated total value, stocked-line count, and an
+  "Unknown Cost" count called out in warning styling. Table rows for items with `hasKnownCost: false`
+  show an "Unknown" tag in the cost column and an em-dash in the value column instead of `0.00`, so an
+  unpriced item never reads as "worth nothing" at a glance.
+  Explicitly out of scope, per the plan: no FIFO/LIFO/weighted-average cost-layer tracking; no changes
+  to how ledger transactions themselves work; no cost-editing/audit-trail UI beyond capturing
+  `UnitCost` at PO/Receipt-line creation time (matching how `BonusQuantity` was scoped in Phase 6).
+  Verified: `dotnet build -c Release` clean (0 errors); `dotnet test -c Release --no-build`
+  **475/475 Domain + 437/437 Application passing, identically across 3 repeated runs** (up from
+  468/431 in Phase 6 — 7 new Domain tests for `UnitCost` validation on both line types, 6 new
+  Application tests for `GetStockValuationQueryHandler` covering known-cost valuation, unknown-cost
+  items showing as unknown not zero, most-recent-receipt-by-date cost selection across multiple
+  receipts, multi-warehouse balance aggregation, warehouse filtering, and the empty-result case);
+  `dotnet ef migrations add AddUnitCostToOrderLines` generated and the file read back to confirm
+  exactly the two expected `AddColumn` calls (`PurchaseOrderLines.UnitCost`,
+  `GoodsReceiptLines.UnitCost`), nothing else — **not yet applied to a live database**, same standing
+  no-Postgres-in-dev-env gap as prior phases; `npx nx run-many --target=lint,test,build
+  --projects=his-inventory --skip-nx-cache` clean (lint 0 errors, 2/2 existing Jest tests passing,
+  production build succeeded, new `stock-valuation-page` lazy chunk present in the build output).
 - **Phase 6 of the 12-phase roadmap: bonus/free-goods quantity + UOM carton conversion on Purchase Order/Goods Receipt lines.**
   Added `Item.UnitsPerCarton` (nullable `decimal`, must be `> 0` if set — validated in `Item.Create`/`Update`
   exactly like the existing `MinQuantity` non-negative check) as the item's optional carton-packaging

@@ -99,7 +99,7 @@ public sealed class CreateGoodsReceiptCommandHandler(
                 return Result.Failure<Guid>(Error.Validation("GoodsReceipt.OverReceipt", ex.Message));
             }
 
-            goodsReceipt.AddLine(lineInput.PurchaseOrderLineId, poLine.ItemId, effectiveQuantity, lineInput.BonusQuantity);
+            goodsReceipt.AddLine(lineInput.PurchaseOrderLineId, poLine.ItemId, effectiveQuantity, lineInput.BonusQuantity, lineInput.UnitCost);
         }
 
         await unitOfWork.Repository<GoodsReceipt>().AddAsync(goodsReceipt, cancellationToken);

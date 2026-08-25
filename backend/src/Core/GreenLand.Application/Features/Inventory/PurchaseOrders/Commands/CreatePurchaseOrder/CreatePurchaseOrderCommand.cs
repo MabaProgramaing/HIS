@@ -14,7 +14,8 @@ public sealed record CreatePurchaseOrderLineInput(
     Guid ItemId,
     decimal? OrderedQuantity = null,
     decimal? OrderedQuantityInCartons = null,
-    decimal? BonusQuantity = null);
+    decimal? BonusQuantity = null,
+    decimal? UnitCost = null);
 
 public sealed record CreatePurchaseOrderCommand(
     Guid SupplierId, Guid WarehouseId, IReadOnlyList<CreatePurchaseOrderLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission

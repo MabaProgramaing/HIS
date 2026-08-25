@@ -15,6 +15,9 @@ public sealed class PurchaseOrderLine
     /// <summary>Extra free-of-charge quantity the supplier may send on top of OrderedQuantity (e.g. "10 ordered + 1 free").</summary>
     public decimal? BonusQuantity { get; private set; }
 
+    /// <summary>Agreed per-unit cost for this line, in the item's base UOM. Optional -- not every PO records cost.</summary>
+    public decimal? UnitCost { get; private set; }
+
     /// <summary>The maximum quantity that can legitimately be received against this line, ordered plus any bonus.</summary>
     public decimal MaxReceivableQuantity => OrderedQuantity + (BonusQuantity ?? 0);
 
@@ -26,7 +29,8 @@ public sealed class PurchaseOrderLine
     {
     }
 
-    internal static PurchaseOrderLine Create(Guid itemId, decimal orderedQuantity, decimal? bonusQuantity = null)
+    internal static PurchaseOrderLine Create(
+        Guid itemId, decimal orderedQuantity, decimal? bonusQuantity = null, decimal? unitCost = null)
     {
         if (itemId == Guid.Empty)
             throw new ArgumentException("Item is required.", nameof(itemId));
@@ -37,11 +41,15 @@ public sealed class PurchaseOrderLine
         if (bonusQuantity is < 0)
             throw new ArgumentOutOfRangeException(nameof(bonusQuantity), "Bonus quantity cannot be negative.");
 
+        if (unitCost is < 0)
+            throw new ArgumentOutOfRangeException(nameof(unitCost), "Unit cost cannot be negative.");
+
         return new PurchaseOrderLine
         {
             ItemId = itemId,
             OrderedQuantity = orderedQuantity,
             BonusQuantity = bonusQuantity,
+            UnitCost = unitCost,
             ReceivedQuantity = 0
         };
     }

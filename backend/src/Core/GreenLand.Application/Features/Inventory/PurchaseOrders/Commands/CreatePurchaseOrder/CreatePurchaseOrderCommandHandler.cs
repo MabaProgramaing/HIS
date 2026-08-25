@@ -63,7 +63,7 @@ public sealed class CreatePurchaseOrderCommandHandler(
             request.WarehouseId);
 
         for (var i = 0; i < request.Lines.Count; i++)
-            purchaseOrder.AddLine(request.Lines[i].ItemId, effectiveQuantities[i], request.Lines[i].BonusQuantity);
+            purchaseOrder.AddLine(request.Lines[i].ItemId, effectiveQuantities[i], request.Lines[i].BonusQuantity, request.Lines[i].UnitCost);
 
         await unitOfWork.Repository<PurchaseOrder>().AddAsync(purchaseOrder, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
