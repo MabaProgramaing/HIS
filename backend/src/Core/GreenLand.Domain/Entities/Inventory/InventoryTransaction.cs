@@ -71,6 +71,20 @@ public sealed class InventoryTransaction : AuditableEntity
         };
     }
 
+    /// <summary>
+    /// Deliberate, narrow exception to this entity's append-only immutability: corrects only the free-text
+    /// ReferenceNumber/ReasonCode metadata fields (e.g. a typo in a requisition slip number). Quantity,
+    /// Type, ItemId, WarehouseId, and every other field that affects stock balance or the ledger's
+    /// historical shape remain permanently fixed at creation -- this method cannot touch them. Because
+    /// these two fields are pure documentation of "why"/"what paperwork," not "how much moved," correcting
+    /// a typo here does not require a reversal-and-repost the way a quantity or type error would.
+    /// </summary>
+    public void CorrectReference(string? newReferenceNumber, string? newReasonCode)
+    {
+        ReferenceNumber = string.IsNullOrWhiteSpace(newReferenceNumber) ? null : newReferenceNumber.Trim();
+        ReasonCode = string.IsNullOrWhiteSpace(newReasonCode) ? null : newReasonCode.Trim();
+    }
+
     public static bool IsInbound(InventoryTransactionType type) =>
         type is InventoryTransactionType.OpeningBalance or InventoryTransactionType.Receipt
             or InventoryTransactionType.PositiveAdjustment or InventoryTransactionType.TransferIn;

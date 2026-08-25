@@ -95,6 +95,17 @@ public sealed class Warehouse : AuditableEntity
         IsDepartmentDestination = isDepartmentDestination;
     }
 
+    /// <summary>
+    /// Targeted update for the manager contact fields only -- used by the small
+    /// UpdateWarehouseManagerCommand so correcting a phone number after staff turnover doesn't require
+    /// round-tripping every other warehouse field through the full Update method.
+    /// </summary>
+    public void UpdateManagerContact(string? managerName, string? managerContact)
+    {
+        ManagerName = string.IsNullOrWhiteSpace(managerName) ? null : managerName.Trim();
+        ManagerContact = string.IsNullOrWhiteSpace(managerContact) ? null : managerContact.Trim();
+    }
+
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;

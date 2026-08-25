@@ -55,6 +55,10 @@ export class WarehouseService {
     return this.apiClient.put<void>(`/inventory/warehouses/${id}/active`, { isActive });
   }
 
+  updateManager(id: string, managerName: string | null, managerContact: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/inventory/warehouses/${id}/manager`, { managerName, managerContact });
+  }
+
   setLocationActive(warehouseId: string, locationId: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/inventory/warehouses/${warehouseId}/locations/${locationId}/active`, {
       isActive,

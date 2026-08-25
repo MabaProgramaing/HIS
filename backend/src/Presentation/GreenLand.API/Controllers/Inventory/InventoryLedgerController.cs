@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Inventory.Ledger.Commands.CorrectTransactionReference;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.PostInventoryTransaction;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.ReverseInventoryTransaction;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
@@ -100,6 +101,24 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Corrects only the ReferenceNumber/ReasonCode metadata on an already-posted transaction (e.g. a
+    /// typo in a requisition slip number). Quantity, type, item, and warehouse remain fully immutable --
+    /// use <see cref="ReverseTransaction"/> for any correction that affects stock balance.
+    /// </summary>
+    /// <param name="id">The id of the transaction whose reference metadata should be corrected.</param>
+    [HttpPut("transactions/{id:guid}/reference")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> CorrectTransactionReference(
+        Guid id, [FromBody] CorrectTransactionReferenceRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new CorrectTransactionReferenceCommand(id, request.NewReferenceNumber, request.NewReasonCode), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     /// <summary>Gets the current on-hand quantity for an item in a warehouse, derived by summing the ledger.</summary>
     [HttpGet("balance")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -196,3 +215,5 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
 }
 
 public sealed record ReverseTransactionRequest(string ReasonCode);
+
+public sealed record CorrectTransactionReferenceRequest(string? NewReferenceNumber, string? NewReasonCode);

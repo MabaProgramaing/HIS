@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 22)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 23)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -27,7 +27,9 @@ pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`.
 20. Charting Library Integration & Dashboard Data Layer — **done, see below**.
 21. Dashboard Chart Widgets & Quick-Action Tiles — **done, see below**.
 22. RTL Coverage Sweep for New & High-Traffic Pages — **done, see below**.
-23-26. (not yet started — see the plan file for full phase descriptions)
+23. Targeted Inline-Edit UX Endpoints (small partial-update commands where a full-form round-trip is
+    poor UX) — **done, see below**.
+24-26. (not yet started — see the plan file for full phase descriptions)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -91,6 +93,82 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 23 of the second roadmap: Targeted Inline-Edit UX Endpoints.** The user gave general (not
+  case-specific) permission to add small, targeted backend endpoints wherever a full-form edit
+  round-trip is genuinely poor UX. Picked and implemented exactly 3 concrete, justified cases — no
+  generic reflection-based partial-update framework, no application to any entity/field beyond these:
+  - **Case 1 — Warehouse `IsActive` toggle: confirmed already done, no change made.**
+    `SetWarehouseActiveCommand`/`Handler` (from an earlier phase) already takes only `Id`+`IsActive`,
+    already implements `IAuditableAction`, and the frontend already calls it directly from the
+    warehouse list row without opening the full Edit Warehouse dialog — it was already the minimal,
+    targeted shape this phase asks for. Considered adding an optional `Reason` field (e.g.
+    distinguishing "renovation" from "permanent closure" in the audit trail) but did not: this app's
+    `ConfirmDialogService` (`frontend/his-shared/src/lib/ui/confirm-dialog/confirm-dialog.service.ts`)
+    has no text-input capability — every deactivate-with-detail flow in this app (e.g. the ledger
+    page's reversal reason) instead uses an inline `<input>` next to the row, not the confirm dialog.
+    Adding a whole new inline-input UI just to carry an optional reason for a field no other part of
+    the app currently surfaces would be speculative scope creep the user's standing rules explicitly
+    warn against; skipped rather than invented.
+  - **Case 2 — `UpdateWarehouseManagerCommand` (new).** Backend:
+    `backend/src/Core/GreenLand.Application/Features/Inventory/Warehouses/Commands/UpdateWarehouseManager/`
+    (command + FluentValidation validator + handler), reusing the existing `inventory:warehouses:write`
+    permission and implementing `IAuditableAction`. Added `Warehouse.UpdateManagerContact(managerName,
+    managerContact)` to `backend/src/Core/GreenLand.Domain/Entities/Inventory/Warehouse.cs` — a narrow
+    mutator touching only those two fields, alongside the existing full `Update()`. Wired at
+    `PUT /api/v1/inventory/warehouses/{id}/manager` on `WarehousesController`. Frontend: a pencil-icon
+    button in a new "Manager" column on the warehouse list table opens a tiny 2-field
+    `p-dialog` (Manager Name + Manager Contact only) instead of the full Edit Warehouse dialog —
+    `frontend/his-inventory/src/app/warehouses/warehouse-list.page.ts`, new `warehouseService.updateManager()`
+    call in `warehouse.service.ts`.
+  - **Case 3 — `CorrectTransactionReferenceCommand` (new), with a deliberate, narrow exception to
+    `InventoryTransaction`'s append-only immutability.** `InventoryTransaction.cs` previously had zero
+    mutator methods post-construction — genuinely fully immutable. Added exactly one:
+    `CorrectReference(newReferenceNumber, newReasonCode)`, which touches only those two free-text
+    metadata fields and nothing else (not `Quantity`, `Type`, `ItemId`, `WarehouseId`, or any field
+    that affects stock balance or the ledger's historical shape — those remain permanently fixed and
+    still require the existing reversal-and-repost flow for any correction). This is safe because
+    `ReferenceNumber`/`ReasonCode` are pure documentation of "why"/"what paperwork," never inputs to
+    the balance-derivation math (`GetStockBalanceQueryHandler` sums `Quantity` by `Type`, never reads
+    these fields) — correcting a typo in a requisition slip number carries no risk of silently
+    rewriting stock history the way a quantity/type edit would. Backend command + validator + handler
+    at `backend/src/Core/GreenLand.Application/Features/Inventory/Ledger/Commands/CorrectTransactionReference/`,
+    reusing `inventory:ledger:write` and implementing `IAuditableAction`; the handler reads/writes
+    through `IApplicationDbContext` directly (tracked entity) rather than the generic repository's
+    `GetByIdAsync`+`Update()` pair, because that pair's `AsNoTracking()` read followed by a re-attach
+    collides when a Post and a Correct run in the same DbContext scope (caught by the pipeline
+    integration test below) — same direct-`dbContext` pattern
+    `ReverseInventoryTransactionCommandHandler` already uses for its own reads. Wired at
+    `PUT /api/v1/inventory/ledger/transactions/{id}/reference` on `InventoryLedgerController`. Frontend:
+    a pencil icon on the Reference # column in the Ledger page's transaction history table opens a
+    tiny 2-field dialog (Reference Number + Reason Code) — `frontend/his-inventory/src/app/ledger/ledger.page.ts`,
+    new `ledgerService.correctTransactionReference()` call in `ledger.service.ts`. Not added to the
+    Phase 16 Issues list page (the task's "and/or" made this optional) — the Ledger page is the single
+    canonical place this affordance lives, avoiding a duplicate edit path for the same underlying data.
+  - **`IAuditableAction` accuracy note:** the phase brief assumed `IAuditableAction` carries
+    `OldValueJson`/`NewValueJson` fields for before/after capture. It does not —
+    `backend/src/Core/GreenLand.Application/Common/Messaging/IAuditableAction.cs` only exposes
+    `EntityName`/`EntityId`, and `AuditLoggingBehavior` writes a generic
+    `"{CommandName} executed successfully."` summary, not per-field diffs. Both new commands still
+    implement `IAuditableAction` as specified (correct entity name/id, verified via a real pipeline
+    test per command), but no old/new value diff is recorded for either — that would be a separate,
+    larger change to the audit infrastructure itself, out of scope here.
+  - **Tests:** `UpdateWarehouseManagerCommandHandlerTests.cs` and
+    `CorrectTransactionReferenceCommandHandlerTests.cs` (happy path, null-clears-fields, not-found) in
+    the corresponding `backend/tests/GreenLand.Application.Tests/Features/Inventory/...` folders, plus
+    two new tests added to the existing
+    `AuditLoggingBehaviorThroughPipelineTests.cs` — one per new command — confirming each writes exactly
+    one `AuditLog` row with the correct `Action`/`EntityName`/`EntityId` when run through the real
+    MediatR pipeline (not just the handler directly).
+  - **Verification:** `dotnet build -c Release` 0 errors. `dotnet test -c Release --no-build` run 3
+    consecutive times: 545 Domain + 510 Application = 1055 total, all passed, all 3 runs identical.
+    `nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` clean — lint clean,
+    2/2 Jest tests passed, production build succeeded with no `anyComponentStyle` budget warnings (the
+    new table-cell layout for the Manager/Reference edit affordances was done via inline `style`
+    attributes rather than new SCSS classes specifically to stay under the existing 6KB/file budget,
+    which the first pass of dedicated SCSS classes exceeded by ~150 bytes on both
+    `warehouse-list.page.scss` and `ledger.page.scss`).
+  - No EF migration needed — both cases update existing columns only.
 
 - **Phase 22 of the second roadmap: RTL Coverage Sweep for New & High-Traffic Pages.** A targeted
   (explicitly NOT exhaustive) follow-up to Phase 14's app-shell RTL infrastructure, sweeping the

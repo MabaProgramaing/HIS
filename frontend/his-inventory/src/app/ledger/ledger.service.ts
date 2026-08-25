@@ -97,4 +97,15 @@ export class LedgerService {
       idempotencyKey,
     );
   }
+
+  correctTransactionReference(
+    transactionId: string,
+    newReferenceNumber: string | null,
+    newReasonCode: string | null,
+  ): Observable<void> {
+    return this.apiClient.put<void>(`/inventory/ledger/transactions/${transactionId}/reference`, {
+      newReferenceNumber,
+      newReasonCode,
+    });
+  }
 }

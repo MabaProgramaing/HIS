@@ -214,7 +214,16 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
                       {{ typeLabel(row.transaction.type) }}
                     </span>
                   </td>
-                  <td>{{ row.transaction.referenceNumber || row.transaction.reasonCode || '—' }}</td>
+                  <td style="display: flex; align-items: center; gap: var(--gl-space-2)">
+                    <span>{{ row.transaction.referenceNumber || row.transaction.reasonCode || '—' }}</span>
+                    <p-button
+                      severity="secondary"
+                      [text]="true"
+                      icon="pi pi-pencil"
+                      ariaLabel="Correct reference"
+                      (onClick)="startCorrectReference(row.transaction)"
+                    />
+                  </td>
                   <td class="ledger-page__qty-col" [class.ledger-page__qty--out]="direction(row.transaction.type) === 'Outbound'">
                     {{ direction(row.transaction.type) === 'Outbound' ? '-' : '+' }}{{ row.transaction.quantity }}
                   </td>
@@ -256,6 +265,40 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
               </ng-template>
             </p-table>
           </div>
+
+          <p-dialog
+            header="Correct Reference"
+            [(visible)]="correctReferenceDialogVisible"
+            [modal]="true"
+            [style]="{ width: '24rem' }"
+            [closable]="!correctingReference()"
+          >
+            <p class="ledger-page__hint">
+              Corrects only the reference/reason metadata on this posted transaction -- quantity, type,
+              item, and warehouse remain unchanged. Use Reverse instead if the quantity or type was wrong.
+            </p>
+            <form [formGroup]="correctReferenceForm" (ngSubmit)="saveCorrectedReference()" class="ledger-page__post-form">
+              <label class="ledger-page__field">
+                Reference Number
+                <input pInputText formControlName="referenceNumber" />
+              </label>
+              <label class="ledger-page__field">
+                Reason Code
+                <input pInputText formControlName="reasonCode" />
+              </label>
+              <div class="ledger-page__dialog-actions">
+                <p-button
+                  type="button"
+                  severity="secondary"
+                  [text]="true"
+                  label="Cancel"
+                  [disabled]="correctingReference()"
+                  (onClick)="correctReferenceDialogVisible.set(false)"
+                />
+                <p-button type="submit" [loading]="correctingReference()" label="Save Changes" />
+              </div>
+            </form>
+          </p-dialog>
 
           <p-dialog
             header="Post Transaction"
@@ -371,10 +414,18 @@ export class LedgerPage {
   protected readonly reversing = signal(false);
   protected readonly reversingTransactionId = signal<string | null>(null);
   protected readonly postDialogVisible = signal(false);
+  protected readonly correctReferenceDialogVisible = signal(false);
+  protected readonly correctingReference = signal(false);
+  private correctingTransactionId: string | null = null;
 
   protected readonly itemControl = this.formBuilder.control<string | null>(null);
   protected readonly warehouseControl = this.formBuilder.control<string | null>(null);
   protected readonly reverseReasonControl = this.formBuilder.nonNullable.control('', Validators.required);
+
+  protected readonly correctReferenceForm = this.formBuilder.nonNullable.group({
+    referenceNumber: [''],
+    reasonCode: [''],
+  });
 
   protected readonly postForm = this.formBuilder.nonNullable.group({
     type: ['Receipt' as InventoryTransactionType, Validators.required],
@@ -596,6 +647,44 @@ export class LedgerPage {
     link.download = `ledger-${item?.code ?? 'item'}-${warehouseCode}-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  protected startCorrectReference(transaction: InventoryTransaction): void {
+    this.correctingTransactionId = transaction.id;
+    this.correctReferenceForm.setValue({
+      referenceNumber: transaction.referenceNumber ?? '',
+      reasonCode: transaction.reasonCode ?? '',
+    });
+    this.correctReferenceDialogVisible.set(true);
+  }
+
+  protected saveCorrectedReference(): void {
+    const transactionId = this.correctingTransactionId;
+    const itemId = this.itemControl.value;
+    const warehouseId = this.warehouseControl.value;
+
+    if (!transactionId || !itemId || !warehouseId) {
+      return;
+    }
+
+    const value = this.correctReferenceForm.getRawValue();
+    this.correctingReference.set(true);
+
+    this.ledgerService
+      .correctTransactionReference(transactionId, value.referenceNumber || null, value.reasonCode || null)
+      .subscribe({
+        next: () => {
+          this.toastService.success('Transaction reference corrected.');
+          this.correctingReference.set(false);
+          this.correctReferenceDialogVisible.set(false);
+          this.correctingTransactionId = null;
+          this.refresh(itemId, warehouseId);
+        },
+        error: (error: { error?: { detail?: string } }) => {
+          this.toastService.error(error.error?.detail ?? 'Failed to correct transaction reference.');
+          this.correctingReference.set(false);
+        },
+      });
   }
 
   protected startReversal(transactionId: string): void {

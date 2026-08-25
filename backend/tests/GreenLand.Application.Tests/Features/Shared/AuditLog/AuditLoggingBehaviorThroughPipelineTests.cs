@@ -1,7 +1,10 @@
 using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Inventory.Ledger.Commands.CorrectTransactionReference;
+using GreenLand.Application.Features.Inventory.Ledger.Commands.PostInventoryTransaction;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
 using GreenLand.Application.Features.Inventory.Warehouses.Commands.CreateWarehouse;
+using GreenLand.Application.Features.Inventory.Warehouses.Commands.UpdateWarehouseManager;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -107,6 +110,61 @@ public sealed class AuditLoggingBehaviorThroughPipelineTests : IDisposable
 
         var rows = await _fixture.DbContext.AuditLogs.ToListAsync();
         Assert.Empty(rows);
+    }
+
+    [Fact]
+    public async Task UpdateWarehouseManagerCommand_OnSuccess_WritesAuditLogRow()
+    {
+        var warehouse = Warehouse.Create("WH-AUDIT-MGR", "Audit Manager Warehouse");
+        _fixture.DbContext.Warehouses.Add(warehouse);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var sender = _provider.GetRequiredService<ISender>();
+
+        var result = await sender.Send(new UpdateWarehouseManagerCommand(warehouse.Id, "New Manager", "new@example.com"));
+
+        Assert.True(result.IsSuccess);
+
+        var rows = await _fixture.DbContext.AuditLogs.ToListAsync();
+        var row = Assert.Single(rows);
+        Assert.Equal(nameof(UpdateWarehouseManagerCommand), row.Action);
+        Assert.Equal("Warehouse", row.EntityName);
+        Assert.Equal(warehouse.Id.ToString(), row.EntityId);
+    }
+
+    [Fact]
+    public async Task CorrectTransactionReferenceCommand_OnSuccess_WritesAuditLogRow()
+    {
+        var category = ItemCategory.Create("CAT-AUDIT-2", "Audit Category Two");
+        var uom = UnitOfMeasure.Create("EA-AUDIT-2", "Each");
+        var item = Item.Create("ITEM-AUDIT-2", "Audit Item Two", category.Id, uom.Id);
+        var warehouse = Warehouse.Create("WH-AUDIT-4", "Audit Warehouse Four");
+
+        _fixture.DbContext.ItemCategories.Add(category);
+        _fixture.DbContext.UnitsOfMeasure.Add(uom);
+        _fixture.DbContext.Items.Add(item);
+        _fixture.DbContext.Warehouses.Add(warehouse);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var sender = _provider.GetRequiredService<ISender>();
+
+        var postResult = await sender.Send(
+            new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, item.Id, warehouse.Id, 5m, null, "REQ-TYPO", null));
+        Assert.True(postResult.IsSuccess);
+
+        var correctResult = await sender.Send(
+            new CorrectTransactionReferenceCommand(postResult.Value, "REQ-CORRECT", null));
+        Assert.True(correctResult.IsSuccess);
+
+        var rows = await _fixture.DbContext.AuditLogs
+            .Where(r => r.Action == nameof(CorrectTransactionReferenceCommand))
+            .ToListAsync();
+
+        var row = Assert.Single(rows);
+        Assert.Equal("InventoryTransaction", row.EntityName);
+        Assert.Equal(postResult.Value.ToString(), row.EntityId);
     }
 
     public void Dispose()
