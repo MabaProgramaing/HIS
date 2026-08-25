@@ -66,6 +66,16 @@ payable employees. `CreateInsuranceEnrollment` (dependent-ownership) and `Schedu
 (small inputs, so mostly clarity -- the insurance one now reads as an explicit ownership check).
 All three preserve the same validation outcomes and error codes.
 
+### P3 — Duplication
+
+**Shared the ItemDto projection** across ListItems / GetItemById / GetItemByBarcode, which each
+carried an identical copy of the category + base-UoM double join and 15-field mapping. Extracted
+to a `ProjectToDto` IQueryable extension (stays a query composition, so EF still emits one SQL
+statement per query); the 50 existing item query tests pass unchanged.
+
+**Shared the purchase-order status→severity map** (frontend) that the list and detail pages had
+each defined locally and identically; moved next to `PurchaseOrderStatus` in the models file.
+
 ## Deliberately NOT done
 
 - **No generic CRUD service extraction** for the 67 near-identical HR frontend services. Each has
@@ -74,9 +84,18 @@ All three preserve the same validation outcomes and error codes.
 - **No splitting of the large HR page components.** Their size is mostly inline template for
   genuinely complex screens; splitting to cut line count is not a real improvement, and they're
   actively-developed Arikat work.
+- **No PrimeNG conversion of the HR module** (107 components, ~297 raw `<select>` + 89 raw
+  `<table>`, imports no PrimeNG at all). It's the largest remaining frontend inconsistency, but a
+  100+ file conversion would collide with every in-flight Arikat PR -- a coordination decision for
+  the team, not a safe autonomous refactor. Documented here as the known follow-up.
+- **Left the six inline active-status tags** in inventory: a one-line ternary per row is clearer
+  inline than behind a shared component and its per-page import (unlike the status→severity map,
+  which is real mapping logic worth centralizing).
 
 ## Validation
 
-Backend build: 0 errors, 6 (pre-existing) warnings. Backend tests: 836/836
-(Domain 450, Application 386). Frontend build (production) / test / lint: 8/8 each.
-No intentional external behavior changes beyond the two bug/security fixes above.
+Backend build: 0 errors, 6 (pre-existing) warnings. Backend tests: 841/841
+(Domain 450, Application 391). Frontend build (production) / test / lint: 8/8 each.
+Security fix verified live on production with a real admin account (read + write to inventory
+succeed with the auto-granted permissions; unauthenticated is 401; test data cleaned up).
+No intentional external behavior changes beyond the documented bug/security fixes.
