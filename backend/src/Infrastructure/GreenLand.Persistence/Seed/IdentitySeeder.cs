@@ -259,7 +259,15 @@ public static class IdentitySeeder
     private static readonly (string Code, string Description)[] BillingPermissions =
     [
         ("billing:accounts:read", "View the Chart of Accounts."),
-        ("billing:accounts:write", "Create accounts and activate/deactivate them.")
+        ("billing:accounts:write", "Create accounts and activate/deactivate them."),
+        ("billing:currencies:read", "View configured currencies."),
+        ("billing:currencies:write", "Create currencies and activate/deactivate them."),
+        ("billing:fiscal-years:read", "View fiscal years."),
+        ("billing:fiscal-years:write", "Create fiscal years and close/lock them."),
+        ("billing:fiscal-years:reopen", "Reopen a closed fiscal year -- a distinct, high-trust grant from routine close/lock."),
+        ("billing:fiscal-periods:read", "View fiscal periods."),
+        ("billing:fiscal-periods:write", "Create fiscal periods and soft-close/close/lock them."),
+        ("billing:fiscal-periods:reopen", "Reopen a closed fiscal period -- a distinct, high-trust grant from routine close/lock.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

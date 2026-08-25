@@ -51,8 +51,8 @@ Confirmed by direct codebase inventory:
 | 4 | Accounting Rules | §83-84, §114, §175 | Not Started |
 | 5 | Posting Engine | §85-88, §165-167, §172-174 | Not Started |
 | 6 | Financial Dimensions | §7, §8, §9 | Not Started |
-| 7 | Fiscal Periods | §4, §5, §116-119 | Domain + persistence done (§4 only — see below) |
-| 8 | Security / Audit | §55-64, §103, §192-195 | Not Started (only the 2 CRUD permissions below exist) |
+| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
+| 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 10 permissions exist (Accounts, Currencies, Fiscal Years/Periods CRUD + 2 distinct high-privilege Reopen permissions); Reopen actions write a real audit trail entry. No RBAC data-scoping, no approval workflow, no maker-checker yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | Not Started |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
@@ -66,7 +66,7 @@ Confirmed by direct codebase inventory:
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | Not Started |
 | **Phase 5 — Enterprise Extensions** | | | |
-| 18 | UI | §138-140 | **In Progress** — one real screen (Chart of Accounts), everything else still nothing |
+| 18 | UI | §138-140 | **In Progress** — three real screens (Chart of Accounts, Currencies, Fiscal Years & Periods), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
 
 Cross-cutting concerns that apply across *every* step above, per spec (not a single step to
@@ -146,27 +146,34 @@ Rule, this is one slice of Step 1, not all of it):
 - [ ] Company/Branch (§47-48) scoping on any of the above (Multi-Company is called out as
       foundational, not deferrable, in §231/§237 — will need to land before or alongside AR/AP)
 
-## Vertical slice done end-to-end: Chart of Accounts (Account master data)
+## Vertical slices done end-to-end: Accounts, Currencies, Fiscal Years/Periods
 
-Rather than complete every layer for the whole GL before showing anything, one full slice was
-taken top-to-bottom through all the layers Step 1-3 span, for `Account` specifically:
+Rather than complete every layer for the whole GL before showing anything, full slices were taken
+top-to-bottom through all the layers Step 1-3 span, for 3 of the 6 Step-1 entities:
 
 - **Persistence**: `Configurations/Billing/*Configuration.cs` for all 6 Step-1 entities; migration
   `20260825110727_AddBillingFinancialCore` creates the `billing` schema and all 6 tables, applied
   to the local dev database.
-- **Application**: `Features/Billing/Accounts/` — `CreateAccountCommand`, `SetAccountActiveCommand`,
-  `ListAccountsQuery` (code-uniqueness + parent-exists checks, matching the `Warehouse` feature's
-  established pattern).
-- **API**: `Controllers/Billing/AccountsController` — `GET/POST /api/v1/billing/accounts`,
-  `PUT .../{id}/active`.
-- **Permissions**: `billing:accounts:read` / `billing:accounts:write` added to `IdentitySeeder`.
-- **Frontend**: `his-billing` now has a real "Chart of Accounts" page (list + create form, code/name
-  search, active/inactive toggle, deactivate action) replacing the placeholder home page; routing
-  updated to land there by default.
+- **Application**: `Features/Billing/{Accounts,Currencies,FiscalYears,FiscalPeriods}/` —
+  create/list for all three, plus lifecycle commands: `SetAccountActive`; `SetCurrencyActive`
+  (rejects a second base currency rather than silently reassigning the flag, per spec §157);
+  `Close/Lock/ReopenFiscalYear` and `SoftClose/Close/Lock/ReopenFiscalPeriod` (mirroring
+  `PurchaseOrder`'s Submit/Approve/Cancel command-per-verb pattern). Every `Reopen*` command uses
+  a **distinct** `*:reopen` permission from the routine `*:write` one, and writes a real
+  `AuditEvent` row — spec §4 calls reopening a closed period/year out explicitly as a
+  high-privilege, audited action, not something the routine write permission should cover.
+- **API**: `Controllers/Billing/{AccountsController,CurrenciesController,FiscalYearsController}` —
+  `FiscalYearsController` nests `.../fiscal-years/{id}/periods/...` for periods, mirroring
+  `WarehouseLocationsController`'s nested-under-parent routing.
+- **Permissions**: 10 total — `billing:accounts:{read,write}`, `billing:currencies:{read,write}`,
+  `billing:fiscal-years:{read,write,reopen}`, `billing:fiscal-periods:{read,write,reopen}`.
+- **Frontend**: `his-billing` now has 3 real screens — Chart of Accounts, Currencies, and a
+  Fiscal Years & Periods master/detail page (select a year to manage its periods) — each reachable
+  from the module nav.
 
-**Not** part of this slice: everything else Step 1-3 touches (Currency/FiscalYear/FiscalPeriod/
-JournalEntry have tables and domain logic but no application layer, API, or UI yet), the posting
-engine, financial dimensions, and everything in Steps 4+.
+**Not** part of these slices: `JournalEntry`/`JournalEntryLine` still have tables and domain logic
+but no application layer, API, or UI (there's still no way to create or post a journal entry
+through the app), the posting engine, financial dimensions, and everything in Steps 4+.
 
 ## Session log
 
@@ -196,3 +203,20 @@ engine, financial dimensions, and everything in Steps 4+.
   same pattern), or move to Step 4-5 (Accounting Rules + Posting Engine) so journal entries can
   actually be created/posted through the API instead of only in domain unit tests — worth deciding
   which before continuing next session.
+- Continued same-day: extended the same pattern to `Currency` and `FiscalYear`/`FiscalPeriod` —
+  full CRUD plus lifecycle actions (Close/Lock/Reopen, SoftClose/Close/Lock/Reopen), with Reopen
+  gated behind its own high-privilege permission and writing a real audit event per spec §4. Two
+  more frontend screens (Currencies; Fiscal Years & Periods master/detail).
+- Verified for real: `dotnet build` clean; `dotnet test` — Domain 480/480, Application 391/391;
+  `nx run his-billing:build:development` clean; full flow smoke-tested against the live API with
+  `curl` for both entities (create → list → for fiscal year: close → reopen), then confirmed the
+  `billing.fiscal_year.reopened` audit row actually exists via `psql` (not just "the code returned
+  200") and confirmed both new pages rendering correctly in the real browser. The USD currency and
+  FY2026/January 2026 fiscal year created during this pass were left in place (not cleaned up) —
+  unlike the earlier Account smoke test, these are real reference data the next phase (Journal
+  Entry posting) will need, not throwaway test artifacts.
+- Now `Account`, `Currency`, `FiscalYear`, `FiscalPeriod` all have full CRUD end-to-end. Only
+  `JournalEntry`/`JournalEntryLine` remain domain-and-DB-only. Next session: this makes Step 4-5
+  (Accounting Rules + Posting Engine) the natural next move — there's now a real account, currency,
+  and open fiscal period to post a journal entry against, whereas starting the posting engine
+  earlier would have had nothing real to reference.

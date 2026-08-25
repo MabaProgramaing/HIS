@@ -10,5 +10,7 @@ import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
 export class BillingNavComponent {
   protected readonly items: ModuleNavItem[] = [
     { label: 'Chart of Accounts', icon: 'pi-sitemap', routerLink: '/accounts' },
+    { label: 'Currencies', icon: 'pi-money-bill', routerLink: '/currencies' },
+    { label: 'Fiscal Years', icon: 'pi-calendar', routerLink: '/fiscal-years' },
   ];
 }

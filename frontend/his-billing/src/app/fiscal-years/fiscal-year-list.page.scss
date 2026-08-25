@@ -1,0 +1,126 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.fiscal-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.fiscal-page__header {
+  @include page.page-header;
+}
+
+.fiscal-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.fiscal-page__grid {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) 1fr;
+  gap: var(--gl-space-6);
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fiscal-page__card-title {
+  @include layout.card-title;
+}
+
+.fiscal-page__card-header {
+  @include layout.card-header;
+}
+
+.fiscal-page__empty {
+  @include page.empty-state;
+}
+
+.fiscal-page__hint {
+  margin: 0 0 var(--gl-space-4);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.fiscal-page__form {
+  @include layout.form-stack;
+}
+
+.fiscal-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input {
+    width: 100%;
+  }
+}
+
+.fiscal-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.fiscal-page__form-actions {
+  @include layout.form-actions;
+}
+
+.fiscal-page__actions-col {
+  @include layout.actions-col;
+}
+
+.fiscal-page__code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.fiscal-page__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  overflow: hidden;
+}
+
+.fiscal-page__list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  border-bottom: 1px solid var(--gl-color-border);
+  transition: background-color 0.12s ease;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
+.fiscal-page__period-name {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-2) var(--gl-space-3);
+}
+
+.fiscal-page__dates {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}

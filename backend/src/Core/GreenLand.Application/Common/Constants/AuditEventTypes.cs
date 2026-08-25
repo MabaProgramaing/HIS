@@ -32,6 +32,8 @@ public static class AuditEventTypes
     public const string PasskeyDeleted = "auth.passkey.deleted";
     public const string PasskeyLoginSucceeded = "auth.passkey.login_succeeded";
     public const string PasskeyLoginFailed = "auth.passkey.login_failed";
+    public const string FiscalYearReopened = "billing.fiscal_year.reopened";
+    public const string FiscalPeriodReopened = "billing.fiscal_period.reopened";
 }
 
 public static class AuditResults
