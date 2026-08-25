@@ -7,6 +7,7 @@ using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockOverview;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.ListInventoryTransactions;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetExpiringStock;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetItemMovementAnalysis;
+using GreenLand.Application.Features.Inventory.Reports.Queries.GetStockValuation;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetWarehouseShortages;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -121,6 +122,24 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
         [FromQuery] Guid? warehouseId, [FromQuery] string? search, [FromQuery] int withinDays, CancellationToken cancellationToken)
     {
         var query = new GetExpiringStockQuery(warehouseId, search, withinDays == 0 ? 90 : withinDays);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Reports an approximate stock valuation per item/warehouse: last known unit cost (from the most
+    /// recent goods receipt) times current on-hand quantity. Not true FIFO or weighted-average costing --
+    /// see the response's ApproximationNote. Items with no recorded receipt cost are flagged with
+    /// HasKnownCost=false rather than valued at zero.
+    /// </summary>
+    /// <param name="warehouseId">Optional warehouse filter.</param>
+    /// <param name="search">Case-insensitive substring match against item code or name.</param>
+    [HttpGet("valuation")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetStockValuation(
+        [FromQuery] Guid? warehouseId, [FromQuery] string? search, CancellationToken cancellationToken)
+    {
+        var query = new GetStockValuationQuery(warehouseId, search);
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }

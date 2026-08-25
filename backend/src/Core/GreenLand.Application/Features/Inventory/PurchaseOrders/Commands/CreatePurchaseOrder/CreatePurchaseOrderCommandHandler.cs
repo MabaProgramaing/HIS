@@ -26,19 +26,44 @@ public sealed class CreatePurchaseOrderCommandHandler(
 
         var itemIds = request.Lines.Select(l => l.ItemId).Distinct().ToList();
 
-        var existingItemCount = await dbContext.Items.AsNoTracking()
-            .CountAsync(i => itemIds.Contains(i.Id), cancellationToken);
+        var items = await dbContext.Items.AsNoTracking()
+            .Where(i => itemIds.Contains(i.Id))
+            .Select(i => new { i.Id, i.UnitsPerCarton })
+            .ToDictionaryAsync(i => i.Id, cancellationToken);
 
-        if (existingItemCount != itemIds.Count)
+        if (items.Count != itemIds.Count)
             return Result.Failure<Guid>(Error.Validation("PurchaseOrder.InvalidItem", "One or more specified items do not exist."));
+
+        var effectiveQuantities = new List<decimal>(request.Lines.Count);
+
+        foreach (var line in request.Lines)
+        {
+            if (line.OrderedQuantityInCartons.HasValue)
+            {
+                var unitsPerCarton = items[line.ItemId].UnitsPerCarton;
+
+                if (unitsPerCarton is null)
+                {
+                    return Result.Failure<Guid>(Error.Validation(
+                        "PurchaseOrder.NoCartonConversion",
+                        "The specified item has no units-per-carton conversion factor defined; enter the quantity in base units instead."));
+                }
+
+                effectiveQuantities.Add(line.OrderedQuantityInCartons.Value * unitsPerCarton.Value);
+            }
+            else
+            {
+                effectiveQuantities.Add(line.OrderedQuantity!.Value);
+            }
+        }
 
         var purchaseOrder = PurchaseOrder.Create(
             id => $"PO-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
             request.SupplierId,
             request.WarehouseId);
 
-        foreach (var line in request.Lines)
-            purchaseOrder.AddLine(line.ItemId, line.OrderedQuantity);
+        for (var i = 0; i < request.Lines.Count; i++)
+            purchaseOrder.AddLine(request.Lines[i].ItemId, effectiveQuantities[i], request.Lines[i].BonusQuantity, request.Lines[i].UnitCost);
 
         await unitOfWork.Repository<PurchaseOrder>().AddAsync(purchaseOrder, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -40,6 +40,11 @@ export const appRoutes: Route[] = [
           import('./expiring-stock/expiring-stock.page').then((m) => m.ExpiringStockPage),
       },
       {
+        path: 'stock-valuation',
+        loadComponent: () =>
+          import('./stock-valuation/stock-valuation.page').then((m) => m.StockValuationPage),
+      },
+      {
         path: 'goods-receipts',
         loadComponent: () =>
           import('./goods-receipts/goods-receipt-list.page').then((m) => m.GoodsReceiptListPage),
@@ -62,6 +67,21 @@ export const appRoutes: Route[] = [
         path: 'purchase-orders/:id',
         loadComponent: () =>
           import('./purchase-orders/purchase-order-detail.page').then((m) => m.PurchaseOrderDetailPage),
+      },
+      {
+        path: 'warehouse-transfers',
+        loadComponent: () =>
+          import('./warehouse-transfers/warehouse-transfer-list.page').then((m) => m.WarehouseTransferListPage),
+      },
+      {
+        path: 'warehouse-transfers/new',
+        loadComponent: () =>
+          import('./warehouse-transfers/warehouse-transfer-form.page').then((m) => m.WarehouseTransferFormPage),
+      },
+      {
+        path: 'warehouse-transfers/:id',
+        loadComponent: () =>
+          import('./warehouse-transfers/warehouse-transfer-detail.page').then((m) => m.WarehouseTransferDetailPage),
       },
     ],
   },

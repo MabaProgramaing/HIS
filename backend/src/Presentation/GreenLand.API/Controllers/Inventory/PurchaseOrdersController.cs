@@ -58,8 +58,11 @@ public sealed class PurchaseOrdersController(ISender sender) : ControllerBase
     }
 
     /// <summary>
-    /// Creates a new purchase order in Draft status. Fails if the supplier, warehouse, or any
-    /// referenced item does not exist.
+    /// Creates a new purchase order in Draft status. Each line's ordered quantity is entered either
+    /// directly in the item's base unit of measure or in cartons (converted via the item's
+    /// units-per-carton factor; fails if the item has none defined), and may include a separate
+    /// bonus quantity of free-of-charge stock the supplier is expected to send in addition. Fails if
+    /// the supplier, warehouse, or any referenced item does not exist.
     /// </summary>
     [HttpPost]
     [Idempotent]

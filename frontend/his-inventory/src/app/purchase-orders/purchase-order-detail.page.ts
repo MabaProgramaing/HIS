@@ -5,6 +5,7 @@ import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
@@ -27,6 +28,7 @@ import { PurchaseOrderService } from './purchase-order.service';
     DatePipe,
     ButtonModule,
     CardModule,
+    CheckboxModule,
     DatePickerModule,
     InputTextModule,
     TableModule,
@@ -86,6 +88,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                 <tr>
                   <th>Item</th>
                   <th>Ordered</th>
+                  <th>Bonus</th>
                   <th>Received</th>
                   <th>Remaining</th>
                 </tr>
@@ -94,8 +97,9 @@ import { PurchaseOrderService } from './purchase-order.service';
                 <tr>
                   <td>{{ line.itemCode }}</td>
                   <td>{{ line.orderedQuantity }}</td>
+                  <td>{{ line.bonusQuantity ?? '—' }}</td>
                   <td>{{ line.receivedQuantity }}</td>
-                  <td>{{ line.orderedQuantity - line.receivedQuantity }}</td>
+                  <td>{{ line.orderedQuantity + (line.bonusQuantity ?? 0) - line.receivedQuantity }}</td>
                 </tr>
               </ng-template>
             </p-table>
@@ -116,9 +120,37 @@ import { PurchaseOrderService } from './purchase-order.service';
                   @for (lineGroup of receiveLines.controls; track $index; let i = $index) {
                     <div [formGroupName]="i" class="purchase-order-detail__receive-line">
                       <span>{{ remainingLines()[i].itemCode }} (remaining: {{ remainingLines()[i].remaining }})</span>
-                      <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-qty-' + i">
-                        Quantity
-                        <input [id]="'po-detail-line-qty-' + i" pInputText type="number" formControlName="quantity" />
+
+                      <label class="purchase-order-detail__checkbox" [attr.for]="'po-detail-line-cartons-' + i">
+                        <p-checkbox [inputId]="'po-detail-line-cartons-' + i" formControlName="enterInCartons" [binary]="true" />
+                        By carton
+                      </label>
+
+                      @if (lineGroup.value.enterInCartons) {
+                        <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-qty-ctn-' + i">
+                          Quantity (cartons)
+                          <input [id]="'po-detail-line-qty-ctn-' + i" pInputText type="number" formControlName="quantityInCartons" />
+                        </label>
+                        @if (!itemHasCartonFactor(i)) {
+                          <span class="purchase-order-detail__error">This item has no units-per-carton conversion factor.</span>
+                        }
+                      } @else {
+                        <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-qty-' + i">
+                          Quantity
+                          <input [id]="'po-detail-line-qty-' + i" pInputText type="number" formControlName="quantity" />
+                        </label>
+                      }
+
+                      <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-bonus-' + i">
+                        Bonus Quantity
+                        <input
+                          [id]="'po-detail-line-bonus-' + i"
+                          pInputText
+                          type="number"
+                          min="0"
+                          formControlName="bonusQuantity"
+                          placeholder="Optional free stock"
+                        />
                       </label>
                       @if (lineRequiresLot(i)) {
                         <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-lot-' + i">
@@ -175,8 +207,8 @@ export class PurchaseOrderDetailPage {
     }
 
     return order.lines
-      .filter((line) => line.receivedQuantity < line.orderedQuantity)
-      .map((line) => ({ ...line, remaining: line.orderedQuantity - line.receivedQuantity }));
+      .filter((line) => line.receivedQuantity < line.orderedQuantity + (line.bonusQuantity ?? 0))
+      .map((line) => ({ ...line, remaining: line.orderedQuantity + (line.bonusQuantity ?? 0) - line.receivedQuantity }));
   });
 
   protected readonly receiveForm = this.formBuilder.nonNullable.group({
@@ -217,6 +249,10 @@ export class PurchaseOrderDetailPage {
   private itemForLine(index: number): Item | undefined {
     const line = this.remainingLines()[index];
     return line ? this.items().find((item) => item.id === line.itemId) : undefined;
+  }
+
+  protected itemHasCartonFactor(index: number): boolean {
+    return !!this.itemForLine(index)?.unitsPerCarton;
   }
 
   protected submit(id: string): void {
@@ -286,12 +322,14 @@ export class PurchaseOrderDetailPage {
     const lines = value.lines
       .map((line, index) => ({
         purchaseOrderLineId: remaining[index].id,
-        quantity: line.quantity,
+        quantity: line.enterInCartons ? null : line.quantity,
+        quantityInCartons: line.enterInCartons ? line.quantityInCartons : null,
+        bonusQuantity: line.bonusQuantity || null,
         lotNumber: line.lotNumber || null,
         expiryDate: line.expiryDate ? this.toDateOnlyString(line.expiryDate) : null,
         index,
       }))
-      .filter((line) => line.quantity > 0);
+      .filter((line) => (line.quantity ?? 0) > 0 || (line.quantityInCartons ?? 0) > 0);
 
     if (lines.length === 0) {
       this.toastService.error('Enter a quantity for at least one line.');
@@ -308,13 +346,20 @@ export class PurchaseOrderDetailPage {
         this.toastService.error('This item requires an expiry date to be recorded on receipt.');
         return;
       }
+
+      if (line.quantityInCartons !== null && !this.itemHasCartonFactor(line.index)) {
+        this.toastService.error('This item has no units-per-carton conversion factor.');
+        return;
+      }
     }
 
     this.receiving.set(true);
 
-    const requestLines = lines.map(({ purchaseOrderLineId, quantity, lotNumber, expiryDate }) => ({
+    const requestLines = lines.map(({ purchaseOrderLineId, quantity, quantityInCartons, bonusQuantity, lotNumber, expiryDate }) => ({
       purchaseOrderLineId,
       quantity,
+      quantityInCartons,
+      bonusQuantity,
       lotNumber,
       expiryDate,
     }));
@@ -336,7 +381,10 @@ export class PurchaseOrderDetailPage {
 
   private createReceiveLineGroup() {
     return this.formBuilder.nonNullable.group({
-      quantity: [0, [Validators.min(0)]],
+      enterInCartons: [false],
+      quantity: [0 as number | null, [Validators.min(0)]],
+      quantityInCartons: [null as number | null, [Validators.min(0)]],
+      bonusQuantity: [null as number | null, [Validators.min(0)]],
       lotNumber: [''],
       expiryDate: this.formBuilder.control<Date | null>(null),
     });
@@ -364,7 +412,9 @@ export class PurchaseOrderDetailPage {
   private rebuildReceiveForm(order: PurchaseOrder): void {
     this.receiveForm.controls.referenceNumber.reset('');
 
-    const remaining = order.lines.filter((line: PurchaseOrderLine) => line.receivedQuantity < line.orderedQuantity);
+    const remaining = order.lines.filter(
+      (line: PurchaseOrderLine) => line.receivedQuantity < line.orderedQuantity + (line.bonusQuantity ?? 0),
+    );
 
     this.receiveLines.clear();
     remaining.forEach(() => this.receiveLines.push(this.createReceiveLineGroup()));

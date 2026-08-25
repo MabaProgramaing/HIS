@@ -21,7 +21,7 @@ public sealed class GetGoodsReceiptByIdQueryHandler(IApplicationDbContext dbCont
                 g.PurchaseOrderId,
                 g.ReceivedAt,
                 g.ReferenceNumber,
-                Lines = g.Lines.Select(l => new { l.Id, l.PurchaseOrderLineId, l.ItemId, l.Quantity }).ToList()
+                Lines = g.Lines.Select(l => new { l.Id, l.PurchaseOrderLineId, l.ItemId, l.Quantity, l.BonusQuantity, l.UnitCost }).ToList()
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -41,7 +41,7 @@ public sealed class GetGoodsReceiptByIdQueryHandler(IApplicationDbContext dbCont
             .ToDictionaryAsync(i => i.Id, i => i.Code, cancellationToken);
 
         var lineDtos = goodsReceipt.Lines
-            .Select(l => new GoodsReceiptLineDto(l.Id, l.PurchaseOrderLineId, l.ItemId, itemCodes[l.ItemId], l.Quantity))
+            .Select(l => new GoodsReceiptLineDto(l.Id, l.PurchaseOrderLineId, l.ItemId, itemCodes[l.ItemId], l.Quantity, l.BonusQuantity, l.UnitCost))
             .ToList();
 
         var dto = new GoodsReceiptDto(

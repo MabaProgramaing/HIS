@@ -8,6 +8,7 @@ import {
   PostInventoryTransactionRequest,
   StockBalance,
   StockOverviewLine,
+  StockValuationReport,
   WarehouseShortageReport,
 } from './ledger.models';
 
@@ -58,6 +59,13 @@ export class LedgerService {
     return this.apiClient.get<ExpiringStockReport>('/inventory/ledger/expiring-stock', {
       warehouseId: warehouseId ?? undefined,
       withinDays,
+      search: search ?? undefined,
+    });
+  }
+
+  getStockValuation(warehouseId: string | null = null, search: string | null = null): Observable<StockValuationReport> {
+    return this.apiClient.get<StockValuationReport>('/inventory/ledger/valuation', {
+      warehouseId: warehouseId ?? undefined,
       search: search ?? undefined,
     });
   }

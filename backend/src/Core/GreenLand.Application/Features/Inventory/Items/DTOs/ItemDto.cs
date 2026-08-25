@@ -14,5 +14,6 @@ public sealed record ItemDto(
     bool LotTrackingRequired,
     bool ExpiryTrackingRequired,
     decimal? MinQuantity,
+    decimal? UnitsPerCarton,
     bool IsActive,
     DateTimeOffset CreatedAt);

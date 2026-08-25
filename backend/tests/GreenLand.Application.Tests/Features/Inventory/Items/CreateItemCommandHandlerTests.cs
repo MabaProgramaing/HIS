@@ -132,5 +132,35 @@ public class CreateItemCommandHandlerTests : IDisposable
         Assert.True(result.IsSuccess);
     }
 
+    [Fact]
+    public async Task Handle_WithUnitsPerCarton_PersistsIt()
+    {
+        var command = new CreateItemCommand("ITEM10", "Item Ten", _categoryId, _uomId, null, null, false, false, null, null, 24m);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var item = await _fixture.DbContext.Items.FindAsync(result.Value);
+        Assert.Equal(24m, item!.UnitsPerCarton);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutUnitsPerCarton_LeavesItNull()
+    {
+        var result = await CreateHandler().Handle(ValidCommand("ITEM11"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var item = await _fixture.DbContext.Items.FindAsync(result.Value);
+        Assert.Null(item!.UnitsPerCarton);
+    }
+
+    [Fact]
+    public async Task Handle_NonPositiveUnitsPerCarton_ThrowsFromDomain()
+    {
+        var command = new CreateItemCommand("ITEM12", "Item Twelve", _categoryId, _uomId, null, null, false, false, null, null, 0m);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => CreateHandler().Handle(command, CancellationToken.None));
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

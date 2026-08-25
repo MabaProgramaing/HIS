@@ -12,6 +12,7 @@ export interface Item {
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
   minQuantity: number | null;
+  unitsPerCarton: number | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -43,6 +44,7 @@ export interface CreateItemRequest {
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
   minQuantity: number | null;
+  unitsPerCarton: number | null;
 }
 
 export interface UpdateItemRequest {
@@ -56,4 +58,5 @@ export interface UpdateItemRequest {
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
   minQuantity: number | null;
+  unitsPerCarton: number | null;
 }

@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25_
+_Last updated: 2026-08-25 (Phase 7)_
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
@@ -34,9 +34,9 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 2. Swagger/OpenAPI documentation made real (XML doc comments, `[ProducesResponseType]`) — **done, see below**.
 3. Barcode/SKU identifier on Item + lookup endpoint — **done, see below**.
 4. Lot/batch and expiry tracking on the ledger, for real (not just decorative flags) — **done, see below**.
-5. Warehouse-to-warehouse transfers with a shortage pre-validation guard.
-6. Bonus/free-goods quantity + UOM carton conversion on Purchase Order lines.
-7. Stock valuation report (adds `UnitCost` to PO/Receipt lines).
+5. Warehouse-to-warehouse transfers with a shortage pre-validation guard — **done, see below**.
+6. Bonus/free-goods quantity + UOM carton conversion on Purchase Order lines — **done, see below**.
+7. Stock valuation report (adds `UnitCost` to PO/Receipt lines) — **done, see below**.
 8. Cycle counting workflow.
 9. Supplier evaluation/scorecarding (3 data-derived criteria, no fabricated scores).
 10. UI workflow polish pass 2 (quick actions, role-scoped dashboard).
@@ -47,6 +47,171 @@ Each phase gets its own "Done" entry below as it lands, per the plan's working r
 
 ## Done
 
+- **Phase 7 of the 12-phase roadmap: Stock Valuation report (adds `UnitCost` to PO/Receipt lines).**
+  Added `UnitCost` (nullable `decimal`, must be `>= 0` if set — same validation shape as `BonusQuantity`
+  in Phase 6) to both `PurchaseOrderLine` and `GoodsReceiptLine`. `CreatePurchaseOrderLineInput` and
+  `CreateGoodsReceiptLineInput` each gained an optional `UnitCost` that flows straight through
+  `PurchaseOrder.AddLine`/`GoodsReceipt.AddLine` into the entity factory methods, with a matching
+  FluentValidation `GreaterThanOrEqualTo(0).When(HasValue)` rule alongside the existing
+  `BonusQuantity` rule. `PurchaseOrderLineDto`/`GoodsReceiptLineDto` and their query-handler
+  projections (`GetPurchaseOrderByIdQueryHandler`, `GetGoodsReceiptByIdQueryHandler`) surface the new
+  field.
+  New read-only report: `GetStockValuationQuery`/`GetStockValuationQueryHandler`
+  (`GET /inventory/ledger/valuation`, reusing the existing `inventory:reports:read` permission code —
+  the same one `GetWarehouseShortagesQuery`/`GetExpiringStockQuery` already use, no new code needed).
+  For each (item, warehouse) with non-zero on-hand quantity (same ledger-aggregation pattern as
+  `GetStockOverviewQueryHandler`/`GetWarehouseShortagesQueryHandler`: materialize transactions to a
+  `List<>` before the `GroupBy`/conditional `Sum`, since Npgsql cannot translate the
+  `InventoryTransaction.IsInbound(...) ? Quantity : -Quantity` expression inside an aggregate), the
+  handler finds each item's most recent `GoodsReceiptLine.UnitCost` (joined to `GoodsReceipt.ReceivedAt`
+  to pick the latest by date, not by insertion order) and multiplies by on-hand quantity for an
+  `EstimatedValue`. Deliberate design calls, each noted in the response DTO's own doc comment so the
+  reasoning travels with the code:
+  - Cost is sourced from `GoodsReceiptLine.UnitCost` (what was actually paid on arrival), never
+    `PurchaseOrderLine.UnitCost` (only the agreed/quoted price) — the PO-line field exists for future
+    quote-vs-actual comparison reporting, out of scope this phase, not for valuation itself.
+  - Cost is keyed by item only, not by (item, warehouse) — a receipt's cost is item-level information;
+    the same last-known cost is applied to that item's balance in every warehouse. This is called out
+    explicitly in a test (`Handle_MultiWarehouseBalances_AggregatePerWarehouse`) so it reads as an
+    intentional approximation-report property, not a latent bug.
+  - Items with no `GoodsReceiptLine.UnitCost` ever recorded show `UnitCost`/`EstimatedValue` as `null`
+    and `HasKnownCost: false` — never defaulted to zero, which would silently understate the total and
+    look like a real (if low) valuation rather than an admitted gap.
+  - The report is explicitly **not** FIFO/weighted-average costing — it does not track cost layers
+    across multiple receipts of stock still on hand, just last-known-cost x current-quantity. This is
+    the same limitation flagged in this session's earlier audit as a real, disclosed gap rather than
+    something to quietly build around. `StockValuationReportDto` carries `IsApproximate: true` and a
+    populated `ApproximationNote` string on every response (not just as a doc comment) specifically so
+    API consumers can't miss it, and the frontend surfaces the same note in an unmissable, non-closable
+    warning banner rather than a caption.
+  Frontend: new `frontend/his-inventory/src/app/stock-valuation/` page mirroring
+  `warehouse-shortages/`'s shape (search + warehouse filter, KPI cards, PrimeNG table), added to
+  `app.routes.ts` and `InventoryNavComponent`. KPIs: estimated total value, stocked-line count, and an
+  "Unknown Cost" count called out in warning styling. Table rows for items with `hasKnownCost: false`
+  show an "Unknown" tag in the cost column and an em-dash in the value column instead of `0.00`, so an
+  unpriced item never reads as "worth nothing" at a glance.
+  Explicitly out of scope, per the plan: no FIFO/LIFO/weighted-average cost-layer tracking; no changes
+  to how ledger transactions themselves work; no cost-editing/audit-trail UI beyond capturing
+  `UnitCost` at PO/Receipt-line creation time (matching how `BonusQuantity` was scoped in Phase 6).
+  Verified: `dotnet build -c Release` clean (0 errors); `dotnet test -c Release --no-build`
+  **475/475 Domain + 437/437 Application passing, identically across 3 repeated runs** (up from
+  468/431 in Phase 6 — 7 new Domain tests for `UnitCost` validation on both line types, 6 new
+  Application tests for `GetStockValuationQueryHandler` covering known-cost valuation, unknown-cost
+  items showing as unknown not zero, most-recent-receipt-by-date cost selection across multiple
+  receipts, multi-warehouse balance aggregation, warehouse filtering, and the empty-result case);
+  `dotnet ef migrations add AddUnitCostToOrderLines` generated and the file read back to confirm
+  exactly the two expected `AddColumn` calls (`PurchaseOrderLines.UnitCost`,
+  `GoodsReceiptLines.UnitCost`), nothing else — **not yet applied to a live database**, same standing
+  no-Postgres-in-dev-env gap as prior phases; `npx nx run-many --target=lint,test,build
+  --projects=his-inventory --skip-nx-cache` clean (lint 0 errors, 2/2 existing Jest tests passing,
+  production build succeeded, new `stock-valuation-page` lazy chunk present in the build output).
+- **Phase 6 of the 12-phase roadmap: bonus/free-goods quantity + UOM carton conversion on Purchase Order/Goods Receipt lines.**
+  Added `Item.UnitsPerCarton` (nullable `decimal`, must be `> 0` if set — validated in `Item.Create`/`Update`
+  exactly like the existing `MinQuantity` non-negative check) as the item's optional carton-packaging
+  conversion factor (e.g. "1 carton = 24 each"). Added `BonusQuantity` (nullable `decimal`, must be
+  `>= 0` if set) to both `PurchaseOrderLine` and `GoodsReceiptLine` — supplier free-of-charge stock sent
+  on top of what was ordered. `PurchaseOrderLine` gained `MaxReceivableQuantity` (`OrderedQuantity +
+  (BonusQuantity ?? 0)`) and `RecordReceipt`/`IsFullyReceived`/`RemainingQuantity` were changed to check
+  against that instead of bare `OrderedQuantity`, so receiving ordered-plus-bonus no longer trips the
+  over-receipt guard.
+  Carton-vs-base-unit entry: `CreatePurchaseOrderLineInput` and `CreateGoodsReceiptLineInput` each grew
+  a parallel nullable `*QuantityInCartons` field alongside the existing base-UOM quantity field — a
+  FluentValidation XOR rule (`OrderedQuantity.HasValue ^ OrderedQuantityInCartons.HasValue`) requires
+  exactly one of the two per line, never both, never neither. When cartons are supplied, the handler
+  looks up the item's `UnitsPerCarton` and multiplies to get the effective base-UOM quantity used for
+  everything downstream (the PO line's `OrderedQuantity`, the ledger `InventoryTransaction`, the
+  over-receipt check); if the item has no `UnitsPerCarton` defined, the line fails outright with
+  `Error.Validation("PurchaseOrder.NoCartonConversion", ...)` /
+  `Error.Validation("GoodsReceipt.NoCartonConversion", ...)` — no inferring a factor from another line,
+  per the plan's explicit exclusion (that behavior exists in the reference system only to paper over
+  legacy data this system doesn't have). Ledger transactions still post in base UOM only, unchanged.
+  `CreateGoodsReceiptCommandHandler`'s existing lot/expiry validation loop was extended in place to also
+  resolve each line's effective quantity (base or carton-converted) before the receipt/ledger-posting
+  loops run, reusing the same per-item `Items` lookup dictionary rather than adding a second query.
+  DTOs (`ItemDto`, `PurchaseOrderLineDto`, `GoodsReceiptLineDto`) and their query-handler projections
+  gained the new fields; `ItemDtoProjection` (the shared item→DTO mapping introduced as a Phase-3
+  refactor) picked up `UnitsPerCarton` in its one shared projection rather than three separate copies.
+  EF migration `AddBonusQuantityAndCartonConversion` adds exactly the three expected nullable
+  `numeric(18,4)` columns (`Items.UnitsPerCarton`, `PurchaseOrderLines.BonusQuantity`,
+  `GoodsReceiptLines.BonusQuantity`) — read back after generating to confirm nothing else was touched.
+  Frontend: Item form gained a "Carton Packaging" section with a "Units per Carton" number input. The
+  Purchase Order create form and the Goods Receipt confirm form (embedded in
+  `purchase-order-detail.page.ts`) each gained, per line: an "Enter by carton" checkbox that swaps the
+  quantity input between base-unit and carton mode (showing an inline error if the selected item has no
+  carton factor), plus a separate optional "Bonus Quantity" input. The PO detail page's order-lines
+  table gained a Bonus column and its remaining-quantity math (both the table and the receive-form's
+  eligible-lines filter) now accounts for `orderedQuantity + bonusQuantity` instead of bare
+  `orderedQuantity`. Controller XML docs (`ItemsController.Create`, `PurchaseOrdersController.Create`,
+  `GoodsReceiptsController.Create`) updated to describe the new carton/bonus semantics.
+  Explicitly out of scope, per the plan: no inferring a carton factor from a prior line for items
+  missing one; no cross-item UOM conversion system beyond this one carton factor; no change to how
+  ledger transactions themselves are structured (still base-UOM-only postings).
+  Verified: `dotnet build -c Release` clean (0 errors); `dotnet test -c Release --no-build`
+  **468/468 Domain + 431/431 Application passing, identically across 3 repeated runs** (up from
+  465/419 in Phase 5 — 3 new Domain tests for `Item.UnitsPerCarton` validation, 12 new Application
+  tests covering carton conversion success/failure on both PO and Receipt creation, bonus-quantity
+  persistence, and the ordered-plus-bonus over-receipt boundary); `dotnet ef migrations add
+  AddBonusQuantityAndCartonConversion` generated and the file read back to confirm exactly the three
+  expected `AddColumn` calls, nothing else — **not yet applied to a live database**, same standing
+  no-Postgres-in-dev-env gap as prior phases; `npx nx run-many --target=lint,test,build
+  --projects=his-inventory --skip-nx-cache` clean (lint 0 errors, 2/2 existing Jest tests passing,
+  production build succeeded).
+- **Phase 5 of the 12-phase roadmap: warehouse-to-warehouse transfers with a shortage pre-validation guard.**
+  New `WarehouseTransfer`/`WarehouseTransferLine` entities (`AuditableEntity`, private-setter/factory
+  style matching `PurchaseOrder`/`PurchaseOrderLine`) plus `WarehouseTransferStatus` (currently just
+  `Completed` — this phase posts a transfer atomically with no in-transit intermediate state, so a
+  transfer is always created already-Completed; the enum exists purely so a later phase adding an
+  in-transit/cancel workflow doesn't need a breaking schema change). `InventoryTransactionType` gained
+  `TransferOut = 6`/`TransferIn = 7`; `TransferIn` was added to `InventoryTransaction.IsInbound`'s
+  inbound set (`TransferOut` stays outbound by omission) so Stock Overview/Warehouse Shortages keep
+  reporting correct balances without any change to those handlers.
+  `CreateWarehouseTransferCommand`/Handler
+  (`Features/Inventory/WarehouseTransfers/Commands/CreateWarehouseTransfer/`) is the only write path:
+  before posting anything it runs an aggregated stock-shortage guard — materializes the source
+  warehouse's ledger rows for every requested item into a `List<>` first (same
+  materialize-then-`GroupBy` pattern as `GetWarehouseShortagesQueryHandler`, avoiding the Npgsql
+  conditional-`Sum`-inside-`GroupBy` translation bug fixed in Phase 1), sums requested quantity per
+  item across all lines, and if ANY item's request exceeds on-hand balance, fails the WHOLE command
+  with one `Error.Conflict("WarehouseTransfer.InsufficientStock", ...)` listing every shortfall by
+  item code/name/requested/on-hand — not just the first one found. If the guard passes, it creates the
+  `WarehouseTransfer` header+lines and posts a matched `TransferOut` (source warehouse) /
+  `TransferIn` (destination warehouse) `InventoryTransaction` pair per line, both legs sharing the
+  transfer's own generated number as `ReferenceNumber` (same cross-reference convention
+  `CreateGoodsReceiptCommandHandler` uses to link its Receipt transactions back to the GRN). Runs
+  entirely inside `TransactionBehavior`'s one pipeline transaction — the handler opens no transaction
+  of its own. A transfer touches two `(item, warehouse)` concurrency-lock pairs per line; every lock
+  for the whole batch is acquired up front, sorted by warehouse id then item id, before any ledger leg
+  is posted, so two concurrent transfers between the same two warehouses in opposite directions always
+  request their locks in the same order and cannot deadlock each other.
+  New permission codes `inventory:transfers:read`/`inventory:transfers:write`, seeded in
+  `IdentitySeeder` next to the other inventory codes. New `WarehouseTransfersController` at
+  `api/v1/inventory/warehouse-transfers` (`GET` list with cursor pagination + optional
+  warehouse/search filters, `GET /{id}` detail with lines, `POST` create marked `[Idempotent]`),
+  matching the `PurchaseOrdersController` shape and XML-doc/`[ProducesResponseType]` convention from
+  Phase 2. EF migration `AddWarehouseTransfers` (two new tables, `WarehouseTransfers` and
+  `WarehouseTransferLines`, both schema `inventory`, with FKs to `Warehouses`/`Items`/parent — read
+  after generating, nothing unexpected) — **not yet applied to a live database**, same standing
+  no-Postgres-in-dev-env gap as prior phases.
+  Frontend: new `warehouse-transfers/` feature folder — list page (KPI card, warehouse filter, number
+  search, cursor "Load more") and create form (source/destination warehouse pickers with an inline
+  same-warehouse validation message, optional reference number, a repeatable item+quantity line editor
+  copied from the Purchase Order create form's pattern) plus a read-only detail page, all wired into
+  `app.routes.ts` and a new "Warehouse Transfers" entry in `InventoryNavComponent`. The insufficient-
+  stock error message from the backend surfaces directly in the create form's toast via the same
+  `error.error?.detail` pattern the goods-receipt form already uses.
+  Explicitly out of scope, per the approved plan: no in-transit intermediate state (no separate
+  "in transit" status between source deduction and destination addition), no lead-time tracking, no
+  cancel/reversal workflow for a posted transfer — a transfer commits both legs together or not at
+  all, matching the reference system's actual (limited) transfer behavior for this phase.
+  Verified: `dotnet build -c Release` clean (0 errors); `dotnet test -c Release --no-build`
+  **465/465 Domain + 419/419 Application passing, identically across 3 repeated runs** (up from
+  453/405 in Phase 4 — 12 new Domain tests for `WarehouseTransfer`/`WarehouseTransferLine`, 14 new
+  Application tests covering the aggregated shortage guard, successful dual-leg posting, balance
+  correctness on both warehouses, no-partial-state-on-failure, validator rules, and the
+  `TransactionBehavior` pipeline path); `dotnet ef migrations add AddWarehouseTransfers` generated
+  and the file read back to confirm exactly the two expected `CreateTable` calls plus their indexes/FKs,
+  nothing else; `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache`
+  clean (lint 0 errors, 2/2 existing Jest tests passing, production build succeeded).
 - **Phase 4 of the 12-phase roadmap: lot/batch and expiry tracking on the ledger, for real.**
   `Item.LotTrackingRequired`/`ExpiryTrackingRequired` existed since earlier phases but did nothing —
   no lot number or expiry date was ever captured or enforced anywhere. Added `LotNumber` (nullable

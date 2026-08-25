@@ -140,6 +140,27 @@ import { ItemService } from './item.service';
               </label>
             </div>
 
+            <div class="item-form__section-title">Carton Packaging</div>
+            <p class="item-form__section-hint">
+              When set, purchase order and goods receipt lines for this item can be entered by carton
+              instead of base unit — the quantity is converted automatically. Leave blank if this item
+              has no carton packaging.
+            </p>
+
+            <div class="item-form__row">
+              <label class="item-form__field">
+                Units per Carton
+                <input
+                  pInputText
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  formControlName="unitsPerCarton"
+                  placeholder="e.g. 24"
+                />
+              </label>
+            </div>
+
             <div class="item-form__actions">
               @if (isEditMode()) {
                 <p-button
@@ -196,6 +217,7 @@ export class ItemFormPage {
     lotTrackingRequired: [false],
     expiryTrackingRequired: [false],
     minQuantity: [null as number | null, [Validators.min(0)]],
+    unitsPerCarton: [null as number | null, [Validators.min(0.01)]],
   });
 
   constructor() {
@@ -221,6 +243,7 @@ export class ItemFormPage {
           lotTrackingRequired: item.lotTrackingRequired,
           expiryTrackingRequired: item.expiryTrackingRequired,
           minQuantity: item.minQuantity,
+          unitsPerCarton: item.unitsPerCarton,
         });
         this.isActive.set(item.isActive);
       });
@@ -282,6 +305,7 @@ export class ItemFormPage {
           lotTrackingRequired: value.lotTrackingRequired,
           expiryTrackingRequired: value.expiryTrackingRequired,
           minQuantity: value.minQuantity,
+          unitsPerCarton: value.unitsPerCarton,
         })
       : this.itemService.create(
           {
@@ -295,6 +319,7 @@ export class ItemFormPage {
             lotTrackingRequired: value.lotTrackingRequired,
             expiryTrackingRequired: value.expiryTrackingRequired,
             minQuantity: value.minQuantity,
+            unitsPerCarton: value.unitsPerCarton,
           },
           crypto.randomUUID(),
         );

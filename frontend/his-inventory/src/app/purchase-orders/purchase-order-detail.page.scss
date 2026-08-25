@@ -76,7 +76,25 @@
 .purchase-order-detail__receive-line {
   display: flex;
   align-items: end;
+  flex-wrap: wrap;
   gap: var(--gl-space-3);
+  padding-bottom: var(--gl-space-3);
+  border-bottom: 1px solid var(--gl-color-border);
+}
+
+.purchase-order-detail__checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+}
+
+.purchase-order-detail__error {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-danger);
+  align-self: center;
 }
 
 .purchase-order-detail__required {

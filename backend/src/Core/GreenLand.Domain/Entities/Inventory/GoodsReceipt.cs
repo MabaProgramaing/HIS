@@ -56,6 +56,6 @@ public sealed class GoodsReceipt : AuditableEntity
         return receipt;
     }
 
-    public void AddLine(Guid purchaseOrderLineId, Guid itemId, decimal quantity) =>
-        _lines.Add(GoodsReceiptLine.Create(purchaseOrderLineId, itemId, quantity));
+    public void AddLine(Guid purchaseOrderLineId, Guid itemId, decimal quantity, decimal? bonusQuantity = null, decimal? unitCost = null) =>
+        _lines.Add(GoodsReceiptLine.Create(purchaseOrderLineId, itemId, quantity, bonusQuantity, unitCost));
 }

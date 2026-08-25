@@ -72,5 +72,6 @@ public sealed class InventoryTransaction : AuditableEntity
     }
 
     public static bool IsInbound(InventoryTransactionType type) =>
-        type is InventoryTransactionType.OpeningBalance or InventoryTransactionType.Receipt or InventoryTransactionType.PositiveAdjustment;
+        type is InventoryTransactionType.OpeningBalance or InventoryTransactionType.Receipt
+            or InventoryTransactionType.PositiveAdjustment or InventoryTransactionType.TransferIn;
 }
