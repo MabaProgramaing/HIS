@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { BiometricDevice } from './biometric-device.models';
 import { BiometricDeviceService } from './biometric-device.service';
@@ -8,7 +10,7 @@ import { BiometricDeviceService } from './biometric-device.service';
 @Component({
   selector: 'his-hr-biometric-device-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, RouterLink, TableModule, TagModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -27,42 +29,35 @@ import { BiometricDeviceService } from './biometric-device.service';
           </gl-button>
         </div>
 
-        <div class="contract-list__table-wrap">
-          <table class="contract-list__table">
-            <thead>
-              <tr>
-                <th>Serial</th>
-                <th>Name</th>
-                <th>Facility</th>
-                <th>Org Unit</th>
-                <th>Type</th>
-                <th>Vendor</th>
-                <th>Status</th>
-                <th>Last Sync</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (loading()) {
-                <tr><td colspan="8" class="contract-list__loading">Loading...</td></tr>
-              } @else if (devices().length === 0) {
-                <tr><td colspan="8" class="contract-list__loading">No biometric devices found.</td></tr>
-              } @else {
-                @for (device of devices(); track device.id) {
-                  <tr (click)="edit(device)" class="contract-list__row">
-                    <td class="contract-list__code">{{ device.deviceSerial }}</td>
-                    <td>{{ device.name }}</td>
-                    <td>{{ device.facilityName }}</td>
-                    <td>{{ device.orgUnitName ?? '—' }}</td>
-                    <td>{{ device.type }}</td>
-                    <td>{{ device.vendorName }}</td>
-                    <td>{{ device.isActive ? 'Active' : 'Inactive' }}</td>
-                    <td>{{ device.lastSyncAt ? device.lastSyncAt.substring(0, 10) : '—' }}</td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
+        <p-table [value]="devices()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Serial</th>
+              <th>Name</th>
+              <th>Facility</th>
+              <th>Org Unit</th>
+              <th>Type</th>
+              <th>Vendor</th>
+              <th>Status</th>
+              <th>Last Sync</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-device>
+            <tr (click)="edit(device)" class="contract-list__row">
+              <td class="contract-list__code">{{ device.deviceSerial }}</td>
+              <td>{{ device.name }}</td>
+              <td>{{ device.facilityName }}</td>
+              <td>{{ device.orgUnitName ?? '—' }}</td>
+              <td>{{ device.type }}</td>
+              <td>{{ device.vendorName }}</td>
+              <td><p-tag [severity]="device.isActive ? 'success' : 'secondary'" [value]="device.isActive ? 'Active' : 'Inactive'" /></td>
+              <td>{{ device.lastSyncAt ? device.lastSyncAt.substring(0, 10) : '—' }}</td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="8" class="contract-list__loading">No biometric devices found.</td></tr>
+          </ng-template>
+        </p-table>
       </div>
     </gl-app-shell-layout>
   `,

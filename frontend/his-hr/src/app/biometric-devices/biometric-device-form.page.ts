@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -13,7 +14,7 @@ import { BiometricDeviceService } from './biometric-device.service';
 @Component({
   selector: 'his-hr-biometric-device-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -38,23 +39,30 @@ import { BiometricDeviceService } from './biometric-device.service';
           <div class="contract-form__section-title">Identification</div>
 
           <div class="contract-form__row">
-            <label class="contract-form__field">
+            <label class="contract-form__field" for="device-facility">
               Facility <span class="contract-form__required" aria-hidden="true">*</span>
-              <select class="contract-form__select" formControlName="facilityId">
-                <option [ngValue]="null">Select facility...</option>
-                @for (facility of facilities(); track facility.id) {
-                  <option [ngValue]="facility.id">{{ facility.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="device-facility"
+                formControlName="facilityId"
+                [options]="facilities()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select facility..."
+                fluid
+              />
             </label>
-            <label class="contract-form__field">
+            <label class="contract-form__field" for="device-org-unit">
               Org Unit
-              <select class="contract-form__select" formControlName="orgUnitId">
-                <option [ngValue]="null">— (none)</option>
-                @for (unit of orgUnits(); track unit.id) {
-                  <option [ngValue]="unit.id">{{ unit.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="device-org-unit"
+                formControlName="orgUnitId"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="— (none)"
+                [showClear]="true"
+                fluid
+              />
             </label>
           </div>
 
@@ -66,13 +74,16 @@ import { BiometricDeviceService } from './biometric-device.service';
           <div class="contract-form__section-title">Device Details</div>
 
           <div class="contract-form__row">
-            <label class="contract-form__field">
+            <label class="contract-form__field" for="device-type">
               Type <span class="contract-form__required" aria-hidden="true">*</span>
-              <select class="contract-form__select" formControlName="type">
-                @for (t of deviceTypes; track t.value) {
-                  <option [ngValue]="t.value">{{ t.label }}</option>
-                }
-              </select>
+              <p-select
+                inputId="device-type"
+                formControlName="type"
+                [options]="deviceTypes"
+                optionLabel="label"
+                optionValue="value"
+                fluid
+              />
             </label>
             <gl-input label="Vendor Name" formControlName="vendorName" [required]="true" placeholder="e.g. ZKTeco" />
           </div>
@@ -101,7 +112,7 @@ export class BiometricDeviceFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly deviceTypes = DEVICE_TYPES;
+  protected readonly deviceTypes = [...DEVICE_TYPES];
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly saving = signal(false);
