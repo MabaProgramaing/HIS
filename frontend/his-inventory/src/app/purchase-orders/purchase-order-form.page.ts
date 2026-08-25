@@ -4,6 +4,7 @@ import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
@@ -25,6 +26,7 @@ import { PurchaseOrderService } from './purchase-order.service';
     InventoryNavComponent,
     ButtonModule,
     CardModule,
+    CheckboxModule,
     InputTextModule,
     SelectModule,
   ],
@@ -103,9 +105,41 @@ import { PurchaseOrderService } from './purchase-order.service';
                     </p-select>
                   </label>
 
-                  <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-' + i">
-                    Quantity
-                    <input [id]="'po-form-line-qty-' + i" pInputText type="number" formControlName="orderedQuantity" />
+                  <label class="purchase-order-form__checkbox" [attr.for]="'po-form-line-cartons-' + i">
+                    <p-checkbox [inputId]="'po-form-line-cartons-' + i" formControlName="enterInCartons" [binary]="true" />
+                    Enter by carton
+                  </label>
+
+                  @if (line.value.enterInCartons) {
+                    <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-ctn-' + i">
+                      Quantity (cartons)
+                      <input
+                        [id]="'po-form-line-qty-ctn-' + i"
+                        pInputText
+                        type="number"
+                        formControlName="orderedQuantityInCartons"
+                      />
+                    </label>
+                    @if (!itemHasCartonFactor(i)) {
+                      <span class="purchase-order-form__error">This item has no units-per-carton conversion factor.</span>
+                    }
+                  } @else {
+                    <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-' + i">
+                      Quantity
+                      <input [id]="'po-form-line-qty-' + i" pInputText type="number" formControlName="orderedQuantity" />
+                    </label>
+                  }
+
+                  <label class="purchase-order-form__field" [attr.for]="'po-form-line-bonus-' + i">
+                    Bonus Quantity
+                    <input
+                      [id]="'po-form-line-bonus-' + i"
+                      pInputText
+                      type="number"
+                      min="0"
+                      formControlName="bonusQuantity"
+                      placeholder="Optional free stock"
+                    />
                   </label>
 
                   <p-button
@@ -166,6 +200,12 @@ export class PurchaseOrderFormPage {
     return item ? `${item.code} — ${item.name}` : '';
   }
 
+  protected itemHasCartonFactor(index: number): boolean {
+    const itemId = this.lines.at(index).value.itemId as string | null;
+    const item = itemId ? this.items().find((i) => i.id === itemId) : undefined;
+    return !!item?.unitsPerCarton;
+  }
+
   protected addLine(): void {
     this.lines.push(this.createLineGroup());
   }
@@ -200,7 +240,12 @@ export class PurchaseOrderFormPage {
           warehouseId: value.warehouseId,
           lines: value.lines
             .filter((line) => line.itemId !== null)
-            .map((line) => ({ itemId: line.itemId as string, orderedQuantity: line.orderedQuantity })),
+            .map((line) => ({
+              itemId: line.itemId as string,
+              orderedQuantity: line.enterInCartons ? null : line.orderedQuantity,
+              orderedQuantityInCartons: line.enterInCartons ? line.orderedQuantityInCartons : null,
+              bonusQuantity: line.bonusQuantity || null,
+            })),
         },
         crypto.randomUUID(),
       )
@@ -219,7 +264,10 @@ export class PurchaseOrderFormPage {
   private createLineGroup() {
     return this.formBuilder.nonNullable.group({
       itemId: [null as string | null, Validators.required],
-      orderedQuantity: [1, [Validators.required, Validators.min(0.0001)]],
+      enterInCartons: [false],
+      orderedQuantity: [1 as number | null, [Validators.min(0.0001)]],
+      orderedQuantityInCartons: [null as number | null, [Validators.min(0.0001)]],
+      bonusQuantity: [null as number | null, [Validators.min(0)]],
     });
   }
 }

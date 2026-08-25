@@ -40,8 +40,10 @@ public sealed class CreateGoodsReceiptCommandHandler(
 
         var itemTrackingFlags = await dbContext.Items.AsNoTracking()
             .Where(i => itemIds.Contains(i.Id))
-            .Select(i => new { i.Id, i.LotTrackingRequired, i.ExpiryTrackingRequired })
+            .Select(i => new { i.Id, i.LotTrackingRequired, i.ExpiryTrackingRequired, i.UnitsPerCarton })
             .ToDictionaryAsync(i => i.Id, cancellationToken);
+
+        var effectiveQuantities = new Dictionary<Guid, decimal>();
 
         foreach (var lineInput in request.Lines)
         {
@@ -59,6 +61,22 @@ public sealed class CreateGoodsReceiptCommandHandler(
                 return Result.Failure<Guid>(Error.Validation(
                     "GoodsReceipt.ExpiryDateRequired", "This item requires an expiry date to be recorded on receipt."));
             }
+
+            if (lineInput.QuantityInCartons.HasValue)
+            {
+                if (flags.UnitsPerCarton is null)
+                {
+                    return Result.Failure<Guid>(Error.Validation(
+                        "GoodsReceipt.NoCartonConversion",
+                        "The specified item has no units-per-carton conversion factor defined; enter the quantity in base units instead."));
+                }
+
+                effectiveQuantities[lineInput.PurchaseOrderLineId] = lineInput.QuantityInCartons.Value * flags.UnitsPerCarton.Value;
+            }
+            else
+            {
+                effectiveQuantities[lineInput.PurchaseOrderLineId] = lineInput.Quantity!.Value;
+            }
         }
 
         var goodsReceipt = GoodsReceipt.Create(
@@ -70,17 +88,18 @@ public sealed class CreateGoodsReceiptCommandHandler(
         foreach (var lineInput in request.Lines)
         {
             var poLine = purchaseOrder.Lines.First(l => l.Id == lineInput.PurchaseOrderLineId);
+            var effectiveQuantity = effectiveQuantities[lineInput.PurchaseOrderLineId];
 
             try
             {
-                purchaseOrder.RecordReceipt(lineInput.PurchaseOrderLineId, lineInput.Quantity);
+                purchaseOrder.RecordReceipt(lineInput.PurchaseOrderLineId, effectiveQuantity);
             }
             catch (InvalidOperationException ex)
             {
                 return Result.Failure<Guid>(Error.Validation("GoodsReceipt.OverReceipt", ex.Message));
             }
 
-            goodsReceipt.AddLine(lineInput.PurchaseOrderLineId, poLine.ItemId, lineInput.Quantity);
+            goodsReceipt.AddLine(lineInput.PurchaseOrderLineId, poLine.ItemId, effectiveQuantity, lineInput.BonusQuantity);
         }
 
         await unitOfWork.Repository<GoodsReceipt>().AddAsync(goodsReceipt, cancellationToken);
@@ -97,7 +116,7 @@ public sealed class CreateGoodsReceiptCommandHandler(
                 InventoryTransactionType.Receipt,
                 poLine.ItemId,
                 purchaseOrder.WarehouseId,
-                lineInput.Quantity,
+                effectiveQuantities[lineInput.PurchaseOrderLineId],
                 referenceNumber: goodsReceipt.Number,
                 lotNumber: lineInput.LotNumber,
                 expiryDate: lineInput.ExpiryDate);

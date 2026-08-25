@@ -16,6 +16,7 @@ public sealed class GoodsReceiptLineConfiguration : IEntityTypeConfiguration<Goo
         builder.Property(l => l.PurchaseOrderLineId).IsRequired();
         builder.Property(l => l.ItemId).IsRequired();
         builder.Property(l => l.Quantity).HasPrecision(18, 4).IsRequired();
+        builder.Property(l => l.BonusQuantity).HasPrecision(18, 4);
 
         builder.HasOne<PurchaseOrderLine>().WithMany().HasForeignKey(l => l.PurchaseOrderLineId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Item>().WithMany().HasForeignKey(l => l.ItemId).OnDelete(DeleteBehavior.Restrict);

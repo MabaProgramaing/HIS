@@ -61,7 +61,11 @@ public sealed class ItemsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
-    /// <summary>Creates a new item. The item code must be unique and cannot be changed afterward.</summary>
+    /// <summary>
+    /// Creates a new item. The item code must be unique and cannot be changed afterward. An optional
+    /// units-per-carton conversion factor lets PO/goods-receipt lines for this item be entered by
+    /// carton instead of base unit.
+    /// </summary>
     [HttpPost]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status201Created)]

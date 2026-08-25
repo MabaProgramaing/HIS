@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Phase 5)_
+_Last updated: 2026-08-25 (Phase 6)_
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
@@ -35,7 +35,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 3. Barcode/SKU identifier on Item + lookup endpoint — **done, see below**.
 4. Lot/batch and expiry tracking on the ledger, for real (not just decorative flags) — **done, see below**.
 5. Warehouse-to-warehouse transfers with a shortage pre-validation guard — **done, see below**.
-6. Bonus/free-goods quantity + UOM carton conversion on Purchase Order lines.
+6. Bonus/free-goods quantity + UOM carton conversion on Purchase Order lines — **done, see below**.
 7. Stock valuation report (adds `UnitCost` to PO/Receipt lines).
 8. Cycle counting workflow.
 9. Supplier evaluation/scorecarding (3 data-derived criteria, no fabricated scores).
@@ -47,6 +47,57 @@ Each phase gets its own "Done" entry below as it lands, per the plan's working r
 
 ## Done
 
+- **Phase 6 of the 12-phase roadmap: bonus/free-goods quantity + UOM carton conversion on Purchase Order/Goods Receipt lines.**
+  Added `Item.UnitsPerCarton` (nullable `decimal`, must be `> 0` if set — validated in `Item.Create`/`Update`
+  exactly like the existing `MinQuantity` non-negative check) as the item's optional carton-packaging
+  conversion factor (e.g. "1 carton = 24 each"). Added `BonusQuantity` (nullable `decimal`, must be
+  `>= 0` if set) to both `PurchaseOrderLine` and `GoodsReceiptLine` — supplier free-of-charge stock sent
+  on top of what was ordered. `PurchaseOrderLine` gained `MaxReceivableQuantity` (`OrderedQuantity +
+  (BonusQuantity ?? 0)`) and `RecordReceipt`/`IsFullyReceived`/`RemainingQuantity` were changed to check
+  against that instead of bare `OrderedQuantity`, so receiving ordered-plus-bonus no longer trips the
+  over-receipt guard.
+  Carton-vs-base-unit entry: `CreatePurchaseOrderLineInput` and `CreateGoodsReceiptLineInput` each grew
+  a parallel nullable `*QuantityInCartons` field alongside the existing base-UOM quantity field — a
+  FluentValidation XOR rule (`OrderedQuantity.HasValue ^ OrderedQuantityInCartons.HasValue`) requires
+  exactly one of the two per line, never both, never neither. When cartons are supplied, the handler
+  looks up the item's `UnitsPerCarton` and multiplies to get the effective base-UOM quantity used for
+  everything downstream (the PO line's `OrderedQuantity`, the ledger `InventoryTransaction`, the
+  over-receipt check); if the item has no `UnitsPerCarton` defined, the line fails outright with
+  `Error.Validation("PurchaseOrder.NoCartonConversion", ...)` /
+  `Error.Validation("GoodsReceipt.NoCartonConversion", ...)` — no inferring a factor from another line,
+  per the plan's explicit exclusion (that behavior exists in the reference system only to paper over
+  legacy data this system doesn't have). Ledger transactions still post in base UOM only, unchanged.
+  `CreateGoodsReceiptCommandHandler`'s existing lot/expiry validation loop was extended in place to also
+  resolve each line's effective quantity (base or carton-converted) before the receipt/ledger-posting
+  loops run, reusing the same per-item `Items` lookup dictionary rather than adding a second query.
+  DTOs (`ItemDto`, `PurchaseOrderLineDto`, `GoodsReceiptLineDto`) and their query-handler projections
+  gained the new fields; `ItemDtoProjection` (the shared item→DTO mapping introduced as a Phase-3
+  refactor) picked up `UnitsPerCarton` in its one shared projection rather than three separate copies.
+  EF migration `AddBonusQuantityAndCartonConversion` adds exactly the three expected nullable
+  `numeric(18,4)` columns (`Items.UnitsPerCarton`, `PurchaseOrderLines.BonusQuantity`,
+  `GoodsReceiptLines.BonusQuantity`) — read back after generating to confirm nothing else was touched.
+  Frontend: Item form gained a "Carton Packaging" section with a "Units per Carton" number input. The
+  Purchase Order create form and the Goods Receipt confirm form (embedded in
+  `purchase-order-detail.page.ts`) each gained, per line: an "Enter by carton" checkbox that swaps the
+  quantity input between base-unit and carton mode (showing an inline error if the selected item has no
+  carton factor), plus a separate optional "Bonus Quantity" input. The PO detail page's order-lines
+  table gained a Bonus column and its remaining-quantity math (both the table and the receive-form's
+  eligible-lines filter) now accounts for `orderedQuantity + bonusQuantity` instead of bare
+  `orderedQuantity`. Controller XML docs (`ItemsController.Create`, `PurchaseOrdersController.Create`,
+  `GoodsReceiptsController.Create`) updated to describe the new carton/bonus semantics.
+  Explicitly out of scope, per the plan: no inferring a carton factor from a prior line for items
+  missing one; no cross-item UOM conversion system beyond this one carton factor; no change to how
+  ledger transactions themselves are structured (still base-UOM-only postings).
+  Verified: `dotnet build -c Release` clean (0 errors); `dotnet test -c Release --no-build`
+  **468/468 Domain + 431/431 Application passing, identically across 3 repeated runs** (up from
+  465/419 in Phase 5 — 3 new Domain tests for `Item.UnitsPerCarton` validation, 12 new Application
+  tests covering carton conversion success/failure on both PO and Receipt creation, bonus-quantity
+  persistence, and the ordered-plus-bonus over-receipt boundary); `dotnet ef migrations add
+  AddBonusQuantityAndCartonConversion` generated and the file read back to confirm exactly the three
+  expected `AddColumn` calls, nothing else — **not yet applied to a live database**, same standing
+  no-Postgres-in-dev-env gap as prior phases; `npx nx run-many --target=lint,test,build
+  --projects=his-inventory --skip-nx-cache` clean (lint 0 errors, 2/2 existing Jest tests passing,
+  production build succeeded).
 - **Phase 5 of the 12-phase roadmap: warehouse-to-warehouse transfers with a shortage pre-validation guard.**
   New `WarehouseTransfer`/`WarehouseTransferLine` entities (`AuditableEntity`, private-setter/factory
   style matching `PurchaseOrder`/`PurchaseOrderLine`) plus `WarehouseTransferStatus` (currently just

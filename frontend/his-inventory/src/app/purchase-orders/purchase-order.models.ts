@@ -18,6 +18,7 @@ export interface PurchaseOrderLine {
   itemCode: string;
   orderedQuantity: number;
   receivedQuantity: number;
+  bonusQuantity: number | null;
 }
 
 export interface PurchaseOrder {
@@ -41,9 +42,15 @@ export interface PurchaseOrderSummary {
   createdAt: string;
 }
 
+/**
+ * Exactly one of orderedQuantity / orderedQuantityInCartons must be set — cartons are converted
+ * server-side using the item's units-per-carton factor and rejected if the item has none defined.
+ */
 export interface CreatePurchaseOrderLineInput {
   itemId: string;
-  orderedQuantity: number;
+  orderedQuantity: number | null;
+  orderedQuantityInCartons: number | null;
+  bonusQuantity: number | null;
 }
 
 export interface CreatePurchaseOrderRequest {

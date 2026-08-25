@@ -29,6 +29,7 @@ public static class ItemDtoProjection
                 x.i.LotTrackingRequired,
                 x.i.ExpiryTrackingRequired,
                 x.i.MinQuantity,
+                x.i.UnitsPerCarton,
                 x.i.IsActive,
                 x.i.CreatedAt));
 }

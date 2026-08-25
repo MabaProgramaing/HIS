@@ -43,7 +43,7 @@ public class ItemTests
         var newCategoryId = Guid.NewGuid();
         var newUomId = Guid.NewGuid();
 
-        item.Update("New Name", newCategoryId, newUomId, "اسم", "desc", true, true, 10m, "012345678905");
+        item.Update("New Name", newCategoryId, newUomId, "اسم", "desc", true, true, 10m, "012345678905", 12m);
 
         Assert.Equal("A1", item.Code);
         Assert.Equal("New Name", item.Name);
@@ -54,6 +54,7 @@ public class ItemTests
         Assert.True(item.ExpiryTrackingRequired);
         Assert.Equal(10m, item.MinQuantity);
         Assert.Equal("012345678905", item.Barcode);
+        Assert.Equal(12m, item.UnitsPerCarton);
     }
 
     [Fact]
@@ -85,6 +86,33 @@ public class ItemTests
         var item = Item.Create("A1", "Name", Guid.NewGuid(), Guid.NewGuid());
 
         Assert.Throws<ArgumentException>(() =>
-            item.Update("Name", item.CategoryId, item.BaseUomId, null, null, false, false, -1m, null));
+            item.Update("Name", item.CategoryId, item.BaseUomId, null, null, false, false, -1m, null, null));
+    }
+
+    [Fact]
+    public void Create_RejectsNonPositiveUnitsPerCarton()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Item.Create("A1", "Name", Guid.NewGuid(), Guid.NewGuid(), unitsPerCarton: 0m));
+
+        Assert.Throws<ArgumentException>(() =>
+            Item.Create("A1", "Name", Guid.NewGuid(), Guid.NewGuid(), unitsPerCarton: -5m));
+    }
+
+    [Fact]
+    public void Create_WithoutUnitsPerCarton_LeavesItNull()
+    {
+        var item = Item.Create("A1", "Name", Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Null(item.UnitsPerCarton);
+    }
+
+    [Fact]
+    public void Update_RejectsNonPositiveUnitsPerCarton()
+    {
+        var item = Item.Create("A1", "Name", Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Throws<ArgumentException>(() =>
+            item.Update("Name", item.CategoryId, item.BaseUomId, null, null, false, false, null, null, 0m));
     }
 }

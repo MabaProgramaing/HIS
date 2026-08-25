@@ -12,11 +12,14 @@ public sealed class GoodsReceiptLine
 
     public decimal Quantity { get; private set; }
 
+    /// <summary>Portion of Quantity that is free-of-charge bonus stock rather than against the ordered amount.</summary>
+    public decimal? BonusQuantity { get; private set; }
+
     private GoodsReceiptLine()
     {
     }
 
-    internal static GoodsReceiptLine Create(Guid purchaseOrderLineId, Guid itemId, decimal quantity)
+    internal static GoodsReceiptLine Create(Guid purchaseOrderLineId, Guid itemId, decimal quantity, decimal? bonusQuantity = null)
     {
         if (purchaseOrderLineId == Guid.Empty)
             throw new ArgumentException("Purchase order line is required.", nameof(purchaseOrderLineId));
@@ -27,11 +30,15 @@ public sealed class GoodsReceiptLine
         if (quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(quantity), "Received quantity must be positive.");
 
+        if (bonusQuantity is < 0)
+            throw new ArgumentOutOfRangeException(nameof(bonusQuantity), "Bonus quantity cannot be negative.");
+
         return new GoodsReceiptLine
         {
             PurchaseOrderLineId = purchaseOrderLineId,
             ItemId = itemId,
-            Quantity = quantity
+            Quantity = quantity,
+            BonusQuantity = bonusQuantity
         };
     }
 }

@@ -49,9 +49,12 @@ public sealed class GoodsReceiptsController(ISender sender) : ControllerBase
     /// <summary>
     /// Confirms a goods receipt against a purchase order. Advances each targeted PO line's received
     /// quantity and posts a matching Receipt transaction to the inventory ledger for each line, all
-    /// in one transaction. Fails if the purchase order does not exist, if a line does not belong to
-    /// the specified purchase order, or if a line's quantity would over-receive against the PO line's
-    /// ordered quantity.
+    /// in one transaction. Each line's quantity is entered either directly in the item's base unit
+    /// of measure or in cartons (converted via the item's units-per-carton factor; fails if the item
+    /// has none defined), and may include a separate bonus quantity of free-of-charge stock. Fails
+    /// if the purchase order does not exist, if a line does not belong to the specified purchase
+    /// order, or if a line's quantity would over-receive against the PO line's ordered quantity plus
+    /// its bonus quantity.
     /// </summary>
     [HttpPost]
     [Idempotent]

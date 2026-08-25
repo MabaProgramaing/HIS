@@ -72,12 +72,12 @@ public sealed class PurchaseOrder : AuditableEntity
         return purchaseOrder;
     }
 
-    public void AddLine(Guid itemId, decimal orderedQuantity)
+    public void AddLine(Guid itemId, decimal orderedQuantity, decimal? bonusQuantity = null)
     {
         if (Status != PurchaseOrderStatus.Draft)
             throw new InvalidOperationException("Lines can only be added while the purchase order is in Draft status.");
 
-        _lines.Add(PurchaseOrderLine.Create(itemId, orderedQuantity));
+        _lines.Add(PurchaseOrderLine.Create(itemId, orderedQuantity, bonusQuantity));
     }
 
     public void Submit()
