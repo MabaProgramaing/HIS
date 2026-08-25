@@ -13,7 +13,11 @@ public sealed record JournalEntryLineDto(
     decimal DebitAmount,
     decimal CreditAmount,
     decimal BaseCurrencyDebitAmount,
-    decimal BaseCurrencyCreditAmount);
+    decimal BaseCurrencyCreditAmount,
+    Guid? CostCenterId,
+    string? CostCenterCode,
+    Guid? ProfitCenterId,
+    string? ProfitCenterCode);
 
 public sealed record JournalEntryDto(
     Guid Id,

@@ -78,6 +78,28 @@ public sealed class CreateJournalEntryCommandHandler(
             ratesByCurrency[currencyCode] = rate.Value;
         }
 
+        var costCenterIds = request.Lines.Where(l => l.CostCenterId is not null).Select(l => l.CostCenterId!.Value).Distinct().ToList();
+
+        if (costCenterIds.Count > 0)
+        {
+            var existingCostCenterCount = await dbContext.BillingCostCenters.AsNoTracking()
+                .CountAsync(c => costCenterIds.Contains(c.Id), cancellationToken);
+
+            if (existingCostCenterCount != costCenterIds.Count)
+                return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidCostCenter", "One or more specified cost centers do not exist."));
+        }
+
+        var profitCenterIds = request.Lines.Where(l => l.ProfitCenterId is not null).Select(l => l.ProfitCenterId!.Value).Distinct().ToList();
+
+        if (profitCenterIds.Count > 0)
+        {
+            var existingProfitCenterCount = await dbContext.ProfitCenters.AsNoTracking()
+                .CountAsync(p => profitCenterIds.Contains(p.Id), cancellationToken);
+
+            if (existingProfitCenterCount != profitCenterIds.Count)
+                return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidProfitCenter", "One or more specified profit centers do not exist."));
+        }
+
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
             request.FiscalPeriodId,
@@ -105,7 +127,9 @@ public sealed class CreateJournalEntryCommandHandler(
                     exchangeRate,
                     baseCurrencyDebitAmount: baseDebit,
                     baseCurrencyCreditAmount: baseCredit,
-                    line.Description));
+                    line.Description,
+                    line.CostCenterId,
+                    line.ProfitCenterId));
             }
             catch (ArgumentException ex)
             {

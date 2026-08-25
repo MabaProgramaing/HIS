@@ -26,8 +26,12 @@ public sealed class JournalEntryLineConfiguration : IEntityTypeConfiguration<Jou
         builder.Property(l => l.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<Account>().WithMany().HasForeignKey(l => l.AccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CostCenter>().WithMany().HasForeignKey(l => l.CostCenterId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ProfitCenter>().WithMany().HasForeignKey(l => l.ProfitCenterId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(l => l.JournalEntryId);
         builder.HasIndex(l => l.AccountId);
+        builder.HasIndex(l => l.CostCenterId);
+        builder.HasIndex(l => l.ProfitCenterId);
     }
 }

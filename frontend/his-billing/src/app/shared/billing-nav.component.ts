@@ -14,5 +14,7 @@ export class BillingNavComponent {
     { label: 'Exchange Rates', icon: 'pi-percentage', routerLink: '/exchange-rates' },
     { label: 'Fiscal Years', icon: 'pi-calendar', routerLink: '/fiscal-years' },
     { label: 'Journal Entries', icon: 'pi-book', routerLink: '/journal-entries' },
+    { label: 'Cost Centers', icon: 'pi-sitemap', routerLink: '/cost-centers' },
+    { label: 'Profit Centers', icon: 'pi-chart-line', routerLink: '/profit-centers' },
   ];
 }

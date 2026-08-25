@@ -119,7 +119,7 @@ public interface IApplicationDbContext
 
     DbSet<OrgUnit> OrgUnits { get; }
 
-    DbSet<CostCenter> CostCenters { get; }
+    DbSet<GreenLand.Domain.Entities.Hr.CostCenter> CostCenters { get; }
 
     DbSet<JobFamily> JobFamilies { get; }
 
@@ -362,6 +362,13 @@ public interface IApplicationDbContext
     DbSet<Currency> Currencies { get; }
 
     DbSet<ExchangeRate> ExchangeRates { get; }
+
+    // Named BillingCostCenters, not CostCenters, because GreenLand.Domain.Entities.Hr.CostCenter
+    // already claims that DbSet name below -- the two are deliberately separate entities (see
+    // GreenLand.Domain.Entities.Billing.CostCenter's doc comment for why they aren't unified).
+    DbSet<GreenLand.Domain.Entities.Billing.CostCenter> BillingCostCenters { get; }
+
+    DbSet<ProfitCenter> ProfitCenters { get; }
 
     DbSet<FiscalYear> FiscalYears { get; }
 

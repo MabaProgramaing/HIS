@@ -62,16 +62,16 @@
 }
 
 .je-page__line {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--gl-space-3);
   align-items: end;
   padding: var(--gl-space-3);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius-lg);
 
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
+  .je-page__field {
+    flex: 1 1 9rem;
   }
 }
 

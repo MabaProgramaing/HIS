@@ -123,7 +123,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<OrgUnit> OrgUnits => Set<OrgUnit>();
 
-    public DbSet<CostCenter> CostCenters => Set<CostCenter>();
+    public DbSet<GreenLand.Domain.Entities.Hr.CostCenter> CostCenters => Set<GreenLand.Domain.Entities.Hr.CostCenter>();
 
     public DbSet<JobFamily> JobFamilies => Set<JobFamily>();
 
@@ -366,6 +366,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Currency> Currencies => Set<Currency>();
 
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
+
+    public DbSet<GreenLand.Domain.Entities.Billing.CostCenter> BillingCostCenters => Set<GreenLand.Domain.Entities.Billing.CostCenter>();
+
+    public DbSet<ProfitCenter> ProfitCenters => Set<ProfitCenter>();
 
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 

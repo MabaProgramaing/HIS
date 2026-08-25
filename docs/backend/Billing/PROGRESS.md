@@ -47,10 +47,10 @@ Confirmed by direct codebase inventory:
 | **Phase 1 — Financial Core** | | | |
 | 1 | Domain Model (Financial Core) | §1-3 Accounting Philosophy, GL, JE Lifecycle | **In Progress** |
 | 2 | Accounting Model | §1, §2, §6, §7, §8, §9, §11, §156-158 | **In Progress** — double-entry balance rule, JE lifecycle, and reversal-based correction now run for real through the API, not just domain unit tests; §6 Financial Statements, §7-9 Dimensions/Cost/Profit Centers not started |
-| 3 | Database Architecture | §93, §150, §219, §220 | **In Progress** — `billing` schema + all 7 tables (6 Step-1 + `ExchangeRates`) migrated (see below) |
+| 3 | Database Architecture | §93, §150, §219, §220 | **In Progress** — `billing` schema + all 9 tables (6 Step-1 + `ExchangeRates` + `BillingCostCenters` + `ProfitCenters`) migrated (see below) |
 | 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines (was a hard rejection last session); no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
 | 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
-| 6 | Financial Dimensions | §7, §8, §9 | Not Started |
+| 6 | Financial Dimensions | §7, §8, §9 | **In Progress** — Cost Center (hierarchical) and Profit Center exist and are wired into `JournalEntryLine`, validated, and returned on reads; Company/Branch/Department/Project/Business Unit/Employee/Sales Channel/Region/Contract/Custom Dimension (the other ~10 dimensions §7 lists) not started |
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
@@ -66,7 +66,7 @@ Confirmed by direct codebase inventory:
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | Not Started |
 | **Phase 5 — Enterprise Extensions** | | | |
-| 18 | UI | §138-140 | **In Progress** — five real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions), everything else still nothing |
+| 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
 
 Cross-cutting concerns that apply across *every* step above, per spec (not a single step to
@@ -242,6 +242,46 @@ revaluation, buy/sell/average rate variants (only a single `Rate` per currency/d
 still no configurable Rounding Engine (spec §94) — rounding is a fixed `MidpointRounding.AwayFromZero`
 call in the handler, not a configurable policy.
 
+## Vertical slice done end-to-end: Financial Dimensions (Cost Center / Profit Center)
+
+The sixth slice, and the first to touch Step 6.
+
+- **Domain**: `CostCenter` (hierarchical via `ParentCostCenterId`, spec §8) and `ProfitCenter`
+  (spec §9, not hierarchical -- the spec doesn't describe profit centers that way). Both are new,
+  Billing-specific entities, **not** a reuse of HR's own `CostCenter` -- confirmed by inventory
+  that no domain entity in this codebase already references another module's domain type, so
+  each module's entities stay independent; HR's `CostCenter` is Facility-scoped for payroll
+  specifically, while a GL dimension needs to be usable by any module's journal entries. This is
+  a deliberate architecture decision, not an oversight -- documented in both entities' doc comments.
+- **`JournalEntryLine`** gained two new optional fields, `CostCenterId`/`ProfitCenterId` (spec §7)
+  -- optional so every existing caller kept working unchanged. `JournalEntry.CreateReversal` now
+  carries a line's dimensions over to its reversal mirror, so a reversal doesn't lose the cost/
+  profit center context.
+- **`CreateJournalEntryCommandHandler`** validates any supplied cost/profit center IDs actually
+  exist before creating the entry, matching the same pattern already used for accounts and
+  currencies.
+- **API**: `Controllers/Billing/{CostCentersController,ProfitCentersController}` — standard CRUD +
+  `SetActive`. `GetJournalEntryByIdQuery` now returns each line's cost/profit center id *and* code
+  (not just the id) so the UI doesn't need a second round-trip to display them.
+- **Permissions**: `billing:cost-centers:{read,write}`, `billing:profit-centers:{read,write}`.
+- **Frontend**: two new screens (Cost Centers with a parent picker; Profit Centers), and the
+  Journal Entry line form gained optional Cost Center / Profit Center dropdowns per line.
+
+**A real bug was caught and fixed during this slice, not just a design note**: the Billing
+`CostCenter` table was initially named `"CostCenters"` in the same way as everywhere else in this
+codebase -- but HR *already* has a table also named `"CostCenters"` (different Postgres schema,
+`hr` vs `billing`, so no collision there). The Application-layer test suite runs against SQLite,
+which has no concept of Postgres schemas, so the two `"CostCenters"` tables collided into one name
+and 386 of 391 Application tests failed with `SQLite Error 1: table "CostCenters" already exists`
+the moment the migration was generated and tests re-run. Fixed by naming Billing's table
+`BillingCostCenters` instead (the `DbSet`/API were already correctly disambiguated at the C# level
+before this was caught -- only the physical table name collided). Caught by actually running the
+test suite after the change, not by only building.
+
+**Not** part of this slice: the other ~10 dimensions spec §7 lists (Company, Branch, Department,
+Project, Business Unit, Employee, Warehouse, Sales Channel, Region, Contract, Custom Dimension) --
+most of those need Multi-Company (§47-48, not built) or cross-module wiring that doesn't exist yet.
+
 ## Session log
 
 ### 2026-08-25
@@ -328,3 +368,29 @@ call in the handler, not a configurable policy.
   (a) Financial Dimensions (Cost Center/Profit Center), (b) FX gain/loss + period-end revaluation
   (spec §46) now that real rates exist to revalue against, or (c) Step 6-8 breadth (Security/Audit
   hardening, RBAC data scoping) before Phase 2 (AR/AP).
+- Continued same-day: chose (a), Financial Dimensions. Investigated whether to reuse HR's existing
+  `CostCenter` entity first rather than assume a new one was needed -- confirmed no module in this
+  codebase already references another module's domain entities, so built Billing-specific
+  `CostCenter` (hierarchical) and `ProfitCenter` instead, and wired both into `JournalEntryLine`,
+  `CreateJournalEntryCommandHandler` (validates them like accounts/currencies), `GetJournalEntryById`
+  (returns dimension codes, not just ids), and `JournalEntry.CreateReversal` (carries dimensions
+  over to the reversal). Two new CRUD screens (Cost Centers, Profit Centers) plus optional
+  dimension pickers added to the Journal Entry line form.
+- **Caught a real regression via the test suite, not just by building**: after adding the
+  migration, 386/391 Application tests failed with `SQLite Error 1: table "CostCenters" already
+  exists` -- HR already has a same-named table in a different Postgres schema (no collision there),
+  but the SQLite fixture the Application tests run against has no concept of schemas, so the two
+  collided. Renamed Billing's table to `BillingCostCenters`, regenerated the migration, and
+  confirmed both suites green again (Domain 494/494, Application 391/391) before moving on.
+- Verified for real: `dotnet build`/`dotnet test` clean; `nx run his-billing:build:development`
+  clean; `psql` confirms all 9 `billing.*` tables exist; full flow smoke-tested against the live
+  API (parent + child cost center, a profit center, then a journal entry line carrying both --
+  confirmed the response returns the correct codes, and that the *other* line on the same entry
+  correctly has null dimensions since none were given); confirmed an invalid cost center id is
+  rejected; confirmed all three new/changed screens (Cost Centers, Profit Centers, Journal Entries
+  with its new pickers) render correctly in the real browser.
+- Financial Core (Step 1-5) plus one full dimension (Step 6, partial) are now solid. Next-session
+  candidates unchanged from before except (a) is now done: (b) FX gain/loss + period-end
+  revaluation, or (c) Security/Audit hardening (RBAC data scoping, approval workflow engine) before
+  starting Phase 2 (AR/AP) -- AR/AP is probably the highest-value move now, since Financial Core is
+  reasonably rounded out and AR/AP is what makes the system usable for an actual first invoice.

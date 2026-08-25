@@ -121,6 +121,22 @@ public class JournalEntryTests
     }
 
     [Fact]
+    public void CreateReversal_PreservesLineDimensions()
+    {
+        var costCenterId = Guid.NewGuid();
+        var entry = JournalEntry.Create(id => $"JE-{id:N}"[..8], Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow));
+        entry.AddLine(JournalEntryLine.Create(Guid.NewGuid(), 100m, 0m, "USD", 1m, 100m, 0m, description: null, costCenterId: costCenterId));
+        entry.AddLine(BalancedCreditLine());
+        entry.SubmitForApproval();
+        entry.Approve();
+        entry.Post(DateTimeOffset.UtcNow);
+
+        var reversal = JournalEntry.CreateReversal(entry, id => $"JE-REV-{id:N}"[..12], entry.FiscalPeriodId, DateOnly.FromDateTime(DateTime.UtcNow));
+
+        Assert.Contains(reversal.Lines, l => l.CostCenterId == costCenterId);
+    }
+
+    [Fact]
     public void CreateReversal_OfNonPostedEntry_Throws()
     {
         var draft = CreateDraftWithBalancedLines();

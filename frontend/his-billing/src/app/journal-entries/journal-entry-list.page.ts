@@ -12,10 +12,14 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
+import { CostCenter } from '../cost-centers/cost-center.models';
+import { CostCenterService } from '../cost-centers/cost-center.service';
 import { Currency } from '../currencies/currency.models';
 import { CurrencyService } from '../currencies/currency.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { ProfitCenter } from '../profit-centers/profit-center.models';
+import { ProfitCenterService } from '../profit-centers/profit-center.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { JournalEntrySummary, JournalEntryStatus } from './journal-entry.models';
 import { JournalEntryService } from './journal-entry.service';
@@ -116,6 +120,14 @@ function today(): string {
                     Currency
                     <p-select [inputId]="'je-line-currency-' + i" formControlName="currencyCode" [options]="currencies()" optionLabel="code" optionValue="code" />
                   </label>
+                  <label class="je-page__field" [attr.for]="'je-line-cost-center-' + i">
+                    Cost Center
+                    <p-select [inputId]="'je-line-cost-center-' + i" formControlName="costCenterId" [options]="costCenters()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="None" />
+                  </label>
+                  <label class="je-page__field" [attr.for]="'je-line-profit-center-' + i">
+                    Profit Center
+                    <p-select [inputId]="'je-line-profit-center-' + i" formControlName="profitCenterId" [options]="profitCenters()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="None" />
+                  </label>
                   <p-button severity="secondary" [text]="true" icon="pi pi-trash" label="Remove" (onClick)="removeLine(i)" />
                 </div>
               }
@@ -195,6 +207,8 @@ export class JournalEntryListPage {
   private readonly accountService = inject(AccountService);
   private readonly currencyService = inject(CurrencyService);
   private readonly fiscalYearService = inject(FiscalYearService);
+  private readonly costCenterService = inject(CostCenterService);
+  private readonly profitCenterService = inject(ProfitCenterService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
@@ -204,6 +218,8 @@ export class JournalEntryListPage {
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
+  protected readonly costCenters = signal<CostCenter[]>([]);
+  protected readonly profitCenters = signal<ProfitCenter[]>([]);
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly creating = signal(false);
 
@@ -234,6 +250,8 @@ export class JournalEntryListPage {
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+    this.costCenterService.list(false).subscribe((costCenters) => this.costCenters.set(costCenters));
+    this.profitCenterService.list(false).subscribe((profitCenters) => this.profitCenters.set(profitCenters));
   }
 
   protected accountLabel(account: Account | undefined): string {
@@ -305,6 +323,8 @@ export class JournalEntryListPage {
               creditAmount: line.creditAmount || 0,
               currencyCode: line.currencyCode as string,
               description: null,
+              costCenterId: line.costCenterId,
+              profitCenterId: line.profitCenterId,
             })),
         },
         crypto.randomUUID(),
@@ -401,11 +421,13 @@ export class JournalEntryListPage {
   }
 
   private createLineGroup() {
-    return this.formBuilder.nonNullable.group({
+    return this.formBuilder.group({
       accountId: [null as string | null, Validators.required],
       debitAmount: [0, [Validators.min(0)]],
       creditAmount: [0, [Validators.min(0)]],
       currencyCode: [this.baseCurrency()?.code ?? null, Validators.required],
+      costCenterId: [null as string | null],
+      profitCenterId: [null as string | null],
     });
   }
 
