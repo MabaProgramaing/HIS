@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PipObjective, PerformanceImprovementPlan } from './performance-improvement-plans.models';
 import { PerformanceImprovementPlanService } from './performance-improvement-plans.service';
@@ -11,7 +12,7 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
 @Component({
   selector: 'his-hr-performance-improvement-plan-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -70,36 +71,31 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
 
           <section class="contract-form__card">
             <div class="contract-form__section-title">Objectives</div>
-            @if (p.objectives.length === 0) {
-              <p class="privilege-detail__empty">No objectives yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Description</th>
-                      <th>Target Date</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (o of p.objectives; track o.id) {
-                      <tr>
-                        <td>{{ o.description }}</td>
-                        <td>{{ o.targetDate }}</td>
-                        <td>{{ o.status }}</td>
-                        <td class="master-data-page__actions-col">
-                          @if (o.status === 'Open' && isOpen(p)) {
-                            <gl-button variant="ghost" [loading]="completingObjectiveId() === o.id" (pressed)="completeObjective(o)">Complete</gl-button>
-                          }
-                        </td>
-                      </tr>
+            <p-table [value]="p.objectives" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Description</th>
+                  <th>Target Date</th>
+                  <th>Status</th>
+                  <th class="master-data-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-o>
+                <tr>
+                  <td>{{ o.description }}</td>
+                  <td>{{ o.targetDate }}</td>
+                  <td>{{ o.status }}</td>
+                  <td class="master-data-page__actions-col">
+                    @if (o.status === 'Open' && isOpen(p)) {
+                      <gl-button variant="ghost" [loading]="completingObjectiveId() === o.id" (pressed)="completeObjective(o)">Complete</gl-button>
                     }
-                  </tbody>
-                </table>
-              </div>
-            }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="privilege-detail__empty">No objectives yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       }

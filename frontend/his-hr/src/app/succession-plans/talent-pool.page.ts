@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { POTENTIAL_RATINGS, READINESS_LEVELS, RISK_LEVELS, SuccessionCandidate } from './succession-plans.models';
 import { SuccessionPlanService } from './succession-plans.service';
@@ -8,7 +10,7 @@ import { SuccessionPlanService } from './succession-plans.service';
 @Component({
   selector: 'his-hr-talent-pool-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, FormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -20,65 +22,75 @@ import { SuccessionPlanService } from './succession-plans.service';
 
         <section class="master-data-page__card">
           <div class="eval-page__row">
-            <label class="master-data-page__field">
+            <label class="master-data-page__field" for="talent-readiness-filter">
               Readiness
-              <select class="master-data-page__select" [(ngModel)]="readinessFilter" (ngModelChange)="load()">
-                <option [ngValue]="null">All readiness levels</option>
-                @for (r of readinessLevels; track r.value) {
-                  <option [ngValue]="r.value">{{ r.label }}</option>
-                }
-              </select>
+              <p-select
+                inputId="talent-readiness-filter"
+                [(ngModel)]="readinessFilter"
+                (ngModelChange)="load()"
+                [options]="readinessLevels"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="All readiness levels"
+                [showClear]="true"
+                fluid
+              />
             </label>
-            <label class="master-data-page__field">
+            <label class="master-data-page__field" for="talent-potential-filter">
               Potential
-              <select class="master-data-page__select" [(ngModel)]="potentialFilter" (ngModelChange)="load()">
-                <option [ngValue]="null">All potential ratings</option>
-                @for (r of potentialRatings; track r.value) {
-                  <option [ngValue]="r.value">{{ r.label }}</option>
-                }
-              </select>
+              <p-select
+                inputId="talent-potential-filter"
+                [(ngModel)]="potentialFilter"
+                (ngModelChange)="load()"
+                [options]="potentialRatings"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="All potential ratings"
+                [showClear]="true"
+                fluid
+              />
             </label>
-            <label class="master-data-page__field">
+            <label class="master-data-page__field" for="talent-retention-risk-filter">
               Retention Risk
-              <select class="master-data-page__select" [(ngModel)]="retentionRiskFilter" (ngModelChange)="load()">
-                <option [ngValue]="null">All retention risks</option>
-                @for (r of riskLevels; track r.value) {
-                  <option [ngValue]="r.value">{{ r.label }}</option>
-                }
-              </select>
+              <p-select
+                inputId="talent-retention-risk-filter"
+                [(ngModel)]="retentionRiskFilter"
+                (ngModelChange)="load()"
+                [options]="riskLevels"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="All retention risks"
+                [showClear]="true"
+                fluid
+              />
             </label>
           </div>
 
-          @if (candidates().length === 0) {
-            <p class="master-data-page__empty">No candidates found.</p>
-          } @else {
-            <div class="master-data-page__table-wrap">
-              <table class="master-data-page__table">
-                <thead>
-                  <tr>
-                    <th>Employee</th>
-                    <th>Position</th>
-                    <th>Readiness</th>
-                    <th>Potential</th>
-                    <th>Retention Risk</th>
-                    <th>Development Needs</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (c of candidates(); track c.id) {
-                    <tr>
-                      <td>{{ c.employeeName }}</td>
-                      <td>{{ c.positionCode }}</td>
-                      <td>{{ c.readinessLevel }}</td>
-                      <td>{{ c.potentialRating }}</td>
-                      <td>{{ c.retentionRisk }}</td>
-                      <td>{{ c.developmentNeeds ?? '—' }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
+          <p-table [value]="candidates()" [rowHover]="true">
+            <ng-template #header>
+              <tr>
+                <th>Employee</th>
+                <th>Position</th>
+                <th>Readiness</th>
+                <th>Potential</th>
+                <th>Retention Risk</th>
+                <th>Development Needs</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-c>
+              <tr>
+                <td>{{ c.employeeName }}</td>
+                <td>{{ c.positionCode }}</td>
+                <td>{{ c.readinessLevel }}</td>
+                <td>{{ c.potentialRating }}</td>
+                <td>{{ c.retentionRisk }}</td>
+                <td>{{ c.developmentNeeds ?? '—' }}</td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr><td colspan="6" class="master-data-page__empty">No candidates found.</td></tr>
+            </ng-template>
+          </p-table>
         </section>
       </div>
     </gl-app-shell-layout>
@@ -88,9 +100,9 @@ import { SuccessionPlanService } from './succession-plans.service';
 export class TalentPoolPage {
   private readonly planService = inject(SuccessionPlanService);
 
-  protected readonly riskLevels = RISK_LEVELS;
-  protected readonly readinessLevels = READINESS_LEVELS;
-  protected readonly potentialRatings = POTENTIAL_RATINGS;
+  protected readonly riskLevels = [...RISK_LEVELS];
+  protected readonly readinessLevels = [...READINESS_LEVELS];
+  protected readonly potentialRatings = [...POTENTIAL_RATINGS];
 
   protected readonly candidates = signal<SuccessionCandidate[]>([]);
 

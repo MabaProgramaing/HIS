@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +16,7 @@ import { SuccessionPlanService } from './succession-plans.service';
 @Component({
   selector: 'his-hr-succession-plans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, TagModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,33 +31,45 @@ import { SuccessionPlanService } from './succession-plans.service';
             <h2 class="master-data-page__card-title">New Succession Plan</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="succession-position-id">
                 Position <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="positionId">
-                  <option [ngValue]="null">Select position...</option>
-                  @for (p of positions(); track p.id) {
-                    <option [ngValue]="p.id">{{ p.code }} — {{ p.jobName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="succession-position-id"
+                  formControlName="positionId"
+                  [options]="positionOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select position..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="succession-current-holder-employee-id">
                 Current Holder (optional)
-                <select class="master-data-page__select" formControlName="currentHolderEmployeeId">
-                  <option [ngValue]="null">— (vacant)</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="succession-current-holder-employee-id"
+                  formControlName="currentHolderEmployeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="— (vacant)"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="succession-risk-of-vacancy">
                 Risk of Vacancy
-                <select class="master-data-page__select" formControlName="riskOfVacancy">
-                  @for (r of riskLevels; track r.value) {
-                    <option [ngValue]="r.value">{{ r.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="succession-risk-of-vacancy"
+                  formControlName="riskOfVacancy"
+                  [options]="riskLevels"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
 
               <gl-input label="Notes" formControlName="notes" placeholder="optional" />
@@ -68,32 +83,27 @@ import { SuccessionPlanService } from './succession-plans.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Plans</h2>
 
-            @if (plans().length === 0) {
-              <p class="master-data-page__empty">No succession plans yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Position</th>
-                      <th>Current Holder</th>
-                      <th>Risk</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (p of plans(); track p.id) {
-                      <tr (click)="open(p)" class="master-data-page__row">
-                        <td>{{ p.positionCode }}</td>
-                        <td>{{ p.currentHolderName ?? 'Vacant' }}</td>
-                        <td>{{ p.riskOfVacancy }}</td>
-                        <td>{{ p.isActive ? 'Active' : 'Inactive' }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="plans()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Position</th>
+                  <th>Current Holder</th>
+                  <th>Risk</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-p>
+                <tr (click)="open(p)" class="master-data-page__row">
+                  <td>{{ p.positionCode }}</td>
+                  <td>{{ p.currentHolderName ?? 'Vacant' }}</td>
+                  <td>{{ p.riskOfVacancy }}</td>
+                  <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="p.isActive ? 'Active' : 'Inactive'" /></td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="master-data-page__empty">No succession plans yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -109,9 +119,10 @@ export class SuccessionPlansPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly riskLevels = RISK_LEVELS;
+  protected readonly riskLevels = [...RISK_LEVELS];
   protected readonly employees = signal<Employee[]>([]);
   protected readonly positions = signal<Position[]>([]);
+  protected readonly positionOptions = computed(() => this.positions().map((x) => ({ label: `${x.code} — ${x.jobName}`, value: x.id })));
   protected readonly plans = signal<SuccessionPlan[]>([]);
   protected readonly creating = signal(false);
 

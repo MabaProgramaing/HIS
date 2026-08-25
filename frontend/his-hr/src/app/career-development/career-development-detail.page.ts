@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -15,7 +17,7 @@ import { CareerDevelopmentService } from './career-development.service';
 @Component({
   selector: 'his-hr-career-development-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -49,14 +51,19 @@ import { CareerDevelopmentService } from './career-development.service';
                 <gl-input label="Description" formControlName="description" [required]="true" />
                 <div class="contract-form__row">
                   <gl-input label="Target Date" formControlName="targetDate" [required]="true" placeholder="YYYY-MM-DD" />
-                  <label class="master-data-page__field">
+                  <label class="master-data-page__field" for="career-training-course-id">
                     Training Course (optional)
-                    <select class="master-data-page__select" formControlName="trainingCourseId">
-                      <option [ngValue]="null">— (none)</option>
-                      @for (c of courses(); track c.id) {
-                        <option [ngValue]="c.id">{{ c.code }} — {{ c.name }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="career-training-course-id"
+                      formControlName="trainingCourseId"
+                      [options]="courseOptions()"
+                      optionLabel="label"
+                      optionValue="value"
+                      placeholder="— (none)"
+                      [showClear]="true"
+                      [filter]="true"
+                      fluid
+                    />
                   </label>
                 </div>
                 <div class="master-data-page__form-actions">
@@ -68,61 +75,66 @@ import { CareerDevelopmentService } from './career-development.service';
 
           <section class="contract-form__card">
             <div class="contract-form__section-title">Activities</div>
-            @if (p.activities.length === 0) {
-              <p class="privilege-detail__empty">No activities yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Description</th>
-                      <th>Target Date</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (a of p.activities; track a.id) {
-                      <tr>
-                        <td>{{ a.description }}</td>
-                        <td>{{ a.targetDate }}</td>
-                        <td>{{ a.status }}</td>
-                        <td class="master-data-page__actions-col">
-                          @if (a.status === 'Planned') {
-                            <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="startActivity(a)">Start</gl-button>
-                          }
-                          @if (a.status === 'InProgress') {
-                            <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="completeActivity(a)">Complete</gl-button>
-                          }
-                        </td>
-                      </tr>
+            <p-table [value]="p.activities" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Description</th>
+                  <th>Target Date</th>
+                  <th>Status</th>
+                  <th class="master-data-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-a>
+                <tr>
+                  <td>{{ a.description }}</td>
+                  <td>{{ a.targetDate }}</td>
+                  <td>{{ a.status }}</td>
+                  <td class="master-data-page__actions-col">
+                    @if (a.status === 'Planned') {
+                      <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="startActivity(a)">Start</gl-button>
                     }
-                  </tbody>
-                </table>
-              </div>
-            }
+                    @if (a.status === 'InProgress') {
+                      <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="completeActivity(a)">Complete</gl-button>
+                    }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="privilege-detail__empty">No activities yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
 
           <section class="contract-form__card">
             <div class="contract-form__section-title">Gap Analysis</div>
             <div class="contract-form__row">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="career-gap-employee-id">
                 Employee
-                <select class="master-data-page__select" [(ngModel)]="gapEmployeeId" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="career-gap-employee-id"
+                  [(ngModel)]="gapEmployeeId"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="career-gap-position-id">
                 Target Position
-                <select class="master-data-page__select" [(ngModel)]="gapPositionId" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select position...</option>
-                  @for (pos of positions(); track pos.id) {
-                    <option [ngValue]="pos.id">{{ pos.code }} — {{ pos.jobName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="career-gap-position-id"
+                  [(ngModel)]="gapPositionId"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="positionOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select position..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
             </div>
             <div class="master-data-page__form-actions">
@@ -130,32 +142,27 @@ import { CareerDevelopmentService } from './career-development.service';
             </div>
 
             @if (gapAnalysis(); as gap) {
-              @if (gap.competencies.length === 0) {
-                <p class="privilege-detail__empty">No competency requirements found for that position.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Competency</th>
-                        <th>Mandatory</th>
-                        <th>Employee Status</th>
-                        <th>Gap</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (c of gap.competencies; track c.competencyId) {
-                        <tr>
-                          <td>{{ c.competencyName }}</td>
-                          <td>{{ c.isMandatory ? 'Yes' : 'No' }}</td>
-                          <td>{{ c.employeeStatus }}</td>
-                          <td>{{ c.isGap ? 'Gap' : 'OK' }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="gap.competencies" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Competency</th>
+                    <th>Mandatory</th>
+                    <th>Employee Status</th>
+                    <th>Gap</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-c>
+                  <tr>
+                    <td>{{ c.competencyName }}</td>
+                    <td>{{ c.isMandatory ? 'Yes' : 'No' }}</td>
+                    <td>{{ c.employeeStatus }}</td>
+                    <td>{{ c.isGap ? 'Gap' : 'OK' }}</td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="4" class="privilege-detail__empty">No competency requirements found for that position.</td></tr>
+                </ng-template>
+              </p-table>
             }
           </section>
         </div>
@@ -176,7 +183,9 @@ export class CareerDevelopmentDetailPage {
   protected readonly plan = signal<CareerDevelopmentPlan | null>(null);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly positions = signal<Position[]>([]);
+  protected readonly positionOptions = computed(() => this.positions().map((x) => ({ label: `${x.code} — ${x.jobName}`, value: x.id })));
   protected readonly courses = signal<TrainingCourse[]>([]);
+  protected readonly courseOptions = computed(() => this.courses().map((x) => ({ label: `${x.code} — ${x.name}`, value: x.id })));
   protected readonly actionLoading = signal(false);
   protected readonly addingActivity = signal(false);
   protected readonly workingActivityId = signal<string | null>(null);

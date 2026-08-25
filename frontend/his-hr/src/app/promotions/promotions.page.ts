@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +15,7 @@ import { PromotionService } from './promotions.service';
 @Component({
   selector: 'his-hr-promotions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,34 +30,47 @@ import { PromotionService } from './promotions.service';
             <h2 class="master-data-page__card-title">Promote Employee</h2>
 
             <form [formGroup]="form" (ngSubmit)="promote()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="promotion-employee-id">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="promotion-employee-id"
+                  formControlName="employeeId"
+                  [options]="employeeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="promotion-new-position-id">
                 New Position <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="newPositionId">
-                  <option [ngValue]="null">Select position...</option>
-                  @for (p of positions(); track p.id) {
-                    <option [ngValue]="p.id">{{ p.code }} — {{ p.jobName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="promotion-new-position-id"
+                  formControlName="newPositionId"
+                  [options]="positionOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select position..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="promotion-new-manager-id">
                 New Manager (optional)
-                <select class="master-data-page__select" formControlName="newManagerId">
-                  <option [ngValue]="null">— (none)</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="promotion-new-manager-id"
+                  formControlName="newManagerId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="— (none)"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
               <gl-input label="Effective Date" formControlName="effectiveDate" [required]="true" placeholder="YYYY-MM-DD" />
@@ -86,45 +101,47 @@ import { PromotionService } from './promotions.service';
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
               <h2 class="master-data-page__card-title">Promotion History</h2>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="promotion-sel-4">
                 Employee
-                <select class="master-data-page__select" [ngModel]="historyEmployeeId()" (ngModelChange)="setHistoryEmployee($event)" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">All employees</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="promotion-sel-4"
+                  [ngModel]="historyEmployeeId()"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="setHistoryEmployee($event)"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="All employees"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
             </div>
 
-            @if (history().length === 0) {
-              <p class="master-data-page__empty">No promotion history yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Position</th>
-                      <th>Effective From</th>
-                      <th>Effective To</th>
-                      <th>Reason</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (h of history(); track h.assignmentId) {
-                      <tr>
-                        <td>{{ h.employeeName }}</td>
-                        <td>{{ h.positionCode }}</td>
-                        <td>{{ h.effectiveFrom }}</td>
-                        <td>{{ h.effectiveTo ?? '—' }}</td>
-                        <td>{{ h.reason ?? '—' }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="history()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Position</th>
+                  <th>Effective From</th>
+                  <th>Effective To</th>
+                  <th>Reason</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-h>
+                <tr>
+                  <td>{{ h.employeeName }}</td>
+                  <td>{{ h.positionCode }}</td>
+                  <td>{{ h.effectiveFrom }}</td>
+                  <td>{{ h.effectiveTo ?? '—' }}</td>
+                  <td>{{ h.reason ?? '—' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="master-data-page__empty">No promotion history yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -140,7 +157,9 @@ export class PromotionsPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly positions = signal<Position[]>([]);
+  protected readonly positionOptions = computed(() => this.positions().map((x) => ({ label: `${x.code} — ${x.jobName}`, value: x.id })));
   protected readonly history = signal<PromotionHistory[]>([]);
   protected readonly promoting = signal(false);
   protected readonly lastResult = signal<PromoteEmployeeResult | null>(null);
