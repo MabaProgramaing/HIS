@@ -253,6 +253,8 @@ public static class IdentitySeeder
         ("inventory:goods-receipts:write", "Confirm goods receipts against purchase orders."),
         ("inventory:ledger:read", "View stock balances and the inventory transaction ledger."),
         ("inventory:ledger:write", "Post and reverse inventory transactions."),
+        ("inventory:transfers:read", "View warehouse-to-warehouse transfers."),
+        ("inventory:transfers:write", "Create warehouse-to-warehouse transfers."),
         ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages).")
     ];
 

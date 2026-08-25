@@ -63,6 +63,21 @@ export const appRoutes: Route[] = [
         loadComponent: () =>
           import('./purchase-orders/purchase-order-detail.page').then((m) => m.PurchaseOrderDetailPage),
       },
+      {
+        path: 'warehouse-transfers',
+        loadComponent: () =>
+          import('./warehouse-transfers/warehouse-transfer-list.page').then((m) => m.WarehouseTransferListPage),
+      },
+      {
+        path: 'warehouse-transfers/new',
+        loadComponent: () =>
+          import('./warehouse-transfers/warehouse-transfer-form.page').then((m) => m.WarehouseTransferFormPage),
+      },
+      {
+        path: 'warehouse-transfers/:id',
+        loadComponent: () =>
+          import('./warehouse-transfers/warehouse-transfer-detail.page').then((m) => m.WarehouseTransferDetailPage),
+      },
     ],
   },
 ];

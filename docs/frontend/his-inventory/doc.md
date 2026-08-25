@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25_
+_Last updated: 2026-08-25 (Phase 5)_
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
@@ -34,7 +34,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 2. Swagger/OpenAPI documentation made real (XML doc comments, `[ProducesResponseType]`) — **done, see below**.
 3. Barcode/SKU identifier on Item + lookup endpoint — **done, see below**.
 4. Lot/batch and expiry tracking on the ledger, for real (not just decorative flags) — **done, see below**.
-5. Warehouse-to-warehouse transfers with a shortage pre-validation guard.
+5. Warehouse-to-warehouse transfers with a shortage pre-validation guard — **done, see below**.
 6. Bonus/free-goods quantity + UOM carton conversion on Purchase Order lines.
 7. Stock valuation report (adds `UnitCost` to PO/Receipt lines).
 8. Cycle counting workflow.
@@ -47,6 +47,62 @@ Each phase gets its own "Done" entry below as it lands, per the plan's working r
 
 ## Done
 
+- **Phase 5 of the 12-phase roadmap: warehouse-to-warehouse transfers with a shortage pre-validation guard.**
+  New `WarehouseTransfer`/`WarehouseTransferLine` entities (`AuditableEntity`, private-setter/factory
+  style matching `PurchaseOrder`/`PurchaseOrderLine`) plus `WarehouseTransferStatus` (currently just
+  `Completed` — this phase posts a transfer atomically with no in-transit intermediate state, so a
+  transfer is always created already-Completed; the enum exists purely so a later phase adding an
+  in-transit/cancel workflow doesn't need a breaking schema change). `InventoryTransactionType` gained
+  `TransferOut = 6`/`TransferIn = 7`; `TransferIn` was added to `InventoryTransaction.IsInbound`'s
+  inbound set (`TransferOut` stays outbound by omission) so Stock Overview/Warehouse Shortages keep
+  reporting correct balances without any change to those handlers.
+  `CreateWarehouseTransferCommand`/Handler
+  (`Features/Inventory/WarehouseTransfers/Commands/CreateWarehouseTransfer/`) is the only write path:
+  before posting anything it runs an aggregated stock-shortage guard — materializes the source
+  warehouse's ledger rows for every requested item into a `List<>` first (same
+  materialize-then-`GroupBy` pattern as `GetWarehouseShortagesQueryHandler`, avoiding the Npgsql
+  conditional-`Sum`-inside-`GroupBy` translation bug fixed in Phase 1), sums requested quantity per
+  item across all lines, and if ANY item's request exceeds on-hand balance, fails the WHOLE command
+  with one `Error.Conflict("WarehouseTransfer.InsufficientStock", ...)` listing every shortfall by
+  item code/name/requested/on-hand — not just the first one found. If the guard passes, it creates the
+  `WarehouseTransfer` header+lines and posts a matched `TransferOut` (source warehouse) /
+  `TransferIn` (destination warehouse) `InventoryTransaction` pair per line, both legs sharing the
+  transfer's own generated number as `ReferenceNumber` (same cross-reference convention
+  `CreateGoodsReceiptCommandHandler` uses to link its Receipt transactions back to the GRN). Runs
+  entirely inside `TransactionBehavior`'s one pipeline transaction — the handler opens no transaction
+  of its own. A transfer touches two `(item, warehouse)` concurrency-lock pairs per line; every lock
+  for the whole batch is acquired up front, sorted by warehouse id then item id, before any ledger leg
+  is posted, so two concurrent transfers between the same two warehouses in opposite directions always
+  request their locks in the same order and cannot deadlock each other.
+  New permission codes `inventory:transfers:read`/`inventory:transfers:write`, seeded in
+  `IdentitySeeder` next to the other inventory codes. New `WarehouseTransfersController` at
+  `api/v1/inventory/warehouse-transfers` (`GET` list with cursor pagination + optional
+  warehouse/search filters, `GET /{id}` detail with lines, `POST` create marked `[Idempotent]`),
+  matching the `PurchaseOrdersController` shape and XML-doc/`[ProducesResponseType]` convention from
+  Phase 2. EF migration `AddWarehouseTransfers` (two new tables, `WarehouseTransfers` and
+  `WarehouseTransferLines`, both schema `inventory`, with FKs to `Warehouses`/`Items`/parent — read
+  after generating, nothing unexpected) — **not yet applied to a live database**, same standing
+  no-Postgres-in-dev-env gap as prior phases.
+  Frontend: new `warehouse-transfers/` feature folder — list page (KPI card, warehouse filter, number
+  search, cursor "Load more") and create form (source/destination warehouse pickers with an inline
+  same-warehouse validation message, optional reference number, a repeatable item+quantity line editor
+  copied from the Purchase Order create form's pattern) plus a read-only detail page, all wired into
+  `app.routes.ts` and a new "Warehouse Transfers" entry in `InventoryNavComponent`. The insufficient-
+  stock error message from the backend surfaces directly in the create form's toast via the same
+  `error.error?.detail` pattern the goods-receipt form already uses.
+  Explicitly out of scope, per the approved plan: no in-transit intermediate state (no separate
+  "in transit" status between source deduction and destination addition), no lead-time tracking, no
+  cancel/reversal workflow for a posted transfer — a transfer commits both legs together or not at
+  all, matching the reference system's actual (limited) transfer behavior for this phase.
+  Verified: `dotnet build -c Release` clean (0 errors); `dotnet test -c Release --no-build`
+  **465/465 Domain + 419/419 Application passing, identically across 3 repeated runs** (up from
+  453/405 in Phase 4 — 12 new Domain tests for `WarehouseTransfer`/`WarehouseTransferLine`, 14 new
+  Application tests covering the aggregated shortage guard, successful dual-leg posting, balance
+  correctness on both warehouses, no-partial-state-on-failure, validator rules, and the
+  `TransactionBehavior` pipeline path); `dotnet ef migrations add AddWarehouseTransfers` generated
+  and the file read back to confirm exactly the two expected `CreateTable` calls plus their indexes/FKs,
+  nothing else; `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache`
+  clean (lint 0 errors, 2/2 existing Jest tests passing, production build succeeded).
 - **Phase 4 of the 12-phase roadmap: lot/batch and expiry tracking on the ledger, for real.**
   `Item.LotTrackingRequired`/`ExpiryTrackingRequired` existed since earlier phases but did nothing —
   no lot number or expiry date was ever captured or enforced anywhere. Added `LotNumber` (nullable
