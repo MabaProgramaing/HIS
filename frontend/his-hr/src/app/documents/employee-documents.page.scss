@@ -59,10 +59,6 @@
   min-width: 14rem;
 }
 
-.documents-page__select {
-  @include forms.select-control;
-}
-
 .documents-page__required {
   color: var(--gl-color-danger);
   margin-left: 0.15em;
@@ -76,30 +72,6 @@
 
 .documents-page__empty {
   @include layout.empty-note;
-}
-
-.documents-page__table-wrap {
-  overflow-x: auto;
-}
-
-.documents-page__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
-
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3);
-    border-bottom: 1px solid var(--gl-color-border);
-    vertical-align: middle;
-  }
-
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-    white-space: nowrap;
-  }
 }
 
 .documents-page__status {

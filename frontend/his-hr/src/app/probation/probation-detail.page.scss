@@ -97,10 +97,6 @@
   @include forms.field-label;
 }
 
-.probation-detail__select {
-  @include forms.select-control;
-}
-
 .probation-detail__required {
   color: var(--gl-color-danger);
   margin-left: 0.15em;
