@@ -33,7 +33,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
    Overview 500 fix) — **done, see below**.
 2. Swagger/OpenAPI documentation made real (XML doc comments, `[ProducesResponseType]`) — **done, see below**.
 3. Barcode/SKU identifier on Item + lookup endpoint — **done, see below**.
-4. Lot/batch and expiry tracking on the ledger, for real (not just decorative flags).
+4. Lot/batch and expiry tracking on the ledger, for real (not just decorative flags) — **done, see below**.
 5. Warehouse-to-warehouse transfers with a shortage pre-validation guard.
 6. Bonus/free-goods quantity + UOM carton conversion on Purchase Order lines.
 7. Stock valuation report (adds `UnitCost` to PO/Receipt lines).
@@ -47,6 +47,52 @@ Each phase gets its own "Done" entry below as it lands, per the plan's working r
 
 ## Done
 
+- **Phase 4 of the 12-phase roadmap: lot/batch and expiry tracking on the ledger, for real.**
+  `Item.LotTrackingRequired`/`ExpiryTrackingRequired` existed since earlier phases but did nothing —
+  no lot number or expiry date was ever captured or enforced anywhere. Added `LotNumber` (nullable
+  `string`, trimmed on set, `MaxLength(100)` — matches the existing `ReferenceNumber`/`ReasonCode`
+  length convention) and `ExpiryDate` (nullable `DateOnly` — no existing date-only convention in this
+  codebase to match, so picked `DateOnly` since it's a calendar date with no time-of-day meaning) to
+  `InventoryTransaction`, both optional params on `Create(...)`. Validation is application-layer, not
+  a domain invariant: enforced only on **inbound** transactions (`InventoryTransaction.IsInbound`),
+  in the two places inbound stock is actually created —
+  `PostInventoryTransactionCommandHandler` (manual ledger posting) and
+  `CreateGoodsReceiptCommandHandler` (goods receipt confirmation, validated per-line before any
+  write happens). Outbound transactions (Issue, NegativeAdjustment) never require lot/expiry, since
+  FEFO/lot-picking is explicitly out of scope this phase — lot number is capture-and-report only, not
+  yet used to drive picking order on Issue. Missing a required field returns a clear
+  `Error.Validation` (`InventoryTransaction.LotNumberRequired` / `.ExpiryDateRequired` on the ledger
+  endpoint, `GoodsReceipt.LotNumberRequired` / `.ExpiryDateRequired` on the goods-receipt endpoint).
+  EF migration `AddLotExpiryTracking` (two `AddColumn` calls only, `date` and
+  `character varying(100)`, both nullable — read after generating to confirm no unexpected
+  drops/renames) — **not yet applied to a live database**, same standing no-Postgres-in-dev-env gap
+  as prior phases.
+  New **Expiring Stock** report (`GetExpiringStockQuery`/Handler under
+  `Features/Inventory/Reports/Queries/GetExpiringStock/`, `GET
+  /inventory/ledger/expiring-stock?warehouseId=&withinDays=&search=`): aggregates net on-hand
+  quantity per (item, warehouse, lot number, expiry date) tuple from the ledger — same
+  materialize-into-a-`List<>`-before-`GroupBy` pattern as `GetWarehouseShortagesQueryHandler`, to
+  avoid repeating the Npgsql translation bug fixed in Phase 1's Stock Overview handler — then filters
+  to lots whose `ExpiryDate` falls within `withinDays` (default 90) of today and still carry positive
+  balance; zero-balance and outside-window lots are excluded. Lots with no `ExpiryDate` (items that
+  never opted into expiry tracking) never appear in this report.
+  Frontend: goods-receipt confirmation form (`purchase-order-detail.page.ts`'s "Receive Goods" card)
+  and the ledger's manual "Post Transaction" form both gained conditional Lot Number
+  (text)/Expiry Date (`p-datepicker`) fields — shown and required only when the selected item's
+  `lotTrackingRequired`/`expiryTrackingRequired` flags are set (looked up client-side from the
+  already-loaded item list) and, on the ledger form, only for inbound transaction types. New
+  **Expiring Stock** report page (`/expiring-stock`) mirrors the Warehouse Shortages page's
+  structure — KPI card, warehouse + days-window filters, table, empty state — added to the module nav
+  and routes.
+  Explicitly out of scope, per the approved plan: FEFO automatic lot selection or any
+  picking/allocation logic on Issue transactions — that's a future phase, not this one.
+  Verified: `dotnet build` clean (0 errors); `dotnet test` **453/453 Domain + 405/405 Application
+  passing, identically across 3 repeated runs** (counts are higher than Phase 3's 604 total because
+  this phase landed on top of a `main` merge that brought in the HR module's test suite in parallel);
+  `dotnet ef migrations add AddLotExpiryTracking` generated and the file read back to confirm exactly
+  two `AddColumn` calls, nothing else; `npx nx run-many --target=lint,test,build
+  --projects=his-inventory --skip-nx-cache` clean (one real lint error caught and fixed along the
+  way: a `p-datepicker` label missing its `for`/`inputId` association).
 - **Phase 3 of the 12-phase roadmap: Barcode/SKU identifier on Item.** Added `Item.Barcode`
   (nullable, trimmed on set, `MaxLength(64)`) with a partial unique index
   (`HasFilter("\"Barcode\" IS NOT NULL")`) so multiple items can have no barcode while any barcode

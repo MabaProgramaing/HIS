@@ -12,5 +12,6 @@ public sealed class PostInventoryTransactionCommandValidator : AbstractValidator
         RuleFor(x => x.Quantity).GreaterThan(0);
         RuleFor(x => x.ReferenceNumber).MaximumLength(64);
         RuleFor(x => x.ReasonCode).MaximumLength(64);
+        RuleFor(x => x.LotNumber).MaximumLength(100);
     }
 }

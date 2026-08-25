@@ -151,5 +151,95 @@ public class PostInventoryTransactionCommandHandlerTests : IDisposable
         Assert.Equal("InventoryTransaction.InvalidWarehouse", result.FirstError.Code);
     }
 
+    [Fact]
+    public async Task Handle_InboundOnLotTrackedItem_WithoutLotNumber_FailsValidation()
+    {
+        var category = ItemCategory.Create("CAT2", "Category 2");
+        var uom = UnitOfMeasure.Create("EA2", "Each 2");
+        var item = Item.Create("LOTITEM", "Lot Item", category.Id, uom.Id, lotTrackingRequired: true);
+        _fixture.DbContext.ItemCategories.Add(category);
+        _fixture.DbContext.UnitsOfMeasure.Add(uom);
+        _fixture.DbContext.Items.Add(item);
+        _fixture.DbContext.SaveChanges();
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, item.Id, _warehouseId, 10m, null, null, null),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("InventoryTransaction.LotNumberRequired", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_InboundOnExpiryTrackedItem_WithoutExpiryDate_FailsValidation()
+    {
+        var category = ItemCategory.Create("CAT3", "Category 3");
+        var uom = UnitOfMeasure.Create("EA3", "Each 3");
+        var item = Item.Create("EXPITEM", "Expiry Item", category.Id, uom.Id, expiryTrackingRequired: true);
+        _fixture.DbContext.ItemCategories.Add(category);
+        _fixture.DbContext.UnitsOfMeasure.Add(uom);
+        _fixture.DbContext.Items.Add(item);
+        _fixture.DbContext.SaveChanges();
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, item.Id, _warehouseId, 10m, null, null, null),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("InventoryTransaction.ExpiryDateRequired", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_InboundOnLotAndExpiryTrackedItem_WithBothProvided_Succeeds()
+    {
+        var category = ItemCategory.Create("CAT4", "Category 4");
+        var uom = UnitOfMeasure.Create("EA4", "Each 4");
+        var item = Item.Create("BOTHITEM", "Both Item", category.Id, uom.Id, lotTrackingRequired: true, expiryTrackingRequired: true);
+        _fixture.DbContext.ItemCategories.Add(category);
+        _fixture.DbContext.UnitsOfMeasure.Add(uom);
+        _fixture.DbContext.Items.Add(item);
+        _fixture.DbContext.SaveChanges();
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new PostInventoryTransactionCommand(
+                InventoryTransactionType.Receipt, item.Id, _warehouseId, 10m, null, null, null,
+                LotNumber: "LOT-1", ExpiryDate: new DateOnly(2027, 1, 1)),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Handle_OutboundOnLotTrackedItem_WithoutLotNumber_StillSucceeds()
+    {
+        var category = ItemCategory.Create("CAT5", "Category 5");
+        var uom = UnitOfMeasure.Create("EA5", "Each 5");
+        var item = Item.Create("LOTITEM2", "Lot Item 2", category.Id, uom.Id, lotTrackingRequired: true);
+        _fixture.DbContext.ItemCategories.Add(category);
+        _fixture.DbContext.UnitsOfMeasure.Add(uom);
+        _fixture.DbContext.Items.Add(item);
+        _fixture.DbContext.SaveChanges();
+
+        var handler = CreateHandler();
+
+        await handler.Handle(
+            new PostInventoryTransactionCommand(
+                InventoryTransactionType.Receipt, item.Id, _warehouseId, 10m, null, null, null,
+                LotNumber: "LOT-1"),
+            CancellationToken.None);
+
+        var result = await handler.Handle(
+            new PostInventoryTransactionCommand(InventoryTransactionType.Issue, item.Id, _warehouseId, 4m, null, null, null),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

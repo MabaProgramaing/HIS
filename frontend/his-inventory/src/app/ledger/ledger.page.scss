@@ -22,6 +22,11 @@
   }
 }
 
+.ledger-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
 .ledger-page__field {
   display: flex;
   flex-direction: column;

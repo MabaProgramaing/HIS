@@ -79,6 +79,11 @@
   gap: var(--gl-space-3);
 }
 
+.purchase-order-detail__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
 .purchase-order-detail__field {
   display: flex;
   flex-direction: column;
