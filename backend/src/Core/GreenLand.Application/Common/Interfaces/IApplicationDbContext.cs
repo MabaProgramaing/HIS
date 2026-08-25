@@ -306,5 +306,9 @@ public interface IApplicationDbContext
 
     DbSet<SafetyIncident> SafetyIncidents { get; }
 
+    DbSet<StaffingStandard> StaffingStandards { get; }
+
+    DbSet<WorkloadAssessment> WorkloadAssessments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -188,7 +188,14 @@ public static class IdentitySeeder
         ("hr:exposure-incidents:read", "View exposure incidents and their follow-up tests."),
         ("hr:exposure-incidents:write", "Manage exposure incidents through assessment, work restrictions, follow-up testing, clearance, and closure."),
         ("hr:workplace-safety:read", "View workplace safety incidents."),
-        ("hr:workplace-safety:write", "Manage workplace safety incidents through investigation, corrective/preventive actions, and closure.")
+        ("hr:workplace-safety:write", "Manage workplace safety incidents through investigation, corrective/preventive actions, and closure."),
+        ("hr:staffing:read", "View workload-based staffing standards, workload assessments, and computed required staffing."),
+        ("hr:staffing:write", "Manage workload-based staffing standards and record workload assessments."),
+        ("hr:workforce-planning:read", "View the workforce planning summary (headcount, FTE, vacancies, turnover, absence, overtime, retirement risk, labor cost)."),
+        ("hr:workforce-costing:read", "View the workforce costing report (salary, overtime, allowance, insurance, employer contribution, benefit, and training cost)."),
+        ("hr:reports:read", "View standard HR reports (employee, workforce, credentialing, attendance, roster, leave, payroll, performance, training) and export them."),
+        ("hr:dashboards:read", "View HR dashboards (Executive HR, Clinical Workforce, Payroll)."),
+        ("hr:analytics:read", "View predictive HR analytics (turnover risk, credential renewal risk, training gap, understaffing risk, payroll anomaly detection).")
     ];
 
     private const string AdministratorRoleName = "Administrator";

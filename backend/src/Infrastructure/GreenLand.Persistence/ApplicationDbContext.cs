@@ -310,6 +310,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<SafetyIncident> SafetyIncidents => Set<SafetyIncident>();
 
+    public DbSet<StaffingStandard> StaffingStandards => Set<StaffingStandard>();
+
+    public DbSet<WorkloadAssessment> WorkloadAssessments => Set<WorkloadAssessment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
