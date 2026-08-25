@@ -346,6 +346,100 @@ export const appRoutes: Route[] = [
         path: 'safety-incidents/:id',
         loadComponent: () => import('./safety-incidents/safety-incident-detail.page').then((m) => m.SafetyIncidentDetailPage),
       },
+
+      {
+        path: 'staffing-standards',
+        loadComponent: () => import('./staffing-standards/staffing-standard-list.page').then((m) => m.StaffingStandardListPage),
+      },
+      {
+        path: 'staffing-standards/new',
+        loadComponent: () => import('./staffing-standards/staffing-standard-form.page').then((m) => m.StaffingStandardFormPage),
+      },
+      {
+        path: 'staffing-standards/:id',
+        loadComponent: () => import('./staffing-standards/staffing-standard-form.page').then((m) => m.StaffingStandardFormPage),
+      },
+
+      {
+        path: 'workload-assessments',
+        loadComponent: () => import('./workload-assessments/workload-assessment-list.page').then((m) => m.WorkloadAssessmentListPage),
+      },
+      {
+        path: 'workload-assessments/new',
+        loadComponent: () => import('./workload-assessments/workload-assessment-form.page').then((m) => m.WorkloadAssessmentFormPage),
+      },
+      {
+        path: 'workload-assessments/:id/required-staffing',
+        loadComponent: () => import('./workload-assessments/required-staffing-detail.page').then((m) => m.RequiredStaffingDetailPage),
+      },
+      {
+        path: 'workload-assessments/:id',
+        loadComponent: () => import('./workload-assessments/workload-assessment-form.page').then((m) => m.WorkloadAssessmentFormPage),
+      },
+
+      {
+        path: 'workforce-planning',
+        loadComponent: () => import('./workforce-planning/workforce-planning.page').then((m) => m.WorkforcePlanningPage),
+      },
+      {
+        path: 'workforce-costing',
+        loadComponent: () => import('./workforce-costing/workforce-costing.page').then((m) => m.WorkforceCostingPage),
+      },
+
+      {
+        path: 'reports/employee',
+        loadComponent: () => import('./reports/employee-report.page').then((m) => m.EmployeeReportPage),
+      },
+      {
+        path: 'reports/workforce',
+        loadComponent: () => import('./reports/workforce-report.page').then((m) => m.WorkforceReportPage),
+      },
+      {
+        path: 'reports/credentialing',
+        loadComponent: () => import('./reports/credentialing-report.page').then((m) => m.CredentialingReportPage),
+      },
+      {
+        path: 'reports/attendance',
+        loadComponent: () => import('./reports/attendance-report.page').then((m) => m.AttendanceReportPage),
+      },
+      {
+        path: 'reports/roster',
+        loadComponent: () => import('./reports/roster-report.page').then((m) => m.RosterReportPage),
+      },
+      {
+        path: 'reports/leave',
+        loadComponent: () => import('./reports/leave-report.page').then((m) => m.LeaveReportPage),
+      },
+      {
+        path: 'reports/payroll',
+        loadComponent: () => import('./reports/payroll-report.page').then((m) => m.PayrollReportPage),
+      },
+      {
+        path: 'reports/performance',
+        loadComponent: () => import('./reports/performance-report.page').then((m) => m.PerformanceReportPage),
+      },
+      {
+        path: 'reports/training',
+        loadComponent: () => import('./reports/training-report.page').then((m) => m.TrainingReportPage),
+      },
+
+      {
+        path: 'dashboards/executive',
+        loadComponent: () => import('./dashboards/executive-hr-dashboard.page').then((m) => m.ExecutiveHrDashboardPage),
+      },
+      {
+        path: 'dashboards/clinical-workforce',
+        loadComponent: () => import('./dashboards/clinical-workforce-dashboard.page').then((m) => m.ClinicalWorkforceDashboardPage),
+      },
+      {
+        path: 'dashboards/payroll',
+        loadComponent: () => import('./dashboards/payroll-dashboard.page').then((m) => m.PayrollDashboardPage),
+      },
+
+      {
+        path: 'predictive-analytics',
+        loadComponent: () => import('./predictive-analytics/predictive-analytics.page').then((m) => m.PredictiveAnalyticsPage),
+      },
     ],
   },
 ];

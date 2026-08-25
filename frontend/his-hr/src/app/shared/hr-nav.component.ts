@@ -294,6 +294,76 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">🦺</span>
         <span class="hr-nav__label">Safety Incidents</span>
       </a>
+
+      <span class="hr-nav__group-title">Workforce Planning &amp; Analytics</span>
+      <a class="hr-nav__link" routerLink="/staffing-standards" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📐</span>
+        <span class="hr-nav__label">Staffing Standards</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/workload-assessments" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📈</span>
+        <span class="hr-nav__label">Workload Assessments</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/workforce-planning" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🗺️</span>
+        <span class="hr-nav__label">Workforce Planning</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/workforce-costing" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🧮</span>
+        <span class="hr-nav__label">Workforce Costing</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/reports/employee" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🧑‍⚕️</span>
+        <span class="hr-nav__label">Employee Reports</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/reports/workforce" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">👥</span>
+        <span class="hr-nav__label">Workforce Reports</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/reports/credentialing" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🪪</span>
+        <span class="hr-nav__label">Credentialing Reports</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/reports/attendance" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🗓️</span>
+        <span class="hr-nav__label">Attendance Reports</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/reports/roster" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🗒️</span>
+        <span class="hr-nav__label">Roster Reports</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/reports/leave" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🏖️</span>
+        <span class="hr-nav__label">Leave Reports</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/reports/payroll" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🧾</span>
+        <span class="hr-nav__label">Payroll Reports</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/reports/performance" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📝</span>
+        <span class="hr-nav__label">Performance Reports</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/reports/training" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🎓</span>
+        <span class="hr-nav__label">Training Reports</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/dashboards/executive" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📊</span>
+        <span class="hr-nav__label">Executive HR Dashboard</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/dashboards/clinical-workforce" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🩺</span>
+        <span class="hr-nav__label">Clinical Workforce Dashboard</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/dashboards/payroll" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">💰</span>
+        <span class="hr-nav__label">Payroll Dashboard</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/predictive-analytics" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🔮</span>
+        <span class="hr-nav__label">Predictive Analytics</span>
+      </a>
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',
