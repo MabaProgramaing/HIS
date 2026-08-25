@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -13,7 +16,17 @@ const PAGE_SIZE = 50;
 @Component({
   selector: 'his-hr-org-unit-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    FormsModule,
+    RouterLink,
+    SelectModule,
+    TableModule,
+    TagModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -29,14 +42,18 @@ const PAGE_SIZE = 50;
         </header>
 
         <div class="org-unit-list__filters">
-          <label class="org-unit-list__field">
+          <label class="org-unit-list__field" for="org-unit-facility-filter">
             Facility <span class="org-unit-list__required" aria-hidden="true">*</span>
-            <select class="org-unit-list__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">Select facility...</option>
-              @for (facility of facilities(); track facility.id) {
-                <option [ngValue]="facility.id">{{ facility.name }}</option>
-              }
-            </select>
+            <p-select
+              inputId="org-unit-facility-filter"
+              [options]="facilities()"
+              optionLabel="name"
+              optionValue="id"
+              [ngModel]="facilityId()"
+              (ngModelChange)="onFacilityChange($event)"
+              placeholder="Select facility..."
+              fluid
+            />
           </label>
 
           @if (facilityId()) {
@@ -52,38 +69,31 @@ const PAGE_SIZE = 50;
         @if (!facilityId()) {
           <p class="org-unit-list__hint">Select a facility to view its org unit tree.</p>
         } @else {
-          <div class="org-unit-list__table-wrap">
-            <table class="org-unit-list__table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Parent</th>
-                  <th>Cost Center</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @if (loading()) {
-                  <tr><td colspan="6" class="org-unit-list__loading">Loading...</td></tr>
-                } @else if (orgUnits().length === 0) {
-                  <tr><td colspan="6" class="org-unit-list__loading">No org units found in this facility yet.</td></tr>
-                } @else {
-                  @for (unit of orgUnits(); track unit.id) {
-                    <tr (click)="edit(unit)" class="org-unit-list__row">
-                      <td class="org-unit-list__code">{{ unit.code }}</td>
-                      <td>{{ unit.name }}</td>
-                      <td>{{ orgUnitTypeLabel(unit.type) }}</td>
-                      <td>{{ unit.parentName || '— (root)' }}</td>
-                      <td>{{ unit.costCenterName || '—' }}</td>
-                      <td>{{ unit.isActive ? 'Active' : 'Inactive' }}</td>
-                    </tr>
-                  }
-                }
-              </tbody>
-            </table>
-          </div>
+          <p-table [value]="orgUnits()" [loading]="loading()" [rowHover]="true">
+            <ng-template #header>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Parent</th>
+                <th>Cost Center</th>
+                <th>Status</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-unit>
+              <tr (click)="edit(unit)" class="org-unit-list__row">
+                <td class="org-unit-list__code">{{ unit.code }}</td>
+                <td>{{ unit.name }}</td>
+                <td>{{ orgUnitTypeLabel(unit.type) }}</td>
+                <td>{{ unit.parentName || '— (root)' }}</td>
+                <td>{{ unit.costCenterName || '—' }}</td>
+                <td><p-tag [severity]="unit.isActive ? 'success' : 'secondary'" [value]="unit.isActive ? 'Active' : 'Inactive'" /></td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr><td colspan="6" class="org-unit-list__loading">No org units found in this facility yet.</td></tr>
+            </ng-template>
+          </p-table>
         }
       </div>
     </gl-app-shell-layout>

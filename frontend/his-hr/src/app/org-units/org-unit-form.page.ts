@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { forkJoin, of, switchMap } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { CostCenter } from '../cost-centers/cost-center.models';
@@ -12,7 +13,7 @@ import { OrgUnitService } from './org-unit.service';
 @Component({
   selector: 'his-hr-org-unit-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -33,35 +34,49 @@ import { OrgUnitService } from './org-unit.service';
           <div class="org-unit-form__row">
             <gl-input label="Name (Arabic)" formControlName="arabicName" dir="rtl" placeholder="وحدة العناية المركزة" />
 
-            <label class="org-unit-form__field">
+            <label class="org-unit-form__field" for="org-unit-type">
               Type <span class="org-unit-form__required" aria-hidden="true">*</span>
-              <select class="org-unit-form__select" formControlName="type">
-                @for (type of orgUnitTypes; track type.value) {
-                  <option [ngValue]="type.value">{{ type.label }}</option>
-                }
-              </select>
+              
+                <p-select
+                inputId="org-unit-type"
+                formControlName="type"
+                [options]="orgUnitTypes"
+                optionLabel="label"
+                optionValue="value"
+                fluid
+              />
             </label>
           </div>
 
           <div class="org-unit-form__row">
-            <label class="org-unit-form__field">
+            <label class="org-unit-form__field" for="org-unit-parent">
               Parent
-              <select class="org-unit-form__select" formControlName="parentId">
-                <option [ngValue]="null">— (root, no parent)</option>
-                @for (unit of parentOptions(); track unit.id) {
-                  <option [ngValue]="unit.id">{{ unit.name }}</option>
-                }
-              </select>
+              
+                <p-select
+                inputId="org-unit-parent"
+                formControlName="parentId"
+                [options]="parentOptions()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="— (root, no parent)"
+                [showClear]="true"
+                fluid
+              />
             </label>
 
-            <label class="org-unit-form__field">
+            <label class="org-unit-form__field" for="org-unit-cost-center">
               Cost Center
-              <select class="org-unit-form__select" formControlName="costCenterId">
-                <option [ngValue]="null">— (none)</option>
-                @for (cc of costCenters(); track cc.id) {
-                  <option [ngValue]="cc.id">{{ cc.name }}</option>
-                }
-              </select>
+              
+                <p-select
+                inputId="org-unit-cost-center"
+                formControlName="costCenterId"
+                [options]="costCenters()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="— (none)"
+                [showClear]="true"
+                fluid
+              />
             </label>
           </div>
 
@@ -88,7 +103,7 @@ export class OrgUnitFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly orgUnitTypes = ORG_UNIT_TYPES;
+  protected readonly orgUnitTypes = [...ORG_UNIT_TYPES];
   protected readonly parentOptions = signal<OrgUnit[]>([]);
   protected readonly costCenters = signal<CostCenter[]>([]);
   protected readonly saving = signal(false);

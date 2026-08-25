@@ -52,10 +52,6 @@
   margin-left: 0.15em;
 }
 
-.facility-form__select {
-  @include forms.select-control;
-}
-
 .facility-form__actions {
   display: flex;
   justify-content: flex-end;

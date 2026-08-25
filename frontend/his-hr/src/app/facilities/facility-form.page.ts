@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Organization } from '../organizations/organization.models';
@@ -12,7 +13,7 @@ import { FacilityService } from './facility.service';
 @Component({
   selector: 'his-hr-facility-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -27,14 +28,17 @@ import { FacilityService } from './facility.service';
 
           <div class="facility-form__row">
             @if (!isEditMode()) {
-              <label class="facility-form__field">
+              <label class="facility-form__field" for="facility-organization">
                 Organization <span class="facility-form__required" aria-hidden="true">*</span>
-                <select class="facility-form__select" formControlName="organizationId">
-                  <option [ngValue]="null">Select organization...</option>
-                  @for (org of organizations(); track org.id) {
-                    <option [ngValue]="org.id">{{ org.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="facility-organization"
+                  formControlName="organizationId"
+                  [options]="organizations()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select organization..."
+                  fluid
+                />
               </label>
               <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. GLH-MAIN" />
             } @else {
@@ -46,24 +50,16 @@ import { FacilityService } from './facility.service';
             <div class="facility-form__row">
               <gl-input label="Name (English)" formControlName="name" [required]="true" placeholder="GreenLand Main Hospital" />
 
-              <label class="facility-form__field">
+              <label class="facility-form__field" for="facility-type-new">
                 Type <span class="facility-form__required" aria-hidden="true">*</span>
-                <select class="facility-form__select" formControlName="type">
-                  @for (type of facilityTypes; track type.value) {
-                    <option [ngValue]="type.value">{{ type.label }}</option>
-                  }
-                </select>
+                <p-select inputId="facility-type-new" formControlName="type" [options]="facilityTypes" optionLabel="label" optionValue="value" fluid />
               </label>
             </div>
           } @else {
             <div class="facility-form__row">
-              <label class="facility-form__field">
+              <label class="facility-form__field" for="facility-type-edit">
                 Type <span class="facility-form__required" aria-hidden="true">*</span>
-                <select class="facility-form__select" formControlName="type">
-                  @for (type of facilityTypes; track type.value) {
-                    <option [ngValue]="type.value">{{ type.label }}</option>
-                  }
-                </select>
+                <p-select inputId="facility-type-edit" formControlName="type" [options]="facilityTypes" optionLabel="label" optionValue="value" fluid />
               </label>
               <gl-input label="Time Zone" formControlName="timeZone" placeholder="e.g. Asia/Amman" />
             </div>
@@ -115,7 +111,7 @@ export class FacilityFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly facilityTypes = FACILITY_TYPES;
+  protected readonly facilityTypes = [...FACILITY_TYPES];
   protected readonly organizations = signal<Organization[]>([]);
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);

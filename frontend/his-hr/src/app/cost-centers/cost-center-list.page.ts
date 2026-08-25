@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -13,7 +16,17 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-cost-center-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    FormsModule,
+    RouterLink,
+    SelectModule,
+    TableModule,
+    TagModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -34,45 +47,43 @@ const PAGE_SIZE = 20;
             (ngModelChange)="onSearchChange($event)"
           />
 
-          <label class="cost-center-list__field">
+          <label class="cost-center-list__field" for="cost-center-facility-filter">
             Facility
-            <select class="cost-center-list__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
-              @for (facility of facilities(); track facility.id) {
-                <option [ngValue]="facility.id">{{ facility.name }}</option>
-              }
-            </select>
+            <p-select
+              inputId="cost-center-facility-filter"
+              [options]="facilityOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="facilityId()"
+              (ngModelChange)="onFacilityChange($event)"
+              placeholder="All facilities"
+              [showClear]="true"
+              fluid
+            />
           </label>
         </div>
 
-        <div class="cost-center-list__table-wrap">
-          <table class="cost-center-list__table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Facility</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (loading()) {
-                <tr><td colspan="4" class="cost-center-list__loading">Loading...</td></tr>
-              } @else if (costCenters().length === 0) {
-                <tr><td colspan="4" class="cost-center-list__loading">No cost centers found.</td></tr>
-              } @else {
-                @for (cc of costCenters(); track cc.id) {
-                  <tr (click)="edit(cc)" class="cost-center-list__row">
-                    <td class="cost-center-list__code">{{ cc.code }}</td>
-                    <td>{{ cc.name }}</td>
-                    <td>{{ cc.facilityName }}</td>
-                    <td>{{ cc.isActive ? 'Active' : 'Inactive' }}</td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
+        <p-table [value]="costCenters()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>Facility</th>
+              <th>Status</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-cc>
+            <tr (click)="edit(cc)" class="cost-center-list__row">
+              <td class="cost-center-list__code">{{ cc.code }}</td>
+              <td>{{ cc.name }}</td>
+              <td>{{ cc.facilityName }}</td>
+              <td><p-tag [severity]="cc.isActive ? 'success' : 'secondary'" [value]="cc.isActive ? 'Active' : 'Inactive'" /></td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="4" class="cost-center-list__loading">No cost centers found.</td></tr>
+          </ng-template>
+        </p-table>
 
         @if (totalCount() > 0) {
           <div class="cost-center-list__pager">
@@ -94,6 +105,7 @@ export class CostCenterListPage {
 
   protected readonly costCenters = signal<CostCenter[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityOptions = computed(() => this.facilities().map((f) => ({ label: f.name, value: f.id })));
   protected readonly search = signal('');
   protected readonly facilityId = signal<string | null>(null);
   protected readonly loading = signal(false);
@@ -117,8 +129,8 @@ export class CostCenterListPage {
     }, 300);
   }
 
-  protected onFacilityChange(value: string | null): void {
-    this.facilityId.set(value);
+  protected onFacilityChange(value: string | null | undefined): void {
+    this.facilityId.set(value ?? null);
     this.pageNumber.set(1);
     this.load();
   }

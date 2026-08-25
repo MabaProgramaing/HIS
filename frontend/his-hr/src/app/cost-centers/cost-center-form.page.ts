@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -11,7 +12,7 @@ import { CostCenterService } from './cost-center.service';
 @Component({
   selector: 'his-hr-cost-center-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,14 +25,17 @@ import { CostCenterService } from './cost-center.service';
         <form [formGroup]="form" (ngSubmit)="save()" class="cost-center-form__card">
           <div class="cost-center-form__row">
             @if (!isEditMode()) {
-              <label class="cost-center-form__field">
+              <label class="cost-center-form__field" for="cost-center-facility">
                 Facility <span class="cost-center-form__required" aria-hidden="true">*</span>
-                <select class="cost-center-form__select" formControlName="facilityId">
-                  <option [ngValue]="null">Select facility...</option>
-                  @for (facility of facilities(); track facility.id) {
-                    <option [ngValue]="facility.id">{{ facility.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="cost-center-facility"
+                  formControlName="facilityId"
+                  [options]="facilities()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select facility..."
+                  fluid
+                />
               </label>
               <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. CC-ICU" />
             }
