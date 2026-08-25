@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
@@ -19,6 +20,7 @@ import { SupplierService } from './supplier.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    RouterLink,
     FormsModule,
     ReactiveFormsModule,
     InventoryNavComponent,
@@ -130,6 +132,13 @@ import { SupplierService } from './supplier.service';
                     <p-tag [severity]="supplier.isActive ? 'success' : 'secondary'" [value]="supplier.isActive ? 'Active' : 'Inactive'" />
                   </td>
                   <td class="supplier-page__actions-col">
+                    <p-button
+                      severity="secondary"
+                      [text]="true"
+                      icon="pi pi-chart-bar"
+                      label="Scorecard"
+                      [routerLink]="['/suppliers', supplier.id, 'scorecard']"
+                    />
                     <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditSupplier(supplier)" />
                     <p-button
                       severity="secondary"

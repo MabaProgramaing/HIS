@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
@@ -13,6 +13,8 @@ import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { ShortageSeverity, WarehouseShortageLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
+import { SupplierScorecard } from '../suppliers/supplier.models';
+import { SupplierService } from '../suppliers/supplier.service';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 
@@ -31,6 +33,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
     RouterLink,
     InventoryNavComponent,
     DatePipe,
+    DecimalPipe,
     FormsModule,
     ButtonModule,
     IconFieldModule,
@@ -145,6 +148,15 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                       <i class="pi pi-star-fill" aria-hidden="true"></i>
                       {{ line.suggestedSuppliers[0].supplierName }}
                     </span>
+                    @if (scorecardFor(line.suggestedSuppliers[0].supplierId); as scorecard) {
+                      @if (scorecard.fulfillmentCompleteness.hasSufficientData) {
+                        <p-tag
+                          class="warehouse-shortages__supplier-score"
+                          [severity]="scorecard.fulfillmentCompleteness.fulfillmentPercent! >= 90 ? 'success' : 'warn'"
+                          [value]="(scorecard.fulfillmentCompleteness.fulfillmentPercent | number: '1.0-0') + '% fulfilled'"
+                        />
+                      }
+                    }
                     <span class="warehouse-shortages__supplier-meta">
                       last ordered {{ line.suggestedSuppliers[0].lastOrderedAt | date: 'mediumDate' }}
                     </span>
@@ -178,6 +190,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
 export class WarehouseShortagesPage {
   private readonly ledgerService = inject(LedgerService);
   private readonly warehouseService = inject(WarehouseService);
+  private readonly supplierService = inject(SupplierService);
   private readonly toastService = inject(ToastService);
 
   protected readonly report = signal<{
@@ -191,6 +204,8 @@ export class WarehouseShortagesPage {
     { label: 'All warehouses', value: null },
   ]);
 
+  private readonly scorecardsById = signal<Map<string, SupplierScorecard>>(new Map());
+
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -201,7 +216,18 @@ export class WarehouseShortagesPage {
       ]);
     });
 
+    // Ranking scorecards are cheap to compute in one pass server-side (see SupplierScorecardCalculator);
+    // loading them once here lets each shortage row's suggested-supplier chip show a fulfillment badge
+    // without an extra round trip per row.
+    this.supplierService.listScorecards().subscribe((scorecards) => {
+      this.scorecardsById.set(new Map(scorecards.map((s) => [s.supplierId, s])));
+    });
+
     this.load();
+  }
+
+  protected scorecardFor(supplierId: string): SupplierScorecard | undefined {
+    return this.scorecardsById().get(supplierId);
   }
 
   protected severity(value: ShortageSeverity): 'danger' | 'warn' | 'info' | 'secondary' {

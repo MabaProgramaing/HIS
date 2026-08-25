@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Phase 8)_
+_Last updated: 2026-08-25 (Phase 9)_
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
@@ -38,7 +38,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 6. Bonus/free-goods quantity + UOM carton conversion on Purchase Order lines — **done, see below**.
 7. Stock valuation report (adds `UnitCost` to PO/Receipt lines) — **done, see below**.
 8. Cycle counting workflow — **done, see below**.
-9. Supplier evaluation/scorecarding (3 data-derived criteria, no fabricated scores).
+9. Supplier evaluation/scorecarding (3 data-derived criteria, no fabricated scores) — **done, see below**.
 10. UI workflow polish pass 2 (quick actions, role-scoped dashboard).
 11. Full test coverage checkpoint for phases 3-9.
 12. Real browser verification attempt + `doc.md` Known-Gaps closeout.
@@ -47,6 +47,90 @@ Each phase gets its own "Done" entry below as it lands, per the plan's working r
 
 ## Done
 
+- **Phase 9 of the 12-phase roadmap: supplier evaluation/scorecarding.** A live-computed report, not a
+  persisted entity -- the plan's literal phrasing said "Add a SupplierEvaluation entity," but every
+  criterion here is cheap to recompute from `PurchaseOrder`/`PurchaseOrderLine`/`GoodsReceipt`/
+  `GoodsReceiptLine` on every request, and a stored snapshot would go stale the instant a new PO or
+  receipt posts -- the same no-fabricated/no-stale-data discipline already applied to the Phase 7
+  valuation report. No new entity, no migration this phase.
+  Scoped to exactly 3 criteria, each computed in a new `SupplierScorecardCalculator` static helper
+  (`Features/Inventory/Suppliers/SupplierScorecardCalculator.cs`) shared by both entry points below, so
+  the single-supplier and ranking views can never drift on scoring logic. All raw rows are
+  materialized to `List<>` via `ToListAsync()` before any grouping/averaging, the same Npgsql
+  translation-safety rule as `GetWarehouseShortagesQueryHandler`/`GetStockValuationQueryHandler`:
+  - **Delivery timeliness**: `PurchaseOrder` has no separate `SubmittedAt` field, so `CreatedAt` is
+    used as "when the order was placed" (the same choice `GetWarehouseShortagesQueryHandler` already
+    makes for its supplier-suggestion ranking). For each of the supplier's POs with at least one
+    `GoodsReceipt`, measures days from `PurchaseOrder.CreatedAt` to the *earliest* linked
+    `GoodsReceipt.ReceivedAt` (first delivery against that order), averages across all such POs, then
+    maps to a 0-100 score via a documented linear threshold: 0 days = 100, >= 30 days = 0, linear
+    between. A supplier with zero completed receipts is `HasSufficientData: false`, not a fabricated 0.
+  - **Order fulfillment completeness**: sum(`PurchaseOrderLine.ReceivedQuantity`) /
+    sum(`PurchaseOrderLine.OrderedQuantity`) across all the supplier's PO lines, as a percentage.
+    Uses the line's own authoritative `ReceivedQuantity` running total (what `RecordReceipt` maintains
+    and PO status/remaining-quantity logic already trusts) rather than re-deriving from summed
+    `GoodsReceiptLine.Quantity`, so it can never drift from the PO's own notion of "received." A
+    supplier with zero ordered quantity (no PO lines at all) is flagged insufficient, not divided by
+    zero.
+  - **Price consistency**: for each item the supplier has 2+ *priced* `GoodsReceiptLine.UnitCost`
+    entries for (receipt-line cost preferred over PO-line quoted cost, matching Phase 7's valuation
+    report choice of "what was actually paid"), computes `(max - min) / average * 100` as that item's
+    price spread percentage; the criterion score is `100 - average(spread across such items)`, clamped
+    at 0, so consistently-priced suppliers score near 100. Suppliers with no item having 2+ priced
+    receipts (including suppliers with zero recorded costs) are `HasSufficientData: false` rather than
+    a fabricated 0 or 100 -- covers both "never priced anything" and "always ordered exactly once per
+    item" cases distinctly from the other two criteria, which may still compute fine for the same
+    supplier.
+  `OverallScore` is the average of whichever criteria have `HasSufficientData: true`; null when none
+  do. A supplier with zero completed activity of any kind (`HasAnyCompletedActivity: false`) shows
+  N/A/insufficient-data across the board, never a misleadingly bad zero -- the scenario the brief
+  called out explicitly (a never-used supplier must not look like a bad one).
+  Two query/handler pairs share the calculator: `GetSupplierScorecardQuery`/`Handler` (single supplier,
+  `Error.NotFound` if the id doesn't exist) and `ListSupplierScorecardsQuery`/`Handler` (all suppliers,
+  optional `IncludeInactive`, sorted by `OverallScore` descending with null-score suppliers sorted
+  last, not treated as zero). Both use the existing `inventory:reports:read` permission code (same one
+  the valuation/shortages/expiring-stock reports already use) -- this is a read-only computed report
+  over data the same permission already gates access to, not new user-entered data, so no new
+  permission family was warranted.
+  New endpoints: `GET /inventory/suppliers/{id}/scorecard` on `SuppliersController` (single-supplier
+  detail, alongside the supplier CRUD it belongs conceptually with) and
+  `GET /inventory/ledger/supplier-scorecards` on `InventoryLedgerController` (ranking view, alongside
+  the other reports -- shortages/valuation/expiring-stock/item-analysis all live there), both with
+  XML doc comments and `[ProducesResponseType]` matching the established convention.
+  Frontend: suppliers had no detail page before this phase (list+inline-edit-form only), so a new
+  `frontend/his-inventory/src/app/suppliers/supplier-scorecard.page.ts` route
+  (`/suppliers/:id/scorecard`) was added specifically to host the scorecard -- a 3-card grid (one per
+  criterion) plus an overall-score header, each card showing "Insufficient data" via a `p-tag` instead
+  of a number when its criterion can't be computed, and a top-level warning banner when the supplier
+  has no completed activity at all. Linked from a new "Scorecard" row action on the existing supplier
+  list page. Closed the loop mentioned in the plan: the Warehouse Shortages report's supplier
+  suggestions (`suggestedSuppliers` on each shortage line, already carrying `lastOrderedAt`/
+  `orderCount`/`isPrimary`) now also show a small fulfillment-percent `p-tag` badge next to the top
+  suggested supplier, using a `ListSupplierScorecardsQuery` result loaded once on page load and looked
+  up by supplier id per row (no extra round trip per row) -- kept intentionally narrow per the plan's
+  own framing of this as a nice-to-have closing touch, not a primary deliverable: no scorecard data is
+  shown for the non-primary suggestions, and the badge itself is omitted (not a fabricated 0%) when
+  that supplier's fulfillment criterion has insufficient data.
+  Explicitly out of scope, per the plan: no user-entered/subjective scoring criteria of any kind; no
+  persisted `SupplierEvaluation` entity or migration (see the live-vs-stored reasoning above); no
+  configurable per-criterion weighting (the plan mentioned "configurable weighted criteria" but the
+  3-criteria simple-average approach was judged sufficient for this phase's data-availability-first
+  framing -- weighting could be added later as a real Phase-10-style UI polish item if requested).
+  Verified: `dotnet build -c Release` clean (0 errors, 0 warnings); `dotnet test -c Release --no-build`
+  **531/531 Domain + 467/467 Application passing, identically across 3 repeated runs** (up from
+  501/457 in Phase 8 -- 10 new Application tests covering all 3 criteria computing correctly with known
+  data, a zero-activity supplier showing insufficient-data/N/A everywhere rather than zeros, a
+  single-price-point-per-item supplier flagged insufficient for price consistency specifically while
+  its other criteria still compute, an unknown supplier id returning NotFound, multi-supplier ranking
+  sorting a better-scoring supplier above a worse one above a no-activity one, active/inactive
+  filtering, and the empty-suppliers-table case); `npx nx run-many --target=lint,test,build
+  --projects=his-inventory --skip-nx-cache` clean (lint 0 errors/0 warnings, 2/2 existing Jest tests
+  passing -- no new frontend unit tests added since Angular components in this codebase are verified
+  via lint+build+the backend's own test suite rather than component-level Jest specs, matching the
+  existing pattern for other report pages like stock-valuation/warehouse-shortages, production build
+  succeeded with a new `supplier-scorecard-page` lazy chunk present in the output). No migration this
+  phase (live query, no schema change) -- the standing no-Postgres-in-dev-env gap from prior phases is
+  therefore not applicable here.
 - **Phase 8 of the 12-phase roadmap: cycle counting workflow.** New `CycleCount`
   (header: Number, WarehouseId, ScheduledDate, Status, Notes) / `CycleCountLine`
   (ItemId, ExpectedQuantity snapshot, nullable CountedQuantity, computed Variance) entities,
