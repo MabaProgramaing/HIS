@@ -56,10 +56,6 @@
   margin-left: 0.15em;
 }
 
-.job-form__select {
-  @include forms.select-control;
-}
-
 .job-form__textarea {
   @include forms.select-control;
   cursor: text;
