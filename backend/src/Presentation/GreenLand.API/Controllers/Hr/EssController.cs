@@ -8,6 +8,7 @@ using GreenLand.Application.Features.Hr.Ess.Expenses;
 using GreenLand.Application.Features.Hr.Ess.Goals;
 using GreenLand.Application.Features.Hr.Ess.Letters;
 using GreenLand.Application.Features.Hr.Ess.Loans;
+using GreenLand.Application.Features.Hr.Ess.Lookups;
 using GreenLand.Application.Features.Hr.Ess.Overtime;
 using GreenLand.Application.Features.Hr.Ess.Payslips;
 using GreenLand.Application.Features.Hr.Ess.Performance;
@@ -48,6 +49,22 @@ public sealed class EssController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetProfile(CancellationToken cancellationToken)
     {
         var result = await sender.Send(new EssGetMyProfileQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    // ---- Reference-data lookups (for ESS forms -- e.g. leave type/cost center pickers) ----
+
+    [HttpGet("lookups/leave-types")]
+    public async Task<IActionResult> ListLeaveTypes(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new EssListLeaveTypesQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("lookups/cost-centers")]
+    public async Task<IActionResult> ListCostCenters(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new EssListCostCentersQuery(), cancellationToken);
         return result.ToActionResult(this);
     }
 

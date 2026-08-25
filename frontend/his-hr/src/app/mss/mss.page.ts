@@ -68,6 +68,14 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
       <div class="master-data-page">
         <h1>Manager Self-Service</h1>
 
+        @if (notLinked()) {
+          <p class="master-data-page__empty">
+            Your account is not yet linked to an employee record, so manager self-service isn't available.
+            Contact HR to get your account linked.
+          </p>
+        }
+
+        @if (!notLinked()) {
         <div class="master-data-page__tabs" role="tablist" style="flex-wrap: wrap;">
           @for (tab of tabs; track tab.id) {
             <button
@@ -508,6 +516,7 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
             }
           </section>
         }
+        }
       </div>
     </gl-app-shell-layout>
   `,
@@ -525,6 +534,7 @@ export class MssPage {
 
   // Team Profile
   protected readonly teamProfile = signal<Employee[]>([]);
+  protected readonly notLinked = signal(false);
 
   // Team Attendance
   protected readonly teamAttendance = signal<AttendanceRecord[]>([]);
@@ -622,7 +632,17 @@ export class MssPage {
   }
 
   private loadTeamProfile(): void {
-    this.mssService.getTeamProfile().subscribe((team) => this.teamProfile.set([...team]));
+    this.mssService.getTeamProfile().subscribe({
+      next: (team) => this.teamProfile.set([...team]),
+      error: (err) => {
+        if (err?.title === 'Ess.NoLinkedEmployee') {
+          this.notLinked.set(true);
+          return;
+        }
+
+        this.toastService.error('Failed to load your team.');
+      },
+    });
   }
 
   protected loadTeamAttendance(): void {

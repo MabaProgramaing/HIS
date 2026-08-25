@@ -13,7 +13,6 @@ import { ShiftSwapRequest } from '../shift-marketplace/shift-marketplace.models'
 import { LeaveBalance } from '../leave-balances/leave-balances.models';
 import { LeaveRequest } from '../leave-requests/leave-requests.models';
 import { LeaveType } from '../leave-config/leave-config.models';
-import { LeaveTypeService } from '../leave-config/leave-config.service';
 import { OvertimeRequest, OVERTIME_TYPES } from '../overtime/overtime.models';
 import { Payslip } from '../payslips/payslips.models';
 import { BenefitEnrollment } from '../benefits/benefits.models';
@@ -21,7 +20,6 @@ import { EmployeeDependent } from '../employee-dependents/employee-dependents.mo
 import { EmployeeLoan } from '../loans/loans.models';
 import { ExpenseClaim, EXPENSE_CATEGORIES } from '../expense-claims/expense-claims.models';
 import { CostCenter } from '../cost-centers/cost-center.models';
-import { CostCenterService } from '../cost-centers/cost-center.service';
 import { TrainingEnrollment } from '../training/training.models';
 import { Credential } from '../credentials/credential.models';
 import { PerformanceGoal } from '../goals/goals.models';
@@ -124,6 +122,14 @@ const TICKET_STATUS_OPTIONS = [
       <div class="master-data-page">
         <h1>My Self-Service</h1>
 
+        @if (notLinked()) {
+          <p class="master-data-page__empty">
+            Your account is not yet linked to an employee record, so self-service isn't available. Contact HR to
+            get your account linked.
+          </p>
+        }
+
+        @if (!notLinked()) {
         <div class="master-data-page__tabs" role="tablist" style="flex-wrap: wrap;">
           @for (tab of tabs; track tab.id) {
             <button
@@ -928,6 +934,7 @@ const TICKET_STATUS_OPTIONS = [
             </section>
           </div>
         }
+        }
       </div>
     </gl-app-shell-layout>
   `,
@@ -936,8 +943,6 @@ const TICKET_STATUS_OPTIONS = [
 export class EssPage {
   private readonly essService = inject(EssService);
   private readonly employeeService = inject(EmployeeService);
-  private readonly leaveTypeService = inject(LeaveTypeService);
-  private readonly costCenterService = inject(CostCenterService);
   private readonly toastService = inject(ToastService);
 
   protected readonly tabs = TABS;
@@ -961,6 +966,7 @@ export class EssPage {
 
   // Profile
   protected readonly profile = signal<Employee | null>(null);
+  protected readonly notLinked = signal(false);
   protected readonly savingContact = signal(false);
   protected contactPhone = '';
   protected contactMobile = '';
@@ -1082,7 +1088,6 @@ export class EssPage {
   protected newTicketCommentInput = '';
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadProfile();
   }
 
@@ -1112,9 +1117,15 @@ export class EssPage {
       case 'roster':
         this.essService.listRosterPeriods().subscribe((periods) => this.rosterPeriods.set([...periods]));
         this.loadShiftSwapRequests();
+        // Colleague picker for shift swap -- best-effort: an ordinary employee may not hold
+        // hr:employees:read, in which case the picker is just left empty rather than failing the tab.
+        this.employeeService.list(null, null, null, false, 1, 200).subscribe({
+          next: (page) => this.employees.set([...page.items]),
+          error: () => this.employees.set([]),
+        });
         break;
       case 'leave':
-        this.leaveTypeService.list(false).subscribe((types) => this.leaveTypes.set([...types]));
+        this.essService.listLeaveTypes().subscribe((types) => this.leaveTypes.set([...types]));
         this.essService.listMyLeaveBalances(null, null).subscribe((balances) => this.leaveBalances.set([...balances]));
         this.loadLeaveRequests();
         break;
@@ -1132,7 +1143,7 @@ export class EssPage {
         this.loadLoans();
         break;
       case 'expenses':
-        this.costCenterService.list(null, null, false, 1, 200).subscribe((page) => this.costCenters.set([...page.items]));
+        this.essService.listCostCenters().subscribe((page) => this.costCenters.set([...page.items]));
         this.loadExpenseClaims();
         break;
       case 'training':
@@ -1159,15 +1170,25 @@ export class EssPage {
   // ---- Profile ----
 
   private loadProfile(): void {
-    this.essService.getProfile().subscribe((p) => {
-      this.profile.set(p);
-      this.contactPhone = p.phoneNumber ?? '';
-      this.contactMobile = p.mobileNumber ?? '';
-      this.contactPersonalEmail = p.personalEmail ?? '';
-      this.contactWorkEmail = p.workEmail ?? '';
-      this.contactAddressLine = p.addressLine ?? '';
-      this.contactCity = p.city ?? '';
-      this.contactCountry = p.country ?? '';
+    this.essService.getProfile().subscribe({
+      next: (p) => {
+        this.profile.set(p);
+        this.contactPhone = p.phoneNumber ?? '';
+        this.contactMobile = p.mobileNumber ?? '';
+        this.contactPersonalEmail = p.personalEmail ?? '';
+        this.contactWorkEmail = p.workEmail ?? '';
+        this.contactAddressLine = p.addressLine ?? '';
+        this.contactCity = p.city ?? '';
+        this.contactCountry = p.country ?? '';
+      },
+      error: (err) => {
+        if (err?.title === 'Ess.NoLinkedEmployee') {
+          this.notLinked.set(true);
+          return;
+        }
+
+        this.toastService.error('Failed to load your profile.');
+      },
     });
   }
 

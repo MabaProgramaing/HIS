@@ -22,6 +22,8 @@ import { PerformanceGoal } from '../goals/goals.models';
 import { PerformanceReview } from '../performance-reviews/performance-reviews.models';
 import { GeneratedLetter } from '../letters/letter.models';
 import { HrTicket } from '../hr-tickets/hr-tickets.models';
+import { LeaveType } from '../leave-config/leave-config.models';
+import { CostCenter } from '../cost-centers/cost-center.models';
 import {
   AddMyExpenseClaimLineRequest,
   CreateMyExpenseClaimRequest,
@@ -42,6 +44,17 @@ export class EssService {
 
   getProfile(): Observable<Employee> {
     return this.apiClient.get<Employee>('/hr/ess/profile');
+  }
+
+  // ---- Lookups (for ESS forms -- an ordinary employee doesn't hold the admin read permission the
+  // general leave-type/cost-center endpoints require, so these compose the same data via /hr/ess) ----
+
+  listLeaveTypes(): Observable<LeaveType[]> {
+    return this.apiClient.get<LeaveType[]>('/hr/ess/lookups/leave-types');
+  }
+
+  listCostCenters(): Observable<OffsetPagedResponse<CostCenter>> {
+    return this.apiClient.get<OffsetPagedResponse<CostCenter>>('/hr/ess/lookups/cost-centers');
   }
 
   updateContactInfo(request: UpdateMyContactInfoRequest): Observable<void> {

@@ -449,6 +449,11 @@ export const appRoutes: Route[] = [
         path: 'hr-tickets/:id',
         loadComponent: () => import('./hr-tickets/hr-ticket-detail.page').then((m) => m.HrTicketDetailPage),
       },
+
+      {
+        path: 'employee-assets',
+        loadComponent: () => import('./employee-assets/employee-assets.page').then((m) => m.EmployeeAssetsPage),
+      },
     ],
   },
 ];
