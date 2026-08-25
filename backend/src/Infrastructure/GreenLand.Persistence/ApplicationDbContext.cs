@@ -54,6 +54,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WarehouseTransferLine> WarehouseTransferLines => Set<WarehouseTransferLine>();
 
+    public DbSet<CycleCount> CycleCounts => Set<CycleCount>();
+
+    public DbSet<CycleCountLine> CycleCountLines => Set<CycleCountLine>();
+
     public DbSet<Patient> Patients => Set<Patient>();
 
     public DbSet<Encounter> Encounters => Set<Encounter>();

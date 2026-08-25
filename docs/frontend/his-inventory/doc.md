@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Phase 7)_
+_Last updated: 2026-08-25 (Phase 8)_
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
@@ -37,7 +37,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 5. Warehouse-to-warehouse transfers with a shortage pre-validation guard — **done, see below**.
 6. Bonus/free-goods quantity + UOM carton conversion on Purchase Order lines — **done, see below**.
 7. Stock valuation report (adds `UnitCost` to PO/Receipt lines) — **done, see below**.
-8. Cycle counting workflow.
+8. Cycle counting workflow — **done, see below**.
 9. Supplier evaluation/scorecarding (3 data-derived criteria, no fabricated scores).
 10. UI workflow polish pass 2 (quick actions, role-scoped dashboard).
 11. Full test coverage checkpoint for phases 3-9.
@@ -47,6 +47,86 @@ Each phase gets its own "Done" entry below as it lands, per the plan's working r
 
 ## Done
 
+- **Phase 8 of the 12-phase roadmap: cycle counting workflow.** New `CycleCount`
+  (header: Number, WarehouseId, ScheduledDate, Status, Notes) / `CycleCountLine`
+  (ItemId, ExpectedQuantity snapshot, nullable CountedQuantity, computed Variance) entities,
+  `AuditableEntity`/private-setter/factory-method style matching `WarehouseTransfer`/
+  `WarehouseTransferLine` from Phase 5. `CycleCountStatus` enum: `Planned=1, InProgress=2,
+  Completed=3, Cancelled=4`. There is no separate `InventoryAdjustment` entity in this codebase to
+  reuse — ad-hoc adjustments already flow through `PostInventoryTransactionCommand` posting
+  `PositiveAdjustment`/`NegativeAdjustment` ledger transactions directly, so this phase's Complete
+  step reuses that exact `InventoryTransaction.Create` posting shape rather than introducing a
+  parallel adjustment path.
+  Workflow, all under `Features/Inventory/CycleCounts/`:
+  - **Create** (`CreateCycleCountCommand`, Planned): snapshots each line's `ExpectedQuantity` from
+    the ledger's current on-hand balance at that (item, warehouse) pair -- same
+    materialize-into-a-`List<>`-before-`GroupBy` pattern as `GetWarehouseShortagesQueryHandler`/
+    `CreateWarehouseTransferCommandHandler`'s shortage guard, since Npgsql cannot translate the
+    `InventoryTransaction.IsInbound(...)` conditional inside a `GroupBy`/`Sum` aggregate. Design
+    call on item selection (not fully specified in the brief): when `ItemIds` is omitted, defaults
+    to every item with a non-zero balance in the warehouse (the "count everything on the shelves"
+    convenience case); an explicit `ItemIds` list counts exactly those items regardless of balance,
+    including zero, so a suspected-missing item can still be verified. Omitting `ItemIds` on a
+    warehouse with no non-zero balances fails with `Error.Validation("CycleCount.NoItemsToCount")`
+    rather than silently creating an empty count.
+  - **Start** (`StartCycleCountCommand`, Planned -> InProgress): a straight status transition by
+    default. Optional `ResnapshotExpectedQuantities` flag (design call, not fully specified) re-reads
+    current ledger balances into every line's `ExpectedQuantity` before flipping status, for when
+    enough time passed since Create that stock has moved -- same materialize-then-aggregate ledger
+    pattern as Create.
+  - **Record counts** (`RecordCycleCountLinesCommand`, batch, `PUT .../lines`): updates one or more
+    lines' `CountedQuantity` in one call, the count-sheet data-entry step, only while `InProgress`.
+  - **Complete** (`CompleteCycleCountCommand`, InProgress -> Completed): `CycleCount.Complete()`
+    rejects the transition if any line still has a null `CountedQuantity`
+    (`Error.Validation("CycleCount.InvalidTransition")`). For every line where
+    `CountedQuantity != ExpectedQuantity`, posts a `PositiveAdjustment`/`NegativeAdjustment`
+    `InventoryTransaction` for `Math.Abs(Variance)`, tagged `ReferenceNumber = cycleCount.Number` and
+    `ReasonCode = "CycleCount"` -- the same cross-reference convention `WarehouseTransfer`/
+    `GoodsReceipt` use to link ledger legs back to their originating document. Lines where counted
+    equals expected are a no-op (no transaction). Every touched (item, warehouse) concurrency lock is
+    acquired up front (sorted by item id) before any adjustment posts, matching
+    `CreateWarehouseTransferCommandHandler`'s deadlock-avoidance pattern. Runs entirely inside
+    `TransactionBehavior`'s one pipeline transaction -- no nested transaction opened here.
+  - **Cancel** (`CancelCycleCountCommand`, Planned or InProgress -> Cancelled): simple status
+    transition, no ledger impact.
+  New permission codes `inventory:cycle-counts:read`/`inventory:cycle-counts:write`, seeded in
+  `IdentitySeeder` next to the other inventory codes. New `CycleCountsController` at
+  `api/v1/inventory/cycle-counts` (`GET` list with cursor pagination + warehouse/status/search
+  filters, `GET /{id}` detail with lines, `POST` create marked `[Idempotent]`, `POST /{id}/start`,
+  `PUT /{id}/lines`, `POST /{id}/complete` marked `[Idempotent]`, `POST /{id}/cancel`), matching the
+  `WarehouseTransfersController` XML-doc/`[ProducesResponseType]` shape. EF migration
+  `AddCycleCounting` (two new tables, `CycleCounts` and `CycleCountLines`, both schema `inventory`,
+  with FKs to `Warehouses`/`Items`/parent -- read after generating, exactly the two expected
+  `CreateTable` calls plus their indexes/FKs, nothing else) -- **not yet applied to a live
+  database**, same standing no-Postgres-in-dev-env gap as prior phases.
+  Frontend: new `frontend/his-inventory/src/app/cycle-counts/` feature folder mirroring
+  `warehouse-transfers/`'s shape -- list page (KPI card, warehouse + status filters, number search,
+  cursor "Load more", status tag colored by lifecycle stage), create form (warehouse picker, date
+  picker, notes, an optional `p-multiselect` item picker with the "leave empty for all non-zero
+  balances" hint spelled out in the UI), and a count-sheet detail page showing expected-vs-counted
+  per line with an inline quantity `<input>` while `InProgress` (a plain quantity field per the
+  brief's explicit exclusion of barcode-scanner-driven entry) plus Start/Save Counts/Complete/Cancel
+  action buttons gated by current status -- Complete is disabled client-side until every line has a
+  counted value, and the backend's own `Error.Validation` is still the authoritative gate. Wired into
+  `app.routes.ts` and a new "Cycle Counts" entry in `InventoryNavComponent`.
+  Explicitly out of scope, per the plan: no barcode-scanner-driven count sheet UI; no
+  partial-completion (every line must be counted before Complete succeeds); no FEFO/lot-aware
+  counting (variance adjustments post at the item/warehouse level, same granularity as manual ledger
+  adjustments, not per-lot).
+  Verified: `dotnet build -c Release` clean (0 errors, 0 warnings); `dotnet test -c Release --no-build`
+  **501/501 Domain + 457/457 Application passing, identically across 3 repeated runs** (up from
+  475/437 in Phase 7 -- 26 new Domain tests for `CycleCount`/`CycleCountLine`, 20 new Application
+  tests covering the full create-start-record-complete workflow with mixed positive/negative/zero
+  variance lines, completing with an uncounted line failing validation with no ledger transactions
+  posted, cancel succeeding from both Planned and InProgress but rejected once Completed, the
+  expected-quantity snapshot matching the actual ledger balance at creation time (including
+  warehouse-isolation), the no-item-ids default-to-non-zero-balance behavior, and the Start
+  resnapshot option); `dotnet ef migrations add AddCycleCounting` generated and the file read back to
+  confirm exactly the two expected `CreateTable` calls, nothing else; `npx nx run-many
+  --target=lint,test,build --projects=his-inventory --skip-nx-cache` clean (lint 0 errors/0 warnings
+  after fixing 4 non-null-assertion warnings caught on the first pass, 2/2 existing Jest tests
+  passing, production build succeeded, new `cycle-count-form-page` and other cycle-count lazy chunks
+  present in the build output).
 - **Phase 7 of the 12-phase roadmap: Stock Valuation report (adds `UnitCost` to PO/Receipt lines).**
   Added `UnitCost` (nullable `decimal`, must be `>= 0` if set — same validation shape as `BonusQuantity`
   in Phase 6) to both `PurchaseOrderLine` and `GoodsReceiptLine`. `CreatePurchaseOrderLineInput` and

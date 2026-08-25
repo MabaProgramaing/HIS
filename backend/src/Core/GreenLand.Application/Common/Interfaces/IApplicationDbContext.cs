@@ -50,6 +50,10 @@ public interface IApplicationDbContext
 
     DbSet<WarehouseTransferLine> WarehouseTransferLines { get; }
 
+    DbSet<CycleCount> CycleCounts { get; }
+
+    DbSet<CycleCountLine> CycleCountLines { get; }
+
     DbSet<Patient> Patients { get; }
 
     DbSet<Encounter> Encounters { get; }

@@ -83,6 +83,18 @@ export const appRoutes: Route[] = [
         loadComponent: () =>
           import('./warehouse-transfers/warehouse-transfer-detail.page').then((m) => m.WarehouseTransferDetailPage),
       },
+      {
+        path: 'cycle-counts',
+        loadComponent: () => import('./cycle-counts/cycle-count-list.page').then((m) => m.CycleCountListPage),
+      },
+      {
+        path: 'cycle-counts/new',
+        loadComponent: () => import('./cycle-counts/cycle-count-form.page').then((m) => m.CycleCountFormPage),
+      },
+      {
+        path: 'cycle-counts/:id',
+        loadComponent: () => import('./cycle-counts/cycle-count-detail.page').then((m) => m.CycleCountDetailPage),
+      },
     ],
   },
 ];
