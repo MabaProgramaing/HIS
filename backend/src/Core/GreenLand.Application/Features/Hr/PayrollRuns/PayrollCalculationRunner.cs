@@ -214,7 +214,7 @@ public static class PayrollCalculationRunner
         // this runner's own class doc-comment already calls out.
         var previousLoanRepaymentAmounts = new Dictionary<Guid, decimal>();
 
-        if (isNewPayslip)
+        if (existingPayslip is null)
         {
             payslip = Payslip.Create(run.Id, employeeId, employee.CurrentPositionId, baseSalary);
             await payslipRepository.AddAsync(payslip, cancellationToken);

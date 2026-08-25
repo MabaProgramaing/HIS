@@ -28,7 +28,7 @@ public sealed class ConsultationsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> Request(RequestConsultationCommand command, CancellationToken cancellationToken)
+    public async Task<IActionResult> RequestConsultation(RequestConsultationCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);
