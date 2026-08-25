@@ -1453,6 +1453,37 @@ Verified for real, not assumed:
   behavior — not a Phase 13 defect, and not remediated here). All seeded test data cleaned up afterward,
   verified back to zero rows via `psql`.
 
+Frontend: Access Management and Asset Assignment (link/unlink/provision/revoke wired into the Employee
+Detail page; a list+issue+return page for `EmployeeAsset`), a single tabbed Employee Self-Service portal
+(`/ess`, 16 tabs) and Manager Self-Service dashboard (`/mss`, 13 tabs) covering every `EssController`/
+`MssController` route rather than one route per data area, and an HR Service Desk list+detail page for
+agents (assign/start-progress/escalate/resolve/close, each gated to the exact states `HrTicket.cs`'s
+guard clauses allow). Nav gained a "Self-Service" group (ESS/MSS) and an "HR Service Desk" group.
+
+`nx build`/`nx lint` passed clean on the initial push, but a live browser walkthrough afterward (logging
+in as the admin account, then as a real provisioned-and-linked employee) caught three real gaps neither
+check could have — all fixed in a follow-up commit:
+- Employee Assets had a fully-built page with no route and no nav entry — completely unreachable.
+- Both ESS and MSS crashed into the app's generic error boundary for any account not yet linked to an
+  employee record — the single most common real first-run state for this feature (`loadProfile()`/
+  `loadTeamProfile()` had no error handler, so the expected `Ess.NoLinkedEmployee` 400 propagated as an
+  uncaught error rather than being checked against this app's error-interceptor shape). Both now show a
+  plain "contact HR to get linked" message instead.
+- The Leave/Expense Claims tabs' type/cost-center pickers and the Shift Swap tab's colleague picker
+  called the general `hr:employees:read`/`hr:leave-types:read`/`hr:cost-centers:read` endpoints directly
+  — permissions an ordinary employee (holding only `hr:ess:access`) doesn't have, so submitting a leave
+  request or expense claim was actually broken for a real employee, not just a cosmetic loading-state
+  issue. Added two composed ESS lookup endpoints (`EssListLeaveTypesQuery`/`EssListCostCentersQuery`,
+  reusing the existing handlers directly — the same pattern the rest of this phase already uses) gated
+  by `hr:ess:access`, and made the colleague picker degrade to an empty list on 403 rather than failing
+  the whole tab.
+
+Re-verified after the fix: a real employee account (provisioned, linked, holding only the baseline
+`Employee` role) loads `/ess`, sees its own profile, and sees a real leave type populate in the request
+form's dropdown — confirmed against actual seeded data via the DOM, not an empty-state screenshot alone.
+`dotnet build`/`dotnet test` (314/96) and `nx build`/`nx lint` all re-confirmed clean after the fix. All
+seeded test data cleaned up afterward, verified back to zero rows via `psql`.
+
 Non-blocking findings noted along the way, not fixed here (still out of scope):
 - `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
 - Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
