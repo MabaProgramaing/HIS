@@ -3,7 +3,11 @@ using GreenLand.Application.Common.Models;
 
 namespace GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.CreateGoodsReceipt;
 
-public sealed record CreateGoodsReceiptLineInput(Guid PurchaseOrderLineId, decimal Quantity);
+public sealed record CreateGoodsReceiptLineInput(
+    Guid PurchaseOrderLineId,
+    decimal Quantity,
+    string? LotNumber = null,
+    DateOnly? ExpiryDate = null);
 
 public sealed record CreateGoodsReceiptCommand(
     Guid PurchaseOrderId,

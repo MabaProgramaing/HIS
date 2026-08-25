@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Inventory.Ledger.Commands.ReverseInventoryT
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockOverview;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.ListInventoryTransactions;
+using GreenLand.Application.Features.Inventory.Reports.Queries.GetExpiringStock;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetItemMovementAnalysis;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetWarehouseShortages;
 using MediatR;
@@ -105,6 +106,21 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
         [FromQuery] Guid? warehouseId, [FromQuery] string? search, CancellationToken cancellationToken)
     {
         var query = new GetWarehouseShortagesQuery(warehouseId, search);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Reports lots whose expiry date falls within the given window and still have positive on-hand stock.</summary>
+    /// <param name="warehouseId">Optional warehouse filter.</param>
+    /// <param name="search">Case-insensitive substring match against item code, item name, or lot number.</param>
+    /// <param name="withinDays">Size of the expiry window in days from today (default 90).</param>
+    /// <param name="cancellationToken"></param>
+    [HttpGet("expiring-stock")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetExpiringStock(
+        [FromQuery] Guid? warehouseId, [FromQuery] string? search, [FromQuery] int withinDays, CancellationToken cancellationToken)
+    {
+        var query = new GetExpiringStockQuery(warehouseId, search, withinDays == 0 ? 90 : withinDays);
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }

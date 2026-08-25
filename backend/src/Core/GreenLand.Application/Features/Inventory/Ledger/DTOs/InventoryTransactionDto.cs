@@ -14,5 +14,7 @@ public sealed record InventoryTransactionDto(
     string? ReferenceNumber,
     string? ReasonCode,
     Guid? ReversalOfTransactionId,
+    string? LotNumber,
+    DateOnly? ExpiryDate,
     DateTimeOffset CreatedAt,
     string? CreatedBy);

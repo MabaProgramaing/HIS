@@ -26,9 +26,11 @@ public sealed class PostInventoryTransactionCommandHandler(
     {
         await concurrencyLock.AcquireAsync(request.ItemId, request.WarehouseId, cancellationToken);
 
-        var itemExists = await dbContext.Items.AsNoTracking().AnyAsync(i => i.Id == request.ItemId, cancellationToken);
+        var item = await dbContext.Items.AsNoTracking()
+            .Select(i => new { i.Id, i.LotTrackingRequired, i.ExpiryTrackingRequired })
+            .FirstOrDefaultAsync(i => i.Id == request.ItemId, cancellationToken);
 
-        if (!itemExists)
+        if (item is null)
             return Result.Failure<Guid>(Error.Validation("InventoryTransaction.InvalidItem", "The specified item does not exist."));
 
         var warehouseExists = await dbContext.Warehouses.AsNoTracking().AnyAsync(w => w.Id == request.WarehouseId, cancellationToken);
@@ -45,7 +47,21 @@ public sealed class PostInventoryTransactionCommandHandler(
                 return Result.Failure<Guid>(Error.Validation("InventoryTransaction.InvalidLocation", "The specified location does not belong to the warehouse."));
         }
 
-        if (!InventoryTransaction.IsInbound(request.Type))
+        if (InventoryTransaction.IsInbound(request.Type))
+        {
+            if (item.LotTrackingRequired && string.IsNullOrWhiteSpace(request.LotNumber))
+            {
+                return Result.Failure<Guid>(Error.Validation(
+                    "InventoryTransaction.LotNumberRequired", "This item requires a lot number to be recorded on receipt."));
+            }
+
+            if (item.ExpiryTrackingRequired && request.ExpiryDate is null)
+            {
+                return Result.Failure<Guid>(Error.Validation(
+                    "InventoryTransaction.ExpiryDateRequired", "This item requires an expiry date to be recorded on receipt."));
+            }
+        }
+        else
         {
             // Negative inventory is prohibited by default (spec rule 1 / section 75) -- outbound
             // transactions may never take on-hand quantity below zero.
@@ -67,7 +83,9 @@ public sealed class PostInventoryTransactionCommandHandler(
             request.Quantity,
             request.LocationId,
             request.ReferenceNumber,
-            request.ReasonCode);
+            request.ReasonCode,
+            lotNumber: request.LotNumber,
+            expiryDate: request.ExpiryDate);
 
         await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
