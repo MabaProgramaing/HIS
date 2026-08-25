@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   Employee,
   HireEmployeeRequest,
+  RehireEmployeeRequest,
   TransferEmployeeRequest,
   UpdateEmployeeContactInfoRequest,
   UpdateEmployeePersonalInfoRequest,
@@ -37,6 +38,10 @@ export class EmployeeService {
 
   hire(request: HireEmployeeRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/hr/employees', request, idempotencyKey);
+  }
+
+  rehire(request: RehireEmployeeRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/hr/employees/rehire', request, idempotencyKey);
   }
 
   updatePersonalInfo(request: UpdateEmployeePersonalInfoRequest): Observable<void> {

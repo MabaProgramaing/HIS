@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -17,7 +17,7 @@ import { EmployeeService } from './employee.service';
 @Component({
   selector: 'his-hr-employee-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, RouterLink, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -34,9 +34,14 @@ import { EmployeeService } from './employee.service';
                 <strong>{{ emp.employmentStatus }}</strong>
               </p>
             </div>
-            <gl-button variant="danger" [loading]="togglingActive()" (pressed)="toggleActive()">
-              {{ emp.isActive ? 'Deactivate Record' : 'Activate Record' }}
-            </gl-button>
+            <div class="employee-detail__status-row">
+              @if (emp.employmentStatus === 'Terminated') {
+                <gl-button variant="secondary" [routerLink]="['/employees', emp.id, 'rehire']">Rehire</gl-button>
+              }
+              <gl-button variant="danger" [loading]="togglingActive()" (pressed)="toggleActive()">
+                {{ emp.isActive ? 'Deactivate Record' : 'Activate Record' }}
+              </gl-button>
+            </div>
           </header>
 
           <section class="employee-detail__card">

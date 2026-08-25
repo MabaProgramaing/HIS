@@ -78,6 +78,10 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">✉️</span>
         <span class="hr-nav__label">Letters</span>
       </a>
+      <a class="hr-nav__link" routerLink="/offboarding-cases" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🚪</span>
+        <span class="hr-nav__label">Offboarding</span>
+      </a>
 
       <span class="hr-nav__group-title">Recruitment</span>
       <a class="hr-nav__link" routerLink="/requisitions" routerLinkActive="hr-nav__link--active">

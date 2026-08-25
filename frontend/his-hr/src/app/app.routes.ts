@@ -74,6 +74,10 @@ export const appRoutes: Route[] = [
 
       { path: 'employees', loadComponent: () => import('./employees/employee-list.page').then((m) => m.EmployeeListPage) },
       { path: 'employees/new', loadComponent: () => import('./employees/employee-hire.page').then((m) => m.EmployeeHirePage) },
+      {
+        path: 'employees/:id/rehire',
+        loadComponent: () => import('./employees/employee-rehire.page').then((m) => m.EmployeeRehirePage),
+      },
       { path: 'employees/:id', loadComponent: () => import('./employees/employee-detail.page').then((m) => m.EmployeeDetailPage) },
 
       { path: 'contracts', loadComponent: () => import('./contracts/contract-list.page').then((m) => m.ContractListPage) },
@@ -100,6 +104,15 @@ export const appRoutes: Route[] = [
       { path: 'documents', loadComponent: () => import('./documents/employee-documents.page').then((m) => m.EmployeeDocumentsPage) },
 
       { path: 'letters', loadComponent: () => import('./letters/letters.page').then((m) => m.LettersPage) },
+
+      {
+        path: 'offboarding-cases',
+        loadComponent: () => import('./offboarding-cases/offboarding-cases.page').then((m) => m.OffboardingCasesPage),
+      },
+      {
+        path: 'offboarding-cases/:id',
+        loadComponent: () => import('./offboarding-cases/offboarding-case-detail.page').then((m) => m.OffboardingCaseDetailPage),
+      },
 
       { path: 'requisitions', loadComponent: () => import('./requisitions/requisition-list.page').then((m) => m.RequisitionListPage) },
       {

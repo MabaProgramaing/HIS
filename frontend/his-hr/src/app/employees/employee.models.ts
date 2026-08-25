@@ -68,6 +68,7 @@ export interface Employee {
   currentManagerName: string | null;
   fte: number;
   isActive: boolean;
+  rehireOfEmployeeId: string | null;
   createdAt: string;
 }
 
@@ -96,6 +97,36 @@ export interface HireEmployeeRequest {
   addressLine: string | null;
   city: string | null;
   country: string | null;
+}
+
+/** `previousEmployeeId` is never client-editable in the UI -- it's fixed to the terminated employee record the Rehire action was opened from. */
+export interface RehireEmployeeRequest {
+  previousEmployeeId: string;
+  employeeNumber: string;
+  firstName: string;
+  lastName: string;
+  middleName: string | null;
+  gender: number;
+  dateOfBirth: string;
+  hireDate: string;
+  employeeType: number;
+  positionId: string;
+  fte: number;
+  managerId: string | null;
+  arabicFullName: string | null;
+  preferredName: string | null;
+  nationality: string | null;
+  nationalId: string | null;
+  passportNumber: string | null;
+  maritalStatus: string | null;
+  phoneNumber: string | null;
+  mobileNumber: string | null;
+  personalEmail: string | null;
+  workEmail: string | null;
+  addressLine: string | null;
+  city: string | null;
+  country: string | null;
+  overrideIneligibility: boolean;
 }
 
 export interface UpdateEmployeePersonalInfoRequest {

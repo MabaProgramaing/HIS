@@ -61,6 +61,10 @@
   @include forms.select-control;
 }
 
+.employee-hire__checkbox {
+  @include forms.checkbox-label;
+}
+
 .employee-hire__actions {
   display: flex;
   justify-content: flex-end;
