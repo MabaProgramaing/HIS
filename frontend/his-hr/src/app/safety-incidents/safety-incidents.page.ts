@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +15,7 @@ import { SafetyIncidentService } from './safety-incidents.service';
 @Component({
   selector: 'his-hr-safety-incidents-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,52 +30,70 @@ import { SafetyIncidentService } from './safety-incidents.service';
             <h2 class="master-data-page__card-title">Report Safety Incident</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="safety-facility-id">
                 Facility <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="facilityId">
-                  <option [ngValue]="null">Select facility...</option>
-                  @for (f of facilities(); track f.id) {
-                    <option [ngValue]="f.id">{{ f.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="safety-facility-id"
+                  formControlName="facilityId"
+                  [options]="facilities()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select facility..."
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="safety-reported-by-employee-id">
                 Reported By <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="reportedByEmployeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="safety-reported-by-employee-id"
+                  formControlName="reportedByEmployeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="safety-injured-employee-id">
                 Injured Employee (optional)
-                <select class="master-data-page__select" formControlName="injuredEmployeeId">
-                  <option [ngValue]="null">— (none)</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="safety-injured-employee-id"
+                  formControlName="injuredEmployeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="— (none)"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
               <div class="eval-page__row">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="safety-incident-type">
                   Incident Type
-                  <select class="master-data-page__select" formControlName="incidentType">
-                    @for (t of incidentTypes; track t.value) {
-                      <option [ngValue]="t.value">{{ t.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="safety-incident-type"
+                    formControlName="incidentType"
+                    [options]="incidentTypes"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="safety-severity">
                   Severity
-                  <select class="master-data-page__select" formControlName="severity">
-                    @for (s of severities; track s.value) {
-                      <option [ngValue]="s.value">{{ s.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="safety-severity"
+                    formControlName="severity"
+                    [options]="severities"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
               </div>
 
@@ -91,34 +111,29 @@ import { SafetyIncidentService } from './safety-incidents.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Incidents</h2>
 
-            @if (incidents().length === 0) {
-              <p class="master-data-page__empty">No safety incidents yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Facility</th>
-                      <th>Type</th>
-                      <th>Severity</th>
-                      <th>Date/Time</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (i of incidents(); track i.id) {
-                      <tr (click)="open(i)" class="master-data-page__row">
-                        <td>{{ i.facilityName }}</td>
-                        <td>{{ i.incidentType }}</td>
-                        <td>{{ i.severity }}</td>
-                        <td>{{ i.incidentDateTime }}</td>
-                        <td>{{ i.status }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="incidents()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Facility</th>
+                  <th>Type</th>
+                  <th>Severity</th>
+                  <th>Date/Time</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-i>
+                <tr (click)="open(i)" class="master-data-page__row">
+                  <td>{{ i.facilityName }}</td>
+                  <td>{{ i.incidentType }}</td>
+                  <td>{{ i.severity }}</td>
+                  <td>{{ i.incidentDateTime }}</td>
+                  <td>{{ i.status }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="master-data-page__empty">No safety incidents yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -134,8 +149,8 @@ export class SafetyIncidentsPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly incidentTypes = SAFETY_INCIDENT_TYPES;
-  protected readonly severities = SAFETY_INCIDENT_SEVERITIES;
+  protected readonly incidentTypes = [...SAFETY_INCIDENT_TYPES];
+  protected readonly severities = [...SAFETY_INCIDENT_SEVERITIES];
   protected readonly employees = signal<Employee[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly incidents = signal<SafetyIncident[]>([]);

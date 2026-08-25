@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +16,7 @@ type RowActionKind = 'complete' | 'cancel';
 @Component({
   selector: 'his-hr-occupational-health-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, TabsModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,23 +31,30 @@ type RowActionKind = 'complete' | 'cancel';
             <h2 class="master-data-page__card-title">Schedule Assessment</h2>
 
             <form [formGroup]="form" (ngSubmit)="schedule()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="occ-health-employee-id">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="occ-health-employee-id"
+                  formControlName="employeeId"
+                  [options]="employeeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="occ-health-assessment-type">
                 Assessment Type
-                <select class="master-data-page__select" formControlName="assessmentType">
-                  @for (t of assessmentTypes; track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="occ-health-assessment-type"
+                  formControlName="assessmentType"
+                  [options]="assessmentTypes"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
 
               <gl-input label="Scheduled Date" formControlName="scheduledDate" [required]="true" placeholder="YYYY-MM-DD" />
@@ -59,14 +69,12 @@ type RowActionKind = 'complete' | 'cancel';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Assessments</h2>
 
-            <div class="master-data-page__tabs" role="tablist">
-              <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'all'" (click)="setTab('all')">
-                All
-              </button>
-              <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'due'" (click)="setTab('due')">
-                Due Soon
-              </button>
-            </div>
+            <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+              <p-tablist>
+                <p-tab value="all">All</p-tab>
+                <p-tab value="due">Due Soon</p-tab>
+              </p-tablist>
+            </p-tabs>
 
             @if (activeTab() === 'due') {
               <div class="eval-page__row">
@@ -74,67 +82,66 @@ type RowActionKind = 'complete' | 'cancel';
               </div>
             }
 
-            @if (assessments().length === 0) {
-              <p class="master-data-page__empty">No assessments found.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Type</th>
-                      <th>Scheduled</th>
-                      <th>Status</th>
-                      <th>Fitness</th>
-                      <th class="master-data-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (a of assessments(); track a.id) {
-                      <tr>
-                        <td>{{ a.employeeName }}</td>
-                        <td>{{ a.assessmentType }}</td>
-                        <td>{{ a.scheduledDate }}</td>
-                        <td>{{ a.status }}</td>
-                        <td>{{ a.fitnessStatus ?? '—' }}</td>
-                        <td class="master-data-page__actions-col">
-                          @if (activeRowId() === a.id && activeActionKind() === 'complete') {
-                            <div class="contract-form__row">
-                              <label class="master-data-page__field">
-                                Fitness Status
-                                <select class="master-data-page__select" [(ngModel)]="fitnessStatusInput" [ngModelOptions]="{ standalone: true }">
-                                  @for (s of fitnessStatuses; track s.value) {
-                                    <option [ngValue]="s.value">{{ s.label }}</option>
-                                  }
-                                </select>
-                              </label>
-                              <gl-input label="Conducted By" [(ngModel)]="conductedByInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
-                              @if (fitnessStatusInput === 2) {
-                                <gl-input label="Restriction Details" [(ngModel)]="restrictionDetailsInput" [ngModelOptions]="{ standalone: true }" />
-                                <gl-input label="Restriction Start" [(ngModel)]="restrictionStartDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                                <gl-input label="Restriction End" [(ngModel)]="restrictionEndDateInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
-                              }
-                              <gl-input label="Next Due Date" [(ngModel)]="nextAssessmentDueDateInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
-                              <gl-button [loading]="actionLoading()" [disabled]="!conductedByInput" (pressed)="completeAssessment(a)">Save</gl-button>
-                              <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
-                            </div>
-                          } @else if (activeRowId() === a.id && activeActionKind() === 'cancel') {
-                            <div class="contract-form__row">
-                              <gl-input label="Cancellation Reason" [(ngModel)]="cancellationReasonInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
-                              <gl-button variant="danger" [loading]="actionLoading()" [disabled]="!cancellationReasonInput" (pressed)="cancelAssessment(a)">Confirm Cancel</gl-button>
-                              <gl-button variant="secondary" (pressed)="cancelRowAction()">Back</gl-button>
-                            </div>
-                          } @else if (a.status === 'Scheduled') {
-                            <gl-button variant="ghost" (pressed)="startComplete(a)">Complete</gl-button>
-                            <gl-button variant="ghost" (pressed)="startCancel(a)">Cancel</gl-button>
-                          }
-                        </td>
-                      </tr>
+            <p-table [value]="assessments()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Type</th>
+                  <th>Scheduled</th>
+                  <th>Status</th>
+                  <th>Fitness</th>
+                  <th class="master-data-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-a>
+                <tr>
+                  <td>{{ a.employeeName }}</td>
+                  <td>{{ a.assessmentType }}</td>
+                  <td>{{ a.scheduledDate }}</td>
+                  <td>{{ a.status }}</td>
+                  <td>{{ a.fitnessStatus ?? '—' }}</td>
+                  <td class="master-data-page__actions-col">
+                    @if (activeRowId() === a.id && activeActionKind() === 'complete') {
+                      <div class="contract-form__row">
+                        <label class="master-data-page__field" for="occ-health-fitness-status-input">
+                          Fitness Status
+                          <p-select
+                            inputId="occ-health-fitness-status-input"
+                            [(ngModel)]="fitnessStatusInput"
+                            [ngModelOptions]="{ standalone: true }"
+                            [options]="fitnessStatuses"
+                            optionLabel="label"
+                            optionValue="value"
+                            fluid
+                          />
+                        </label>
+                        <gl-input label="Conducted By" [(ngModel)]="conductedByInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
+                        @if (fitnessStatusInput === 2) {
+                          <gl-input label="Restriction Details" [(ngModel)]="restrictionDetailsInput" [ngModelOptions]="{ standalone: true }" />
+                          <gl-input label="Restriction Start" [(ngModel)]="restrictionStartDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                          <gl-input label="Restriction End" [(ngModel)]="restrictionEndDateInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                        }
+                        <gl-input label="Next Due Date" [(ngModel)]="nextAssessmentDueDateInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                        <gl-button [loading]="actionLoading()" [disabled]="!conductedByInput" (pressed)="completeAssessment(a)">Save</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
+                      </div>
+                    } @else if (activeRowId() === a.id && activeActionKind() === 'cancel') {
+                      <div class="contract-form__row">
+                        <gl-input label="Cancellation Reason" [(ngModel)]="cancellationReasonInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
+                        <gl-button variant="danger" [loading]="actionLoading()" [disabled]="!cancellationReasonInput" (pressed)="cancelAssessment(a)">Confirm Cancel</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Back</gl-button>
+                      </div>
+                    } @else if (a.status === 'Scheduled') {
+                      <gl-button variant="ghost" (pressed)="startComplete(a)">Complete</gl-button>
+                      <gl-button variant="ghost" (pressed)="startCancel(a)">Cancel</gl-button>
                     }
-                  </tbody>
-                </table>
-              </div>
-            }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="6" class="master-data-page__empty">No assessments found.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -148,9 +155,10 @@ export class OccupationalHealthPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly assessmentTypes = OCCUPATIONAL_ASSESSMENT_TYPES;
-  protected readonly fitnessStatuses = FITNESS_FOR_WORK_STATUSES;
+  protected readonly assessmentTypes = [...OCCUPATIONAL_ASSESSMENT_TYPES];
+  protected readonly fitnessStatuses = [...FITNESS_FOR_WORK_STATUSES];
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly assessments = signal<OccupationalHealthAssessment[]>([]);
   protected readonly scheduling = signal(false);
   protected readonly activeTab = signal<OccupationalHealthTab>('all');
@@ -177,6 +185,12 @@ export class OccupationalHealthPage {
   constructor() {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadAssessments();
+  }
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.setTab(value as OccupationalHealthTab);
+    }
   }
 
   protected setTab(tab: OccupationalHealthTab): void {

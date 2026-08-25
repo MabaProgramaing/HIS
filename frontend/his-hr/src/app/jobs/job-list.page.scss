@@ -17,10 +17,6 @@
   @include forms.field-label;
 }
 
-.job-list__select {
-  @include forms.select-control;
-}
-
 .job-list__row {
   @include layout.clickable-row;
 }

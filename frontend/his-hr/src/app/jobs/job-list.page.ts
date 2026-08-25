@@ -4,6 +4,7 @@ import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService 
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { FormsModule } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { JobFamily } from '../job-master-data/job-master-data.models';
 import { JobMasterDataService } from '../job-master-data/job-master-data.service';
@@ -15,7 +16,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-job-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, TableModule, TagModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, SelectModule, TableModule, TagModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -36,14 +37,19 @@ const PAGE_SIZE = 20;
             (ngModelChange)="onSearchChange($event)"
           />
 
-          <label class="job-list__field">
+          <label class="job-list__field" for="job-family-filter">
             Job Family
-            <select class="job-list__select" [ngModel]="jobFamilyId()" (ngModelChange)="onJobFamilyChange($event)">
-              <option [ngValue]="null">All job families</option>
-              @for (family of jobFamilies(); track family.id) {
-                <option [ngValue]="family.id">{{ family.name }}</option>
-              }
-            </select>
+            <p-select
+              inputId="job-family-filter"
+              [options]="jobFamilies()"
+              optionLabel="name"
+              optionValue="id"
+              [ngModel]="jobFamilyId()"
+              (ngModelChange)="onJobFamilyChange($event)"
+              placeholder="All job families"
+              [showClear]="true"
+              fluid
+            />
           </label>
         </div>
 
@@ -116,8 +122,8 @@ export class JobListPage {
     }, 300);
   }
 
-  protected onJobFamilyChange(value: string | null): void {
-    this.jobFamilyId.set(value);
+  protected onJobFamilyChange(value: string | null | undefined): void {
+    this.jobFamilyId.set(value ?? null);
     this.pageNumber.set(1);
     this.load();
   }
