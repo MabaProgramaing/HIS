@@ -33,15 +33,25 @@ public sealed class GeneratePayrollBankBatchCommandHandler(IUnitOfWork unitOfWor
 
         var payslips = await unitOfWork.Repository<Payslip>().ListAsync(new PayslipsByRunSpec(run.Id), cancellationToken);
         var lineRepository = unitOfWork.Repository<PayrollBankPaymentLine>();
-        var employeeRepository = unitOfWork.Repository<Employee>();
+
+        var payableEmployeeIds = payslips
+            .Where(p => p.Status == PayslipStatus.Locked && p.NetPay > 0)
+            .Select(p => p.EmployeeId)
+            .ToHashSet();
+
+        // One query for every employee on the batch instead of a GetById per payslip (a locked
+        // run can hold hundreds), keyed by id for the bank-account lookup below.
+        var bankAccountsByEmployeeId = await dbContext.Employees.AsNoTracking()
+            .Where(e => payableEmployeeIds.Contains(e.Id))
+            .ToDictionaryAsync(e => e.Id, e => e.BankAccountNumber, cancellationToken);
 
         foreach (var payslip in payslips)
         {
             if (payslip.Status != PayslipStatus.Locked || payslip.NetPay <= 0)
                 continue;
 
-            var employee = await employeeRepository.GetByIdAsync(payslip.EmployeeId, cancellationToken);
-            var line = PayrollBankPaymentLine.Create(batch.Id, payslip.EmployeeId, payslip.NetPay, employee?.BankAccountNumber);
+            var bankAccountNumber = bankAccountsByEmployeeId.GetValueOrDefault(payslip.EmployeeId);
+            var line = PayrollBankPaymentLine.Create(batch.Id, payslip.EmployeeId, payslip.NetPay, bankAccountNumber);
             await lineRepository.AddAsync(line, cancellationToken);
         }
 

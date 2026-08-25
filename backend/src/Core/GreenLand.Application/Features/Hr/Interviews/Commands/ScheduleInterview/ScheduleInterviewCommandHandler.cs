@@ -19,13 +19,16 @@ public sealed class ScheduleInterviewCommandHandler(IUnitOfWork unitOfWork, IApp
         if (!application.IsActive)
             return Result.Failure<Guid>(Error.Conflict("Interview.ApplicationNotActive", "This application has already reached a terminal stage."));
 
-        foreach (var panelMember in request.PanelMembers)
-        {
-            var employeeExists = await dbContext.Employees.AsNoTracking().AnyAsync(e => e.Id == panelMember.EmployeeId, cancellationToken);
+        var panelMemberIds = request.PanelMembers.Select(m => m.EmployeeId).ToHashSet();
+        var existingEmployeeIds = await dbContext.Employees.AsNoTracking()
+            .Where(e => panelMemberIds.Contains(e.Id))
+            .Select(e => e.Id)
+            .ToHashSetAsync(cancellationToken);
 
-            if (!employeeExists)
-                return Result.Failure<Guid>(Error.Validation("Interview.InvalidPanelMember", $"Employee '{panelMember.EmployeeId}' does not exist."));
-        }
+        var missingId = panelMemberIds.FirstOrDefault(id => !existingEmployeeIds.Contains(id));
+
+        if (missingId != Guid.Empty)
+            return Result.Failure<Guid>(Error.Validation("Interview.InvalidPanelMember", $"Employee '{missingId}' does not exist."));
 
         var interview = Interview.Create(
             request.ApplicationId, request.InterviewType, request.ScheduledAt.ToUniversalTime(), request.DurationMinutes, request.Location, request.VideoLink, request.Notes);
