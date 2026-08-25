@@ -1,5 +1,17 @@
 export type PurchaseOrderStatus = 'Draft' | 'Submitted' | 'Approved' | 'PartiallyReceived' | 'Received' | 'Cancelled';
 
+export type TagSeverity = 'secondary' | 'info' | 'success' | 'warn' | 'danger';
+
+/** PrimeNG p-tag severity per purchase-order status, shared by the list and detail views. */
+export const PURCHASE_ORDER_STATUS_SEVERITY: Record<PurchaseOrderStatus, TagSeverity> = {
+  Draft: 'secondary',
+  Submitted: 'info',
+  Approved: 'info',
+  PartiallyReceived: 'warn',
+  Received: 'success',
+  Cancelled: 'danger',
+};
+
 export interface PurchaseOrderLine {
   id: string;
   itemId: string;

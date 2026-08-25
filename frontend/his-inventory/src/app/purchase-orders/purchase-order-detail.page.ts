@@ -10,17 +10,8 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { GoodsReceiptService } from './goods-receipt.service';
-import { PurchaseOrder, PurchaseOrderLine, PurchaseOrderStatus } from './purchase-order.models';
+import { PURCHASE_ORDER_STATUS_SEVERITY, PurchaseOrder, PurchaseOrderLine, PurchaseOrderStatus, TagSeverity } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
-
-const STATUS_SEVERITY: Record<PurchaseOrderStatus, 'secondary' | 'info' | 'success' | 'warn' | 'danger'> = {
-  Draft: 'secondary',
-  Submitted: 'info',
-  Approved: 'info',
-  PartiallyReceived: 'warn',
-  Received: 'success',
-  Cancelled: 'danger',
-};
 
 @Component({
   selector: 'his-inventory-purchase-order-detail-page',
@@ -187,8 +178,8 @@ export class PurchaseOrderDetailPage {
     }
   }
 
-  protected severity(status: PurchaseOrderStatus): 'secondary' | 'info' | 'success' | 'warn' | 'danger' {
-    return STATUS_SEVERITY[status];
+  protected severity(status: PurchaseOrderStatus): TagSeverity {
+    return PURCHASE_ORDER_STATUS_SEVERITY[status];
   }
 
   protected canReceive(order: PurchaseOrder): boolean {

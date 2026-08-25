@@ -12,17 +12,8 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { PurchaseOrderStatus, PurchaseOrderSummary } from './purchase-order.models';
+import { PURCHASE_ORDER_STATUS_SEVERITY, PurchaseOrderStatus, PurchaseOrderSummary, TagSeverity } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
-
-const STATUS_SEVERITY: Record<PurchaseOrderStatus, 'secondary' | 'info' | 'success' | 'warn' | 'danger'> = {
-  Draft: 'secondary',
-  Submitted: 'info',
-  Approved: 'info',
-  PartiallyReceived: 'warn',
-  Received: 'success',
-  Cancelled: 'danger',
-};
 
 const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
   { label: 'All statuses', value: null },
@@ -206,8 +197,8 @@ export class PurchaseOrderListPage {
     });
   }
 
-  protected severity(status: PurchaseOrderStatus): 'secondary' | 'info' | 'success' | 'warn' | 'danger' {
-    return STATUS_SEVERITY[status];
+  protected severity(status: PurchaseOrderStatus): TagSeverity {
+    return PURCHASE_ORDER_STATUS_SEVERITY[status];
   }
 
   protected onSearchChange(search: string): void {
