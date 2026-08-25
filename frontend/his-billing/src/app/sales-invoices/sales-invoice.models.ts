@@ -1,4 +1,4 @@
-export type SalesInvoiceStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled';
+export type SalesInvoiceStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled' | 'Paid';
 
 export interface SalesInvoice {
   id: string;

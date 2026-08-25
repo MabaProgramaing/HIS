@@ -32,6 +32,8 @@ public sealed class PurchaseInvoice : AuditableEntity
 
     public Guid? VoidJournalEntryId { get; private set; }
 
+    public Guid? PaymentId { get; private set; }
+
     private PurchaseInvoice()
     {
     }
@@ -106,5 +108,16 @@ public sealed class PurchaseInvoice : AuditableEntity
             throw new InvalidOperationException($"Cannot cancel an invoice in {Status} status -- a Posted invoice must be voided, not cancelled.");
 
         Status = PurchaseInvoiceStatus.Cancelled;
+    }
+
+    /// <summary>Only reachable from Posted, and only for the invoice's full amount -- mirrors
+    /// SalesInvoice.MarkPaid (no partial-payment support, spec §80 Payment Allocation).</summary>
+    public void MarkPaid(Guid paymentId)
+    {
+        if (Status != PurchaseInvoiceStatus.Posted)
+            throw new InvalidOperationException($"Cannot mark an invoice in {Status} status as paid -- only a Posted invoice can be paid.");
+
+        Status = PurchaseInvoiceStatus.Paid;
+        PaymentId = paymentId;
     }
 }

@@ -32,6 +32,8 @@ public sealed class SalesInvoice : AuditableEntity
 
     public Guid? VoidJournalEntryId { get; private set; }
 
+    public Guid? PaymentId { get; private set; }
+
     private SalesInvoice()
     {
     }
@@ -106,5 +108,17 @@ public sealed class SalesInvoice : AuditableEntity
             throw new InvalidOperationException($"Cannot cancel an invoice in {Status} status -- a Posted invoice must be voided, not cancelled.");
 
         Status = SalesInvoiceStatus.Cancelled;
+    }
+
+    /// <summary>Only reachable from Posted, and only for the invoice's full amount -- this codebase
+    /// doesn't support partial payments (spec §80 Payment Allocation), so there is no intermediate
+    /// Partially Paid state to pass through.</summary>
+    public void MarkPaid(Guid paymentId)
+    {
+        if (Status != SalesInvoiceStatus.Posted)
+            throw new InvalidOperationException($"Cannot mark an invoice in {Status} status as paid -- only a Posted invoice can be paid.");
+
+        Status = SalesInvoiceStatus.Paid;
+        PaymentId = paymentId;
     }
 }

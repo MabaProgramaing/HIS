@@ -382,6 +382,10 @@ public interface IApplicationDbContext
 
     DbSet<PurchaseInvoice> PurchaseInvoices { get; }
 
+    DbSet<CustomerPayment> CustomerPayments { get; }
+
+    DbSet<SupplierPayment> SupplierPayments { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }

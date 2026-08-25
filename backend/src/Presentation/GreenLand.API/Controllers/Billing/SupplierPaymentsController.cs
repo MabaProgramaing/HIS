@@ -1,0 +1,42 @@
+using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.SupplierPayments.Commands.RecordSupplierPayment;
+using GreenLand.Application.Features.Billing.SupplierPayments.Queries.ListSupplierPayments;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GreenLand.API.Controllers.Billing;
+
+/// <summary>
+/// Records payments made against Posted purchase invoices -- the AP mirror of
+/// <see cref="CustomerPaymentsController"/>.
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/billing/supplier-payments")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class SupplierPaymentsController(ISender sender) : ControllerBase
+{
+    /// <summary>Lists supplier payments, optionally filtered to one supplier.</summary>
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> List([FromQuery] Guid? supplierId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListSupplierPaymentsQuery(supplierId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Records a payment against a Posted purchase invoice for its full amount.</summary>
+    [HttpPost]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Create(RecordSupplierPaymentCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+}

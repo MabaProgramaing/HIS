@@ -85,4 +85,25 @@ public class PurchaseInvoiceTests
 
         Assert.Throws<InvalidOperationException>(() => invoice.Cancel());
     }
+
+    [Fact]
+    public void MarkPaid_FromPosted_Succeeds()
+    {
+        var invoice = CreateDraft();
+        invoice.MarkPosted(Guid.NewGuid());
+        var paymentId = Guid.NewGuid();
+
+        invoice.MarkPaid(paymentId);
+
+        Assert.Equal(PurchaseInvoiceStatus.Paid, invoice.Status);
+        Assert.Equal(paymentId, invoice.PaymentId);
+    }
+
+    [Fact]
+    public void MarkPaid_FromDraft_Throws()
+    {
+        var invoice = CreateDraft();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.MarkPaid(Guid.NewGuid()));
+    }
 }

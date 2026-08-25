@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting; no line items/tax/partial payments/aging/credit-limit enforcement, no supplier advances/credit notes/reconciliation (spec §14) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus full-amount Customer/Supplier Payments settling invoices and posting their own Cash-side entry (spec §78 Payment Engine); no line items/tax/partial payments/many-to-many Payment Allocation (§80)/aging/credit-limit enforcement, no supplier advances/credit notes/reconciliation (spec §14) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -415,6 +415,62 @@ touched this slice), Application 441/441 (32 new, all passing on first run -- no
 time, unlike the AR slice's list-handler bug this same gap was meant to catch retroactively). No
 migration, API, or frontend changes -- this slice is test-only.
 
+## Vertical slice done end-to-end: Customer / Supplier Payments (settling AR/AP invoices)
+
+The ninth slice, and the piece that closes the biggest functional gap AR/AP was left with: a Posted
+invoice previously had no path to actually being paid -- only Void (reverse the whole thing) or
+Cancel (Draft only). Considered building FX gain/loss revaluation instead (a flagged candidate from
+two slices ago), but investigation showed it would be premature: AR/AP is currently base-currency-
+only, so there is no foreign-currency subledger balance to revalue against yet. Also considered
+Step 10 (Inventory accounting integration), but investigation showed the Inventory module has no
+cost/price field anywhere (`Item`, `PurchaseOrderLine` are purely quantity-based) -- posting a Goods
+Receipt to the GL would require inventing a costing/valuation architecture first (spec's own
+"Q. Inventory Valuation Architecture" deliverable), a much larger undertaking than a single slice.
+Payments (spec §78-80, already cited under Step 9 in the roadmap table) were the best-scoped
+next move: fully within Billing's own domain, symmetric to the AR/AP pattern already built twice.
+
+- **Domain**: added a `Paid` status to both `SalesInvoiceStatus` and `PurchaseInvoiceStatus`
+  (Draft/Posted/Voided/Cancelled/Paid) and a `MarkPaid(paymentId)` method to each invoice aggregate,
+  reachable only from Posted -- there's no Partially Paid intermediate state, matching the
+  full-payment-only scope. New `CustomerPayment` and `SupplierPayment` entities (Number, party id,
+  invoice id, fiscal period, date, cash account, amount, `JournalEntryId`) -- both immutable once
+  created; recording a payment *is* the source financial event (like a bank statement line), not a
+  draft awaiting review, so unlike Sales/Purchase Invoices there's no separate write-then-post step
+  or maker-checker permission split.
+- **`RecordCustomerPaymentCommandHandler`**: loads the invoice, requires it to be Posted, builds a
+  balanced Dr Cash / Cr Receivable entry using the *invoice's own* amount (not a caller-supplied
+  amount -- this is what actually enforces full-payment-only, rather than a separate amount-match
+  validation branch), drives it through Submit → Approve → Post, then creates the `CustomerPayment`
+  and calls `invoice.MarkPaid`, all in one call. `RecordSupplierPaymentCommandHandler` mirrors it
+  with Dr Payable / Cr Cash. Both post into the *invoice's own* fiscal period (same simplification
+  `VoidSalesInvoiceCommandHandler` already makes) since there's no "find the fiscal period for an
+  arbitrary date" lookup in this codebase yet.
+- **A real ordering puzzle, resolved before it became a bug**: the Journal Entry's `SourceId` can't
+  reference the payment's own id, because the JE has to be built (and its id known) before the
+  payment record can be constructed (`CustomerPayment.Create` takes the JE's id as a parameter).
+  Resolved by tagging `SourceId` with the *invoice* being paid instead -- known upfront, and
+  arguably more meaningful for traceability anyway, since this codebase allows at most one payment
+  per invoice.
+- **Permissions**: `billing:customer-payments:{read,write}`, `billing:supplier-payments:{read,write}`
+  -- no `:post` permission on either, since (per above) there's nothing separate to gate.
+- **API**: `Controllers/Billing/{CustomerPaymentsController,SupplierPaymentsController}` --
+  List + Create only (no Post/Void/Cancel, matching the "recording is posting" design).
+- **Frontend**: two new screens (Customer Payments, Supplier Payments) -- a record-payment form
+  (invoice picker restricted to Posted invoices client-side, cash/bank account picker restricted to
+  posting accounts, date, description) plus a list of past payments. The Sales/Purchase Invoices
+  screens' status tags and TypeScript status unions were updated to include `Paid` (rendered as
+  `info` severity, distinct from the `success` used for Posted), and their per-status action buttons
+  naturally show nothing for a Paid invoice, since Post/Void/Cancel are all gated to other statuses.
+
+**Not** part of this slice: partial payments, many-to-many Payment Allocation (spec §80 -- one
+payment settling several invoices, or one invoice settled by several payments), multiple payment
+methods beyond a generic posting account (spec §78 lists Cash/Bank Transfer/Cheque/Card/Wallet/
+Gateway as distinct method types; this slice treats them all as "pick a posting account"), Payment
+Status beyond binary Posted-or-Paid (no Overpaid/Refunded), and a Refund Engine (spec §81). A Paid
+invoice also cannot currently be un-paid or voided -- unwinding a payment would require reversing
+both its own Journal Entry and (if desired) the original invoice's, a workflow this slice doesn't
+build.
+
 ## Session log
 
 ### 2026-08-25
@@ -610,3 +666,40 @@ migration, API, or frontend changes -- this slice is test-only.
 - The most-flagged outstanding gap is now closed. Next-session candidates, unchanged from before
   except (a) is now done: (b) FX gain/loss + period-end revaluation (spec §46), or (c) Step 10
   (Inventory accounting integration) or Step 11 (Sales), continuing Phase 2 breadth beyond AR/AP.
+
+### 2026-08-25 (continued)
+- Continued same-day: investigated (b) and (c) before committing to either. (b) turned out to be
+  premature -- AR/AP is base-currency-only right now, so there's no foreign-currency balance
+  anywhere in the subledger to revalue against; building the revaluation engine now would have
+  nothing real to exercise it on. (c) turned out to be a much bigger undertaking than expected --
+  Inventory's `Item` and `PurchaseOrderLine` have no cost/price field anywhere, so posting a Goods
+  Receipt to the GL would first require inventing an Inventory Valuation Architecture (one of the
+  spec's own explicitly separate Final Deliverables, §235.Q), not a natural single-session slice.
+  Chose Customer/Supplier Payments instead (spec §78-80, already cited under Step 9) -- it closes
+  the most obvious functional hole AR/AP was left with (a Posted invoice had no path to being paid),
+  stays entirely within Billing's own domain, and mirrors the AR/AP pattern precisely.
+- Built `CustomerPayment`/`SupplierPayment` (see "Vertical slice: Customer / Supplier Payments"
+  above) and a `Paid` status on both invoice types. Hit one real design puzzle along the way (the
+  Journal Entry's SourceId can't reference the payment's own id, since the JE must exist before the
+  payment record can be built) -- resolved by tagging it with the invoice id instead, which was
+  already known and arguably more useful for traceability. Migration `AddPayments` applied -- 15
+  `billing.*` tables now exist.
+- Verified for real: `dotnet build` clean; `dotnet test` -- Domain 528/528 (11 new), Application
+  449/449 (8 new, all green on the first run -- the order-before-join and full-GUID-number-factory
+  lessons from the AR slice held again); `nx run his-billing:build:development` clean, both new lazy
+  chunks present. Restarted the backend on `:5080`; full flow smoke-tested against the live API:
+  created a proper Receivable posting account (the one from the original AR demo data had
+  accidentally been the same account as Cash), created and posted a fresh sales invoice and purchase
+  invoice, recorded a payment against each -- both list endpoints returned 200 on the first try, not
+  500 -- confirmed via `psql` that both journal entries are correctly balanced (Dr Cash/Cr
+  Receivable and Dr Payable/Cr Cash respectively) and `Posted`; confirmed both invoices flipped to
+  `Paid`; confirmed attempting a second payment against an already-Paid invoice is rejected with
+  `CustomerPayment.InvoiceNotPosted`; confirmed all four affected/new screens (Customer Payments,
+  Supplier Payments, and the `Paid` tag now showing correctly with no stray action buttons on Sales/
+  Purchase Invoices) render correctly in the real browser with the live data.
+- AR/AP now covers the full create → post → collect lifecycle for a single invoice, not just
+  create → post. Next-session candidates: (a) Payment Allocation (spec §80, many-to-many -- a real
+  step up in complexity from this slice's one-payment-per-invoice model), (b) FX gain/loss +
+  revaluation (still blocked on AR/AP staying base-currency-only, so lower priority until that
+  changes), or (c) Step 10 (Inventory accounting integration, now understood to need a Valuation
+  Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.

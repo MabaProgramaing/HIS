@@ -191,9 +191,10 @@ export class PurchaseInvoiceListPage {
     return account ? `${account.code} -- ${account.name}` : '';
   }
 
-  protected statusSeverity(status: PurchaseInvoiceStatus): 'secondary' | 'success' | 'danger' {
+  protected statusSeverity(status: PurchaseInvoiceStatus): 'secondary' | 'success' | 'info' | 'danger' {
     if (status === 'Draft') return 'secondary';
     if (status === 'Posted') return 'success';
+    if (status === 'Paid') return 'info';
     return 'danger';
   }
 
