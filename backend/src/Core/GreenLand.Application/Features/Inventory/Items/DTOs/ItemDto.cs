@@ -6,6 +6,7 @@ public sealed record ItemDto(
     string Name,
     string? ArabicName,
     string? Description,
+    string? Barcode,
     Guid CategoryId,
     string CategoryName,
     Guid BaseUomId,

@@ -76,6 +76,13 @@ import { ItemService } from './item.service';
               </label>
             </div>
 
+            <div class="item-form__row">
+              <label class="item-form__field">
+                Barcode
+                <input pInputText formControlName="barcode" placeholder="Optional, e.g. scanned UPC/EAN" />
+              </label>
+            </div>
+
             <div class="item-form__section-title">Classification</div>
             <p class="item-form__section-hint">Determines which reports and pickers this item appears in.</p>
 
@@ -183,6 +190,7 @@ export class ItemFormPage {
     name: ['', Validators.required],
     arabicName: [''],
     description: [''],
+    barcode: [''],
     categoryId: [null as string | null, Validators.required],
     baseUomId: [null as string | null, Validators.required],
     lotTrackingRequired: [false],
@@ -207,6 +215,7 @@ export class ItemFormPage {
           name: item.name,
           arabicName: item.arabicName ?? '',
           description: item.description ?? '',
+          barcode: item.barcode ?? '',
           categoryId: item.categoryId,
           baseUomId: item.baseUomId,
           lotTrackingRequired: item.lotTrackingRequired,
@@ -269,6 +278,7 @@ export class ItemFormPage {
           baseUomId: value.baseUomId,
           arabicName: value.arabicName || null,
           description: value.description || null,
+          barcode: value.barcode || null,
           lotTrackingRequired: value.lotTrackingRequired,
           expiryTrackingRequired: value.expiryTrackingRequired,
           minQuantity: value.minQuantity,
@@ -281,6 +291,7 @@ export class ItemFormPage {
             baseUomId: value.baseUomId,
             arabicName: value.arabicName || null,
             description: value.description || null,
+            barcode: value.barcode || null,
             lotTrackingRequired: value.lotTrackingRequired,
             expiryTrackingRequired: value.expiryTrackingRequired,
             minQuantity: value.minQuantity,

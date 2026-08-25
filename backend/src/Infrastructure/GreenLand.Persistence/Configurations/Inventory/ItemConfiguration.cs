@@ -16,6 +16,7 @@ public sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.Name).HasMaxLength(300).IsRequired();
         builder.Property(i => i.ArabicName).HasMaxLength(300);
         builder.Property(i => i.Description).HasMaxLength(2000);
+        builder.Property(i => i.Barcode).HasMaxLength(64);
         builder.Property(i => i.CategoryId).IsRequired();
         builder.Property(i => i.BaseUomId).IsRequired();
         builder.Property(i => i.LotTrackingRequired).IsRequired();
@@ -37,6 +38,10 @@ public sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(i => i.Code).IsUnique();
+        // Partial unique index: barcode is optional, and multiple items with no barcode set must
+        // not collide against each other (a plain unique index would treat all those NULLs as
+        // distinct in Postgres anyway, but this is explicit rather than relying on that default).
+        builder.HasIndex(i => i.Barcode).IsUnique().HasFilter("\"Barcode\" IS NOT NULL");
         builder.HasIndex(i => i.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }

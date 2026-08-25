@@ -3,6 +3,7 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Items.Commands.CreateItem;
 using GreenLand.Application.Features.Inventory.Items.Commands.SetItemActive;
 using GreenLand.Application.Features.Inventory.Items.Commands.UpdateItem;
+using GreenLand.Application.Features.Inventory.Items.Queries.GetItemByBarcode;
 using GreenLand.Application.Features.Inventory.Items.Queries.GetItemById;
 using GreenLand.Application.Features.Inventory.Items.Queries.ListItems;
 using MediatR;
@@ -10,12 +11,22 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Inventory;
 
+/// <summary>
+/// Manages items in the inventory item master — the catalog of things that can be received,
+/// stocked, and issued. Items are never hard-deleted; use <see cref="SetActive"/> to retire one.
+/// </summary>
 [ApiController]
 [Route("api/v{version:apiVersion}/inventory/items")]
 [Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
 public sealed class ItemsController(ISender sender) : ControllerBase
 {
+    /// <summary>Lists items, optionally filtered by a code/name search, using cursor pagination.</summary>
+    /// <param name="search">Case-insensitive substring match against item code or name.</param>
+    /// <param name="afterId">The <c>id</c> of the last item from a previous page, to continue from.</param>
+    /// <param name="pageSize">Number of items to return (default 20).</param>
     [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(
         [FromQuery] string? search, [FromQuery] Guid? afterId, [FromQuery] int pageSize, CancellationToken cancellationToken)
     {
@@ -24,15 +35,36 @@ public sealed class ItemsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Gets a single item by id.</summary>
     [HttpGet("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetItemByIdQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Looks up a single item by its exact barcode — the entry point for a barcode-scanner-driven
+    /// workflow (e.g. receiving, issuing) where the operator scans rather than searches by name.
+    /// </summary>
+    /// <param name="barcode">The exact barcode to look up.</param>
+    [HttpGet("by-barcode")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> GetByBarcode([FromQuery] string barcode, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetItemByBarcodeQuery(barcode), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Creates a new item. The item code must be unique and cannot be changed afterward.</summary>
     [HttpPost]
     [Idempotent]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> Create(CreateItemCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
@@ -42,7 +74,11 @@ public sealed class ItemsController(ISender sender) : ControllerBase
             : result.ToActionResult(this);
     }
 
+    /// <summary>Updates an item's mutable fields. The item code cannot be changed.</summary>
     [HttpPut("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateItemCommand command, CancellationToken cancellationToken)
     {
         if (id != command.Id)
@@ -52,7 +88,10 @@ public sealed class ItemsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Activates or deactivates an item. Deactivated items are excluded from pickers by default.</summary>
     [HttpPut("{id:guid}/active")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new SetItemActiveCommand(id, request.IsActive), cancellationToken);
