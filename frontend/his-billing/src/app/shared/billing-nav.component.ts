@@ -18,5 +18,7 @@ export class BillingNavComponent {
     { label: 'Profit Centers', icon: 'pi-chart-line', routerLink: '/profit-centers' },
     { label: 'Customers', icon: 'pi-users', routerLink: '/customers' },
     { label: 'Sales Invoices', icon: 'pi-file', routerLink: '/sales-invoices' },
+    { label: 'Suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
+    { label: 'Purchase Invoices', icon: 'pi-file-import', routerLink: '/purchase-invoices' },
   ];
 }

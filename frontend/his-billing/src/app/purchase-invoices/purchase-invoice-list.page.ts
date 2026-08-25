@@ -1,0 +1,306 @@
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { Account } from '../accounts/account.models';
+import { AccountService } from '../accounts/account.service';
+import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
+import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Supplier } from '../suppliers/supplier.models';
+import { SupplierService } from '../suppliers/supplier.service';
+import { PurchaseInvoice, PurchaseInvoiceStatus } from './purchase-invoice.models';
+import { PurchaseInvoiceService } from './purchase-invoice.service';
+
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+@Component({
+  selector: 'his-billing-purchase-invoice-list-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AppShellLayoutComponent,
+    DecimalPipe,
+    FormsModule,
+    ReactiveFormsModule,
+    BillingNavComponent,
+    ButtonModule,
+    CardModule,
+    InputTextModule,
+    SelectModule,
+    TableModule,
+    TagModule,
+  ],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-billing-nav />
+      </div>
+
+      <div class="pinv-page">
+        <header class="pinv-page__header">
+          <div>
+            <h1>Purchase Invoices</h1>
+            <p class="pinv-page__subtitle">Posting an invoice creates and posts its Journal Entry (Dr Expense, Cr Payable) automatically. Voiding reverses it.</p>
+          </div>
+        </header>
+
+        <p-card header="New Purchase Invoice">
+          <form [formGroup]="form" (ngSubmit)="save()" class="pinv-page__form">
+            <div class="pinv-page__row">
+              <label class="pinv-page__field">
+                Supplier <span class="pinv-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="supplierId" [options]="suppliers()" optionLabel="code" optionValue="id" placeholder="Select supplier..." />
+              </label>
+              <label class="pinv-page__field">
+                Invoice Date <span class="pinv-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="invoiceDate" placeholder="YYYY-MM-DD" />
+              </label>
+              <label class="pinv-page__field">
+                Amount <span class="pinv-page__required" aria-hidden="true">*</span>
+                <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
+              </label>
+            </div>
+            <div class="pinv-page__row">
+              <label class="pinv-page__field">
+                Fiscal Year <span class="pinv-page__required" aria-hidden="true">*</span>
+                <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+              </label>
+              <label class="pinv-page__field">
+                Fiscal Period <span class="pinv-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+              </label>
+            </div>
+            <div class="pinv-page__row">
+              <label class="pinv-page__field">
+                Payable Account <span class="pinv-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="payableAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                </p-select>
+              </label>
+              <label class="pinv-page__field">
+                Expense Account <span class="pinv-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="expenseAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                </p-select>
+              </label>
+            </div>
+            <label class="pinv-page__field">
+              Description
+              <input pInputText formControlName="description" />
+            </label>
+            <div class="pinv-page__form-actions">
+              <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Create Draft Invoice" />
+            </div>
+          </form>
+        </p-card>
+
+        <p-card header="Invoices">
+          @if (invoices().length === 0) {
+            <div class="pinv-page__empty">
+              <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
+              <p class="billing-empty__title">No purchase invoices yet</p>
+              <p class="billing-empty__subtitle">Create one using the form above.</p>
+            </div>
+          } @else {
+            <p-table [value]="invoices()" dataKey="id" styleClass="billing-table">
+              <ng-template #header>
+                <tr>
+                  <th>Number</th>
+                  <th>Supplier</th>
+                  <th>Date</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th class="pinv-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-invoice>
+                <tr>
+                  <td class="pinv-page__number">{{ invoice.number }}</td>
+                  <td>{{ invoice.supplierCode }} -- {{ invoice.supplierName }}</td>
+                  <td>{{ invoice.invoiceDate }}</td>
+                  <td>{{ invoice.amount | number: '1.2-2' }}</td>
+                  <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="invoice.status" /></td>
+                  <td class="pinv-page__actions-col">
+                    @if (invoice.status === 'Draft') {
+                      <p-button severity="secondary" [text]="true" label="Post" (onClick)="post(invoice)" />
+                      <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancelInvoice(invoice)" />
+                    }
+                    @if (invoice.status === 'Posted') {
+                      <p-button severity="danger" [text]="true" label="Void" (onClick)="voidInvoice(invoice)" />
+                    }
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </p-card>
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './purchase-invoice-list.page.scss',
+})
+export class PurchaseInvoiceListPage {
+  private readonly purchaseInvoiceService = inject(PurchaseInvoiceService);
+  private readonly supplierService = inject(SupplierService);
+  private readonly accountService = inject(AccountService);
+  private readonly fiscalYearService = inject(FiscalYearService);
+  private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly invoices = signal<PurchaseInvoice[]>([]);
+  protected readonly suppliers = signal<Supplier[]>([]);
+  protected readonly accounts = signal<Account[]>([]);
+  protected readonly fiscalYears = signal<FiscalYear[]>([]);
+  protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
+  protected readonly selectedFiscalYearId = signal<string | null>(null);
+  protected readonly creating = signal(false);
+
+  protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+
+  protected readonly form = this.formBuilder.nonNullable.group({
+    supplierId: [null as string | null, Validators.required],
+    fiscalPeriodId: [null as string | null, Validators.required],
+    invoiceDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
+    payableAccountId: [null as string | null, Validators.required],
+    expenseAccountId: [null as string | null, Validators.required],
+    amount: [0, [Validators.required, Validators.min(0.01)]],
+    description: [''],
+  });
+
+  constructor() {
+    this.loadInvoices();
+    this.supplierService.list(false).subscribe((suppliers) => this.suppliers.set(suppliers));
+    this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
+    this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+  }
+
+  protected accountLabel(account: Account | undefined): string {
+    return account ? `${account.code} -- ${account.name}` : '';
+  }
+
+  protected statusSeverity(status: PurchaseInvoiceStatus): 'secondary' | 'success' | 'danger' {
+    if (status === 'Draft') return 'secondary';
+    if (status === 'Posted') return 'success';
+    return 'danger';
+  }
+
+  protected onFiscalYearChange(fiscalYearId: string | null): void {
+    this.selectedFiscalYearId.set(fiscalYearId);
+    this.form.patchValue({ fiscalPeriodId: null });
+
+    if (fiscalYearId) {
+      this.fiscalYearService.listPeriods(fiscalYearId).subscribe((periods) => this.fiscalPeriods.set(periods));
+    } else {
+      this.fiscalPeriods.set([]);
+    }
+  }
+
+  protected save(): void {
+    if (this.form.invalid) {
+      return;
+    }
+
+    const value = this.form.getRawValue();
+
+    if (value.supplierId === null || value.fiscalPeriodId === null || value.payableAccountId === null || value.expenseAccountId === null) {
+      return;
+    }
+
+    this.creating.set(true);
+
+    this.purchaseInvoiceService
+      .create(
+        {
+          supplierId: value.supplierId,
+          fiscalPeriodId: value.fiscalPeriodId,
+          invoiceDate: value.invoiceDate,
+          payableAccountId: value.payableAccountId,
+          expenseAccountId: value.expenseAccountId,
+          amount: value.amount,
+          description: value.description || null,
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Invoice created.');
+          this.form.reset({ invoiceDate: today(), amount: 0, description: '' });
+          this.creating.set(false);
+          this.loadInvoices();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to create invoice.');
+          this.creating.set(false);
+        },
+      });
+  }
+
+  protected post(invoice: PurchaseInvoice): void {
+    this.purchaseInvoiceService.post(invoice.id).subscribe({
+      next: () => {
+        this.toastService.success('Invoice posted.');
+        this.loadInvoices();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to post invoice.'),
+    });
+  }
+
+  protected async voidInvoice(invoice: PurchaseInvoice): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Void invoice',
+      message: `Void "${invoice.number}"? This reverses its journal entry.`,
+      confirmLabel: 'Void',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.purchaseInvoiceService.void(invoice.id, today()).subscribe({
+      next: () => {
+        this.toastService.success('Invoice voided.');
+        this.loadInvoices();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to void invoice.'),
+    });
+  }
+
+  protected async cancelInvoice(invoice: PurchaseInvoice): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Cancel invoice',
+      message: `Cancel draft "${invoice.number}"? This cannot be undone.`,
+      confirmLabel: 'Cancel Invoice',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.purchaseInvoiceService.cancel(invoice.id).subscribe({
+      next: () => {
+        this.toastService.success('Invoice cancelled.');
+        this.loadInvoices();
+      },
+      error: () => this.toastService.error('Failed to cancel invoice.'),
+    });
+  }
+
+  private loadInvoices(): void {
+    this.purchaseInvoiceService.list().subscribe((invoices) => this.invoices.set(invoices));
+  }
+}

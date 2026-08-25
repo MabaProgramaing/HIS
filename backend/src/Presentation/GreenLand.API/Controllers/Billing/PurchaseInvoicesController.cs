@@ -1,0 +1,80 @@
+using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CancelPurchaseInvoice;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CreatePurchaseInvoice;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.PostPurchaseInvoice;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.VoidPurchaseInvoice;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Queries.ListPurchaseInvoices;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GreenLand.API.Controllers.Billing;
+
+/// <summary>
+/// Manages AP purchase invoices (spec §14). Posting one creates and posts a Journal Entry (Dr
+/// Expense, Cr Payable -- spec §11) automatically; voiding a Posted invoice reverses that entry
+/// rather than editing or deleting anything (spec §157-158).
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/billing/purchase-invoices")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class PurchaseInvoicesController(ISender sender) : ControllerBase
+{
+    /// <summary>Lists purchase invoices, optionally filtered to one supplier.</summary>
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> List([FromQuery] Guid? supplierId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListPurchaseInvoicesQuery(supplierId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Creates a new Draft invoice. Not yet posted -- see <see cref="Post"/>.</summary>
+    [HttpPost]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Create(CreatePurchaseInvoiceCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    /// <summary>Posts a Draft invoice: creates and posts its Journal Entry (Dr Expense, Cr Payable).</summary>
+    [HttpPut("{id:guid}/post")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Post(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new PostPurchaseInvoiceCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Voids a Posted invoice by reversing its Journal Entry.</summary>
+    [HttpPut("{id:guid}/void")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Void(Guid id, [FromBody] VoidPurchaseInvoiceRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new VoidPurchaseInvoiceCommand(id, request.VoidDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Cancels a Draft invoice. A Posted invoice must be voided instead.</summary>
+    [HttpPut("{id:guid}/cancel")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new CancelPurchaseInvoiceCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record VoidPurchaseInvoiceRequest(DateOnly VoidDate);
+}

@@ -282,7 +282,12 @@ public static class IdentitySeeder
         ("billing:customers:write", "Create customers and activate/deactivate them."),
         ("billing:sales-invoices:read", "View sales invoices."),
         ("billing:sales-invoices:write", "Create draft sales invoices and cancel them."),
-        ("billing:sales-invoices:post", "Post and void sales invoices -- the checker side of maker-checker, distinct from drafting.")
+        ("billing:sales-invoices:post", "Post and void sales invoices -- the checker side of maker-checker, distinct from drafting."),
+        ("billing:suppliers:read", "View AP supplier accounts."),
+        ("billing:suppliers:write", "Create suppliers and activate/deactivate them."),
+        ("billing:purchase-invoices:read", "View purchase invoices."),
+        ("billing:purchase-invoices:write", "Create draft purchase invoices and cancel them."),
+        ("billing:purchase-invoices:post", "Post and void purchase invoices -- the checker side of maker-checker, distinct from drafting.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

@@ -41,7 +41,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
 
-    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<GreenLand.Domain.Entities.Inventory.Supplier> Suppliers => Set<GreenLand.Domain.Entities.Inventory.Supplier>();
 
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
 
@@ -374,6 +374,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Customer> Customers => Set<Customer>();
 
     public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
+
+    public DbSet<GreenLand.Domain.Entities.Billing.Supplier> BillingSuppliers => Set<GreenLand.Domain.Entities.Billing.Supplier>();
+
+    public DbSet<PurchaseInvoice> PurchaseInvoices => Set<PurchaseInvoice>();
 
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 

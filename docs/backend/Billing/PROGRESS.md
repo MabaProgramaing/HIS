@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR only (Customer + Sales Invoice, auto-posting), no AP, no line items/tax/partial payments/aging/credit-limit enforcement |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting; no line items/tax/partial payments/aging/credit-limit enforcement, no supplier advances/credit notes/reconciliation (spec §14) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -338,6 +338,42 @@ invoice, no per-line tax/discount), tax, partial payments/aging/credit-limit enf
 limit is captured as reference data only, not checked), and any other Financial Event source beyond
 Sales Invoice (Purchasing, Cash/Bank, Inventory issuance are all still manual-JE-only or untouched).
 
+## Vertical slice done end-to-end: Accounts Payable (Supplier + Purchase Invoice)
+
+The eighth slice, and the AP mirror of the AR slice above -- same shape, opposite side of the
+ledger: posting a Purchase Invoice creates a balanced Dr Expense / Cr Payable entry instead of
+Dr Receivable / Cr Revenue.
+
+- **Domain**: `Supplier` and `PurchaseInvoice`, structured identically to `Customer`/`SalesInvoice`.
+  `Supplier` is deliberately new rather than reusing Inventory's existing `Supplier` entity --
+  Inventory's is a lightweight procurement contact (code, name, contact info) with no payment terms
+  or AP balance, and no module in this codebase already references another module's domain entities
+  (same precedent as Billing's `CostCenter` not reusing HR's). The Billing `Supplier` table is named
+  `BillingSuppliers`, not `Suppliers`, to avoid the same SQLite table-name collision across Postgres
+  schemas that `CostCenter` hit -- applied proactively this time instead of being caught by a test
+  failure after the fact.
+- **`PostPurchaseInvoiceCommandHandler`**: the AP mirror of `PostSalesInvoiceCommandHandler` --
+  builds a two-line balanced entry (Dr Expense / Cr Payable) tagged `SourceType: "PurchaseInvoice"`,
+  drives it through Submit → Approve → Post in one call, marks the invoice Posted.
+  `VoidPurchaseInvoiceCommandHandler` mirrors the AR void/reversal path exactly.
+- **Permissions**: `billing:suppliers:{read,write}`, `billing:purchase-invoices:{read,write,post}` --
+  same maker-checker split as the AR side.
+- **API**: `Controllers/Billing/{SuppliersController,PurchaseInvoicesController}`.
+- **Frontend**: Suppliers screen (create + activate/deactivate); Purchase Invoices screen
+  (create-draft form with cascading Fiscal Year→Period pickers and posting-account-only
+  Payable/Expense pickers, plus a list with per-status Post/Void/Cancel actions).
+
+**No new bugs this slice** -- the two lessons from the AR slice (order-before-DTO-projection in the
+list query; full-GUID number factories in tests that create multiple invoices in one constructor)
+were applied from the start rather than discovered again, and `ListPurchaseInvoicesQueryHandlerTests`
+passed on the first run. Application-layer test coverage was written alongside the feature this time
+(4 test files, 9 tests) instead of being retrofitted afterward.
+
+**Not** part of this slice: line items, tax, partial payments, supplier aging/statements, supplier
+advances/credit notes/debit notes/refunds, purchase returns, supplier reconciliation, and scheduled
+payments (all listed under spec §14 but out of scope for this first vertical slice, same
+simplifications as the AR side).
+
 ## Session log
 
 ### 2026-08-25
@@ -480,3 +516,40 @@ Sales Invoice (Purchasing, Cash/Bank, Inventory issuance are all still manual-JE
   but not filled this session. Next-session candidates: (a) fill that test-coverage gap across the
   rest of Billing, (b) AP (vendor/purchase-invoice side, symmetric to what AR just got), or
   (c) FX gain/loss + period-end revaluation, still outstanding from two slices ago.
+
+### 2026-08-25 (continued)
+- Continued same-day: chose (b), AP -- the natural completion of Step 9 now that AR exists, and a
+  chance to apply the two lessons the AR slice had just learned instead of re-deriving them. Built
+  `Supplier` + `PurchaseInvoice` and the auto-posting `PostPurchaseInvoiceCommandHandler`/
+  `VoidPurchaseInvoiceCommandHandler`, mirroring the AR shape exactly but Dr Expense / Cr Payable
+  instead of Dr Receivable / Cr Revenue (see "Vertical slice: Accounts Payable" above). Named the
+  new table `BillingSuppliers` and ordered the list query before the DTO projection from the start,
+  rather than waiting to hit the same two bugs again. Migration `AddAccountsPayable` applied — 13
+  `billing.*` tables now exist. Also hit and fixed a real ambiguous-reference compile error along
+  the way: `IApplicationDbContext.cs` and `ApplicationDbContext.cs` both `using` Billing and
+  Inventory namespaces, so adding `Billing.Supplier` made the existing bare `Supplier` (meant as
+  Inventory's) ambiguous — fully qualified both DbSet declarations to fix, same pattern as the
+  `CostCenter` disambiguation.
+- Wrote Application-layer tests (4 files, 9 tests) alongside the feature this time, not
+  retroactively -- all passed on the first run, including `ListPurchaseInvoicesQueryHandlerTests`,
+  confirming the AR slice's two bugs (DTO-projection ordering, GUID-prefix collision) were genuinely
+  fixed as reusable lessons and not one-off patches.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 517/517 — 11 new; Application
+  409/409 — 9 new); `nx run his-billing:build:development` clean, both new lazy chunks
+  (`supplier-list-page`, `purchase-invoice-list-page`) present in the build output; restarted the
+  backend on `:5080` (same proxy-port requirement noted in the AR slice); full flow smoke-tested
+  against the live API with `curl` (created two new posting accounts, Accounts Payable 2100 and
+  Office Supplies Expense 5000, since none existed yet -- caught and fixed a field-name mistake of
+  my own along the way, the create-account command takes `type` not `accountType`; created a
+  supplier → created a draft invoice → list returned 200 on the first try, not 500 → posted →
+  `psql` confirmed a Posted `JournalEntry` with `SourceType: "PurchaseInvoice"` and the correct
+  Dr Expense/Cr Payable split → voided → `psql` confirmed the original flipped to `Reversed` and the
+  reversal `JournalEntry` is `Posted` with debit/credit correctly swapped); confirmed the Suppliers
+  and Purchase Invoices screens both render correctly in the real browser with the live data. The
+  Acme Office Supplies supplier and its (now voided) invoice were left in place as real
+  demonstration data, same rationale as the AR side.
+- AR/AP (Step 9) now has both sides working end-to-end with symmetric auto-posting. Next-session
+  candidates: (a) the Application-test coverage gap for the rest of Billing (Account, Currency,
+  FiscalYear/Period, JournalEntry, ExchangeRate, CostCenter/ProfitCenter) is now the most-flagged
+  outstanding item across two slices running, (b) FX gain/loss + period-end revaluation, or
+  (c) Step 10 (Inventory accounting integration) or Step 11 (Sales), continuing Phase 2 breadth.

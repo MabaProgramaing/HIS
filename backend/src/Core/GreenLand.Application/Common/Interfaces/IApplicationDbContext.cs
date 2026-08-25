@@ -37,7 +37,7 @@ public interface IApplicationDbContext
 
     DbSet<InventoryTransaction> InventoryTransactions { get; }
 
-    DbSet<Supplier> Suppliers { get; }
+    DbSet<GreenLand.Domain.Entities.Inventory.Supplier> Suppliers { get; }
 
     DbSet<PurchaseOrder> PurchaseOrders { get; }
 
@@ -373,6 +373,14 @@ public interface IApplicationDbContext
     DbSet<Customer> Customers { get; }
 
     DbSet<SalesInvoice> SalesInvoices { get; }
+
+    // Named BillingSuppliers, not Suppliers, because GreenLand.Domain.Entities.Inventory.Supplier
+    // already claims that DbSet name above -- a Billing AP supplier and an Inventory procurement
+    // supplier are deliberately separate entities (see GreenLand.Domain.Entities.Billing.Supplier's
+    // doc comment for why they aren't unified), matching the BillingCostCenters precedent.
+    DbSet<GreenLand.Domain.Entities.Billing.Supplier> BillingSuppliers { get; }
+
+    DbSet<PurchaseInvoice> PurchaseInvoices { get; }
 
     DbSet<FiscalYear> FiscalYears { get; }
 

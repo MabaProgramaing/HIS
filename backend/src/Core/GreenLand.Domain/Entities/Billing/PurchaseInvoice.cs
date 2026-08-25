@@ -1,0 +1,110 @@
+using GreenLand.Domain.Common;
+
+namespace GreenLand.Domain.Entities.Billing;
+
+/// <summary>An AP purchase invoice (spec §14). The AP mirror of <see cref="SalesInvoice"/>: Dr
+/// Expense / Cr Payable instead of Dr Receivable / Cr Revenue. Posting one is an application-layer
+/// orchestration -- this aggregate doesn't build its own <see cref="JournalEntry"/> (that would blur
+/// the aggregate boundary); it only records the resulting entry's id once the application layer has
+/// created and posted it. Only a single payable/expense line pair is supported so far -- no line
+/// items, no tax, no multi-currency.</summary>
+public sealed class PurchaseInvoice : AuditableEntity
+{
+    public string Number { get; private set; } = null!;
+
+    public Guid SupplierId { get; private set; }
+
+    public Guid FiscalPeriodId { get; private set; }
+
+    public DateOnly InvoiceDate { get; private set; }
+
+    public string? Description { get; private set; }
+
+    public Guid PayableAccountId { get; private set; }
+
+    public Guid ExpenseAccountId { get; private set; }
+
+    public decimal Amount { get; private set; }
+
+    public PurchaseInvoiceStatus Status { get; private set; }
+
+    public Guid? JournalEntryId { get; private set; }
+
+    public Guid? VoidJournalEntryId { get; private set; }
+
+    private PurchaseInvoice()
+    {
+    }
+
+    public static PurchaseInvoice Create(
+        Func<Guid, string> numberFactory,
+        Guid supplierId,
+        Guid fiscalPeriodId,
+        DateOnly invoiceDate,
+        Guid payableAccountId,
+        Guid expenseAccountId,
+        decimal amount,
+        string? description = null)
+    {
+        ArgumentNullException.ThrowIfNull(numberFactory);
+
+        if (supplierId == Guid.Empty)
+            throw new ArgumentException("Supplier is required.", nameof(supplierId));
+
+        if (fiscalPeriodId == Guid.Empty)
+            throw new ArgumentException("Fiscal period is required.", nameof(fiscalPeriodId));
+
+        if (payableAccountId == Guid.Empty || expenseAccountId == Guid.Empty)
+            throw new ArgumentException("Payable and expense accounts are required.", nameof(payableAccountId));
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Invoice amount must be greater than zero.");
+
+        var invoice = new PurchaseInvoice
+        {
+            SupplierId = supplierId,
+            FiscalPeriodId = fiscalPeriodId,
+            InvoiceDate = invoiceDate,
+            Description = description?.Trim(),
+            PayableAccountId = payableAccountId,
+            ExpenseAccountId = expenseAccountId,
+            Amount = amount,
+            Status = PurchaseInvoiceStatus.Draft
+        };
+
+        var number = numberFactory(invoice.Id);
+
+        if (string.IsNullOrWhiteSpace(number))
+            throw new ArgumentException("Invoice number is required.", nameof(numberFactory));
+
+        invoice.Number = number.Trim();
+
+        return invoice;
+    }
+
+    public void MarkPosted(Guid journalEntryId)
+    {
+        if (Status != PurchaseInvoiceStatus.Draft)
+            throw new InvalidOperationException($"Cannot post an invoice in {Status} status.");
+
+        Status = PurchaseInvoiceStatus.Posted;
+        JournalEntryId = journalEntryId;
+    }
+
+    public void MarkVoided(Guid reversalJournalEntryId)
+    {
+        if (Status != PurchaseInvoiceStatus.Posted)
+            throw new InvalidOperationException($"Cannot void an invoice in {Status} status.");
+
+        Status = PurchaseInvoiceStatus.Voided;
+        VoidJournalEntryId = reversalJournalEntryId;
+    }
+
+    public void Cancel()
+    {
+        if (Status != PurchaseInvoiceStatus.Draft)
+            throw new InvalidOperationException($"Cannot cancel an invoice in {Status} status -- a Posted invoice must be voided, not cancelled.");
+
+        Status = PurchaseInvoiceStatus.Cancelled;
+    }
+}
