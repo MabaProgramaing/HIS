@@ -1,0 +1,16 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+
+namespace GreenLand.Application.Features.Inventory.CycleCounts.Commands.RecordCycleCountLines;
+
+public sealed record RecordCycleCountLineInput(Guid LineId, decimal CountedQuantity);
+
+/// <summary>
+/// Batch count-sheet entry: updates one or more lines' CountedQuantity in a single call so the UI
+/// can save a whole count sheet page at once rather than one request per row.
+/// </summary>
+public sealed record RecordCycleCountLinesCommand(
+    Guid Id, IReadOnlyList<RecordCycleCountLineInput> Lines) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "inventory:cycle-counts:write";
+}

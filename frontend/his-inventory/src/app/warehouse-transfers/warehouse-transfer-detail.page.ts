@@ -66,6 +66,13 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             </p-table>
           </div>
         </div>
+      } @else if (loadError()) {
+        <div class="inventory-empty">
+          <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+          <p class="inventory-empty__title">Failed to load this warehouse transfer</p>
+          <p class="inventory-empty__subtitle">{{ loadError() }}</p>
+          <p-button severity="secondary" [outlined]="true" label="Retry" (onClick)="retry()" />
+        </div>
       } @else {
         <p>Loading...</p>
       }
@@ -79,19 +86,32 @@ export class WarehouseTransferDetailPage {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly transfer = signal<WarehouseTransfer | null>(null);
+  protected readonly loadError = signal<string | null>(null);
+
+  private id: string | null = null;
 
   constructor() {
-    const id = this.route.snapshot.paramMap.get('id');
+    this.id = this.route.snapshot.paramMap.get('id');
 
-    if (id) {
-      this.load(id);
+    if (this.id) {
+      this.load(this.id);
+    }
+  }
+
+  protected retry(): void {
+    if (this.id) {
+      this.loadError.set(null);
+      this.load(this.id);
     }
   }
 
   private load(id: string): void {
     this.warehouseTransferService.getById(id).subscribe({
       next: (transfer) => this.transfer.set(transfer),
-      error: () => this.toastService.error('Failed to load warehouse transfer.'),
+      error: () => {
+        this.toastService.error('Failed to load warehouse transfer.');
+        this.loadError.set('The transfer could not be loaded. It may not exist, or there was a network problem.');
+      },
     });
   }
 }

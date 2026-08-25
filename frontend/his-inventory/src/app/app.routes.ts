@@ -7,7 +7,8 @@ export const appRoutes: Route[] = [
     canActivate: [authGuard, permissionGuard],
     data: { permission: 'module:inventory' },
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'items' },
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'dashboard', loadComponent: () => import('./dashboard/dashboard.page').then((m) => m.DashboardPage) },
       { path: 'items', loadComponent: () => import('./items/item-list.page').then((m) => m.ItemListPage) },
       { path: 'items/new', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
       { path: 'items/:id', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
@@ -54,6 +55,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./suppliers/supplier-list.page').then((m) => m.SupplierListPage),
       },
       {
+        path: 'suppliers/:id/scorecard',
+        loadComponent: () => import('./suppliers/supplier-scorecard.page').then((m) => m.SupplierScorecardPage),
+      },
+      {
         path: 'purchase-orders',
         loadComponent: () =>
           import('./purchase-orders/purchase-order-list.page').then((m) => m.PurchaseOrderListPage),
@@ -82,6 +87,18 @@ export const appRoutes: Route[] = [
         path: 'warehouse-transfers/:id',
         loadComponent: () =>
           import('./warehouse-transfers/warehouse-transfer-detail.page').then((m) => m.WarehouseTransferDetailPage),
+      },
+      {
+        path: 'cycle-counts',
+        loadComponent: () => import('./cycle-counts/cycle-count-list.page').then((m) => m.CycleCountListPage),
+      },
+      {
+        path: 'cycle-counts/new',
+        loadComponent: () => import('./cycle-counts/cycle-count-form.page').then((m) => m.CycleCountFormPage),
+      },
+      {
+        path: 'cycle-counts/:id',
+        loadComponent: () => import('./cycle-counts/cycle-count-detail.page').then((m) => m.CycleCountDetailPage),
       },
     ],
   },

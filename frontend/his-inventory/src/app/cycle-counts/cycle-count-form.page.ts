@@ -1,0 +1,196 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { DatePickerModule } from 'primeng/datepicker';
+import { InputTextModule } from 'primeng/inputtext';
+import { MultiSelectModule } from 'primeng/multiselect';
+import { SelectModule } from 'primeng/select';
+import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { Item } from '../items/item.models';
+import { ItemService } from '../items/item.service';
+import { Warehouse } from '../warehouses/warehouse.models';
+import { WarehouseService } from '../warehouses/warehouse.service';
+import { CycleCountService } from './cycle-count.service';
+
+@Component({
+  selector: 'his-inventory-cycle-count-form-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AppShellLayoutComponent,
+    ReactiveFormsModule,
+    RouterLink,
+    InventoryNavComponent,
+    ButtonModule,
+    CardModule,
+    DatePickerModule,
+    InputTextModule,
+    MultiSelectModule,
+    SelectModule,
+  ],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-inventory-nav />
+      </div>
+
+      <div class="cycle-count-form">
+        <header class="cycle-count-form__header">
+          <p-button
+            severity="secondary"
+            [text]="true"
+            icon="pi pi-arrow-left"
+            label="Back to Cycle Counts"
+            routerLink="/cycle-counts"
+          />
+          <h1>New Cycle Count</h1>
+          <p class="cycle-count-form__subtitle">
+            Plan a physical stock count for a warehouse. Each line's expected quantity is snapshotted from the current
+            ledger balance when the count is created.
+          </p>
+        </header>
+
+        <p-card>
+          <form [formGroup]="form" (ngSubmit)="save()" class="cycle-count-form__form">
+            <div class="cycle-count-form__section-title">Count Details</div>
+
+            <div class="cycle-count-form__row">
+              <label class="cycle-count-form__field" for="cc-form-warehouse">
+                Warehouse
+                <p-select
+                  inputId="cc-form-warehouse"
+                  formControlName="warehouseId"
+                  [options]="warehouses()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select warehouse..."
+                  (onChange)="onWarehouseChange()"
+                />
+              </label>
+
+              <label class="cycle-count-form__field" for="cc-form-date">
+                Scheduled Date
+                <p-datepicker inputId="cc-form-date" formControlName="scheduledDate" dateFormat="yy-mm-dd" />
+              </label>
+            </div>
+
+            <label class="cycle-count-form__field" for="cc-form-notes">
+              Notes
+              <textarea id="cc-form-notes" rows="2" formControlName="notes"></textarea>
+            </label>
+
+            <div class="cycle-count-form__section-title">Items to Count</div>
+            <p class="cycle-count-form__section-hint">
+              Leave empty to count every item currently carrying a non-zero balance in this warehouse, or pick specific
+              items to count only those (including items with a zero balance).
+            </p>
+
+            <label class="cycle-count-form__field" for="cc-form-items">
+              Items
+              <p-multiselect
+                inputId="cc-form-items"
+                formControlName="itemIds"
+                [options]="items()"
+                optionLabel="code"
+                optionValue="id"
+                display="chip"
+                placeholder="All items with a non-zero balance"
+                [filter]="true"
+              >
+                <ng-template #item let-option>
+                  {{ itemLabel(option) }}
+                </ng-template>
+              </p-multiselect>
+            </label>
+
+            <div class="cycle-count-form__actions">
+              <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancel()" />
+              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Create Cycle Count" />
+            </div>
+          </form>
+        </p-card>
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './cycle-count-form.page.scss',
+})
+export class CycleCountFormPage {
+  private readonly cycleCountService = inject(CycleCountService);
+  private readonly warehouseService = inject(WarehouseService);
+  private readonly itemService = inject(ItemService);
+  private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly warehouses = signal<Warehouse[]>([]);
+  protected readonly items = signal<Item[]>([]);
+  protected readonly saving = signal(false);
+
+  protected readonly form = this.formBuilder.nonNullable.group({
+    warehouseId: [null as string | null, Validators.required],
+    scheduledDate: [new Date(), Validators.required],
+    notes: [''],
+    itemIds: [[] as string[]],
+  });
+
+  constructor() {
+    this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
+    this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+  }
+
+  protected itemLabel(item: Item | undefined): string {
+    return item ? `${item.code} — ${item.name}` : '';
+  }
+
+  protected onWarehouseChange(): void {
+    this.form.controls.itemIds.setValue([]);
+  }
+
+  protected cancel(): void {
+    this.router.navigate(['/cycle-counts']);
+  }
+
+  protected save(): void {
+    if (this.form.invalid) {
+      return;
+    }
+
+    const value = this.form.getRawValue();
+
+    if (value.warehouseId === null) {
+      return;
+    }
+
+    this.saving.set(true);
+
+    this.cycleCountService
+      .create(
+        {
+          warehouseId: value.warehouseId,
+          scheduledDate: this.toDateOnly(value.scheduledDate),
+          notes: value.notes || null,
+          itemIds: value.itemIds.length > 0 ? value.itemIds : null,
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: (created) => {
+          this.toastService.success('Cycle count created.');
+          this.router.navigate(['/cycle-counts', created.id]);
+        },
+        error: (error: { error?: { detail?: string } }) => {
+          this.toastService.error(error.error?.detail ?? 'Failed to create cycle count.');
+          this.saving.set(false);
+        },
+      });
+  }
+
+  private toDateOnly(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+}

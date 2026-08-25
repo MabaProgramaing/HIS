@@ -70,6 +70,7 @@ import { ItemService } from './item.service';
                 <th>Category</th>
                 <th>UOM</th>
                 <th>Status</th>
+                <th></th>
               </tr>
             </ng-template>
             <ng-template #body let-item>
@@ -81,11 +82,21 @@ import { ItemService } from './item.service';
                 <td>
                   <p-tag [severity]="item.isActive ? 'success' : 'secondary'" [value]="item.isActive ? 'Active' : 'Inactive'" />
                 </td>
+                <td>
+                  <p-button
+                    severity="secondary"
+                    [text]="true"
+                    size="small"
+                    icon="pi pi-sliders-h"
+                    label="Adjust Stock"
+                    (onClick)="adjustStock(item, $event)"
+                  />
+                </td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="5">
+                <td colspan="6">
                   <div class="item-list__empty">
                     <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">No items found</p>
@@ -142,6 +153,11 @@ export class ItemListPage {
 
   protected edit(item: Item): void {
     this.router.navigate(['/items', item.id]);
+  }
+
+  protected adjustStock(item: Item, event: Event): void {
+    event.stopPropagation();
+    this.router.navigate(['/ledger'], { queryParams: { itemId: item.id } });
   }
 
   private load(reset: boolean): void {

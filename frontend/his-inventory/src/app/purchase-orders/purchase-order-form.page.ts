@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { Item } from '../items/item.models';
@@ -28,6 +29,7 @@ import { PurchaseOrderService } from './purchase-order.service';
     CardModule,
     CheckboxModule,
     InputTextModule,
+    MessageModule,
     SelectModule,
   ],
   template: `
@@ -48,6 +50,13 @@ import { PurchaseOrderService } from './purchase-order.service';
           <h1>New Purchase Order</h1>
           <p class="purchase-order-form__subtitle">Create a draft order and add lines before submitting it for approval.</p>
         </header>
+
+        @if (prefilledFromShortage()) {
+          <p-message severity="info" [closable]="false" styleClass="purchase-order-form__prefill-notice">
+            Pre-filled from the Warehouse Shortages report -- supplier and item/quantity below are the
+            suggested reorder. Review before submitting.
+          </p-message>
+        }
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="purchase-order-form__form">
@@ -173,12 +182,14 @@ export class PurchaseOrderFormPage {
   private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly items = signal<Item[]>([]);
   protected readonly saving = signal(false);
+  protected readonly prefilledFromShortage = signal(false);
 
   protected readonly form = this.formBuilder.nonNullable.group({
     supplierId: [null as string | null, Validators.required],
@@ -194,6 +205,38 @@ export class PurchaseOrderFormPage {
     this.supplierService.list().subscribe((suppliers) => this.suppliers.set(suppliers));
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+    this.applyReorderPrefill();
+  }
+
+  /**
+   * Deep-link pre-fill from the Warehouse Shortages report's "Reorder" quick action --
+   * supplierId/warehouseId/itemId/quantity query params seed the form so the user doesn't have to
+   * re-look-up the suggested supplier and re-type the shortage quantity.
+   */
+  private applyReorderPrefill(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const supplierId = params.get('supplierId');
+    const warehouseId = params.get('warehouseId');
+    const itemId = params.get('itemId');
+    const quantity = params.get('quantity');
+
+    if (!supplierId && !warehouseId && !itemId) {
+      return;
+    }
+
+    this.prefilledFromShortage.set(true);
+
+    this.form.patchValue({
+      supplierId: supplierId ?? null,
+      warehouseId: warehouseId ?? null,
+    });
+
+    if (itemId) {
+      this.lines.at(0).patchValue({
+        itemId,
+        orderedQuantity: quantity ? Number(quantity) : 1,
+      });
+    }
   }
 
   protected itemLabel(item: Item | undefined): string {

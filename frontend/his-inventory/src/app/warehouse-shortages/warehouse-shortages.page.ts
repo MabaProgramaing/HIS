@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -13,6 +13,8 @@ import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { ShortageSeverity, WarehouseShortageLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
+import { SupplierScorecard } from '../suppliers/supplier.models';
+import { SupplierService } from '../suppliers/supplier.service';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 
@@ -31,6 +33,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
     RouterLink,
     InventoryNavComponent,
     DatePipe,
+    DecimalPipe,
     FormsModule,
     ButtonModule,
     IconFieldModule,
@@ -119,6 +122,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                 <th class="warehouse-shortages__qty-col">On Hand / Min</th>
                 <th>Stock Fill</th>
                 <th>Suggested Supplier</th>
+                <th></th>
               </tr>
             </ng-template>
             <ng-template #body let-line>
@@ -145,6 +149,15 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                       <i class="pi pi-star-fill" aria-hidden="true"></i>
                       {{ line.suggestedSuppliers[0].supplierName }}
                     </span>
+                    @if (scorecardFor(line.suggestedSuppliers[0].supplierId); as scorecard) {
+                      @if (scorecard.fulfillmentCompleteness.hasSufficientData) {
+                        <p-tag
+                          class="warehouse-shortages__supplier-score"
+                          [severity]="scorecard.fulfillmentCompleteness.fulfillmentPercent! >= 90 ? 'success' : 'warn'"
+                          [value]="(scorecard.fulfillmentCompleteness.fulfillmentPercent | number: '1.0-0') + '% fulfilled'"
+                        />
+                      }
+                    }
                     <span class="warehouse-shortages__supplier-meta">
                       last ordered {{ line.suggestedSuppliers[0].lastOrderedAt | date: 'mediumDate' }}
                     </span>
@@ -152,11 +165,23 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                     <span class="warehouse-shortages__no-supplier">No purchase history</span>
                   }
                 </td>
+                <td>
+                  @if (line.suggestedSuppliers.length > 0) {
+                    <p-button
+                      severity="secondary"
+                      [outlined]="true"
+                      size="small"
+                      icon="pi pi-shopping-cart"
+                      label="Reorder"
+                      (onClick)="reorder(line)"
+                    />
+                  }
+                </td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="6">
+                <td colspan="7">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">No shortages right now</p>
@@ -178,7 +203,9 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
 export class WarehouseShortagesPage {
   private readonly ledgerService = inject(LedgerService);
   private readonly warehouseService = inject(WarehouseService);
+  private readonly supplierService = inject(SupplierService);
   private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
 
   protected readonly report = signal<{
     summary: { totalRows: number; criticalCount: number; highCount: number; totalShortageQuantity: number };
@@ -191,6 +218,8 @@ export class WarehouseShortagesPage {
     { label: 'All warehouses', value: null },
   ]);
 
+  private readonly scorecardsById = signal<Map<string, SupplierScorecard>>(new Map());
+
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -201,7 +230,35 @@ export class WarehouseShortagesPage {
       ]);
     });
 
+    // Ranking scorecards are cheap to compute in one pass server-side (see SupplierScorecardCalculator);
+    // loading them once here lets each shortage row's suggested-supplier chip show a fulfillment badge
+    // without an extra round trip per row.
+    this.supplierService.listScorecards().subscribe((scorecards) => {
+      this.scorecardsById.set(new Map(scorecards.map((s) => [s.supplierId, s])));
+    });
+
     this.load();
+  }
+
+  protected reorder(line: WarehouseShortageLine): void {
+    const primarySupplier = line.suggestedSuppliers.find((s) => s.isPrimary) ?? line.suggestedSuppliers[0];
+
+    if (!primarySupplier) {
+      return;
+    }
+
+    this.router.navigate(['/purchase-orders/new'], {
+      queryParams: {
+        supplierId: primarySupplier.supplierId,
+        warehouseId: line.warehouseId,
+        itemId: line.itemId,
+        quantity: line.shortageQuantity,
+      },
+    });
+  }
+
+  protected scorecardFor(supplierId: string): SupplierScorecard | undefined {
+    return this.scorecardsById().get(supplierId);
   }
 
   protected severity(value: ShortageSeverity): 'danger' | 'warn' | 'info' | 'secondary' {

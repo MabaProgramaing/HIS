@@ -9,6 +9,7 @@ import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
 })
 export class InventoryNavComponent {
   protected readonly items: ModuleNavItem[] = [
+    { label: 'Dashboard', icon: 'pi-home', routerLink: '/dashboard' },
     { label: 'Items', icon: 'pi-box', routerLink: '/items' },
     { label: 'Categories & UOM', icon: 'pi-tags', routerLink: '/item-master-data' },
     { label: 'Warehouses', icon: 'pi-warehouse', routerLink: '/warehouses' },
@@ -16,6 +17,7 @@ export class InventoryNavComponent {
     { label: 'Purchase Orders', icon: 'pi-shopping-cart', routerLink: '/purchase-orders' },
     { label: 'Goods Receipts', icon: 'pi-inbox', routerLink: '/goods-receipts' },
     { label: 'Warehouse Transfers', icon: 'pi-arrow-right-arrow-left', routerLink: '/warehouse-transfers' },
+    { label: 'Cycle Counts', icon: 'pi-list-check', routerLink: '/cycle-counts' },
     { label: 'Stock Overview', icon: 'pi-chart-bar', routerLink: '/stock-overview' },
     { label: 'Warehouse Shortages', icon: 'pi-exclamation-triangle', routerLink: '/warehouse-shortages' },
     { label: 'Expiring Stock', icon: 'pi-calendar-times', routerLink: '/expiring-stock' },
