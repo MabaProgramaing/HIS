@@ -60,3 +60,11 @@
   --gl-color-text: #f1f5f9;
   --gl-color-text-muted: #94a3b8;
 }
+
+// Bilingual-content fields (e.g. an Arabic name input) always render right-to-left for their own
+// text, independent of the overall app direction -- an English-UI user typing an Arabic name
+// still wants that field to display RTL. Replaces the old per-input hardcoded `dir="rtl"` attribute.
+.gl-rtl-field {
+  direction: rtl;
+  text-align: right;
+}

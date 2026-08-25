@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 13)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 14)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -15,7 +15,7 @@ Following the 12-phase roadmap's completion, the user approved a further 14-phas
 real hospital storeroom. Approved with full autonomy (including schema-changing migrations, zero
 pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 13. Warehouse Depth & Classification (type, address, manager, capacity notes) — **done, see below**.
-14. (not yet started)
+14. RTL Infrastructure (app-shell direction toggle, PrimeNG RTL wiring) — **done, see below**.
 15. Pharmacy department warehouse record (uses the Phase 13 mechanism) — **not yet started**.
 16-26. (not yet started — see the plan file for full phase descriptions)
 
@@ -81,6 +81,94 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 14 of the second roadmap: RTL Infrastructure.** Before this phase, RTL support was
+  100% ad-hoc: a literal `dir="rtl"` attribute hardcoded on ~13 individual Arabic-name inputs
+  scattered across `his-inventory` and `his-hr`, with no app-shell-level direction concept at all.
+  This phase built real app-shell-level RTL layout infrastructure.
+  - **Explicit scope decision (restated, already approved)**: this phase delivers RTL **layout
+    mirroring** plus correct display of existing bilingual data fields — it does NOT translate any
+    UI chrome strings (buttons, labels, nav items all stay in English). Full string translation
+    would require `@angular/localize`/translation catalogs, a materially larger and different
+    effort explicitly out of scope here.
+  - **New `DirectionService`**
+    (`frontend/his-shared/src/lib/services/direction/direction.service.ts`), exported from
+    `frontend/his-shared/src/index.ts` alongside the other cross-cutting services. Exposes a
+    `signal<'ltr' | 'rtl'>` (`direction`), `toggle()`, and `setDirection()`. Persists to
+    `localStorage` under `gl-direction` and reads it back in the constructor so the choice survives
+    a reload. An `effect()` applies `document.documentElement.setAttribute('dir', ...)` and
+    `.setAttribute('lang', 'en' | 'ar')` on every change — this is what makes it act at the
+    app-shell level rather than per-component.
+  - **PrimeNG RTL mechanism, confirmed by inspecting the installed v22 source** (`primeng@^22.0.0`,
+    `@primeng/themes@^21.0.4`), not assumed: `node_modules/primeng/fesm2022/primeng-config.mjs`'s
+    `PrimeNG` config class has no `dir`/RTL property at all, and none of the interactive components
+    (select, table, datepicker) reference the config service for direction either — the only
+    RTL-aware code found anywhere in the package is
+    `primeng-imagecompare.mjs`'s `this.isRTL = !!this.el.nativeElement.closest('[dir="rtl"]')`,
+    i.e. PrimeNG v22 mirrors purely off the nearest ancestor `dir="rtl"` attribute via plain CSS
+    (no component-level JS RTL logic beyond that one component's compare-slider math). This means
+    `DirectionService`'s `document.documentElement` toggle is sufficient by itself to flip PrimeNG's
+    tables/dialogs/dropdowns/date pickers — no separate PrimeNG config wiring was needed, and none
+    was added, because there is no such config surface to wire in this version.
+  - **Direction-toggle control**: added to `AppShellLayoutComponent`
+    (`frontend/his-shared/src/lib/layout/app-shell-layout.component.ts`)'s header, in the existing
+    `gl-shell__user` toolbar area next to the logout button — a small `p-button` (globe/language
+    icon, tooltip, label flips "AR"/"EN" to show the *target* direction) calling
+    `directionService.toggle()`. Chosen over a per-app nav placement because `AppShellLayoutComponent`
+    wraps every page in every module (`his-inventory` and `his-hr` both use `<gl-app-shell-layout>`),
+    so this one change gives both apps the toggle for free with no per-app duplication.
+  - **Ad-hoc `dir="rtl"` cleanup**: added a `.gl-rtl-field` utility class (`direction: rtl;
+    text-align: right;`) to the shared token stylesheet
+    (`frontend/his-shared/src/lib/ui/styles/tokens.scss`, loaded globally by both apps' `styles.scss`).
+    Replaced the raw `dir="rtl"` attributes on plain native `<input pInputText>` fields and `<td>`
+    Arabic-name display cells (in `his-inventory`'s `item-form.page.ts`/`item-master-data.page.ts`
+    and `his-hr`'s `job-master-data.page.ts`) with `class="gl-rtl-field"` (merged alongside existing
+    classes where present), and trimmed the now-redundant `text-align: right` out of the
+    `master-data-page__arabic` local classes in both apps' scss files. Left the `gl-input`
+    component's `dir="rtl"` usages (9 occurrences across `his-hr` forms) as-is — a deliberate call:
+    `gl-input` already exposes a genuine reactive `dir` component input
+    (`frontend/his-shared/src/lib/ui/input/input.component.ts`) with matching
+    `&[dir='rtl'] { text-align: right; }` CSS, which is a real, non-duplicated Angular API rather
+    than a copy-pasted raw attribute, so it didn't fit the "ad-hoc repeated attribute" problem this
+    phase targets.
+  - **Logical-property CSS conversion** (shell/nav/dashboard only, per phase scope — no full-app
+    sweep): converted `margin-left: auto` → `margin-inline-start: auto` and
+    `border-right: 1px solid ...` → `border-inline-end: 1px solid ...` in
+    `app-shell-layout.component.scss`; `text-align: right` → `text-align: end` in the shared
+    `actions-col` mixin (`his-shared/src/lib/ui/styles/layout.scss`); `margin-left` →
+    `margin-inline-start` in the shared `field-required` mixin (`his-shared/src/lib/ui/styles/forms.scss`).
+    `frontend/his-inventory/src/app/shared/inventory-nav.component.ts` has no styleUrl of its own
+    (it only renders the already-logical-property `gl-module-nav` styles), and the Dashboard page's
+    stylesheet (`dashboard.page.scss`) and the shared `inventory-page.scss` partial were inspected
+    and contain no directional properties needing conversion — both are already grid/flexbox-based.
+  - **Tests**: new `direction.service.spec.ts` (Angular `TestBed`, matching this repo's existing
+    Jest convention) covers: defaults to `ltr` and applies it to `document.documentElement`;
+    `toggle()` flips the signal and both `dir`/`lang` attributes both ways; `setDirection()` sets an
+    explicit direction; the chosen direction round-trips through `localStorage`; and a freshly
+    reconstructed service reads a previously-persisted `rtl` value back correctly. 5 tests, all
+    passing.
+  - **Verification (real, all green)**: `npx nx run-many --target=lint,test,build
+    --projects=his-inventory --skip-nx-cache` — lint clean, all tests passing (including the 5 new
+    `DirectionService` tests, run via the `his-shared` project), production build succeeds with no
+    new style-budget warnings. Same command for `--projects=his-hr` — also lint/test/build clean
+    (the pre-existing initial-bundle-size budget warning on `his-hr`'s build is unrelated to this
+    phase's changes — it's the main JS chunk, not a component style budget, and was not introduced
+    here).
+  - **Honest visual-verification statement**: attempted real browser verification with Playwright
+    (`playwright-core`, already present in `frontend/node_modules`; had to run `npx playwright
+    install chromium-headless-shell` first since no browser binary was pre-installed — that
+    download succeeded, confirming outbound network access). `npx nx serve his-inventory --port
+    4210` started successfully, but hitting it redirects to the separate `his-shell` login app
+    (`localhost:8090`), which is not running in this dev environment (no backend/gateway available
+    here, a standing known gap for this project) — the login page itself came back as a literal
+    "Bad gateway (is the target dev server / API running?)" page, so there was no reachable
+    `his-inventory` page to screenshot the toggle on, authenticated or not. **No real in-browser
+    screenshot of the direction flip was obtained.** What was actually verified instead: (1) the 5
+    automated `TestBed` tests exercise the real `DirectionService` code path end-to-end, asserting
+    the actual `document.documentElement` `dir`/`lang` attributes change and that `localStorage`
+    round-trips; (2) the PrimeNG RTL mechanism was confirmed by reading the installed package's own
+    compiled source rather than assumed. This is a real gap versus a full visual check and is
+    recorded here rather than claimed as done.
 
 - **Phase 13 of the second roadmap: Warehouse Depth & Classification.** The `Warehouse` entity was
   extremely minimal — `Code`, `Name`, `IsActive` only — which the user correctly flagged from a

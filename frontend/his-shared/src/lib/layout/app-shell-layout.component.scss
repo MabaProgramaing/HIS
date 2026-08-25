@@ -36,7 +36,7 @@
 }
 
 .gl-shell__user {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: var(--gl-space-3);
@@ -51,7 +51,7 @@
 .gl-shell__sidebar {
   width: 16rem;
   flex: none;
-  border-right: 1px solid var(--gl-color-border);
+  border-inline-end: 1px solid var(--gl-color-border);
   padding: var(--gl-space-4);
   background: var(--gl-color-surface);
 }

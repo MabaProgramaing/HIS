@@ -120,7 +120,7 @@
 
 // Right-aligned actions column in a table.
 @mixin actions-col {
-  text-align: right;
+  text-align: end;
   white-space: nowrap;
 }
 

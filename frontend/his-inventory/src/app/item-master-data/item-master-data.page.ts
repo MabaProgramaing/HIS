@@ -86,7 +86,7 @@ type MasterDataTab = 'categories' | 'uom';
                   </label>
                   <label class="master-data-page__field">
                     Name (Arabic)
-                    <input pInputText formControlName="arabicName" dir="rtl" placeholder="مستلزمات جراحية" />
+                    <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="مستلزمات جراحية" />
                   </label>
 
                   <div class="master-data-page__form-actions">
@@ -144,7 +144,7 @@ type MasterDataTab = 'categories' | 'uom';
                     <tr>
                       <td class="master-data-page__code">{{ category.code }}</td>
                       <td>{{ category.name }}</td>
-                      <td dir="rtl" class="master-data-page__arabic">{{ category.arabicName || '—' }}</td>
+                      <td class="master-data-page__arabic gl-rtl-field">{{ category.arabicName || '—' }}</td>
                       <td>
                         <p-tag [severity]="category.isActive ? 'success' : 'secondary'" [value]="category.isActive ? 'Active' : 'Inactive'" />
                       </td>
@@ -202,7 +202,7 @@ type MasterDataTab = 'categories' | 'uom';
                   </label>
                   <label class="master-data-page__field">
                     Name (Arabic)
-                    <input pInputText formControlName="arabicName" dir="rtl" placeholder="صندوق" />
+                    <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="صندوق" />
                   </label>
 
                   <div class="master-data-page__form-actions">
@@ -260,7 +260,7 @@ type MasterDataTab = 'categories' | 'uom';
                     <tr>
                       <td class="master-data-page__code">{{ uom.code }}</td>
                       <td>{{ uom.name }}</td>
-                      <td dir="rtl" class="master-data-page__arabic">{{ uom.arabicName || '—' }}</td>
+                      <td class="master-data-page__arabic gl-rtl-field">{{ uom.arabicName || '—' }}</td>
                       <td>
                         <p-tag [severity]="uom.isActive ? 'success' : 'secondary'" [value]="uom.isActive ? 'Active' : 'Inactive'" />
                       </td>

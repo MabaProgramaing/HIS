@@ -38,6 +38,9 @@ export * from './lib/admin/audit-admin.service';
 // Logging
 export * from './lib/logging/error-logger.service';
 
+// Services
+export * from './lib/services/direction/direction.service';
+
 // Layout
 export * from './lib/layout/app-shell-layout.component';
 export * from './lib/layout/error-boundary.component';
