@@ -8,6 +8,7 @@ using GreenLand.Application.Features.Inventory.PurchaseOrders.Queries.GetPurchas
 using GreenLand.Application.Features.Inventory.PurchaseOrders.Queries.ListPurchaseOrders;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Inventory;
@@ -18,6 +19,7 @@ namespace GreenLand.API.Controllers.Inventory;
 /// cancelled from certain states; each lifecycle action enforces valid transitions and rejects the
 /// rest.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v{version:apiVersion}/inventory/purchase-orders")]
 [Asp.Versioning.ApiVersion(1.0)]

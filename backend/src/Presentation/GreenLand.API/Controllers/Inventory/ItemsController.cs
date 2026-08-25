@@ -7,6 +7,7 @@ using GreenLand.Application.Features.Inventory.Items.Queries.GetItemByBarcode;
 using GreenLand.Application.Features.Inventory.Items.Queries.GetItemById;
 using GreenLand.Application.Features.Inventory.Items.Queries.ListItems;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Inventory;
@@ -15,6 +16,7 @@ namespace GreenLand.API.Controllers.Inventory;
 /// Manages items in the inventory item master — the catalog of things that can be received,
 /// stocked, and issued. Items are never hard-deleted; use <see cref="SetActive"/> to retire one.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v{version:apiVersion}/inventory/items")]
 [Asp.Versioning.ApiVersion(1.0)]

@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Commands.SetUnitOf
 using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Commands.UpdateUnitOfMeasure;
 using GreenLand.Application.Features.Inventory.UnitsOfMeasure.Queries.ListUnitsOfMeasure;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Inventory;
@@ -13,6 +14,7 @@ namespace GreenLand.API.Controllers.Inventory;
 /// Manages units of measure (UOM) used to quantify items in the inventory item master. Units are
 /// never hard-deleted; use <see cref="SetActive"/> to retire one.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v{version:apiVersion}/inventory/units-of-measure")]
 [Asp.Versioning.ApiVersion(1.0)]

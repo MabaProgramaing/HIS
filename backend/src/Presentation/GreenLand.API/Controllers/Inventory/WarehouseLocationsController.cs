@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Inventory.WarehouseLocations.Commands.SetWa
 using GreenLand.Application.Features.Inventory.WarehouseLocations.Commands.UpdateWarehouseLocation;
 using GreenLand.Application.Features.Inventory.WarehouseLocations.Queries.ListWarehouseLocations;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Inventory;
@@ -14,6 +15,7 @@ namespace GreenLand.API.Controllers.Inventory;
 /// per-warehouse, not globally — the same code may exist in two different warehouses. Locations are
 /// never hard-deleted; use <see cref="SetActive"/> to retire one.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v{version:apiVersion}/inventory/warehouses/{warehouseId:guid}/locations")]
 [Asp.Versioning.ApiVersion(1.0)]

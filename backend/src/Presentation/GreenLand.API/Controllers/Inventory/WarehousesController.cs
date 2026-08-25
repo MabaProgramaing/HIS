@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Inventory.Warehouses.Commands.SetWarehouseA
 using GreenLand.Application.Features.Inventory.Warehouses.Commands.UpdateWarehouse;
 using GreenLand.Application.Features.Inventory.Warehouses.Queries.ListWarehouses;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Inventory;
@@ -13,6 +14,7 @@ namespace GreenLand.API.Controllers.Inventory;
 /// Manages warehouses — the physical or logical locations that hold inventory. Warehouses are
 /// never hard-deleted; use <see cref="SetActive"/> to retire one.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v{version:apiVersion}/inventory/warehouses")]
 [Asp.Versioning.ApiVersion(1.0)]

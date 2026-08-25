@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Inventory.ItemCategories.Commands.SetItemCa
 using GreenLand.Application.Features.Inventory.ItemCategories.Commands.UpdateItemCategory;
 using GreenLand.Application.Features.Inventory.ItemCategories.Queries.ListItemCategories;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Inventory;
@@ -13,6 +14,7 @@ namespace GreenLand.API.Controllers.Inventory;
 /// Manages item categories used to classify items in the inventory item master. Categories are
 /// never hard-deleted; use <see cref="SetActive"/> to retire one.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v{version:apiVersion}/inventory/item-categories")]
 [Asp.Versioning.ApiVersion(1.0)]

@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Inventory.Suppliers.Commands.SetSupplierAct
 using GreenLand.Application.Features.Inventory.Suppliers.Commands.UpdateSupplier;
 using GreenLand.Application.Features.Inventory.Suppliers.Queries.ListSuppliers;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Inventory;
@@ -13,6 +14,7 @@ namespace GreenLand.API.Controllers.Inventory;
 /// Manages suppliers — the vendors goods can be received from. Suppliers are never hard-deleted;
 /// use <see cref="SetActive"/> to retire one.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v{version:apiVersion}/inventory/suppliers")]
 [Asp.Versioning.ApiVersion(1.0)]

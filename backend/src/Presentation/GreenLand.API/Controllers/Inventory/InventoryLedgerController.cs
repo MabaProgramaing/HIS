@@ -8,6 +8,7 @@ using GreenLand.Application.Features.Inventory.Ledger.Queries.ListInventoryTrans
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetItemMovementAnalysis;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetWarehouseShortages;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Inventory;
@@ -18,6 +19,7 @@ namespace GreenLand.API.Controllers.Inventory;
 /// the ledger, never stored directly. Corrections are made by posting a reversal transaction, not
 /// by editing history.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v{version:apiVersion}/inventory/ledger")]
 [Asp.Versioning.ApiVersion(1.0)]

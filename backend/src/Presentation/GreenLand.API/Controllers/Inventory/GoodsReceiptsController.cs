@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.CreateGood
 using GreenLand.Application.Features.Inventory.GoodsReceipts.Queries.GetGoodsReceiptById;
 using GreenLand.Application.Features.Inventory.GoodsReceipts.Queries.ListGoodsReceipts;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Inventory;
@@ -14,6 +15,7 @@ namespace GreenLand.API.Controllers.Inventory;
 /// advances the PO line's received quantity (moving the PO to PartiallyReceived/Received) and
 /// posts a corresponding Receipt transaction to the ledger, inside a single database transaction.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v{version:apiVersion}/inventory/goods-receipts")]
 [Asp.Versioning.ApiVersion(1.0)]
