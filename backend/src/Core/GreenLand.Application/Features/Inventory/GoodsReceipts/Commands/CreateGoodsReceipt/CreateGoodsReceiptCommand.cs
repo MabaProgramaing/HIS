@@ -8,4 +8,7 @@ public sealed record CreateGoodsReceiptLineInput(Guid PurchaseOrderLineId, decim
 public sealed record CreateGoodsReceiptCommand(
     Guid PurchaseOrderId,
     string? ReferenceNumber,
-    IReadOnlyList<CreateGoodsReceiptLineInput> Lines) : ICommand<Result<Guid>>;
+    IReadOnlyList<CreateGoodsReceiptLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission
+{
+    public string PermissionCode => "inventory:goods-receipts:write";
+}

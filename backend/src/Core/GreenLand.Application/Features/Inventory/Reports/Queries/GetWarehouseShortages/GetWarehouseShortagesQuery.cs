@@ -5,4 +5,7 @@ using GreenLand.Application.Features.Inventory.Reports.DTOs;
 namespace GreenLand.Application.Features.Inventory.Reports.Queries.GetWarehouseShortages;
 
 public sealed record GetWarehouseShortagesQuery(Guid? WarehouseId, string? Search)
-    : IQuery<Result<WarehouseShortageReportDto>>;
+    : IQuery<Result<WarehouseShortageReportDto>>, IRequirePermission
+{
+    public string PermissionCode => "inventory:reports:read";
+}
