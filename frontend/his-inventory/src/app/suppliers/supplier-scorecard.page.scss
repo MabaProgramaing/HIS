@@ -4,6 +4,12 @@
   @include page.shell;
 }
 
+.inventory-empty {
+  @include page.empty-state;
+  max-width: 96rem;
+  margin: 0 auto;
+}
+
 .supplier-scorecard__loading {
   color: var(--gl-color-text-muted);
 }

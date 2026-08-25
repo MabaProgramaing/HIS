@@ -7,7 +7,8 @@ export const appRoutes: Route[] = [
     canActivate: [authGuard, permissionGuard],
     data: { permission: 'module:inventory' },
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'items' },
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'dashboard', loadComponent: () => import('./dashboard/dashboard.page').then((m) => m.DashboardPage) },
       { path: 'items', loadComponent: () => import('./items/item-list.page').then((m) => m.ItemListPage) },
       { path: 'items/new', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
       { path: 'items/:id', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },

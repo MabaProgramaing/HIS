@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Phase 9)_
+_Last updated: 2026-08-25 (Phase 10)_
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
@@ -39,7 +39,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 7. Stock valuation report (adds `UnitCost` to PO/Receipt lines) — **done, see below**.
 8. Cycle counting workflow — **done, see below**.
 9. Supplier evaluation/scorecarding (3 data-derived criteria, no fabricated scores) — **done, see below**.
-10. UI workflow polish pass 2 (quick actions, role-scoped dashboard).
+10. UI workflow polish pass 2 (quick actions, role-scoped dashboard) — **done, see below**.
 11. Full test coverage checkpoint for phases 3-9.
 12. Real browser verification attempt + `doc.md` Known-Gaps closeout.
 
@@ -47,6 +47,94 @@ Each phase gets its own "Done" entry below as it lands, per the plan's working r
 
 ## Done
 
+- **Phase 10 of the 12-phase roadmap: UI workflow polish pass 2.** Pure frontend this phase, no
+  backend/schema changes -- scoped and prioritized per the plan's own ordering (empty/loading/error
+  consistency first, then the two quick-action deep-links, then the dashboard last since it was
+  explicitly the most speculative/lowest-priority item).
+  - **Empty/loading/error-state audit across the Phase 3-9 screens.** Most screens (item/warehouse-
+    transfer/cycle-count/stock-valuation/expiring-stock/warehouse-shortages lists) were already
+    consistent -- `p-table [loading]`, a real `#emptymessage` template using the shared
+    `.inventory-empty`/`page.empty-state` mixin, and a `toastService.error(...)` on failure. The real
+    gap was in the three single-record **detail** pages that load one entity by id before rendering
+    anything (`cycle-count-detail.page.ts`, `warehouse-transfer-detail.page.ts`,
+    `supplier-scorecard.page.ts`): all three used a bare `@if (entity(); as entity) { ... } @else { <p>Loading...</p> }`
+    with no distinct failure branch, so a failed initial load left the page stuck showing "Loading..."
+    forever (the toast fires once and disappears, but the page itself never recovers) --
+    `warehouse-transfer-detail.page.ts` and `cycle-count-detail.page.ts` had this bug outright;
+    `supplier-scorecard.page.ts`'s `@else` branch read "Supplier not found," which is actively
+    misleading for a real network/API failure on an id that does exist. Fixed by adding a
+    `loadError` signal to each, set only in the error callback (with a `retry()` action that clears it
+    and reloads), and a genuine third `@else if (loadError())` branch reusing the same
+    `.inventory-empty` treatment as the list pages, with a `p-button` "Retry" instead of a dead end.
+    Each page's own `.page.scss` gained `.inventory-empty { @include page.empty-state; }`, matching
+    every list page's per-file duplication of that rule (Angular view encapsulation means the shared
+    `inventory-page.scss` mixin has to be `@include`d locally in every file that uses the class, not
+    just imported once).
+  - **Warehouse Shortages "Reorder" quick action.** Each shortage row with at least one suggested
+    supplier (`WarehouseShortageLine.suggestedSuppliers`, already returned by the Phase-1 report and
+    enriched with a scorecard fulfillment badge in Phase 9) now has a "Reorder" button that navigates
+    to `/purchase-orders/new` with `supplierId`/`warehouseId`/`itemId`/`quantity` query params --
+    supplier defaults to the primary suggested supplier (`isPrimary`, falling back to the first
+    suggestion if none is flagged primary), quantity defaults to the line's own
+    `shortageQuantity`. `PurchaseOrderFormPage` gained an `applyReorderPrefill()` step in its
+    constructor that reads `ActivatedRoute.snapshot.queryParamMap` and patches the supplier/warehouse
+    selects plus the first line's item/quantity when any of those params are present, plus a
+    `p-message` info banner ("Pre-filled from the Warehouse Shortages report...") so the user
+    understands why the form arrived partially filled and knows to double-check it before submitting
+    -- the form is still fully editable, this is a starting point, not an auto-submit.
+  - **"Adjust Stock" quick action on the Items list.** Each row gained a text `p-button` ("Adjust
+    Stock", `stopPropagation()`'d so it doesn't also trigger the row's own click-to-edit behavior)
+    that navigates to `/ledger?itemId=...`. `LedgerPage`'s constructor now also reads
+    `itemId`/`warehouseId` query params and pre-selects both `p-select`s (calling the existing
+    `onSelectionChange()` path) when present -- the same query-param pre-fill idea as the PO form,
+    reused rather than inventing a second pattern. Warehouse is intentionally left unset when only
+    `itemId` is passed from the Items list (there's no obvious "right" warehouse to guess for a
+    generic item-level adjust-stock action); the user still picks it, same one extra click as
+    today, just with the item already chosen.
+  - **Role-scoped landing dashboard**, scoped down from "role-scoped" to "a single landing page for
+    any authenticated user with inventory-module access" per the plan's own explicit sizing note that
+    a full separate persona/role system would be over-scoping for this phase. New
+    `frontend/his-inventory/src/app/dashboard/dashboard.page.ts` at route `/dashboard`, now the
+    module's default redirect target (`''` -> `dashboard`, replacing the previous `''` ->
+    `items` redirect) and the first `InventoryNavComponent` entry. Gated by nothing beyond the
+    existing route-level `permission: 'module:inventory'` guard -- checked `AuthService.currentUser()`
+    (exposes `permissions`/`moduleAccess` decoded from the JWT) and confirmed there is no finer-grained
+    inventory sub-permission split anywhere yet to build separate views around (matches the
+    already-documented Known Gaps entry: "No permission codes are enforced yet on any inventory
+    command/query" -- access is still all-or-nothing at the module level), so a single dashboard for
+    every inventory user is the only version that actually reflects today's real permission model, not
+    an under-built stand-in for a richer one. Four non-financial KPI tiles (Active Items, Open
+    Shortages, Pending Cycle Counts [Planned + InProgress], POs Awaiting Approval [status Submitted])
+    plus a Quick Links grid to the six most-used screens. Each KPI is computed from one page of its
+    underlying cursor-paginated list/report endpoint (items pageSize bumped to 200; the shortages and
+    PO-status endpoints already return/filter server-side) -- there is no dedicated aggregate-count
+    endpoint for any of these resources yet, the same already-documented limitation as the Purchase
+    Order KPI bar ("computed from the currently-loaded page of orders, not the full dataset"); if any
+    of these lists grow past one page the corresponding tile will undercount until a real aggregate
+    endpoint exists. A load failure on any individual KPI call doesn't blank the whole page -- each of
+    the 4 calls tracks its own success/failure independently, and only sets a page-level advisory
+    banner ("Some dashboard data couldn't be loaded") with a Retry button if at least one failed,
+    while the tiles that did succeed still show their real numbers instead of all going blank together.
+  Explicitly out of scope / deliberately skipped, per the plan's own priority ordering: no shared
+  empty-state/error-state Angular *component* extraction -- audited whether one was worth building now
+  that 7+ screens use the same shape, and judged the existing per-file `.inventory-empty` + mixin
+  pattern (already consistent, already how every list page does it) not worth turning into a new
+  shared component this phase, since the actual bug was three pages missing the error branch
+  entirely, not the styling being inconsistent; no separate per-role dashboard variants (see above);
+  no quick actions added to screens without an obvious, frequently-taken next step (e.g. no
+  quick-action was forced onto Stock Valuation or Expiring Stock, which are read-only reports with no
+  natural single follow-up action).
+  Verified: `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` clean
+  (lint 0 errors/0 warnings, 2/2 existing Jest tests passing -- no new Jest specs added since this
+  phase's new logic, other than the dashboard's independent-per-tile KPI loading, is still verified via
+  the same lint+build+manual-code-review approach every other page in this app uses; production build
+  succeeded with a new `dashboard-page` lazy chunk confirmed present in the build output by grepping
+  the compiled `dist/his-inventory` JS for `DashboardPage`). No backend changes this phase, so no
+  `dotnet build`/`dotnet test` run was needed. **Not verified in a running browser** -- same standing
+  dev-server/sandboxed-environment limitation as every prior phase's Known Gaps entry; `nx serve
+  his-inventory` was not attempted here since Phase 12 is explicitly reserved for "real browser
+  verification attempt," so this phase relied on build/lint/test plus careful template/logic review
+  only, consistent with how Phases 1-9 were each verified.
 - **Phase 9 of the 12-phase roadmap: supplier evaluation/scorecarding.** A live-computed report, not a
   persisted entity -- the plan's literal phrasing said "Add a SupplierEvaluation entity," but every
   criterion here is cheap to recompute from `PurchaseOrder`/`PurchaseOrderLine`/`GoodsReceipt`/

@@ -9,6 +9,7 @@ import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
 })
 export class InventoryNavComponent {
   protected readonly items: ModuleNavItem[] = [
+    { label: 'Dashboard', icon: 'pi-home', routerLink: '/dashboard' },
     { label: 'Items', icon: 'pi-box', routerLink: '/items' },
     { label: 'Categories & UOM', icon: 'pi-tags', routerLink: '/item-master-data' },
     { label: 'Warehouses', icon: 'pi-warehouse', routerLink: '/warehouses' },

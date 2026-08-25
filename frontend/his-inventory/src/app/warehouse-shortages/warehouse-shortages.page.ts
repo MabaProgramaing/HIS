@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -122,6 +122,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                 <th class="warehouse-shortages__qty-col">On Hand / Min</th>
                 <th>Stock Fill</th>
                 <th>Suggested Supplier</th>
+                <th></th>
               </tr>
             </ng-template>
             <ng-template #body let-line>
@@ -164,11 +165,23 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                     <span class="warehouse-shortages__no-supplier">No purchase history</span>
                   }
                 </td>
+                <td>
+                  @if (line.suggestedSuppliers.length > 0) {
+                    <p-button
+                      severity="secondary"
+                      [outlined]="true"
+                      size="small"
+                      icon="pi pi-shopping-cart"
+                      label="Reorder"
+                      (onClick)="reorder(line)"
+                    />
+                  }
+                </td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="6">
+                <td colspan="7">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">No shortages right now</p>
@@ -192,6 +205,7 @@ export class WarehouseShortagesPage {
   private readonly warehouseService = inject(WarehouseService);
   private readonly supplierService = inject(SupplierService);
   private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
 
   protected readonly report = signal<{
     summary: { totalRows: number; criticalCount: number; highCount: number; totalShortageQuantity: number };
@@ -224,6 +238,23 @@ export class WarehouseShortagesPage {
     });
 
     this.load();
+  }
+
+  protected reorder(line: WarehouseShortageLine): void {
+    const primarySupplier = line.suggestedSuppliers.find((s) => s.isPrimary) ?? line.suggestedSuppliers[0];
+
+    if (!primarySupplier) {
+      return;
+    }
+
+    this.router.navigate(['/purchase-orders/new'], {
+      queryParams: {
+        supplierId: primarySupplier.supplierId,
+        warehouseId: line.warehouseId,
+        itemId: line.itemId,
+        quantity: line.shortageQuantity,
+      },
+    });
   }
 
   protected scorecardFor(supplierId: string): SupplierScorecard | undefined {

@@ -115,6 +115,13 @@ import { SupplierService } from './supplier.service';
               }
             </p-card>
           </div>
+        } @else if (loadError()) {
+          <div class="inventory-empty">
+            <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+            <p class="inventory-empty__title">Failed to load this scorecard</p>
+            <p class="inventory-empty__subtitle">{{ loadError() }}</p>
+            <p-button severity="secondary" [outlined]="true" label="Retry" (onClick)="retry()" />
+          </div>
         } @else {
           <p class="supplier-scorecard__loading">Supplier not found.</p>
         }
@@ -130,15 +137,30 @@ export class SupplierScorecardPage {
 
   protected readonly scorecard = signal<SupplierScorecard | null>(null);
   protected readonly loading = signal(true);
+  protected readonly loadError = signal<string | null>(null);
+
+  private supplierId: string | null = null;
 
   constructor() {
-    const supplierId = this.route.snapshot.paramMap.get('id');
+    this.supplierId = this.route.snapshot.paramMap.get('id');
 
-    if (!supplierId) {
+    if (!this.supplierId) {
       this.loading.set(false);
       return;
     }
 
+    this.load(this.supplierId);
+  }
+
+  protected retry(): void {
+    if (this.supplierId) {
+      this.loadError.set(null);
+      this.loading.set(true);
+      this.load(this.supplierId);
+    }
+  }
+
+  private load(supplierId: string): void {
     this.supplierService.getScorecard(supplierId).subscribe({
       next: (scorecard) => {
         this.scorecard.set(scorecard);
@@ -147,6 +169,7 @@ export class SupplierScorecardPage {
       error: () => {
         this.toastService.error('Failed to load supplier scorecard.');
         this.loading.set(false);
+        this.loadError.set('The scorecard could not be loaded. It may not exist, or there was a network problem.');
       },
     });
   }

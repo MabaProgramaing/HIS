@@ -133,6 +133,13 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             </p-table>
           </div>
         </div>
+      } @else if (loadError()) {
+        <div class="inventory-empty">
+          <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+          <p class="inventory-empty__title">Failed to load this cycle count</p>
+          <p class="inventory-empty__subtitle">{{ loadError() }}</p>
+          <p-button severity="secondary" [outlined]="true" label="Retry" (onClick)="retry()" />
+        </div>
       } @else {
         <p>Loading...</p>
       }
@@ -146,6 +153,7 @@ export class CycleCountDetailPage {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly cycleCount = signal<CycleCount | null>(null);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly actionInFlight = signal(false);
   protected readonly countedInputs = signal<Record<string, number | null>>({});
 
@@ -173,6 +181,13 @@ export class CycleCountDetailPage {
 
   protected statusSeverity(status: CycleCountStatus): 'info' | 'warn' | 'success' | 'danger' {
     return STATUS_SEVERITY[status];
+  }
+
+  protected retry(): void {
+    if (this.id) {
+      this.loadError.set(null);
+      this.load(this.id);
+    }
   }
 
   protected onCountedChange(lineId: string, value: number | null): void {
@@ -284,6 +299,7 @@ export class CycleCountDetailPage {
       error: () => {
         this.toastService.error('Failed to load cycle count.');
         this.actionInFlight.set(false);
+        this.loadError.set('The cycle count could not be loaded. It may not exist, or there was a network problem.');
       },
     });
   }

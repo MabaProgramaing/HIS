@@ -4,6 +4,10 @@
   @include page.shell;
 }
 
+.inventory-empty {
+  @include page.empty-state;
+}
+
 .cycle-count-detail__header {
   display: flex;
   flex-direction: column;

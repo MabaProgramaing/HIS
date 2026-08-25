@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
@@ -274,6 +275,7 @@ export class LedgerPage {
   private readonly ledgerService = inject(LedgerService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly transactionTypes = TRANSACTION_TYPES;
 
@@ -345,6 +347,23 @@ export class LedgerPage {
   constructor() {
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
+
+    // Deep-link pre-fill from an "Adjust Stock" quick action elsewhere (e.g. the Items list) --
+    // itemId/warehouseId query params select both p-selects so the user lands straight on this
+    // item+warehouse's history and post form instead of re-picking them.
+    const params = this.route.snapshot.queryParamMap;
+    const itemId = params.get('itemId');
+    const warehouseId = params.get('warehouseId');
+
+    if (itemId) {
+      this.itemControl.setValue(itemId);
+    }
+    if (warehouseId) {
+      this.warehouseControl.setValue(warehouseId);
+    }
+    if (itemId || warehouseId) {
+      this.onSelectionChange();
+    }
   }
 
   protected itemLabel(item: Item | undefined): string {
