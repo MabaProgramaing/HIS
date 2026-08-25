@@ -1265,6 +1265,94 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
 - Hangfire is still unused for real recurring jobs (see Phase 5 entry).
 - No HR Application-layer (MediatR handler) unit tests exist for any phase — see Phase 9 entry.
 
-### Next up: Phase 12 — Workforce Planning & Analytics: Workforce Planning, Workload-Based Staffing,
-Headcount Budgeting, Workforce Costing, Reporting, Executive/Clinical/Payroll Dashboards, Predictive
-Analytics (§86–89, §106–119).
+### 2026-08-25 — Phase 12: Workforce Planning & Analytics — Workload-Based Staffing, Workforce
+Planning, Workforce Costing, Standard Reports, Dashboards, Predictive Analytics — done
+
+Backend: §88 "Headcount Budgeting" is not a new entity — it's already fully covered by Phase 1's
+`WorkforceEstablishment` (the approved-headcount plan per Facility/OrgUnit/Job, which `CreatePosition`
+already gates against), so this phase only adds it to reporting/dashboards rather than duplicating it.
+Workload-Based Staffing (§87) is the one genuinely new domain concept: `StaffingStandard` ("N workload
+units per staff" — e.g. 1 RN per 4 patients — per OrgUnit/Job/`WorkloadMetricType`) and
+`WorkloadAssessment` (real recorded period values across the spec's 11 workload metrics — patient
+volume, bed occupancy, admissions, ER visits, surgeries, procedures, lab tests, imaging studies, nursing
+hours, patient acuity, service demand). Required headcount is never stored, only ever computed live
+(metric ÷ rate, ceiling) by `GetRequiredStaffingForAssessmentQueryHandler` — the same "plan vs. live
+computation" split `WorkforceEstablishment` already draws against `Position` fill state. Workforce
+Planning (§86) and Workforce Costing (§89) are single aggregate query endpoints, not new entities,
+computed over existing Employee/Position/Attendance/Leave/Payslip/Benefits/Insurance/Training data;
+Recruitment Cost is honestly omitted from costing since no cost field for it exists anywhere in this
+codebase. Reporting (§106–115) is nine concrete, hardcoded report-family queries (Employee, Workforce,
+Credentialing, Attendance, Roster, Leave, Payroll, Performance, Training) sharing only a generic
+`ReportResultDto` row/column shape and a trivial `ReportRowBuilder` paging helper — deliberately not a
+configurable report-builder engine — plus a real `CsvExportHelper` for `?format=csv` (Excel/PDF/scheduled
+reports/saved views are explicitly out of scope, noted below). Dashboards (§116–118) and Predictive
+Analytics (§119) are further aggregate queries that reuse the calculators/reports above rather than
+recomputing anything a third time. Predictive Analytics is implemented as transparent, documented
+rule/statistic computations over real historical data — never a trained model, per the spec's own
+"optionally implement" framing and its caution that AI must not make automated employment decisions:
+Turnover Risk (a tenure + trailing-90-day unexcused-absence heuristic score), Credential Renewal Risk and
+Training Gap (both reuse existing Phase 4/10 expiry and compliance queries directly), Understaffing Risk
+(reuses the staffing-shortfall computation), and Payroll Anomaly Detection (a cost center's latest
+payroll run vs. its trailing average, threshold caller-supplied). Absenteeism Prediction, Overtime
+Forecast, Workforce Demand Forecast, and Recruitment Demand are explicitly deferred rather than faked —
+none has a real historical time series in this build to forecast against honestly.
+
+2 new entities (`StaffingStandard`, `WorkloadAssessment`) + `WorkloadMetricType` enum, 2 EF configs,
+migration `AddHrWorkforcePlanningAnalytics`, 7 new permission codes (`hr:staffing:read/write`,
+`hr:workforce-planning:read`, `hr:workforce-costing:read`, `hr:reports:read`, `hr:dashboards:read`,
+`hr:analytics:read`). Built across three agent runs on the same working tree (the first two each stopped
+by deliberate user pauses partway through, the third resumed cleanly from the exact file state each time
+— confirmed via `git status`/`dotnet build` before continuing, nothing lost or redone).
+
+Frontend: Staffing Standards (master-data list+form, mirroring `workforce-establishments`), Workload
+Assessments (list+form, all 11 metric fields optional since a given ward only ever fills in the ones
+relevant to it, plus a Required Staffing detail page rendering the live computed headcount with a red
+shortfall badge), Workforce Planning and Workforce Costing (filter-bar + KPI/table report pages), nine
+Standard Reports screens sharing one reusable report-viewer table/CSV-export component (mirroring the
+backend's nine-concrete-queries design instead of a generic form-builder), three Dashboards (Executive
+HR, Clinical Workforce, Payroll), and Predictive Analytics (risk tables plus an honest
+`deferredCapabilities` note rendered as-is, not hidden). HR nav gained a "Workforce Planning & Analytics"
+group.
+
+Verified for real, not assumed:
+- `dotnet build` clean (0 errors); `dotnet test` clean: 289/289 Domain tests, 96/96 Application tests.
+  Migration applied to the local Postgres, both new `hr.*` tables confirmed via `psql` with `date` (not
+  `timestamptz`) columns for every period/effective-date field — the non-UTC-offset bug class fixed in
+  Phases 3 and 11 did not recur.
+- A real HTTP walkthrough (not just the two agents' own unit-test runs) seeded one real staffing standard
+  (1 RN per 4 patients) and one workload assessment (22 patients) through the live API, then confirmed
+  `GetRequiredStaffingForAssessment` returned the hand-computed `ceil(22/4) = 6`, and that the identical
+  real shortfall (`gap: 6`) correctly surfaced through both the Clinical Workforce Dashboard's coverage
+  figures and Predictive Analytics' Understaffing Risk — proving the cross-module reuse is actually wired
+  together, not just independently unit-tested. CSV export verified against a real report response
+  (correct `Content-Type`/`Content-Disposition`, correct rows). All seeded test data cleaned up
+  afterward, verified back to zero rows via `psql`.
+- `nx build`/`nx lint` clean. A real headless-Chromium walkthrough through the SSO dev-proxy created a
+  staffing standard and a workload assessment through the actual forms, then confirmed the Required
+  Staffing detail page showed the same hand-computed headcount of 6 with a red shortfall badge, matching
+  the backend verification exactly (an early run of this check had a false failure — the verification
+  script itself wrongly assumed create endpoints echo back the full entity, when every create endpoint in
+  this API only ever returns `{id}`, so it was matching dropdown options against `undefined`; fixed the
+  script, not the product code, and re-ran clean). Nine further screens (three dashboards, two reports,
+  planning, costing, predictive analytics, the staffing-standards list) were screenshotted with zero
+  console errors. All seeded test data cleaned up afterward, verified back to zero rows via `psql`.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry).
+- No HR Application-layer (MediatR handler) unit tests exist for any phase — see Phase 9 entry.
+- Reports export CSV only — Excel/PDF export, scheduled reports, and saved views (all mentioned in §106)
+  are not implemented; this mirrors the codebase's existing stance on generic engines (Hangfire, workflow
+  engine) of building the real concrete need first, not speculative configurability.
+- Predictive Analytics deliberately omits Absenteeism Prediction, Overtime Forecast, Workforce Demand
+  Forecast, and Recruitment Demand — no real historical time series exists yet in this build to forecast
+  any of them against honestly; revisit once enough payroll/attendance/requisition history has
+  accumulated to make a real trend computation meaningful.
+- `IdentitySeeder` currently has a single `Administrator` role holding every permission (no finer-grained
+  role/permission assignment exists yet for any HR module) — the 7 new codes in this phase followed that
+  same existing shape rather than inventing a new one.
+
+### Next up: Phase 13 — ESS/MSS & Service Desk: Employee/Manager Self-Service, HR Service Desk, Asset
+Assignment, Access Management integration (§90–96).
