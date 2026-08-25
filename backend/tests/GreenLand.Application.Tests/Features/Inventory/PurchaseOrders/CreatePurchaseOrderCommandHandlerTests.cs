@@ -61,6 +61,20 @@ public class CreatePurchaseOrderCommandHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_ValidCommand_GeneratesSequentialNumberInPrefixedFormat()
+    {
+        var firstResult = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+        var secondResult = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        var year = _fixture.DocumentNumberClock.UtcNow.Year;
+        var first = await _fixture.DbContext.PurchaseOrders.FirstAsync(p => p.Id == firstResult.Value);
+        var second = await _fixture.DbContext.PurchaseOrders.FirstAsync(p => p.Id == secondResult.Value);
+
+        Assert.Equal($"PO-{year}-000001", first.Number);
+        Assert.Equal($"PO-{year}-000002", second.Number);
+    }
+
+    [Fact]
     public async Task Handle_NonExistentSupplier_FailsValidation()
     {
         var command = new CreatePurchaseOrderCommand(

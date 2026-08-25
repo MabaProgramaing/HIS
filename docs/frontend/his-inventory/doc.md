@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 23)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 24)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -29,7 +29,8 @@ pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`.
 22. RTL Coverage Sweep for New & High-Traffic Pages — **done, see below**.
 23. Targeted Inline-Edit UX Endpoints (small partial-update commands where a full-form round-trip is
     poor UX) — **done, see below**.
-24-26. (not yet started — see the plan file for full phase descriptions)
+24. Full Backend Regression & Cross-Phase Integration Checkpoint (no new features) — **done, see below**.
+25-26. (not yet started — see the plan file for full phase descriptions)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -93,6 +94,65 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 24 of the second roadmap: Full Backend Regression & Cross-Phase Integration Checkpoint.**
+  A no-new-features audit phase re-verifying everything Phases 13-23 built, looking specifically for
+  bugs that only emerge from cumulative interaction between phases (the kind no single phase's own
+  testing would catch — Phase 23's audit-log `DbContext` tracking collision was the precedent this
+  phase was hunting more of).
+  - **Build:** `dotnet build GreenLand.slnx -c Release` — 0 errors, 6 warnings, all pre-existing
+    (`AV0013`/`AV0015`/`AV0016`/`AV0029`/`AV0030` API-versioning-analyzer notices already accepted in
+    prior phases). Nothing new.
+  - **Test suite, 3 consecutive runs** (`dotnet test -c Release --no-build`), counts before adding
+    this phase's one new test:
+
+    | Run | Domain.Tests | Application.Tests | Total |
+    |---|---|---|---|
+    | 1 | 545/545 | 510/510 | 1055/1055 |
+    | 2 | 545/545 | 510/510 | 1055/1055 |
+    | 3 | 545/545 | 510/510 | 1055/1055 |
+
+    Byte-identical across all three runs — no flakiness, so no `Guid.CreateVersion7()`
+    sub-millisecond-ordering fix (the historical cause of flakiness in this codebase) was needed
+    anywhere new. After adding the one regression test below, re-ran 3 more consecutive times:
+    545/545, 511/511, 1056/1056 — again byte-identical across all three.
+  - **Migration re-verification:** read every migration generated across Phases 13-23 —
+    `20260825171650_AddWarehouseDepthAndType` (Phase 13, 9 nullable/defaulted columns added to
+    `Warehouses`), `20260825181137_AddAuditLog` (Phase 17, new `shared.AuditLogs` table + 4 indexes),
+    `20260825182800_AddDocumentSequence` (Phase 18, new `shared.DocumentSequences` table). All three
+    are purely additive (no `DropColumn`/`DropTable`/`RenameColumn` against pre-existing data), `dotnet
+    ef migrations list` resolves the full chain in order with no naming conflicts, and
+    `ApplicationDbContextModelSnapshot.cs` reflects all of it (`AddressLine1`,
+    `IsDepartmentDestination`, `AuditLogs`, `DocumentSequences` all present). No local Postgres/Docker
+    is available in this dev environment as of **2026-08-25** (`docker`/`pg_isready` both
+    "command not found", no `POSTGRES*` env vars) — the standing no-local-Postgres gap re-confirmed,
+    not assumed. None of these migrations have ever been applied to a live database.
+  - **Phase 18 numbering refactor spot-check:** confirmed all 4 document-creation paths
+    (`CreatePurchaseOrderCommandHandler` → `"PO"`, `CreateGoodsReceiptCommandHandler` → `"GRN"`,
+    `CreateCycleCountCommandHandler` → `"CYCLECOUNT"`, `CreateWarehouseTransferCommandHandler` →
+    `"TRANSFER"`) call `IDocumentNumberGenerator.GenerateAsync` with a distinct key and persist the
+    result onto the created entity's `Number`. Found the existing pipeline/unit tests only asserted
+    `Number` was non-empty, not the actual `{Prefix}-{yyyy}-{6-digit}` format end-to-end through a
+    real handler — added one permanent regression test,
+    `CreatePurchaseOrderCommandHandlerTests.Handle_ValidCommand_GeneratesSequentialNumberInPrefixedFormat`,
+    which creates two POs through the real handler and asserts `"PO-{year}-000001"` /
+    `"PO-{year}-000002"`. This is a small, justified regression-test addition for something already
+    built, not new scope.
+  - **Cross-phase interaction audit:** read `git log --oneline 0c61ecc..4d84e99` (Phases 13-23) and
+    checked two specific risk points. (1) Did Phase 23 (which ran after Phase 17's `IAuditableAction`
+    retrofit) correctly mark its own two new commands? Confirmed yes — both
+    `UpdateWarehouseManagerCommand` and `CorrectTransactionReferenceCommand` implement
+    `IAuditableAction`. (2) Do Phase 16's Issue Stock form or Phase 20/21's dashboard need to filter
+    warehouse pickers by Phase 13's `Type`/`IsDepartmentDestination` fields, matching a pattern
+    established elsewhere? Checked: no such filter pattern actually exists anywhere in the codebase —
+    Phase 15's warehouse-transfer picker only uses `IsDepartmentDestination` for a cosmetic "Department"
+    tag, never as an exclusion filter, and no query/command handler filters by it either. Issue Stock
+    and the dashboard are consistent with that (absence of a) pattern — not a bug.
+  - **Frontend sanity check:** `npx nx run-many --target=lint,test,build --projects=his-inventory
+    --skip-nx-cache` — lint clean, 2/2 unit tests passed, production build succeeded (609.68 kB
+    initial bundle, no budget warnings).
+  - **Bugs found:** none. This checkpoint's only change is the one added regression test described
+    above — everything else re-verified as already solid.
 
 - **Phase 23 of the second roadmap: Targeted Inline-Edit UX Endpoints.** The user gave general (not
   case-specific) permission to add small, targeted backend endpoints wherever a full-form edit
