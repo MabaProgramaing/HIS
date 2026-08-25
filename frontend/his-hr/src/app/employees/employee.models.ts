@@ -124,6 +124,18 @@ export interface UpdateEmployeeContactInfoRequest {
   country: string | null;
 }
 
+/** Excludes `Promotion` (value 0) -- the backend validator rejects it on transfer; use the promote-employee endpoint instead. */
+export const TRANSFER_CHANGE_TYPES = [
+  { value: 1, label: 'Department Transfer' },
+  { value: 2, label: 'Facility Transfer' },
+  { value: 3, label: 'Unit Transfer' },
+  { value: 4, label: 'Location Transfer' },
+  { value: 5, label: 'Temporary Assignment' },
+  { value: 6, label: 'Secondment' },
+  { value: 7, label: 'Acting Assignment' },
+  { value: 8, label: 'Functional Transfer' },
+] as const;
+
 export interface TransferEmployeeRequest {
   id: string;
   newPositionId: string;
@@ -131,4 +143,5 @@ export interface TransferEmployeeRequest {
   fte: number;
   effectiveDate: string;
   reason: string | null;
+  changeType: number | null;
 }

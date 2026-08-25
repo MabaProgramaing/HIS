@@ -1,0 +1,27 @@
+namespace GreenLand.Application.Features.Hr.ExposureIncidents.DTOs;
+
+public sealed record ExposureIncidentDto(
+    Guid Id,
+    Guid EmployeeId,
+    string EmployeeName,
+    string EmployeeNumber,
+    string ExposureType,
+    DateTimeOffset IncidentDateTime,
+    string Description,
+    string? SourceDetails,
+    string ImmediateActionTaken,
+    string? ReportedBy,
+    string Status,
+    DateTimeOffset? AssessedAt,
+    string? AssessmentNotes,
+    bool ProphylaxisGiven,
+    string? ProphylaxisDetails,
+    bool WorkRestrictionApplied,
+    string? WorkRestrictionDetails,
+    DateOnly? WorkRestrictionStartDate,
+    DateOnly? WorkRestrictionEndDate,
+    DateTimeOffset? ClearedAt,
+    string? ClearedBy,
+    DateTimeOffset? ClosedAt,
+    string? ClosureNotes,
+    DateTimeOffset CreatedAt);

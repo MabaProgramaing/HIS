@@ -229,6 +229,123 @@ export const appRoutes: Route[] = [
         path: 'payroll-accounting',
         loadComponent: () => import('./payroll-accounting/payroll-accounting.page').then((m) => m.PayrollAccountingPage),
       },
+
+      {
+        path: 'salary-structures',
+        loadComponent: () => import('./salary-structures/salary-structures.page').then((m) => m.SalaryStructuresPage),
+      },
+      {
+        path: 'compensation-requests',
+        loadComponent: () => import('./compensation-requests/compensation-requests.page').then((m) => m.CompensationRequestsPage),
+      },
+      {
+        path: 'compensation-requests/:id',
+        loadComponent: () =>
+          import('./compensation-requests/compensation-request-detail.page').then((m) => m.CompensationRequestDetailPage),
+      },
+      {
+        path: 'employee-dependents',
+        loadComponent: () => import('./employee-dependents/employee-dependents.page').then((m) => m.EmployeeDependentsPage),
+      },
+      { path: 'benefits', loadComponent: () => import('./benefits/benefits.page').then((m) => m.BenefitsPage) },
+      { path: 'insurance', loadComponent: () => import('./insurance/insurance.page').then((m) => m.InsurancePage) },
+      { path: 'loans', loadComponent: () => import('./loans/loans.page').then((m) => m.LoansPage) },
+      { path: 'loans/:id', loadComponent: () => import('./loans/loan-detail.page').then((m) => m.LoanDetailPage) },
+      {
+        path: 'expense-claims',
+        loadComponent: () => import('./expense-claims/expense-claims.page').then((m) => m.ExpenseClaimsPage),
+      },
+      {
+        path: 'expense-claims/:id',
+        loadComponent: () => import('./expense-claims/expense-claim-detail.page').then((m) => m.ExpenseClaimDetailPage),
+      },
+
+      {
+        path: 'performance-review-cycles',
+        loadComponent: () => import('./performance-review-cycles/performance-review-cycles.page').then((m) => m.PerformanceReviewCyclesPage),
+      },
+      {
+        path: 'performance-reviews',
+        loadComponent: () => import('./performance-reviews/performance-reviews.page').then((m) => m.PerformanceReviewsPage),
+      },
+      {
+        path: 'performance-reviews/:id',
+        loadComponent: () => import('./performance-reviews/performance-review-detail.page').then((m) => m.PerformanceReviewDetailPage),
+      },
+      { path: 'goals', loadComponent: () => import('./goals/goals.page').then((m) => m.GoalsPage) },
+      { path: 'goals/:id', loadComponent: () => import('./goals/goal-detail.page').then((m) => m.GoalDetailPage) },
+      {
+        path: 'calibration-sessions',
+        loadComponent: () => import('./calibration-sessions/calibration-sessions.page').then((m) => m.CalibrationSessionsPage),
+      },
+      {
+        path: 'calibration-sessions/:id',
+        loadComponent: () => import('./calibration-sessions/calibration-session-detail.page').then((m) => m.CalibrationSessionDetailPage),
+      },
+      {
+        path: 'performance-improvement-plans',
+        loadComponent: () =>
+          import('./performance-improvement-plans/performance-improvement-plans.page').then((m) => m.PerformanceImprovementPlansPage),
+      },
+      {
+        path: 'performance-improvement-plans/:id',
+        loadComponent: () =>
+          import('./performance-improvement-plans/performance-improvement-plan-detail.page').then((m) => m.PerformanceImprovementPlanDetailPage),
+      },
+      { path: 'training', loadComponent: () => import('./training/training.page').then((m) => m.TrainingPage) },
+      {
+        path: 'career-development',
+        loadComponent: () => import('./career-development/career-development.page').then((m) => m.CareerDevelopmentPage),
+      },
+      {
+        path: 'career-development/:id',
+        loadComponent: () => import('./career-development/career-development-detail.page').then((m) => m.CareerDevelopmentDetailPage),
+      },
+      {
+        path: 'succession-plans',
+        loadComponent: () => import('./succession-plans/succession-plans.page').then((m) => m.SuccessionPlansPage),
+      },
+      {
+        path: 'succession-plans/:id',
+        loadComponent: () => import('./succession-plans/succession-plan-detail.page').then((m) => m.SuccessionPlanDetailPage),
+      },
+      { path: 'talent-pool', loadComponent: () => import('./succession-plans/talent-pool.page').then((m) => m.TalentPoolPage) },
+      { path: 'promotions', loadComponent: () => import('./promotions/promotions.page').then((m) => m.PromotionsPage) },
+
+      {
+        path: 'disciplinary-cases',
+        loadComponent: () => import('./disciplinary-cases/disciplinary-cases.page').then((m) => m.DisciplinaryCasesPage),
+      },
+      {
+        path: 'disciplinary-cases/:id',
+        loadComponent: () => import('./disciplinary-cases/disciplinary-case-detail.page').then((m) => m.DisciplinaryCaseDetailPage),
+      },
+      { path: 'grievances', loadComponent: () => import('./grievances/grievances.page').then((m) => m.GrievancesPage) },
+      {
+        path: 'grievances/:id',
+        loadComponent: () => import('./grievances/grievance-detail.page').then((m) => m.GrievanceDetailPage),
+      },
+      {
+        path: 'occupational-health',
+        loadComponent: () => import('./occupational-health/occupational-health.page').then((m) => m.OccupationalHealthPage),
+      },
+      { path: 'vaccinations', loadComponent: () => import('./vaccinations/vaccinations.page').then((m) => m.VaccinationsPage) },
+      {
+        path: 'exposure-incidents',
+        loadComponent: () => import('./exposure-incidents/exposure-incidents.page').then((m) => m.ExposureIncidentsPage),
+      },
+      {
+        path: 'exposure-incidents/:id',
+        loadComponent: () => import('./exposure-incidents/exposure-incident-detail.page').then((m) => m.ExposureIncidentDetailPage),
+      },
+      {
+        path: 'safety-incidents',
+        loadComponent: () => import('./safety-incidents/safety-incidents.page').then((m) => m.SafetyIncidentsPage),
+      },
+      {
+        path: 'safety-incidents/:id',
+        loadComponent: () => import('./safety-incidents/safety-incident-detail.page').then((m) => m.SafetyIncidentDetailPage),
+      },
     ],
   },
 ];

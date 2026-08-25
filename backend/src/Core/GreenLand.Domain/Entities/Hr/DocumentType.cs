@@ -13,5 +13,7 @@ public enum DocumentType
     Photo,
     BankDetails,
     Receipt,
+    CaseEvidence,
+    IncidentEvidence,
     Other
 }

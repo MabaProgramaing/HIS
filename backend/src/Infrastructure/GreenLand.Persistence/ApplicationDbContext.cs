@@ -312,6 +312,54 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ExpenseClaimApproval> ExpenseClaimApprovals => Set<ExpenseClaimApproval>();
 
+    public DbSet<PerformanceReviewCycle> PerformanceReviewCycles => Set<PerformanceReviewCycle>();
+
+    public DbSet<PerformanceReview> PerformanceReviews => Set<PerformanceReview>();
+
+    public DbSet<PerformanceGoal> PerformanceGoals => Set<PerformanceGoal>();
+
+    public DbSet<GoalProgressUpdate> GoalProgressUpdates => Set<GoalProgressUpdate>();
+
+    public DbSet<CalibrationSession> CalibrationSessions => Set<CalibrationSession>();
+
+    public DbSet<CalibrationAdjustment> CalibrationAdjustments => Set<CalibrationAdjustment>();
+
+    public DbSet<PerformanceImprovementPlan> PerformanceImprovementPlans => Set<PerformanceImprovementPlan>();
+
+    public DbSet<PipObjective> PipObjectives => Set<PipObjective>();
+
+    public DbSet<TrainingCourse> TrainingCourses => Set<TrainingCourse>();
+
+    public DbSet<TrainingSession> TrainingSessions => Set<TrainingSession>();
+
+    public DbSet<TrainingEnrollment> TrainingEnrollments => Set<TrainingEnrollment>();
+
+    public DbSet<CareerDevelopmentPlan> CareerDevelopmentPlans => Set<CareerDevelopmentPlan>();
+
+    public DbSet<DevelopmentActivity> DevelopmentActivities => Set<DevelopmentActivity>();
+
+    public DbSet<SuccessionPlan> SuccessionPlans => Set<SuccessionPlan>();
+
+    public DbSet<SuccessionCandidate> SuccessionCandidates => Set<SuccessionCandidate>();
+
+    public DbSet<DisciplinaryCase> DisciplinaryCases => Set<DisciplinaryCase>();
+
+    public DbSet<DisciplinaryAction> DisciplinaryActions => Set<DisciplinaryAction>();
+
+    public DbSet<Grievance> Grievances => Set<Grievance>();
+
+    public DbSet<GrievanceInvestigationNote> GrievanceInvestigationNotes => Set<GrievanceInvestigationNote>();
+
+    public DbSet<OccupationalHealthAssessment> OccupationalHealthAssessments => Set<OccupationalHealthAssessment>();
+
+    public DbSet<VaccinationRecord> VaccinationRecords => Set<VaccinationRecord>();
+
+    public DbSet<ExposureIncident> ExposureIncidents => Set<ExposureIncident>();
+
+    public DbSet<ExposureFollowUpTest> ExposureFollowUpTests => Set<ExposureFollowUpTest>();
+
+    public DbSet<SafetyIncident> SafetyIncidents => Set<SafetyIncident>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

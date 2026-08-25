@@ -1,0 +1,15 @@
+using FluentValidation;
+
+namespace GreenLand.Application.Features.Hr.Training.Courses.Commands.UpdateCourse;
+
+public sealed class UpdateCourseCommandValidator : AbstractValidator<UpdateCourseCommand>
+{
+    public UpdateCourseCommandValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(300);
+        RuleFor(x => x.Category).IsInEnum();
+        RuleFor(x => x.Description).MaximumLength(2000);
+        RuleFor(x => x.DurationHours).GreaterThanOrEqualTo(0).When(x => x.DurationHours is not null);
+        RuleFor(x => x.ValidityMonths).GreaterThan(0).When(x => x.ValidityMonths is not null);
+    }
+}
