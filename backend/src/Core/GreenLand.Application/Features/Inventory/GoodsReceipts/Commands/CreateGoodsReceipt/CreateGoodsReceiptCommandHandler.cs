@@ -10,8 +10,9 @@ namespace GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.Create
 /// Confirming a goods receipt is the one place a PurchaseOrder's received quantities and the
 /// inventory ledger change together: for each line this records the receipt against the PO line
 /// (advancing PO status to PartiallyReceived/Received) and posts one Receipt InventoryTransaction.
-/// Both happen inside one DB transaction so a failure partway through leaves neither the PO nor the
-/// ledger in a half-updated state.
+/// Both happen inside the one DB transaction TransactionBehavior opens per command -- the handler
+/// must NOT open its own (nested BeginTransaction throws), and the advisory lock it takes is
+/// transaction-scoped so it holds until that pipeline transaction commits.
 /// </summary>
 public sealed class CreateGoodsReceiptCommandHandler(
     IUnitOfWork unitOfWork,
@@ -20,10 +21,7 @@ public sealed class CreateGoodsReceiptCommandHandler(
     IInventoryConcurrencyLock concurrencyLock)
     : IRequestHandler<CreateGoodsReceiptCommand, Result<Guid>>
 {
-    public async Task<Result<Guid>> Handle(CreateGoodsReceiptCommand request, CancellationToken cancellationToken) =>
-        await unitOfWork.ExecuteInTransactionAsync(ct => HandleInTransactionAsync(request, ct), cancellationToken);
-
-    private async Task<Result<Guid>> HandleInTransactionAsync(CreateGoodsReceiptCommand request, CancellationToken cancellationToken)
+    public async Task<Result<Guid>> Handle(CreateGoodsReceiptCommand request, CancellationToken cancellationToken)
     {
         var purchaseOrder = await dbContext.PurchaseOrders
             .Include(p => p.Lines)
