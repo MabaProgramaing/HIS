@@ -1,6 +1,8 @@
 export interface CreateGoodsReceiptLineInput {
   purchaseOrderLineId: string;
   quantity: number;
+  lotNumber: string | null;
+  expiryDate: string | null;
 }
 
 export interface CreateGoodsReceiptRequest {

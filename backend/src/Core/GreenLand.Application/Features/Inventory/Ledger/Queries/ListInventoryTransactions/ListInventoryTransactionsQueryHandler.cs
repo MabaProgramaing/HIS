@@ -41,6 +41,8 @@ public sealed class ListInventoryTransactionsQueryHandler(IApplicationDbContext 
                 x.t.ReferenceNumber,
                 x.t.ReasonCode,
                 x.t.ReversalOfTransactionId,
+                x.t.LotNumber,
+                x.t.ExpiryDate,
                 x.t.CreatedAt,
                 x.t.CreatedBy))
             .ToListAsync(cancellationToken);

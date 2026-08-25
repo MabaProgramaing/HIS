@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -43,6 +45,7 @@ const TRANSACTION_DIRECTION: Record<InventoryTransactionType, 'Inbound' | 'Outbo
     DatePipe,
     ButtonModule,
     CardModule,
+    DatePickerModule,
     InputTextModule,
     SelectModule,
     TableModule,
@@ -156,6 +159,25 @@ const TRANSACTION_DIRECTION: Record<InventoryTransactionType, 'Inbound' | 'Outbo
                 Reason Code
                 <input pInputText formControlName="reasonCode" placeholder="Optional..." />
               </label>
+
+              @if (showLotField()) {
+                <label class="ledger-page__field">
+                  Lot / Batch Number
+                  @if (lotRequired()) {
+                    <span class="ledger-page__required" aria-hidden="true">*</span>
+                  }
+                  <input pInputText formControlName="lotNumber" placeholder="Lot number..." />
+                </label>
+              }
+              @if (showExpiryField()) {
+                <label class="ledger-page__field" for="ledger-post-expiry-date">
+                  Expiry Date
+                  @if (expiryRequired()) {
+                    <span class="ledger-page__required" aria-hidden="true">*</span>
+                  }
+                  <p-datepicker inputId="ledger-post-expiry-date" formControlName="expiryDate" dateFormat="yy-mm-dd" />
+                </label>
+              }
 
               <p-button type="submit" [loading]="posting()" [disabled]="postForm.invalid" label="Post Transaction" />
             </form>
@@ -273,7 +295,25 @@ export class LedgerPage {
     quantity: [0, [Validators.required, Validators.min(0.0001)]],
     referenceNumber: [''],
     reasonCode: [''],
+    lotNumber: [''],
+    expiryDate: this.formBuilder.control<Date | null>(null),
   });
+
+  protected readonly selectedItem = computed(() => {
+    const itemId = this.itemControl.value;
+    return this.items().find((item) => item.id === itemId) ?? null;
+  });
+
+  private readonly selectedType = toSignal(this.postForm.controls.type.valueChanges, {
+    initialValue: this.postForm.controls.type.value,
+  });
+
+  protected readonly isInboundType = computed(() => TRANSACTION_DIRECTION[this.selectedType()] === 'Inbound');
+
+  protected readonly showLotField = computed(() => this.isInboundType() && !!this.selectedItem()?.lotTrackingRequired);
+  protected readonly showExpiryField = computed(() => this.isInboundType() && !!this.selectedItem()?.expiryTrackingRequired);
+  protected readonly lotRequired = computed(() => this.showLotField());
+  protected readonly expiryRequired = computed(() => this.showExpiryField());
 
   // Transactions arrive newest-first; walk backwards from the current balance to derive each
   // row's running balance without a dedicated backend endpoint (list order is unaffected).
@@ -319,6 +359,13 @@ export class LedgerPage {
     return TRANSACTION_DIRECTION[type];
   }
 
+  private toDateOnlyString(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   protected onSelectionChange(): void {
     const itemId = this.itemControl.value;
     const warehouseId = this.warehouseControl.value;
@@ -338,6 +385,16 @@ export class LedgerPage {
       return;
     }
 
+    if (this.lotRequired() && !this.postForm.controls.lotNumber.value.trim()) {
+      this.toastService.error('This item requires a lot number to be recorded on receipt.');
+      return;
+    }
+
+    if (this.expiryRequired() && !this.postForm.controls.expiryDate.value) {
+      this.toastService.error('This item requires an expiry date to be recorded on receipt.');
+      return;
+    }
+
     const value = this.postForm.getRawValue();
     this.posting.set(true);
 
@@ -351,13 +408,22 @@ export class LedgerPage {
           locationId: null,
           referenceNumber: value.referenceNumber || null,
           reasonCode: value.reasonCode || null,
+          lotNumber: value.lotNumber || null,
+          expiryDate: value.expiryDate ? this.toDateOnlyString(value.expiryDate) : null,
         },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success('Transaction posted.');
-          this.postForm.reset({ type: 'Receipt', quantity: 0, referenceNumber: '', reasonCode: '' });
+          this.postForm.reset({
+            type: 'Receipt',
+            quantity: 0,
+            referenceNumber: '',
+            reasonCode: '',
+            lotNumber: '',
+            expiryDate: null,
+          });
           this.posting.set(false);
           this.refresh(itemId, warehouseId);
         },

@@ -18,6 +18,8 @@ public sealed class InventoryTransactionConfiguration : IEntityTypeConfiguration
         builder.Property(t => t.Quantity).HasPrecision(18, 4).IsRequired();
         builder.Property(t => t.ReferenceNumber).HasMaxLength(64);
         builder.Property(t => t.ReasonCode).HasMaxLength(64);
+        builder.Property(t => t.LotNumber).HasMaxLength(100);
+        builder.Property(t => t.ExpiryDate);
 
         builder.Property(t => t.CreatedAt).IsRequired();
         builder.Property(t => t.RowVersion).IsConcurrencyToken();

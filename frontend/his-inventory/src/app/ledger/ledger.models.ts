@@ -12,6 +12,8 @@ export interface InventoryTransaction {
   referenceNumber: string | null;
   reasonCode: string | null;
   reversalOfTransactionId: string | null;
+  lotNumber: string | null;
+  expiryDate: string | null;
   createdAt: string;
   createdBy: string | null;
 }
@@ -116,4 +118,24 @@ export interface PostInventoryTransactionRequest {
   locationId: string | null;
   referenceNumber: string | null;
   reasonCode: string | null;
+  lotNumber: string | null;
+  expiryDate: string | null;
+}
+
+export interface ExpiringStockLine {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  lotNumber: string | null;
+  expiryDate: string;
+  daysUntilExpiry: number;
+  quantityOnHand: number;
+}
+
+export interface ExpiringStockReport {
+  totalRows: number;
+  lines: ExpiringStockLine[];
 }

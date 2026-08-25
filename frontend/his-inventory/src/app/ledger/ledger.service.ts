@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
+  ExpiringStockReport,
   InventoryTransaction,
   ItemMovementAnalysis,
   PostInventoryTransactionRequest,
@@ -51,6 +52,14 @@ export class LedgerService {
 
   getItemMovementAnalysis(itemId: string, monthsBack = 12): Observable<ItemMovementAnalysis> {
     return this.apiClient.get<ItemMovementAnalysis>('/inventory/ledger/item-analysis', { itemId, monthsBack });
+  }
+
+  getExpiringStock(warehouseId: string | null = null, withinDays = 90, search: string | null = null): Observable<ExpiringStockReport> {
+    return this.apiClient.get<ExpiringStockReport>('/inventory/ledger/expiring-stock', {
+      warehouseId: warehouseId ?? undefined,
+      withinDays,
+      search: search ?? undefined,
+    });
   }
 
   postTransaction(request: PostInventoryTransactionRequest, idempotencyKey: string): Observable<{ id: string }> {

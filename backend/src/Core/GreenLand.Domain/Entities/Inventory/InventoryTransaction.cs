@@ -26,6 +26,11 @@ public sealed class InventoryTransaction : AuditableEntity
 
     public Guid? ReversalOfTransactionId { get; private set; }
 
+    /// <summary>Lot/batch number this transaction's quantity belongs to. Captured, not yet used for FEFO picking.</summary>
+    public string? LotNumber { get; private set; }
+
+    public DateOnly? ExpiryDate { get; private set; }
+
     private InventoryTransaction()
     {
     }
@@ -38,7 +43,9 @@ public sealed class InventoryTransaction : AuditableEntity
         Guid? locationId = null,
         string? referenceNumber = null,
         string? reasonCode = null,
-        Guid? reversalOfTransactionId = null)
+        Guid? reversalOfTransactionId = null,
+        string? lotNumber = null,
+        DateOnly? expiryDate = null)
     {
         if (itemId == Guid.Empty)
             throw new ArgumentException("Item is required.", nameof(itemId));
@@ -58,7 +65,9 @@ public sealed class InventoryTransaction : AuditableEntity
             Quantity = quantity,
             ReferenceNumber = string.IsNullOrWhiteSpace(referenceNumber) ? null : referenceNumber.Trim(),
             ReasonCode = string.IsNullOrWhiteSpace(reasonCode) ? null : reasonCode.Trim(),
-            ReversalOfTransactionId = reversalOfTransactionId
+            ReversalOfTransactionId = reversalOfTransactionId,
+            LotNumber = string.IsNullOrWhiteSpace(lotNumber) ? null : lotNumber.Trim(),
+            ExpiryDate = expiryDate
         };
     }
 

@@ -14,6 +14,7 @@ public sealed class CreateGoodsReceiptCommandValidator : AbstractValidator<Creat
         {
             line.RuleFor(l => l.PurchaseOrderLineId).NotEmpty();
             line.RuleFor(l => l.Quantity).GreaterThan(0);
+            line.RuleFor(l => l.LotNumber).MaximumLength(100);
         });
     }
 }

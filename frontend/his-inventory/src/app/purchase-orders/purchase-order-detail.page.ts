@@ -5,10 +5,13 @@ import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { Item } from '../items/item.models';
+import { ItemService } from '../items/item.service';
 import { GoodsReceiptService } from './goods-receipt.service';
 import { PURCHASE_ORDER_STATUS_SEVERITY, PurchaseOrder, PurchaseOrderLine, PurchaseOrderStatus, TagSeverity } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
@@ -24,6 +27,7 @@ import { PurchaseOrderService } from './purchase-order.service';
     DatePipe,
     ButtonModule,
     CardModule,
+    DatePickerModule,
     InputTextModule,
     TableModule,
     TagModule,
@@ -116,6 +120,18 @@ import { PurchaseOrderService } from './purchase-order.service';
                         Quantity
                         <input [id]="'po-detail-line-qty-' + i" pInputText type="number" formControlName="quantity" />
                       </label>
+                      @if (lineRequiresLot(i)) {
+                        <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-lot-' + i">
+                          Lot / Batch Number <span class="purchase-order-detail__required" aria-hidden="true">*</span>
+                          <input [id]="'po-detail-line-lot-' + i" pInputText formControlName="lotNumber" />
+                        </label>
+                      }
+                      @if (lineRequiresExpiry(i)) {
+                        <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-expiry-' + i">
+                          Expiry Date <span class="purchase-order-detail__required" aria-hidden="true">*</span>
+                          <p-datepicker [inputId]="'po-detail-line-expiry-' + i" formControlName="expiryDate" dateFormat="yy-mm-dd" />
+                        </label>
+                      }
                     </div>
                   }
                 </div>
@@ -140,12 +156,14 @@ import { PurchaseOrderService } from './purchase-order.service';
 export class PurchaseOrderDetailPage {
   private readonly purchaseOrderService = inject(PurchaseOrderService);
   private readonly goodsReceiptService = inject(GoodsReceiptService);
+  private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly order = signal<PurchaseOrder | null>(null);
+  protected readonly items = signal<Item[]>([]);
   protected readonly actioning = signal(false);
   protected readonly receiving = signal(false);
 
@@ -171,6 +189,8 @@ export class PurchaseOrderDetailPage {
   }
 
   constructor() {
+    this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+
     const id = this.route.snapshot.paramMap.get('id');
 
     if (id) {
@@ -184,6 +204,19 @@ export class PurchaseOrderDetailPage {
 
   protected canReceive(order: PurchaseOrder): boolean {
     return order.status === 'Approved' || order.status === 'PartiallyReceived';
+  }
+
+  protected lineRequiresLot(index: number): boolean {
+    return !!this.itemForLine(index)?.lotTrackingRequired;
+  }
+
+  protected lineRequiresExpiry(index: number): boolean {
+    return !!this.itemForLine(index)?.expiryTrackingRequired;
+  }
+
+  private itemForLine(index: number): Item | undefined {
+    const line = this.remainingLines()[index];
+    return line ? this.items().find((item) => item.id === line.itemId) : undefined;
   }
 
   protected submit(id: string): void {
@@ -251,7 +284,13 @@ export class PurchaseOrderDetailPage {
     const remaining = this.remainingLines();
 
     const lines = value.lines
-      .map((line, index) => ({ purchaseOrderLineId: remaining[index].id, quantity: line.quantity }))
+      .map((line, index) => ({
+        purchaseOrderLineId: remaining[index].id,
+        quantity: line.quantity,
+        lotNumber: line.lotNumber || null,
+        expiryDate: line.expiryDate ? this.toDateOnlyString(line.expiryDate) : null,
+        index,
+      }))
       .filter((line) => line.quantity > 0);
 
     if (lines.length === 0) {
@@ -259,10 +298,29 @@ export class PurchaseOrderDetailPage {
       return;
     }
 
+    for (const line of lines) {
+      if (this.lineRequiresLot(line.index) && !line.lotNumber) {
+        this.toastService.error('This item requires a lot number to be recorded on receipt.');
+        return;
+      }
+
+      if (this.lineRequiresExpiry(line.index) && !line.expiryDate) {
+        this.toastService.error('This item requires an expiry date to be recorded on receipt.');
+        return;
+      }
+    }
+
     this.receiving.set(true);
 
+    const requestLines = lines.map(({ purchaseOrderLineId, quantity, lotNumber, expiryDate }) => ({
+      purchaseOrderLineId,
+      quantity,
+      lotNumber,
+      expiryDate,
+    }));
+
     this.goodsReceiptService
-      .create({ purchaseOrderId, referenceNumber: value.referenceNumber || null, lines }, crypto.randomUUID())
+      .create({ purchaseOrderId, referenceNumber: value.referenceNumber || null, lines: requestLines }, crypto.randomUUID())
       .subscribe({
         next: () => {
           this.toastService.success('Goods receipt confirmed.');
@@ -279,7 +337,16 @@ export class PurchaseOrderDetailPage {
   private createReceiveLineGroup() {
     return this.formBuilder.nonNullable.group({
       quantity: [0, [Validators.min(0)]],
+      lotNumber: [''],
+      expiryDate: this.formBuilder.control<Date | null>(null),
     });
+  }
+
+  private toDateOnlyString(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   private load(id: string): void {
