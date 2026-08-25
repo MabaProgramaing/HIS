@@ -52,10 +52,6 @@
   margin-left: 0.15em;
 }
 
-.employee-hire__select {
-  @include forms.select-control;
-}
-
 .employee-hire__actions {
   display: flex;
   justify-content: flex-end;
