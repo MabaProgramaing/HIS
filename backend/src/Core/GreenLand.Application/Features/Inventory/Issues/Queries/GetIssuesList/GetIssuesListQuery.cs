@@ -1,0 +1,16 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Issues.DTOs;
+
+namespace GreenLand.Application.Features.Inventory.Issues.Queries.GetIssuesList;
+
+public sealed record GetIssuesListQuery(
+    DateOnly? FromDate,
+    DateOnly? ToDate,
+    Guid? WarehouseId,
+    Guid? ItemId,
+    Guid? AfterId,
+    int PageSize = 20) : IQuery<Result<CursorPagedResult<IssueLineDto>>>, IRequirePermission
+{
+    public string PermissionCode => "inventory:issues:read";
+}

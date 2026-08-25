@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Inventory.Ledger.Commands.ReverseInventoryT
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockOverview;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.ListInventoryTransactions;
+using GreenLand.Application.Features.Inventory.Issues.Queries.GetIssuesList;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetExpiringStock;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetItemMovementAnalysis;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetStockValuation;
@@ -39,6 +40,27 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
         CancellationToken cancellationToken)
     {
         var query = new ListInventoryTransactionsQuery(itemId, warehouseId, afterId, pageSize == 0 ? 20 : pageSize);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Reports posted Issue transactions as a dedicated, filterable document list -- the same ledger
+    /// data as <see cref="ListTransactions"/> but restricted to stock issued out (to a department,
+    /// requester, etc.), using cursor pagination.
+    /// </summary>
+    /// <param name="fromDate">Optional inclusive lower bound on the transaction date.</param>
+    /// <param name="toDate">Optional inclusive upper bound on the transaction date.</param>
+    /// <param name="afterId">The <c>id</c> of the last issue from a previous page, to continue from.</param>
+    /// <param name="pageSize">Number of issues to return (default 20).</param>
+    [HttpGet("issues")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListIssues(
+        [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate, [FromQuery] Guid? warehouseId,
+        [FromQuery] Guid? itemId, [FromQuery] Guid? afterId, [FromQuery] int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetIssuesListQuery(fromDate, toDate, warehouseId, itemId, afterId, pageSize == 0 ? 20 : pageSize);
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }

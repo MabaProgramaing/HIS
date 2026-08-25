@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   ExpiringStockReport,
   InventoryTransaction,
+  IssueLine,
   ItemMovementAnalysis,
   PostInventoryTransactionRequest,
   StockBalance,
@@ -67,6 +68,21 @@ export class LedgerService {
     return this.apiClient.get<StockValuationReport>('/inventory/ledger/valuation', {
       warehouseId: warehouseId ?? undefined,
       search: search ?? undefined,
+    });
+  }
+
+  listIssues(
+    filters: { fromDate?: string | null; toDate?: string | null; warehouseId?: string | null; itemId?: string | null },
+    afterId: string | null = null,
+    pageSize = 20,
+  ): Observable<PaginatedResponse<IssueLine>> {
+    return this.apiClient.get<PaginatedResponse<IssueLine>>('/inventory/ledger/issues', {
+      fromDate: filters.fromDate ?? undefined,
+      toDate: filters.toDate ?? undefined,
+      warehouseId: filters.warehouseId ?? undefined,
+      itemId: filters.itemId ?? undefined,
+      afterId: afterId ?? undefined,
+      pageSize,
     });
   }
 

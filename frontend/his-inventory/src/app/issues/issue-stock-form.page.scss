@@ -1,0 +1,79 @@
+@use '../shared/inventory-page' as page;
+
+.issue-stock-form {
+  @include page.shell;
+  max-width: 40rem;
+}
+
+.issue-stock-form__header {
+  @include page.page-header;
+}
+
+.issue-stock-form__subtitle {
+  @include page.page-subtitle;
+}
+
+.issue-stock-form__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--gl-color-primary);
+  }
+}
+
+.issue-stock-form__card {
+  @include page.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  padding: var(--gl-space-6);
+}
+
+.issue-stock-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+
+  p-select,
+  input {
+    width: 100%;
+  }
+}
+
+.issue-stock-form__label {
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+}
+
+.issue-stock-form__required {
+  color: var(--gl-color-danger);
+}
+
+.issue-stock-form__balance {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  margin: 0;
+  padding: var(--gl-space-3) var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.issue-stock-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-3);
+  margin-inline-start: auto;
+}

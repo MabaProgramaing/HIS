@@ -257,7 +257,8 @@ public static class IdentitySeeder
         ("inventory:transfers:write", "Create warehouse-to-warehouse transfers."),
         ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages)."),
         ("inventory:cycle-counts:read", "View cycle counts."),
-        ("inventory:cycle-counts:write", "Create and manage the cycle counting workflow.")
+        ("inventory:cycle-counts:write", "Create and manage the cycle counting workflow."),
+        ("inventory:issues:read", "View the issue/consumption history report.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

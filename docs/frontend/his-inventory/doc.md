@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 15)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 16)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -18,7 +18,8 @@ pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`.
 14. RTL Infrastructure (app-shell direction toggle, PrimeNG RTL wiring) — **done, see below**.
 15. Hospital departments as destination warehouses (general mechanism, uses the Phase 13 type +
     Phase 5 transfer machinery) — **done, see below**.
-16-26. (not yet started — see the plan file for full phase descriptions)
+16. Dedicated Issue/Consumption Workflow & Report Page — **done, see below**.
+17-26. (not yet started — see the plan file for full phase descriptions)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -82,6 +83,90 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 16 of the second roadmap: Dedicated Issue/Consumption Workflow & Report Page.** The Issue
+  transaction type already existed on the ledger (`InventoryTransactionType.Issue`,
+  `PostInventoryTransactionCommand`), but it was buried in the generic "Post Transaction" dialog on
+  the Stock & Ledger page and the generic transaction-history table — there was no way to see "just
+  the issues" as their own document-like list, and no workflow purpose-built for "issuing stock out
+  to a department/requester."
+  - **Reuse-vs-new-command decision: reused the existing `PostInventoryTransactionCommand`, no new
+    backend command.** Read `PostInventoryTransactionCommandHandler.cs` in full first: it already
+    validates item/warehouse/location existence, enforces the negative-inventory guard on outbound
+    types via `GetStockBalanceQueryHandler.ComputeBalanceAsync`, and carries every field an issue
+    needs (`ItemId`, `WarehouseId`, `Quantity`, `ReferenceNumber`, `ReasonCode`, `LocationId`,
+    `LotNumber`, `ExpiryDate`). The only thing missing was frontend UX — a form that defaults
+    `Type` to `Issue` and frames the fields around "who/where the stock went" instead of a generic
+    reason-code form. Adding a new command would have duplicated the balance-guard/locking logic in
+    `PostInventoryTransactionCommandHandler` for no behavioral gain, so the new "Issue Stock" page
+    posts through the same endpoint with `type: 'Issue'` hardcoded and `ReferenceNumber` relabeled
+    "Issued To" (there is no separate department/requester field on the ledger — reusing
+    `ReferenceNumber` for this avoids a schema change for a single free-text label). Consequently
+    only one new permission was needed: `inventory:issues:read` for the new report query.
+    `inventory:issues:write` was deliberately NOT added — posting an issue is still gated by the
+    existing `inventory:ledger:write` on `PostInventoryTransactionCommand`, unchanged.
+  - **New backend read model**: `GetIssuesListQuery` / `GetIssuesListQueryHandler`
+    (`backend/src/Core/GreenLand.Application/Features/Inventory/Issues/Queries/GetIssuesList/`) — a
+    read-optimized, filtered view over `InventoryTransaction` restricted to `Type == Issue`, with
+    optional `FromDate`/`ToDate`/`WarehouseId`/`ItemId` filters and cursor pagination
+    (`AfterId`/`PageSize`, matching every other list query's convention). No new table — the ledger
+    remains the sole source of truth, per the phase's explicit scope boundary. `IssueLineDto`
+    (`.../Issues/DTOs/IssueLineDto.cs`) mirrors `InventoryTransactionDto`'s shape but adds
+    `ItemName`/`WarehouseName` (not just codes) since this is a standalone report page, not a
+    detail-drawer for an already-selected item/warehouse. Exposed as `GET
+    /api/v1/inventory/ledger/issues` on the existing `InventoryLedgerController`, alongside the
+    other ledger-adjacent reports (`shortages`, `expiring-stock`, `valuation`) — it didn't warrant a
+    separate controller.
+  - **SQLite-vs-Npgsql date-filter gotcha found and worked around**: filtering
+    `t.CreatedAt >= someDateTimeOffsetLiteral` directly in the LINQ query throws
+    `InvalidOperationException` ("could not be translated") against the SQLite provider used by the
+    test suite, even though the equivalent likely works against Npgsql in production. Rather than
+    risk a provider-specific query that passes in prod but is untested, or diverging queries between
+    test/prod, the handler filters `Type`/`WarehouseId`/`ItemId`/cursor in SQL (all of which do
+    translate), materializes with `.ToListAsync()`, then applies the date range filter against the
+    materialized list — the same pattern `GetItemMovementAnalysisQueryHandler` already uses for its
+    own `CreatedAt` range filters, so this isn't a new pattern, just extending an existing one to a
+    new handler. Documented inline in the handler so the next person touching a `CreatedAt` filter
+    doesn't reintroduce the untranslatable form.
+  - **Frontend**: two new pages under `frontend/his-inventory/src/app/issues/`:
+    - `issue-stock-form.page.ts` — a purpose-built "Issue Stock" form (item/warehouse pickers with
+      an inline on-hand-balance readout once both are chosen, quantity, "Issued To" as a required
+      free-text field, optional "Reason") — deliberately simpler than the generic Post Transaction
+      dialog (no transaction-type selector, no lot/expiry fields since Issue is an outbound type and
+      those only apply to inbound receipts). Posts immediately on submit, exactly like the generic
+      form already does — no draft/approval workflow, per the phase's explicit scope exclusion.
+    - `issues-list.page.ts` — a filtered report list (date range via two `p-datepicker`s, warehouse
+      and item `p-select` filters, a `p-table` of results with a "Load More" cursor-pagination
+      button) mirroring the Goods Receipts list page's filter-bar shape. Both pages use the shared
+      `inventory-page.scss` mixins (`page.shell`, `page.filter-bar`, `page.card`, etc.) for visual
+      consistency with every other Inventory screen, and logical CSS properties
+      (`margin-inline-start`, `text-align: end`) instead of physical ones so the pages are
+      RTL-correct from creation rather than needing retrofitting — matching the Phase 14 convention.
+      (`DirectionService` itself is app-shell-scoped and not injected per-page, as no existing
+      Inventory page does that; RTL-correctness at the page level means logical properties, which
+      these new files use throughout.)
+    - Wired into `frontend/his-inventory/src/app/app.routes.ts` (`/issues`, `/issues/new`) and
+      `frontend/his-inventory/src/app/shared/inventory-nav.component.ts` (new "Issues" nav entry).
+      `LedgerService` gained `listIssues(...)`; `ledger.models.ts` gained `IssueLine`.
+  - **Explicitly excluded, per the phase's stated scope**: no new domain entity/table (the ledger
+    stays the sole source of truth); no multi-step approve/reject workflow (an issue posts
+    immediately, exactly like today); no change to
+    `PostInventoryTransactionCommandHandler`'s validation/posting logic.
+  - **Verified for real**: `dotnet build -c Release` — 0 errors. `dotnet test -c Release --no-build`
+    run 3 consecutive times, all green, identical counts every run: **545 passed (Domain.Tests) +
+    481 passed (Application.Tests) = 1026 total, 0 failed, 0 skipped**, each run. New test file
+    `backend/tests/GreenLand.Application.Tests/Features/Inventory/Issues/GetIssuesListQueryHandlerTests.cs`
+    covers: only `Issue`-type transactions returned (not Receipt/Adjustment), warehouse filter,
+    item filter, date-range filter (both in-range and out-of-range), cursor pagination (page size,
+    `NextCursor`, no overlap between pages), and the empty-result case. Frontend: `nx run-many
+    --target=lint,test,build --projects=his-inventory --skip-nx-cache` — lint initially found a
+    `label-has-associated-control` violation (missing `inputId`/`for` pairing on the two new
+    `p-datepicker` filters) and two forbidden non-null assertions in the issue-stock form's submit
+    handler; both fixed (added `inputId`s, replaced `value.itemId!`/`value.warehouseId!` with an
+    explicit null-check-and-return). Final run: lint clean, 2/2 existing test suites passed
+    (no new frontend unit tests were added — this phase is UI wiring over already-tested backend
+    endpoints, consistent with how prior UI-only phases were verified), build succeeded with no
+    component-style budget warnings.
 
 - **Phase 15 of the second roadmap: Hospital Departments as Destination Warehouses.** The user
   clarified explicitly that the hospital's Pharmacy department already exists as its own full
