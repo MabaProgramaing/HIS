@@ -374,6 +374,47 @@ advances/credit notes/debit notes/refunds, purchase returns, supplier reconcilia
 payments (all listed under spec §14 but out of scope for this first vertical slice, same
 simplifications as the AR side).
 
+## Test coverage gap closed: Application-layer tests for the rest of Billing
+
+Flagged as an outstanding gap across the two AR/AP session-log entries above: Application-layer
+(SQLite-fixture) tests existed for AR and AP but for none of the earlier Financial Core features --
+Account, Currency, ExchangeRate, FiscalYear, FiscalPeriod, JournalEntry, CostCenter, ProfitCenter --
+meaning any EF-query-translation bug in those handlers (the same class of bug the AR slice's
+`ListSalesInvoicesQueryHandler` had) had zero automated safety net. Closed by adding 14 new test
+files (32 tests) across all 8 remaining features, under
+`backend/tests/GreenLand.Application.Tests/Features/Billing/`.
+
+Not exhaustive CRUD coverage for every handler -- scoped to the behavior most likely to actually
+break or regress:
+
+- **JournalEntries** (highest priority -- the posting engine): `CreateJournalEntryCommandHandler`
+  (balanced multi-line creation, non-posting-account rejection, non-base-currency without a rate
+  rejected, non-base-currency *with* a rate correctly converts to base-currency amounts, invalid/
+  valid cost center carried onto the line); `PostJournalEntryCommandHandler` (Approved → Posted,
+  closed-period rejection); `ReverseJournalEntryCommandHandler` (reversal is Posted with swapped
+  debit/credit and the original flips to Reversed); `GetJournalEntryByIdQueryHandler` (dimension
+  codes resolved onto each line, not just ids); `ListJournalEntriesQueryHandler` (the
+  `e.Lines.Sum(...)` correlated-subquery-in-projection pattern actually translates and totals
+  correctly through real SQLite -- a different EF-translation shape than the bug already found, so
+  worth confirming rather than assuming it's fine by analogy).
+- **ExchangeRates**: valid creation, base-currency rejection, duplicate-effective-date conflict.
+- **Currencies**: valid creation, duplicate code, second-base-currency rejection (spec §157 Never
+  Allow Silent Financial Mutation).
+- **FiscalYears**: valid creation, duplicate code; `ReopenFiscalYearCommandHandler` specifically,
+  since it's the one handler in this batch with a side effect beyond the DB write -- confirmed it
+  actually calls `IAuditService.RecordAsync` with the fiscal year's id in the metadata, and that an
+  invalid transition (reopening an already-Open year) fails *without* writing an audit event.
+- **FiscalPeriods**: Open → Closed transition and that `CanAcceptPostings` flips correctly with it,
+  already-Closed → Closed rejected.
+- **Accounts**: valid creation, duplicate code, non-existent parent rejected.
+- **CostCenters**: valid creation, valid parent/child hierarchy, non-existent parent rejected.
+- **ProfitCenters**: valid creation, duplicate code.
+
+Verified for real: `dotnet build` clean; `dotnet test` -- Domain 517/517 (unchanged, no domain code
+touched this slice), Application 441/441 (32 new, all passing on first run -- no bugs found this
+time, unlike the AR slice's list-handler bug this same gap was meant to catch retroactively). No
+migration, API, or frontend changes -- this slice is test-only.
+
 ## Session log
 
 ### 2026-08-25
@@ -553,3 +594,19 @@ simplifications as the AR side).
   FiscalYear/Period, JournalEntry, ExchangeRate, CostCenter/ProfitCenter) is now the most-flagged
   outstanding item across two slices running, (b) FX gain/loss + period-end revaluation, or
   (c) Step 10 (Inventory accounting integration) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-25 (continued)
+- Continued same-day: chose (a) -- the test-coverage gap had now been flagged as the top
+  next-session candidate across two consecutive slices without being addressed, so closed it before
+  adding more surface area. Added 32 Application-layer tests across the 8 Billing features that had
+  never had any (see "Test coverage gap closed" above), prioritized by risk rather than exhaustive
+  per-handler coverage -- heaviest on `JournalEntries` since it's the posting engine, lighter on
+  simple CRUD features like `ProfitCenters`.
+- Verified for real: `dotnet build` clean; `dotnet test` -- Domain 517/517 (unchanged, no domain
+  code touched), Application 441/441 (32 new, all green on the first run). No migration, API, or
+  frontend changes were needed since this slice added no new behavior, only tests for existing
+  behavior -- so no live-API or browser verification pass was needed either, unlike every feature
+  slice before it.
+- The most-flagged outstanding gap is now closed. Next-session candidates, unchanged from before
+  except (a) is now done: (b) FX gain/loss + period-end revaluation (spec §46), or (c) Step 10
+  (Inventory accounting integration) or Step 11 (Sales), continuing Phase 2 breadth beyond AR/AP.
