@@ -18,10 +18,6 @@
   @include page.page-subtitle;
 }
 
-.supplier-page__grid {
-  @include layout.sidebar-grid;
-}
-
 .supplier-page__card-header {
   @include layout.card-header;
 }

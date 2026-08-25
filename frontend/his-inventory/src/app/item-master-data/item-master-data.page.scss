@@ -18,10 +18,12 @@
   @include page.page-subtitle;
 }
 
-// Two-column grid --------------------------------------------------------
+// Actions -----------------------------------------------------------------
 
-.master-data-page__grid {
-  @include layout.sidebar-grid;
+.master-data-page__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--gl-space-4);
 }
 
 .master-data-page__card-header {

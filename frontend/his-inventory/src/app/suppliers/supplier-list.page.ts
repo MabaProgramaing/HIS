@@ -6,6 +6,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -27,6 +28,7 @@ import { SupplierService } from './supplier.service';
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -45,46 +47,52 @@ import { SupplierService } from './supplier.service';
             <h1>Suppliers</h1>
             <p class="supplier-page__subtitle">Manage supplier records used on purchase orders.</p>
           </div>
+          <p-button icon="pi pi-plus" label="New Supplier" (onClick)="openNewSupplierDialog()" />
         </header>
 
-        <div class="supplier-page__grid">
-          <p-card [header]="editingSupplierId() ? 'Edit Supplier' : 'New Supplier'">
-            <p class="supplier-page__hint">Suppliers are the vendors items are purchased from; they appear as choices when creating purchase orders.</p>
-            <form [formGroup]="form" (ngSubmit)="saveSupplier()" class="supplier-page__form">
-              @if (!editingSupplierId()) {
-                <label class="supplier-page__field">
-                  Code <span class="supplier-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="code" />
-                </label>
+        <p-dialog
+          [(visible)]="supplierDialogVisible"
+          (onHide)="cancelEditSupplier()"
+          [modal]="true"
+          [style]="{ width: '28rem' }"
+          [header]="editingSupplierId() ? 'Edit Supplier' : 'New Supplier'"
+        >
+          <p class="supplier-page__hint">Suppliers are the vendors items are purchased from; they appear as choices when creating purchase orders.</p>
+          <form [formGroup]="form" (ngSubmit)="saveSupplier()" class="supplier-page__form">
+            @if (!editingSupplierId()) {
+              <label class="supplier-page__field">
+                Code <span class="supplier-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="code" />
+              </label>
+            }
+            <label class="supplier-page__field">
+              Name <span class="supplier-page__required" aria-hidden="true">*</span>
+              <input pInputText formControlName="name" />
+            </label>
+            <label class="supplier-page__field">
+              Contact Email
+              <input pInputText type="email" formControlName="contactEmail" />
+            </label>
+            <label class="supplier-page__field">
+              Contact Phone
+              <input pInputText formControlName="contactPhone" />
+            </label>
+
+            <div class="supplier-page__form-actions">
+              @if (editingSupplierId()) {
+                <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="supplierDialogVisible.set(false)" />
               }
-              <label class="supplier-page__field">
-                Name <span class="supplier-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
-              </label>
-              <label class="supplier-page__field">
-                Contact Email
-                <input pInputText type="email" formControlName="contactEmail" />
-              </label>
-              <label class="supplier-page__field">
-                Contact Phone
-                <input pInputText formControlName="contactPhone" />
-              </label>
+              <p-button
+                type="submit"
+                [loading]="creating()"
+                [disabled]="form.invalid"
+                [label]="editingSupplierId() ? 'Save Changes' : 'Add Supplier'"
+              />
+            </div>
+          </form>
+        </p-dialog>
 
-              <div class="supplier-page__form-actions">
-                @if (editingSupplierId()) {
-                  <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelEditSupplier()" />
-                }
-                <p-button
-                  type="submit"
-                  [loading]="creating()"
-                  [disabled]="form.invalid"
-                  [label]="editingSupplierId() ? 'Save Changes' : 'Add Supplier'"
-                />
-              </div>
-            </form>
-          </p-card>
-
-          <p-card>
+        <p-card>
             <ng-template #header>
               <div class="supplier-page__card-header">
                 <span class="supplier-page__card-title">Suppliers</span>
@@ -155,14 +163,13 @@ import { SupplierService } from './supplier.service';
                     <div class="supplier-page__empty">
                       <span class="inventory-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
                       <p class="inventory-empty__title">No suppliers yet</p>
-                      <p class="inventory-empty__subtitle">Add one using the form on the left.</p>
+                      <p class="inventory-empty__subtitle">Add one using the 'New Supplier' button above.</p>
                     </div>
                   </td>
                 </tr>
               </ng-template>
             </p-table>
           </p-card>
-        </div>
       </div>
     </gl-app-shell-layout>
   `,
@@ -179,6 +186,7 @@ export class SupplierListPage {
   protected readonly showInactive = signal(false);
   protected readonly search = signal('');
   protected readonly editingSupplierId = signal<string | null>(null);
+  protected readonly supplierDialogVisible = signal(false);
 
   private readonly searchChanged = new Subject<string>();
 
@@ -207,6 +215,11 @@ export class SupplierListPage {
     this.load();
   }
 
+  protected openNewSupplierDialog(): void {
+    this.cancelEditSupplier();
+    this.supplierDialogVisible.set(true);
+  }
+
   protected startEditSupplier(supplier: Supplier): void {
     this.editingSupplierId.set(supplier.id);
     this.form.patchValue({
@@ -215,6 +228,7 @@ export class SupplierListPage {
       contactEmail: supplier.contactEmail ?? '',
       contactPhone: supplier.contactPhone ?? '',
     });
+    this.supplierDialogVisible.set(true);
   }
 
   protected cancelEditSupplier(): void {
@@ -254,6 +268,7 @@ export class SupplierListPage {
         this.form.reset();
         this.editingSupplierId.set(null);
         this.creating.set(false);
+        this.supplierDialogVisible.set(false);
         this.load();
       },
       error: () => {
