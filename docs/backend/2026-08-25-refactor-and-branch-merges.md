@@ -1,0 +1,66 @@
+# Refactoring pass + branch merges (2026-08-25)
+
+## Branches merged into main
+
+- **7mza** (inventory Phases 1-3): `dotnet test` now runs in CI (was build-only), item barcode
+  + lookup endpoint, XML docs + `ProducesResponseType` on inventory controllers, and a fix for a
+  live Stock Overview 500 (a conditional inside a `GroupBy`/`Sum` still on `IQueryable`, which
+  Npgsql can't translate).
+- **Arikat** (HR Phases 9-11): Compensation & Benefits, Performance & Talent, Employee Relations
+  & Occupational Health (backend + frontend). Recurring `hr-nav` conflict resolved as before --
+  new links joined the shared `gl-module-nav` list with PrimeIcons rather than the emoji nav.
+- **feature/emr**: stale PROGRESS.md note fix.
+
+Snapshot verified after each merge with `dotnet ef migrations has-pending-model-changes`.
+
+## Findings and fixes
+
+### P1 — Correctness
+
+**Inventory commands 500ing under the shared transaction pipeline.** The three inventory
+handlers (post transaction, reverse transaction, create goods receipt) predate the MediatR
+`TransactionBehavior` the EMR module added, and each opened its own transaction via
+`ExecuteInTransactionAsync`. With the pipeline already holding one per command, the nested
+`BeginTransaction` throws "connection is already in a transaction" -- so every ledger post,
+reversal, and goods-receipt confirmation had been returning 500 since that merge. Handlers now
+rely on the pipeline's transaction; their pg advisory lock is transaction-scoped, so atomicity
+and lock lifetime are unchanged. A new test sends the command through a mediator configured with
+`TransactionBehavior` (direct handler tests bypass the pipeline, which is why none caught it).
+
+### P2 — Security
+
+**Entire Inventory API was unauthenticated.** All nine inventory controllers shipped without
+`[Authorize]` while every EMR/HR controller has it. Confirmed live: `GET /inventory/items`
+returned 200 with no token in production, HR's equivalent correctly returned 401. Added
+`[Authorize]` to match the rest of the API. Finer-grained per-command `IRequirePermission` (the
+seeded `module:inventory` permission) remains a separate follow-up -- inventory commands don't
+implement it yet, unlike EMR (120 uses) and HR (533).
+
+### P5 — Warning cleanup
+
+The merges raised the backend warning count from 8 to 36. Back down to the 6 pre-existing
+API-versioning analyzer suggestions (AV0013/15/16/29/30 -- config choices, out of scope):
+
+- **PayrollCalculationRunner** CS8602 possible-null-deref: the null-check went through an
+  intermediate bool the compiler couldn't follow across; checking `existingPayslip is null`
+  directly narrows it, same behavior.
+- **ConsultationsController** CS0108: the POST action `Request` hid `ControllerBase.Request`;
+  renamed to `RequestConsultation` (no route/nameof dependency).
+- **LeaveWorkingDaysCalculator** CS1734: paramref to a non-existent parameter.
+- CS1573 (partial param docs) added to the two projects' existing CS1591 `NoWarn` -- same
+  "document the non-obvious params only" convention the EMR controllers already follow.
+
+## Deliberately NOT done
+
+- **No generic CRUD service extraction** for the 67 near-identical HR frontend services. Each has
+  its own URLs/types/signatures and already sits on the shared `ApiClient`; a deeper abstraction
+  would trade readability for a few saved lines (wrong-abstraction risk).
+- **No splitting of the large HR page components.** Their size is mostly inline template for
+  genuinely complex screens; splitting to cut line count is not a real improvement, and they're
+  actively-developed Arikat work.
+
+## Validation
+
+Backend build: 0 errors, 6 (pre-existing) warnings. Backend tests: 836/836
+(Domain 450, Application 386). Frontend build (production) / test / lint: 8/8 each.
+No intentional external behavior changes beyond the two bug/security fixes above.
