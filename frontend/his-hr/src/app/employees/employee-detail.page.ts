@@ -9,7 +9,7 @@ import { OrgUnit } from '../org-units/org-unit.models';
 import { OrgUnitService } from '../org-units/org-unit.service';
 import { Position } from '../positions/position.models';
 import { PositionService } from '../positions/position.service';
-import { EMPLOYEE_TYPES, EMPLOYMENT_STATUSES, Employee, GENDERS } from './employee.models';
+import { EMPLOYEE_TYPES, EMPLOYMENT_STATUSES, Employee, GENDERS, TRANSFER_CHANGE_TYPES } from './employee.models';
 import { EmployeeService } from './employee.service';
 
 @Component({
@@ -156,6 +156,15 @@ import { EmployeeService } from './employee.service';
               </div>
               <div class="employee-detail__row">
                 <gl-input label="Reason" formControlName="reason" placeholder="e.g. Promotion, Department transfer" />
+                <label class="employee-detail__field">
+                  Change Type (optional)
+                  <select class="employee-detail__select" formControlName="changeType">
+                    <option [ngValue]="null">— (unclassified)</option>
+                    @for (t of changeTypes; track t.value) {
+                      <option [ngValue]="t.value">{{ t.label }}</option>
+                    }
+                  </select>
+                </label>
               </div>
               <div class="employee-detail__form-actions">
                 <gl-button [loading]="transferring()" [disabled]="transferForm.invalid" (pressed)="transfer()">
@@ -198,6 +207,7 @@ export class EmployeeDetailPage {
   protected readonly genders = GENDERS;
   protected readonly employeeTypes = EMPLOYEE_TYPES;
   protected readonly employmentStatuses = EMPLOYMENT_STATUSES;
+  protected readonly changeTypes = TRANSFER_CHANGE_TYPES;
   protected readonly employee = signal<Employee | null>(null);
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -245,6 +255,7 @@ export class EmployeeDetailPage {
     fte: [1.0, [Validators.required, Validators.min(0.01), Validators.max(1)]],
     effectiveDate: ['', Validators.required],
     reason: [''],
+    changeType: [null as number | null],
   });
 
   constructor() {
@@ -403,6 +414,7 @@ export class EmployeeDetailPage {
         fte: value.fte,
         effectiveDate: value.effectiveDate,
         reason: value.reason || null,
+        changeType: value.changeType,
       })
       .subscribe({
         next: () => {

@@ -69,7 +69,11 @@ try
     builder.Services.AddControllers()
         .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.AddEndpointsApiExplorer();
-    builder.Services.AddSwaggerGen();
+    builder.Services.AddSwaggerGen(options =>
+    {
+        foreach (var xmlFile in Directory.GetFiles(AppContext.BaseDirectory, "GreenLand.*.xml"))
+            options.IncludeXmlComments(xmlFile);
+    });
     builder.Services.AddOpenApi();
 
     builder.Services.AddApiVersioning(options =>

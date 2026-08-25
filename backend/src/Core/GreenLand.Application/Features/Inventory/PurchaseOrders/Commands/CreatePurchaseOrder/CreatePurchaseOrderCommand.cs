@@ -6,4 +6,7 @@ namespace GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.Creat
 public sealed record CreatePurchaseOrderLineInput(Guid ItemId, decimal OrderedQuantity);
 
 public sealed record CreatePurchaseOrderCommand(
-    Guid SupplierId, Guid WarehouseId, IReadOnlyList<CreatePurchaseOrderLineInput> Lines) : ICommand<Result<Guid>>;
+    Guid SupplierId, Guid WarehouseId, IReadOnlyList<CreatePurchaseOrderLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission
+{
+    public string PermissionCode => "inventory:purchase-orders:write";
+}

@@ -12,6 +12,8 @@ public sealed class Item : AuditableEntity
 
     public string? Description { get; private set; }
 
+    public string? Barcode { get; private set; }
+
     public Guid CategoryId { get; private set; }
 
     public Guid BaseUomId { get; private set; }
@@ -37,7 +39,8 @@ public sealed class Item : AuditableEntity
         string? description = null,
         bool lotTrackingRequired = false,
         bool expiryTrackingRequired = false,
-        decimal? minQuantity = null)
+        decimal? minQuantity = null,
+        string? barcode = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Item code is required.", nameof(code));
@@ -60,6 +63,7 @@ public sealed class Item : AuditableEntity
             Name = name.Trim(),
             ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim(),
             Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
+            Barcode = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim(),
             CategoryId = categoryId,
             BaseUomId = baseUomId,
             LotTrackingRequired = lotTrackingRequired,
@@ -77,7 +81,8 @@ public sealed class Item : AuditableEntity
         string? description,
         bool lotTrackingRequired,
         bool expiryTrackingRequired,
-        decimal? minQuantity)
+        decimal? minQuantity,
+        string? barcode)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Item name is required.", nameof(name));
@@ -96,6 +101,7 @@ public sealed class Item : AuditableEntity
         BaseUomId = baseUomId;
         ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim();
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        Barcode = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim();
         LotTrackingRequired = lotTrackingRequired;
         ExpiryTrackingRequired = expiryTrackingRequired;
         MinQuantity = minQuantity;

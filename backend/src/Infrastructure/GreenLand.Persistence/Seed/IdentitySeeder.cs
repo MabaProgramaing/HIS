@@ -202,7 +202,58 @@ public static class IdentitySeeder
         ("hr:loans:read", "View employee loans and salary/emergency advances."),
         ("hr:loans:write", "Create employee loans/advances and drive them through approval and disbursement."),
         ("hr:expense-claims:read", "View expense claims, their lines, and approval history."),
-        ("hr:expense-claims:write", "Submit expense claims and drive them through approval and reimbursement.")
+        ("hr:expense-claims:write", "Submit expense claims and drive them through approval and reimbursement."),
+        ("hr:performance-reviews:read", "View performance review cycles and reviews."),
+        ("hr:performance-reviews:write", "Manage review cycles and drive a performance review through scoring, submission, and acknowledgement."),
+        ("hr:goals:read", "View performance goals and their progress history."),
+        ("hr:goals:write", "Create goals and record progress updates and ratings against them."),
+        ("hr:calibration:read", "View calibration sessions and score adjustments."),
+        ("hr:calibration:write", "Open/close calibration sessions and record calibrated score adjustments."),
+        ("hr:performance-improvement-plans:read", "View performance improvement plans and their objectives."),
+        ("hr:performance-improvement-plans:write", "Create PIPs, manage objectives, and close a plan's outcome."),
+        ("hr:training:read", "View the training catalog, sessions, and enrollments."),
+        ("hr:training:write", "Manage the training catalog, schedule sessions, and enroll/record outcomes."),
+        ("hr:career-development:read", "View career development plans and their activities."),
+        ("hr:career-development:write", "Manage career development plans and their activities."),
+        ("hr:succession-planning:read", "View succession plans and candidates."),
+        ("hr:succession-planning:write", "Manage succession plans and candidate assessments."),
+        ("hr:promotions:read", "View promotion history."),
+        ("hr:promotions:write", "Promote an employee to a higher-graded position, optionally proposing a compensation change."),
+        ("hr:disciplinary:read", "View disciplinary cases and their actions."),
+        ("hr:disciplinary:write", "Manage disciplinary cases through investigation, hearing, decision, HR-approved actions, appeal, and closure."),
+        ("hr:grievances:read", "View grievances and their investigation notes."),
+        ("hr:grievances:write", "File grievances and drive them through investigation, escalation, resolution, dismissal, and appeal."),
+        ("hr:occupational-health:read", "View occupational health assessments."),
+        ("hr:occupational-health:write", "Schedule, complete, and cancel occupational health assessments."),
+        ("hr:vaccinations:read", "View employee vaccination records."),
+        ("hr:vaccinations:write", "Record vaccination doses and titer/immunity results."),
+        ("hr:exposure-incidents:read", "View exposure incidents and their follow-up tests."),
+        ("hr:exposure-incidents:write", "Manage exposure incidents through assessment, work restrictions, follow-up testing, clearance, and closure."),
+        ("hr:workplace-safety:read", "View workplace safety incidents."),
+        ("hr:workplace-safety:write", "Manage workplace safety incidents through investigation, corrective/preventive actions, and closure.")
+    ];
+
+    private static readonly (string Code, string Description)[] InventoryPermissions =
+    [
+        ("inventory:items:read", "View inventory items and look them up by barcode."),
+        ("inventory:items:write", "Create, update, and retire inventory items."),
+        ("inventory:item-categories:read", "View item categories."),
+        ("inventory:item-categories:write", "Create, update, and retire item categories."),
+        ("inventory:units-of-measure:read", "View units of measure."),
+        ("inventory:units-of-measure:write", "Create, update, and retire units of measure."),
+        ("inventory:warehouses:read", "View warehouses."),
+        ("inventory:warehouses:write", "Create, update, and retire warehouses."),
+        ("inventory:warehouse-locations:read", "View warehouse locations."),
+        ("inventory:warehouse-locations:write", "Create, update, and retire warehouse locations."),
+        ("inventory:suppliers:read", "View suppliers."),
+        ("inventory:suppliers:write", "Create, update, and retire suppliers."),
+        ("inventory:purchase-orders:read", "View purchase orders."),
+        ("inventory:purchase-orders:write", "Create, submit, approve, and cancel purchase orders."),
+        ("inventory:goods-receipts:read", "View goods receipts."),
+        ("inventory:goods-receipts:write", "Confirm goods receipts against purchase orders."),
+        ("inventory:ledger:read", "View stock balances and the inventory transaction ledger."),
+        ("inventory:ledger:write", "Post and reverse inventory transactions."),
+        ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages).")
     ];
 
     private const string AdministratorRoleName = "Administrator";
@@ -215,7 +266,7 @@ public static class IdentitySeeder
         CancellationToken cancellationToken = default)
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
-        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions);
+        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))

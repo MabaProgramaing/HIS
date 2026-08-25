@@ -20,10 +20,9 @@ public sealed class PostInventoryTransactionCommandHandler(
     IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IInventoryConcurrencyLock concurrencyLock)
     : IRequestHandler<PostInventoryTransactionCommand, Result<Guid>>
 {
-    public async Task<Result<Guid>> Handle(PostInventoryTransactionCommand request, CancellationToken cancellationToken) =>
-        await unitOfWork.ExecuteInTransactionAsync(ct => HandleInTransactionAsync(request, ct), cancellationToken);
-
-    private async Task<Result<Guid>> HandleInTransactionAsync(PostInventoryTransactionCommand request, CancellationToken cancellationToken)
+    // Runs inside TransactionBehavior's per-command transaction; the advisory lock below is
+    // transaction-scoped, so it holds until that transaction commits or rolls back.
+    public async Task<Result<Guid>> Handle(PostInventoryTransactionCommand request, CancellationToken cancellationToken)
     {
         await concurrencyLock.AcquireAsync(request.ItemId, request.WarehouseId, cancellationToken);
 

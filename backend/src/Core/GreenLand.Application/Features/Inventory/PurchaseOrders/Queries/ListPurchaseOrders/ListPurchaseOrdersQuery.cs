@@ -11,4 +11,7 @@ public sealed record ListPurchaseOrdersQuery(
     Guid? WarehouseId,
     string? Search,
     Guid? AfterId,
-    int PageSize = 20) : IQuery<Result<CursorPagedResult<PurchaseOrderSummaryDto>>>;
+    int PageSize = 20) : IQuery<Result<CursorPagedResult<PurchaseOrderSummaryDto>>>, IRequirePermission
+{
+    public string PermissionCode => "inventory:purchase-orders:read";
+}

@@ -4,4 +4,7 @@ using GreenLand.Application.Features.Inventory.Items.DTOs;
 
 namespace GreenLand.Application.Features.Inventory.Items.Queries.GetItemById;
 
-public sealed record GetItemByIdQuery(Guid Id) : IQuery<Result<ItemDto>>;
+public sealed record GetItemByIdQuery(Guid Id) : IQuery<Result<ItemDto>>, IRequirePermission
+{
+    public string PermissionCode => "inventory:items:read";
+}

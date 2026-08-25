@@ -38,22 +38,7 @@ public sealed class ListItemsQueryHandler(IApplicationDbContext dbContext)
         var items = await query
             .OrderBy(i => i.Code).ThenBy(i => i.Id)
             .Take(pageSize + 1)
-            .Join(dbContext.ItemCategories.AsNoTracking(), i => i.CategoryId, c => c.Id, (i, c) => new { i, c })
-            .Join(dbContext.UnitsOfMeasure.AsNoTracking(), x => x.i.BaseUomId, u => u.Id, (x, u) => new ItemDto(
-                x.i.Id,
-                x.i.Code,
-                x.i.Name,
-                x.i.ArabicName,
-                x.i.Description,
-                x.i.CategoryId,
-                x.c.Name,
-                x.i.BaseUomId,
-                u.Code,
-                x.i.LotTrackingRequired,
-                x.i.ExpiryTrackingRequired,
-                x.i.MinQuantity,
-                x.i.IsActive,
-                x.i.CreatedAt))
+            .ProjectToDto(dbContext)
             .ToListAsync(cancellationToken);
 
         var hasMore = items.Count > pageSize;

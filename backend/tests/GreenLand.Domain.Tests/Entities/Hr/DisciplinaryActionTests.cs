@@ -1,0 +1,174 @@
+using GreenLand.Domain.Entities.Hr;
+
+namespace GreenLand.Domain.Tests.Entities.Hr;
+
+public class DisciplinaryActionTests
+{
+    [Fact]
+    public void Create_Suspension_WithoutDates_Throws()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            DisciplinaryAction.Create(Guid.NewGuid(), DisciplinaryActionType.Suspension, "3-day suspension", null, null));
+    }
+
+    [Fact]
+    public void Create_Suspension_WithEndBeforeStart_Throws()
+    {
+        var start = new DateOnly(2026, 2, 10);
+        var end = new DateOnly(2026, 2, 5);
+
+        Assert.Throws<ArgumentException>(() =>
+            DisciplinaryAction.Create(Guid.NewGuid(), DisciplinaryActionType.Suspension, "3-day suspension", start, end));
+    }
+
+    [Fact]
+    public void Create_NonSuspension_WithDates_Throws()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            DisciplinaryAction.Create(Guid.NewGuid(), DisciplinaryActionType.WrittenWarning, "Written warning", new DateOnly(2026, 2, 1), null));
+    }
+
+    [Fact]
+    public void Create_Valid_StartsProposed()
+    {
+        var action = CreateValidAction();
+
+        Assert.Equal(DisciplinaryActionStatus.Proposed, action.Status);
+    }
+
+    [Fact]
+    public void ApproveByHr_FromProposed_MovesToHrApproved()
+    {
+        var action = CreateValidAction();
+
+        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+
+        Assert.Equal(DisciplinaryActionStatus.HrApproved, action.Status);
+    }
+
+    [Fact]
+    public void ApproveByHr_WhenAlreadyApproved_Throws()
+    {
+        var action = CreateValidAction();
+        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+
+        Assert.Throws<InvalidOperationException>(() => action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void RejectByHr_FromProposed_MovesToRejected()
+    {
+        var action = CreateValidAction();
+
+        action.RejectByHr("Insufficient evidence");
+
+        Assert.Equal(DisciplinaryActionStatus.Rejected, action.Status);
+    }
+
+    [Fact]
+    public void Issue_BeforeHrApproval_Throws()
+    {
+        var action = CreateValidAction();
+
+        Assert.Throws<InvalidOperationException>(() => action.Issue(DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void Issue_AfterHrApproval_MovesToIssued()
+    {
+        var action = CreateValidAction();
+        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+
+        action.Issue(DateTimeOffset.UtcNow);
+
+        Assert.Equal(DisciplinaryActionStatus.Issued, action.Status);
+    }
+
+    [Fact]
+    public void FileAppeal_BeforeIssued_Throws()
+    {
+        var action = CreateValidAction();
+        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+
+        Assert.Throws<InvalidOperationException>(() => action.FileAppeal("Disagree with severity", DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void FileAppeal_AfterIssued_MovesToAppealed()
+    {
+        var action = CreateValidAction();
+        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.Issue(DateTimeOffset.UtcNow);
+
+        action.FileAppeal("Disagree with severity", DateTimeOffset.UtcNow);
+
+        Assert.Equal(DisciplinaryActionStatus.Appealed, action.Status);
+    }
+
+    [Fact]
+    public void ResolveAppeal_BeforeAppealFiled_Throws()
+    {
+        var action = CreateValidAction();
+        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.Issue(DateTimeOffset.UtcNow);
+
+        Assert.Throws<InvalidOperationException>(() => action.ResolveAppeal(DisciplinaryAppealOutcome.Upheld, null, DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void ResolveAppeal_AfterAppealFiled_MovesToAppealResolved()
+    {
+        var action = CreateValidAction();
+        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.Issue(DateTimeOffset.UtcNow);
+        action.FileAppeal("Disagree with severity", DateTimeOffset.UtcNow);
+
+        action.ResolveAppeal(DisciplinaryAppealOutcome.Modified, "Reduced to written warning", DateTimeOffset.UtcNow);
+
+        Assert.Equal(DisciplinaryActionStatus.AppealResolved, action.Status);
+    }
+
+    [Theory]
+    [InlineData(DisciplinaryActionStatus.Proposed, true)]
+    [InlineData(DisciplinaryActionStatus.HrApproved, true)]
+    [InlineData(DisciplinaryActionStatus.Appealed, true)]
+    [InlineData(DisciplinaryActionStatus.Rejected, false)]
+    [InlineData(DisciplinaryActionStatus.Issued, false)]
+    [InlineData(DisciplinaryActionStatus.AppealResolved, false)]
+    public void IsOpen_ReflectsStatus(DisciplinaryActionStatus status, bool expectedOpen)
+    {
+        var action = CreateValidAction();
+
+        switch (status)
+        {
+            case DisciplinaryActionStatus.Proposed:
+                break;
+            case DisciplinaryActionStatus.HrApproved:
+                action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+                break;
+            case DisciplinaryActionStatus.Rejected:
+                action.RejectByHr("No basis");
+                break;
+            case DisciplinaryActionStatus.Issued:
+                action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+                action.Issue(DateTimeOffset.UtcNow);
+                break;
+            case DisciplinaryActionStatus.Appealed:
+                action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+                action.Issue(DateTimeOffset.UtcNow);
+                action.FileAppeal("Disagree", DateTimeOffset.UtcNow);
+                break;
+            case DisciplinaryActionStatus.AppealResolved:
+                action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+                action.Issue(DateTimeOffset.UtcNow);
+                action.FileAppeal("Disagree", DateTimeOffset.UtcNow);
+                action.ResolveAppeal(DisciplinaryAppealOutcome.Upheld, null, DateTimeOffset.UtcNow);
+                break;
+        }
+
+        Assert.Equal(expectedOpen, action.IsOpen);
+    }
+
+    private static DisciplinaryAction CreateValidAction() =>
+        DisciplinaryAction.Create(Guid.NewGuid(), DisciplinaryActionType.WrittenWarning, "Written warning for tardiness", null, null);
+}

@@ -33,6 +33,10 @@ jobs:
         working-directory: backend
         run: dotnet build GreenLand.slnx -c Release
 
+      - name: Test backend
+        working-directory: backend
+        run: dotnet test GreenLand.slnx -c Release --no-build
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -46,6 +50,10 @@ jobs:
       - name: Install frontend deps
         working-directory: frontend
         run: npm ci
+
+      - name: Lint & test frontend
+        working-directory: frontend
+        run: npx nx run-many --target=lint,test --all
 
       - name: Build frontend (staging domain)
         working-directory: frontend

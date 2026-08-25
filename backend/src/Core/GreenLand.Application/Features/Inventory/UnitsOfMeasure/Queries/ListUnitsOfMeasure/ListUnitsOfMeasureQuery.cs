@@ -5,4 +5,7 @@ using GreenLand.Application.Features.Inventory.UnitsOfMeasure.DTOs;
 namespace GreenLand.Application.Features.Inventory.UnitsOfMeasure.Queries.ListUnitsOfMeasure;
 
 public sealed record ListUnitsOfMeasureQuery(bool IncludeInactive = false, string? Search = null)
-    : IQuery<Result<IReadOnlyList<UnitOfMeasureDto>>>;
+    : IQuery<Result<IReadOnlyList<UnitOfMeasureDto>>>, IRequirePermission
+{
+    public string PermissionCode => "inventory:units-of-measure:read";
+}

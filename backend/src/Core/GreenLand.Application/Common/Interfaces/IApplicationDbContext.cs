@@ -308,5 +308,53 @@ public interface IApplicationDbContext
 
     DbSet<ExpenseClaimApproval> ExpenseClaimApprovals { get; }
 
+    DbSet<PerformanceReviewCycle> PerformanceReviewCycles { get; }
+
+    DbSet<PerformanceReview> PerformanceReviews { get; }
+
+    DbSet<PerformanceGoal> PerformanceGoals { get; }
+
+    DbSet<GoalProgressUpdate> GoalProgressUpdates { get; }
+
+    DbSet<CalibrationSession> CalibrationSessions { get; }
+
+    DbSet<CalibrationAdjustment> CalibrationAdjustments { get; }
+
+    DbSet<PerformanceImprovementPlan> PerformanceImprovementPlans { get; }
+
+    DbSet<PipObjective> PipObjectives { get; }
+
+    DbSet<TrainingCourse> TrainingCourses { get; }
+
+    DbSet<TrainingSession> TrainingSessions { get; }
+
+    DbSet<TrainingEnrollment> TrainingEnrollments { get; }
+
+    DbSet<CareerDevelopmentPlan> CareerDevelopmentPlans { get; }
+
+    DbSet<DevelopmentActivity> DevelopmentActivities { get; }
+
+    DbSet<SuccessionPlan> SuccessionPlans { get; }
+
+    DbSet<SuccessionCandidate> SuccessionCandidates { get; }
+
+    DbSet<DisciplinaryCase> DisciplinaryCases { get; }
+
+    DbSet<DisciplinaryAction> DisciplinaryActions { get; }
+
+    DbSet<Grievance> Grievances { get; }
+
+    DbSet<GrievanceInvestigationNote> GrievanceInvestigationNotes { get; }
+
+    DbSet<OccupationalHealthAssessment> OccupationalHealthAssessments { get; }
+
+    DbSet<VaccinationRecord> VaccinationRecords { get; }
+
+    DbSet<ExposureIncident> ExposureIncidents { get; }
+
+    DbSet<ExposureFollowUpTest> ExposureFollowUpTests { get; }
+
+    DbSet<SafetyIncident> SafetyIncidents { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

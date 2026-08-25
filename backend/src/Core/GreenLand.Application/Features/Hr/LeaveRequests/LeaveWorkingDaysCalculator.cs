@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLand.Application.Features.Hr.LeaveRequests;
 
 /// <summary>Counts the working days a <see cref="LeaveRequest"/> actually spans -- excludes weekend days
-/// (per the employee's shift assignment covering <paramref name="startDate"/>, the same "what shift was
+/// (per the employee's shift assignment covering the request's start date, the same "what shift was
 /// this employee on" lookup the Attendance Engine uses) and facility public holidays. Documented v1
 /// simplification: an employee with no shift assignment at all has no weekend definition to exclude by, so
 /// every calendar day in the range counts -- the same "no shift context" fallback already used elsewhere in

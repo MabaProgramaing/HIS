@@ -21,6 +21,11 @@ public sealed class EmploymentAssignment : AuditableEntity
 
     public string? ChangeReason { get; private set; }
 
+    /// <summary>Why this period opened (spec §77-78) -- null for the row a hire opens (not a transfer or
+    /// promotion at all) and optional on a transfer, for backward compatibility with callers that don't
+    /// classify it. See <see cref="Entities.Hr.AssignmentChangeType"/>.</summary>
+    public AssignmentChangeType? ChangeType { get; private set; }
+
     public DateOnly EffectiveFrom { get; private set; }
 
     public DateOnly? EffectiveTo { get; private set; }
@@ -30,7 +35,8 @@ public sealed class EmploymentAssignment : AuditableEntity
     }
 
     public static EmploymentAssignment Open(
-        Guid employeeId, Guid positionId, Guid? managerId, decimal fte, DateOnly effectiveFrom, string? changeReason)
+        Guid employeeId, Guid positionId, Guid? managerId, decimal fte, DateOnly effectiveFrom, string? changeReason,
+        AssignmentChangeType? changeType = null)
     {
         if (employeeId == Guid.Empty)
             throw new ArgumentException("Employee is required.", nameof(employeeId));
@@ -45,6 +51,7 @@ public sealed class EmploymentAssignment : AuditableEntity
             ManagerId = managerId,
             Fte = fte,
             ChangeReason = string.IsNullOrWhiteSpace(changeReason) ? null : changeReason.Trim(),
+            ChangeType = changeType,
             EffectiveFrom = effectiveFrom,
             EffectiveTo = null
         };

@@ -12,4 +12,8 @@ public sealed record UpdateItemCommand(
     string? Description,
     bool LotTrackingRequired,
     bool ExpiryTrackingRequired,
-    decimal? MinQuantity) : ICommand<Result>;
+    decimal? MinQuantity,
+    string? Barcode) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "inventory:items:write";
+}

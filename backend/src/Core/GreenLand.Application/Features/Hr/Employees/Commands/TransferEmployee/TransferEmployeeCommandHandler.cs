@@ -76,7 +76,7 @@ public sealed class TransferEmployeeCommandHandler(IUnitOfWork unitOfWork, IAppl
         }
 
         var newAssignment = EmploymentAssignment.Open(
-            employee.Id, request.NewPositionId, request.NewManagerId, request.Fte, request.EffectiveDate, request.Reason);
+            employee.Id, request.NewPositionId, request.NewManagerId, request.Fte, request.EffectiveDate, request.Reason, request.ChangeType);
 
         await unitOfWork.Repository<EmploymentAssignment>().AddAsync(newAssignment, cancellationToken);
 

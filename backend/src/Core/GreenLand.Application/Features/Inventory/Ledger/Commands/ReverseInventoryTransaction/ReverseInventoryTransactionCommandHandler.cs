@@ -15,10 +15,9 @@ public sealed class ReverseInventoryTransactionCommandHandler(
     IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IInventoryConcurrencyLock concurrencyLock)
     : IRequestHandler<ReverseInventoryTransactionCommand, Result<Guid>>
 {
-    public async Task<Result<Guid>> Handle(ReverseInventoryTransactionCommand request, CancellationToken cancellationToken) =>
-        await unitOfWork.ExecuteInTransactionAsync(ct => HandleInTransactionAsync(request, ct), cancellationToken);
-
-    private async Task<Result<Guid>> HandleInTransactionAsync(ReverseInventoryTransactionCommand request, CancellationToken cancellationToken)
+    // Runs inside TransactionBehavior's per-command transaction; the advisory lock it takes is
+    // transaction-scoped, so it holds until that transaction commits or rolls back.
+    public async Task<Result<Guid>> Handle(ReverseInventoryTransactionCommand request, CancellationToken cancellationToken)
     {
         var original = await dbContext.InventoryTransactions.AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == request.TransactionId, cancellationToken);
