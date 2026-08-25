@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 19)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 20)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -24,7 +24,8 @@ pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`.
     Guid-suffix scheme) — **done, see below**.
 19. Reference-Number UI Clarity Pass (labeling/hints on the manual Reference Number fields, audit
     sweep of auto-generated number display) — **done, see below**.
-20-26. (not yet started — see the plan file for full phase descriptions)
+20. Charting Library Integration & Dashboard Data Layer — **done, see below**.
+21-26. (not yet started — see the plan file for full phase descriptions)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -88,6 +89,97 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 20 of the second roadmap: Charting Library Integration & Dashboard Data Layer.** Two-part
+  phase: (A) picked and integrated one charting library with a proof-of-concept chart, (B) built the
+  backend aggregate-analytics queries Phase 21 will wire into full dashboard widgets. No dashboard UI
+  wiring beyond the proof-of-concept -- that's Phase 21's job.
+
+  **Part A -- charting library selection.** Researched actual npm peer-dependency ranges (not
+  guessed) against this workspace's Angular `~22.0.4`/Nx `^23.1.1`:
+  - `@swimlane/ngx-charts`: peers `^21.2.0 || ^22.0.0` for `@angular/core` etc. -- genuinely
+    compatible, no force-install needed.
+  - `ng2-charts`: peers `>=21.0.0` for Angular, `^3.4.0 || ^4.0.0` for `chart.js` -- also compatible.
+  - Both were clean fits, so the deciding factor was footprint and the plan's own stated preference:
+    `chart.js` itself has **zero** Angular dependency and is trivially wrapped, so a small custom
+    wrapper avoids adding a second package (`ng2-charts` on top of `chart.js`) and avoids
+    `ngx-charts`'s much larger surface area (an entire chart-type component library) for what is,
+    for now, a single simple bar/line use case. Chose: **`chart.js` directly (^4.5.1), via a minimal
+    custom Angular wrapper component** -- no Angular-specific charting library at all.
+  - Added `chart.js` to `frontend/package.json` `dependencies` (workspace root, alongside `primeng`
+    etc.) and to `frontend/his-shared/package.json` `peerDependencies` (required by
+    `@nx/dependency-checks` lint rule for a distributable library package that imports it directly;
+    `dependencies` there triggered an `ng-packagr` warning against shipping deps in a library
+    manifest, so `peerDependencies` is correct here, matching how `primeng` is already declared).
+  - Built `SimpleChartComponent` (`gl-simple-chart`) at
+    `frontend/his-shared/src/lib/ui/chart/simple-chart.component.ts`, exported from
+    `his-shared`'s public API (`index.ts`) alongside the other UI-kit components
+    (`ConfirmDialogComponent`, `ButtonComponent`, etc.). Takes `type` (bar/line, default bar),
+    `data: {label, value}[]`, `label`, `ariaLabel`, `color` as inputs; renders into a `<canvas>` via
+    `Chart.register(...registerables)` + a `Chart` instance created/destroyed in
+    `ngAfterViewInit`/`ngOnChanges`/`ngOnDestroy`. Deliberately minimal -- one shape, no generic
+    charting abstraction layer, since this is a proof-of-concept that Phase 21 will build on, not
+    replace. Homed in `his-shared` (not inventory-only) since HR and other modules will plausibly
+    want charts too.
+  - Rendered a real proof-of-concept chart at the bottom of the Inventory Dashboard
+    (`dashboard.page.ts`): a bar chart of **active item counts per category**, computed client-side
+    from the item list already loaded for the existing "Active Items" KPI tile (no new API call, no
+    fabricated data -- if there are zero active items it shows "No active items yet to chart."
+    instead of a fake chart). Labeled inline as "Chart integration proof-of-concept (Phase 20)... full
+    dashboard charts land in Phase 21" so it reads as what it is, not a finished feature.
+
+  **Part B -- backend dashboard data-layer queries.** New `Features/Inventory/Dashboard/` slice
+  (`GetTopConsumedItems`, `GetConsumptionTrend`, `GetStockMovementByWarehouse` queries + a new
+  `InventoryDashboardController` at `api/v1/inventory/dashboard/*`, kept separate from the already
+  ~200-line `InventoryLedgerController` rather than growing it further). All three: materialize the
+  ledger to a `List<>` before any `GroupBy`/conditional `Sum` (the Npgsql GroupBy trap from earlier
+  phases), gated by a new `inventory:dashboard:read` permission code added to `IdentitySeeder`'s
+  `InventoryPermissions` catalog, and hit the same DateTimeOffset-vs-SQLite-literal translation gap
+  Phase 16 found -- worked around the same way: materialize item/warehouse/type-filtered rows first,
+  then filter the date window in memory.
+  - `GetTopConsumedItemsQuery(Top, MonthsBack, WarehouseId)` → `TopConsumedItemsReportDto` with
+    `{MonthsBack, WarehouseId, Items: [{Rank, ItemId, ItemCode, ItemName, TotalQuantityIssued}]}`,
+    ranked by total `Issue`-type quantity descending, ties broken by item code, `Top` clamped to
+    1-100 (default 10), `MonthsBack` clamped 1-36 (default 3). Endpoint:
+    `GET /inventory/dashboard/top-consumed-items`.
+  - `GetConsumptionTrendQuery(MonthsBack, ItemId, WarehouseId)` → `ConsumptionTrendReportDto` with
+    `{MonthsBack, ItemId, WarehouseId, MonthlyTrend: [{Year, Month, TotalIssuedQuantity}]}`, one
+    bucket per month across the whole window (zero-filled, not sparse) even with no activity,
+    `MonthsBack` clamped 1-36 (default 12). Endpoint: `GET /inventory/dashboard/consumption-trend`.
+  - `GetStockMovementByWarehouseQuery(MonthsBack)` → `StockMovementByWarehouseReportDto` with
+    `{MonthsBack, Warehouses: [{WarehouseId, WarehouseCode, WarehouseName, TotalInboundQuantity,
+    TotalOutboundQuantity, NetChange}]}` for every active warehouse (zero totals, not omitted, for a
+    warehouse with no movement in the window), inbound = Receipt/PositiveAdjustment/TransferIn/
+    OpeningBalance, outbound = Issue/NegativeAdjustment/TransferOut (same `InventoryTransaction.
+    IsInbound` classification used everywhere else), `MonthsBack` clamped 1-36 (default 3). Endpoint:
+    `GET /inventory/dashboard/stock-movement-by-warehouse`.
+  - Phase 21 should expect: call these three endpoints directly for the dashboard's chart widgets
+    (top-consumed-items → a bar/ranked-list widget, consumption-trend → a line chart over
+    `MonthlyTrend`, stock-movement-by-warehouse → a grouped bar or table). All three return honest
+    empty/zero shapes rather than fabricated placeholders when there's no matching activity.
+  - 15 new handler tests across
+    `backend/tests/GreenLand.Application.Tests/Features/Inventory/Dashboard/` (5 for top-consumed,
+    correct ranking/Top-limit/warehouse-filter/empty-result; 4 for consumption-trend, zero-filled
+    months/current-month bucketing/year-boundary bucketing/item-filter; 5 for stock-movement,
+    empty-warehouses/zero-movement/in-out-net-calculation/multi-warehouse-independence/
+    inactive-warehouse-exclusion).
+
+  **Verification (all real, not assumed):**
+  - `dotnet build GreenLand.slnx -c Release`: 0 errors (pre-existing `AV00xx` analyzer style
+    warnings only, none new).
+  - `dotnet test GreenLand.slnx -c Release --no-build`, run 3 times consecutively: **545 passed /
+    545 total** (`GreenLand.Domain.Tests`) + **502 passed / 502 total**
+    (`GreenLand.Application.Tests`) every single run, 0 failures, 0 skipped, all 3 runs identical.
+  - `npx nx run-many --target=lint,test,build --projects=his-inventory,his-shared --skip-nx-cache`:
+    all clean (`his-inventory` lint: all files pass; `his-inventory` test: 2/2 passed; `his-shared`
+    test: 10/10 passed; both builds succeed).
+  - Bundle-size impact, measured from the actual `nx build` output, not estimated: initial bundle
+    (`main` + `styles`) went from **609.60 kB / 139.07 kB transfer** (before) to **609.68 kB /
+    139.13 kB transfer** (after) -- a negligible +0.08 kB raw / +0.06 kB transfer, because `chart.js`
+    is pulled in only by the lazy-loaded `dashboard-page` route chunk, not the eagerly-loaded main
+    bundle. The `dashboard-page` lazy chunk itself is **219.83 kB raw / 64.80 kB transfer**
+    (previously small enough not to appear as a separately-named chunk in the pre-change build) --
+    that's the real, isolated cost of chart.js, paid only by users who visit the dashboard page.
 
 - **Phase 19 of the second roadmap: Reference-Number UI Clarity Pass.** Follow-up to the user's
   question "some records like orders or cycle counts need a manual reference number — where does

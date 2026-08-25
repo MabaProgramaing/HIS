@@ -258,7 +258,8 @@ public static class IdentitySeeder
         ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages)."),
         ("inventory:cycle-counts:read", "View cycle counts."),
         ("inventory:cycle-counts:write", "Create and manage the cycle counting workflow."),
-        ("inventory:issues:read", "View the issue/consumption history report.")
+        ("inventory:issues:read", "View the issue/consumption history report."),
+        ("inventory:dashboard:read", "View inventory dashboard analytics (top consumed items, consumption trend, stock movement by warehouse).")
     ];
 
     private static readonly (string Code, string Description)[] AuditLogPermissions =

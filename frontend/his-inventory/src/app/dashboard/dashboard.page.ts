@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AuthService, AppShellLayoutComponent } from '@greenland/his-shared';
+import { AuthService, AppShellLayoutComponent, SimpleChartComponent, SimpleChartDatum } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { ItemService } from '../items/item.service';
@@ -55,7 +55,7 @@ const QUICK_LINKS: QuickLink[] = [
 @Component({
   selector: 'his-inventory-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, ButtonModule],
+  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, ButtonModule, SimpleChartComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -116,6 +116,23 @@ const QUICK_LINKS: QuickLink[] = [
           </div>
         </div>
 
+        <div class="dashboard__section-title">Items per Category</div>
+
+        <div class="dashboard__chart-card">
+          <p class="dashboard__chart-note">
+            Chart integration proof-of-concept (Phase 20) -- real active item counts per category, from the item list
+            already loaded above. Full dashboard charts (consumption trends, top consumed items, stock movement) land
+            in Phase 21.
+          </p>
+          @if (!loading() && itemsPerCategory().length > 0) {
+            <div class="dashboard__chart-canvas-wrap">
+              <gl-simple-chart type="bar" [data]="itemsPerCategory()" label="Active Items" ariaLabel="Active items per category" />
+            </div>
+          } @else if (!loading()) {
+            <p class="dashboard__chart-note">No active items yet to chart.</p>
+          }
+        </div>
+
         <div class="dashboard__section-title">Quick Links</div>
 
         <div class="dashboard__links-grid">
@@ -144,6 +161,7 @@ export class DashboardPage {
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
   protected readonly activeItemCount = signal(0);
+  protected readonly itemsPerCategory = signal<SimpleChartDatum[]>([]);
   protected readonly shortageCount = signal(0);
   protected readonly pendingCycleCountCount = signal(0);
   protected readonly posAwaitingApprovalCount = signal(0);
@@ -176,7 +194,19 @@ export class DashboardPage {
 
     this.itemService.list(null, null, 200).subscribe({
       next: (page) => {
-        this.activeItemCount.set(page.items.filter((item) => item.isActive).length);
+        const activeItems = page.items.filter((item) => item.isActive);
+        this.activeItemCount.set(activeItems.length);
+
+        const countsByCategory = new Map<string, number>();
+        for (const item of activeItems) {
+          countsByCategory.set(item.categoryName, (countsByCategory.get(item.categoryName) ?? 0) + 1);
+        }
+        this.itemsPerCategory.set(
+          Array.from(countsByCategory.entries())
+            .map(([label, value]) => ({ label, value }))
+            .sort((a, b) => b.value - a.value),
+        );
+
         done();
       },
       error: () => {
