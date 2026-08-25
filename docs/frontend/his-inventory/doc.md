@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Phase 10)_
+_Last updated: 2026-08-25 (Phase 11)_
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
@@ -40,12 +40,68 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 8. Cycle counting workflow — **done, see below**.
 9. Supplier evaluation/scorecarding (3 data-derived criteria, no fabricated scores) — **done, see below**.
 10. UI workflow polish pass 2 (quick actions, role-scoped dashboard) — **done, see below**.
-11. Full test coverage checkpoint for phases 3-9.
+11. Full test coverage checkpoint for phases 3-9 — **done, see below**.
 12. Real browser verification attempt + `doc.md` Known-Gaps closeout.
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
 ## Done
+
+- **Phase 11 of the 12-phase roadmap: full test coverage checkpoint for Phases 3-9.** This phase was
+  a genuine audit, not a rubber stamp — every Phase 3-9 agent had claimed real tests + 3 verified
+  `dotnet test` runs before committing, and this checkpoint verified those claims independently
+  rather than trusting them.
+  - **Method:** enumerated every handler under
+    `backend/src/Core/GreenLand.Application/Features/Inventory/**/*Handler.cs` (57 handlers) and
+    cross-referenced against every file under
+    `backend/tests/GreenLand.Application.Tests/Features/Inventory/` (40 test files, several of them
+    multi-handler integration-style suites e.g. `CycleCountWorkflowTests.cs` covering all 5 cycle-count
+    command handlers end to end, matching the existing `InventoryCommandsThroughPipelineTests.cs` /
+    `CreateWarehouseTransferThroughPipelineTests.cs` convention already used pre-Phase-11).
+  - **Gap found and fixed:** `Items/Queries/GetItemByBarcode/GetItemByBarcodeQueryHandler.cs` (Phase 3)
+    had zero test coverage — it was the one handler across Phases 3-9 with no test file at all, thin
+    or otherwise. Added
+    `backend/tests/GreenLand.Application.Tests/Features/Inventory/Items/GetItemByBarcodeQueryHandlerTests.cs`
+    with 4 tests: known-barcode hit, unknown-barcode `NotFound`, whitespace-trimming on the input
+    barcode (the handler does `request.Barcode.Trim()`), and an item with no barcode not matching an
+    empty search string.
+  - **Ordering/aggregation re-check:** re-read every Phase 3-9 handler doing `GroupBy` +
+    conditional `Sum`/`Average` for the `IQueryable`-vs-materialized-`List<>` bug class that's bitten
+    this codebase before (SQLite tolerates it, Npgsql/Postgres 500s on it).
+    `GetStockValuationQueryHandler` (Phase 7) and `SupplierScorecardCalculator` (Phase 9, used by both
+    `GetSupplierScorecardQueryHandler` and `ListSupplierScorecardsQueryHandler`) both already
+    `.ToListAsync()` their raw rows before any `GroupBy`/conditional-`Sum`/`Average`, matching
+    `GetWarehouseShortagesQueryHandler`'s established-correct pattern (both have their own doc
+    comments citing that exact precedent) — no fix needed, claims held up.
+  - **3 consecutive full `dotnet test` runs**, no `--no-build` cache reuse tricks, run back-to-back
+    after a clean `dotnet build -c Release` (0 errors, 6 pre-existing unrelated `AV00xx` analyzer
+    warnings on `Program.cs` API-versioning config):
+
+    | Run | Domain.Tests | Application.Tests |
+    |---|---|---|
+    | 1 | 531/531 passed | 471/471 passed |
+    | 2 | 531/531 passed | 471/471 passed |
+    | 3 | 531/531 passed | 471/471 passed |
+
+    Byte-identical across all 3 runs — no flakiness observed, so the `Guid.CreateVersion7()`
+    ordering-sensitivity fix pattern established earlier this session didn't need to be reapplied
+    anywhere new. Application.Tests count is 467 (Phase 9's reported count) + 4 new barcode tests =
+    471, consistent with no other regressions.
+  - **Frontend testing philosophy finding:** confirmed this is a deliberate, codebase-wide convention,
+    not under-investment specific to the inventory module. Every one of the 7 Angular apps in this
+    monorepo (`his-billing`, `his-emr`, `his-hr`, `his-inventory`, `his-lab`, `his-pharmacy`,
+    `his-shell`) has exactly one `app.spec.ts` smoke test and nothing else; the only exceptions
+    anywhere in the frontend are two small pure-logic unit-test files with no Angular test harness at
+    all (`his-emr/src/app/patients/patient.models.spec.ts`, `his-shared/src/lib/auth/jwt.util.spec.ts`).
+    Inventory's "2/2 passing" staying flat across Phases 3-10 is that same house style, not regression
+    or neglect — component-level behavior is verified through backend handler tests (which exercise
+    the real business logic) plus `nx build`/`nx lint` catching template/type errors, not per-component
+    Jest specs. Left as-is; did not invent frontend test scaffolding against the codebase's own
+    convention just to raise a number.
+  - **Verification:** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test` x3 as above.
+    `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` — lint clean,
+    test 2/2 passed, production build succeeded (609.17 kB initial / 139.03 kB transfer, unchanged
+    shape from Phase 10 since this phase touched no frontend code).
 
 - **Phase 10 of the 12-phase roadmap: UI workflow polish pass 2.** Pure frontend this phase, no
   backend/schema changes -- scoped and prioritized per the plan's own ordering (empty/loading/error
