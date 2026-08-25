@@ -17,7 +17,17 @@ public sealed class UpdateWarehouseCommandHandler(IUnitOfWork unitOfWork)
         if (warehouse is null)
             return Result.Failure(Error.NotFound("Warehouse.NotFound", $"Warehouse '{request.Id}' was not found."));
 
-        warehouse.Update(request.Name);
+        warehouse.Update(
+            request.Name,
+            request.Type,
+            request.AddressLine1,
+            request.AddressLine2,
+            request.City,
+            request.Region,
+            request.ManagerName,
+            request.ManagerContact,
+            request.CapacityNotes,
+            request.IsDepartmentDestination);
 
         repository.Update(warehouse);
         await unitOfWork.SaveChangesAsync(cancellationToken);

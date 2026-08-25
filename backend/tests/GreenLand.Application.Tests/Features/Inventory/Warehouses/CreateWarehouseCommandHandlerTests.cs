@@ -1,5 +1,6 @@
 using GreenLand.Application.Features.Inventory.Warehouses.Commands.CreateWarehouse;
 using GreenLand.Application.Tests.TestDoubles;
+using GreenLand.Domain.Entities.Inventory;
 
 namespace GreenLand.Application.Tests.Features.Inventory.Warehouses;
 
@@ -46,6 +47,56 @@ public class CreateWarehouseCommandHandlerTests : IDisposable
 
         Assert.True(result.IsFailure);
         Assert.Equal("Warehouse.CodeTaken", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_WithOptionalFields_PersistsThem()
+    {
+        var command = new CreateWarehouseCommand(
+            "WH2",
+            "Cold Store",
+            WarehouseType.ColdStorage,
+            "Line1",
+            "Line2",
+            "Amman",
+            "Central",
+            "Jane Doe",
+            "jane@example.com",
+            "approx. 50 pallet positions",
+            true);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var warehouse = await _fixture.DbContext.Warehouses.FindAsync(result.Value);
+        Assert.NotNull(warehouse);
+        Assert.Equal(WarehouseType.ColdStorage, warehouse!.Type);
+        Assert.Equal("Line1", warehouse.AddressLine1);
+        Assert.Equal("Line2", warehouse.AddressLine2);
+        Assert.Equal("Amman", warehouse.City);
+        Assert.Equal("Central", warehouse.Region);
+        Assert.Equal("Jane Doe", warehouse.ManagerName);
+        Assert.Equal("jane@example.com", warehouse.ManagerContact);
+        Assert.Equal("approx. 50 pallet positions", warehouse.CapacityNotes);
+        Assert.True(warehouse.IsDepartmentDestination);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutOptionalFields_PersistsNullsAndDefaultType()
+    {
+        var command = new CreateWarehouseCommand("WH3", "Basic Warehouse");
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var warehouse = await _fixture.DbContext.Warehouses.FindAsync(result.Value);
+        Assert.NotNull(warehouse);
+        Assert.Equal(WarehouseType.MainWarehouse, warehouse!.Type);
+        Assert.Null(warehouse.AddressLine1);
+        Assert.Null(warehouse.ManagerName);
+        Assert.False(warehouse.IsDepartmentDestination);
     }
 
     public void Dispose() => _fixture.Dispose();

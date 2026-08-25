@@ -48,5 +48,32 @@ public class UpdateWarehouseCommandHandlerTests : IDisposable
         Assert.Equal("Warehouse.NotFound", result.FirstError.Code);
     }
 
+    [Fact]
+    public async Task Handle_WithOptionalFields_PersistsThem()
+    {
+        var command = new UpdateWarehouseCommand(
+            _warehouseId,
+            "New Name",
+            WarehouseType.Quarantine,
+            "Line1",
+            "Line2",
+            "Amman",
+            "Central",
+            "Jane Doe",
+            "jane@example.com",
+            "approx. 50 pallet positions",
+            true);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var warehouse = await _fixture.DbContext.Warehouses.FindAsync(_warehouseId);
+        Assert.Equal(WarehouseType.Quarantine, warehouse!.Type);
+        Assert.Equal("Line1", warehouse.AddressLine1);
+        Assert.Equal("Jane Doe", warehouse.ManagerName);
+        Assert.True(warehouse.IsDepartmentDestination);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

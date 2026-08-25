@@ -1,11 +1,25 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Phase 12 — 12-Phase Roadmap COMPLETE)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 13)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
 "## Manual QA Checklist" section for a screen-by-screen human verification pass, and "## Known Gaps
 / Blocked" for the honest, current state of every deferred item as of this phase's closeout.
+
+## Second Roadmap (started 2026-08-25): Hospital-Grade Inventory Depth
+
+Following the 12-phase roadmap's completion, the user approved a further 14-phase plan (Phases
+13-26) to add real hospital-operational depth on top of the professional/enterprise-parity baseline
+— starting with the observation that a warehouse being just a code and a name "is not true" for a
+real hospital storeroom. Approved with full autonomy (including schema-changing migrations, zero
+pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
+13. Warehouse Depth & Classification (type, address, manager, capacity notes) — **done, see below**.
+14. (not yet started)
+15. Pharmacy department warehouse record (uses the Phase 13 mechanism) — **not yet started**.
+16-26. (not yet started — see the plan file for full phase descriptions)
+
+Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
@@ -67,6 +81,72 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 13 of the second roadmap: Warehouse Depth & Classification.** The `Warehouse` entity was
+  extremely minimal — `Code`, `Name`, `IsActive` only — which the user correctly flagged from a
+  screenshot as unrealistic for a real hospital storeroom. This phase added real depth without
+  touching the entity's identity fields or the `WarehouseLocation` sub-entity.
+  - **Domain**: new `WarehouseType` enum (`MainWarehouse = 1`, `DepartmentalStore = 2`,
+    `ColdStorage = 3`, `Quarantine = 4`) in its own file
+    (`backend/src/Core/GreenLand.Domain/Entities/Inventory/WarehouseType.cs`), matching the
+    existing `PurchaseOrderStatus.cs` convention. `Warehouse` gained `Type` (required, defaults to
+    `MainWarehouse`), nullable `AddressLine1`/`AddressLine2`/`City`/`Region`/`ManagerName`/
+    `ManagerContact`/`CapacityNotes` (all trimmed, whitespace-to-null, following the exact
+    `Item.Create` pattern), and `IsDepartmentDestination` (bool, defaults false — deliberately kept
+    independent from `Type` so a `DepartmentalStore`-type warehouse being set up can exist without
+    yet appearing as a transfer-suggested destination). `Warehouse.Create`/`Update` grew these as
+    trailing optional parameters, matching how `Item.Create` grew `Barcode` then `UnitsPerCarton` in
+    earlier phases; all default-valued so the two existing production call sites (the Create/Update
+    command handlers) needed no forced signature changes, though both were updated anyway to thread
+    the new fields through end to end.
+  - **Persistence**: `WarehouseConfiguration.cs` maps `Type` (int, default `MainWarehouse`),
+    `AddressLine1`/`AddressLine2` (200), `City`/`Region` (100), `ManagerName`/`ManagerContact`
+    (150), `CapacityNotes` (500), `IsDepartmentDestination` (bool, default false). Migration
+    `AddWarehouseDepthAndType` (`20260825171650_...`) generated and read back: only the expected
+    `AddColumn` calls, correct types/max-lengths, `Type` defaults to `1` so existing warehouse rows
+    stay valid as `MainWarehouse` with no data migration needed. Not applied to a live database —
+    this dev environment has no local Postgres/Docker, a standing constraint carried over from the
+    first roadmap.
+  - **Application**: `CreateWarehouseCommand`/`UpdateWarehouseCommand` (+ validators, with
+    `IsInEnum()` on `Type` and matching `MaximumLength` rules mirroring the EF column lengths) and
+    `WarehouseDto` extended with all new fields; `ListWarehousesQueryHandler`'s projection updated.
+    No new permission codes needed — `inventory:warehouses:write`/`read` already cover extending an
+    existing entity's fields. No `GetWarehouseById` query exists in this codebase (list-only, as
+    before) so none was added.
+  - **Frontend**: `warehouse.models.ts` gained the `WarehouseType` string union (mirroring the
+    `PurchaseOrderStatus` convention exactly, including a `WAREHOUSE_TYPE_SEVERITY` map for `p-tag`
+    colors: Main Warehouse=info, Departmental Store=success, Cold Storage=secondary,
+    Quarantine=danger) plus the new `Warehouse` fields and `WarehouseDepthFields`/
+    `CreateWarehouseRequest`/`UpdateWarehouseRequest` interfaces. `warehouse-list.page.ts`'s
+    existing `p-dialog` (converted from inline-card in the immediately preceding commit) was
+    extended with "Classification" (Type `p-select`, "suggested department destination" checkbox),
+    "Location" (address/city/region), and "Management" (manager name/contact, capacity notes)
+    sections using plain section-title dividers and a 2-column CSS grid rather than
+    `p-accordion` — simpler and the field count didn't warrant collapsing sections. A `Type` badge
+    column was added to the warehouse table using the same `p-tag`/severity-map pattern already
+    used for purchase-order status. Blank optional fields are sent as `null`, not empty strings.
+  - **Tests**: new `WarehouseTests.cs` under `GreenLand.Domain.Tests` (Create/Update with all
+    fields, whitespace-to-null, default-type behavior, required-field validation — 9 new tests).
+    Extended `CreateWarehouseCommandHandlerTests`/`UpdateWarehouseCommandHandlerTests` with cases
+    for "all optional fields persist" and "omitted fields persist as null/default type".
+  - **Explicitly excluded** (per phase scope): no numeric capacity enforcement (`CapacityNotes` is
+    informational free text only), no GPS/mapping, no warehouse hierarchy, no `WarehouseLocation`
+    changes, and no actual Pharmacy warehouse row created — that mechanism-vs-instance split is
+    intentional, the Pharmacy record itself is Phase 15's job.
+  - **Verification (all real, all green)**:
+    - `dotnet build GreenLand.slnx -c Release` — **0 errors** (6 pre-existing unrelated
+      `AV00xx`-style analyzer warnings in `Program.cs`, untouched by this phase).
+    - `dotnet test GreenLand.slnx -c Release --no-build`, run 3 times:
+      - Run 1: Domain 545/545 passed, Application 474/474 passed.
+      - Run 2: Domain 545/545 passed, Application 474/474 passed.
+      - Run 3: Domain 545/545 passed, Application 474/474 passed.
+    - `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` — lint
+      clean, 2/2 unit tests passed, production build succeeded with **no** `anyComponentStyle`
+      budget warning (the new dialog fields initially pushed `warehouse-list.page.scss` 11 bytes
+      over the 6kB budget; trimmed by removing a redundant `letter-spacing` declaration and nesting
+      the two dialog-field modifier classes under `.warehouse-page__grid-2` instead of declaring
+      them at top level, same discipline as the earlier documented budget fix).
+    - Migration file read back and confirmed sane (see Persistence section above).
 
 - **Phase 12 of the 12-phase roadmap — FINAL PHASE: real browser verification attempt + `doc.md`
   Known-Gaps closeout.** This phase's whole point was honesty about verification state after 11

@@ -72,6 +72,29 @@
   @include layout.form-actions;
 }
 
+.warehouse-page__section-title {
+  font-size: var(--gl-font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--gl-color-text-muted);
+}
+
+.warehouse-page__grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gl-space-3);
+
+  .warehouse-page__field--span-2 {
+    grid-column: 1 / -1;
+  }
+
+  .warehouse-page__field--checkbox {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--gl-space-2);
+  }
+}
+
 .warehouse-page__list {
   list-style: none;
   margin: 0;
