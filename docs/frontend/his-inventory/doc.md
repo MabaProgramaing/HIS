@@ -1,11 +1,19 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 25)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 26 — closeout)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
 "## Manual QA Checklist" section for a screen-by-screen human verification pass, and "## Known Gaps
 / Blocked" for the honest, current state of every deferred item as of this phase's closeout.
+
+**Second Roadmap: COMPLETE (2026-08-25).** All 13 build/checkpoint phases (13-25) of the
+hospital-grade-depth plan have shipped, verified, and been pushed to `7mza`. Phase 26 (this entry)
+is the roadmap's own documentation closeout — no code changes, just an honest, cross-checked
+restatement of what shipped and what every remaining gap actually is. See "## Second Roadmap
+Known Gaps (Phase 26 Closeout)" immediately below the phase list for the full, unsoftened list, and
+"## Known Gaps / Blocked" further down for the first roadmap's still-standing items (several of
+which this roadmap's phases re-touched and re-confirmed, noted inline below).
 
 ## Second Roadmap (started 2026-08-25): Hospital-Grade Inventory Depth
 
@@ -31,9 +39,120 @@ pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`.
     poor UX) — **done, see below**.
 24. Full Backend Regression & Cross-Phase Integration Checkpoint (no new features) — **done, see below**.
 25. Frontend Build, Lint & Verification Checkpoint (no new features) — **done, see below**.
-26. (not yet started — see the plan file for full phase description)
+26. Documentation closeout (no code changes) — **done, this entry**.
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
+
+## Second Roadmap Known Gaps (Phase 26 Closeout)
+
+**What this roadmap actually delivered, across 13 phases (13-25):** real warehouse operational
+depth (type/address/manager/capacity fields, Phase 13); app-shell-level RTL infrastructure — a
+direction toggle and PrimeNG RTL wiring (Phase 14); hospital departments modeled as a real
+destination-warehouse type, reusing the first roadmap's transfer machinery rather than building a
+parallel path (Phase 15); a dedicated Issue/Consumption workflow and its own Issues report page,
+distinct from a generic transfer (Phase 16); a cross-entity audit/activity log capturing who did
+what across the module (Phase 17); a sequential, gapless document-numbering service for
+PO/GRN/CycleCount/Transfer numbers replacing the old Guid-suffix scheme (Phase 18); a UI clarity
+pass distinguishing manual Reference Number fields from auto-generated document numbers (Phase 19);
+a charting library integration plus real dashboard data-layer queries (Phase 20); actual chart
+widgets and quick-action tiles wired into the dashboard using that data layer (Phase 21); an RTL
+coverage sweep across this roadmap's own new/high-traffic pages (Phase 22); a small set of targeted
+inline-edit endpoints for two specific high-friction cases (Phase 23); and two no-new-features
+checkpoint phases (24: full backend regression, 25: frontend build/lint/verification) that
+independently re-verified the prior 11 phases' claims rather than rubber-stamping them.
+
+Every claim below was cross-checked against real git history and real command output during this
+closeout, not copied forward from an earlier phase's self-report:
+- **Git history**: `git log --oneline f35e6cc..f6d1beb` (Phase 14's commit through Phase 25's
+  commit) plus `0c61ecc` (Phase 13's commit, immediately preceding) shows exactly 13 phase commits,
+  one per phase, in strict ascending order with no gaps or duplicates:
+  `0c61ecc`=13, `f35e6cc`=14, `cd272b0`=15, `08bf35b`=16, `e93712d`=17, `5944173`=18, `2ac792c`=19,
+  `a6b7818`=20, `9b960fc`=21, `2dd6459`=22, `4d84e99`=23, `5950dc7`=24, `f6d1beb`=25. This closeout
+  (Phase 26) is the 14th and final commit of the roadmap.
+- **Backend, re-verified fresh this phase** (not reused from Phase 24/25's numbers): `dotnet build
+  GreenLand.slnx -c Release` — 0 errors, the same 6 pre-existing `AV00xx` API-versioning analyzer
+  warnings on `Program.cs` as every prior phase (unrelated to this roadmap's work, never touched).
+  `dotnet test GreenLand.slnx -c Release --no-build` (one run, since this is a documentation phase
+  and Phases 24/25 already did the 3x-consecutive rigor at their own checkpoints) —
+  `GreenLand.Domain.Tests`: 545/545 passed; `GreenLand.Application.Tests`: 511/511 passed. Total
+  1,056/1,056, 0 failed, 0 skipped.
+- **Frontend, re-verified fresh this phase**: `npx nx run-many --target=lint,test,build
+  --projects=his-inventory --skip-nx-cache` — lint clean, Jest 2/2 passed, production build
+  succeeded (609.68 kB initial / 139.17 kB estimated transfer, plus the expected set of lazy chunks
+  including `dashboard-page`, `cycle-count-form-page`, `item-master-data-page`, `ledger-page`, and
+  the other route-level chunks this roadmap's phases added).
+
+**Known Gaps — restated explicitly, none softened:**
+- **No live-Postgres verification for any of this roadmap's migrations** (`AddWarehouseDepthAndType`
+  [Phase 13], `AddAuditLog` [Phase 17], `AddDocumentSequence` [Phase 18]). Still genuinely blocked —
+  re-confirmed as of today (2026-08-25): no Docker install, no native Postgres install, on this dev
+  machine. Every migration was reviewed by hand and exercised via SQLite-backed handler tests only.
+- **RTL support is layout-mirroring plus correct bilingual-data display, not full UI string
+  translation.** This was an explicit, documented scope decision made in Phase 14 itself, not
+  something discovered as a shortfall afterward — the toggle flips direction and PrimeNG component
+  mirroring, and EN/AR data fields already in the domain model render correctly in either direction,
+  but static UI labels ("Save", "Cancel", column headers, etc.) remain English-only. A real i18n
+  string-translation pass is a separate, much larger effort that was never in this roadmap's scope.
+- **The RTL coverage sweep (Phase 22) is explicitly non-exhaustive.** It covered the pages this
+  roadmap itself introduced or heavily touched (Phases 13-21's new screens: warehouse depth fields,
+  the Issue workflow, the dashboard, etc.). The first roadmap's Phase 1-12 legacy pages (Items,
+  Purchase Orders, Goods Receipts, Ledger, Cycle Counts, Supplier Scorecards, and the rest) remain
+  unswept for RTL-breaking CSS — an accepted, carried-forward gap, not an oversight of this sweep.
+- **The cross-entity audit log (Phase 17) has three concrete, disclosed limitations**: it records
+  successful commands only — a failed/rejected command attempt leaves no audit trail; it covers
+  write actions only, not read/query access, so there's no record of who *viewed* sensitive data;
+  and its per-entry detail is a best-effort human-readable summary, not a field-level before/after
+  diff viewer. Most importantly, **it has no cryptographic tamper-evidence chaining** (no hash-chain
+  or signature linking entries) — a database administrator with direct write access to the audit
+  table could alter or delete entries undetected. This is flagged as explicit future hardening that
+  was never built, not a false "immutable audit trail" claim.
+- **The sequential document-numbering service's (Phase 18) atomic-increment mechanism is reasoned
+  to be safe under real Postgres concurrency** — it relies on row-level MVCC locking via a
+  single-statement `UPDATE ... RETURNING` against a per-document-type sequence row, which is a sound
+  pattern under Postgres's actual locking semantics. **But this reasoning has only been exercised
+  under SQLite's test-suite locking behavior**, which is materially different (SQLite serializes
+  writes at the database-file level; it can't meaningfully test the row-level contention scenario
+  this mechanism is designed for). It has NOT been proven under real concurrent Postgres load with
+  actual parallel requests racing for the same sequence. This is an honestly-disclosed limitation
+  from Phase 18 itself, not a claim of "concurrency-safe" being made falsely here.
+- **Inline-edit UX endpoints (Phase 23) are limited to exactly the 2 justified cases actually
+  built**: a warehouse-manager quick-edit and a ledger-entry reference-number correction. This is
+  deliberately NOT a generic partial-update/PATCH framework for arbitrary fields on arbitrary
+  entities, and was never intended to become one — every other field on every other entity still
+  requires the full edit form round-trip, by design.
+- **The Pharmacy-as-department-warehouse mechanism (Phase 15) is generic and was proven end-to-end
+  via a real transfer test** (create a Departmental-type warehouse, transfer stock into it, confirm
+  both ledger legs post correctly) — the mechanism itself works. **But no actual production data
+  reflects a real hospital department warehouse yet** — the proof was via test fixtures created for
+  that phase's verification, not a live seeded example in any real environment. A future reader
+  should not assume something like "Main Pharmacy" already exists as a real warehouse row anywhere;
+  it does not, only the general capability to create one exists.
+- **Real, rendered-in-a-browser visual verification remains blocked** by this sandboxed dev
+  environment's network isolation — confirmed independently, and consistently, across both roadmaps:
+  the first roadmap's Phase 12 (which got as far as a real headless-Chrome session hitting an
+  auth-wall, plus real authenticated `curl` calls against production's live API), and this second
+  roadmap's Phases 14, 21, 22, and 25, each of which re-confirmed the same limitation rather than
+  re-attempting and silently dropping it. Every visual/UX claim across this entire multi-session,
+  two-roadmap effort has been "build clean, lint clean, test clean, plus whatever honest
+  static/compiled-output evidence could be gathered (bundle contents, chunk names, template review)"
+  — never an actual screenshot of a rendered, authenticated inventory screen. This is the single
+  most consistently and repeatedly disclosed gap in this whole body of work, and it is restated
+  plainly one final time here rather than left implicit.
+
+**What a human with a real deployment should verify** (suggestions for building confidence where
+this environment couldn't — not a required gate, since none of it is a new claim being made, just
+the one category of check this whole effort was structurally unable to perform):
+1. Log in and land on the Dashboard (`/dashboard`); confirm the Phase 20/21 charts actually render
+   with real data rather than an empty/placeholder state.
+2. Create a Warehouse Transfer whose destination is a Departmental-type warehouse (Phase 15) and
+   confirm both ledger legs post and the balances update as expected.
+3. Post an Issue (Phase 16) against a department and confirm it shows up correctly on the Issues
+   report page.
+4. Toggle the RTL direction switch (Phase 14) and visually confirm the layout actually mirrors,
+   keeping in mind labels stay in English per the documented scope decision above.
+5. Perform a few actions (create an item, post a transfer, edit a warehouse manager via the Phase 23
+   inline-edit) and then check the Activity Log (Phase 17) to confirm each one was captured with a
+   sensible human-readable summary.
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
