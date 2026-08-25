@@ -82,10 +82,6 @@
   margin-left: 0.15em;
 }
 
-.contract-form__select {
-  @include forms.select-control;
-}
-
 .contract-form__textarea {
   @include forms.select-control;
   resize: vertical;

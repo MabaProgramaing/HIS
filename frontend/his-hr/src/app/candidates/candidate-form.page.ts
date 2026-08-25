@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -19,7 +21,16 @@ import { CandidateService } from './candidate.service';
 @Component({
   selector: 'his-hr-candidate-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -52,14 +63,18 @@ import { CandidateService } from './candidate.service';
           </div>
           <div class="contract-form__row">
             <gl-input label="Middle Name" formControlName="middleName" />
-            <label class="contract-form__field">
+            <label class="contract-form__field" for="candidate-gender">
               Gender
-              <select class="contract-form__select" formControlName="gender">
-                <option [ngValue]="null">— (unspecified)</option>
-                @for (g of genders; track g.value) {
-                  <option [ngValue]="g.value">{{ g.label }}</option>
-                }
-              </select>
+              <p-select
+                inputId="candidate-gender"
+                formControlName="gender"
+                [options]="genders"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="— (unspecified)"
+                [showClear]="true"
+                fluid
+              />
             </label>
           </div>
           <div class="contract-form__row">
@@ -101,23 +116,30 @@ import { CandidateService } from './candidate.service';
           @if (!isEditMode()) {
             <div class="contract-form__section-title">Source</div>
             <div class="contract-form__row">
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="candidate-source">
                 Recruitment Source <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="recruitmentSource">
-                  @for (s of sources; track s.value) {
-                    <option [ngValue]="s.value">{{ s.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="candidate-source"
+                  formControlName="recruitmentSource"
+                  [options]="sources"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
               @if (form.controls.recruitmentSource.value === 2) {
-                <label class="contract-form__field">
+                <label class="contract-form__field" for="candidate-referred-by">
                   Referred By <span class="contract-form__required" aria-hidden="true">*</span>
-                  <select class="contract-form__select" formControlName="referredByEmployeeId">
-                    <option [ngValue]="null">Select employee...</option>
-                    @for (employee of employees(); track employee.id) {
-                      <option [ngValue]="employee.id">{{ employee.fullName }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="candidate-referred-by"
+                    formControlName="referredByEmployeeId"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    placeholder="Select employee..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
               }
             </div>
@@ -190,8 +212,8 @@ import { CandidateService } from './candidate.service';
                 <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
                 <gl-input label="End Date" type="text" placeholder="YYYY-MM-DD (blank if current)" formControlName="endDate" />
               </div>
-              <label class="contract-form__field">
-                <input type="checkbox" formControlName="isCurrent" />
+              <label class="contract-form__field" for="candidate-history-current">
+                <p-checkbox inputId="candidate-history-current" [binary]="true" formControlName="isCurrent" />
                 Current role
               </label>
               <gl-input label="Responsibilities" formControlName="responsibilities" />
@@ -218,13 +240,17 @@ import { CandidateService } from './candidate.service';
             }
 
             <div class="candidate-form__inline-form">
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="candidate-document-type">
                 Document Type
-                <select class="contract-form__select" [(ngModel)]="uploadDocumentType" [ngModelOptions]="{ standalone: true }">
-                  @for (t of documentTypes; track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="candidate-document-type"
+                  [(ngModel)]="uploadDocumentType"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="documentTypes"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
               <label class="contract-form__field">
                 File
@@ -249,9 +275,9 @@ export class CandidateFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly genders = GENDERS;
-  protected readonly sources = RECRUITMENT_SOURCES;
-  protected readonly documentTypes = CANDIDATE_DOCUMENT_TYPES;
+  protected readonly genders = [...GENDERS];
+  protected readonly sources = [...RECRUITMENT_SOURCES];
+  protected readonly documentTypes = [...CANDIDATE_DOCUMENT_TYPES];
   protected readonly employees = signal<Employee[]>([]);
   protected readonly education = signal<CandidateEducation[]>([]);
   protected readonly employmentHistory = signal<CandidateEmploymentHistory[]>([]);

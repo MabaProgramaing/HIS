@@ -26,35 +26,6 @@
   flex-wrap: wrap;
 }
 
-.app-detail__tabs {
-  display: flex;
-  gap: var(--gl-space-2);
-  border-bottom: 1px solid var(--gl-color-border);
-}
-
-.app-detail__tab {
-  appearance: none;
-  border: none;
-  background: transparent;
-  padding: var(--gl-space-3) var(--gl-space-4);
-  font-family: var(--gl-font-family);
-  font-size: var(--gl-font-size-base);
-  font-weight: 600;
-  color: var(--gl-color-text-muted);
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-
-  &:hover {
-    color: var(--gl-color-text);
-  }
-
-  &--active {
-    color: var(--gl-color-primary);
-    border-bottom-color: var(--gl-color-primary);
-  }
-}
-
 .app-detail__card {
   display: flex;
   flex-direction: column;
@@ -92,10 +63,6 @@
 
 .app-detail__field {
   @include forms.field-label;
-}
-
-.app-detail__select {
-  @include forms.select-control;
 }
 
 .app-detail__actions {

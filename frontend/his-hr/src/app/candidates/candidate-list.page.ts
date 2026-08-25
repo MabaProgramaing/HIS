@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
+import { CheckboxModule } from 'primeng/checkbox';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Candidate } from './candidate.models';
 import { CandidateService } from './candidate.service';
@@ -11,7 +13,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-candidate-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, CheckboxModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -27,50 +29,43 @@ const PAGE_SIZE = 20;
         <div class="contract-list__filters">
           <gl-input label="Search name / email / number" [(ngModel)]="searchInput" (keyup.enter)="onSearch()" />
           <gl-button variant="secondary" (pressed)="onSearch()">Search</gl-button>
-          <label class="contract-list__field">
-            <input type="checkbox" [(ngModel)]="hideBlacklisted" (ngModelChange)="load()" />
+          <label class="contract-list__field" for="candidate-hide-blacklisted">
+            <p-checkbox inputId="candidate-hide-blacklisted" [binary]="true" [(ngModel)]="hideBlacklisted" (ngModelChange)="load()" />
             Hide blacklisted
           </label>
         </div>
 
-        <div class="contract-list__table-wrap">
-          <table class="contract-list__table">
-            <thead>
-              <tr>
-                <th>Candidate #</th>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Source</th>
-                <th>Specialty</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (loading()) {
-                <tr><td colspan="6" class="contract-list__loading">Loading...</td></tr>
-              } @else if (candidates().length === 0) {
-                <tr><td colspan="6" class="contract-list__loading">No candidates found.</td></tr>
-              } @else {
-                @for (candidate of candidates(); track candidate.id) {
-                  <tr (click)="edit(candidate)" class="contract-list__row">
-                    <td class="contract-list__code">{{ candidate.candidateNumber }}</td>
-                    <td>{{ candidate.fullName }}</td>
-                    <td>{{ candidate.email }}</td>
-                    <td>{{ candidate.recruitmentSource }}</td>
-                    <td>{{ candidate.specialty ?? '—' }}</td>
-                    <td>
-                      @if (candidate.isBlacklisted) {
-                        <span class="contract-list__status" data-status="Rejected">Blacklisted</span>
-                      } @else {
-                        <span class="contract-list__status" data-status="Published">Active</span>
-                      }
-                    </td>
-                  </tr>
+        <p-table [value]="candidates()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Candidate #</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Source</th>
+              <th>Specialty</th>
+              <th>Status</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-candidate>
+            <tr (click)="edit(candidate)" class="contract-list__row">
+              <td class="contract-list__code">{{ candidate.candidateNumber }}</td>
+              <td>{{ candidate.fullName }}</td>
+              <td>{{ candidate.email }}</td>
+              <td>{{ candidate.recruitmentSource }}</td>
+              <td>{{ candidate.specialty ?? '—' }}</td>
+              <td>
+                @if (candidate.isBlacklisted) {
+                  <span class="contract-list__status" data-status="Rejected">Blacklisted</span>
+                } @else {
+                  <span class="contract-list__status" data-status="Published">Active</span>
                 }
-              }
-            </tbody>
-          </table>
-        </div>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="6" class="contract-list__loading">No candidates found.</td></tr>
+          </ng-template>
+        </p-table>
 
         @if (totalCount() > 0) {
           <div class="contract-list__pager">
