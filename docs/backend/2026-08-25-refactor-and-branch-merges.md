@@ -32,9 +32,16 @@ and lock lifetime are unchanged. A new test sends the command through a mediator
 **Entire Inventory API was unauthenticated.** All nine inventory controllers shipped without
 `[Authorize]` while every EMR/HR controller has it. Confirmed live: `GET /inventory/items`
 returned 200 with no token in production, HR's equivalent correctly returned 401. Added
-`[Authorize]` to match the rest of the API. Finer-grained per-command `IRequirePermission` (the
-seeded `module:inventory` permission) remains a separate follow-up -- inventory commands don't
-implement it yet, unlike EMR (120 uses) and HR (533).
+`[Authorize]` to match the rest of the API.
+
+**Inventory had no per-command authorization (second pass).** Following the `[Authorize]` fix
+above, a permission audit found every EMR command/query (75/75) and HR (354+45) carries
+`IRequirePermission` -- which the pipeline's `AuthorizationBehavior` enforces -- but Inventory had
+0/25, so any authenticated user could read or mutate stock regardless of role. Added
+`IRequirePermission` to all 42 inventory commands/queries (`inventory:<resource>:read|write`),
+seeded the 19 matching permissions as an `InventoryPermissions` group, and added
+`AuthorizationBehavior` tests. Intended security tightening; the Administrator role auto-receives
+every seeded permission, so admins are unaffected.
 
 ### P5 — Warning cleanup
 
@@ -49,6 +56,15 @@ API-versioning analyzer suggestions (AV0013/15/16/29/30 -- config choices, out o
 - **LeaveWorkingDaysCalculator** CS1734: paramref to a non-existent parameter.
 - CS1573 (partial param docs) added to the two projects' existing CS1591 `NoWarn` -- same
   "document the non-obvious params only" convention the EMR controllers already follow.
+
+### P4 — Performance
+
+**Three N+1 loops in HR command handlers.** `GeneratePayrollBankBatch` did a `GetById` per
+payslip to read the bank account (a locked run can hold hundreds) -- now one keyed query for all
+payable employees. `CreateInsuranceEnrollment` (dependent-ownership) and `ScheduleInterview`
+(panel-member existence) looped one query per id; folded into a single `Contains` query each
+(small inputs, so mostly clarity -- the insurance one now reads as an explicit ownership check).
+All three preserve the same validation outcomes and error codes.
 
 ## Deliberately NOT done
 
