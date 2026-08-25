@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -28,6 +29,7 @@ type MasterDataTab = 'categories' | 'uom';
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -57,219 +59,235 @@ type MasterDataTab = 'categories' | 'uom';
 
           <p-tabpanels>
             <p-tabpanel value="categories">
-              <div class="master-data-page__grid">
-                <p-card [header]="editingCategoryId() ? 'Edit Category' : 'New Category'">
-                  <p class="master-data-page__hint">
-                    Categories group items for reporting and filtering across the catalog.
-                  </p>
-                  <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()" class="master-data-page__form">
-                    @if (!editingCategoryId()) {
-                      <label class="master-data-page__field">
-                        Code <span class="master-data-page__required" aria-hidden="true">*</span>
-                        <input pInputText formControlName="code" placeholder="e.g. SURG" />
-                      </label>
-                    }
-                    <label class="master-data-page__field">
-                      Name (English) <span class="master-data-page__required" aria-hidden="true">*</span>
-                      <input pInputText formControlName="name" placeholder="Surgical Supplies" />
-                    </label>
-                    <label class="master-data-page__field">
-                      Name (Arabic)
-                      <input pInputText formControlName="arabicName" dir="rtl" placeholder="مستلزمات جراحية" />
-                    </label>
-
-                    <div class="master-data-page__form-actions">
-                      @if (editingCategoryId()) {
-                        <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelEditCategory()" />
-                      }
-                      <p-button
-                        type="submit"
-                        [loading]="creatingCategory()"
-                        [disabled]="categoryForm.invalid"
-                        [label]="editingCategoryId() ? 'Save Changes' : 'Add Category'"
-                      />
-                    </div>
-                  </form>
-                </p-card>
-
-                <p-card>
-                  <ng-template #header>
-                    <div class="master-data-page__card-header">
-                      <span class="master-data-page__card-title">Categories</span>
-                      <label class="master-data-page__toggle" for="master-data-show-inactive-categories">
-                        <p-checkbox
-                          inputId="master-data-show-inactive-categories"
-                          [ngModel]="showInactiveCategories()"
-                          (ngModelChange)="toggleShowInactiveCategories()"
-                          [binary]="true"
-                        />
-                        Show inactive
-                      </label>
-                    </div>
-                  </ng-template>
-
-                  <p-iconfield class="master-data-page__search">
-                    <p-inputicon styleClass="pi pi-search" />
-                    <input
-                      pInputText
-                      placeholder="Search categories..."
-                      [ngModel]="categorySearch()"
-                      (ngModelChange)="onCategorySearchChange($event)"
-                      [ngModelOptions]="{ standalone: true }"
-                    />
-                  </p-iconfield>
-
-                  <p-table [value]="categories()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name (EN)</th>
-                        <th>Name (AR)</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-category>
-                      <tr>
-                        <td class="master-data-page__code">{{ category.code }}</td>
-                        <td>{{ category.name }}</td>
-                        <td dir="rtl" class="master-data-page__arabic">{{ category.arabicName || '—' }}</td>
-                        <td>
-                          <p-tag [severity]="category.isActive ? 'success' : 'secondary'" [value]="category.isActive ? 'Active' : 'Inactive'" />
-                        </td>
-                        <td class="master-data-page__actions-col">
-                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditCategory(category)" />
-                          <p-button
-                            severity="secondary"
-                            [text]="true"
-                            [label]="category.isActive ? 'Deactivate' : 'Activate'"
-                            (onClick)="toggleCategoryActive(category)"
-                          />
-                        </td>
-                      </tr>
-                    </ng-template>
-                    <ng-template #emptymessage>
-                      <tr>
-                        <td colspan="5">
-                          <div class="master-data-page__empty">
-                            <span class="inventory-empty__icon"><i class="pi pi-tag" aria-hidden="true"></i></span>
-                            <p class="inventory-empty__title">No categories yet</p>
-                            <p class="inventory-empty__subtitle">Add your first item category using the form on the left.</p>
-                          </div>
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                </p-card>
+              <div class="master-data-page__actions">
+                <p-button icon="pi pi-plus" label="New Category" (onClick)="openNewCategoryDialog()" />
               </div>
+
+              <p-dialog
+                [(visible)]="categoryDialogVisible"
+                (onHide)="cancelEditCategory()"
+                [modal]="true"
+                [style]="{ width: '28rem' }"
+                [header]="editingCategoryId() ? 'Edit Category' : 'New Category'"
+              >
+                <p class="master-data-page__hint">
+                  Categories group items for reporting and filtering across the catalog.
+                </p>
+                <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()" class="master-data-page__form">
+                  @if (!editingCategoryId()) {
+                    <label class="master-data-page__field">
+                      Code <span class="master-data-page__required" aria-hidden="true">*</span>
+                      <input pInputText formControlName="code" placeholder="e.g. SURG" />
+                    </label>
+                  }
+                  <label class="master-data-page__field">
+                    Name (English) <span class="master-data-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="name" placeholder="Surgical Supplies" />
+                  </label>
+                  <label class="master-data-page__field">
+                    Name (Arabic)
+                    <input pInputText formControlName="arabicName" dir="rtl" placeholder="مستلزمات جراحية" />
+                  </label>
+
+                  <div class="master-data-page__form-actions">
+                    @if (editingCategoryId()) {
+                      <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="categoryDialogVisible.set(false)" />
+                    }
+                    <p-button
+                      type="submit"
+                      [loading]="creatingCategory()"
+                      [disabled]="categoryForm.invalid"
+                      [label]="editingCategoryId() ? 'Save Changes' : 'Add Category'"
+                    />
+                  </div>
+                </form>
+              </p-dialog>
+
+              <p-card>
+                <ng-template #header>
+                  <div class="master-data-page__card-header">
+                    <span class="master-data-page__card-title">Categories</span>
+                    <label class="master-data-page__toggle" for="master-data-show-inactive-categories">
+                      <p-checkbox
+                        inputId="master-data-show-inactive-categories"
+                        [ngModel]="showInactiveCategories()"
+                        (ngModelChange)="toggleShowInactiveCategories()"
+                        [binary]="true"
+                      />
+                      Show inactive
+                    </label>
+                  </div>
+                </ng-template>
+
+                <p-iconfield class="master-data-page__search">
+                  <p-inputicon styleClass="pi pi-search" />
+                  <input
+                    pInputText
+                    placeholder="Search categories..."
+                    [ngModel]="categorySearch()"
+                    (ngModelChange)="onCategorySearchChange($event)"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                </p-iconfield>
+
+                <p-table [value]="categories()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
+                  <ng-template #header>
+                    <tr>
+                      <th>Code</th>
+                      <th>Name (EN)</th>
+                      <th>Name (AR)</th>
+                      <th>Status</th>
+                      <th class="master-data-page__actions-col">Actions</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-category>
+                    <tr>
+                      <td class="master-data-page__code">{{ category.code }}</td>
+                      <td>{{ category.name }}</td>
+                      <td dir="rtl" class="master-data-page__arabic">{{ category.arabicName || '—' }}</td>
+                      <td>
+                        <p-tag [severity]="category.isActive ? 'success' : 'secondary'" [value]="category.isActive ? 'Active' : 'Inactive'" />
+                      </td>
+                      <td class="master-data-page__actions-col">
+                        <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditCategory(category)" />
+                        <p-button
+                          severity="secondary"
+                          [text]="true"
+                          [label]="category.isActive ? 'Deactivate' : 'Activate'"
+                          (onClick)="toggleCategoryActive(category)"
+                        />
+                      </td>
+                    </tr>
+                  </ng-template>
+                  <ng-template #emptymessage>
+                    <tr>
+                      <td colspan="5">
+                        <div class="master-data-page__empty">
+                          <span class="inventory-empty__icon"><i class="pi pi-tag" aria-hidden="true"></i></span>
+                          <p class="inventory-empty__title">No categories yet</p>
+                          <p class="inventory-empty__subtitle">Add your first item category using the 'New Category' button above.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              </p-card>
             </p-tabpanel>
 
             <p-tabpanel value="uom">
-              <div class="master-data-page__grid">
-                <p-card [header]="editingUomId() ? 'Edit Unit of Measure' : 'New Unit of Measure'">
-                  <p class="master-data-page__hint">
-                    Units of measure define how item quantities are counted and stocked.
-                  </p>
-                  <form [formGroup]="uomForm" (ngSubmit)="saveUom()" class="master-data-page__form">
-                    @if (!editingUomId()) {
-                      <label class="master-data-page__field">
-                        Code <span class="master-data-page__required" aria-hidden="true">*</span>
-                        <input pInputText formControlName="code" placeholder="e.g. BOX" />
-                      </label>
-                    }
-                    <label class="master-data-page__field">
-                      Name (English) <span class="master-data-page__required" aria-hidden="true">*</span>
-                      <input pInputText formControlName="name" placeholder="Box" />
-                    </label>
-                    <label class="master-data-page__field">
-                      Name (Arabic)
-                      <input pInputText formControlName="arabicName" dir="rtl" placeholder="صندوق" />
-                    </label>
-
-                    <div class="master-data-page__form-actions">
-                      @if (editingUomId()) {
-                        <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelEditUom()" />
-                      }
-                      <p-button
-                        type="submit"
-                        [loading]="creatingUom()"
-                        [disabled]="uomForm.invalid"
-                        [label]="editingUomId() ? 'Save Changes' : 'Add UOM'"
-                      />
-                    </div>
-                  </form>
-                </p-card>
-
-                <p-card>
-                  <ng-template #header>
-                    <div class="master-data-page__card-header">
-                      <span class="master-data-page__card-title">Units of Measure</span>
-                      <label class="master-data-page__toggle" for="master-data-show-inactive-uom">
-                        <p-checkbox
-                          inputId="master-data-show-inactive-uom"
-                          [ngModel]="showInactiveUom()"
-                          (ngModelChange)="toggleShowInactiveUom()"
-                          [binary]="true"
-                        />
-                        Show inactive
-                      </label>
-                    </div>
-                  </ng-template>
-
-                  <p-iconfield class="master-data-page__search">
-                    <p-inputicon styleClass="pi pi-search" />
-                    <input
-                      pInputText
-                      placeholder="Search units of measure..."
-                      [ngModel]="uomSearch()"
-                      (ngModelChange)="onUomSearchChange($event)"
-                      [ngModelOptions]="{ standalone: true }"
-                    />
-                  </p-iconfield>
-
-                  <p-table [value]="unitsOfMeasure()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name (EN)</th>
-                        <th>Name (AR)</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-uom>
-                      <tr>
-                        <td class="master-data-page__code">{{ uom.code }}</td>
-                        <td>{{ uom.name }}</td>
-                        <td dir="rtl" class="master-data-page__arabic">{{ uom.arabicName || '—' }}</td>
-                        <td>
-                          <p-tag [severity]="uom.isActive ? 'success' : 'secondary'" [value]="uom.isActive ? 'Active' : 'Inactive'" />
-                        </td>
-                        <td class="master-data-page__actions-col">
-                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditUom(uom)" />
-                          <p-button
-                            severity="secondary"
-                            [text]="true"
-                            [label]="uom.isActive ? 'Deactivate' : 'Activate'"
-                            (onClick)="toggleUomActive(uom)"
-                          />
-                        </td>
-                      </tr>
-                    </ng-template>
-                    <ng-template #emptymessage>
-                      <tr>
-                        <td colspan="5">
-                          <div class="master-data-page__empty">
-                            <span class="inventory-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-                            <p class="inventory-empty__title">No units of measure yet</p>
-                            <p class="inventory-empty__subtitle">Add your first UOM using the form on the left.</p>
-                          </div>
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                </p-card>
+              <div class="master-data-page__actions">
+                <p-button icon="pi pi-plus" label="New Unit of Measure" (onClick)="openNewUomDialog()" />
               </div>
+
+              <p-dialog
+                [(visible)]="uomDialogVisible"
+                (onHide)="cancelEditUom()"
+                [modal]="true"
+                [style]="{ width: '28rem' }"
+                [header]="editingUomId() ? 'Edit Unit of Measure' : 'New Unit of Measure'"
+              >
+                <p class="master-data-page__hint">
+                  Units of measure define how item quantities are counted and stocked.
+                </p>
+                <form [formGroup]="uomForm" (ngSubmit)="saveUom()" class="master-data-page__form">
+                  @if (!editingUomId()) {
+                    <label class="master-data-page__field">
+                      Code <span class="master-data-page__required" aria-hidden="true">*</span>
+                      <input pInputText formControlName="code" placeholder="e.g. BOX" />
+                    </label>
+                  }
+                  <label class="master-data-page__field">
+                    Name (English) <span class="master-data-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="name" placeholder="Box" />
+                  </label>
+                  <label class="master-data-page__field">
+                    Name (Arabic)
+                    <input pInputText formControlName="arabicName" dir="rtl" placeholder="صندوق" />
+                  </label>
+
+                  <div class="master-data-page__form-actions">
+                    @if (editingUomId()) {
+                      <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="uomDialogVisible.set(false)" />
+                    }
+                    <p-button
+                      type="submit"
+                      [loading]="creatingUom()"
+                      [disabled]="uomForm.invalid"
+                      [label]="editingUomId() ? 'Save Changes' : 'Add UOM'"
+                    />
+                  </div>
+                </form>
+              </p-dialog>
+
+              <p-card>
+                <ng-template #header>
+                  <div class="master-data-page__card-header">
+                    <span class="master-data-page__card-title">Units of Measure</span>
+                    <label class="master-data-page__toggle" for="master-data-show-inactive-uom">
+                      <p-checkbox
+                        inputId="master-data-show-inactive-uom"
+                        [ngModel]="showInactiveUom()"
+                        (ngModelChange)="toggleShowInactiveUom()"
+                        [binary]="true"
+                      />
+                      Show inactive
+                    </label>
+                  </div>
+                </ng-template>
+
+                <p-iconfield class="master-data-page__search">
+                  <p-inputicon styleClass="pi pi-search" />
+                  <input
+                    pInputText
+                    placeholder="Search units of measure..."
+                    [ngModel]="uomSearch()"
+                    (ngModelChange)="onUomSearchChange($event)"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                </p-iconfield>
+
+                <p-table [value]="unitsOfMeasure()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
+                  <ng-template #header>
+                    <tr>
+                      <th>Code</th>
+                      <th>Name (EN)</th>
+                      <th>Name (AR)</th>
+                      <th>Status</th>
+                      <th class="master-data-page__actions-col">Actions</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-uom>
+                    <tr>
+                      <td class="master-data-page__code">{{ uom.code }}</td>
+                      <td>{{ uom.name }}</td>
+                      <td dir="rtl" class="master-data-page__arabic">{{ uom.arabicName || '—' }}</td>
+                      <td>
+                        <p-tag [severity]="uom.isActive ? 'success' : 'secondary'" [value]="uom.isActive ? 'Active' : 'Inactive'" />
+                      </td>
+                      <td class="master-data-page__actions-col">
+                        <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditUom(uom)" />
+                        <p-button
+                          severity="secondary"
+                          [text]="true"
+                          [label]="uom.isActive ? 'Deactivate' : 'Activate'"
+                          (onClick)="toggleUomActive(uom)"
+                        />
+                      </td>
+                    </tr>
+                  </ng-template>
+                  <ng-template #emptymessage>
+                    <tr>
+                      <td colspan="5">
+                        <div class="master-data-page__empty">
+                          <span class="inventory-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+                          <p class="inventory-empty__title">No units of measure yet</p>
+                          <p class="inventory-empty__subtitle">Add your first UOM using the 'New Unit of Measure' button above.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              </p-card>
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -296,6 +314,8 @@ export class ItemMasterDataPage {
   protected readonly uomSearch = signal('');
   protected readonly editingCategoryId = signal<string | null>(null);
   protected readonly editingUomId = signal<string | null>(null);
+  protected readonly categoryDialogVisible = signal(false);
+  protected readonly uomDialogVisible = signal(false);
 
   private readonly categorySearchChanged = new Subject<string>();
   private readonly uomSearchChanged = new Subject<string>();
@@ -335,9 +355,15 @@ export class ItemMasterDataPage {
     this.uomSearchChanged.next(search);
   }
 
+  protected openNewCategoryDialog(): void {
+    this.cancelEditCategory();
+    this.categoryDialogVisible.set(true);
+  }
+
   protected startEditCategory(category: ItemCategory): void {
     this.editingCategoryId.set(category.id);
     this.categoryForm.patchValue({ code: category.code, name: category.name, arabicName: category.arabicName ?? '' });
+    this.categoryDialogVisible.set(true);
   }
 
   protected cancelEditCategory(): void {
@@ -345,9 +371,15 @@ export class ItemMasterDataPage {
     this.categoryForm.reset();
   }
 
+  protected openNewUomDialog(): void {
+    this.cancelEditUom();
+    this.uomDialogVisible.set(true);
+  }
+
   protected startEditUom(uom: UnitOfMeasure): void {
     this.editingUomId.set(uom.id);
     this.uomForm.patchValue({ code: uom.code, name: uom.name, arabicName: uom.arabicName ?? '' });
+    this.uomDialogVisible.set(true);
   }
 
   protected cancelEditUom(): void {
@@ -377,6 +409,7 @@ export class ItemMasterDataPage {
         this.categoryForm.reset();
         this.editingCategoryId.set(null);
         this.creatingCategory.set(false);
+        this.categoryDialogVisible.set(false);
         this.loadCategories();
       },
       error: () => {
@@ -408,6 +441,7 @@ export class ItemMasterDataPage {
         this.uomForm.reset();
         this.editingUomId.set(null);
         this.creatingUom.set(false);
+        this.uomDialogVisible.set(false);
         this.loadUnitsOfMeasure();
       },
       error: () => {

@@ -18,15 +18,10 @@
   @include page.page-subtitle;
 }
 
-.warehouse-page__grid {
-  display: grid;
-  grid-template-columns: minmax(16rem, 20rem) 1fr;
-  gap: var(--gl-space-6);
-  align-items: start;
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
+.warehouse-page__location-header {
+  display: flex;
+  justify-content: flex-end;
+  margin: var(--gl-space-6) 0 var(--gl-space-4);
 }
 
 .warehouse-page__card-title {

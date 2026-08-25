@@ -50,6 +50,12 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
+## UI Fix (2026-08-25): create/edit forms converted to dialogs
+
+Bug: on the Item Master Data (Categories/Units of Measure), Warehouses (Warehouse/Location), and Suppliers pages, the "New X" / "Edit X" form rendered as a `p-card` squeezed into a narrow column directly next to the data table, using a two-column `*-page__grid` layout. Reported as "really bad" from a screenshot.
+
+Fix: each of those five forms (2 in item-master-data, 2 in warehouse-list, 1 in supplier-list) is now a PrimeNG `p-dialog` modal, triggered by a "New X" button in the page/tab header, consistent with the header-button convention already used on the Items and Purchase Orders list pages. Editing a row opens the same dialog pre-filled. The now-unused two-column grid CSS was removed so the table card is full width. No changes to form fields, validation, or save/service logic.
+
 ## Done
 
 - **Phase 12 of the 12-phase roadmap — FINAL PHASE: real browser verification attempt + `doc.md`

@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -25,6 +26,7 @@ import { WarehouseService } from './warehouse.service';
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -43,37 +45,43 @@ import { WarehouseService } from './warehouse.service';
             <h1>Warehouses</h1>
             <p class="warehouse-page__subtitle">Manage warehouses and the storage locations within each of them.</p>
           </div>
+          <p-button icon="pi pi-plus" label="New Warehouse" (onClick)="openNewWarehouseDialog()" />
         </header>
 
-        <div class="warehouse-page__grid">
-          <p-card [header]="editingWarehouseId() ? 'Edit Warehouse' : 'New Warehouse'">
-            <p class="warehouse-page__hint">Warehouses represent physical or logical storage sites used across inventory and purchasing.</p>
-            <form [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()" class="warehouse-page__form">
-              @if (!editingWarehouseId()) {
-                <label class="warehouse-page__field">
-                  Code <span class="warehouse-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="code" />
-                </label>
-              }
+        <p-dialog
+          [(visible)]="warehouseDialogVisible"
+          (onHide)="cancelEditWarehouse()"
+          [modal]="true"
+          [style]="{ width: '28rem' }"
+          [header]="editingWarehouseId() ? 'Edit Warehouse' : 'New Warehouse'"
+        >
+          <p class="warehouse-page__hint">Warehouses represent physical or logical storage sites used across inventory and purchasing.</p>
+          <form [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()" class="warehouse-page__form">
+            @if (!editingWarehouseId()) {
               <label class="warehouse-page__field">
-                Name <span class="warehouse-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
+                Code <span class="warehouse-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="code" />
               </label>
-              <div class="warehouse-page__form-actions">
-                @if (editingWarehouseId()) {
-                  <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelEditWarehouse()" />
-                }
-                <p-button
-                  type="submit"
-                  [loading]="creatingWarehouse()"
-                  [disabled]="warehouseForm.invalid"
-                  [label]="editingWarehouseId() ? 'Save Changes' : 'Add Warehouse'"
-                />
-              </div>
-            </form>
-          </p-card>
+            }
+            <label class="warehouse-page__field">
+              Name <span class="warehouse-page__required" aria-hidden="true">*</span>
+              <input pInputText formControlName="name" />
+            </label>
+            <div class="warehouse-page__form-actions">
+              @if (editingWarehouseId()) {
+                <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="warehouseDialogVisible.set(false)" />
+              }
+              <p-button
+                type="submit"
+                [loading]="creatingWarehouse()"
+                [disabled]="warehouseForm.invalid"
+                [label]="editingWarehouseId() ? 'Save Changes' : 'Add Warehouse'"
+              />
+            </div>
+          </form>
+        </p-dialog>
 
-          <p-card>
+        <p-card>
             <ng-template #header>
               <div class="warehouse-page__card-header">
                 <span class="warehouse-page__card-title">Warehouses</span>
@@ -104,7 +112,7 @@ import { WarehouseService } from './warehouse.service';
               <div class="warehouse-page__empty">
                 <span class="inventory-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
                 <p class="inventory-empty__title">No warehouses yet</p>
-                <p class="inventory-empty__subtitle">Add one using the form on the left.</p>
+                <p class="inventory-empty__subtitle">Add one using the 'New Warehouse' button above.</p>
               </div>
             } @else {
               <p-table
@@ -142,38 +150,46 @@ import { WarehouseService } from './warehouse.service';
               </p-table>
             }
           </p-card>
-        </div>
 
         @if (selectedWarehouse(); as warehouse) {
-          <div class="warehouse-page__grid">
-            <p-card [header]="editingLocationId() ? 'Edit Location' : 'New Location'">
-              <p class="warehouse-page__hint">Locations are specific bins, shelves, or areas within this warehouse used for stock placement.</p>
-              <form [formGroup]="locationForm" (ngSubmit)="saveLocation(warehouse.id)" class="warehouse-page__form">
-                @if (!editingLocationId()) {
-                  <label class="warehouse-page__field">
-                    Code <span class="warehouse-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="code" />
-                  </label>
-                }
-                <label class="warehouse-page__field">
-                  Name <span class="warehouse-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="name" />
-                </label>
-                <div class="warehouse-page__form-actions">
-                  @if (editingLocationId()) {
-                    <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelEditLocation()" />
-                  }
-                  <p-button
-                    type="submit"
-                    [loading]="creatingLocation()"
-                    [disabled]="locationForm.invalid"
-                    [label]="editingLocationId() ? 'Save Changes' : 'Add Location'"
-                  />
-                </div>
-              </form>
-            </p-card>
+          <div class="warehouse-page__location-header">
+            <p-button icon="pi pi-plus" label="New Location" (onClick)="openNewLocationDialog()" />
+          </div>
 
-            <p-card>
+          <p-dialog
+            [(visible)]="locationDialogVisible"
+            (onHide)="cancelEditLocation()"
+            [modal]="true"
+            [style]="{ width: '28rem' }"
+            [header]="editingLocationId() ? 'Edit Location' : 'New Location'"
+          >
+            <p class="warehouse-page__hint">Locations are specific bins, shelves, or areas within this warehouse used for stock placement.</p>
+            <form [formGroup]="locationForm" (ngSubmit)="saveLocation(warehouse.id)" class="warehouse-page__form">
+              @if (!editingLocationId()) {
+                <label class="warehouse-page__field">
+                  Code <span class="warehouse-page__required" aria-hidden="true">*</span>
+                  <input pInputText formControlName="code" />
+                </label>
+              }
+              <label class="warehouse-page__field">
+                Name <span class="warehouse-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" />
+              </label>
+              <div class="warehouse-page__form-actions">
+                @if (editingLocationId()) {
+                  <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="locationDialogVisible.set(false)" />
+                }
+                <p-button
+                  type="submit"
+                  [loading]="creatingLocation()"
+                  [disabled]="locationForm.invalid"
+                  [label]="editingLocationId() ? 'Save Changes' : 'Add Location'"
+                />
+              </div>
+            </form>
+          </p-dialog>
+
+          <p-card>
               <ng-template #header>
                 <div class="warehouse-page__card-header">
                   <span class="warehouse-page__card-title">Locations in {{ warehouse.name }}</span>
@@ -204,7 +220,7 @@ import { WarehouseService } from './warehouse.service';
                 <div class="warehouse-page__empty">
                   <span class="inventory-empty__icon"><i class="pi pi-map-marker" aria-hidden="true"></i></span>
                   <p class="inventory-empty__title">No locations yet</p>
-                  <p class="inventory-empty__subtitle">Add one using the form on the left.</p>
+                  <p class="inventory-empty__subtitle">Add one using the 'New Location' button above.</p>
                 </div>
               } @else {
                 <ul class="warehouse-page__list">
@@ -228,8 +244,7 @@ import { WarehouseService } from './warehouse.service';
                   }
                 </ul>
               }
-            </p-card>
-          </div>
+          </p-card>
         }
       </div>
     </gl-app-shell-layout>
@@ -253,6 +268,8 @@ export class WarehouseListPage {
   protected readonly locationSearch = signal('');
   protected readonly editingWarehouseId = signal<string | null>(null);
   protected readonly editingLocationId = signal<string | null>(null);
+  protected readonly warehouseDialogVisible = signal(false);
+  protected readonly locationDialogVisible = signal(false);
 
   private readonly warehouseSearchChanged = new Subject<string>();
   private readonly locationSearchChanged = new Subject<{ search: string; warehouseId: string }>();
@@ -301,6 +318,7 @@ export class WarehouseListPage {
     this.locationSearch.set('');
     this.editingLocationId.set(null);
     this.locationForm.reset();
+    this.locationDialogVisible.set(false);
     this.loadLocations(warehouse.id);
   }
 
@@ -314,9 +332,15 @@ export class WarehouseListPage {
     this.loadLocations(warehouseId);
   }
 
+  protected openNewWarehouseDialog(): void {
+    this.cancelEditWarehouse();
+    this.warehouseDialogVisible.set(true);
+  }
+
   protected startEditWarehouse(warehouse: Warehouse): void {
     this.editingWarehouseId.set(warehouse.id);
     this.warehouseForm.patchValue({ code: warehouse.code, name: warehouse.name });
+    this.warehouseDialogVisible.set(true);
   }
 
   protected cancelEditWarehouse(): void {
@@ -324,9 +348,15 @@ export class WarehouseListPage {
     this.warehouseForm.reset();
   }
 
+  protected openNewLocationDialog(): void {
+    this.cancelEditLocation();
+    this.locationDialogVisible.set(true);
+  }
+
   protected startEditLocation(location: WarehouseLocation): void {
     this.editingLocationId.set(location.id);
     this.locationForm.patchValue({ code: location.code, name: location.name });
+    this.locationDialogVisible.set(true);
   }
 
   protected cancelEditLocation(): void {
@@ -353,6 +383,7 @@ export class WarehouseListPage {
         this.warehouseForm.reset();
         this.editingWarehouseId.set(null);
         this.creatingWarehouse.set(false);
+        this.warehouseDialogVisible.set(false);
         this.loadWarehouses();
       },
       error: () => {
@@ -381,6 +412,7 @@ export class WarehouseListPage {
         this.locationForm.reset();
         this.editingLocationId.set(null);
         this.creatingLocation.set(false);
+        this.locationDialogVisible.set(false);
         this.loadLocations(warehouseId);
       },
       error: () => {
