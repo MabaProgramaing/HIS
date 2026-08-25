@@ -21,13 +21,18 @@ public sealed class SupplierPaymentConfiguration : IEntityTypeConfiguration<Supp
         builder.Property(p => p.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<Supplier>().WithMany().HasForeignKey(p => p.SupplierId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<PurchaseInvoice>().WithMany().HasForeignKey(p => p.PurchaseInvoiceId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(p => p.CashAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<JournalEntry>().WithMany().HasForeignKey(p => p.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(p => p.Number).IsUnique();
 
-        // Not unique -- partial payments mean an invoice can have more than one payment applied.
-        builder.HasIndex(p => p.PurchaseInvoiceId);
+        builder.HasMany(p => p.Allocations)
+            .WithOne()
+            .HasForeignKey(a => a.SupplierPaymentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Navigation(p => p.Allocations)
+            .HasField("_allocations")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

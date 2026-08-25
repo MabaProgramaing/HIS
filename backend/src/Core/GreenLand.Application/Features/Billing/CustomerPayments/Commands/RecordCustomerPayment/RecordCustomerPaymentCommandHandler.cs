@@ -6,31 +6,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerPayment;
 
-/// <summary>Builds and posts a Journal Entry (Dr Cash, Cr Receivable) for the requested amount and
-/// applies it to the invoice (Posted/PartiallyPaid -> PartiallyPaid/Paid) in one call -- the AR
-/// mirror of <c>PostSalesInvoiceCommandHandler</c>, except the source document here is the payment
-/// itself rather than a draft invoice awaiting a separate post step. The journal entry's SourceId
-/// references the invoice being paid (known upfront), not the payment record's own id (which
-/// doesn't exist until after the journal entry is built) -- an invoice can now have several
-/// payments applied against it (partial payments), so SourceId alone doesn't uniquely identify
-/// which payment produced this entry, but it's still the most useful traceability link available.</summary>
+/// <summary>Builds and posts a single Journal Entry (Dr Cash for the total, one Cr Receivable line
+/// per allocated invoice) and applies each allocation to its invoice (Posted/PartiallyPaid ->
+/// PartiallyPaid/Paid) in one call. The entry's SourceId only references a single invoice when
+/// there's exactly one allocation -- with several allocations there's no single invoice left to
+/// point at, so it's left null rather than picking one arbitrarily and implying it's the only one.</summary>
 public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<RecordCustomerPaymentCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(RecordCustomerPaymentCommand request, CancellationToken cancellationToken)
     {
-        var invoice = await dbContext.SalesInvoices.FirstOrDefaultAsync(i => i.Id == request.SalesInvoiceId, cancellationToken);
+        var customer = await dbContext.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == request.CustomerId, cancellationToken);
 
-        if (invoice is null)
-            return Result.Failure<Guid>(Error.NotFound("CustomerPayment.InvalidInvoice", $"Sales invoice '{request.SalesInvoiceId}' was not found."));
+        if (customer is null)
+            return Result.Failure<Guid>(Error.Validation("CustomerPayment.InvalidCustomer", "The specified customer does not exist."));
 
-        if (invoice.Status is not (SalesInvoiceStatus.Posted or SalesInvoiceStatus.PartiallyPaid))
-            return Result.Failure<Guid>(Error.Validation(
-                "CustomerPayment.InvoiceNotPosted", $"Cannot record a payment against an invoice in {invoice.Status} status -- it must be Posted or PartiallyPaid."));
-
-        if (request.Amount > invoice.Balance)
-            return Result.Failure<Guid>(Error.Validation(
-                "CustomerPayment.ExceedsBalance", $"Payment of {request.Amount} would exceed the invoice's remaining balance of {invoice.Balance}."));
+        if (!customer.IsActive)
+            return Result.Failure<Guid>(Error.Validation("CustomerPayment.InactiveCustomer", "The specified customer is deactivated."));
 
         var cashAccount = await dbContext.Accounts.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == request.CashAccountId, cancellationToken);
@@ -47,31 +39,62 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
         if (baseCurrency is null)
             return Result.Failure<Guid>(Error.Validation("CustomerPayment.NoBaseCurrency", "No base currency is configured yet."));
 
-        // Posts into the invoice's own fiscal period, same simplification VoidSalesInvoiceCommandHandler
-        // makes -- there's no "find the fiscal period for a date" lookup in this codebase yet, so a
-        // payment recorded weeks after the invoice still posts into the invoice's period rather than
-        // the period the payment actually happened in.
         var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == invoice.FiscalPeriodId, cancellationToken);
+            .FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
 
         if (fiscalPeriod is null || !fiscalPeriod.CanAcceptPostings)
             return Result.Failure<Guid>(Error.Validation(
                 "CustomerPayment.PeriodClosed", $"Fiscal period is {(fiscalPeriod is null ? "missing" : fiscalPeriod.Status.ToString())} and cannot accept new postings."));
 
+        var invoiceIds = request.Allocations.Select(a => a.SalesInvoiceId).ToList();
+        var invoices = await dbContext.SalesInvoices.Where(i => invoiceIds.Contains(i.Id)).ToListAsync(cancellationToken);
+
+        if (invoices.Count != invoiceIds.Count)
+            return Result.Failure<Guid>(Error.Validation("CustomerPayment.InvalidInvoice", "One or more specified invoices do not exist."));
+
+        var invoicesById = invoices.ToDictionary(i => i.Id);
+
+        foreach (var allocation in request.Allocations)
+        {
+            var invoice = invoicesById[allocation.SalesInvoiceId];
+
+            if (invoice.CustomerId != request.CustomerId)
+                return Result.Failure<Guid>(Error.Validation(
+                    "CustomerPayment.InvoiceCustomerMismatch", $"Invoice '{invoice.Number}' does not belong to the specified customer."));
+
+            if (invoice.Status is not (SalesInvoiceStatus.Posted or SalesInvoiceStatus.PartiallyPaid))
+                return Result.Failure<Guid>(Error.Validation(
+                    "CustomerPayment.InvoiceNotPosted", $"Cannot record a payment against invoice '{invoice.Number}' in {invoice.Status} status -- it must be Posted or PartiallyPaid."));
+
+            if (allocation.Amount > invoice.Balance)
+                return Result.Failure<Guid>(Error.Validation(
+                    "CustomerPayment.ExceedsBalance", $"Payment of {allocation.Amount} against invoice '{invoice.Number}' would exceed its remaining balance of {invoice.Balance}."));
+        }
+
+        var totalAmount = request.Allocations.Sum(a => a.Amount);
+
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
-            invoice.FiscalPeriodId,
+            request.FiscalPeriodId,
             request.PaymentDate,
-            $"Payment received for invoice {invoice.Number}",
+            request.Allocations.Count == 1
+                ? $"Payment received for invoice {invoicesById[request.Allocations[0].SalesInvoiceId].Number}"
+                : $"Payment received across {request.Allocations.Count} invoices",
             sourceType: "CustomerPayment",
-            sourceId: invoice.Id);
+            sourceId: request.Allocations.Count == 1 ? request.Allocations[0].SalesInvoiceId : null);
 
         CustomerPayment payment;
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, totalAmount, 0m, baseCurrency.Code, 1m, totalAmount, 0m));
+
+            foreach (var allocation in request.Allocations)
+            {
+                var invoice = invoicesById[allocation.SalesInvoiceId];
+                journalEntry.AddLine(JournalEntryLine.Create(
+                    invoice.ReceivableAccountId, 0m, allocation.Amount, baseCurrency.Code, 1m, 0m, allocation.Amount));
+            }
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -79,10 +102,14 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
 
             payment = CustomerPayment.Create(
                 id => $"RCPT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
-                invoice.CustomerId, invoice.Id, invoice.FiscalPeriodId, request.PaymentDate,
-                request.CashAccountId, request.Amount, journalEntry.Id, request.Description);
+                request.CustomerId, request.FiscalPeriodId, request.PaymentDate,
+                request.CashAccountId, journalEntry.Id, request.Description);
 
-            invoice.ApplyPayment(request.Amount);
+            foreach (var allocation in request.Allocations)
+            {
+                payment.AddAllocation(allocation.SalesInvoiceId, allocation.Amount);
+                invoicesById[allocation.SalesInvoiceId].ApplyPayment(allocation.Amount);
+            }
         }
         catch (InvalidOperationException ex)
         {
@@ -95,7 +122,10 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
 
         await unitOfWork.Repository<JournalEntry>().AddAsync(journalEntry, cancellationToken);
         await unitOfWork.Repository<CustomerPayment>().AddAsync(payment, cancellationToken);
-        unitOfWork.Repository<SalesInvoice>().Update(invoice);
+
+        foreach (var invoice in invoices)
+            unitOfWork.Repository<SalesInvoice>().Update(invoice);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(payment.Id);

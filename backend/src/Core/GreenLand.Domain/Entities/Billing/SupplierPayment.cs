@@ -2,15 +2,13 @@ using GreenLand.Domain.Common;
 
 namespace GreenLand.Domain.Entities.Billing;
 
-/// <summary>The AP mirror of <see cref="CustomerPayment"/> -- a payment made against one
-/// <see cref="PurchaseInvoice"/>, full-amount only, recorded and posted in the same handler call.</summary>
+/// <summary>The AP mirror of <see cref="CustomerPayment"/> -- a payment made to a supplier,
+/// allocated across one or more <see cref="PurchaseInvoice"/>s.</summary>
 public sealed class SupplierPayment : AuditableEntity
 {
     public string Number { get; private set; } = null!;
 
     public Guid SupplierId { get; private set; }
-
-    public Guid PurchaseInvoiceId { get; private set; }
 
     public Guid FiscalPeriodId { get; private set; }
 
@@ -24,6 +22,10 @@ public sealed class SupplierPayment : AuditableEntity
 
     public Guid JournalEntryId { get; private set; }
 
+    private readonly List<SupplierPaymentAllocation> _allocations = [];
+
+    public IReadOnlyCollection<SupplierPaymentAllocation> Allocations => _allocations.AsReadOnly();
+
     private SupplierPayment()
     {
     }
@@ -31,11 +33,9 @@ public sealed class SupplierPayment : AuditableEntity
     public static SupplierPayment Create(
         Func<Guid, string> numberFactory,
         Guid supplierId,
-        Guid purchaseInvoiceId,
         Guid fiscalPeriodId,
         DateOnly paymentDate,
         Guid cashAccountId,
-        decimal amount,
         Guid journalEntryId,
         string? description = null)
     {
@@ -44,17 +44,11 @@ public sealed class SupplierPayment : AuditableEntity
         if (supplierId == Guid.Empty)
             throw new ArgumentException("Supplier is required.", nameof(supplierId));
 
-        if (purchaseInvoiceId == Guid.Empty)
-            throw new ArgumentException("Purchase invoice is required.", nameof(purchaseInvoiceId));
-
         if (fiscalPeriodId == Guid.Empty)
             throw new ArgumentException("Fiscal period is required.", nameof(fiscalPeriodId));
 
         if (cashAccountId == Guid.Empty)
             throw new ArgumentException("Cash account is required.", nameof(cashAccountId));
-
-        if (amount <= 0)
-            throw new ArgumentOutOfRangeException(nameof(amount), "Payment amount must be greater than zero.");
 
         if (journalEntryId == Guid.Empty)
             throw new ArgumentException("Journal entry is required.", nameof(journalEntryId));
@@ -62,13 +56,12 @@ public sealed class SupplierPayment : AuditableEntity
         var payment = new SupplierPayment
         {
             SupplierId = supplierId,
-            PurchaseInvoiceId = purchaseInvoiceId,
             FiscalPeriodId = fiscalPeriodId,
             PaymentDate = paymentDate,
             Description = description?.Trim(),
             CashAccountId = cashAccountId,
-            Amount = amount,
-            JournalEntryId = journalEntryId
+            JournalEntryId = journalEntryId,
+            Amount = 0m
         };
 
         var number = numberFactory(payment.Id);
@@ -79,5 +72,16 @@ public sealed class SupplierPayment : AuditableEntity
         payment.Number = number.Trim();
 
         return payment;
+    }
+
+    public void AddAllocation(Guid purchaseInvoiceId, decimal amount)
+    {
+        if (_allocations.Any(a => a.PurchaseInvoiceId == purchaseInvoiceId))
+            throw new ArgumentException("This payment already has an allocation for that invoice.", nameof(purchaseInvoiceId));
+
+        var allocation = SupplierPaymentAllocation.Create(purchaseInvoiceId, amount);
+        allocation.AssignToPayment(Id);
+        _allocations.Add(allocation);
+        Amount += amount;
     }
 }

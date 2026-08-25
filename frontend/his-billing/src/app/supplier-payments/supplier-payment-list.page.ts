@@ -4,14 +4,19 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
+import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
+import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { PurchaseInvoice } from '../purchase-invoices/purchase-invoice.models';
 import { PurchaseInvoiceService } from '../purchase-invoices/purchase-invoice.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Supplier } from '../suppliers/supplier.models';
+import { SupplierService } from '../suppliers/supplier.service';
 import { SupplierPayment } from './supplier-payment.models';
 import { SupplierPaymentService } from './supplier-payment.service';
 
@@ -25,6 +30,12 @@ function balanceOf(invoice: PurchaseInvoice): number {
   return invoice.amount - invoice.amountPaid;
 }
 
+interface AllocationRow {
+  invoice: PurchaseInvoice;
+  selected: boolean;
+  amount: number;
+}
+
 @Component({
   selector: 'his-billing-supplier-payment-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +47,7 @@ function balanceOf(invoice: PurchaseInvoice): number {
     BillingNavComponent,
     ButtonModule,
     CardModule,
+    CheckboxModule,
     InputTextModule,
     SelectModule,
     TableModule,
@@ -50,7 +62,7 @@ function balanceOf(invoice: PurchaseInvoice): number {
         <header class="spay-page__header">
           <div>
             <h1>Supplier Payments</h1>
-            <p class="spay-page__subtitle">Recording a payment settles part or all of a Posted/PartiallyPaid invoice and posts its Journal Entry (Dr Payable, Cr Cash) immediately -- there is no separate draft/post step. The amount defaults to the invoice's remaining balance but can be reduced for a partial payment.</p>
+            <p class="spay-page__subtitle">Pick a supplier, then check off one or more of their Posted/PartiallyPaid invoices to settle in a single payment. Each allocation's amount defaults to that invoice's remaining balance but can be reduced for a partial payment. Recording posts one Journal Entry (Dr Payable per invoice, Cr Cash) immediately -- there is no separate draft/post step.</p>
           </div>
         </header>
 
@@ -58,34 +70,68 @@ function balanceOf(invoice: PurchaseInvoice): number {
           <form [formGroup]="form" (ngSubmit)="save()" class="spay-page__form">
             <div class="spay-page__row">
               <label class="spay-page__field">
-                Invoice <span class="spay-page__required" aria-hidden="true">*</span>
-                <p-select [options]="unpaidInvoices()" optionLabel="number" optionValue="id" placeholder="Select invoice..." [ngModel]="selectedInvoiceId()" (ngModelChange)="onInvoiceChange($event)" [ngModelOptions]="{ standalone: true }">
-                  <ng-template #selectedItem let-selected>{{ invoiceLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ invoiceLabel(option) }}</ng-template>
-                </p-select>
+                Supplier <span class="spay-page__required" aria-hidden="true">*</span>
+                <p-select [options]="suppliers()" optionLabel="code" optionValue="id" placeholder="Select supplier..." [ngModel]="selectedSupplierId()" (ngModelChange)="onSupplierChange($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
               <label class="spay-page__field">
-                Amount <span class="spay-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
+                Fiscal Year <span class="spay-page__required" aria-hidden="true">*</span>
+                <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
+              <label class="spay-page__field">
+                Fiscal Period <span class="spay-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+              </label>
+            </div>
+
+            @if (selectedSupplierId() !== null) {
+              @if (allocationRows().length === 0) {
+                <p class="spay-page__no-invoices">This supplier has no Posted/PartiallyPaid invoices to pay.</p>
+              } @else {
+                <table class="spay-page__allocations">
+                  <thead>
+                    <tr>
+                      <th></th>
+                      <th>Invoice</th>
+                      <th>Balance</th>
+                      <th>Amount to Apply</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of allocationRows(); track row.invoice.id) {
+                      <tr>
+                        <td><p-checkbox [ngModel]="row.selected" (ngModelChange)="toggleRow(row, $event)" [binary]="true" [ngModelOptions]="{ standalone: true }" /></td>
+                        <td>{{ row.invoice.number }}</td>
+                        <td>{{ balanceOf(row.invoice) | number: '1.2-2' }}</td>
+                        <td>
+                          <input pInputText type="number" min="0.01" [max]="balanceOf(row.invoice)" step="0.01" [ngModel]="row.amount" (ngModelChange)="setRowAmount(row, $event)" [ngModelOptions]="{ standalone: true }" [disabled]="!row.selected" />
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              }
+            }
+
+            <div class="spay-page__row">
               <label class="spay-page__field">
                 Payment Date <span class="spay-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="paymentDate" placeholder="YYYY-MM-DD" />
               </label>
+              <label class="spay-page__field">
+                Cash / Bank Account <span class="spay-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                </p-select>
+              </label>
             </div>
-            <label class="spay-page__field">
-              Cash / Bank Account <span class="spay-page__required" aria-hidden="true">*</span>
-              <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
-                <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-              </p-select>
-            </label>
             <label class="spay-page__field">
               Description
               <input pInputText formControlName="description" />
             </label>
             <div class="spay-page__form-actions">
-              <p-button type="submit" [loading]="recording()" [disabled]="form.invalid || selectedInvoiceId() === null" label="Record Payment" />
+              <span class="spay-page__total">Total: {{ selectedTotal() | number: '1.2-2' }}</span>
+              <p-button type="submit" [loading]="recording()" [disabled]="form.invalid || selectedTotal() === 0" label="Record Payment" />
             </div>
           </form>
         </p-card>
@@ -103,7 +149,7 @@ function balanceOf(invoice: PurchaseInvoice): number {
                 <tr>
                   <th>Number</th>
                   <th>Supplier</th>
-                  <th>Invoice</th>
+                  <th>Invoices</th>
                   <th>Date</th>
                   <th>Amount</th>
                 </tr>
@@ -112,7 +158,7 @@ function balanceOf(invoice: PurchaseInvoice): number {
                 <tr>
                   <td class="spay-page__number">{{ payment.number }}</td>
                   <td>{{ payment.supplierCode }} -- {{ payment.supplierName }}</td>
-                  <td>{{ payment.purchaseInvoiceNumber }}</td>
+                  <td>{{ invoiceListLabel(payment) }}</td>
                   <td>{{ payment.paymentDate }}</td>
                   <td>{{ payment.amount | number: '1.2-2' }}</td>
                 </tr>
@@ -127,22 +173,32 @@ function balanceOf(invoice: PurchaseInvoice): number {
 })
 export class SupplierPaymentListPage {
   private readonly supplierPaymentService = inject(SupplierPaymentService);
+  private readonly supplierService = inject(SupplierService);
   private readonly purchaseInvoiceService = inject(PurchaseInvoiceService);
   private readonly accountService = inject(AccountService);
+  private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly payments = signal<SupplierPayment[]>([]);
-  protected readonly invoices = signal<PurchaseInvoice[]>([]);
+  protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly accounts = signal<Account[]>([]);
+  protected readonly fiscalYears = signal<FiscalYear[]>([]);
+  protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
+  protected readonly selectedFiscalYearId = signal<string | null>(null);
+  protected readonly selectedSupplierId = signal<string | null>(null);
+  protected readonly allocationRows = signal<AllocationRow[]>([]);
   protected readonly recording = signal(false);
-  protected readonly selectedInvoiceId = signal<string | null>(null);
 
-  protected readonly unpaidInvoices = computed(() => this.invoices().filter((i) => i.status === 'Posted' || i.status === 'PartiallyPaid'));
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+  protected readonly selectedTotal = computed(() =>
+    this.allocationRows()
+      .filter((r) => r.selected)
+      .reduce((sum, r) => sum + r.amount, 0),
+  );
 
   protected readonly form = this.formBuilder.nonNullable.group({
-    amount: [0, [Validators.required, Validators.min(0.01)]],
+    fiscalPeriodId: [null as string | null, Validators.required],
     paymentDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     cashAccountId: [null as string | null, Validators.required],
     description: [''],
@@ -150,35 +206,65 @@ export class SupplierPaymentListPage {
 
   constructor() {
     this.loadPayments();
-    this.purchaseInvoiceService.list().subscribe((invoices) => this.invoices.set(invoices));
+    this.supplierService.list(false).subscribe((suppliers) => this.suppliers.set(suppliers));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
+    this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
   }
 
-  protected invoiceLabel(invoice: PurchaseInvoice | undefined): string {
-    return invoice ? `${invoice.number} -- ${invoice.supplierCode} (balance ${balanceOf(invoice).toFixed(2)})` : '';
-  }
+  protected balanceOf = balanceOf;
 
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
   }
 
-  protected onInvoiceChange(invoiceId: string | null): void {
-    this.selectedInvoiceId.set(invoiceId);
+  protected invoiceListLabel(payment: SupplierPayment): string {
+    return payment.allocations.map((a) => a.purchaseInvoiceNumber).join(', ');
+  }
 
-    const invoice = this.invoices().find((i) => i.id === invoiceId);
-    this.form.patchValue({ amount: invoice ? balanceOf(invoice) : 0 });
+  protected onSupplierChange(supplierId: string | null): void {
+    this.selectedSupplierId.set(supplierId);
+    this.allocationRows.set([]);
+
+    if (supplierId === null) {
+      return;
+    }
+
+    this.purchaseInvoiceService.list(supplierId).subscribe((invoices) => {
+      const eligible = invoices.filter((i) => i.status === 'Posted' || i.status === 'PartiallyPaid');
+      this.allocationRows.set(eligible.map((invoice) => ({ invoice, selected: false, amount: balanceOf(invoice) })));
+    });
+  }
+
+  protected onFiscalYearChange(fiscalYearId: string | null): void {
+    this.selectedFiscalYearId.set(fiscalYearId);
+    this.form.patchValue({ fiscalPeriodId: null });
+
+    if (fiscalYearId) {
+      this.fiscalYearService.listPeriods(fiscalYearId).subscribe((periods) => this.fiscalPeriods.set(periods));
+    } else {
+      this.fiscalPeriods.set([]);
+    }
+  }
+
+  protected toggleRow(row: AllocationRow, selected: boolean): void {
+    this.allocationRows.update((rows) => rows.map((r) => (r === row ? { ...r, selected } : r)));
+  }
+
+  protected setRowAmount(row: AllocationRow, amount: number): void {
+    this.allocationRows.update((rows) => rows.map((r) => (r === row ? { ...r, amount } : r)));
   }
 
   protected save(): void {
-    const invoiceId = this.selectedInvoiceId();
+    const supplierId = this.selectedSupplierId();
+    const selected = this.allocationRows().filter((r) => r.selected && r.amount > 0);
 
-    if (this.form.invalid || invoiceId === null) {
+    if (this.form.invalid || supplierId === null || selected.length === 0) {
       return;
     }
 
     const value = this.form.getRawValue();
 
-    if (value.cashAccountId === null) {
+    if (value.fiscalPeriodId === null || value.cashAccountId === null) {
       return;
     }
 
@@ -187,22 +273,22 @@ export class SupplierPaymentListPage {
     this.supplierPaymentService
       .record(
         {
-          purchaseInvoiceId: invoiceId,
-          amount: value.amount,
+          supplierId,
+          fiscalPeriodId: value.fiscalPeriodId,
           paymentDate: value.paymentDate,
           cashAccountId: value.cashAccountId,
           description: value.description || null,
+          allocations: selected.map((r) => ({ purchaseInvoiceId: r.invoice.id, amount: r.amount })),
         },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success('Payment recorded.');
-          this.form.reset({ amount: 0, paymentDate: today(), description: '' });
-          this.selectedInvoiceId.set(null);
+          this.form.patchValue({ description: '' });
           this.recording.set(false);
           this.loadPayments();
-          this.purchaseInvoiceService.list().subscribe((invoices) => this.invoices.set(invoices));
+          this.onSupplierChange(supplierId);
         },
         error: (err) => {
           this.toastService.error(err?.error?.detail ?? 'Failed to record payment.');

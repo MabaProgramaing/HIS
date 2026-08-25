@@ -6,25 +6,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.SupplierPayments.Commands.RecordSupplierPayment;
 
-/// <summary>The AP mirror of <c>RecordCustomerPaymentCommandHandler</c>: Dr Payable, Cr Cash
-/// (flipped from AR's Dr Cash, Cr Receivable).</summary>
+/// <summary>The AP mirror of RecordCustomerPaymentCommandHandler: one Cr Cash line for the total,
+/// one Dr Payable line per allocated invoice.</summary>
 public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<RecordSupplierPaymentCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(RecordSupplierPaymentCommand request, CancellationToken cancellationToken)
     {
-        var invoice = await dbContext.PurchaseInvoices.FirstOrDefaultAsync(i => i.Id == request.PurchaseInvoiceId, cancellationToken);
+        var supplier = await dbContext.BillingSuppliers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.SupplierId, cancellationToken);
 
-        if (invoice is null)
-            return Result.Failure<Guid>(Error.NotFound("SupplierPayment.InvalidInvoice", $"Purchase invoice '{request.PurchaseInvoiceId}' was not found."));
+        if (supplier is null)
+            return Result.Failure<Guid>(Error.Validation("SupplierPayment.InvalidSupplier", "The specified supplier does not exist."));
 
-        if (invoice.Status is not (PurchaseInvoiceStatus.Posted or PurchaseInvoiceStatus.PartiallyPaid))
-            return Result.Failure<Guid>(Error.Validation(
-                "SupplierPayment.InvoiceNotPosted", $"Cannot record a payment against an invoice in {invoice.Status} status -- it must be Posted or PartiallyPaid."));
-
-        if (request.Amount > invoice.Balance)
-            return Result.Failure<Guid>(Error.Validation(
-                "SupplierPayment.ExceedsBalance", $"Payment of {request.Amount} would exceed the invoice's remaining balance of {invoice.Balance}."));
+        if (!supplier.IsActive)
+            return Result.Failure<Guid>(Error.Validation("SupplierPayment.InactiveSupplier", "The specified supplier is deactivated."));
 
         var cashAccount = await dbContext.Accounts.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == request.CashAccountId, cancellationToken);
@@ -42,26 +37,61 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
             return Result.Failure<Guid>(Error.Validation("SupplierPayment.NoBaseCurrency", "No base currency is configured yet."));
 
         var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == invoice.FiscalPeriodId, cancellationToken);
+            .FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
 
         if (fiscalPeriod is null || !fiscalPeriod.CanAcceptPostings)
             return Result.Failure<Guid>(Error.Validation(
                 "SupplierPayment.PeriodClosed", $"Fiscal period is {(fiscalPeriod is null ? "missing" : fiscalPeriod.Status.ToString())} and cannot accept new postings."));
 
+        var invoiceIds = request.Allocations.Select(a => a.PurchaseInvoiceId).ToList();
+        var invoices = await dbContext.PurchaseInvoices.Where(i => invoiceIds.Contains(i.Id)).ToListAsync(cancellationToken);
+
+        if (invoices.Count != invoiceIds.Count)
+            return Result.Failure<Guid>(Error.Validation("SupplierPayment.InvalidInvoice", "One or more specified invoices do not exist."));
+
+        var invoicesById = invoices.ToDictionary(i => i.Id);
+
+        foreach (var allocation in request.Allocations)
+        {
+            var invoice = invoicesById[allocation.PurchaseInvoiceId];
+
+            if (invoice.SupplierId != request.SupplierId)
+                return Result.Failure<Guid>(Error.Validation(
+                    "SupplierPayment.InvoiceSupplierMismatch", $"Invoice '{invoice.Number}' does not belong to the specified supplier."));
+
+            if (invoice.Status is not (PurchaseInvoiceStatus.Posted or PurchaseInvoiceStatus.PartiallyPaid))
+                return Result.Failure<Guid>(Error.Validation(
+                    "SupplierPayment.InvoiceNotPosted", $"Cannot record a payment against invoice '{invoice.Number}' in {invoice.Status} status -- it must be Posted or PartiallyPaid."));
+
+            if (allocation.Amount > invoice.Balance)
+                return Result.Failure<Guid>(Error.Validation(
+                    "SupplierPayment.ExceedsBalance", $"Payment of {allocation.Amount} against invoice '{invoice.Number}' would exceed its remaining balance of {invoice.Balance}."));
+        }
+
+        var totalAmount = request.Allocations.Sum(a => a.Amount);
+
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
-            invoice.FiscalPeriodId,
+            request.FiscalPeriodId,
             request.PaymentDate,
-            $"Payment made for invoice {invoice.Number}",
+            request.Allocations.Count == 1
+                ? $"Payment made for invoice {invoicesById[request.Allocations[0].PurchaseInvoiceId].Number}"
+                : $"Payment made across {request.Allocations.Count} invoices",
             sourceType: "SupplierPayment",
-            sourceId: invoice.Id);
+            sourceId: request.Allocations.Count == 1 ? request.Allocations[0].PurchaseInvoiceId : null);
 
         SupplierPayment payment;
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.PayableAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            foreach (var allocation in request.Allocations)
+            {
+                var invoice = invoicesById[allocation.PurchaseInvoiceId];
+                journalEntry.AddLine(JournalEntryLine.Create(
+                    invoice.PayableAccountId, allocation.Amount, 0m, baseCurrency.Code, 1m, allocation.Amount, 0m));
+            }
+
+            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, 0m, totalAmount, baseCurrency.Code, 1m, 0m, totalAmount));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -69,10 +99,14 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
 
             payment = SupplierPayment.Create(
                 id => $"PMT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
-                invoice.SupplierId, invoice.Id, invoice.FiscalPeriodId, request.PaymentDate,
-                request.CashAccountId, request.Amount, journalEntry.Id, request.Description);
+                request.SupplierId, request.FiscalPeriodId, request.PaymentDate,
+                request.CashAccountId, journalEntry.Id, request.Description);
 
-            invoice.ApplyPayment(request.Amount);
+            foreach (var allocation in request.Allocations)
+            {
+                payment.AddAllocation(allocation.PurchaseInvoiceId, allocation.Amount);
+                invoicesById[allocation.PurchaseInvoiceId].ApplyPayment(allocation.Amount);
+            }
         }
         catch (InvalidOperationException ex)
         {
@@ -85,7 +119,10 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
 
         await unitOfWork.Repository<JournalEntry>().AddAsync(journalEntry, cancellationToken);
         await unitOfWork.Repository<SupplierPayment>().AddAsync(payment, cancellationToken);
-        unitOfWork.Repository<PurchaseInvoice>().Update(invoice);
+
+        foreach (var invoice in invoices)
+            unitOfWork.Repository<PurchaseInvoice>().Update(invoice);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(payment.Id);

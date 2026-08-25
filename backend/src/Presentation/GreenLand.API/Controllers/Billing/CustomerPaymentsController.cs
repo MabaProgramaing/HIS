@@ -9,9 +9,11 @@ using Microsoft.AspNetCore.Mvc;
 namespace GreenLand.API.Controllers.Billing;
 
 /// <summary>
-/// Records payments received against Posted sales invoices (spec §78-80 Payment Engine).
-/// Full-amount settlement only -- recording a payment posts its Journal Entry (Dr Cash, Cr
-/// Receivable) and marks the invoice Paid in one call; there is no separate draft/post step.
+/// Records payments received against Posted/PartiallyPaid sales invoices (spec §78-80 Payment
+/// Engine / Payment Allocation). A single payment can be allocated across several of the same
+/// customer's invoices at once and posts one Journal Entry (Dr Cash for the total, one Cr
+/// Receivable line per allocated invoice), marking each invoice Paid or PartiallyPaid in the
+/// same call; there is no separate draft/post step.
 /// </summary>
 [Authorize]
 [ApiController]
@@ -29,7 +31,7 @@ public sealed class CustomerPaymentsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
-    /// <summary>Records a payment against a Posted sales invoice for its full amount.</summary>
+    /// <summary>Records a payment, allocated across one or more of a customer's Posted/PartiallyPaid invoices.</summary>
     [HttpPost]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]

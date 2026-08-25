@@ -11,7 +11,7 @@ public class ListCustomerPaymentsQueryHandlerTests : IDisposable
     private ListCustomerPaymentsQueryHandler CreateHandler() => new(_fixture.DbContext);
 
     [Fact]
-    public async Task Handle_ReturnsPaymentsWithCustomerAndInvoiceDetails()
+    public async Task Handle_ReturnsPaymentWithAllocationDetailsAcrossTwoInvoices()
     {
         var customer = Customer.Create("CUST1", "Acme Corp", null, 5000m, 30);
         var receivable = Account.Create("1200", "Accounts Receivable", AccountType.Asset, isPostingAccount: true);
@@ -20,24 +20,29 @@ public class ListCustomerPaymentsQueryHandlerTests : IDisposable
         var fiscalYear = FiscalYear.Create("FY2026", "Fiscal Year 2026", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31));
         var fiscalPeriod = FiscalPeriod.Create(fiscalYear.Id, "January", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
 
-        var invoice = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
-        invoice.MarkPosted(Guid.NewGuid());
+        var invoiceA = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
+        invoiceA.MarkPosted(Guid.NewGuid());
+        var invoiceB = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 16), receivable.Id, revenue.Id, 200m);
+        invoiceB.MarkPosted(Guid.NewGuid());
 
         var journalEntry = JournalEntry.Create(id => $"JE-{id:N}", fiscalPeriod.Id, new DateOnly(2026, 1, 20), null);
-        journalEntry.AddLine(JournalEntryLine.Create(cash.Id, 500m, 0m, "USD", 1m, 500m, 0m));
+        journalEntry.AddLine(JournalEntryLine.Create(cash.Id, 700m, 0m, "USD", 1m, 700m, 0m));
         journalEntry.AddLine(JournalEntryLine.Create(receivable.Id, 0m, 500m, "USD", 1m, 0m, 500m));
+        journalEntry.AddLine(JournalEntryLine.Create(receivable.Id, 0m, 200m, "USD", 1m, 0m, 200m));
         journalEntry.SubmitForApproval();
         journalEntry.Approve();
         journalEntry.Post(DateTimeOffset.UtcNow);
 
         var payment = CustomerPayment.Create(
-            id => $"RCPT-{id:N}", customer.Id, invoice.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 20), cash.Id, 500m, journalEntry.Id);
+            id => $"RCPT-{id:N}", customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 20), cash.Id, journalEntry.Id);
+        payment.AddAllocation(invoiceA.Id, 500m);
+        payment.AddAllocation(invoiceB.Id, 200m);
 
         _fixture.DbContext.Customers.Add(customer);
         _fixture.DbContext.Accounts.AddRange(receivable, revenue, cash);
         _fixture.DbContext.FiscalYears.Add(fiscalYear);
         _fixture.DbContext.FiscalPeriods.Add(fiscalPeriod);
-        _fixture.DbContext.SalesInvoices.Add(invoice);
+        _fixture.DbContext.SalesInvoices.AddRange(invoiceA, invoiceB);
         _fixture.DbContext.JournalEntries.Add(journalEntry);
         _fixture.DbContext.CustomerPayments.Add(payment);
         await _fixture.DbContext.SaveChangesAsync();
@@ -49,8 +54,10 @@ public class ListCustomerPaymentsQueryHandlerTests : IDisposable
         var dto = Assert.Single(result.Value);
         Assert.Equal("CUST1", dto.CustomerCode);
         Assert.Equal("Acme Corp", dto.CustomerName);
-        Assert.Equal(invoice.Number, dto.SalesInvoiceNumber);
-        Assert.Equal(500m, dto.Amount);
+        Assert.Equal(700m, dto.Amount);
+        Assert.Equal(2, dto.Allocations.Count);
+        Assert.Contains(dto.Allocations, a => a.SalesInvoiceNumber == invoiceA.Number && a.Amount == 500m);
+        Assert.Contains(dto.Allocations, a => a.SalesInvoiceNumber == invoiceB.Number && a.Amount == 200m);
     }
 
     public void Dispose() => _fixture.Dispose();

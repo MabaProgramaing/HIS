@@ -8,7 +8,9 @@ namespace GreenLand.Application.Tests.Features.Billing.CustomerPayments;
 public class RecordCustomerPaymentCommandHandlerTests : IDisposable
 {
     private readonly SqliteInMemoryFixture _fixture = new();
-    private readonly Guid _postedInvoiceId;
+    private readonly Guid _customerId;
+    private readonly Guid _invoiceAId;
+    private readonly Guid _invoiceBId;
     private readonly Guid _cashAccountId;
     private readonly Guid _receivableAccountId;
     private readonly Guid _fiscalPeriodId;
@@ -23,19 +25,25 @@ public class RecordCustomerPaymentCommandHandlerTests : IDisposable
         var revenue = Account.Create("4000", "Sales Revenue", AccountType.Revenue, isPostingAccount: true);
         var cash = Account.Create("1010", "Cash", AccountType.Asset, isPostingAccount: true);
 
-        var invoice = SalesInvoice.Create(
-            id => $"INV-{id:N}"[..8], customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
-        invoice.MarkPosted(Guid.NewGuid());
+        var invoiceA = SalesInvoice.Create(
+            id => $"INV-{id:N}", customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
+        invoiceA.MarkPosted(Guid.NewGuid());
+
+        var invoiceB = SalesInvoice.Create(
+            id => $"INV-{id:N}", customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 16), receivable.Id, revenue.Id, 300m);
+        invoiceB.MarkPosted(Guid.NewGuid());
 
         _fixture.DbContext.Currencies.Add(currency);
         _fixture.DbContext.Customers.Add(customer);
         _fixture.DbContext.FiscalYears.Add(fiscalYear);
         _fixture.DbContext.FiscalPeriods.Add(fiscalPeriod);
         _fixture.DbContext.Accounts.AddRange(receivable, revenue, cash);
-        _fixture.DbContext.SalesInvoices.Add(invoice);
+        _fixture.DbContext.SalesInvoices.AddRange(invoiceA, invoiceB);
         _fixture.DbContext.SaveChanges();
 
-        _postedInvoiceId = invoice.Id;
+        _customerId = customer.Id;
+        _invoiceAId = invoiceA.Id;
+        _invoiceBId = invoiceB.Id;
         _cashAccountId = cash.Id;
         _receivableAccountId = receivable.Id;
         _fiscalPeriodId = fiscalPeriod.Id;
@@ -46,21 +54,21 @@ public class RecordCustomerPaymentCommandHandlerTests : IDisposable
     private RecordCustomerPaymentCommandHandler CreateHandler() => new(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider());
 
     [Fact]
-    public async Task Handle_FullAmount_RecordsPaymentAndMarksInvoicePaid()
+    public async Task Handle_SingleAllocation_RecordsPaymentAndMarksInvoicePaid()
     {
-        var command = new RecordCustomerPaymentCommand(_postedInvoiceId, 500m, new DateOnly(2026, 1, 20), _cashAccountId, "Full settlement");
+        var command = new RecordCustomerPaymentCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 20), _cashAccountId, "Full settlement",
+            [new CustomerPaymentAllocationInput(_invoiceAId, 500m)]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
 
-        var invoice = await _fixture.DbContext.SalesInvoices.FirstAsync(i => i.Id == _postedInvoiceId);
+        var invoice = await _fixture.DbContext.SalesInvoices.FirstAsync(i => i.Id == _invoiceAId);
         Assert.Equal(SalesInvoiceStatus.Paid, invoice.Status);
-        Assert.Equal(500m, invoice.AmountPaid);
-        Assert.Equal(0m, invoice.Balance);
 
-        var payment = await _fixture.DbContext.CustomerPayments.FirstAsync(p => p.Id == result.Value);
+        var payment = await _fixture.DbContext.CustomerPayments.Include(p => p.Allocations).FirstAsync(p => p.Id == result.Value);
         Assert.Equal(500m, payment.Amount);
+        Assert.Single(payment.Allocations);
 
         var journalEntry = await _fixture.DbContext.JournalEntries
             .Include(e => e.Lines)
@@ -68,40 +76,50 @@ public class RecordCustomerPaymentCommandHandlerTests : IDisposable
 
         Assert.Equal(JournalEntryStatus.Posted, journalEntry.Status);
         Assert.Equal("CustomerPayment", journalEntry.SourceType);
-        Assert.Equal(_postedInvoiceId, journalEntry.SourceId);
+        Assert.Equal(_invoiceAId, journalEntry.SourceId);
+        Assert.Equal(2, journalEntry.Lines.Count);
+    }
+
+    [Fact]
+    public async Task Handle_MultipleAllocations_SettlesBothInvoicesWithOneBalancedJournalEntry()
+    {
+        var command = new RecordCustomerPaymentCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 20), _cashAccountId, "Batch settlement",
+            [new CustomerPaymentAllocationInput(_invoiceAId, 500m), new CustomerPaymentAllocationInput(_invoiceBId, 300m)]);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var invoiceA = await _fixture.DbContext.SalesInvoices.FirstAsync(i => i.Id == _invoiceAId);
+        var invoiceB = await _fixture.DbContext.SalesInvoices.FirstAsync(i => i.Id == _invoiceBId);
+        Assert.Equal(SalesInvoiceStatus.Paid, invoiceA.Status);
+        Assert.Equal(SalesInvoiceStatus.Paid, invoiceB.Status);
+
+        var payment = await _fixture.DbContext.CustomerPayments.Include(p => p.Allocations).FirstAsync(p => p.Id == result.Value);
+        Assert.Equal(800m, payment.Amount);
+        Assert.Equal(2, payment.Allocations.Count);
+
+        var journalEntry = await _fixture.DbContext.JournalEntries
+            .Include(e => e.Lines)
+            .FirstAsync(e => e.Id == payment.JournalEntryId);
+
+        Assert.Null(journalEntry.SourceId);
+        Assert.Equal(3, journalEntry.Lines.Count);
 
         var cashLine = journalEntry.Lines.Single(l => l.AccountId == _cashAccountId);
-        var receivableLine = journalEntry.Lines.Single(l => l.AccountId == _receivableAccountId);
-        Assert.Equal(500m, cashLine.DebitAmount);
-        Assert.Equal(500m, receivableLine.CreditAmount);
+        Assert.Equal(800m, cashLine.DebitAmount);
+
+        var receivableLines = journalEntry.Lines.Where(l => l.AccountId == _receivableAccountId).ToList();
+        Assert.Equal(800m, receivableLines.Sum(l => l.CreditAmount));
     }
 
     [Fact]
-    public async Task Handle_PartialAmount_MarksInvoicePartiallyPaidAndAllowsAnotherPayment()
+    public async Task Handle_AllocationExceedingBalance_Fails()
     {
-        var first = await CreateHandler().Handle(new RecordCustomerPaymentCommand(_postedInvoiceId, 200m, new DateOnly(2026, 1, 20), _cashAccountId, null), CancellationToken.None);
-        Assert.True(first.IsSuccess);
-        _fixture.DbContext.ChangeTracker.Clear();
+        var command = new RecordCustomerPaymentCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 20), _cashAccountId, null,
+            [new CustomerPaymentAllocationInput(_invoiceAId, 600m)]);
 
-        var afterFirst = await _fixture.DbContext.SalesInvoices.FirstAsync(i => i.Id == _postedInvoiceId);
-        Assert.Equal(SalesInvoiceStatus.PartiallyPaid, afterFirst.Status);
-        Assert.Equal(300m, afterFirst.Balance);
-
-        var second = await CreateHandler().Handle(new RecordCustomerPaymentCommand(_postedInvoiceId, 300m, new DateOnly(2026, 1, 25), _cashAccountId, null), CancellationToken.None);
-        Assert.True(second.IsSuccess);
-        _fixture.DbContext.ChangeTracker.Clear();
-
-        var afterSecond = await _fixture.DbContext.SalesInvoices.FirstAsync(i => i.Id == _postedInvoiceId);
-        Assert.Equal(SalesInvoiceStatus.Paid, afterSecond.Status);
-        Assert.Equal(0m, afterSecond.Balance);
-
-        Assert.Equal(2, await _fixture.DbContext.CustomerPayments.CountAsync(p => p.SalesInvoiceId == _postedInvoiceId));
-    }
-
-    [Fact]
-    public async Task Handle_AmountExceedingBalance_Fails()
-    {
-        var result = await CreateHandler().Handle(new RecordCustomerPaymentCommand(_postedInvoiceId, 600m, new DateOnly(2026, 1, 20), _cashAccountId, null), CancellationToken.None);
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("CustomerPayment.ExceedsBalance", result.FirstError.Code);
@@ -110,10 +128,12 @@ public class RecordCustomerPaymentCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_AlreadyPaidInvoice_Fails()
     {
-        await CreateHandler().Handle(new RecordCustomerPaymentCommand(_postedInvoiceId, 500m, new DateOnly(2026, 1, 20), _cashAccountId, null), CancellationToken.None);
+        await CreateHandler().Handle(new RecordCustomerPaymentCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 20), _cashAccountId, null,
+            [new CustomerPaymentAllocationInput(_invoiceAId, 500m)]), CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var result = await CreateHandler().Handle(new RecordCustomerPaymentCommand(_postedInvoiceId, 1m, new DateOnly(2026, 1, 21), _cashAccountId, null), CancellationToken.None);
+        var result = await CreateHandler().Handle(new RecordCustomerPaymentCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 21), _cashAccountId, null,
+            [new CustomerPaymentAllocationInput(_invoiceAId, 1m)]), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("CustomerPayment.InvoiceNotPosted", result.FirstError.Code);
@@ -127,7 +147,8 @@ public class RecordCustomerPaymentCommandHandlerTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var result = await CreateHandler().Handle(new RecordCustomerPaymentCommand(_postedInvoiceId, 500m, new DateOnly(2026, 1, 20), _cashAccountId, null), CancellationToken.None);
+        var result = await CreateHandler().Handle(new RecordCustomerPaymentCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 20), _cashAccountId, null,
+            [new CustomerPaymentAllocationInput(_invoiceAId, 500m)]), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("CustomerPayment.PeriodClosed", result.FirstError.Code);

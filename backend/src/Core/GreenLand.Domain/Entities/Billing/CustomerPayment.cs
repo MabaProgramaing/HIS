@@ -2,19 +2,20 @@ using GreenLand.Domain.Common;
 
 namespace GreenLand.Domain.Entities.Billing;
 
-/// <summary>A payment received against one <see cref="SalesInvoice"/> (spec §78-80 Payment Engine).
-/// Full-amount settlement only -- no partial payments, no many-to-many Payment Allocation (spec §80
-/// describes one payment settling several invoices and vice versa; not built here). Recording a
-/// payment is itself the source event (like a bank statement line), not a draft awaiting review, so
-/// unlike <see cref="SalesInvoice"/> there is no separate create-then-post step -- the application
-/// layer builds and posts the Journal Entry in the same handler that creates this record.</summary>
+/// <summary>A payment received from a customer, allocated across one or more
+/// <see cref="SalesInvoice"/>s (spec §78-80 Payment Engine / Payment Allocation). Only the "one
+/// payment settles several invoices" direction is modeled here via <see cref="Allocations"/> --
+/// the reverse (one invoice settled by several payments) already works because nothing stops
+/// creating several <see cref="CustomerPayment"/>s against the same invoice over time, each
+/// checked against the invoice's live remaining balance at record time. Recording a payment is
+/// itself the source event (like a bank statement line), not a draft awaiting review, so unlike
+/// <see cref="SalesInvoice"/> there is no separate create-then-post step -- the application layer
+/// builds and posts the Journal Entry in the same handler that creates this record.</summary>
 public sealed class CustomerPayment : AuditableEntity
 {
     public string Number { get; private set; } = null!;
 
     public Guid CustomerId { get; private set; }
-
-    public Guid SalesInvoiceId { get; private set; }
 
     public Guid FiscalPeriodId { get; private set; }
 
@@ -24,9 +25,15 @@ public sealed class CustomerPayment : AuditableEntity
 
     public Guid CashAccountId { get; private set; }
 
+    /// <summary>The total received, always equal to the sum of <see cref="Allocations"/> -- there is
+    /// no unallocated remainder (spec §80's "payment on account" concept is not built).</summary>
     public decimal Amount { get; private set; }
 
     public Guid JournalEntryId { get; private set; }
+
+    private readonly List<CustomerPaymentAllocation> _allocations = [];
+
+    public IReadOnlyCollection<CustomerPaymentAllocation> Allocations => _allocations.AsReadOnly();
 
     private CustomerPayment()
     {
@@ -35,11 +42,9 @@ public sealed class CustomerPayment : AuditableEntity
     public static CustomerPayment Create(
         Func<Guid, string> numberFactory,
         Guid customerId,
-        Guid salesInvoiceId,
         Guid fiscalPeriodId,
         DateOnly paymentDate,
         Guid cashAccountId,
-        decimal amount,
         Guid journalEntryId,
         string? description = null)
     {
@@ -48,17 +53,11 @@ public sealed class CustomerPayment : AuditableEntity
         if (customerId == Guid.Empty)
             throw new ArgumentException("Customer is required.", nameof(customerId));
 
-        if (salesInvoiceId == Guid.Empty)
-            throw new ArgumentException("Sales invoice is required.", nameof(salesInvoiceId));
-
         if (fiscalPeriodId == Guid.Empty)
             throw new ArgumentException("Fiscal period is required.", nameof(fiscalPeriodId));
 
         if (cashAccountId == Guid.Empty)
             throw new ArgumentException("Cash account is required.", nameof(cashAccountId));
-
-        if (amount <= 0)
-            throw new ArgumentOutOfRangeException(nameof(amount), "Payment amount must be greater than zero.");
 
         if (journalEntryId == Guid.Empty)
             throw new ArgumentException("Journal entry is required.", nameof(journalEntryId));
@@ -66,13 +65,12 @@ public sealed class CustomerPayment : AuditableEntity
         var payment = new CustomerPayment
         {
             CustomerId = customerId,
-            SalesInvoiceId = salesInvoiceId,
             FiscalPeriodId = fiscalPeriodId,
             PaymentDate = paymentDate,
             Description = description?.Trim(),
             CashAccountId = cashAccountId,
-            Amount = amount,
-            JournalEntryId = journalEntryId
+            JournalEntryId = journalEntryId,
+            Amount = 0m
         };
 
         var number = numberFactory(payment.Id);
@@ -83,5 +81,18 @@ public sealed class CustomerPayment : AuditableEntity
         payment.Number = number.Trim();
 
         return payment;
+    }
+
+    /// <summary>Adds this payment's share of one invoice. A given invoice can only be allocated once
+    /// per payment -- combine into a single, larger allocation instead of adding it twice.</summary>
+    public void AddAllocation(Guid salesInvoiceId, decimal amount)
+    {
+        if (_allocations.Any(a => a.SalesInvoiceId == salesInvoiceId))
+            throw new ArgumentException("This payment already has an allocation for that invoice.", nameof(salesInvoiceId));
+
+        var allocation = CustomerPaymentAllocation.Create(salesInvoiceId, amount);
+        allocation.AssignToPayment(Id);
+        _allocations.Add(allocation);
+        Amount += amount;
     }
 }

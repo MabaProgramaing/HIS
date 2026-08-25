@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), each payment posting its own Cash-side entry (spec §78 Payment Engine, §79 Payment Status); no line items/tax, no many-to-many Payment Allocation (§80 -- still one invoice per payment, not one payment settling several invoices), no aging/credit-limit enforcement, no supplier advances/credit notes/reconciliation (spec §14) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid) and now also across multiple invoices in one payment (spec §80 Payment Allocation, both directions), each payment posting its own balanced Cash-side entry (spec §78 Payment Engine, §79 Payment Status); still no line items/tax, no "payment on account" leftover credit (a payment's allocations must exactly cover chosen invoices, no partial-invoice-plus-remainder-as-credit), no aging/credit-limit enforcement, no supplier advances/credit notes/reconciliation (spec §14) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -527,6 +527,59 @@ for a live PartiallyPaid invoice.
 invoices), multiple payment methods, Overpaid/Refunded status, and a Refund Engine -- all still
 outstanding from the prior slice's exclusions list, unchanged by this one.
 
+## Vertical slice done end-to-end: Payment Allocation (one payment settling multiple invoices)
+
+The eleventh slice, and the second (reverse) half of spec §80's Payment Allocation, completing
+both directions -- many payments can settle one invoice (prior slice) and now one payment can
+settle several invoices in a single transaction. This is still deliberately not the full
+many-to-many model: a payment's allocations must sum to invoices chosen up front, with no
+"payment on account" leftover credit for an overpayment.
+
+- **Domain**: added `CustomerPaymentAllocation`/`SupplierPaymentAllocation`, a child-of-aggregate
+  entity mirroring the existing `JournalEntry.Lines` pattern (private `List<T>` backing field +
+  `IReadOnlyCollection<T>` public property). `CustomerPayment`/`SupplierPayment.Create` now starts
+  at `Amount = 0m` with no allocations; the removed single-invoice `Create` overload is replaced by
+  `AddAllocation(invoiceId, amount)`, which rejects a duplicate invoice within the same payment and
+  accumulates `Amount` as allocations are added.
+- **`RecordCustomerPaymentCommandHandler`/`RecordSupplierPaymentCommandHandler`**: the command now
+  takes a list of `(InvoiceId, Amount)` allocations instead of a single invoice. Validates every
+  invoice exists, belongs to the same customer/supplier, is Posted or PartiallyPaid, and that no
+  single allocation exceeds that invoice's own remaining balance -- then builds one Journal Entry
+  with a single Cash/Bank line for the summed total and one Receivable/Payable line per allocated
+  invoice, so the whole payment posts as one balanced transaction. Hit the same design puzzle as
+  the original Payments slice (the JE can't reference the payment's own not-yet-created id) --
+  resolved the same way for a single-invoice payment (tag `SourceId` with that invoice's id), but
+  for a multi-invoice payment there's no single invoice to tag, so `SourceId` is left `null` in
+  that case (there's no ambiguity for a reader: a payment always has its own `Number` for lookup).
+- **Persistence**: dropped the single `SalesInvoiceId`/`PurchaseInvoiceId` FK column from
+  `CustomerPayments`/`SupplierPayments` in favor of two new child tables. Migration
+  `AddPaymentAllocations` was hand-reordered (auto-generated EF migrations don't do this) so the
+  new tables are created *before* the old column is dropped, with a raw SQL `INSERT ... SELECT`
+  backfill in between -- otherwise the 4 existing demo payments would have silently lost their
+  invoice link. Verified via `psql` that all 4 pre-existing payments got a correctly-backfilled
+  allocation row after the migration ran.
+- **Frontend**: both payment screens changed from "pick one invoice, pay it" to a customer/supplier
+  -first flow -- pick the customer, then a checkbox table lists every Posted/PartiallyPaid invoice
+  for them with an editable amount input (defaulting to that invoice's remaining balance), a running
+  total, and the payment history table now shows every settled invoice's number per payment.
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 538/538 -- 4 new; Application
+453/453, unchanged count but richer multi-allocation coverage replacing the old single-allocation
+tests). Migration applied against the live database (17 `billing.*` tables now exist) with the
+backfill confirmed via `psql`. Full flow smoke-tested against the live API: created two invoices
+($250 and $150) for the same customer, posted both, recorded one $400 payment allocating across
+both, confirmed via `psql` the resulting Journal Entry has exactly 3 lines (one Cash debit for
+$400, two Receivable credits for $250/$150), is balanced and `Posted`, and has a `null SourceId`;
+confirmed both invoices flipped to `Paid`; confirmed the list endpoint returns both invoice numbers
+against the one payment. Browser verification of the new checkbox-table UX was blocked this
+session by an unrelated environment issue with the local dev-serving setup on this machine (see
+session log below) rather than any defect in the feature itself -- the backend/API/DB path is
+fully proven; only the live-in-browser click-through of the new UI is unconfirmed.
+
+**Not** part of this slice: "payment on account" leftover credit for an overpayment across several
+invoices, multiple payment methods, Overpaid/Refunded status, and a Refund Engine -- all still
+outstanding, unchanged by this one.
+
 ## Session log
 
 ### 2026-08-25
@@ -788,3 +841,46 @@ outstanding from the prior slice's exclusions list, unchanged by this one.
   undertaking having just built the other half, still not attempted), (b) FX gain/loss + revaluation
   (still blocked on AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting
   integration, needs a Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-25 (continued)
+- Continued same-day: built (a), the reverse half of Payment Allocation -- one payment settling
+  several invoices in one balanced transaction (see "Vertical slice: Payment Allocation" above for
+  full detail). `CustomerPayment`/`SupplierPayment` gained a child-of-aggregate `Allocations`
+  collection mirroring the existing `JournalEntry.Lines` pattern; both command handlers now build
+  one JE per payment with a single Cash line and one Receivable/Payable line per allocated invoice.
+  Migration `AddPaymentAllocations` needed the same manual reordering + raw-SQL backfill trick as
+  earlier schema-restructuring migrations in this project, to carry the 4 existing demo payments'
+  invoice links into the new child tables instead of silently losing them.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 538/538, Application 453/453);
+  `nx run his-billing:build:development` clean; migration applied and backfill confirmed via
+  `psql`; full flow smoke-tested against the live API -- two invoices settled by one payment,
+  confirmed via `psql` the resulting JE has exactly 3 correctly-balanced lines and a null
+  `SourceId` (there being no single invoice to tag it with), confirmed both invoices reached Paid.
+- Lost a large amount of this session to a local-machine-only frontend serving problem while trying
+  to browser-verify the new UI, worth recording so a future session doesn't repeat the same dead
+  ends. Root cause, once finally isolated: this environment's remote browser-automation pane blocks
+  genuine dynamic `import()` calls (the mechanism Angular's `loadComponent: () => import(...)` lazy
+  routes use for *every* route in this app) while allowing regular `fetch()` and the page's own
+  static `<script type="module">` tag to work normally -- confirmed by observing the exact same
+  "Failed to fetch dynamically imported module" failure on a freshly built, never-before-touched
+  chunk file that `curl` proved the server was serving correctly at that exact moment, and by
+  ruling out every other candidate first (browser HTTP-cache poisoning from earlier in the session,
+  confirmed genuinely cleared via a `Clear-Site-Data: "cache"` response header and Chrome's own
+  console confirmation of the clear, made no difference; a real NG0203 EnvironmentInjector crash
+  turned out to itself be a downstream symptom of the same caching mess, not a separate bug --
+  disappeared once cache poisoning was ruled out as the frame of reference). Practical effect: full
+  in-browser click-through of a lazily-routed Angular screen cannot be verified through this
+  session's Browser tool on this machine; curl/API/`psql`-level verification (already the bulk of
+  this project's "verified for real" standard throughout) remains fully trustworthy and unaffected.
+  Also re-confirmed the pre-existing finding from earlier in this session: `http-server`'s built-in
+  SPA-fallback trick (`--proxy http://localhost:PORT?`) only serves `index.html` correctly for a
+  route when the serving root's *own* directory (not just a subfolder matching the reverse-proxy's
+  un-stripped `/billing` prefix) also contains an `index.html` -- otherwise the fallback serves an
+  autoindex directory listing instead. Neither finding required any application code change; both
+  are pinned here purely so a future session recognizes the symptom immediately instead of
+  re-diagnosing it from scratch.
+- Both halves of spec §80 Payment Allocation are now done. Next-session candidates: (a) "payment on
+  account" leftover credit for an overpayment across several invoices (a natural small follow-up,
+  though still short of a full Refund Engine), (b) FX gain/loss + revaluation (still blocked on
+  AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a
+  Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.

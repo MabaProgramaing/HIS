@@ -28,7 +28,7 @@ public sealed class SupplierPaymentsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
-    /// <summary>Records a payment against a Posted purchase invoice for its full amount.</summary>
+    /// <summary>Records a payment, allocated across one or more of a supplier's Posted/PartiallyPaid invoices.</summary>
     [HttpPost]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]

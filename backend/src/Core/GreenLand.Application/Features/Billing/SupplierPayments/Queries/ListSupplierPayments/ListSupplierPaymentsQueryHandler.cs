@@ -11,7 +11,7 @@ public sealed class ListSupplierPaymentsQueryHandler(IApplicationDbContext dbCon
 {
     public async Task<Result<IReadOnlyList<SupplierPaymentDto>>> Handle(ListSupplierPaymentsQuery request, CancellationToken cancellationToken)
     {
-        var query = dbContext.SupplierPayments.AsNoTracking();
+        var query = dbContext.SupplierPayments.AsNoTracking().Include(p => p.Allocations).AsQueryable();
 
         if (request.SupplierId is { } supplierId)
             query = query.Where(p => p.SupplierId == supplierId);
@@ -19,12 +19,24 @@ public sealed class ListSupplierPaymentsQueryHandler(IApplicationDbContext dbCon
         var payments = await query
             .OrderByDescending(p => p.PaymentDate)
             .ThenByDescending(p => p.Number)
-            .Join(dbContext.BillingSuppliers.AsNoTracking(), p => p.SupplierId, s => s.Id, (p, s) => new { Payment = p, s.Code, s.Name })
-            .Join(dbContext.PurchaseInvoices.AsNoTracking(), x => x.Payment.PurchaseInvoiceId, i => i.Id, (x, i) => new SupplierPaymentDto(
-                x.Payment.Id, x.Payment.Number, x.Payment.SupplierId, x.Code, x.Name, x.Payment.PurchaseInvoiceId, i.Number,
-                x.Payment.PaymentDate, x.Payment.Description, x.Payment.CashAccountId, x.Payment.Amount, x.Payment.JournalEntryId))
             .ToListAsync(cancellationToken);
 
-        return Result.Success<IReadOnlyList<SupplierPaymentDto>>(payments);
+        var supplierIds = payments.Select(p => p.SupplierId).Distinct().ToList();
+        var suppliersById = await dbContext.BillingSuppliers.AsNoTracking()
+            .Where(s => supplierIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => (s.Code, s.Name), cancellationToken);
+
+        var invoiceIds = payments.SelectMany(p => p.Allocations).Select(a => a.PurchaseInvoiceId).Distinct().ToList();
+        var invoiceNumbersById = await dbContext.PurchaseInvoices.AsNoTracking()
+            .Where(i => invoiceIds.Contains(i.Id))
+            .ToDictionaryAsync(i => i.Id, i => i.Number, cancellationToken);
+
+        var dtos = payments.Select(p => new SupplierPaymentDto(
+            p.Id, p.Number, p.SupplierId, suppliersById[p.SupplierId].Code, suppliersById[p.SupplierId].Name,
+            p.PaymentDate, p.Description, p.CashAccountId, p.Amount, p.JournalEntryId,
+            p.Allocations.Select(a => new SupplierPaymentAllocationDto(a.PurchaseInvoiceId, invoiceNumbersById[a.PurchaseInvoiceId], a.Amount)).ToList()))
+            .ToList();
+
+        return Result.Success<IReadOnlyList<SupplierPaymentDto>>(dtos);
     }
 }

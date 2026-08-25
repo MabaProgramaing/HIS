@@ -4,33 +4,48 @@ namespace GreenLand.Domain.Tests.Entities.Billing;
 
 public class SupplierPaymentTests
 {
-    private static SupplierPayment CreatePayment(decimal amount = 100m) =>
+    private static SupplierPayment CreatePayment() =>
         SupplierPayment.Create(
-            id => $"PMT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-            DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), amount, Guid.NewGuid());
+            id => $"PMT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(),
+            DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid());
 
     [Fact]
-    public void Create_ValidPayment_Succeeds()
+    public void Create_ValidPayment_StartsWithZeroAmountAndNoAllocations()
     {
-        var payment = CreatePayment(300m);
+        var payment = CreatePayment();
 
-        Assert.Equal(300m, payment.Amount);
+        Assert.Equal(0m, payment.Amount);
+        Assert.Empty(payment.Allocations);
         Assert.False(string.IsNullOrWhiteSpace(payment.Number));
-    }
-
-    [Fact]
-    public void Create_WithZeroAmount_Throws()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            SupplierPayment.Create(id => $"PMT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-                DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), 0m, Guid.NewGuid()));
     }
 
     [Fact]
     public void Create_WithEmptyJournalEntryId_Throws()
     {
         Assert.Throws<ArgumentException>(() =>
-            SupplierPayment.Create(id => $"PMT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-                DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), 100m, Guid.Empty));
+            SupplierPayment.Create(id => $"PMT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(),
+                DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.Empty));
+    }
+
+    [Fact]
+    public void AddAllocation_MultipleInvoices_SumsIntoTotalAmount()
+    {
+        var payment = CreatePayment();
+
+        payment.AddAllocation(Guid.NewGuid(), 120m);
+        payment.AddAllocation(Guid.NewGuid(), 180m);
+
+        Assert.Equal(300m, payment.Amount);
+        Assert.Equal(2, payment.Allocations.Count);
+    }
+
+    [Fact]
+    public void AddAllocation_SameInvoiceTwice_Throws()
+    {
+        var payment = CreatePayment();
+        var invoiceId = Guid.NewGuid();
+        payment.AddAllocation(invoiceId, 100m);
+
+        Assert.Throws<ArgumentException>(() => payment.AddAllocation(invoiceId, 50m));
     }
 }

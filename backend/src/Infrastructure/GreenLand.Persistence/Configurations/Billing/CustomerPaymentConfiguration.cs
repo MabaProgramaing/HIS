@@ -21,13 +21,18 @@ public sealed class CustomerPaymentConfiguration : IEntityTypeConfiguration<Cust
         builder.Property(p => p.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<Customer>().WithMany().HasForeignKey(p => p.CustomerId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<SalesInvoice>().WithMany().HasForeignKey(p => p.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(p => p.CashAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<JournalEntry>().WithMany().HasForeignKey(p => p.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(p => p.Number).IsUnique();
 
-        // Not unique -- partial payments mean an invoice can have more than one payment applied.
-        builder.HasIndex(p => p.SalesInvoiceId);
+        builder.HasMany(p => p.Allocations)
+            .WithOne()
+            .HasForeignKey(a => a.CustomerPaymentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Navigation(p => p.Allocations)
+            .HasField("_allocations")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

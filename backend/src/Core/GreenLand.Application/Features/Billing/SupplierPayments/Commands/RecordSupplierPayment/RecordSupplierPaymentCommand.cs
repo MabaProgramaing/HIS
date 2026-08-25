@@ -3,9 +3,17 @@ using GreenLand.Application.Common.Models;
 
 namespace GreenLand.Application.Features.Billing.SupplierPayments.Commands.RecordSupplierPayment;
 
-/// <summary>Amount may be less than the invoice's remaining balance (a partial payment) but never
-/// more -- overpayment is rejected, not accepted.</summary>
-public sealed record RecordSupplierPaymentCommand(Guid PurchaseInvoiceId, decimal Amount, DateOnly PaymentDate, Guid CashAccountId, string? Description)
+public sealed record SupplierPaymentAllocationInput(Guid PurchaseInvoiceId, decimal Amount);
+
+/// <summary>The AP mirror of RecordCustomerPaymentCommand -- Allocations lets one payment settle
+/// several of the same supplier's invoices (spec §80 Payment Allocation).</summary>
+public sealed record RecordSupplierPaymentCommand(
+    Guid SupplierId,
+    Guid FiscalPeriodId,
+    DateOnly PaymentDate,
+    Guid CashAccountId,
+    string? Description,
+    IReadOnlyList<SupplierPaymentAllocationInput> Allocations)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:supplier-payments:write";

@@ -57,10 +57,48 @@
 
 .cpay-page__form-actions {
   @include layout.form-actions;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cpay-page__total {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text);
 }
 
 .cpay-page__number {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--gl-color-text-muted);
+}
+
+.cpay-page__no-invoices {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  margin: 0;
+}
+
+.cpay-page__allocations {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--gl-color-text-muted);
+    padding: var(--gl-space-2) var(--gl-space-2);
+    border-bottom: 1px solid var(--gl-color-border);
+  }
+
+  td {
+    padding: var(--gl-space-2) var(--gl-space-2);
+    border-bottom: 1px solid var(--gl-color-border);
+  }
+
+  input[type='number'] {
+    width: 100%;
+    max-width: 10rem;
+  }
 }
