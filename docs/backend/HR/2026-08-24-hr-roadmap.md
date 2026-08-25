@@ -1664,6 +1664,83 @@ Deliberately deferred, not built this pass:
 - Hangfire is still unused for real recurring jobs (see Phase 5 entry).
 - No HR Application-layer (MediatR handler) unit tests exist for any phase — see Phase 9 entry.
 
-### Next up: Phase 14's frontend (Offboarding/Final Settlement/Rehire/Service Breaks screens), then Phase
-15 — Cross-cutting engines: Generic Workflow Engine, Business Rules Engine, Notification Engine,
-Escalation Engine, HR Calendar, Public Holiday Engine (§100–105).
+Frontend (this pass, backend untouched): `offboarding-cases/` — a list+detail pair mirroring
+`disciplinary-cases`'s established case-management shape exactly. The list page filters by status (server
+query param) and termination reason (client-side, since `ListOffboardingCasesQuery` has no reason filter
+param) alongside a "New Case" employee-picker form. The detail page's status bar shows the real gate the
+domain doc-comment calls out — Acknowledge/Complete HR Review/Start Clearance/Complete Clearance
+Stage/Calculate Final Settlement/Close — each button rendered only in the one status that allows it, never
+a rigid one-button-per-spec-bullet wizard; Exit Interview/Knowledge Transfer/Experience Certificate render
+as their own always-available cards (any time before `Closed`), matching the entity doc-comment's explicit
+"free-text data, not a gate" distinction. A Clearances section appears once `start-clearance` has run, one
+row per area with per-row Complete (name + notes + the loan-outstanding-balance acknowledgment checkbox,
+shown only for the `LoanSettlement` row) / Waive (name + reason) actions. A Final Settlement section has an
+always-available Preview (calls the read-only endpoint, renders the full breakdown table plus both honest
+formula notes verbatim — the same "show the math" precedent Phase 12's `deferredCapabilities` list set) and
+a Calculate action gated to `ClearanceComplete`; once a run exists, a real `[routerLink]` to the existing
+`payroll-runs/:id` detail page (Phase 8) replaces re-displaying payroll internals here, the same
+cross-module link pattern `promotions.page.ts` already established for compensation requests. Confirmed
+against `staffing-standards`, the most recently built enum-using page, that every request enum is sent as a
+plain integer (no `[JsonStringEnumConverter]` anywhere in this API) while every response enum arrives
+pre-stringified by the handler's own `.ToString()` projection — `offboarding-cases.models.ts` follows the
+exact same `{ value, name, label }` const-array shape already established there.
+
+Rehire: a "Rehire" button on the Employee Detail page, visible only when `employmentStatus === 'Terminated'`,
+routes to a dedicated `employees/:id/rehire` page (`employee-rehire.page.ts`) that mirrors the existing Hire
+form field-for-field rather than inventing a second shape. `previousEmployeeId` is read once from the route
+param and never exposed as an editable field anywhere in the form — the same "don't trust a client-supplied
+id for a sensitive link" discipline `RehireEmployeeCommandHandler`'s own doc-comment describes on the
+backend side, now mirrored on the client. The page fetches the previous employee record to pre-fill every
+personal field (this is honestly the same person) and fetches that employee's most recent *closed* case to
+show a plain-language eligibility hint (`RehireEligible` true/false/no-case-found) before HR decides whether
+to check "Override ineligibility" — the `RehireEmployeeCommand.OverrideIneligibility` escape hatch, not a
+second approval workflow. Nav gained one "Offboarding" entry inside the existing "Employment Lifecycle"
+group (Contracts/Onboarding/Probation/Documents/Letters) rather than a new top-level group, since that
+group already exists and this is exactly the shape of the pages already in it.
+
+`nx build his-hr` and `nx lint his-hr` both passed clean on the first push — no errors, no new lint
+warnings (the two pre-existing bundle-budget warnings on `privilege-request-detail.page.scss` and the
+initial-chunk size predate this phase and are unaffected).
+
+Verified live, not just built: the dev database was completely empty going into this pass (zero
+organizations/facilities/employees/positions — every prior phase's own seeded walkthrough data had already
+been cleaned back to zero rows), so before any Phase 14 screen could be exercised for real, one minimal
+Organization → Facility → OrgUnit → JobFamily → Job → Position → Employee → activated salaried Contract
+chain was seeded via direct authenticated API calls (reusing the real Bearer token the running app itself
+obtains on login, captured off the wire) rather than driving every prerequisite CRUD screen by hand — those
+screens are pre-existing and out of scope for this pass, only the Phase 14 pages themselves needed real
+click-through coverage. With one real employee in place, a real browser session then drove the actual
+`his-hr` UI (not the API directly) through the complete lifecycle: logged in as the seeded dev admin →
+opened the new "Offboarding" nav link → created a case via the real form → Acknowledge → Complete HR Review
+→ Start Clearance (exactly 6 core clearance rows appeared, no Pharmacy/Lab/Library — correct, the seeded
+job/org-unit names didn't match) → recorded exit interview/knowledge transfer/marked the experience
+certificate issued, confirming all three really are available pre-`Closed` with no gating → Previewed the
+Final Settlement and confirmed the rendered Base Salary (3000) and the End-of-Service formula note matched
+the real seeded contract and `FinalSettlementCalculator.EndOfServiceNote` verbatim → completed one clearance
+row for real (`AssetReturn`, exercising `CompleteOffboardingClearanceCommandHandler`'s live-data precheck
+path) and waived the rest → Completed the Clearance Stage → Calculated the real Final Settlement (a genuine
+`PayrollRun` was created; the "view Final Settlement payroll run" link correctly resolved to the existing
+`payroll-runs/:id` page) → Closed the case with RehireEligible checked, which genuinely flipped the
+employee's `EmploymentStatus` to `Terminated` (confirmed on the Employee Detail page, not assumed from the
+case alone) → the "Rehire" button appeared (and only then) → the rehire form correctly locked
+`previousEmployeeId` to that same record, showed "Marked rehire-eligible at closure of the previous case",
+pre-filled the previous stint's personal fields, and the position/org-unit/facility cascade correctly
+re-listed the original position as vacant again post-close → submitting created a genuinely new, `Active`
+employee record. Zero page errors across two separate browser tabs (the offboarding flow and the employee
+rehire flow) for the entire walkthrough; the only console message was one transient 401 on the very first
+authenticated request after a fresh navigation, silently retried by the app's own pre-existing
+`authInterceptor` refresh-and-replay logic (Phase 3-era behavior, reproducible on unrelated pages too, not
+a Phase 14 defect). No unwired routes, no crashes on the states an admin's own click-through would actually
+reach — unlike Phases 12 and 13, this pass's live walkthrough found zero real frontend bugs to fix.
+
+This system has no delete endpoint for any entity touched by the seeding chain or by
+`OffboardingCasesController` itself (case-management history is append-only by design, same as
+`DisciplinaryCase`/`Grievance`), so unlike prior phases' backend HTTP walkthroughs the seeded verification
+data cannot be truncated back to zero rows. Four incomplete/superseded organizations from earlier
+iterations of this same walkthrough (hit while the verification script itself was still being debugged —
+not application bugs) were deactivated via the existing `setActive` toggle so they no longer clutter any
+default active-only list view; the one fully-completed chain (case created → closed → rehired) was left
+active as a real, working example.
+
+### Next up: Phase 15 — Cross-cutting engines: Generic Workflow Engine, Business Rules Engine,
+Notification Engine, Escalation Engine, HR Calendar, Public Holiday Engine (§100–105).
