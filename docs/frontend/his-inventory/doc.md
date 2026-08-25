@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 21)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 22)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -26,7 +26,8 @@ pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`.
     sweep of auto-generated number display) — **done, see below**.
 20. Charting Library Integration & Dashboard Data Layer — **done, see below**.
 21. Dashboard Chart Widgets & Quick-Action Tiles — **done, see below**.
-22-26. (not yet started — see the plan file for full phase descriptions)
+22. RTL Coverage Sweep for New & High-Traffic Pages — **done, see below**.
+23-26. (not yet started — see the plan file for full phase descriptions)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -90,6 +91,54 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 22 of the second roadmap: RTL Coverage Sweep for New & High-Traffic Pages.** A targeted
+  (explicitly NOT exhaustive) follow-up to Phase 14's app-shell RTL infrastructure, sweeping the
+  highest-traffic and newest pages built across Phases 13-21 for leftover directional (LTR-only) CSS
+  that would fight PrimeNG's ancestor-`dir="rtl"` mirroring. Files checked and their outcome:
+  - `frontend/his-inventory/src/app/warehouses/warehouse-list.page.scss` (Phase 13's extended dialog
+    form) — found and fixed one real issue: `.warehouse-page__required { margin-left: 0.15em; }`
+    changed to `margin-inline-start: 0.15em`. Everything else in this file (borders, list rows,
+    grid layout) was already direction-neutral or used logical properties.
+  - `frontend/his-inventory/src/app/issues/issue-stock-form.page.scss` and `issues-list.page.scss`
+    (Phase 16) — read in full; no directional properties found. Already used
+    `margin-inline-start`, `text-align: end`, and direction-neutral `border-top`/gap-based layout.
+    No changes needed.
+  - `frontend/his-inventory/src/app/audit-log/audit-log.page.scss` (Phase 17) — read in full; no
+    directional properties found (uses `border-block-start`/`padding-block-start` and
+    direction-neutral `border-top`). No changes needed.
+  - `frontend/his-inventory/src/app/dashboard/dashboard.page.scss` (Phase 10 original content plus
+    Phase 21's chart/quick-action additions) — re-verified Phase 21's self-report by reading the
+    current file directly rather than trusting it: confirmed accurate, the Phase 21 additions
+    (`.dashboard__action-arrow`, chart grid/card/canvas rules) use only `margin-inline-start` and
+    direction-neutral grid/flex properties. Also swept the older Phase 10 rules in the same file
+    (header, link cards, empty state) and found nothing directional left over. No changes needed.
+  - `frontend/his-shared/src/lib/ui/chart/simple-chart.component.ts` (Phase 20's `SimpleChartComponent`,
+    noticed while sweeping the dashboard's chart widgets) — its only inline styles are
+    `display`/`position: relative`/`width`, no directional properties; chart.js itself does not read
+    document direction, which is an accepted, unrelated limitation (chart legends/tooltips are
+    English-only regardless — out of scope for this CSS-only phase). No changes needed.
+  - Checked all target pages for hardcoded PrimeNG overrides (dialogs, tooltips, absolute-positioned
+    `left`/`right`) that could fight native RTL mirroring — none found in any of the five files above.
+  - Briefly checked whether Phases 15/18/19 introduced anything worth sweeping per the plan's
+    guidance: Phase 15 (hospital-department warehouses) added no new page-level CSS beyond what
+    Phase 13 already covers; Phase 18 was pure backend (sequential numbering), no CSS; Phase 19 was
+    label/hint text changes only, no new directional CSS. No changes made for any of the three,
+    consistent with the plan explicitly not forcing scope here.
+  - **Explicitly NOT exhaustive**: this phase covers only the pages named above (Phases 13-21's new/
+    high-traffic surfaces). All Phase 1-12 legacy pages remain an accepted, documented RTL gap from
+    Phase 14 — unchanged by this phase and still open for a future sweep.
+  - **Verification (real, all green)**: `npx nx run-many --target=lint,test,build --projects=his-inventory
+    --skip-nx-cache` — lint: 0 errors; test: 1 suite / 2 tests passed; production build: succeeded,
+    no `anyComponentStyle` budget warnings (styles bundle 16.24 kB / 3.13 kB transfer, unchanged
+    class of size from Phase 21). Additionally inspected the compiled production output directly:
+    `dist/his-inventory/browser/chunk-cefvz45X.js` (the warehouse-list lazy chunk) contains the
+    literal string `margin-inline-start:.15em`, confirming the logical-property fix survived the
+    build pipeline into shipped CSS.
+  - **Visual check**: honest disclosure per this session's standing policy — this sandboxed
+    environment's network-isolation/auth-wall issue blocks running the app and taking a real
+    rendered screenshot (with or without a `dir="rtl"` toggle), so no visual pass was performed.
+    The compiled-output inspection above is the real evidence available without that screenshot.
 
 - **Phase 21 of the second roadmap: Dashboard Chart Widgets & Quick-Action Tiles.** The payoff
   phase for Phase 20's data layer: replaced the Phase 20 items-per-category proof-of-concept chart
