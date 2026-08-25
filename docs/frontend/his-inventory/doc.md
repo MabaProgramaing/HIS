@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 20)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 21)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -25,7 +25,8 @@ pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`.
 19. Reference-Number UI Clarity Pass (labeling/hints on the manual Reference Number fields, audit
     sweep of auto-generated number display) — **done, see below**.
 20. Charting Library Integration & Dashboard Data Layer — **done, see below**.
-21-26. (not yet started — see the plan file for full phase descriptions)
+21. Dashboard Chart Widgets & Quick-Action Tiles — **done, see below**.
+22-26. (not yet started — see the plan file for full phase descriptions)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -89,6 +90,93 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 21 of the second roadmap: Dashboard Chart Widgets & Quick-Action Tiles.** The payoff
+  phase for Phase 20's data layer: replaced the Phase 20 items-per-category proof-of-concept chart
+  with three real chart widgets wired to Phase 20's three `InventoryDashboardController` endpoints,
+  and reworked the dashboard's link section into a "Quick Actions" row (workflow-starting) plus a
+  separate "Reports & Views" row (navigation-only), on
+  `frontend/his-inventory/src/app/dashboard/dashboard.page.ts`.
+
+  **Part A -- chart widgets.** Added `DashboardService`
+  (`frontend/his-inventory/src/app/dashboard/dashboard.service.ts`) and matching response models
+  (`dashboard.models.ts`), following the same thin-`ApiClient`-wrapper pattern as `LedgerService`.
+  Three widgets, each backed 1:1 by a Phase 20 query via the controller:
+  - **Top Consumed Items** -- bar chart of `GET /inventory/dashboard/top-consumed-items` (top 10,
+    last 3 months, the endpoint's own defaults), one bar per item keyed by item code, value =
+    `totalQuantityIssued`.
+  - **Consumption Trend** -- line chart of `GET /inventory/dashboard/consumption-trend` (last 12
+    months), one point per month labeled `"Mon YYYY"`, value = `totalIssuedQuantity`.
+  - **Stock Movement by Warehouse** -- `GetStockMovementByWarehouseQuery` returns two quantities
+    per warehouse (`totalInboundQuantity`/`totalOutboundQuantity`) but `SimpleChartComponent` only
+    renders one dataset per chart (it takes a single `{label, value}[]` -- no multi-series support
+    was added in Phase 20), so this widget is two side-by-side single-series bar charts ("Inbound" /
+    "Outbound") in one wide card, rather than a stacked/grouped chart. Documented design call, not a
+    silent workaround: extending `SimpleChartComponent` for multi-series was out of this phase's
+    backend-changes-only scope note and two simple charts read just as clearly for two independent
+    quantities.
+
+  Each widget computes its `SimpleChartDatum[]` via a `computed()` signal off the raw report
+  signal, and each has an honest empty state matching the rest of the app's
+  `.inventory-empty`/`inventory-empty__*` convention (icon + title + subtitle, no fabricated
+  zero-filled chart) shown only once loading is finished and the report's array is genuinely empty
+  -- distinct copy per widget ("No consumption yet" / "No stock movement yet") naming the real
+  reason (no issue/movement transactions posted in the window). A request failure for any one of
+  the three endpoints degrades that widget to its empty state rather than fabricating data or
+  blocking the other two.
+
+  **Part B -- Quick Actions vs. Reports & Views.** The dashboard now has two distinct sections
+  below the KPI tiles:
+  - **Quick Actions** (new): "Post an Issue" → `/issues/new`, "Receive Goods" → `/purchase-orders`,
+    "Start a Cycle Count" → `/cycle-counts/new`, "Create a Transfer" → `/warehouse-transfers/new`.
+    "Receive Goods" links to the Purchase Orders list rather than a dedicated creation route
+    because goods receipts in this app have no standalone creation page -- they're always created
+    by receiving against one specific *Approved*/*PartiallyReceived* PO, via the inline "Receive
+    Goods" form embedded in `purchase-order-detail.page.ts`. Linking anywhere else would be
+    dishonest about how the workflow actually starts.
+  - **Reports & Views** (renamed from the old unlabeled "Quick Links"): the original six
+    navigation cards (Items, Purchase Orders, Warehouse Shortages, Cycle Counts, Stock Overview,
+    Ledger), unchanged in destination, with two label/description tweaks for accuracy now that
+    "Purchase Orders" and "Cycle Counts" also have their own dedicated action tiles above (their
+    Reports & Views descriptions now read as "review"/"browse" copy to avoid duplicating the
+    action tile's phrasing).
+
+  Visual distinction: Quick Action tiles use a filled `var(--gl-color-primary)` background, white
+  text, a larger icon chip, and a trailing arrow glyph (`pi-arrow-right`) that together read as
+  "press to start," while Reports & Views cards keep the pre-existing plain bordered-card style
+  with a tinted icon chip -- "browse to look." Both grids and hover treatments share one SCSS rule
+  block (`.dashboard__link-card, .dashboard__action-tile`) with only the differentiating
+  properties (background/color/border/gap) split out, keeping the component stylesheet under the
+  1000-line budget's 6&nbsp;kB warning threshold (an early draft with fully-separate rule blocks
+  tripped the `anyComponentStyle` budget by ~700 bytes; consolidated shared declarations to bring
+  it back under).
+
+  **Part C -- RTL/logical CSS.** All new rules in `dashboard.page.scss` use logical properties
+  (`margin-inline-start` for the action tile's trailing-arrow push, no new `left`/`right`
+  properties introduced anywhere in the diff). `DirectionService` flips `dir`/`lang` on
+  `document.documentElement`, which every page including this one inherits automatically --
+  nothing dashboard-specific was needed beyond avoiding new physical-direction CSS, which this
+  phase did.
+
+  **Verification.** `npx nx run-many --target=lint,test,build --projects=his-inventory
+  --skip-nx-cache`: lint clean, existing 2/2 tests passing (no dashboard spec file existed to
+  extend -- this phase is template/wiring work per the plan's own testing-scope note, no new logic
+  complex enough to warrant a new spec), production build succeeded with **zero** budget warnings
+  after the SCSS consolidation above (an intermediate version briefly exceeded the 6&nbsp;kB
+  component-style budget by 455 bytes; fixed before considering the phase done). Real visual
+  check: `nx serve his-inventory --port 4210` started cleanly and `curl` confirmed both `/`
+  (302 → `/inventory`) and `/inventory` (200, real `<title>his-inventory</title>` + app-root HTML)
+  serve correctly, and the `dashboard-page` lazy chunk built and appeared in the dev server's chunk
+  list with no compile errors. Attempted a real headless-browser pass with `playwright-core`
+  (confirmed installed, same as prior phases) via a throwaway script launching Chromium against
+  `http://127.0.0.1:4210/`; it hit the same environment wall documented in earlier phases --
+  Playwright's browser process could not open a TCP connection to the dev server
+  (`net::ERR_CONNECTION_REFUSED`) even though `curl` reached the same port from the same shell
+  session seconds apart, indicating the headless browser runs in a network-isolated
+  sandbox/namespace in this environment rather than a real app or auth bug. **No actual rendered
+  screenshot or in-browser console-error check was obtained this phase** -- the verification above
+  (clean build, correct HTML served, correct lazy chunk present) is the honest ceiling reached, same
+  limitation as every prior phase's attempted browser pass.
 
 - **Phase 20 of the second roadmap: Charting Library Integration & Dashboard Data Layer.** Two-part
   phase: (A) picked and integrated one charting library with a proof-of-concept chart, (B) built the
