@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 14)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 15)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -16,7 +16,8 @@ real hospital storeroom. Approved with full autonomy (including schema-changing 
 pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
 13. Warehouse Depth & Classification (type, address, manager, capacity notes) — **done, see below**.
 14. RTL Infrastructure (app-shell direction toggle, PrimeNG RTL wiring) — **done, see below**.
-15. Pharmacy department warehouse record (uses the Phase 13 mechanism) — **not yet started**.
+15. Hospital departments as destination warehouses (general mechanism, uses the Phase 13 type +
+    Phase 5 transfer machinery) — **done, see below**.
 16-26. (not yet started — see the plan file for full phase descriptions)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
@@ -81,6 +82,58 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 15 of the second roadmap: Hospital Departments as Destination Warehouses.** The user
+  clarified explicitly that the hospital's Pharmacy department already exists as its own full
+  section/module elsewhere in the hospital system, and building it is **out of scope** here.
+  What Inventory actually needed was much narrower and deliberately **general** (not
+  Pharmacy-specific): the ability to record that a hospital department — Pharmacy being the first
+  real example, but this must work the same way for Lab, Wards, ICU, or any future department — is
+  a valid destination for stock transferred out of the main warehouse.
+  - **No new backend machinery was added.** This phase is pure reuse: Phase 13 already added the
+    `DepartmentalStore` `WarehouseType` and the `IsDepartmentDestination` flag on `Warehouse`; Phase
+    5 (first roadmap) already built the full `WarehouseTransfer` feature with its aggregated
+    shortage guard and matched `TransferOut`/`TransferIn` ledger postings
+    (`backend/src/Core/GreenLand.Application/Features/Inventory/WarehouseTransfers/`). A department
+    is created and managed through the exact same Warehouse CRUD dialog Phase 13 built
+    (`frontend/his-inventory/src/app/warehouses/warehouse-list.page.ts`) — there is no separate
+    "Departments" screen, by design (departments *are* warehouses with `Type = DepartmentalStore`).
+  - **Verified the transfer mechanism end-to-end with a new backend integration test**,
+    `Handle_DepartmentalStoreDestination_PostsTransferAndUpdatesDestinationBalance`, added to the
+    existing
+    `backend/tests/GreenLand.Application.Tests/Features/Inventory/WarehouseTransfers/CreateWarehouseTransferCommandHandlerTests.cs`
+    (not a new parallel test file, per the existing test-file convention). It creates a
+    `DepartmentalStore`-type warehouse named "Main Pharmacy" (code `WH-PHARM`,
+    `IsDepartmentDestination = true`) via `Warehouse.Create` — the same static factory the Create
+    Warehouse command handler calls — posts an opening balance at the source warehouse, transfers
+    stock into the department warehouse via `CreateWarehouseTransferCommand`, and asserts: the
+    transfer completes successfully, a `TransferOut` row posts at the source and a matching
+    `TransferIn` row posts at the department warehouse (both referencing the transfer number), and
+    the department warehouse's on-hand balance (summed from its ledger rows) reflects the
+    transferred quantity. This confirms `CreateWarehouseTransferCommandHandler` has no
+    warehouse-type special-casing or assumption anywhere — a department destination behaves exactly
+    like any other destination warehouse, which is the entire point of the mechanism. This is
+    intentionally a test-based proof rather than a permanent seeded "Main Pharmacy" row in the
+    schema — the deliverable is proving the mechanism works, not permanently seeding demo data.
+  - **Frontend "Department" visual chip**: the Warehouse Transfer create form's Source/Destination
+    warehouse `p-select` dropdowns
+    (`frontend/his-inventory/src/app/warehouse-transfers/warehouse-transfer-form.page.ts`) now
+    render a green "Department" `p-tag` next to the warehouse name for any option whose
+    `type === 'DepartmentalStore'`, via a new `isDepartment()` helper and an `#item` template on
+    each `p-select`, so a user creating a transfer can immediately tell "this destination is a
+    hospital department, not another bulk storage warehouse." Deliberately not added to every other
+    warehouse picker in the app (Ledger, Goods Receipt, Cycle Count) — the plan explicitly called
+    out the transfer destination picker as the clearest, highest-value case and warned against
+    mechanically forcing the chip everywhere; the warehouse list page itself already got a Type
+    badge column in Phase 13, so that case was already covered.
+  - **Verification**: `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+    GreenLand.slnx -c Release --no-build` run 3 consecutive times, all green:
+    `GreenLand.Domain.Tests` 545/545 passed and `GreenLand.Application.Tests` 475/475 passed on
+    every run (1020/1020 total each time, including the one new test). `npx nx run-many
+    --target=lint,test,build --projects=his-inventory --skip-nx-cache` — lint clean, 2/2 Jest tests
+    passed (the project's one `app.spec.ts` smoke test; no new frontend test harness was invented
+    for this simple template addition, per the project's established one-smoke-test-per-app
+    convention), production build succeeded.
 
 - **Phase 14 of the second roadmap: RTL Infrastructure.** Before this phase, RTL support was
   100% ad-hoc: a literal `dir="rtl"` attribute hardcoded on ~13 individual Arabic-name inputs
