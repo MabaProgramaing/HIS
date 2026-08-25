@@ -87,10 +87,10 @@ Pregnancy, which the spec explicitly says must not be forced into generic fields
 test patient/document/template created during any walkthrough has been deleted from the dev
 database and local disk.
 
-**Deferred piece of Phase 7** (still open): `LaboratoryResult.CreateCorrection` is fully
-implemented and tested on the backend (`POST /emr/lab-results/{id}/correction`), but the Lab
-Results tab doesn't expose a "Correct" action yet. Low priority; add an inline form mirroring the
-Clinical Notes tab's Amend form pattern if the user asks for it.
+**Phase 7's Lab Results "Correct" action gap is CLOSED** (was open as of this paragraph's original
+writing; fixed post-Phase-22 — see the "Post-Phase-22" note near the end of this file). Left this
+paragraph in place rather than deleted so the historical narrative of when the gap existed and why
+stays intact, per this file's own append-mostly convention.
 
 **Phase 10 is done — see its session summary below for the full walkthrough and both bugs found.**
 Quick pointers for whoever picks this up:
