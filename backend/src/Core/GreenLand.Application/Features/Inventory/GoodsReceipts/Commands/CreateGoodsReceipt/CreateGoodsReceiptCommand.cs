@@ -22,7 +22,9 @@ public sealed record CreateGoodsReceiptLineInput(
 public sealed record CreateGoodsReceiptCommand(
     Guid PurchaseOrderId,
     string? ReferenceNumber,
-    IReadOnlyList<CreateGoodsReceiptLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission
+    IReadOnlyList<CreateGoodsReceiptLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:goods-receipts:write";
+
+    public string EntityName => "GoodsReceipt";
 }

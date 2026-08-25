@@ -1,0 +1,84 @@
+@use '../shared/inventory-page' as page;
+
+.audit-log {
+  @include page.shell;
+}
+
+.audit-log__header {
+  @include page.page-header;
+}
+
+.audit-log__subtitle {
+  @include page.page-subtitle;
+}
+
+.audit-log__filters {
+  @include page.filter-bar;
+}
+
+.audit-log__filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.audit-log__filter-label {
+  font-weight: 600;
+  color: var(--gl-color-text-muted);
+}
+
+.audit-log__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.audit-log__action {
+  display: inline-block;
+  padding: 0.1875rem 0.625rem;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  font-family: var(--gl-font-family-mono, monospace);
+}
+
+.audit-log__code {
+  display: block;
+  font-weight: 600;
+}
+
+.audit-log__entity-id {
+  display: block;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.audit-log__detail-row td {
+  padding-block-start: 0;
+  border-block-start: none;
+}
+
+.audit-log__json {
+  margin: var(--gl-space-2) 0 0;
+  padding: var(--gl-space-3);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font-size: var(--gl-font-size-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.audit-log__load-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-border);
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

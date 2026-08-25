@@ -1,11 +1,158 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Phase 12 — 12-Phase Roadmap COMPLETE)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 26 — closeout)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
 "## Manual QA Checklist" section for a screen-by-screen human verification pass, and "## Known Gaps
 / Blocked" for the honest, current state of every deferred item as of this phase's closeout.
+
+**Second Roadmap: COMPLETE (2026-08-25).** All 13 build/checkpoint phases (13-25) of the
+hospital-grade-depth plan have shipped, verified, and been pushed to `7mza`. Phase 26 (this entry)
+is the roadmap's own documentation closeout — no code changes, just an honest, cross-checked
+restatement of what shipped and what every remaining gap actually is. See "## Second Roadmap
+Known Gaps (Phase 26 Closeout)" immediately below the phase list for the full, unsoftened list, and
+"## Known Gaps / Blocked" further down for the first roadmap's still-standing items (several of
+which this roadmap's phases re-touched and re-confirmed, noted inline below).
+
+## Second Roadmap (started 2026-08-25): Hospital-Grade Inventory Depth
+
+Following the 12-phase roadmap's completion, the user approved a further 14-phase plan (Phases
+13-26) to add real hospital-operational depth on top of the professional/enterprise-parity baseline
+— starting with the observation that a warehouse being just a code and a name "is not true" for a
+real hospital storeroom. Approved with full autonomy (including schema-changing migrations, zero
+pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`. Phases:
+13. Warehouse Depth & Classification (type, address, manager, capacity notes) — **done, see below**.
+14. RTL Infrastructure (app-shell direction toggle, PrimeNG RTL wiring) — **done, see below**.
+15. Hospital departments as destination warehouses (general mechanism, uses the Phase 13 type +
+    Phase 5 transfer machinery) — **done, see below**.
+16. Dedicated Issue/Consumption Workflow & Report Page — **done, see below**.
+17. Cross-Entity Audit/Activity Log — **done, see below**.
+18. Sequential Document Numbering Service (gapless PO/GRN/CycleCount/Transfer numbers, replacing the
+    Guid-suffix scheme) — **done, see below**.
+19. Reference-Number UI Clarity Pass (labeling/hints on the manual Reference Number fields, audit
+    sweep of auto-generated number display) — **done, see below**.
+20. Charting Library Integration & Dashboard Data Layer — **done, see below**.
+21. Dashboard Chart Widgets & Quick-Action Tiles — **done, see below**.
+22. RTL Coverage Sweep for New & High-Traffic Pages — **done, see below**.
+23. Targeted Inline-Edit UX Endpoints (small partial-update commands where a full-form round-trip is
+    poor UX) — **done, see below**.
+24. Full Backend Regression & Cross-Phase Integration Checkpoint (no new features) — **done, see below**.
+25. Frontend Build, Lint & Verification Checkpoint (no new features) — **done, see below**.
+26. Documentation closeout (no code changes) — **done, this entry**.
+
+Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
+
+## Second Roadmap Known Gaps (Phase 26 Closeout)
+
+**What this roadmap actually delivered, across 13 phases (13-25):** real warehouse operational
+depth (type/address/manager/capacity fields, Phase 13); app-shell-level RTL infrastructure — a
+direction toggle and PrimeNG RTL wiring (Phase 14); hospital departments modeled as a real
+destination-warehouse type, reusing the first roadmap's transfer machinery rather than building a
+parallel path (Phase 15); a dedicated Issue/Consumption workflow and its own Issues report page,
+distinct from a generic transfer (Phase 16); a cross-entity audit/activity log capturing who did
+what across the module (Phase 17); a sequential, gapless document-numbering service for
+PO/GRN/CycleCount/Transfer numbers replacing the old Guid-suffix scheme (Phase 18); a UI clarity
+pass distinguishing manual Reference Number fields from auto-generated document numbers (Phase 19);
+a charting library integration plus real dashboard data-layer queries (Phase 20); actual chart
+widgets and quick-action tiles wired into the dashboard using that data layer (Phase 21); an RTL
+coverage sweep across this roadmap's own new/high-traffic pages (Phase 22); a small set of targeted
+inline-edit endpoints for two specific high-friction cases (Phase 23); and two no-new-features
+checkpoint phases (24: full backend regression, 25: frontend build/lint/verification) that
+independently re-verified the prior 11 phases' claims rather than rubber-stamping them.
+
+Every claim below was cross-checked against real git history and real command output during this
+closeout, not copied forward from an earlier phase's self-report:
+- **Git history**: `git log --oneline f35e6cc..f6d1beb` (Phase 14's commit through Phase 25's
+  commit) plus `0c61ecc` (Phase 13's commit, immediately preceding) shows exactly 13 phase commits,
+  one per phase, in strict ascending order with no gaps or duplicates:
+  `0c61ecc`=13, `f35e6cc`=14, `cd272b0`=15, `08bf35b`=16, `e93712d`=17, `5944173`=18, `2ac792c`=19,
+  `a6b7818`=20, `9b960fc`=21, `2dd6459`=22, `4d84e99`=23, `5950dc7`=24, `f6d1beb`=25. This closeout
+  (Phase 26) is the 14th and final commit of the roadmap.
+- **Backend, re-verified fresh this phase** (not reused from Phase 24/25's numbers): `dotnet build
+  GreenLand.slnx -c Release` — 0 errors, the same 6 pre-existing `AV00xx` API-versioning analyzer
+  warnings on `Program.cs` as every prior phase (unrelated to this roadmap's work, never touched).
+  `dotnet test GreenLand.slnx -c Release --no-build` (one run, since this is a documentation phase
+  and Phases 24/25 already did the 3x-consecutive rigor at their own checkpoints) —
+  `GreenLand.Domain.Tests`: 545/545 passed; `GreenLand.Application.Tests`: 511/511 passed. Total
+  1,056/1,056, 0 failed, 0 skipped.
+- **Frontend, re-verified fresh this phase**: `npx nx run-many --target=lint,test,build
+  --projects=his-inventory --skip-nx-cache` — lint clean, Jest 2/2 passed, production build
+  succeeded (609.68 kB initial / 139.17 kB estimated transfer, plus the expected set of lazy chunks
+  including `dashboard-page`, `cycle-count-form-page`, `item-master-data-page`, `ledger-page`, and
+  the other route-level chunks this roadmap's phases added).
+
+**Known Gaps — restated explicitly, none softened:**
+- **No live-Postgres verification for any of this roadmap's migrations** (`AddWarehouseDepthAndType`
+  [Phase 13], `AddAuditLog` [Phase 17], `AddDocumentSequence` [Phase 18]). Still genuinely blocked —
+  re-confirmed as of today (2026-08-25): no Docker install, no native Postgres install, on this dev
+  machine. Every migration was reviewed by hand and exercised via SQLite-backed handler tests only.
+- **RTL support is layout-mirroring plus correct bilingual-data display, not full UI string
+  translation.** This was an explicit, documented scope decision made in Phase 14 itself, not
+  something discovered as a shortfall afterward — the toggle flips direction and PrimeNG component
+  mirroring, and EN/AR data fields already in the domain model render correctly in either direction,
+  but static UI labels ("Save", "Cancel", column headers, etc.) remain English-only. A real i18n
+  string-translation pass is a separate, much larger effort that was never in this roadmap's scope.
+- **The RTL coverage sweep (Phase 22) is explicitly non-exhaustive.** It covered the pages this
+  roadmap itself introduced or heavily touched (Phases 13-21's new screens: warehouse depth fields,
+  the Issue workflow, the dashboard, etc.). The first roadmap's Phase 1-12 legacy pages (Items,
+  Purchase Orders, Goods Receipts, Ledger, Cycle Counts, Supplier Scorecards, and the rest) remain
+  unswept for RTL-breaking CSS — an accepted, carried-forward gap, not an oversight of this sweep.
+- **The cross-entity audit log (Phase 17) has three concrete, disclosed limitations**: it records
+  successful commands only — a failed/rejected command attempt leaves no audit trail; it covers
+  write actions only, not read/query access, so there's no record of who *viewed* sensitive data;
+  and its per-entry detail is a best-effort human-readable summary, not a field-level before/after
+  diff viewer. Most importantly, **it has no cryptographic tamper-evidence chaining** (no hash-chain
+  or signature linking entries) — a database administrator with direct write access to the audit
+  table could alter or delete entries undetected. This is flagged as explicit future hardening that
+  was never built, not a false "immutable audit trail" claim.
+- **The sequential document-numbering service's (Phase 18) atomic-increment mechanism is reasoned
+  to be safe under real Postgres concurrency** — it relies on row-level MVCC locking via a
+  single-statement `UPDATE ... RETURNING` against a per-document-type sequence row, which is a sound
+  pattern under Postgres's actual locking semantics. **But this reasoning has only been exercised
+  under SQLite's test-suite locking behavior**, which is materially different (SQLite serializes
+  writes at the database-file level; it can't meaningfully test the row-level contention scenario
+  this mechanism is designed for). It has NOT been proven under real concurrent Postgres load with
+  actual parallel requests racing for the same sequence. This is an honestly-disclosed limitation
+  from Phase 18 itself, not a claim of "concurrency-safe" being made falsely here.
+- **Inline-edit UX endpoints (Phase 23) are limited to exactly the 2 justified cases actually
+  built**: a warehouse-manager quick-edit and a ledger-entry reference-number correction. This is
+  deliberately NOT a generic partial-update/PATCH framework for arbitrary fields on arbitrary
+  entities, and was never intended to become one — every other field on every other entity still
+  requires the full edit form round-trip, by design.
+- **The Pharmacy-as-department-warehouse mechanism (Phase 15) is generic and was proven end-to-end
+  via a real transfer test** (create a Departmental-type warehouse, transfer stock into it, confirm
+  both ledger legs post correctly) — the mechanism itself works. **But no actual production data
+  reflects a real hospital department warehouse yet** — the proof was via test fixtures created for
+  that phase's verification, not a live seeded example in any real environment. A future reader
+  should not assume something like "Main Pharmacy" already exists as a real warehouse row anywhere;
+  it does not, only the general capability to create one exists.
+- **Real, rendered-in-a-browser visual verification remains blocked** by this sandboxed dev
+  environment's network isolation — confirmed independently, and consistently, across both roadmaps:
+  the first roadmap's Phase 12 (which got as far as a real headless-Chrome session hitting an
+  auth-wall, plus real authenticated `curl` calls against production's live API), and this second
+  roadmap's Phases 14, 21, 22, and 25, each of which re-confirmed the same limitation rather than
+  re-attempting and silently dropping it. Every visual/UX claim across this entire multi-session,
+  two-roadmap effort has been "build clean, lint clean, test clean, plus whatever honest
+  static/compiled-output evidence could be gathered (bundle contents, chunk names, template review)"
+  — never an actual screenshot of a rendered, authenticated inventory screen. This is the single
+  most consistently and repeatedly disclosed gap in this whole body of work, and it is restated
+  plainly one final time here rather than left implicit.
+
+**What a human with a real deployment should verify** (suggestions for building confidence where
+this environment couldn't — not a required gate, since none of it is a new claim being made, just
+the one category of check this whole effort was structurally unable to perform):
+1. Log in and land on the Dashboard (`/dashboard`); confirm the Phase 20/21 charts actually render
+   with real data rather than an empty/placeholder state.
+2. Create a Warehouse Transfer whose destination is a Departmental-type warehouse (Phase 15) and
+   confirm both ledger legs post and the balances update as expected.
+3. Post an Issue (Phase 16) against a department and confirm it shows up correctly on the Issues
+   report page.
+4. Toggle the RTL direction switch (Phase 14) and visually confirm the layout actually mirrors,
+   keeping in mind labels stay in English per the documented scope decision above.
+5. Perform a few actions (create an item, post a transfer, edit a warehouse manager via the Phase 23
+   inline-edit) and then check the Activity Log (Phase 17) to confirm each one was captured with a
+   sensible human-readable summary.
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
@@ -56,7 +203,1020 @@ Bug: on the Item Master Data (Categories/Units of Measure), Warehouses (Warehous
 
 Fix: each of those five forms (2 in item-master-data, 2 in warehouse-list, 1 in supplier-list) is now a PrimeNG `p-dialog` modal, triggered by a "New X" button in the page/tab header, consistent with the header-button convention already used on the Items and Purchase Orders list pages. Editing a row opens the same dialog pre-filled. The now-unused two-column grid CSS was removed so the table card is full width. No changes to form fields, validation, or save/service logic.
 
+## UI Fix (2026-08-25): Stock & Ledger page visual overhaul
+
+Bug: the item/warehouse filter selects stretched full-width across the page instead of sitting in a bounded card; the "Select an item and warehouse" empty state was a bare icon and plain text with no visual polish or way to jump to Stock Overview; the Post Transaction form was another inline `p-card` next to content instead of a dialog; the transaction-type column showed the raw enum name instead of a styled badge.
+
+Fix: filters now live in a bordered/shadowed card with a bounded 2-column grid (`minmax(0, 22rem)` per field, collapsing to 1 column under 640px) instead of stretching edge to edge. The empty state got a centered SVG illustration, clearer copy, and a pill-styled "View Stock Overview instead" link to `/stock-overview`. Post Transaction moved into a `p-dialog` (same pattern as the other UI fix above), opened via a new action toolbar with three buttons: **Post Transaction** (opens the dialog), **Reverse Entry** (targets the most recent non-reversed, not-yet-reversed transaction — the same reversal command already used per-row), and **Export Ledger** (client-side CSV download of the currently-loaded transaction rows — there is no backend export endpoint, so this deliberately does not claim a server-side export feature that doesn't exist). The transaction-type column now renders a soft pill badge with a human label (e.g. "Inbound Receipt", "Transfer Out") instead of the bare enum string, and the frontend's `InventoryTransactionType` union — which had drifted from the backend since Phase 5 added `TransferIn`/`TransferOut` — was corrected to match.
+
+Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI cards from an initial request, because the domain model has no reservation/allocation concept anywhere (no order-hold, no soft-allocation) — fabricating those numbers would violate this project's standing no-fabricated-data rule (same discipline as the Stock Valuation and Supplier Scorecard reports). Kept the existing 3 KPI cards (On-Hand Stock, Transactions Shown, Last Movement), which are all real, ledger-derived numbers.
+
+Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
+
 ## Done
+
+- **Phase 25 of the second roadmap: Frontend Build, Lint & Verification Checkpoint.** No-new-features
+  frontend counterpart to Phase 24's backend audit — a fresh `nx lint/test/build` across both
+  `his-inventory` and `his-hr`, a real measured bundle-size re-check of the Phase 20 chart.js
+  integration, and an RTL regression re-verification after Phases 15-23 added new pages/components.
+  Zero bugs found; zero code changes needed.
+  - **Build/lint/test, both apps, `--skip-nx-cache` (genuinely fresh, no cache reuse):**
+    `npx nx run-many --target=lint,test,build --projects=his-inventory,his-hr --skip-nx-cache` — all
+    green. `his-inventory` lint: all files pass. `his-hr` lint: all files pass. `his-inventory` test:
+    2/2 passed. `his-hr` test: 2/2 passed. `his-shared:build:production` (dependency): succeeds.
+    `his-inventory:build:production`: succeeds, zero `anyComponentStyle` budget warnings.
+    `his-hr:build:production`: succeeds, zero `anyComponentStyle` budget warnings — the only warning
+    emitted anywhere in the run is `his-hr`'s pre-existing initial-bundle budget warning (609.48 kB
+    vs. its 500 kB configured budget, exceeded by 109.48 kB), which is a long-standing, already-known
+    condition of that app's `angular.json` budget config, not something this phase's scope (or any of
+    Phases 13-23, none of which touched `his-hr` other than Phase 14's RTL cleanup) introduced.
+  - **Measured bundle-size re-check of the Phase 20 chart.js integration (`his-inventory` production
+    build, actual output, not estimated):** initial bundle (`main` + `styles`) is currently
+    **609.68 kB raw / 139.17 kB transfer** — compare to Phase 20's reported before/after of
+    609.60→609.68 kB raw / 139.07→139.13 kB transfer. The raw initial-bundle number is *exactly* the
+    same 609.68 kB Phase 20 reported after adding chart.js, confirming chart.js has not leaked any
+    further weight into the eagerly-loaded bundle across Phases 21-23 — the only initial-bundle
+    movement since Phase 20 is a negligible +0.04 kB transfer-size rounding, not a regression. The
+    `dashboard-page` lazy chunk — where chart.js actually lives — is now **226.69 kB raw / 65.97 kB
+    transfer**, up from Phase 20's 219.83 kB raw / 64.80 kB transfer: a **+6.86 kB raw / +1.17 kB
+    transfer** growth, proportionate to the dashboard markup/quick-action-tile work Phase 21 added on
+    top of the charts, not a runaway regression. Conclusion: chart.js remains cleanly isolated to the
+    lazy dashboard chunk; nothing caused it to become part of the initial bundle.
+  - **RTL regression check:**
+    1. Re-read `frontend/his-shared/src/lib/services/direction/direction.service.ts` in full (exact
+       path confirmed unchanged since Phase 14) — mechanism is unchanged: a signal-backed
+       `AppDirection`, an `effect()` that sets `document.documentElement`'s `dir`/`lang` attributes
+       and persists to `localStorage`, with bilingual-content fields (`.gl-rtl-field`-equivalent
+       inline `dir="rtl"` on Arabic-name inputs) explicitly documented as an independent, intentional
+       exception to the app-wide toggle.
+    2. Grepped every `*.page.ts` in `his-inventory/src` (26 files, covering every page added across
+       Phases 13-23: Issues, Activity Log, Dashboard, Warehouse Transfer, the Phase 23 inline-edit
+       surfaces, etc.) for `gl-app-shell-layout`/`AppShellLayoutComponent` — all 26 reference the
+       shared app shell; none bypass it, so `dir` attribute propagation from `DirectionService` is
+       confirmed intact for every page these 11 phases added.
+    3. Grepped `his-inventory/src` and `his-hr/src` for hardcoded `dir="ltr"`, `dir="rtl"`, or
+       `[dir]=` bindings. `his-inventory`: zero matches — no ad-hoc dir attributes anywhere. `his-hr`:
+       11 matches, all pre-existing, all the same intentional pattern documented in
+       `DirectionService`'s own docstring — inline `dir="rtl"` on individual bilingual Arabic-name
+       `gl-input` fields (`cost-center-form`, `employee-detail`, `employee-hire`, `facility-form`,
+       `job-master-data` x2, `job-form`, `leave-config`, `org-unit-form`, `organization-form`,
+       `payroll-components`), never a page-level or app-shell-level override. No new ad-hoc dir
+       attributes found in either app; Phase 14's cleanup and Phase 22's sweep both hold.
+  - **Honest visual-verification attempt:** did not re-attempt a headless-browser RTL toggle capture.
+    Phase 12 already established, with concrete evidence (a real `nx serve` + real headless Chrome via
+    `playwright-core`, both genuinely working), that the blocker is a real authentication wall: the
+    app requires a live shell + backend + login flow simultaneously, `AuthService` holds its token in
+    an in-memory signal bootstrapped only via a real `/auth/refresh` call (not readable/fakeable from
+    `localStorage`), and there is no test-credential/MFA-bypass path. Nothing in this phase's scope
+    changed any of those conditions, so re-running the same attempt would reproduce the same
+    documented `ERR_CONNECTION_REFUSED` result for no new information — stating the still-blocked
+    status plainly instead, per this phase's own instructions.
+  - **Verification:** `npx nx run-many --target=lint,test,build --projects=his-inventory,his-hr
+    --skip-nx-cache` — all green, 0 lint errors, 4/4 tests passed across both apps, both production
+    builds succeed, 0 `anyComponentStyle` budget warnings in either app. Bundle-size numbers above are
+    read directly from this run's actual build output.
+
+- **Phase 24 of the second roadmap: Full Backend Regression & Cross-Phase Integration Checkpoint.**
+  A no-new-features audit phase re-verifying everything Phases 13-23 built, looking specifically for
+  bugs that only emerge from cumulative interaction between phases (the kind no single phase's own
+  testing would catch — Phase 23's audit-log `DbContext` tracking collision was the precedent this
+  phase was hunting more of).
+  - **Build:** `dotnet build GreenLand.slnx -c Release` — 0 errors, 6 warnings, all pre-existing
+    (`AV0013`/`AV0015`/`AV0016`/`AV0029`/`AV0030` API-versioning-analyzer notices already accepted in
+    prior phases). Nothing new.
+  - **Test suite, 3 consecutive runs** (`dotnet test -c Release --no-build`), counts before adding
+    this phase's one new test:
+
+    | Run | Domain.Tests | Application.Tests | Total |
+    |---|---|---|---|
+    | 1 | 545/545 | 510/510 | 1055/1055 |
+    | 2 | 545/545 | 510/510 | 1055/1055 |
+    | 3 | 545/545 | 510/510 | 1055/1055 |
+
+    Byte-identical across all three runs — no flakiness, so no `Guid.CreateVersion7()`
+    sub-millisecond-ordering fix (the historical cause of flakiness in this codebase) was needed
+    anywhere new. After adding the one regression test below, re-ran 3 more consecutive times:
+    545/545, 511/511, 1056/1056 — again byte-identical across all three.
+  - **Migration re-verification:** read every migration generated across Phases 13-23 —
+    `20260825171650_AddWarehouseDepthAndType` (Phase 13, 9 nullable/defaulted columns added to
+    `Warehouses`), `20260825181137_AddAuditLog` (Phase 17, new `shared.AuditLogs` table + 4 indexes),
+    `20260825182800_AddDocumentSequence` (Phase 18, new `shared.DocumentSequences` table). All three
+    are purely additive (no `DropColumn`/`DropTable`/`RenameColumn` against pre-existing data), `dotnet
+    ef migrations list` resolves the full chain in order with no naming conflicts, and
+    `ApplicationDbContextModelSnapshot.cs` reflects all of it (`AddressLine1`,
+    `IsDepartmentDestination`, `AuditLogs`, `DocumentSequences` all present). No local Postgres/Docker
+    is available in this dev environment as of **2026-08-25** (`docker`/`pg_isready` both
+    "command not found", no `POSTGRES*` env vars) — the standing no-local-Postgres gap re-confirmed,
+    not assumed. None of these migrations have ever been applied to a live database.
+  - **Phase 18 numbering refactor spot-check:** confirmed all 4 document-creation paths
+    (`CreatePurchaseOrderCommandHandler` → `"PO"`, `CreateGoodsReceiptCommandHandler` → `"GRN"`,
+    `CreateCycleCountCommandHandler` → `"CYCLECOUNT"`, `CreateWarehouseTransferCommandHandler` →
+    `"TRANSFER"`) call `IDocumentNumberGenerator.GenerateAsync` with a distinct key and persist the
+    result onto the created entity's `Number`. Found the existing pipeline/unit tests only asserted
+    `Number` was non-empty, not the actual `{Prefix}-{yyyy}-{6-digit}` format end-to-end through a
+    real handler — added one permanent regression test,
+    `CreatePurchaseOrderCommandHandlerTests.Handle_ValidCommand_GeneratesSequentialNumberInPrefixedFormat`,
+    which creates two POs through the real handler and asserts `"PO-{year}-000001"` /
+    `"PO-{year}-000002"`. This is a small, justified regression-test addition for something already
+    built, not new scope.
+  - **Cross-phase interaction audit:** read `git log --oneline 0c61ecc..4d84e99` (Phases 13-23) and
+    checked two specific risk points. (1) Did Phase 23 (which ran after Phase 17's `IAuditableAction`
+    retrofit) correctly mark its own two new commands? Confirmed yes — both
+    `UpdateWarehouseManagerCommand` and `CorrectTransactionReferenceCommand` implement
+    `IAuditableAction`. (2) Do Phase 16's Issue Stock form or Phase 20/21's dashboard need to filter
+    warehouse pickers by Phase 13's `Type`/`IsDepartmentDestination` fields, matching a pattern
+    established elsewhere? Checked: no such filter pattern actually exists anywhere in the codebase —
+    Phase 15's warehouse-transfer picker only uses `IsDepartmentDestination` for a cosmetic "Department"
+    tag, never as an exclusion filter, and no query/command handler filters by it either. Issue Stock
+    and the dashboard are consistent with that (absence of a) pattern — not a bug.
+  - **Frontend sanity check:** `npx nx run-many --target=lint,test,build --projects=his-inventory
+    --skip-nx-cache` — lint clean, 2/2 unit tests passed, production build succeeded (609.68 kB
+    initial bundle, no budget warnings).
+  - **Bugs found:** none. This checkpoint's only change is the one added regression test described
+    above — everything else re-verified as already solid.
+
+- **Phase 23 of the second roadmap: Targeted Inline-Edit UX Endpoints.** The user gave general (not
+  case-specific) permission to add small, targeted backend endpoints wherever a full-form edit
+  round-trip is genuinely poor UX. Picked and implemented exactly 3 concrete, justified cases — no
+  generic reflection-based partial-update framework, no application to any entity/field beyond these:
+  - **Case 1 — Warehouse `IsActive` toggle: confirmed already done, no change made.**
+    `SetWarehouseActiveCommand`/`Handler` (from an earlier phase) already takes only `Id`+`IsActive`,
+    already implements `IAuditableAction`, and the frontend already calls it directly from the
+    warehouse list row without opening the full Edit Warehouse dialog — it was already the minimal,
+    targeted shape this phase asks for. Considered adding an optional `Reason` field (e.g.
+    distinguishing "renovation" from "permanent closure" in the audit trail) but did not: this app's
+    `ConfirmDialogService` (`frontend/his-shared/src/lib/ui/confirm-dialog/confirm-dialog.service.ts`)
+    has no text-input capability — every deactivate-with-detail flow in this app (e.g. the ledger
+    page's reversal reason) instead uses an inline `<input>` next to the row, not the confirm dialog.
+    Adding a whole new inline-input UI just to carry an optional reason for a field no other part of
+    the app currently surfaces would be speculative scope creep the user's standing rules explicitly
+    warn against; skipped rather than invented.
+  - **Case 2 — `UpdateWarehouseManagerCommand` (new).** Backend:
+    `backend/src/Core/GreenLand.Application/Features/Inventory/Warehouses/Commands/UpdateWarehouseManager/`
+    (command + FluentValidation validator + handler), reusing the existing `inventory:warehouses:write`
+    permission and implementing `IAuditableAction`. Added `Warehouse.UpdateManagerContact(managerName,
+    managerContact)` to `backend/src/Core/GreenLand.Domain/Entities/Inventory/Warehouse.cs` — a narrow
+    mutator touching only those two fields, alongside the existing full `Update()`. Wired at
+    `PUT /api/v1/inventory/warehouses/{id}/manager` on `WarehousesController`. Frontend: a pencil-icon
+    button in a new "Manager" column on the warehouse list table opens a tiny 2-field
+    `p-dialog` (Manager Name + Manager Contact only) instead of the full Edit Warehouse dialog —
+    `frontend/his-inventory/src/app/warehouses/warehouse-list.page.ts`, new `warehouseService.updateManager()`
+    call in `warehouse.service.ts`.
+  - **Case 3 — `CorrectTransactionReferenceCommand` (new), with a deliberate, narrow exception to
+    `InventoryTransaction`'s append-only immutability.** `InventoryTransaction.cs` previously had zero
+    mutator methods post-construction — genuinely fully immutable. Added exactly one:
+    `CorrectReference(newReferenceNumber, newReasonCode)`, which touches only those two free-text
+    metadata fields and nothing else (not `Quantity`, `Type`, `ItemId`, `WarehouseId`, or any field
+    that affects stock balance or the ledger's historical shape — those remain permanently fixed and
+    still require the existing reversal-and-repost flow for any correction). This is safe because
+    `ReferenceNumber`/`ReasonCode` are pure documentation of "why"/"what paperwork," never inputs to
+    the balance-derivation math (`GetStockBalanceQueryHandler` sums `Quantity` by `Type`, never reads
+    these fields) — correcting a typo in a requisition slip number carries no risk of silently
+    rewriting stock history the way a quantity/type edit would. Backend command + validator + handler
+    at `backend/src/Core/GreenLand.Application/Features/Inventory/Ledger/Commands/CorrectTransactionReference/`,
+    reusing `inventory:ledger:write` and implementing `IAuditableAction`; the handler reads/writes
+    through `IApplicationDbContext` directly (tracked entity) rather than the generic repository's
+    `GetByIdAsync`+`Update()` pair, because that pair's `AsNoTracking()` read followed by a re-attach
+    collides when a Post and a Correct run in the same DbContext scope (caught by the pipeline
+    integration test below) — same direct-`dbContext` pattern
+    `ReverseInventoryTransactionCommandHandler` already uses for its own reads. Wired at
+    `PUT /api/v1/inventory/ledger/transactions/{id}/reference` on `InventoryLedgerController`. Frontend:
+    a pencil icon on the Reference # column in the Ledger page's transaction history table opens a
+    tiny 2-field dialog (Reference Number + Reason Code) — `frontend/his-inventory/src/app/ledger/ledger.page.ts`,
+    new `ledgerService.correctTransactionReference()` call in `ledger.service.ts`. Not added to the
+    Phase 16 Issues list page (the task's "and/or" made this optional) — the Ledger page is the single
+    canonical place this affordance lives, avoiding a duplicate edit path for the same underlying data.
+  - **`IAuditableAction` accuracy note:** the phase brief assumed `IAuditableAction` carries
+    `OldValueJson`/`NewValueJson` fields for before/after capture. It does not —
+    `backend/src/Core/GreenLand.Application/Common/Messaging/IAuditableAction.cs` only exposes
+    `EntityName`/`EntityId`, and `AuditLoggingBehavior` writes a generic
+    `"{CommandName} executed successfully."` summary, not per-field diffs. Both new commands still
+    implement `IAuditableAction` as specified (correct entity name/id, verified via a real pipeline
+    test per command), but no old/new value diff is recorded for either — that would be a separate,
+    larger change to the audit infrastructure itself, out of scope here.
+  - **Tests:** `UpdateWarehouseManagerCommandHandlerTests.cs` and
+    `CorrectTransactionReferenceCommandHandlerTests.cs` (happy path, null-clears-fields, not-found) in
+    the corresponding `backend/tests/GreenLand.Application.Tests/Features/Inventory/...` folders, plus
+    two new tests added to the existing
+    `AuditLoggingBehaviorThroughPipelineTests.cs` — one per new command — confirming each writes exactly
+    one `AuditLog` row with the correct `Action`/`EntityName`/`EntityId` when run through the real
+    MediatR pipeline (not just the handler directly).
+  - **Verification:** `dotnet build -c Release` 0 errors. `dotnet test -c Release --no-build` run 3
+    consecutive times: 545 Domain + 510 Application = 1055 total, all passed, all 3 runs identical.
+    `nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` clean — lint clean,
+    2/2 Jest tests passed, production build succeeded with no `anyComponentStyle` budget warnings (the
+    new table-cell layout for the Manager/Reference edit affordances was done via inline `style`
+    attributes rather than new SCSS classes specifically to stay under the existing 6KB/file budget,
+    which the first pass of dedicated SCSS classes exceeded by ~150 bytes on both
+    `warehouse-list.page.scss` and `ledger.page.scss`).
+  - No EF migration needed — both cases update existing columns only.
+
+- **Phase 22 of the second roadmap: RTL Coverage Sweep for New & High-Traffic Pages.** A targeted
+  (explicitly NOT exhaustive) follow-up to Phase 14's app-shell RTL infrastructure, sweeping the
+  highest-traffic and newest pages built across Phases 13-21 for leftover directional (LTR-only) CSS
+  that would fight PrimeNG's ancestor-`dir="rtl"` mirroring. Files checked and their outcome:
+  - `frontend/his-inventory/src/app/warehouses/warehouse-list.page.scss` (Phase 13's extended dialog
+    form) — found and fixed one real issue: `.warehouse-page__required { margin-left: 0.15em; }`
+    changed to `margin-inline-start: 0.15em`. Everything else in this file (borders, list rows,
+    grid layout) was already direction-neutral or used logical properties.
+  - `frontend/his-inventory/src/app/issues/issue-stock-form.page.scss` and `issues-list.page.scss`
+    (Phase 16) — read in full; no directional properties found. Already used
+    `margin-inline-start`, `text-align: end`, and direction-neutral `border-top`/gap-based layout.
+    No changes needed.
+  - `frontend/his-inventory/src/app/audit-log/audit-log.page.scss` (Phase 17) — read in full; no
+    directional properties found (uses `border-block-start`/`padding-block-start` and
+    direction-neutral `border-top`). No changes needed.
+  - `frontend/his-inventory/src/app/dashboard/dashboard.page.scss` (Phase 10 original content plus
+    Phase 21's chart/quick-action additions) — re-verified Phase 21's self-report by reading the
+    current file directly rather than trusting it: confirmed accurate, the Phase 21 additions
+    (`.dashboard__action-arrow`, chart grid/card/canvas rules) use only `margin-inline-start` and
+    direction-neutral grid/flex properties. Also swept the older Phase 10 rules in the same file
+    (header, link cards, empty state) and found nothing directional left over. No changes needed.
+  - `frontend/his-shared/src/lib/ui/chart/simple-chart.component.ts` (Phase 20's `SimpleChartComponent`,
+    noticed while sweeping the dashboard's chart widgets) — its only inline styles are
+    `display`/`position: relative`/`width`, no directional properties; chart.js itself does not read
+    document direction, which is an accepted, unrelated limitation (chart legends/tooltips are
+    English-only regardless — out of scope for this CSS-only phase). No changes needed.
+  - Checked all target pages for hardcoded PrimeNG overrides (dialogs, tooltips, absolute-positioned
+    `left`/`right`) that could fight native RTL mirroring — none found in any of the five files above.
+  - Briefly checked whether Phases 15/18/19 introduced anything worth sweeping per the plan's
+    guidance: Phase 15 (hospital-department warehouses) added no new page-level CSS beyond what
+    Phase 13 already covers; Phase 18 was pure backend (sequential numbering), no CSS; Phase 19 was
+    label/hint text changes only, no new directional CSS. No changes made for any of the three,
+    consistent with the plan explicitly not forcing scope here.
+  - **Explicitly NOT exhaustive**: this phase covers only the pages named above (Phases 13-21's new/
+    high-traffic surfaces). All Phase 1-12 legacy pages remain an accepted, documented RTL gap from
+    Phase 14 — unchanged by this phase and still open for a future sweep.
+  - **Verification (real, all green)**: `npx nx run-many --target=lint,test,build --projects=his-inventory
+    --skip-nx-cache` — lint: 0 errors; test: 1 suite / 2 tests passed; production build: succeeded,
+    no `anyComponentStyle` budget warnings (styles bundle 16.24 kB / 3.13 kB transfer, unchanged
+    class of size from Phase 21). Additionally inspected the compiled production output directly:
+    `dist/his-inventory/browser/chunk-cefvz45X.js` (the warehouse-list lazy chunk) contains the
+    literal string `margin-inline-start:.15em`, confirming the logical-property fix survived the
+    build pipeline into shipped CSS.
+  - **Visual check**: honest disclosure per this session's standing policy — this sandboxed
+    environment's network-isolation/auth-wall issue blocks running the app and taking a real
+    rendered screenshot (with or without a `dir="rtl"` toggle), so no visual pass was performed.
+    The compiled-output inspection above is the real evidence available without that screenshot.
+
+- **Phase 21 of the second roadmap: Dashboard Chart Widgets & Quick-Action Tiles.** The payoff
+  phase for Phase 20's data layer: replaced the Phase 20 items-per-category proof-of-concept chart
+  with three real chart widgets wired to Phase 20's three `InventoryDashboardController` endpoints,
+  and reworked the dashboard's link section into a "Quick Actions" row (workflow-starting) plus a
+  separate "Reports & Views" row (navigation-only), on
+  `frontend/his-inventory/src/app/dashboard/dashboard.page.ts`.
+
+  **Part A -- chart widgets.** Added `DashboardService`
+  (`frontend/his-inventory/src/app/dashboard/dashboard.service.ts`) and matching response models
+  (`dashboard.models.ts`), following the same thin-`ApiClient`-wrapper pattern as `LedgerService`.
+  Three widgets, each backed 1:1 by a Phase 20 query via the controller:
+  - **Top Consumed Items** -- bar chart of `GET /inventory/dashboard/top-consumed-items` (top 10,
+    last 3 months, the endpoint's own defaults), one bar per item keyed by item code, value =
+    `totalQuantityIssued`.
+  - **Consumption Trend** -- line chart of `GET /inventory/dashboard/consumption-trend` (last 12
+    months), one point per month labeled `"Mon YYYY"`, value = `totalIssuedQuantity`.
+  - **Stock Movement by Warehouse** -- `GetStockMovementByWarehouseQuery` returns two quantities
+    per warehouse (`totalInboundQuantity`/`totalOutboundQuantity`) but `SimpleChartComponent` only
+    renders one dataset per chart (it takes a single `{label, value}[]` -- no multi-series support
+    was added in Phase 20), so this widget is two side-by-side single-series bar charts ("Inbound" /
+    "Outbound") in one wide card, rather than a stacked/grouped chart. Documented design call, not a
+    silent workaround: extending `SimpleChartComponent` for multi-series was out of this phase's
+    backend-changes-only scope note and two simple charts read just as clearly for two independent
+    quantities.
+
+  Each widget computes its `SimpleChartDatum[]` via a `computed()` signal off the raw report
+  signal, and each has an honest empty state matching the rest of the app's
+  `.inventory-empty`/`inventory-empty__*` convention (icon + title + subtitle, no fabricated
+  zero-filled chart) shown only once loading is finished and the report's array is genuinely empty
+  -- distinct copy per widget ("No consumption yet" / "No stock movement yet") naming the real
+  reason (no issue/movement transactions posted in the window). A request failure for any one of
+  the three endpoints degrades that widget to its empty state rather than fabricating data or
+  blocking the other two.
+
+  **Part B -- Quick Actions vs. Reports & Views.** The dashboard now has two distinct sections
+  below the KPI tiles:
+  - **Quick Actions** (new): "Post an Issue" → `/issues/new`, "Receive Goods" → `/purchase-orders`,
+    "Start a Cycle Count" → `/cycle-counts/new`, "Create a Transfer" → `/warehouse-transfers/new`.
+    "Receive Goods" links to the Purchase Orders list rather than a dedicated creation route
+    because goods receipts in this app have no standalone creation page -- they're always created
+    by receiving against one specific *Approved*/*PartiallyReceived* PO, via the inline "Receive
+    Goods" form embedded in `purchase-order-detail.page.ts`. Linking anywhere else would be
+    dishonest about how the workflow actually starts.
+  - **Reports & Views** (renamed from the old unlabeled "Quick Links"): the original six
+    navigation cards (Items, Purchase Orders, Warehouse Shortages, Cycle Counts, Stock Overview,
+    Ledger), unchanged in destination, with two label/description tweaks for accuracy now that
+    "Purchase Orders" and "Cycle Counts" also have their own dedicated action tiles above (their
+    Reports & Views descriptions now read as "review"/"browse" copy to avoid duplicating the
+    action tile's phrasing).
+
+  Visual distinction: Quick Action tiles use a filled `var(--gl-color-primary)` background, white
+  text, a larger icon chip, and a trailing arrow glyph (`pi-arrow-right`) that together read as
+  "press to start," while Reports & Views cards keep the pre-existing plain bordered-card style
+  with a tinted icon chip -- "browse to look." Both grids and hover treatments share one SCSS rule
+  block (`.dashboard__link-card, .dashboard__action-tile`) with only the differentiating
+  properties (background/color/border/gap) split out, keeping the component stylesheet under the
+  1000-line budget's 6&nbsp;kB warning threshold (an early draft with fully-separate rule blocks
+  tripped the `anyComponentStyle` budget by ~700 bytes; consolidated shared declarations to bring
+  it back under).
+
+  **Part C -- RTL/logical CSS.** All new rules in `dashboard.page.scss` use logical properties
+  (`margin-inline-start` for the action tile's trailing-arrow push, no new `left`/`right`
+  properties introduced anywhere in the diff). `DirectionService` flips `dir`/`lang` on
+  `document.documentElement`, which every page including this one inherits automatically --
+  nothing dashboard-specific was needed beyond avoiding new physical-direction CSS, which this
+  phase did.
+
+  **Verification.** `npx nx run-many --target=lint,test,build --projects=his-inventory
+  --skip-nx-cache`: lint clean, existing 2/2 tests passing (no dashboard spec file existed to
+  extend -- this phase is template/wiring work per the plan's own testing-scope note, no new logic
+  complex enough to warrant a new spec), production build succeeded with **zero** budget warnings
+  after the SCSS consolidation above (an intermediate version briefly exceeded the 6&nbsp;kB
+  component-style budget by 455 bytes; fixed before considering the phase done). Real visual
+  check: `nx serve his-inventory --port 4210` started cleanly and `curl` confirmed both `/`
+  (302 → `/inventory`) and `/inventory` (200, real `<title>his-inventory</title>` + app-root HTML)
+  serve correctly, and the `dashboard-page` lazy chunk built and appeared in the dev server's chunk
+  list with no compile errors. Attempted a real headless-browser pass with `playwright-core`
+  (confirmed installed, same as prior phases) via a throwaway script launching Chromium against
+  `http://127.0.0.1:4210/`; it hit the same environment wall documented in earlier phases --
+  Playwright's browser process could not open a TCP connection to the dev server
+  (`net::ERR_CONNECTION_REFUSED`) even though `curl` reached the same port from the same shell
+  session seconds apart, indicating the headless browser runs in a network-isolated
+  sandbox/namespace in this environment rather than a real app or auth bug. **No actual rendered
+  screenshot or in-browser console-error check was obtained this phase** -- the verification above
+  (clean build, correct HTML served, correct lazy chunk present) is the honest ceiling reached, same
+  limitation as every prior phase's attempted browser pass.
+
+- **Phase 20 of the second roadmap: Charting Library Integration & Dashboard Data Layer.** Two-part
+  phase: (A) picked and integrated one charting library with a proof-of-concept chart, (B) built the
+  backend aggregate-analytics queries Phase 21 will wire into full dashboard widgets. No dashboard UI
+  wiring beyond the proof-of-concept -- that's Phase 21's job.
+
+  **Part A -- charting library selection.** Researched actual npm peer-dependency ranges (not
+  guessed) against this workspace's Angular `~22.0.4`/Nx `^23.1.1`:
+  - `@swimlane/ngx-charts`: peers `^21.2.0 || ^22.0.0` for `@angular/core` etc. -- genuinely
+    compatible, no force-install needed.
+  - `ng2-charts`: peers `>=21.0.0` for Angular, `^3.4.0 || ^4.0.0` for `chart.js` -- also compatible.
+  - Both were clean fits, so the deciding factor was footprint and the plan's own stated preference:
+    `chart.js` itself has **zero** Angular dependency and is trivially wrapped, so a small custom
+    wrapper avoids adding a second package (`ng2-charts` on top of `chart.js`) and avoids
+    `ngx-charts`'s much larger surface area (an entire chart-type component library) for what is,
+    for now, a single simple bar/line use case. Chose: **`chart.js` directly (^4.5.1), via a minimal
+    custom Angular wrapper component** -- no Angular-specific charting library at all.
+  - Added `chart.js` to `frontend/package.json` `dependencies` (workspace root, alongside `primeng`
+    etc.) and to `frontend/his-shared/package.json` `peerDependencies` (required by
+    `@nx/dependency-checks` lint rule for a distributable library package that imports it directly;
+    `dependencies` there triggered an `ng-packagr` warning against shipping deps in a library
+    manifest, so `peerDependencies` is correct here, matching how `primeng` is already declared).
+  - Built `SimpleChartComponent` (`gl-simple-chart`) at
+    `frontend/his-shared/src/lib/ui/chart/simple-chart.component.ts`, exported from
+    `his-shared`'s public API (`index.ts`) alongside the other UI-kit components
+    (`ConfirmDialogComponent`, `ButtonComponent`, etc.). Takes `type` (bar/line, default bar),
+    `data: {label, value}[]`, `label`, `ariaLabel`, `color` as inputs; renders into a `<canvas>` via
+    `Chart.register(...registerables)` + a `Chart` instance created/destroyed in
+    `ngAfterViewInit`/`ngOnChanges`/`ngOnDestroy`. Deliberately minimal -- one shape, no generic
+    charting abstraction layer, since this is a proof-of-concept that Phase 21 will build on, not
+    replace. Homed in `his-shared` (not inventory-only) since HR and other modules will plausibly
+    want charts too.
+  - Rendered a real proof-of-concept chart at the bottom of the Inventory Dashboard
+    (`dashboard.page.ts`): a bar chart of **active item counts per category**, computed client-side
+    from the item list already loaded for the existing "Active Items" KPI tile (no new API call, no
+    fabricated data -- if there are zero active items it shows "No active items yet to chart."
+    instead of a fake chart). Labeled inline as "Chart integration proof-of-concept (Phase 20)... full
+    dashboard charts land in Phase 21" so it reads as what it is, not a finished feature.
+
+  **Part B -- backend dashboard data-layer queries.** New `Features/Inventory/Dashboard/` slice
+  (`GetTopConsumedItems`, `GetConsumptionTrend`, `GetStockMovementByWarehouse` queries + a new
+  `InventoryDashboardController` at `api/v1/inventory/dashboard/*`, kept separate from the already
+  ~200-line `InventoryLedgerController` rather than growing it further). All three: materialize the
+  ledger to a `List<>` before any `GroupBy`/conditional `Sum` (the Npgsql GroupBy trap from earlier
+  phases), gated by a new `inventory:dashboard:read` permission code added to `IdentitySeeder`'s
+  `InventoryPermissions` catalog, and hit the same DateTimeOffset-vs-SQLite-literal translation gap
+  Phase 16 found -- worked around the same way: materialize item/warehouse/type-filtered rows first,
+  then filter the date window in memory.
+  - `GetTopConsumedItemsQuery(Top, MonthsBack, WarehouseId)` → `TopConsumedItemsReportDto` with
+    `{MonthsBack, WarehouseId, Items: [{Rank, ItemId, ItemCode, ItemName, TotalQuantityIssued}]}`,
+    ranked by total `Issue`-type quantity descending, ties broken by item code, `Top` clamped to
+    1-100 (default 10), `MonthsBack` clamped 1-36 (default 3). Endpoint:
+    `GET /inventory/dashboard/top-consumed-items`.
+  - `GetConsumptionTrendQuery(MonthsBack, ItemId, WarehouseId)` → `ConsumptionTrendReportDto` with
+    `{MonthsBack, ItemId, WarehouseId, MonthlyTrend: [{Year, Month, TotalIssuedQuantity}]}`, one
+    bucket per month across the whole window (zero-filled, not sparse) even with no activity,
+    `MonthsBack` clamped 1-36 (default 12). Endpoint: `GET /inventory/dashboard/consumption-trend`.
+  - `GetStockMovementByWarehouseQuery(MonthsBack)` → `StockMovementByWarehouseReportDto` with
+    `{MonthsBack, Warehouses: [{WarehouseId, WarehouseCode, WarehouseName, TotalInboundQuantity,
+    TotalOutboundQuantity, NetChange}]}` for every active warehouse (zero totals, not omitted, for a
+    warehouse with no movement in the window), inbound = Receipt/PositiveAdjustment/TransferIn/
+    OpeningBalance, outbound = Issue/NegativeAdjustment/TransferOut (same `InventoryTransaction.
+    IsInbound` classification used everywhere else), `MonthsBack` clamped 1-36 (default 3). Endpoint:
+    `GET /inventory/dashboard/stock-movement-by-warehouse`.
+  - Phase 21 should expect: call these three endpoints directly for the dashboard's chart widgets
+    (top-consumed-items → a bar/ranked-list widget, consumption-trend → a line chart over
+    `MonthlyTrend`, stock-movement-by-warehouse → a grouped bar or table). All three return honest
+    empty/zero shapes rather than fabricated placeholders when there's no matching activity.
+  - 15 new handler tests across
+    `backend/tests/GreenLand.Application.Tests/Features/Inventory/Dashboard/` (5 for top-consumed,
+    correct ranking/Top-limit/warehouse-filter/empty-result; 4 for consumption-trend, zero-filled
+    months/current-month bucketing/year-boundary bucketing/item-filter; 5 for stock-movement,
+    empty-warehouses/zero-movement/in-out-net-calculation/multi-warehouse-independence/
+    inactive-warehouse-exclusion).
+
+  **Verification (all real, not assumed):**
+  - `dotnet build GreenLand.slnx -c Release`: 0 errors (pre-existing `AV00xx` analyzer style
+    warnings only, none new).
+  - `dotnet test GreenLand.slnx -c Release --no-build`, run 3 times consecutively: **545 passed /
+    545 total** (`GreenLand.Domain.Tests`) + **502 passed / 502 total**
+    (`GreenLand.Application.Tests`) every single run, 0 failures, 0 skipped, all 3 runs identical.
+  - `npx nx run-many --target=lint,test,build --projects=his-inventory,his-shared --skip-nx-cache`:
+    all clean (`his-inventory` lint: all files pass; `his-inventory` test: 2/2 passed; `his-shared`
+    test: 10/10 passed; both builds succeed).
+  - Bundle-size impact, measured from the actual `nx build` output, not estimated: initial bundle
+    (`main` + `styles`) went from **609.60 kB / 139.07 kB transfer** (before) to **609.68 kB /
+    139.13 kB transfer** (after) -- a negligible +0.08 kB raw / +0.06 kB transfer, because `chart.js`
+    is pulled in only by the lazy-loaded `dashboard-page` route chunk, not the eagerly-loaded main
+    bundle. The `dashboard-page` lazy chunk itself is **219.83 kB raw / 64.80 kB transfer**
+    (previously small enough not to appear as a separately-named chunk in the pre-change build) --
+    that's the real, isolated cost of chart.js, paid only by users who visit the dashboard page.
+
+- **Phase 19 of the second roadmap: Reference-Number UI Clarity Pass.** Follow-up to the user's
+  question "some records like orders or cycle counts need a manual reference number — where does
+  this come from, is there no automation?" Investigation (Phases 13-18) had already confirmed
+  document numbers are fully automated; this phase addressed the likely real source of the
+  confusion, the optional free-text "Reference Number" field on the manual Ledger "Post
+  Transaction" dialog and the Warehouse Transfer form, which looks like it could be a document
+  number but is actually a supplementary external cross-reference (a requisition slip number, an
+  external PO number, a patient ID). Pure frontend labeling/UX text, no backend changes:
+  - Ledger "Post Transaction" dialog (`ledger.page.ts`): the Reference Number field's placeholder
+    now reads "Requisition slip, external PO, patient ID..." and a muted helper line beneath it
+    reads "Optional external reference only. Document numbers for orders, receipts, and transfers
+    are generated automatically and don't need to be entered here."
+  - Warehouse Transfer form (`warehouse-transfer-form.page.ts`): same treatment -- placeholder
+    "Requisition slip or external reference..." plus a helper line noting the transfer number is
+    generated automatically. Added a shared `field-hint` mixin to `inventory-page.scss` for this
+    (the ledger page ended up reusing its existing `.ledger-page__hint` class instead to stay under
+    the 6kb component-style budget).
+  - Issue Stock form (`issue-stock-form.page.ts`, Phase 16) was audited and left unchanged: its
+    "Issued To" (required, department/requester name) and "Reason" fields are already
+    self-explanatory and not document-number-shaped, so no relabeling was needed there.
+  - Audit sweep of every document-creating page's display of its generated `Number`: Purchase
+    Order, Cycle Count, and Warehouse Transfer detail pages show the number as a prominent `<h1>`
+    heading (e.g. `PO-2026-000123`) with a status tag beside it -- unambiguous, not editable-looking.
+    Purchase Order, Cycle Count, Warehouse Transfer, and Goods Receipt list pages show it as a plain
+    read-only table cell alongside other non-editable columns (supplier, warehouse, status) -- also
+    unambiguous in a list-row context. No page in this sweep displayed the number in a way that
+    could be mistaken for an editable field, so none needed a "(auto-generated)" caption or extra
+    visual treatment; this part of the audit found no issues.
+
+  Verified: `nx lint/test/build --projects=his-inventory --skip-nx-cache` clean -- 0 lint errors, 2/2
+  tests passing, production build succeeds with no component-style budget warnings.
+
+- **Phase 18 of the second roadmap: Sequential Document Numbering Service.** Purchase Orders, Goods
+  Receipts, Cycle Counts, and Warehouse Transfers previously got their document numbers from an
+  inline per-handler `Func<Guid,string>` factory shaped like
+  `$"PO-{utcNow:yyyyMMdd}-{newGuid.ToString()[^8..].ToUpperInvariant()}"` -- fully automatic (no user
+  ever types a number) but not a real sequential/gapless counter, which is what a hospital's
+  finance/audit process expects (`PO-2026-000123`, incrementing by 1, no gaps) rather than a
+  random-looking Guid suffix. Every call site of that pattern
+  (`CreatePurchaseOrderCommandHandler`, `CreateGoodsReceiptCommandHandler`,
+  `CreateCycleCountCommandHandler`, `CreateWarehouseTransferCommandHandler` -- confirmed to be the
+  complete list via a repo-wide grep for the `yyyyMMdd`/Guid-suffix pattern across
+  `Features/Inventory/**`) now calls the new generator instead. Issues from Phase 16 were checked and
+  confirmed to have no document number of their own -- they're ledger transactions, not a separate
+  document type -- so no `"ISSUE"` key was needed, matching the phase's scope note.
+  - **New domain entity:** `GreenLand.Domain.Entities.Shared.DocumentSequence`
+    (`backend/src/Core/GreenLand.Domain/Entities/Shared/DocumentSequence.cs`), in the same
+    `Entities/Shared` folder as Phase 17's `AuditLog` since it's cross-cutting infrastructure, not
+    inventory-specific (the mechanism itself is reusable by any future module that needs sequential
+    numbers). Composite primary key `(DocumentTypeKey, Year)` -- a string key like `"PO"` plus the
+    calendar year -- rather than a surrogate `Guid`, because that pair is exactly what every lookup
+    and the atomic `UPDATE...RETURNING` statement targets; a synthetic id would add nothing but an
+    extra lookup. Not an `AuditableEntity`: a pure counter has no meaningful "who last touched this
+    row" history (every mutation is the same kind of increment) and no soft-delete concept. No
+    `RowVersion`/concurrency token, because the concurrency strategy chosen (see below) doesn't need
+    one -- optimistic concurrency was considered and deliberately rejected in favor of a single atomic
+    statement, explained next.
+  - **The atomic-increment mechanism, and why it's safe:** `DocumentNumberGenerator`
+    (`backend/src/Infrastructure/GreenLand.Persistence/DocumentNumberGenerator.cs`) issues one raw SQL
+    `UPDATE ... SET "LastValue" = "LastValue" + 1 WHERE "DocumentTypeKey" = @key AND "Year" = @year
+    RETURNING "LastValue"` per call, via EF Core's `Database.SqlQueryRaw<int>`. This was chosen over
+    the alternative "read `LastValue` in C#, increment, `SaveChangesAsync`" EF round trip because that
+    naive approach has a genuine race window: two concurrent requests can both read `LastValue = 5`,
+    both compute `6`, and both hand out `...-000006` -- a real duplicate-number bug, not a hypothetical
+    one. A single `UPDATE...RETURNING` statement is different in kind: as far as Postgres's row-level
+    MVCC locking is concerned (and SQLite's file-level write lock), the increment-and-read happens as
+    one indivisible unit -- the database itself serializes two concurrent `UPDATE`s against the same
+    primary key, so there is no window in which two callers can observe the same `LastValue` before
+    incrementing it. This is a real, structural guarantee under Postgres, not merely "worked in
+    testing." An EF Core optimistic-concurrency `RowVersion` + retry-on-`DbUpdateConcurrencyException`
+    loop was considered and rejected as the primary mechanism -- it's also a legitimate way to solve
+    this, but it requires an actual retry loop to be correct (a single un-retried attempt is not safe)
+    and costs at least two round trips per attempt versus one statement here.
+  - **First-use / lazy row creation, not pre-seeding:** an `INSERT ... ON CONFLICT ("DocumentTypeKey",
+    "Year") DO NOTHING` immediately precedes the `UPDATE`, so no migration data-seeding step is
+    required for any of the four document types -- the very first call for a new key (or the first
+    call of a new calendar year) creates a fresh `LastValue = 0` row, and the following `UPDATE`
+    increments it to `1`, producing `...-000001`. This was chosen over pre-seeding rows at `LastValue =
+    0` in the migration because it needs zero maintenance when a fifth document type is added later
+    (no migration to remember to update) and produces byte-identical behavior either way.
+  - **Year-rollover behavior:** falls directly out of the same mechanism rather than being a special
+    case -- the `WHERE` clause is always keyed on the *current* year, so on January 1st there is no
+    existing row for the new year yet, the `ON CONFLICT DO NOTHING` insert creates a fresh `LastValue =
+    0` row for that new year, and the `UPDATE` increments only that row to `1`. The prior year's row
+    and its final `LastValue` are left completely untouched -- queryable forever as history -- rather
+    than being reset in place, so a report asking "how many purchase orders did we raise in 2026" can
+    still be answered after the rollover to 2027.
+  - **Historical documents keep their old-format numbers -- no backfill, and this is deliberate.**
+    Every `PO-20260825-6761E3CE`-style number already persisted before this phase is untouched;
+    renumbering history was explicitly out of scope per the phase brief because it's destructive and
+    audit-hostile (a document's number changing after the fact is exactly the kind of thing a
+    hospital's finance/audit process cannot tolerate). Only documents created from this point forward
+    get the new `PREFIX-YYYY-NNNNNN` format.
+  - **Table-name resolution quirk found and fixed during this phase:** the first implementation
+    hardcoded `shared."DocumentSequences"` (mirroring `AuditLogConfiguration`'s
+    `ToTable("DocumentSequences", "shared")`), which works against real Postgres but failed every test
+    with `SQLite Error 1: no such table: shared.DocumentSequences` -- SQLite has no schema/ATTACH
+    concept for a plain connection, and EF Core's Sqlite provider silently drops the configured schema
+    and creates a bare `DocumentSequences` table instead of either qualifying it or joining
+    schema+table into one dotted identifier. The fix resolves the actual table name from
+    `dbContext.Model.FindEntityType(...)` at runtime and only prefixes the schema when the active
+    provider is not Sqlite (`dbContext.Database.ProviderName`), so the same generator code runs
+    correctly against both providers without an `#if`. A second, unrelated issue surfaced in the same
+    pass: `UPDATE ... RETURNING` is non-composable SQL, so EF's normal `SqlQueryRaw<T>().SingleAsync()`
+    failed with "'FromSql' or 'SqlQuery' was called with non-composable SQL" (EF tries to wrap the
+    query in an outer `SELECT` to apply a row limit for `SingleAsync`, which cannot wrap a bare
+    `UPDATE`). Fixed by manually enumerating the `IAsyncEnumerable<int>` the `RETURNING` clause
+    produces instead of composing a LINQ terminal operator over it.
+  - **DI registration:** `IDocumentNumberGenerator` -> `DocumentNumberGenerator`, registered `Scoped`
+    in `GreenLand.Persistence/DependencyInjection.cs` immediately next to `IInventoryConcurrencyLock`
+    (same file, same lifetime, same reasoning -- it needs the request-scoped `ApplicationDbContext`).
+  - **Testing, and the honest concurrency-test gap:** new
+    `backend/tests/GreenLand.Application.Tests/Features/Shared/DocumentNumbering/DocumentNumberGeneratorTests.cs`
+    covers: first call returns `...-000001`; sequential calls increment without gaps; different
+    document-type keys have fully independent counters; year rollover resets to `1` for the new year
+    while leaving the old year's `LastValue` queryable and unchanged (verified by directly reading the
+    2026 row back out of `DbContext.DocumentSequences` after rolling the fixture's clock to 2027 via a
+    new `MutableDateTimeProvider` test double); and a `Task.WhenAll`-based concurrent-calls test
+    asserting 20 parallel calls for the same key produce 20 unique, gapless numbers. **That last test
+    passed, but it does not prove Postgres-equivalent concurrency safety, and this is stated plainly
+    rather than glossed over:** xUnit's `SqliteInMemoryFixture` runs every test against one SQLite
+    in-memory connection in one process, and SQLite's own file-level write lock (or, for `:memory:`,
+    the single connection itself) serializes every statement regardless of what the test does --
+    `Task.WhenAll` against one SQLite connection cannot exercise the same multi-connection, genuinely
+    concurrent contention that separate Postgres connections from separate application server
+    instances would see in production. The test demonstrates the generator's *logic* is
+    correct (it does the right INSERT-then-UPDATE-RETURNING sequence and returns the right value each
+    time), and it demonstrates no client-side bug introduces duplicates -- but the actual
+    concurrency *safety guarantee* rests on Postgres's documented row-locking behavior for
+    `UPDATE...RETURNING`, not on this SQLite test. This gap is disclosed here and in the test file's
+    doc comments rather than claimed as proven. Existing tests for the four affected handlers were
+    updated to inject the real `DocumentNumberGenerator` (wired to a new settable
+    `MutableDateTimeProvider` via the fixture's new `DocumentNumberClock`/`DocumentNumberGenerator`
+    properties) instead of the removed Guid-suffix `IDateTimeProvider` usage; no test asserted on the
+    literal old number format, so no test needed updating for the format change itself beyond the
+    constructor signature changes.
+  - **EF migration:** `20260825182800_AddDocumentSequence`, creating `shared."DocumentSequences"`
+    with composite PK `(DocumentTypeKey, Year)` -- read and confirmed sane (a plain `CREATE TABLE`, no
+    seed data, matching the lazy-first-use approach above).
+  - **Verification:** `dotnet build GreenLand.slnx -c Release` -- 0 errors, 6 pre-existing unrelated
+    warnings (API versioning analyzer suggestions, untouched by this phase). `dotnet test
+    GreenLand.slnx -c Release --no-build` run three consecutive times: **545/545** passed each run in
+    `GreenLand.Domain.Tests`, **489/489** passed each run in `GreenLand.Application.Tests` (1034/1034
+    total, all three runs identical). `npx nx run-many --target=lint,test,build
+    --projects=his-inventory --skip-nx-cache` from `frontend/` -- clean lint, 2/2 Jest tests passed,
+    production build succeeded; expected, since the number-format change is invisible to the frontend
+    (it only ever displays whatever `Number` string the backend returns) and no frontend file was
+    touched this phase.
+
+- **Phase 17 of the second roadmap: Cross-Entity Audit/Activity Log.** The user asked for "a real
+  working log for the user who does the things" -- a genuine, hospital-appropriate "who did what
+  when" record. `AuditableEntity` only ever captured per-row `CreatedBy`/`UpdatedBy`/`DeletedBy` on
+  each entity; there was no separate, cross-entity, queryable log an admin could browse to see "show
+  me everything User X did today" or "who deactivated this warehouse and when."
+  - **Distinct from the existing `AuditEvent`/`IAuditService`/`admin:audit:read` system.** That system
+    (unchanged by this phase) is a hand-written security/auth trail -- login, logout, MFA, session
+    revocation, patient break-glass access -- recorded explicitly by handlers via `IAuditService` on
+    its own short-lived `DbContext` instance, specifically so it survives a rolled-back business
+    transaction. The new `AuditLog`/`GetAuditLogQuery`/`audit:log:read` is the deliberate opposite: a
+    generic, MediatR-pipeline-driven business-activity log populated automatically for any command
+    that opts in, written inside the SAME transaction as the command it describes -- a row exists if
+    and only if the command it records actually committed. Both trails now coexist; nothing about the
+    existing security-audit path changed.
+  - **New domain entity:** `GreenLand.Domain.Entities.Shared.AuditLog`
+    (`backend/src/Core/GreenLand.Domain/Entities/Shared/AuditLog.cs`), in the same `Entities/Shared`
+    folder as `AuditEvent` since it's cross-cutting rather than module-specific. Fields: `Id`,
+    `OccurredAtUtc`, `UserId`/`UserName` (denormalized so the log stays readable after a user is
+    later deleted/deactivated), `Action` (the MediatR request type name, e.g.
+    `CreateWarehouseCommand`), `EntityName`/`EntityId` (best-effort, e.g. `"Warehouse"` +
+    the created/targeted id), `Summary` (a generic `"{RequestName} executed successfully."` message
+    for this first version -- no per-command custom summary logic), and nullable
+    `OldValueJson`/`NewValueJson` for future diff data (unused by this phase). Not an
+    `AuditableEntity` -- like `AuditEvent`, an audit record of its own actions is never itself updated
+    or soft-deleted. Table `shared.AuditLogs`, migration `20260825181137_AddAuditLog`.
+  - **New marker interface:** `IAuditableAction`
+    (`backend/src/Core/GreenLand.Application/Common/Messaging/IAuditableAction.cs`), mirroring
+    `IRequirePermission`'s simple-interface style. Exposes `string EntityName` plus an optional
+    `string? EntityId => null` default-interface-method for commands that already know their target
+    id up front (updates/deletes); create-style commands leave it `null` and the behavior falls back
+    to reading the id out of a `Result<Guid>` response after the handler runs.
+  - **New pipeline behavior:** `AuditLoggingBehavior<TRequest, TResponse>`
+    (`backend/src/Core/GreenLand.Application/Common/Behaviors/AuditLoggingBehavior.cs`), structurally
+    modeled on `AuthorizationBehavior`. No-ops immediately (`return await next(...)`) for any request
+    that doesn't implement `IAuditableAction` -- in particular every query, satisfying "no query
+    logging" from scope. For a marked command, it calls `next()` first and inspects the returned
+    `Result`/`Result<T>`'s `IsSuccess` -- only on success does it construct and add an `AuditLog` row
+    via the injected `IApplicationDbContext` and call `SaveChangesAsync`. A thrown exception or a
+    `Result.Failure` both leave zero rows (an exception propagates past this behavior untouched, same
+    as every other behavior; `ExceptionHandlingBehavior`, registered outermost, is what turns
+    exceptions into a `Result` at the API boundary -- this behavior never needs a try/catch of its
+    own).
+  - **Registration order and WHY (the trickiest part of this phase):** registered in
+    `GreenLand.Application/DependencyInjection.cs` immediately AFTER `TransactionBehavior` and before
+    `PerformanceBehavior`:
+    `ExceptionHandlingBehavior -> LoggingBehavior -> ValidationBehavior -> AuthorizationBehavior ->
+    TransactionBehavior -> AuditLoggingBehavior -> PerformanceBehavior`. `AddOpenBehavior` registers
+    behaviors outermost-first, so `AuditLoggingBehavior` is more deeply nested than
+    `TransactionBehavior`, meaning by the time control reaches it, `TransactionBehavior` has already
+    opened the real DB transaction (via `IUnitOfWork.ExecuteInTransactionAsync`) and is blocked
+    waiting on this behavior's `next()` to return. Because `AuditLoggingBehavior` adds the row and
+    calls `SaveChangesAsync` on the SAME scoped `IApplicationDbContext` instance used by the command
+    handler itself, and does so BEFORE returning control back up to `TransactionBehavior`, the audit
+    write is flushed strictly inside the still-open transaction: a subsequent rollback rolls the audit
+    row back with it, and a commit commits it with it. Registering it any earlier (outside
+    `TransactionBehavior`) would either write outside the transaction entirely (defeating the
+    atomicity guarantee -- an audit row could exist for a command whose actual data change got rolled
+    back) or, worse, run before the command executes at all, before success is even known.
+  - **Commands marked `IAuditableAction` (inventory-module only, per this phase's explicit scope) and
+    why:** `CreateWarehouseCommand`, `UpdateWarehouseCommand`, `SetWarehouseActiveCommand` (warehouse
+    lifecycle -- creating/renaming/deactivating a storeroom is exactly the kind of fact an
+    administrator needs a durable trail of); `PostInventoryTransactionCommand`,
+    `ReverseInventoryTransactionCommand` (every stock movement and every reversal -- the ledger itself
+    is already immutable/append-only, but there was no cross-cutting "who posted/reversed this" view
+    outside per-row `CreatedBy` on the transaction); `CreateWarehouseTransferCommand` (moving stock
+    between warehouses); `CreateGoodsReceiptCommand` (confirming a receipt against a PO, which
+    increases on-hand stock and can affect valuation); `CreateCycleCountCommand`,
+    `CompleteCycleCountCommand` (the state-changing bookends of the cycle-count workflow -- starting
+    and finalizing a count, not the intermediate line-recording steps, which are lower-stakes data
+    entry rather than a workflow-defining state transition). Deliberately NOT marked: any query, any
+    EMR/HR/Billing command (explicitly out of scope for this Inventory-only phase), and
+    `StartCycleCount`/`CancelCycleCount`/`RecordCycleCountLines` (judged non-essential noise for a
+    first version; can be added later if an admin specifically asks for finer-grained cycle-count
+    history).
+  - **New query:** `GetAuditLogQuery` + handler
+    (`backend/src/Core/GreenLand.Application/Features/Shared/AuditLog/Queries/GetAuditLog/`),
+    filterable by date range / user / entity name / action, using the same `Guid.CompareTo`-descending
+    cursor-pagination convention as `GetIssuesListQueryHandler` (works because `AuditLog.Id` is a
+    version-7, time-ordered GUID, so ordering by `Id` descending is equivalent to ordering by
+    `OccurredAtUtc` descending without a separate composite cursor).
+  - **New permission:** `audit:log:read`, added to `IdentitySeeder`'s permission catalog the same way
+    `inventory:issues:read` was added in Phase 16. Deliberately Administrator-only by convention, not
+    by special-casing: `IdentitySeeder` already grants the seeded `Administrator` role every permission
+    in the catalog automatically, so simply seeding the permission code (and not granting it to any
+    other role) is sufficient -- matches the existing authorization model exactly.
+  - **New controller:** `AuditLogController`
+    (`backend/src/Presentation/GreenLand.API/Controllers/Shared/AuditLogController.cs`), placed under
+    `Controllers/Shared/` alongside `AuditEventsController` (both are cross-cutting, not
+    inventory-specific) exposing `GET /api/v{version}/audit-log` with the filter query params, XML
+    doc comments, and `[ProducesResponseType]`.
+  - **Explicit exclusions (all as specified in scope, none silently dropped):** no field-level diff
+    viewer -- `OldValueJson`/`NewValueJson` exist on the entity for future use but nothing populates
+    them yet; the frontend's "View raw JSON" `<details>` disclosure is the only nicety, not a rendered
+    diff. No logging of read/query actions -- `AuditLoggingBehavior` no-ops on anything that isn't
+    `IAuditableAction`, which no query implements. No cryptographic tamper-evidence chaining (e.g.
+    hash-chaining rows to detect deletion/edits at the DB layer) -- flagged here explicitly as future
+    hardening, not attempted this phase. No retrofitting onto EMr/HR/Billing commands -- scoped to
+    Inventory per the overall second roadmap's scope.
+  - **Frontend:** new `/audit-log` route inside `his-inventory`
+    (`frontend/his-inventory/src/app/audit-log/`) -- chosen over a separate cross-cutting "admin" app
+    because none exists yet and `his-inventory` is where this whole roadmap already lives; documented
+    here as the choice rather than inventing new app-shell infrastructure for one page. Gated at the
+    route level with `canActivate: [permissionGuard]` / `data: { permission: 'audit:log:read' }`,
+    nested inside the existing `module:inventory`-gated parent route (same two-layer pattern the app
+    already uses elsewhere). A new "Activity Log" entry was added to `InventoryNavComponent` -- it's
+    visible to every inventory user in the sidebar (nav items aren't individually
+    permission-filtered anywhere in this app today), but the route guard itself redirects a
+    non-admin to `/access-denied`, matching how every other permission-gated route already behaves.
+    The page (`audit-log.page.ts`/`.scss`) follows the `issues-list.page.ts` template exactly:
+    `AppShellLayoutComponent` + `InventoryNavComponent`, a filter bar (date range, entity name, action
+    -- free-text rather than dropdowns since entity/action values are open-ended request-type names,
+    not a small fixed set like warehouses), a `p-table` with cursor-based "Load More", and the shared
+    `inventory-page.scss` mixins/logical-CSS tokens used by every other Inventory screen (Phase 14's
+    RTL-safe convention). No new `DirectionService` usage was needed -- like every other
+    Inventory page, this one already avoids any hardcoded left/right in favor of the shared
+    `--gl-*` logical tokens.
+  - **Verification (all real, all green):**
+    - `dotnet build GreenLand.slnx -c Release`: 0 errors (6 pre-existing warnings, unrelated to this
+      phase, e.g. API-versioning analyzer suggestions in `Program.cs`).
+    - `dotnet test GreenLand.slnx -c Release --no-build`, run 3 times consecutively: **545 + 484 =
+      1029 tests, 0 failures, all 3 runs**, including the new pipeline-integration test suite
+      `AuditLoggingBehaviorThroughPipelineTests` (`backend/tests/GreenLand.Application.Tests/Features/Shared/AuditLog/`),
+      which -- per the testing requirement -- runs commands through a real `ServiceCollection` +
+      `AddMediatR` pipeline with `TransactionBehavior` and `AuditLoggingBehavior` both registered
+      against the real `SqliteInMemoryFixture` (same pattern as
+      `InventoryCommandsThroughPipelineTests`, reused rather than reinvented), not just calling
+      handlers directly: (1) a marked command (`CreateWarehouseCommand`) that succeeds writes exactly
+      one `AuditLog` row with the correct `UserId`/`UserName`/`Action`/`EntityName`/`EntityId`; (2) the
+      same command sent twice with a duplicate warehouse code -- the second call returns
+      `Result.Failure` (a `Conflict` error, no exception) -- writes zero additional rows, one total;
+      (3) an unmarked query (`GetStockBalanceQuery`) writes zero rows.
+    - `nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache`: clean --
+      lint passed with no errors, 2/2 existing Jest tests passed, production build succeeded (bundle
+      budgets unaffected; the new lazy-loaded `audit-log` chunk loads on its own route).
+    - Read the generated migration file
+      (`backend/src/Infrastructure/GreenLand.Persistence/Migrations/20260825181137_AddAuditLog.cs`)
+      to confirm it: creates `shared.AuditLogs` with the expected columns/types (`uuid`,
+      `timestamp with time zone`, `character varying(n)`, `jsonb` for the two JSON columns), a
+      `PK_AuditLogs` primary key, and four indexes (`OccurredAtUtc`, `UserId`, `EntityName`,
+      `Action`) matching the query's filter predicates -- no surprises, no destructive `Down`
+      beyond dropping the new table.
+
+- **Phase 16 of the second roadmap: Dedicated Issue/Consumption Workflow & Report Page.** The Issue
+  transaction type already existed on the ledger (`InventoryTransactionType.Issue`,
+  `PostInventoryTransactionCommand`), but it was buried in the generic "Post Transaction" dialog on
+  the Stock & Ledger page and the generic transaction-history table — there was no way to see "just
+  the issues" as their own document-like list, and no workflow purpose-built for "issuing stock out
+  to a department/requester."
+  - **Reuse-vs-new-command decision: reused the existing `PostInventoryTransactionCommand`, no new
+    backend command.** Read `PostInventoryTransactionCommandHandler.cs` in full first: it already
+    validates item/warehouse/location existence, enforces the negative-inventory guard on outbound
+    types via `GetStockBalanceQueryHandler.ComputeBalanceAsync`, and carries every field an issue
+    needs (`ItemId`, `WarehouseId`, `Quantity`, `ReferenceNumber`, `ReasonCode`, `LocationId`,
+    `LotNumber`, `ExpiryDate`). The only thing missing was frontend UX — a form that defaults
+    `Type` to `Issue` and frames the fields around "who/where the stock went" instead of a generic
+    reason-code form. Adding a new command would have duplicated the balance-guard/locking logic in
+    `PostInventoryTransactionCommandHandler` for no behavioral gain, so the new "Issue Stock" page
+    posts through the same endpoint with `type: 'Issue'` hardcoded and `ReferenceNumber` relabeled
+    "Issued To" (there is no separate department/requester field on the ledger — reusing
+    `ReferenceNumber` for this avoids a schema change for a single free-text label). Consequently
+    only one new permission was needed: `inventory:issues:read` for the new report query.
+    `inventory:issues:write` was deliberately NOT added — posting an issue is still gated by the
+    existing `inventory:ledger:write` on `PostInventoryTransactionCommand`, unchanged.
+  - **New backend read model**: `GetIssuesListQuery` / `GetIssuesListQueryHandler`
+    (`backend/src/Core/GreenLand.Application/Features/Inventory/Issues/Queries/GetIssuesList/`) — a
+    read-optimized, filtered view over `InventoryTransaction` restricted to `Type == Issue`, with
+    optional `FromDate`/`ToDate`/`WarehouseId`/`ItemId` filters and cursor pagination
+    (`AfterId`/`PageSize`, matching every other list query's convention). No new table — the ledger
+    remains the sole source of truth, per the phase's explicit scope boundary. `IssueLineDto`
+    (`.../Issues/DTOs/IssueLineDto.cs`) mirrors `InventoryTransactionDto`'s shape but adds
+    `ItemName`/`WarehouseName` (not just codes) since this is a standalone report page, not a
+    detail-drawer for an already-selected item/warehouse. Exposed as `GET
+    /api/v1/inventory/ledger/issues` on the existing `InventoryLedgerController`, alongside the
+    other ledger-adjacent reports (`shortages`, `expiring-stock`, `valuation`) — it didn't warrant a
+    separate controller.
+  - **SQLite-vs-Npgsql date-filter gotcha found and worked around**: filtering
+    `t.CreatedAt >= someDateTimeOffsetLiteral` directly in the LINQ query throws
+    `InvalidOperationException` ("could not be translated") against the SQLite provider used by the
+    test suite, even though the equivalent likely works against Npgsql in production. Rather than
+    risk a provider-specific query that passes in prod but is untested, or diverging queries between
+    test/prod, the handler filters `Type`/`WarehouseId`/`ItemId`/cursor in SQL (all of which do
+    translate), materializes with `.ToListAsync()`, then applies the date range filter against the
+    materialized list — the same pattern `GetItemMovementAnalysisQueryHandler` already uses for its
+    own `CreatedAt` range filters, so this isn't a new pattern, just extending an existing one to a
+    new handler. Documented inline in the handler so the next person touching a `CreatedAt` filter
+    doesn't reintroduce the untranslatable form.
+  - **Frontend**: two new pages under `frontend/his-inventory/src/app/issues/`:
+    - `issue-stock-form.page.ts` — a purpose-built "Issue Stock" form (item/warehouse pickers with
+      an inline on-hand-balance readout once both are chosen, quantity, "Issued To" as a required
+      free-text field, optional "Reason") — deliberately simpler than the generic Post Transaction
+      dialog (no transaction-type selector, no lot/expiry fields since Issue is an outbound type and
+      those only apply to inbound receipts). Posts immediately on submit, exactly like the generic
+      form already does — no draft/approval workflow, per the phase's explicit scope exclusion.
+    - `issues-list.page.ts` — a filtered report list (date range via two `p-datepicker`s, warehouse
+      and item `p-select` filters, a `p-table` of results with a "Load More" cursor-pagination
+      button) mirroring the Goods Receipts list page's filter-bar shape. Both pages use the shared
+      `inventory-page.scss` mixins (`page.shell`, `page.filter-bar`, `page.card`, etc.) for visual
+      consistency with every other Inventory screen, and logical CSS properties
+      (`margin-inline-start`, `text-align: end`) instead of physical ones so the pages are
+      RTL-correct from creation rather than needing retrofitting — matching the Phase 14 convention.
+      (`DirectionService` itself is app-shell-scoped and not injected per-page, as no existing
+      Inventory page does that; RTL-correctness at the page level means logical properties, which
+      these new files use throughout.)
+    - Wired into `frontend/his-inventory/src/app/app.routes.ts` (`/issues`, `/issues/new`) and
+      `frontend/his-inventory/src/app/shared/inventory-nav.component.ts` (new "Issues" nav entry).
+      `LedgerService` gained `listIssues(...)`; `ledger.models.ts` gained `IssueLine`.
+  - **Explicitly excluded, per the phase's stated scope**: no new domain entity/table (the ledger
+    stays the sole source of truth); no multi-step approve/reject workflow (an issue posts
+    immediately, exactly like today); no change to
+    `PostInventoryTransactionCommandHandler`'s validation/posting logic.
+  - **Verified for real**: `dotnet build -c Release` — 0 errors. `dotnet test -c Release --no-build`
+    run 3 consecutive times, all green, identical counts every run: **545 passed (Domain.Tests) +
+    481 passed (Application.Tests) = 1026 total, 0 failed, 0 skipped**, each run. New test file
+    `backend/tests/GreenLand.Application.Tests/Features/Inventory/Issues/GetIssuesListQueryHandlerTests.cs`
+    covers: only `Issue`-type transactions returned (not Receipt/Adjustment), warehouse filter,
+    item filter, date-range filter (both in-range and out-of-range), cursor pagination (page size,
+    `NextCursor`, no overlap between pages), and the empty-result case. Frontend: `nx run-many
+    --target=lint,test,build --projects=his-inventory --skip-nx-cache` — lint initially found a
+    `label-has-associated-control` violation (missing `inputId`/`for` pairing on the two new
+    `p-datepicker` filters) and two forbidden non-null assertions in the issue-stock form's submit
+    handler; both fixed (added `inputId`s, replaced `value.itemId!`/`value.warehouseId!` with an
+    explicit null-check-and-return). Final run: lint clean, 2/2 existing test suites passed
+    (no new frontend unit tests were added — this phase is UI wiring over already-tested backend
+    endpoints, consistent with how prior UI-only phases were verified), build succeeded with no
+    component-style budget warnings.
+
+- **Phase 15 of the second roadmap: Hospital Departments as Destination Warehouses.** The user
+  clarified explicitly that the hospital's Pharmacy department already exists as its own full
+  section/module elsewhere in the hospital system, and building it is **out of scope** here.
+  What Inventory actually needed was much narrower and deliberately **general** (not
+  Pharmacy-specific): the ability to record that a hospital department — Pharmacy being the first
+  real example, but this must work the same way for Lab, Wards, ICU, or any future department — is
+  a valid destination for stock transferred out of the main warehouse.
+  - **No new backend machinery was added.** This phase is pure reuse: Phase 13 already added the
+    `DepartmentalStore` `WarehouseType` and the `IsDepartmentDestination` flag on `Warehouse`; Phase
+    5 (first roadmap) already built the full `WarehouseTransfer` feature with its aggregated
+    shortage guard and matched `TransferOut`/`TransferIn` ledger postings
+    (`backend/src/Core/GreenLand.Application/Features/Inventory/WarehouseTransfers/`). A department
+    is created and managed through the exact same Warehouse CRUD dialog Phase 13 built
+    (`frontend/his-inventory/src/app/warehouses/warehouse-list.page.ts`) — there is no separate
+    "Departments" screen, by design (departments *are* warehouses with `Type = DepartmentalStore`).
+  - **Verified the transfer mechanism end-to-end with a new backend integration test**,
+    `Handle_DepartmentalStoreDestination_PostsTransferAndUpdatesDestinationBalance`, added to the
+    existing
+    `backend/tests/GreenLand.Application.Tests/Features/Inventory/WarehouseTransfers/CreateWarehouseTransferCommandHandlerTests.cs`
+    (not a new parallel test file, per the existing test-file convention). It creates a
+    `DepartmentalStore`-type warehouse named "Main Pharmacy" (code `WH-PHARM`,
+    `IsDepartmentDestination = true`) via `Warehouse.Create` — the same static factory the Create
+    Warehouse command handler calls — posts an opening balance at the source warehouse, transfers
+    stock into the department warehouse via `CreateWarehouseTransferCommand`, and asserts: the
+    transfer completes successfully, a `TransferOut` row posts at the source and a matching
+    `TransferIn` row posts at the department warehouse (both referencing the transfer number), and
+    the department warehouse's on-hand balance (summed from its ledger rows) reflects the
+    transferred quantity. This confirms `CreateWarehouseTransferCommandHandler` has no
+    warehouse-type special-casing or assumption anywhere — a department destination behaves exactly
+    like any other destination warehouse, which is the entire point of the mechanism. This is
+    intentionally a test-based proof rather than a permanent seeded "Main Pharmacy" row in the
+    schema — the deliverable is proving the mechanism works, not permanently seeding demo data.
+  - **Frontend "Department" visual chip**: the Warehouse Transfer create form's Source/Destination
+    warehouse `p-select` dropdowns
+    (`frontend/his-inventory/src/app/warehouse-transfers/warehouse-transfer-form.page.ts`) now
+    render a green "Department" `p-tag` next to the warehouse name for any option whose
+    `type === 'DepartmentalStore'`, via a new `isDepartment()` helper and an `#item` template on
+    each `p-select`, so a user creating a transfer can immediately tell "this destination is a
+    hospital department, not another bulk storage warehouse." Deliberately not added to every other
+    warehouse picker in the app (Ledger, Goods Receipt, Cycle Count) — the plan explicitly called
+    out the transfer destination picker as the clearest, highest-value case and warned against
+    mechanically forcing the chip everywhere; the warehouse list page itself already got a Type
+    badge column in Phase 13, so that case was already covered.
+  - **Verification**: `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+    GreenLand.slnx -c Release --no-build` run 3 consecutive times, all green:
+    `GreenLand.Domain.Tests` 545/545 passed and `GreenLand.Application.Tests` 475/475 passed on
+    every run (1020/1020 total each time, including the one new test). `npx nx run-many
+    --target=lint,test,build --projects=his-inventory --skip-nx-cache` — lint clean, 2/2 Jest tests
+    passed (the project's one `app.spec.ts` smoke test; no new frontend test harness was invented
+    for this simple template addition, per the project's established one-smoke-test-per-app
+    convention), production build succeeded.
+
+- **Phase 14 of the second roadmap: RTL Infrastructure.** Before this phase, RTL support was
+  100% ad-hoc: a literal `dir="rtl"` attribute hardcoded on ~13 individual Arabic-name inputs
+  scattered across `his-inventory` and `his-hr`, with no app-shell-level direction concept at all.
+  This phase built real app-shell-level RTL layout infrastructure.
+  - **Explicit scope decision (restated, already approved)**: this phase delivers RTL **layout
+    mirroring** plus correct display of existing bilingual data fields — it does NOT translate any
+    UI chrome strings (buttons, labels, nav items all stay in English). Full string translation
+    would require `@angular/localize`/translation catalogs, a materially larger and different
+    effort explicitly out of scope here.
+  - **New `DirectionService`**
+    (`frontend/his-shared/src/lib/services/direction/direction.service.ts`), exported from
+    `frontend/his-shared/src/index.ts` alongside the other cross-cutting services. Exposes a
+    `signal<'ltr' | 'rtl'>` (`direction`), `toggle()`, and `setDirection()`. Persists to
+    `localStorage` under `gl-direction` and reads it back in the constructor so the choice survives
+    a reload. An `effect()` applies `document.documentElement.setAttribute('dir', ...)` and
+    `.setAttribute('lang', 'en' | 'ar')` on every change — this is what makes it act at the
+    app-shell level rather than per-component.
+  - **PrimeNG RTL mechanism, confirmed by inspecting the installed v22 source** (`primeng@^22.0.0`,
+    `@primeng/themes@^21.0.4`), not assumed: `node_modules/primeng/fesm2022/primeng-config.mjs`'s
+    `PrimeNG` config class has no `dir`/RTL property at all, and none of the interactive components
+    (select, table, datepicker) reference the config service for direction either — the only
+    RTL-aware code found anywhere in the package is
+    `primeng-imagecompare.mjs`'s `this.isRTL = !!this.el.nativeElement.closest('[dir="rtl"]')`,
+    i.e. PrimeNG v22 mirrors purely off the nearest ancestor `dir="rtl"` attribute via plain CSS
+    (no component-level JS RTL logic beyond that one component's compare-slider math). This means
+    `DirectionService`'s `document.documentElement` toggle is sufficient by itself to flip PrimeNG's
+    tables/dialogs/dropdowns/date pickers — no separate PrimeNG config wiring was needed, and none
+    was added, because there is no such config surface to wire in this version.
+  - **Direction-toggle control**: added to `AppShellLayoutComponent`
+    (`frontend/his-shared/src/lib/layout/app-shell-layout.component.ts`)'s header, in the existing
+    `gl-shell__user` toolbar area next to the logout button — a small `p-button` (globe/language
+    icon, tooltip, label flips "AR"/"EN" to show the *target* direction) calling
+    `directionService.toggle()`. Chosen over a per-app nav placement because `AppShellLayoutComponent`
+    wraps every page in every module (`his-inventory` and `his-hr` both use `<gl-app-shell-layout>`),
+    so this one change gives both apps the toggle for free with no per-app duplication.
+  - **Ad-hoc `dir="rtl"` cleanup**: added a `.gl-rtl-field` utility class (`direction: rtl;
+    text-align: right;`) to the shared token stylesheet
+    (`frontend/his-shared/src/lib/ui/styles/tokens.scss`, loaded globally by both apps' `styles.scss`).
+    Replaced the raw `dir="rtl"` attributes on plain native `<input pInputText>` fields and `<td>`
+    Arabic-name display cells (in `his-inventory`'s `item-form.page.ts`/`item-master-data.page.ts`
+    and `his-hr`'s `job-master-data.page.ts`) with `class="gl-rtl-field"` (merged alongside existing
+    classes where present), and trimmed the now-redundant `text-align: right` out of the
+    `master-data-page__arabic` local classes in both apps' scss files. Left the `gl-input`
+    component's `dir="rtl"` usages (9 occurrences across `his-hr` forms) as-is — a deliberate call:
+    `gl-input` already exposes a genuine reactive `dir` component input
+    (`frontend/his-shared/src/lib/ui/input/input.component.ts`) with matching
+    `&[dir='rtl'] { text-align: right; }` CSS, which is a real, non-duplicated Angular API rather
+    than a copy-pasted raw attribute, so it didn't fit the "ad-hoc repeated attribute" problem this
+    phase targets.
+  - **Logical-property CSS conversion** (shell/nav/dashboard only, per phase scope — no full-app
+    sweep): converted `margin-left: auto` → `margin-inline-start: auto` and
+    `border-right: 1px solid ...` → `border-inline-end: 1px solid ...` in
+    `app-shell-layout.component.scss`; `text-align: right` → `text-align: end` in the shared
+    `actions-col` mixin (`his-shared/src/lib/ui/styles/layout.scss`); `margin-left` →
+    `margin-inline-start` in the shared `field-required` mixin (`his-shared/src/lib/ui/styles/forms.scss`).
+    `frontend/his-inventory/src/app/shared/inventory-nav.component.ts` has no styleUrl of its own
+    (it only renders the already-logical-property `gl-module-nav` styles), and the Dashboard page's
+    stylesheet (`dashboard.page.scss`) and the shared `inventory-page.scss` partial were inspected
+    and contain no directional properties needing conversion — both are already grid/flexbox-based.
+  - **Tests**: new `direction.service.spec.ts` (Angular `TestBed`, matching this repo's existing
+    Jest convention) covers: defaults to `ltr` and applies it to `document.documentElement`;
+    `toggle()` flips the signal and both `dir`/`lang` attributes both ways; `setDirection()` sets an
+    explicit direction; the chosen direction round-trips through `localStorage`; and a freshly
+    reconstructed service reads a previously-persisted `rtl` value back correctly. 5 tests, all
+    passing.
+  - **Verification (real, all green)**: `npx nx run-many --target=lint,test,build
+    --projects=his-inventory --skip-nx-cache` — lint clean, all tests passing (including the 5 new
+    `DirectionService` tests, run via the `his-shared` project), production build succeeds with no
+    new style-budget warnings. Same command for `--projects=his-hr` — also lint/test/build clean
+    (the pre-existing initial-bundle-size budget warning on `his-hr`'s build is unrelated to this
+    phase's changes — it's the main JS chunk, not a component style budget, and was not introduced
+    here).
+  - **Honest visual-verification statement**: attempted real browser verification with Playwright
+    (`playwright-core`, already present in `frontend/node_modules`; had to run `npx playwright
+    install chromium-headless-shell` first since no browser binary was pre-installed — that
+    download succeeded, confirming outbound network access). `npx nx serve his-inventory --port
+    4210` started successfully, but hitting it redirects to the separate `his-shell` login app
+    (`localhost:8090`), which is not running in this dev environment (no backend/gateway available
+    here, a standing known gap for this project) — the login page itself came back as a literal
+    "Bad gateway (is the target dev server / API running?)" page, so there was no reachable
+    `his-inventory` page to screenshot the toggle on, authenticated or not. **No real in-browser
+    screenshot of the direction flip was obtained.** What was actually verified instead: (1) the 5
+    automated `TestBed` tests exercise the real `DirectionService` code path end-to-end, asserting
+    the actual `document.documentElement` `dir`/`lang` attributes change and that `localStorage`
+    round-trips; (2) the PrimeNG RTL mechanism was confirmed by reading the installed package's own
+    compiled source rather than assumed. This is a real gap versus a full visual check and is
+    recorded here rather than claimed as done.
+
+- **Phase 13 of the second roadmap: Warehouse Depth & Classification.** The `Warehouse` entity was
+  extremely minimal — `Code`, `Name`, `IsActive` only — which the user correctly flagged from a
+  screenshot as unrealistic for a real hospital storeroom. This phase added real depth without
+  touching the entity's identity fields or the `WarehouseLocation` sub-entity.
+  - **Domain**: new `WarehouseType` enum (`MainWarehouse = 1`, `DepartmentalStore = 2`,
+    `ColdStorage = 3`, `Quarantine = 4`) in its own file
+    (`backend/src/Core/GreenLand.Domain/Entities/Inventory/WarehouseType.cs`), matching the
+    existing `PurchaseOrderStatus.cs` convention. `Warehouse` gained `Type` (required, defaults to
+    `MainWarehouse`), nullable `AddressLine1`/`AddressLine2`/`City`/`Region`/`ManagerName`/
+    `ManagerContact`/`CapacityNotes` (all trimmed, whitespace-to-null, following the exact
+    `Item.Create` pattern), and `IsDepartmentDestination` (bool, defaults false — deliberately kept
+    independent from `Type` so a `DepartmentalStore`-type warehouse being set up can exist without
+    yet appearing as a transfer-suggested destination). `Warehouse.Create`/`Update` grew these as
+    trailing optional parameters, matching how `Item.Create` grew `Barcode` then `UnitsPerCarton` in
+    earlier phases; all default-valued so the two existing production call sites (the Create/Update
+    command handlers) needed no forced signature changes, though both were updated anyway to thread
+    the new fields through end to end.
+  - **Persistence**: `WarehouseConfiguration.cs` maps `Type` (int, default `MainWarehouse`),
+    `AddressLine1`/`AddressLine2` (200), `City`/`Region` (100), `ManagerName`/`ManagerContact`
+    (150), `CapacityNotes` (500), `IsDepartmentDestination` (bool, default false). Migration
+    `AddWarehouseDepthAndType` (`20260825171650_...`) generated and read back: only the expected
+    `AddColumn` calls, correct types/max-lengths, `Type` defaults to `1` so existing warehouse rows
+    stay valid as `MainWarehouse` with no data migration needed. Not applied to a live database —
+    this dev environment has no local Postgres/Docker, a standing constraint carried over from the
+    first roadmap.
+  - **Application**: `CreateWarehouseCommand`/`UpdateWarehouseCommand` (+ validators, with
+    `IsInEnum()` on `Type` and matching `MaximumLength` rules mirroring the EF column lengths) and
+    `WarehouseDto` extended with all new fields; `ListWarehousesQueryHandler`'s projection updated.
+    No new permission codes needed — `inventory:warehouses:write`/`read` already cover extending an
+    existing entity's fields. No `GetWarehouseById` query exists in this codebase (list-only, as
+    before) so none was added.
+  - **Frontend**: `warehouse.models.ts` gained the `WarehouseType` string union (mirroring the
+    `PurchaseOrderStatus` convention exactly, including a `WAREHOUSE_TYPE_SEVERITY` map for `p-tag`
+    colors: Main Warehouse=info, Departmental Store=success, Cold Storage=secondary,
+    Quarantine=danger) plus the new `Warehouse` fields and `WarehouseDepthFields`/
+    `CreateWarehouseRequest`/`UpdateWarehouseRequest` interfaces. `warehouse-list.page.ts`'s
+    existing `p-dialog` (converted from inline-card in the immediately preceding commit) was
+    extended with "Classification" (Type `p-select`, "suggested department destination" checkbox),
+    "Location" (address/city/region), and "Management" (manager name/contact, capacity notes)
+    sections using plain section-title dividers and a 2-column CSS grid rather than
+    `p-accordion` — simpler and the field count didn't warrant collapsing sections. A `Type` badge
+    column was added to the warehouse table using the same `p-tag`/severity-map pattern already
+    used for purchase-order status. Blank optional fields are sent as `null`, not empty strings.
+  - **Tests**: new `WarehouseTests.cs` under `GreenLand.Domain.Tests` (Create/Update with all
+    fields, whitespace-to-null, default-type behavior, required-field validation — 9 new tests).
+    Extended `CreateWarehouseCommandHandlerTests`/`UpdateWarehouseCommandHandlerTests` with cases
+    for "all optional fields persist" and "omitted fields persist as null/default type".
+  - **Explicitly excluded** (per phase scope): no numeric capacity enforcement (`CapacityNotes` is
+    informational free text only), no GPS/mapping, no warehouse hierarchy, no `WarehouseLocation`
+    changes, and no actual Pharmacy warehouse row created — that mechanism-vs-instance split is
+    intentional, the Pharmacy record itself is Phase 15's job.
+  - **Verification (all real, all green)**:
+    - `dotnet build GreenLand.slnx -c Release` — **0 errors** (6 pre-existing unrelated
+      `AV00xx`-style analyzer warnings in `Program.cs`, untouched by this phase).
+    - `dotnet test GreenLand.slnx -c Release --no-build`, run 3 times:
+      - Run 1: Domain 545/545 passed, Application 474/474 passed.
+      - Run 2: Domain 545/545 passed, Application 474/474 passed.
+      - Run 3: Domain 545/545 passed, Application 474/474 passed.
+    - `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` — lint
+      clean, 2/2 unit tests passed, production build succeeded with **no** `anyComponentStyle`
+      budget warning (the new dialog fields initially pushed `warehouse-list.page.scss` 11 bytes
+      over the 6kB budget; trimmed by removing a redundant `letter-spacing` declaration and nesting
+      the two dialog-field modifier classes under `.warehouse-page__grid-2` instead of declaring
+      them at top level, same discipline as the earlier documented budget fix).
+    - Migration file read back and confirmed sane (see Persistence section above).
 
 - **Phase 12 of the 12-phase roadmap — FINAL PHASE: real browser verification attempt + `doc.md`
   Known-Gaps closeout.** This phase's whole point was honesty about verification state after 11

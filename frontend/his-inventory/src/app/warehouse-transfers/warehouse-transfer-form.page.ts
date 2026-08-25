@@ -6,6 +6,7 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
+import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
@@ -25,6 +26,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
     CardModule,
     InputTextModule,
     SelectModule,
+    TagModule,
   ],
   template: `
     <gl-app-shell-layout>
@@ -62,7 +64,16 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                   optionLabel="name"
                   optionValue="id"
                   placeholder="Select source warehouse..."
-                />
+                >
+                  <ng-template #item let-option>
+                    <span class="warehouse-transfer-form__option">
+                      {{ option.name }}
+                      @if (isDepartment(option)) {
+                        <p-tag severity="success" value="Department" />
+                      }
+                    </span>
+                  </ng-template>
+                </p-select>
               </label>
 
               <label class="warehouse-transfer-form__field" for="xfr-form-destination">
@@ -74,12 +85,29 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                   optionLabel="name"
                   optionValue="id"
                   placeholder="Select destination warehouse..."
-                />
+                >
+                  <ng-template #item let-option>
+                    <span class="warehouse-transfer-form__option">
+                      {{ option.name }}
+                      @if (isDepartment(option)) {
+                        <p-tag severity="success" value="Department" />
+                      }
+                    </span>
+                  </ng-template>
+                </p-select>
               </label>
 
               <label class="warehouse-transfer-form__field" for="xfr-form-reference">
                 Reference Number
-                <input id="xfr-form-reference" pInputText formControlName="referenceNumber" />
+                <input
+                  id="xfr-form-reference"
+                  pInputText
+                  formControlName="referenceNumber"
+                  placeholder="Requisition slip or external reference..."
+                />
+                <p class="warehouse-transfer-form__field-hint">
+                  Optional external reference only. The transfer number is generated automatically.
+                </p>
               </label>
             </div>
 
@@ -171,6 +199,10 @@ export class WarehouseTransferFormPage {
 
   protected itemLabel(item: Item | undefined): string {
     return item ? `${item.code} — ${item.name}` : '';
+  }
+
+  protected isDepartment(warehouse: Warehouse | undefined): boolean {
+    return warehouse?.type === 'DepartmentalStore';
   }
 
   protected sameWarehouseError(): boolean {

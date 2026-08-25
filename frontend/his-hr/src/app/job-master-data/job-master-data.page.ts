@@ -91,7 +91,7 @@ type MasterDataTab = 'families' | 'grades';
                     <tr>
                       <td class="master-data-page__code">{{ family.code }}</td>
                       <td>{{ family.name }}</td>
-                      <td dir="rtl" class="master-data-page__arabic">{{ family.arabicName || '—' }}</td>
+                      <td class="master-data-page__arabic gl-rtl-field">{{ family.arabicName || '—' }}</td>
                       <td><p-tag [severity]="family.isActive ? 'success' : 'secondary'" [value]="family.isActive ? 'Active' : 'Inactive'" /></td>
                       <td class="master-data-page__actions-col">
                         <gl-button variant="ghost" (pressed)="toggleFamilyActive(family)">
@@ -158,7 +158,7 @@ type MasterDataTab = 'families' | 'grades';
                       <td class="master-data-page__code">{{ grade.code }}</td>
                       <td>{{ grade.name }}</td>
                       <td>{{ grade.level }}</td>
-                      <td dir="rtl" class="master-data-page__arabic">{{ grade.arabicName || '—' }}</td>
+                      <td class="master-data-page__arabic gl-rtl-field">{{ grade.arabicName || '—' }}</td>
                       <td><p-tag [severity]="grade.isActive ? 'success' : 'secondary'" [value]="grade.isActive ? 'Active' : 'Inactive'" /></td>
                       <td class="master-data-page__actions-col">
                         <gl-button variant="ghost" (pressed)="toggleGradeActive(grade)">

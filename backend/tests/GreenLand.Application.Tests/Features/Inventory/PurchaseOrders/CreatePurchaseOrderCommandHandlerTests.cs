@@ -35,7 +35,7 @@ public class CreatePurchaseOrderCommandHandlerTests : IDisposable
     }
 
     private CreatePurchaseOrderCommandHandler CreateHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator);
 
     private CreatePurchaseOrderCommand ValidCommand() => new(
         _supplierId, _warehouseId, [new CreatePurchaseOrderLineInput(_itemId, 10m)]);
@@ -58,6 +58,20 @@ public class CreatePurchaseOrderCommandHandlerTests : IDisposable
         Assert.Equal(_itemId, po.Lines.First().ItemId);
         Assert.Equal(10m, po.Lines.First().OrderedQuantity);
         Assert.False(string.IsNullOrWhiteSpace(po.Number));
+    }
+
+    [Fact]
+    public async Task Handle_ValidCommand_GeneratesSequentialNumberInPrefixedFormat()
+    {
+        var firstResult = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+        var secondResult = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        var year = _fixture.DocumentNumberClock.UtcNow.Year;
+        var first = await _fixture.DbContext.PurchaseOrders.FirstAsync(p => p.Id == firstResult.Value);
+        var second = await _fixture.DbContext.PurchaseOrders.FirstAsync(p => p.Id == secondResult.Value);
+
+        Assert.Equal($"PO-{year}-000001", first.Number);
+        Assert.Equal($"PO-{year}-000002", second.Number);
     }
 
     [Fact]

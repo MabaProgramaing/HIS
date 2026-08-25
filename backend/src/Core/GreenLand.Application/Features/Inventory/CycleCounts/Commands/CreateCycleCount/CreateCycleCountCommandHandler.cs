@@ -15,7 +15,7 @@ namespace GreenLand.Application.Features.Inventory.CycleCounts.Commands.CreateCy
 /// list counts exactly those items regardless of balance (including zero).
 /// </summary>
 public sealed class CreateCycleCountCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDocumentNumberGenerator documentNumberGenerator)
     : IRequestHandler<CreateCycleCountCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateCycleCountCommand request, CancellationToken cancellationToken)
@@ -56,8 +56,10 @@ public sealed class CreateCycleCountCommandHandler(
             }
         }
 
+        var number = await documentNumberGenerator.GenerateAsync("CYCLECOUNT", cancellationToken);
+
         var cycleCount = CycleCount.Create(
-            id => $"CC-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
+            _ => number,
             request.WarehouseId,
             request.ScheduledDate,
             request.Notes);

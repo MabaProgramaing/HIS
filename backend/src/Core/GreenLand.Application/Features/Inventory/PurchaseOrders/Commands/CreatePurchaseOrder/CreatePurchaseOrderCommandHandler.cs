@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.CreatePurchaseOrder;
 
 public sealed class CreatePurchaseOrderCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDocumentNumberGenerator documentNumberGenerator)
     : IRequestHandler<CreatePurchaseOrderCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreatePurchaseOrderCommand request, CancellationToken cancellationToken)
@@ -57,8 +57,10 @@ public sealed class CreatePurchaseOrderCommandHandler(
             }
         }
 
+        var number = await documentNumberGenerator.GenerateAsync("PO", cancellationToken);
+
         var purchaseOrder = PurchaseOrder.Create(
-            id => $"PO-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
+            _ => number,
             request.SupplierId,
             request.WarehouseId);
 

@@ -1,4 +1,11 @@
-export type InventoryTransactionType = 'OpeningBalance' | 'Receipt' | 'Issue' | 'PositiveAdjustment' | 'NegativeAdjustment';
+export type InventoryTransactionType =
+  | 'OpeningBalance'
+  | 'Receipt'
+  | 'Issue'
+  | 'PositiveAdjustment'
+  | 'NegativeAdjustment'
+  | 'TransferOut'
+  | 'TransferIn';
 
 export interface InventoryTransaction {
   id: string;
@@ -108,6 +115,21 @@ export interface ItemMovementAnalysis {
   peakIssueQuantity: number;
   monthlyBreakdown: MonthlyMovement[];
   warehouseBreakdown: WarehouseMovementBreakdown[];
+}
+
+export interface IssueLine {
+  id: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  quantity: number;
+  referenceNumber: string | null;
+  reasonCode: string | null;
+  createdAt: string;
+  createdBy: string | null;
 }
 
 export interface PostInventoryTransactionRequest {

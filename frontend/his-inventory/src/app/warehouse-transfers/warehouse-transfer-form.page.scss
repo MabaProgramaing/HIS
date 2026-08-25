@@ -96,6 +96,18 @@
   }
 }
 
+.warehouse-transfer-form__field-hint {
+  @include page.field-hint;
+}
+
+.warehouse-transfer-form__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-2);
+  width: 100%;
+}
+
 .warehouse-transfer-form__actions {
   display: flex;
   justify-content: flex-end;

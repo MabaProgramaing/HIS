@@ -1,10 +1,12 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Inventory.Ledger.Commands.CorrectTransactionReference;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.PostInventoryTransaction;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.ReverseInventoryTransaction;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockOverview;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.ListInventoryTransactions;
+using GreenLand.Application.Features.Inventory.Issues.Queries.GetIssuesList;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetExpiringStock;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetItemMovementAnalysis;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetStockValuation;
@@ -44,6 +46,27 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
     }
 
     /// <summary>
+    /// Reports posted Issue transactions as a dedicated, filterable document list -- the same ledger
+    /// data as <see cref="ListTransactions"/> but restricted to stock issued out (to a department,
+    /// requester, etc.), using cursor pagination.
+    /// </summary>
+    /// <param name="fromDate">Optional inclusive lower bound on the transaction date.</param>
+    /// <param name="toDate">Optional inclusive upper bound on the transaction date.</param>
+    /// <param name="afterId">The <c>id</c> of the last issue from a previous page, to continue from.</param>
+    /// <param name="pageSize">Number of issues to return (default 20).</param>
+    [HttpGet("issues")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListIssues(
+        [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate, [FromQuery] Guid? warehouseId,
+        [FromQuery] Guid? itemId, [FromQuery] Guid? afterId, [FromQuery] int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetIssuesListQuery(fromDate, toDate, warehouseId, itemId, afterId, pageSize == 0 ? 20 : pageSize);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
     /// Posts a new inventory transaction, the only sanctioned way to change on-hand quantity. Outbound
     /// transaction types (issue, negative adjustment, etc.) are rejected if they would take on-hand
     /// quantity below zero for the item/warehouse. Also fails if the item, warehouse, or location does
@@ -76,6 +99,24 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
     {
         var result = await sender.Send(new ReverseInventoryTransactionCommand(id, request.ReasonCode), cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Corrects only the ReferenceNumber/ReasonCode metadata on an already-posted transaction (e.g. a
+    /// typo in a requisition slip number). Quantity, type, item, and warehouse remain fully immutable --
+    /// use <see cref="ReverseTransaction"/> for any correction that affects stock balance.
+    /// </summary>
+    /// <param name="id">The id of the transaction whose reference metadata should be corrected.</param>
+    [HttpPut("transactions/{id:guid}/reference")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> CorrectTransactionReference(
+        Guid id, [FromBody] CorrectTransactionReferenceRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new CorrectTransactionReferenceCommand(id, request.NewReferenceNumber, request.NewReasonCode), cancellationToken);
+        return result.ToActionResult(this);
     }
 
     /// <summary>Gets the current on-hand quantity for an item in a warehouse, derived by summing the ledger.</summary>
@@ -174,3 +215,5 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
 }
 
 public sealed record ReverseTransactionRequest(string ReasonCode);
+
+public sealed record CorrectTransactionReferenceRequest(string? NewReferenceNumber, string? NewReasonCode);

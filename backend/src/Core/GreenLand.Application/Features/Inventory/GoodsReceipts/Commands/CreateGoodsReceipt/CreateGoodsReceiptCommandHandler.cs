@@ -18,7 +18,8 @@ public sealed class CreateGoodsReceiptCommandHandler(
     IUnitOfWork unitOfWork,
     IApplicationDbContext dbContext,
     IDateTimeProvider dateTimeProvider,
-    IInventoryConcurrencyLock concurrencyLock)
+    IInventoryConcurrencyLock concurrencyLock,
+    IDocumentNumberGenerator documentNumberGenerator)
     : IRequestHandler<CreateGoodsReceiptCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateGoodsReceiptCommand request, CancellationToken cancellationToken)
@@ -79,8 +80,10 @@ public sealed class CreateGoodsReceiptCommandHandler(
             }
         }
 
+        var number = await documentNumberGenerator.GenerateAsync("GRN", cancellationToken);
+
         var goodsReceipt = GoodsReceipt.Create(
-            id => $"GRN-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
+            _ => number,
             purchaseOrder.Id,
             dateTimeProvider.UtcNow,
             request.ReferenceNumber);

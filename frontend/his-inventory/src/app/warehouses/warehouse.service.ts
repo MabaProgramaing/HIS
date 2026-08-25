@@ -1,7 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreateWarehouseLocationRequest, CreateWarehouseRequest, Warehouse, WarehouseLocation } from './warehouse.models';
+import {
+  CreateWarehouseLocationRequest,
+  CreateWarehouseRequest,
+  UpdateWarehouseRequest,
+  Warehouse,
+  WarehouseLocation,
+} from './warehouse.models';
 
 @Injectable({ providedIn: 'root' })
 export class WarehouseService {
@@ -18,7 +24,7 @@ export class WarehouseService {
     return this.apiClient.post<{ id: string }>('/inventory/warehouses', request, idempotencyKey);
   }
 
-  update(id: string, request: { name: string }): Observable<void> {
+  update(id: string, request: UpdateWarehouseRequest): Observable<void> {
     return this.apiClient.put<void>(`/inventory/warehouses/${id}`, { id, ...request });
   }
 
@@ -47,6 +53,10 @@ export class WarehouseService {
 
   setActive(id: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/inventory/warehouses/${id}/active`, { isActive });
+  }
+
+  updateManager(id: string, managerName: string | null, managerContact: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/inventory/warehouses/${id}/manager`, { managerName, managerContact });
   }
 
   setLocationActive(warehouseId: string, locationId: string, isActive: boolean): Observable<void> {

@@ -88,9 +88,10 @@
   @include layout.code-cell;
 }
 
+// Direction/alignment for Arabic-content cells now come from the shared .gl-rtl-field utility
+// (applied alongside this class in the template); this class keeps only the font tweak.
 .master-data-page__arabic {
   font-family: var(--gl-font-family);
-  text-align: right;
 }
 
 .master-data-page__actions-col {

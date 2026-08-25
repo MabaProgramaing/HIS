@@ -22,8 +22,8 @@ namespace GreenLand.Application.Features.Inventory.WarehouseTransfers.Commands.C
 public sealed class CreateWarehouseTransferCommandHandler(
     IUnitOfWork unitOfWork,
     IApplicationDbContext dbContext,
-    IDateTimeProvider dateTimeProvider,
-    IInventoryConcurrencyLock concurrencyLock)
+    IInventoryConcurrencyLock concurrencyLock,
+    IDocumentNumberGenerator documentNumberGenerator)
     : IRequestHandler<CreateWarehouseTransferCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateWarehouseTransferCommand request, CancellationToken cancellationToken)
@@ -86,8 +86,10 @@ public sealed class CreateWarehouseTransferCommandHandler(
                 $"Cannot transfer -- insufficient stock at the source warehouse for {shortfalls.Count} item(s): {detail}."));
         }
 
+        var number = await documentNumberGenerator.GenerateAsync("TRANSFER", cancellationToken);
+
         var transfer = WarehouseTransfer.Create(
-            id => $"XFR-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
+            _ => number,
             request.SourceWarehouseId,
             request.DestinationWarehouseId,
             request.ReferenceNumber);

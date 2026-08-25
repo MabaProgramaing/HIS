@@ -26,6 +26,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./warehouses/warehouse-list.page').then((m) => m.WarehouseListPage),
       },
       { path: 'ledger', loadComponent: () => import('./ledger/ledger.page').then((m) => m.LedgerPage) },
+      { path: 'issues', loadComponent: () => import('./issues/issues-list.page').then((m) => m.IssuesListPage) },
+      {
+        path: 'issues/new',
+        loadComponent: () => import('./issues/issue-stock-form.page').then((m) => m.IssueStockFormPage),
+      },
       {
         path: 'stock-overview',
         loadComponent: () => import('./stock-overview/stock-overview.page').then((m) => m.StockOverviewPage),
@@ -99,6 +104,12 @@ export const appRoutes: Route[] = [
       {
         path: 'cycle-counts/:id',
         loadComponent: () => import('./cycle-counts/cycle-count-detail.page').then((m) => m.CycleCountDetailPage),
+      },
+      {
+        path: 'audit-log',
+        canActivate: [permissionGuard],
+        data: { permission: 'audit:log:read' },
+        loadComponent: () => import('./audit-log/audit-log.page').then((m) => m.AuditLogPage),
       },
     ],
   },

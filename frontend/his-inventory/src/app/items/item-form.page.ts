@@ -68,7 +68,7 @@ import { ItemService } from './item.service';
             <div class="item-form__row">
               <label class="item-form__field">
                 Name (Arabic)
-                <input pInputText formControlName="arabicName" dir="rtl" placeholder="قفازات نيتريل" />
+                <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="قفازات نيتريل" />
               </label>
               <label class="item-form__field">
                 Description

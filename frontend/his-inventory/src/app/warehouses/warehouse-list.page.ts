@@ -9,10 +9,11 @@ import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { Warehouse, WarehouseLocation } from './warehouse.models';
+import { WAREHOUSE_TYPE_OPTIONS, WAREHOUSE_TYPE_SEVERITY, Warehouse, WarehouseLocation, WarehouseType } from './warehouse.models';
 import { WarehouseService } from './warehouse.service';
 
 @Component({
@@ -30,6 +31,7 @@ import { WarehouseService } from './warehouse.service';
     IconFieldModule,
     InputIconModule,
     InputTextModule,
+    SelectModule,
     TableModule,
     TagModule,
   ],
@@ -49,24 +51,109 @@ import { WarehouseService } from './warehouse.service';
         </header>
 
         <p-dialog
+          [(visible)]="managerDialogVisible"
+          (onHide)="cancelEditManager()"
+          [modal]="true"
+          [style]="{ width: '24rem' }"
+          header="Edit Manager Contact"
+        >
+          <p class="warehouse-page__hint">Update just the manager's name and contact info -- no need to touch the rest of the warehouse record.</p>
+          <form [formGroup]="managerForm" (ngSubmit)="saveManager()" class="warehouse-page__form">
+            <label class="warehouse-page__field">
+              Manager Name
+              <input pInputText formControlName="managerName" />
+            </label>
+            <label class="warehouse-page__field">
+              Manager Contact
+              <input pInputText formControlName="managerContact" />
+            </label>
+            <div class="warehouse-page__form-actions">
+              <p-button
+                type="button"
+                severity="secondary"
+                [text]="true"
+                label="Cancel"
+                [disabled]="savingManager()"
+                (onClick)="managerDialogVisible.set(false)"
+              />
+              <p-button type="submit" [loading]="savingManager()" label="Save Changes" />
+            </div>
+          </form>
+        </p-dialog>
+
+        <p-dialog
           [(visible)]="warehouseDialogVisible"
           (onHide)="cancelEditWarehouse()"
           [modal]="true"
-          [style]="{ width: '28rem' }"
+          [style]="{ width: '34rem' }"
           [header]="editingWarehouseId() ? 'Edit Warehouse' : 'New Warehouse'"
         >
           <p class="warehouse-page__hint">Warehouses represent physical or logical storage sites used across inventory and purchasing.</p>
           <form [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()" class="warehouse-page__form">
-            @if (!editingWarehouseId()) {
+            <div class="warehouse-page__section-title">Classification</div>
+            <div class="warehouse-page__grid-2">
+              @if (!editingWarehouseId()) {
+                <label class="warehouse-page__field">
+                  Code <span class="warehouse-page__required" aria-hidden="true">*</span>
+                  <input pInputText formControlName="code" />
+                </label>
+              }
               <label class="warehouse-page__field">
-                Code <span class="warehouse-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" />
+                Name <span class="warehouse-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" />
               </label>
-            }
-            <label class="warehouse-page__field">
-              Name <span class="warehouse-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="name" />
-            </label>
+              <label class="warehouse-page__field" for="warehouse-type">
+                Type <span class="warehouse-page__required" aria-hidden="true">*</span>
+                <p-select
+                  inputId="warehouse-type"
+                  [options]="warehouseTypeOptions"
+                  optionLabel="label"
+                  optionValue="value"
+                  formControlName="type"
+                />
+              </label>
+              <label class="warehouse-page__field warehouse-page__field--checkbox" for="warehouse-dept-destination">
+                <p-checkbox formControlName="isDepartmentDestination" [binary]="true" inputId="warehouse-dept-destination" />
+                <span>Suggested department transfer destination</span>
+              </label>
+            </div>
+
+            <div class="warehouse-page__section-title">Location</div>
+            <div class="warehouse-page__grid-2">
+              <label class="warehouse-page__field">
+                Address Line 1
+                <input pInputText formControlName="addressLine1" />
+              </label>
+              <label class="warehouse-page__field">
+                Address Line 2
+                <input pInputText formControlName="addressLine2" />
+              </label>
+              <label class="warehouse-page__field">
+                City
+                <input pInputText formControlName="city" />
+              </label>
+              <label class="warehouse-page__field">
+                Region
+                <input pInputText formControlName="region" />
+              </label>
+            </div>
+
+            <div class="warehouse-page__section-title">Management</div>
+            <div class="warehouse-page__grid-2">
+              <label class="warehouse-page__field">
+                Manager Name
+                <input pInputText formControlName="managerName" />
+              </label>
+              <label class="warehouse-page__field">
+                Manager Contact
+                <input pInputText formControlName="managerContact" />
+              </label>
+              <label class="warehouse-page__field warehouse-page__field--span-2">
+                Capacity Notes
+                <input pInputText formControlName="capacityNotes" />
+              </label>
+            </div>
+
             <div class="warehouse-page__form-actions">
               @if (editingWarehouseId()) {
                 <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="warehouseDialogVisible.set(false)" />
@@ -127,6 +214,8 @@ import { WarehouseService } from './warehouse.service';
                   <tr>
                     <th>Code</th>
                     <th>Name</th>
+                    <th>Type</th>
+                    <th>Manager</th>
                     <th>Status</th>
                     <th class="warehouse-page__actions-col">Actions</th>
                   </tr>
@@ -135,6 +224,17 @@ import { WarehouseService } from './warehouse.service';
                   <tr [pSelectableRow]="warehouse">
                     <td class="warehouse-page__code">{{ warehouse.code }}</td>
                     <td>{{ warehouse.name }}</td>
+                    <td><p-tag [severity]="warehouseTypeSeverity(warehouse.type)" [value]="warehouseTypeLabel(warehouse.type)" /></td>
+                    <td style="display: flex; align-items: center; gap: var(--gl-space-2)">
+                      <span>{{ warehouse.managerName || '—' }}{{ warehouse.managerContact ? ' (' + warehouse.managerContact + ')' : '' }}</span>
+                      <p-button
+                        severity="secondary"
+                        [text]="true"
+                        icon="pi pi-pencil"
+                        ariaLabel="Edit manager contact"
+                        (onClick)="startEditManager(warehouse)"
+                      />
+                    </td>
                     <td><p-tag [severity]="warehouse.isActive ? 'success' : 'secondary'" [value]="warehouse.isActive ? 'Active' : 'Inactive'" /></td>
                     <td class="warehouse-page__actions-col">
                       <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditWarehouse(warehouse)" />
@@ -270,18 +370,45 @@ export class WarehouseListPage {
   protected readonly editingLocationId = signal<string | null>(null);
   protected readonly warehouseDialogVisible = signal(false);
   protected readonly locationDialogVisible = signal(false);
+  protected readonly managerDialogVisible = signal(false);
+  protected readonly savingManager = signal(false);
+  private editingManagerWarehouseId: string | null = null;
 
   private readonly warehouseSearchChanged = new Subject<string>();
   private readonly locationSearchChanged = new Subject<{ search: string; warehouseId: string }>();
 
+  protected readonly warehouseTypeOptions = WAREHOUSE_TYPE_OPTIONS;
+
+  protected warehouseTypeLabel(type: WarehouseType): string {
+    return this.warehouseTypeOptions.find((option) => option.value === type)?.label ?? type;
+  }
+
+  protected warehouseTypeSeverity(type: WarehouseType) {
+    return WAREHOUSE_TYPE_SEVERITY[type];
+  }
+
   protected readonly warehouseForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
     name: ['', Validators.required],
+    type: ['MainWarehouse' as WarehouseType, Validators.required],
+    addressLine1: [''],
+    addressLine2: [''],
+    city: [''],
+    region: [''],
+    managerName: [''],
+    managerContact: [''],
+    capacityNotes: [''],
+    isDepartmentDestination: [false],
   });
 
   protected readonly locationForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
     name: ['', Validators.required],
+  });
+
+  protected readonly managerForm = this.formBuilder.nonNullable.group({
+    managerName: [''],
+    managerContact: [''],
   });
 
   constructor() {
@@ -339,7 +466,19 @@ export class WarehouseListPage {
 
   protected startEditWarehouse(warehouse: Warehouse): void {
     this.editingWarehouseId.set(warehouse.id);
-    this.warehouseForm.patchValue({ code: warehouse.code, name: warehouse.name });
+    this.warehouseForm.patchValue({
+      code: warehouse.code,
+      name: warehouse.name,
+      type: warehouse.type,
+      addressLine1: warehouse.addressLine1 ?? '',
+      addressLine2: warehouse.addressLine2 ?? '',
+      city: warehouse.city ?? '',
+      region: warehouse.region ?? '',
+      managerName: warehouse.managerName ?? '',
+      managerContact: warehouse.managerContact ?? '',
+      capacityNotes: warehouse.capacityNotes ?? '',
+      isDepartmentDestination: warehouse.isDepartmentDestination,
+    });
     this.warehouseDialogVisible.set(true);
   }
 
@@ -373,9 +512,21 @@ export class WarehouseListPage {
     const editingId = this.editingWarehouseId();
     this.creatingWarehouse.set(true);
 
+    const depthFields = {
+      type: value.type,
+      addressLine1: value.addressLine1 || null,
+      addressLine2: value.addressLine2 || null,
+      city: value.city || null,
+      region: value.region || null,
+      managerName: value.managerName || null,
+      managerContact: value.managerContact || null,
+      capacityNotes: value.capacityNotes || null,
+      isDepartmentDestination: value.isDepartmentDestination,
+    };
+
     const request$: Observable<unknown> = editingId
-      ? this.warehouseService.update(editingId, { name: value.name })
-      : this.warehouseService.create(value, crypto.randomUUID());
+      ? this.warehouseService.update(editingId, { name: value.name, ...depthFields })
+      : this.warehouseService.create({ code: value.code, name: value.name, ...depthFields }, crypto.randomUUID());
 
     request$.subscribe({
       next: () => {
@@ -418,6 +569,44 @@ export class WarehouseListPage {
       error: () => {
         this.toastService.error(editingId ? 'Failed to update location.' : 'Failed to create location.');
         this.creatingLocation.set(false);
+      },
+    });
+  }
+
+  protected startEditManager(warehouse: Warehouse): void {
+    this.editingManagerWarehouseId = warehouse.id;
+    this.managerForm.setValue({
+      managerName: warehouse.managerName ?? '',
+      managerContact: warehouse.managerContact ?? '',
+    });
+    this.managerDialogVisible.set(true);
+  }
+
+  protected cancelEditManager(): void {
+    this.editingManagerWarehouseId = null;
+    this.managerForm.reset();
+  }
+
+  protected saveManager(): void {
+    const warehouseId = this.editingManagerWarehouseId;
+    if (!warehouseId) {
+      return;
+    }
+
+    const value = this.managerForm.getRawValue();
+    this.savingManager.set(true);
+
+    this.warehouseService.updateManager(warehouseId, value.managerName || null, value.managerContact || null).subscribe({
+      next: () => {
+        this.toastService.success('Manager contact updated.');
+        this.savingManager.set(false);
+        this.managerDialogVisible.set(false);
+        this.editingManagerWarehouseId = null;
+        this.loadWarehouses();
+      },
+      error: () => {
+        this.toastService.error('Failed to update manager contact.');
+        this.savingManager.set(false);
       },
     });
   }
