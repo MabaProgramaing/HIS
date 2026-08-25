@@ -1,6 +1,7 @@
 using System.Reflection;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
@@ -359,6 +360,18 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<ExposureFollowUpTest> ExposureFollowUpTests => Set<ExposureFollowUpTest>();
 
     public DbSet<SafetyIncident> SafetyIncidents => Set<SafetyIncident>();
+
+    public DbSet<Account> Accounts => Set<Account>();
+
+    public DbSet<Currency> Currencies => Set<Currency>();
+
+    public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
+
+    public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();
+
+    public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+
+    public DbSet<JournalEntryLine> JournalEntryLines => Set<JournalEntryLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

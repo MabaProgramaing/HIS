@@ -256,6 +256,12 @@ public static class IdentitySeeder
         ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages).")
     ];
 
+    private static readonly (string Code, string Description)[] BillingPermissions =
+    [
+        ("billing:accounts:read", "View the Chart of Accounts."),
+        ("billing:accounts:write", "Create accounts and activate/deactivate them.")
+    ];
+
     private const string AdministratorRoleName = "Administrator";
 
     public static async Task SeedAsync(
@@ -266,7 +272,7 @@ public static class IdentitySeeder
         CancellationToken cancellationToken = default)
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
-        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions);
+        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions).Concat(BillingPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))

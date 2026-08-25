@@ -1,3 +1,4 @@
+using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
@@ -355,6 +356,18 @@ public interface IApplicationDbContext
     DbSet<ExposureFollowUpTest> ExposureFollowUpTests { get; }
 
     DbSet<SafetyIncident> SafetyIncidents { get; }
+
+    DbSet<Account> Accounts { get; }
+
+    DbSet<Currency> Currencies { get; }
+
+    DbSet<FiscalYear> FiscalYears { get; }
+
+    DbSet<FiscalPeriod> FiscalPeriods { get; }
+
+    DbSet<JournalEntry> JournalEntries { get; }
+
+    DbSet<JournalEntryLine> JournalEntryLines { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

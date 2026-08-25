@@ -6,6 +6,9 @@ export const appRoutes: Route[] = [
     path: '',
     canActivate: [authGuard, permissionGuard],
     data: { permission: 'module:billing' },
-    loadComponent: () => import('./pages/home/home.page').then((m) => m.HomePage),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'accounts' },
+      { path: 'accounts', loadComponent: () => import('./accounts/account-list.page').then((m) => m.AccountListPage) },
+    ],
   },
 ];
