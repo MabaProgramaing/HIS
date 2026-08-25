@@ -56,6 +56,16 @@ Bug: on the Item Master Data (Categories/Units of Measure), Warehouses (Warehous
 
 Fix: each of those five forms (2 in item-master-data, 2 in warehouse-list, 1 in supplier-list) is now a PrimeNG `p-dialog` modal, triggered by a "New X" button in the page/tab header, consistent with the header-button convention already used on the Items and Purchase Orders list pages. Editing a row opens the same dialog pre-filled. The now-unused two-column grid CSS was removed so the table card is full width. No changes to form fields, validation, or save/service logic.
 
+## UI Fix (2026-08-25): Stock & Ledger page visual overhaul
+
+Bug: the item/warehouse filter selects stretched full-width across the page instead of sitting in a bounded card; the "Select an item and warehouse" empty state was a bare icon and plain text with no visual polish or way to jump to Stock Overview; the Post Transaction form was another inline `p-card` next to content instead of a dialog; the transaction-type column showed the raw enum name instead of a styled badge.
+
+Fix: filters now live in a bordered/shadowed card with a bounded 2-column grid (`minmax(0, 22rem)` per field, collapsing to 1 column under 640px) instead of stretching edge to edge. The empty state got a centered SVG illustration, clearer copy, and a pill-styled "View Stock Overview instead" link to `/stock-overview`. Post Transaction moved into a `p-dialog` (same pattern as the other UI fix above), opened via a new action toolbar with three buttons: **Post Transaction** (opens the dialog), **Reverse Entry** (targets the most recent non-reversed, not-yet-reversed transaction — the same reversal command already used per-row), and **Export Ledger** (client-side CSV download of the currently-loaded transaction rows — there is no backend export endpoint, so this deliberately does not claim a server-side export feature that doesn't exist). The transaction-type column now renders a soft pill badge with a human label (e.g. "Inbound Receipt", "Transfer Out") instead of the bare enum string, and the frontend's `InventoryTransactionType` union — which had drifted from the backend since Phase 5 added `TransferIn`/`TransferOut` — was corrected to match.
+
+Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI cards from an initial request, because the domain model has no reservation/allocation concept anywhere (no order-hold, no soft-allocation) — fabricating those numbers would violate this project's standing no-fabricated-data rule (same discipline as the Stock Valuation and Supplier Scorecard reports). Kept the existing 3 KPI cards (On-Hand Stock, Transactions Shown, Last Movement), which are all real, ledger-derived numbers.
+
+Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
+
 ## Done
 
 - **Phase 12 of the 12-phase roadmap — FINAL PHASE: real browser verification attempt + `doc.md`

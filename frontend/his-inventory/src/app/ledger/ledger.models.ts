@@ -1,4 +1,11 @@
-export type InventoryTransactionType = 'OpeningBalance' | 'Receipt' | 'Issue' | 'PositiveAdjustment' | 'NegativeAdjustment';
+export type InventoryTransactionType =
+  | 'OpeningBalance'
+  | 'Receipt'
+  | 'Issue'
+  | 'PositiveAdjustment'
+  | 'NegativeAdjustment'
+  | 'TransferOut'
+  | 'TransferIn';
 
 export interface InventoryTransaction {
   id: string;
