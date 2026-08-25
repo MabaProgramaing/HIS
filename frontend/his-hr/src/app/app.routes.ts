@@ -440,6 +440,15 @@ export const appRoutes: Route[] = [
         path: 'predictive-analytics',
         loadComponent: () => import('./predictive-analytics/predictive-analytics.page').then((m) => m.PredictiveAnalyticsPage),
       },
+
+      { path: 'ess', loadComponent: () => import('./ess/ess.page').then((m) => m.EssPage) },
+      { path: 'mss', loadComponent: () => import('./mss/mss.page').then((m) => m.MssPage) },
+
+      { path: 'hr-tickets', loadComponent: () => import('./hr-tickets/hr-tickets.page').then((m) => m.HrTicketsPage) },
+      {
+        path: 'hr-tickets/:id',
+        loadComponent: () => import('./hr-tickets/hr-ticket-detail.page').then((m) => m.HrTicketDetailPage),
+      },
     ],
   },
 ];
