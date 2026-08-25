@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 17)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 18)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -20,7 +20,9 @@ pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`.
     Phase 5 transfer machinery) — **done, see below**.
 16. Dedicated Issue/Consumption Workflow & Report Page — **done, see below**.
 17. Cross-Entity Audit/Activity Log — **done, see below**.
-18-26. (not yet started — see the plan file for full phase descriptions)
+18. Sequential Document Numbering Service (gapless PO/GRN/CycleCount/Transfer numbers, replacing the
+    Guid-suffix scheme) — **done, see below**.
+19-26. (not yet started — see the plan file for full phase descriptions)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -84,6 +86,123 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 18 of the second roadmap: Sequential Document Numbering Service.** Purchase Orders, Goods
+  Receipts, Cycle Counts, and Warehouse Transfers previously got their document numbers from an
+  inline per-handler `Func<Guid,string>` factory shaped like
+  `$"PO-{utcNow:yyyyMMdd}-{newGuid.ToString()[^8..].ToUpperInvariant()}"` -- fully automatic (no user
+  ever types a number) but not a real sequential/gapless counter, which is what a hospital's
+  finance/audit process expects (`PO-2026-000123`, incrementing by 1, no gaps) rather than a
+  random-looking Guid suffix. Every call site of that pattern
+  (`CreatePurchaseOrderCommandHandler`, `CreateGoodsReceiptCommandHandler`,
+  `CreateCycleCountCommandHandler`, `CreateWarehouseTransferCommandHandler` -- confirmed to be the
+  complete list via a repo-wide grep for the `yyyyMMdd`/Guid-suffix pattern across
+  `Features/Inventory/**`) now calls the new generator instead. Issues from Phase 16 were checked and
+  confirmed to have no document number of their own -- they're ledger transactions, not a separate
+  document type -- so no `"ISSUE"` key was needed, matching the phase's scope note.
+  - **New domain entity:** `GreenLand.Domain.Entities.Shared.DocumentSequence`
+    (`backend/src/Core/GreenLand.Domain/Entities/Shared/DocumentSequence.cs`), in the same
+    `Entities/Shared` folder as Phase 17's `AuditLog` since it's cross-cutting infrastructure, not
+    inventory-specific (the mechanism itself is reusable by any future module that needs sequential
+    numbers). Composite primary key `(DocumentTypeKey, Year)` -- a string key like `"PO"` plus the
+    calendar year -- rather than a surrogate `Guid`, because that pair is exactly what every lookup
+    and the atomic `UPDATE...RETURNING` statement targets; a synthetic id would add nothing but an
+    extra lookup. Not an `AuditableEntity`: a pure counter has no meaningful "who last touched this
+    row" history (every mutation is the same kind of increment) and no soft-delete concept. No
+    `RowVersion`/concurrency token, because the concurrency strategy chosen (see below) doesn't need
+    one -- optimistic concurrency was considered and deliberately rejected in favor of a single atomic
+    statement, explained next.
+  - **The atomic-increment mechanism, and why it's safe:** `DocumentNumberGenerator`
+    (`backend/src/Infrastructure/GreenLand.Persistence/DocumentNumberGenerator.cs`) issues one raw SQL
+    `UPDATE ... SET "LastValue" = "LastValue" + 1 WHERE "DocumentTypeKey" = @key AND "Year" = @year
+    RETURNING "LastValue"` per call, via EF Core's `Database.SqlQueryRaw<int>`. This was chosen over
+    the alternative "read `LastValue` in C#, increment, `SaveChangesAsync`" EF round trip because that
+    naive approach has a genuine race window: two concurrent requests can both read `LastValue = 5`,
+    both compute `6`, and both hand out `...-000006` -- a real duplicate-number bug, not a hypothetical
+    one. A single `UPDATE...RETURNING` statement is different in kind: as far as Postgres's row-level
+    MVCC locking is concerned (and SQLite's file-level write lock), the increment-and-read happens as
+    one indivisible unit -- the database itself serializes two concurrent `UPDATE`s against the same
+    primary key, so there is no window in which two callers can observe the same `LastValue` before
+    incrementing it. This is a real, structural guarantee under Postgres, not merely "worked in
+    testing." An EF Core optimistic-concurrency `RowVersion` + retry-on-`DbUpdateConcurrencyException`
+    loop was considered and rejected as the primary mechanism -- it's also a legitimate way to solve
+    this, but it requires an actual retry loop to be correct (a single un-retried attempt is not safe)
+    and costs at least two round trips per attempt versus one statement here.
+  - **First-use / lazy row creation, not pre-seeding:** an `INSERT ... ON CONFLICT ("DocumentTypeKey",
+    "Year") DO NOTHING` immediately precedes the `UPDATE`, so no migration data-seeding step is
+    required for any of the four document types -- the very first call for a new key (or the first
+    call of a new calendar year) creates a fresh `LastValue = 0` row, and the following `UPDATE`
+    increments it to `1`, producing `...-000001`. This was chosen over pre-seeding rows at `LastValue =
+    0` in the migration because it needs zero maintenance when a fifth document type is added later
+    (no migration to remember to update) and produces byte-identical behavior either way.
+  - **Year-rollover behavior:** falls directly out of the same mechanism rather than being a special
+    case -- the `WHERE` clause is always keyed on the *current* year, so on January 1st there is no
+    existing row for the new year yet, the `ON CONFLICT DO NOTHING` insert creates a fresh `LastValue =
+    0` row for that new year, and the `UPDATE` increments only that row to `1`. The prior year's row
+    and its final `LastValue` are left completely untouched -- queryable forever as history -- rather
+    than being reset in place, so a report asking "how many purchase orders did we raise in 2026" can
+    still be answered after the rollover to 2027.
+  - **Historical documents keep their old-format numbers -- no backfill, and this is deliberate.**
+    Every `PO-20260825-6761E3CE`-style number already persisted before this phase is untouched;
+    renumbering history was explicitly out of scope per the phase brief because it's destructive and
+    audit-hostile (a document's number changing after the fact is exactly the kind of thing a
+    hospital's finance/audit process cannot tolerate). Only documents created from this point forward
+    get the new `PREFIX-YYYY-NNNNNN` format.
+  - **Table-name resolution quirk found and fixed during this phase:** the first implementation
+    hardcoded `shared."DocumentSequences"` (mirroring `AuditLogConfiguration`'s
+    `ToTable("DocumentSequences", "shared")`), which works against real Postgres but failed every test
+    with `SQLite Error 1: no such table: shared.DocumentSequences` -- SQLite has no schema/ATTACH
+    concept for a plain connection, and EF Core's Sqlite provider silently drops the configured schema
+    and creates a bare `DocumentSequences` table instead of either qualifying it or joining
+    schema+table into one dotted identifier. The fix resolves the actual table name from
+    `dbContext.Model.FindEntityType(...)` at runtime and only prefixes the schema when the active
+    provider is not Sqlite (`dbContext.Database.ProviderName`), so the same generator code runs
+    correctly against both providers without an `#if`. A second, unrelated issue surfaced in the same
+    pass: `UPDATE ... RETURNING` is non-composable SQL, so EF's normal `SqlQueryRaw<T>().SingleAsync()`
+    failed with "'FromSql' or 'SqlQuery' was called with non-composable SQL" (EF tries to wrap the
+    query in an outer `SELECT` to apply a row limit for `SingleAsync`, which cannot wrap a bare
+    `UPDATE`). Fixed by manually enumerating the `IAsyncEnumerable<int>` the `RETURNING` clause
+    produces instead of composing a LINQ terminal operator over it.
+  - **DI registration:** `IDocumentNumberGenerator` -> `DocumentNumberGenerator`, registered `Scoped`
+    in `GreenLand.Persistence/DependencyInjection.cs` immediately next to `IInventoryConcurrencyLock`
+    (same file, same lifetime, same reasoning -- it needs the request-scoped `ApplicationDbContext`).
+  - **Testing, and the honest concurrency-test gap:** new
+    `backend/tests/GreenLand.Application.Tests/Features/Shared/DocumentNumbering/DocumentNumberGeneratorTests.cs`
+    covers: first call returns `...-000001`; sequential calls increment without gaps; different
+    document-type keys have fully independent counters; year rollover resets to `1` for the new year
+    while leaving the old year's `LastValue` queryable and unchanged (verified by directly reading the
+    2026 row back out of `DbContext.DocumentSequences` after rolling the fixture's clock to 2027 via a
+    new `MutableDateTimeProvider` test double); and a `Task.WhenAll`-based concurrent-calls test
+    asserting 20 parallel calls for the same key produce 20 unique, gapless numbers. **That last test
+    passed, but it does not prove Postgres-equivalent concurrency safety, and this is stated plainly
+    rather than glossed over:** xUnit's `SqliteInMemoryFixture` runs every test against one SQLite
+    in-memory connection in one process, and SQLite's own file-level write lock (or, for `:memory:`,
+    the single connection itself) serializes every statement regardless of what the test does --
+    `Task.WhenAll` against one SQLite connection cannot exercise the same multi-connection, genuinely
+    concurrent contention that separate Postgres connections from separate application server
+    instances would see in production. The test demonstrates the generator's *logic* is
+    correct (it does the right INSERT-then-UPDATE-RETURNING sequence and returns the right value each
+    time), and it demonstrates no client-side bug introduces duplicates -- but the actual
+    concurrency *safety guarantee* rests on Postgres's documented row-locking behavior for
+    `UPDATE...RETURNING`, not on this SQLite test. This gap is disclosed here and in the test file's
+    doc comments rather than claimed as proven. Existing tests for the four affected handlers were
+    updated to inject the real `DocumentNumberGenerator` (wired to a new settable
+    `MutableDateTimeProvider` via the fixture's new `DocumentNumberClock`/`DocumentNumberGenerator`
+    properties) instead of the removed Guid-suffix `IDateTimeProvider` usage; no test asserted on the
+    literal old number format, so no test needed updating for the format change itself beyond the
+    constructor signature changes.
+  - **EF migration:** `20260825182800_AddDocumentSequence`, creating `shared."DocumentSequences"`
+    with composite PK `(DocumentTypeKey, Year)` -- read and confirmed sane (a plain `CREATE TABLE`, no
+    seed data, matching the lazy-first-use approach above).
+  - **Verification:** `dotnet build GreenLand.slnx -c Release` -- 0 errors, 6 pre-existing unrelated
+    warnings (API versioning analyzer suggestions, untouched by this phase). `dotnet test
+    GreenLand.slnx -c Release --no-build` run three consecutive times: **545/545** passed each run in
+    `GreenLand.Domain.Tests`, **489/489** passed each run in `GreenLand.Application.Tests` (1034/1034
+    total, all three runs identical). `npx nx run-many --target=lint,test,build
+    --projects=his-inventory --skip-nx-cache` from `frontend/` -- clean lint, 2/2 Jest tests passed,
+    production build succeeded; expected, since the number-format change is invisible to the frontend
+    (it only ever displays whatever `Number` string the backend returns) and no frontend file was
+    touched this phase.
 
 - **Phase 17 of the second roadmap: Cross-Entity Audit/Activity Log.** The user asked for "a real
   working log for the user who does the things" -- a genuine, hospital-appropriate "who did what

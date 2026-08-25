@@ -48,7 +48,7 @@ public class ListGoodsReceiptsQueryHandlerTests : IDisposable
         var lineId = po.Lines.First().Id;
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new CreateGoodsReceiptCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock);
+        var handler = new CreateGoodsReceiptCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock, _fixture.DocumentNumberGenerator);
 
         var result = await handler.Handle(
             new CreateGoodsReceiptCommand(po.Id, referenceNumber, [new CreateGoodsReceiptLineInput(lineId, quantity)]),

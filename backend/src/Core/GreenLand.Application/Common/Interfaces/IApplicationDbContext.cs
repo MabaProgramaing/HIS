@@ -20,6 +20,8 @@ public interface IApplicationDbContext
 
     DbSet<AuditLog> AuditLogs { get; }
 
+    DbSet<DocumentSequence> DocumentSequences { get; }
+
     DbSet<MfaRecoveryCode> MfaRecoveryCodes { get; }
 
     DbSet<WebAuthnCredential> WebAuthnCredentials { get; }

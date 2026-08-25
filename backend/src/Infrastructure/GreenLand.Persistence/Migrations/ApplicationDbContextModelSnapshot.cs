@@ -13893,6 +13893,23 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("AuditLogs", "shared");
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Shared.DocumentSequence", b =>
+                {
+                    b.Property<string>("DocumentTypeKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LastValue")
+                        .HasColumnType("integer");
+
+                    b.HasKey("DocumentTypeKey", "Year");
+
+                    b.ToTable("DocumentSequences", "shared");
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Shared.MfaRecoveryCode", b =>
                 {
                     b.Property<Guid>("Id")

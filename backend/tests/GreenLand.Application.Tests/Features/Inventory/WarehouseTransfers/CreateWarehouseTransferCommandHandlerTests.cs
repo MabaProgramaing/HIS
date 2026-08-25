@@ -38,7 +38,7 @@ public class CreateWarehouseTransferCommandHandlerTests : IDisposable
     }
 
     private CreateWarehouseTransferCommandHandler CreateHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider(), _fixture.ConcurrencyLock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, _fixture.DocumentNumberGenerator);
 
     private async Task PostOpeningBalanceAsync(Guid itemId, Guid warehouseId, decimal quantity)
     {

@@ -48,7 +48,7 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
     }
 
     private CreateGoodsReceiptCommandHandler CreateHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock, _fixture.DocumentNumberGenerator);
 
     [Fact]
     public async Task Handle_FullReceipt_PostsReceiptTransactionAndCompletesPurchaseOrder()

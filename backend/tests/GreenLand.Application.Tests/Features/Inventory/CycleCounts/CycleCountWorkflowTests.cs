@@ -45,7 +45,7 @@ public class CycleCountWorkflowTests : IDisposable
     }
 
     private CreateCycleCountCommandHandler CreateCreateHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator);
 
     private StartCycleCountCommandHandler CreateStartHandler() => new(_fixture.DbContext, _fixture.UnitOfWork);
 

@@ -35,7 +35,7 @@ public class CreatePurchaseOrderCommandHandlerTests : IDisposable
     }
 
     private CreatePurchaseOrderCommandHandler CreateHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator);
 
     private CreatePurchaseOrderCommand ValidCommand() => new(
         _supplierId, _warehouseId, [new CreatePurchaseOrderLineInput(_itemId, 10m)]);
