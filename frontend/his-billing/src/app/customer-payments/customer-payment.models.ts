@@ -15,6 +15,7 @@ export interface CustomerPayment {
 
 export interface RecordCustomerPaymentRequest {
   salesInvoiceId: string;
+  amount: number;
   paymentDate: string;
   cashAccountId: string;
   description: string | null;

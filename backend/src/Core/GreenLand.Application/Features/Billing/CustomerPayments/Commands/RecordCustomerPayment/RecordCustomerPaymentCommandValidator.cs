@@ -7,6 +7,7 @@ public sealed class RecordCustomerPaymentCommandValidator : AbstractValidator<Re
     public RecordCustomerPaymentCommandValidator()
     {
         RuleFor(x => x.SalesInvoiceId).NotEmpty();
+        RuleFor(x => x.Amount).GreaterThan(0m);
         RuleFor(x => x.CashAccountId).NotEmpty();
     }
 }

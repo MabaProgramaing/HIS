@@ -15,6 +15,7 @@ export interface SupplierPayment {
 
 export interface RecordSupplierPaymentRequest {
   purchaseInvoiceId: string;
+  amount: number;
   paymentDate: string;
   cashAccountId: string;
   description: string | null;

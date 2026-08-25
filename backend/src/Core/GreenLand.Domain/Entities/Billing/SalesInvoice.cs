@@ -32,7 +32,9 @@ public sealed class SalesInvoice : AuditableEntity
 
     public Guid? VoidJournalEntryId { get; private set; }
 
-    public Guid? PaymentId { get; private set; }
+    public decimal AmountPaid { get; private set; }
+
+    public decimal Balance => Amount - AmountPaid;
 
     private SalesInvoice()
     {
@@ -110,15 +112,22 @@ public sealed class SalesInvoice : AuditableEntity
         Status = SalesInvoiceStatus.Cancelled;
     }
 
-    /// <summary>Only reachable from Posted, and only for the invoice's full amount -- this codebase
-    /// doesn't support partial payments (spec §80 Payment Allocation), so there is no intermediate
-    /// Partially Paid state to pass through.</summary>
-    public void MarkPaid(Guid paymentId)
+    /// <summary>Reachable from Posted or PartiallyPaid. <paramref name="amount"/> must not exceed
+    /// the remaining <see cref="Balance"/> -- overpayment is rejected outright (spec §79's Overpaid
+    /// status is not built) rather than silently accepted and left for someone to reconcile later.
+    /// Transitions to Paid once the balance reaches zero, otherwise PartiallyPaid.</summary>
+    public void ApplyPayment(decimal amount)
     {
-        if (Status != SalesInvoiceStatus.Posted)
-            throw new InvalidOperationException($"Cannot mark an invoice in {Status} status as paid -- only a Posted invoice can be paid.");
+        if (Status is not (SalesInvoiceStatus.Posted or SalesInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot apply a payment to an invoice in {Status} status -- it must be Posted or PartiallyPaid.");
 
-        Status = SalesInvoiceStatus.Paid;
-        PaymentId = paymentId;
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Payment amount must be greater than zero.");
+
+        if (amount > Balance)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Payment of {amount} would exceed the remaining balance of {Balance}.");
+
+        AmountPaid += amount;
+        Status = Balance == 0 ? SalesInvoiceStatus.Paid : SalesInvoiceStatus.PartiallyPaid;
     }
 }

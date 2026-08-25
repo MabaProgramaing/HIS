@@ -26,6 +26,8 @@ public sealed class CustomerPaymentConfiguration : IEntityTypeConfiguration<Cust
         builder.HasOne<JournalEntry>().WithMany().HasForeignKey(p => p.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(p => p.Number).IsUnique();
-        builder.HasIndex(p => p.SalesInvoiceId).IsUnique();
+
+        // Not unique -- partial payments mean an invoice can have more than one payment applied.
+        builder.HasIndex(p => p.SalesInvoiceId);
     }
 }

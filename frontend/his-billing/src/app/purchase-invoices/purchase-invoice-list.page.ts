@@ -121,6 +121,7 @@ function today(): string {
                   <th>Supplier</th>
                   <th>Date</th>
                   <th>Amount</th>
+                  <th>Balance</th>
                   <th>Status</th>
                   <th class="pinv-page__actions-col">Actions</th>
                 </tr>
@@ -131,6 +132,7 @@ function today(): string {
                   <td>{{ invoice.supplierCode }} -- {{ invoice.supplierName }}</td>
                   <td>{{ invoice.invoiceDate }}</td>
                   <td>{{ invoice.amount | number: '1.2-2' }}</td>
+                  <td>{{ invoice.amount - invoice.amountPaid | number: '1.2-2' }}</td>
                   <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="invoice.status" /></td>
                   <td class="pinv-page__actions-col">
                     @if (invoice.status === 'Draft') {
@@ -191,10 +193,11 @@ export class PurchaseInvoiceListPage {
     return account ? `${account.code} -- ${account.name}` : '';
   }
 
-  protected statusSeverity(status: PurchaseInvoiceStatus): 'secondary' | 'success' | 'info' | 'danger' {
+  protected statusSeverity(status: PurchaseInvoiceStatus): 'secondary' | 'success' | 'info' | 'warn' | 'danger' {
     if (status === 'Draft') return 'secondary';
     if (status === 'Posted') return 'success';
     if (status === 'Paid') return 'info';
+    if (status === 'PartiallyPaid') return 'warn';
     return 'danger';
   }
 

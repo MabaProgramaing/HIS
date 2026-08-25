@@ -18,9 +18,13 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
         if (invoice is null)
             return Result.Failure<Guid>(Error.NotFound("SupplierPayment.InvalidInvoice", $"Purchase invoice '{request.PurchaseInvoiceId}' was not found."));
 
-        if (invoice.Status != PurchaseInvoiceStatus.Posted)
+        if (invoice.Status is not (PurchaseInvoiceStatus.Posted or PurchaseInvoiceStatus.PartiallyPaid))
             return Result.Failure<Guid>(Error.Validation(
-                "SupplierPayment.InvoiceNotPosted", $"Cannot record a payment against an invoice in {invoice.Status} status -- it must be Posted."));
+                "SupplierPayment.InvoiceNotPosted", $"Cannot record a payment against an invoice in {invoice.Status} status -- it must be Posted or PartiallyPaid."));
+
+        if (request.Amount > invoice.Balance)
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierPayment.ExceedsBalance", $"Payment of {request.Amount} would exceed the invoice's remaining balance of {invoice.Balance}."));
 
         var cashAccount = await dbContext.Accounts.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == request.CashAccountId, cancellationToken);
@@ -56,8 +60,8 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.PayableAccountId, invoice.Amount, 0m, baseCurrency.Code, 1m, invoice.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, 0m, invoice.Amount, baseCurrency.Code, 1m, 0m, invoice.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(invoice.PayableAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
+            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -66,9 +70,9 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
             payment = SupplierPayment.Create(
                 id => $"PMT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 invoice.SupplierId, invoice.Id, invoice.FiscalPeriodId, request.PaymentDate,
-                request.CashAccountId, invoice.Amount, journalEntry.Id, request.Description);
+                request.CashAccountId, request.Amount, journalEntry.Id, request.Description);
 
-            invoice.MarkPaid(payment.Id);
+            invoice.ApplyPayment(request.Amount);
         }
         catch (InvalidOperationException ex)
         {

@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus full-amount Customer/Supplier Payments settling invoices and posting their own Cash-side entry (spec §78 Payment Engine); no line items/tax/partial payments/many-to-many Payment Allocation (§80)/aging/credit-limit enforcement, no supplier advances/credit notes/reconciliation (spec §14) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), each payment posting its own Cash-side entry (spec §78 Payment Engine, §79 Payment Status); no line items/tax, no many-to-many Payment Allocation (§80 -- still one invoice per payment, not one payment settling several invoices), no aging/credit-limit enforcement, no supplier advances/credit notes/reconciliation (spec §14) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -462,7 +462,8 @@ next move: fully within Billing's own domain, symmetric to the AR/AP pattern alr
   `info` severity, distinct from the `success` used for Posted), and their per-status action buttons
   naturally show nothing for a Paid invoice, since Post/Void/Cancel are all gated to other statuses.
 
-**Not** part of this slice: partial payments, many-to-many Payment Allocation (spec §80 -- one
+**Not** part of this slice (at the time it was written -- partial payments, one of these, closed in
+the very next slice below): partial payments, many-to-many Payment Allocation (spec §80 -- one
 payment settling several invoices, or one invoice settled by several payments), multiple payment
 methods beyond a generic posting account (spec §78 lists Cash/Bank Transfer/Cheque/Card/Wallet/
 Gateway as distinct method types; this slice treats them all as "pick a posting account"), Payment
@@ -470,6 +471,61 @@ Status beyond binary Posted-or-Paid (no Overpaid/Refunded), and a Refund Engine 
 invoice also cannot currently be un-paid or voided -- unwinding a payment would require reversing
 both its own Journal Entry and (if desired) the original invoice's, a workflow this slice doesn't
 build.
+
+## Vertical slice done end-to-end: Partial Payments (many payments settling one invoice)
+
+The tenth slice, and the "many payments -> one invoice" half of spec §80's Payment Allocation --
+deliberately not the full many-to-many model (the reverse direction, one payment settling several
+invoices, is still not built), since that's a much bigger data-model change than a single slice
+should take on. This directly extends the Payments slice just above rather than introducing new
+top-level features.
+
+- **Domain**: added `PartiallyPaid` to both `SalesInvoiceStatus` and `PurchaseInvoiceStatus`
+  (Draft/Posted/Voided/Cancelled/Paid/PartiallyPaid, stored as strings so adding a new member needs
+  no data migration for existing rows). Replaced `MarkPaid(paymentId)` with `ApplyPayment(amount)`
+  on both invoice aggregates: reachable from Posted *or* PartiallyPaid, rejects an amount exceeding
+  the remaining `Balance` (`Amount - AmountPaid`) outright rather than accepting an overpayment
+  (spec §79's Overpaid status still isn't built), and transitions to Paid once the balance reaches
+  exactly zero or PartiallyPaid otherwise. The single `PaymentId` field each invoice had is gone --
+  with multiple payments now possible per invoice, a single FK on the invoice doesn't work; the
+  reverse lookup goes through `CustomerPayment`/`SupplierPayment`'s own invoice-id FK instead.
+- **`RecordCustomerPaymentCommandHandler`/`RecordSupplierPaymentCommandHandler`**: `Amount` is now
+  a caller-supplied field on the command (previously always the invoice's full amount), validated
+  against the invoice's current `Balance` before attempting the domain call, so the API returns a
+  clear `CustomerPayment.ExceedsBalance`/`SupplierPayment.ExceedsBalance` error naming both numbers
+  rather than a generic validation failure.
+- **Persistence**: the unique index on `CustomerPayments.SalesInvoiceId` /
+  `SupplierPayments.PurchaseInvoiceId` (which had enforced "at most one payment per invoice") was
+  relaxed to a non-unique index -- multiple payments per invoice are now the whole point. Migration
+  `AddPartialPayments` drops `PaymentId`, adds `AmountPaid` (`NOT NULL DEFAULT 0`, so no data loss
+  for existing rows), and updates the indexes; the two already-`Paid` demo invoices from the prior
+  slice had their `AmountPaid` backfilled to match their `Amount` via a one-off `UPDATE` after the
+  migration, since a default of 0 would otherwise leave a `Paid` invoice showing an inconsistent
+  zero balance-paid.
+- **Frontend**: both invoice list screens gained a Balance column (`Amount - AmountPaid`, computed
+  client-side) and `PartiallyPaid` status-tag handling (`warn` severity -- note PrimeNG's `TagSeverity`
+  union uses `'warn'`, not `'warning'`, caught by a build failure before it shipped). Both payment
+  screens gained an Amount input that auto-fills to the selected invoice's remaining balance when an
+  invoice is picked, editable downward for a partial payment; the invoice picker now includes
+  PartiallyPaid invoices alongside Posted ones, and shows each invoice's remaining balance in its
+  label instead of its full amount.
+
+**Verified for real, including the overpayment-rejection path specifically** (not just the happy
+path): `dotnet build`/`dotnet test` clean (Domain 534/534 -- 6 new; Application 453/453 -- 4 new,
+all green after fixing the tests that referenced the removed `MarkPaid`/`PaymentId`); `nx run
+his-billing:build:development` clean (one real compile error caught and fixed along the way: the
+`'warning'` vs `'warn'` TagSeverity mismatch above); migration applied and the two existing Paid
+demo invoices backfilled; full flow smoke-tested against the live API -- created a fresh $1000
+invoice, posted it, paid $400 (confirmed `PartiallyPaid`, balance $600), attempted a $700 payment
+against the $600 remaining balance and confirmed it was rejected with the exact expected error
+message, then paid the remaining $600 and confirmed the invoice reached `Paid` with both payment
+records present; confirmed via `psql` that both journal entries are independently balanced and
+`Posted`; confirmed the Balance column and PartiallyPaid status tag render correctly in the browser
+for a live PartiallyPaid invoice.
+
+**Not** part of this slice: the reverse half of Payment Allocation (one payment settling several
+invoices), multiple payment methods, Overpaid/Refunded status, and a Refund Engine -- all still
+outstanding from the prior slice's exclusions list, unchanged by this one.
 
 ## Session log
 
@@ -703,3 +759,32 @@ build.
   revaluation (still blocked on AR/AP staying base-currency-only, so lower priority until that
   changes), or (c) Step 10 (Inventory accounting integration, now understood to need a Valuation
   Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-25 (continued)
+- Continued same-day: chose the "many payments -> one invoice" half of (a) Payment Allocation --
+  a well-scoped extension of the Payments slice just landed, versus the full many-to-many model
+  which would be a much bigger data-model change (a payment allocated across several invoices, or
+  an invoice settled by a payment that also covers others) than a single slice should take on.
+  Replaced full-amount-only `MarkPaid` with `ApplyPayment(amount)` on both invoice aggregates,
+  added `PartiallyPaid` status and `AmountPaid`/`Balance`, and updated both payment handlers to
+  accept a caller-supplied (possibly partial) amount validated against the invoice's remaining
+  balance (see "Vertical slice: Partial Payments" above for full detail).
+- Removed the invoice's single `PaymentId` field entirely, since multiple payments per invoice
+  broke the one-FK-per-invoice model it relied on; also relaxed the unique index on
+  `CustomerPayments.SalesInvoiceId`/`SupplierPayments.PurchaseInvoiceId` that had enforced
+  "at most one payment per invoice" in the prior slice. Migration `AddPartialPayments` applied,
+  including a data backfill for the two already-Paid demo invoices so their `AmountPaid` didn't
+  silently show as zero after the schema change.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 534/534, Application 453/453);
+  `nx run his-billing:build:development` clean after catching and fixing a real PrimeNG API
+  mismatch (`TagSeverity` uses `'warn'`, not `'warning'`); full flow smoke-tested against the live
+  API end-to-end including the overpayment-rejection path specifically, not just the happy path --
+  created a $1000 invoice, paid $400 (confirmed PartiallyPaid), attempted to overpay by $100 and
+  confirmed the exact rejection, then paid the remaining $600 and confirmed both payments exist and
+  the invoice reached Paid; confirmed via `psql` both journal entries are independently balanced;
+  confirmed the new Balance column and PartiallyPaid tag render correctly in the browser.
+- Payment Allocation's first half (partial payments) is done. Next-session candidates: (a) the
+  reverse half of Payment Allocation (one payment settling several invoices -- now a clearly bigger
+  undertaking having just built the other half, still not attempted), (b) FX gain/loss + revaluation
+  (still blocked on AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting
+  integration, needs a Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.

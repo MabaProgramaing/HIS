@@ -1,4 +1,4 @@
-export type PurchaseInvoiceStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled' | 'Paid';
+export type PurchaseInvoiceStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled' | 'Paid' | 'PartiallyPaid';
 
 export interface PurchaseInvoice {
   id: string;
@@ -12,6 +12,7 @@ export interface PurchaseInvoice {
   payableAccountId: string;
   expenseAccountId: string;
   amount: number;
+  amountPaid: number;
   status: PurchaseInvoiceStatus;
   journalEntryId: string | null;
   voidJournalEntryId: string | null;

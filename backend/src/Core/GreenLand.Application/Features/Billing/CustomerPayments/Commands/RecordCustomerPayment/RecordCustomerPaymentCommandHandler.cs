@@ -6,13 +6,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerPayment;
 
-/// <summary>Builds and posts a Journal Entry (Dr Cash, Cr Receivable) and marks the invoice Paid in
-/// one call -- the AR mirror of <c>PostSalesInvoiceCommandHandler</c>, except the source document
-/// here is the payment itself rather than a draft invoice awaiting a separate post step. The journal
-/// entry's SourceId references the invoice being paid (known upfront), not the payment record's own
-/// id (which doesn't exist until after the journal entry is built) -- still meaningful traceability
-/// since this codebase allows at most one payment per invoice (full-payment-only, spec §80 Payment
-/// Allocation's many-to-many model is not built).</summary>
+/// <summary>Builds and posts a Journal Entry (Dr Cash, Cr Receivable) for the requested amount and
+/// applies it to the invoice (Posted/PartiallyPaid -> PartiallyPaid/Paid) in one call -- the AR
+/// mirror of <c>PostSalesInvoiceCommandHandler</c>, except the source document here is the payment
+/// itself rather than a draft invoice awaiting a separate post step. The journal entry's SourceId
+/// references the invoice being paid (known upfront), not the payment record's own id (which
+/// doesn't exist until after the journal entry is built) -- an invoice can now have several
+/// payments applied against it (partial payments), so SourceId alone doesn't uniquely identify
+/// which payment produced this entry, but it's still the most useful traceability link available.</summary>
 public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<RecordCustomerPaymentCommand, Result<Guid>>
 {
@@ -23,9 +24,13 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
         if (invoice is null)
             return Result.Failure<Guid>(Error.NotFound("CustomerPayment.InvalidInvoice", $"Sales invoice '{request.SalesInvoiceId}' was not found."));
 
-        if (invoice.Status != SalesInvoiceStatus.Posted)
+        if (invoice.Status is not (SalesInvoiceStatus.Posted or SalesInvoiceStatus.PartiallyPaid))
             return Result.Failure<Guid>(Error.Validation(
-                "CustomerPayment.InvoiceNotPosted", $"Cannot record a payment against an invoice in {invoice.Status} status -- it must be Posted."));
+                "CustomerPayment.InvoiceNotPosted", $"Cannot record a payment against an invoice in {invoice.Status} status -- it must be Posted or PartiallyPaid."));
+
+        if (request.Amount > invoice.Balance)
+            return Result.Failure<Guid>(Error.Validation(
+                "CustomerPayment.ExceedsBalance", $"Payment of {request.Amount} would exceed the invoice's remaining balance of {invoice.Balance}."));
 
         var cashAccount = await dbContext.Accounts.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == request.CashAccountId, cancellationToken);
@@ -65,8 +70,8 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, invoice.Amount, 0m, baseCurrency.Code, 1m, invoice.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, invoice.Amount, baseCurrency.Code, 1m, 0m, invoice.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
+            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -75,9 +80,9 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
             payment = CustomerPayment.Create(
                 id => $"RCPT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 invoice.CustomerId, invoice.Id, invoice.FiscalPeriodId, request.PaymentDate,
-                request.CashAccountId, invoice.Amount, journalEntry.Id, request.Description);
+                request.CashAccountId, request.Amount, journalEntry.Id, request.Description);
 
-            invoice.MarkPaid(payment.Id);
+            invoice.ApplyPayment(request.Amount);
         }
         catch (InvalidOperationException ex)
         {

@@ -46,9 +46,9 @@ public class RecordSupplierPaymentCommandHandlerTests : IDisposable
     private RecordSupplierPaymentCommandHandler CreateHandler() => new(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider());
 
     [Fact]
-    public async Task Handle_PostedInvoice_RecordsPaymentAndMarksInvoicePaid()
+    public async Task Handle_FullAmount_RecordsPaymentAndMarksInvoicePaid()
     {
-        var command = new RecordSupplierPaymentCommand(_postedInvoiceId, new DateOnly(2026, 1, 20), _cashAccountId, "Full settlement");
+        var command = new RecordSupplierPaymentCommand(_postedInvoiceId, 300m, new DateOnly(2026, 1, 20), _cashAccountId, "Full settlement");
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -56,7 +56,8 @@ public class RecordSupplierPaymentCommandHandlerTests : IDisposable
 
         var invoice = await _fixture.DbContext.PurchaseInvoices.FirstAsync(i => i.Id == _postedInvoiceId);
         Assert.Equal(PurchaseInvoiceStatus.Paid, invoice.Status);
-        Assert.Equal(result.Value, invoice.PaymentId);
+        Assert.Equal(300m, invoice.AmountPaid);
+        Assert.Equal(0m, invoice.Balance);
 
         var payment = await _fixture.DbContext.SupplierPayments.FirstAsync(p => p.Id == result.Value);
         Assert.Equal(300m, payment.Amount);
@@ -76,12 +77,43 @@ public class RecordSupplierPaymentCommandHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Handle_AlreadyPaidInvoice_Fails()
+    public async Task Handle_PartialAmount_MarksInvoicePartiallyPaidAndAllowsAnotherPayment()
     {
-        await CreateHandler().Handle(new RecordSupplierPaymentCommand(_postedInvoiceId, new DateOnly(2026, 1, 20), _cashAccountId, null), CancellationToken.None);
+        var first = await CreateHandler().Handle(new RecordSupplierPaymentCommand(_postedInvoiceId, 100m, new DateOnly(2026, 1, 20), _cashAccountId, null), CancellationToken.None);
+        Assert.True(first.IsSuccess);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var result = await CreateHandler().Handle(new RecordSupplierPaymentCommand(_postedInvoiceId, new DateOnly(2026, 1, 21), _cashAccountId, null), CancellationToken.None);
+        var afterFirst = await _fixture.DbContext.PurchaseInvoices.FirstAsync(i => i.Id == _postedInvoiceId);
+        Assert.Equal(PurchaseInvoiceStatus.PartiallyPaid, afterFirst.Status);
+        Assert.Equal(200m, afterFirst.Balance);
+
+        var second = await CreateHandler().Handle(new RecordSupplierPaymentCommand(_postedInvoiceId, 200m, new DateOnly(2026, 1, 25), _cashAccountId, null), CancellationToken.None);
+        Assert.True(second.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var afterSecond = await _fixture.DbContext.PurchaseInvoices.FirstAsync(i => i.Id == _postedInvoiceId);
+        Assert.Equal(PurchaseInvoiceStatus.Paid, afterSecond.Status);
+        Assert.Equal(0m, afterSecond.Balance);
+
+        Assert.Equal(2, await _fixture.DbContext.SupplierPayments.CountAsync(p => p.PurchaseInvoiceId == _postedInvoiceId));
+    }
+
+    [Fact]
+    public async Task Handle_AmountExceedingBalance_Fails()
+    {
+        var result = await CreateHandler().Handle(new RecordSupplierPaymentCommand(_postedInvoiceId, 400m, new DateOnly(2026, 1, 20), _cashAccountId, null), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("SupplierPayment.ExceedsBalance", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_AlreadyPaidInvoice_Fails()
+    {
+        await CreateHandler().Handle(new RecordSupplierPaymentCommand(_postedInvoiceId, 300m, new DateOnly(2026, 1, 20), _cashAccountId, null), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(new RecordSupplierPaymentCommand(_postedInvoiceId, 1m, new DateOnly(2026, 1, 21), _cashAccountId, null), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("SupplierPayment.InvoiceNotPosted", result.FirstError.Code);
@@ -95,7 +127,7 @@ public class RecordSupplierPaymentCommandHandlerTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var result = await CreateHandler().Handle(new RecordSupplierPaymentCommand(_postedInvoiceId, new DateOnly(2026, 1, 20), _cashAccountId, null), CancellationToken.None);
+        var result = await CreateHandler().Handle(new RecordSupplierPaymentCommand(_postedInvoiceId, 300m, new DateOnly(2026, 1, 20), _cashAccountId, null), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("SupplierPayment.PeriodClosed", result.FirstError.Code);

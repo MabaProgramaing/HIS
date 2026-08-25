@@ -32,7 +32,9 @@ public sealed class PurchaseInvoice : AuditableEntity
 
     public Guid? VoidJournalEntryId { get; private set; }
 
-    public Guid? PaymentId { get; private set; }
+    public decimal AmountPaid { get; private set; }
+
+    public decimal Balance => Amount - AmountPaid;
 
     private PurchaseInvoice()
     {
@@ -110,14 +112,20 @@ public sealed class PurchaseInvoice : AuditableEntity
         Status = PurchaseInvoiceStatus.Cancelled;
     }
 
-    /// <summary>Only reachable from Posted, and only for the invoice's full amount -- mirrors
-    /// SalesInvoice.MarkPaid (no partial-payment support, spec §80 Payment Allocation).</summary>
-    public void MarkPaid(Guid paymentId)
+    /// <summary>Mirrors SalesInvoice.ApplyPayment -- reachable from Posted or PartiallyPaid,
+    /// overpayment rejected rather than accepted.</summary>
+    public void ApplyPayment(decimal amount)
     {
-        if (Status != PurchaseInvoiceStatus.Posted)
-            throw new InvalidOperationException($"Cannot mark an invoice in {Status} status as paid -- only a Posted invoice can be paid.");
+        if (Status is not (PurchaseInvoiceStatus.Posted or PurchaseInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot apply a payment to an invoice in {Status} status -- it must be Posted or PartiallyPaid.");
 
-        Status = PurchaseInvoiceStatus.Paid;
-        PaymentId = paymentId;
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Payment amount must be greater than zero.");
+
+        if (amount > Balance)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Payment of {amount} would exceed the remaining balance of {Balance}.");
+
+        AmountPaid += amount;
+        Status = Balance == 0 ? PurchaseInvoiceStatus.Paid : PurchaseInvoiceStatus.PartiallyPaid;
     }
 }

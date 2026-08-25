@@ -21,6 +21,10 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function balanceOf(invoice: SalesInvoice): number {
+  return invoice.amount - invoice.amountPaid;
+}
+
 @Component({
   selector: 'his-billing-customer-payment-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,7 +50,7 @@ function today(): string {
         <header class="cpay-page__header">
           <div>
             <h1>Customer Payments</h1>
-            <p class="cpay-page__subtitle">Recording a payment settles a Posted invoice in full and posts its Journal Entry (Dr Cash, Cr Receivable) immediately -- there is no separate draft/post step, and partial payments are not supported.</p>
+            <p class="cpay-page__subtitle">Recording a payment settles part or all of a Posted/PartiallyPaid invoice and posts its Journal Entry (Dr Cash, Cr Receivable) immediately -- there is no separate draft/post step. The amount defaults to the invoice's remaining balance but can be reduced for a partial payment.</p>
           </div>
         </header>
 
@@ -55,29 +59,33 @@ function today(): string {
             <div class="cpay-page__row">
               <label class="cpay-page__field">
                 Invoice <span class="cpay-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="salesInvoiceId" [options]="unpaidInvoices()" optionLabel="number" optionValue="id" placeholder="Select invoice...">
+                <p-select [options]="unpaidInvoices()" optionLabel="number" optionValue="id" placeholder="Select invoice..." [ngModel]="selectedInvoiceId()" (ngModelChange)="onInvoiceChange($event)" [ngModelOptions]="{ standalone: true }">
                   <ng-template #selectedItem let-selected>{{ invoiceLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ invoiceLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="cpay-page__field">
+                Amount <span class="cpay-page__required" aria-hidden="true">*</span>
+                <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
+              </label>
+              <label class="cpay-page__field">
                 Payment Date <span class="cpay-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="paymentDate" placeholder="YYYY-MM-DD" />
               </label>
-              <label class="cpay-page__field">
-                Cash / Bank Account <span class="cpay-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
             </div>
+            <label class="cpay-page__field">
+              Cash / Bank Account <span class="cpay-page__required" aria-hidden="true">*</span>
+              <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+              </p-select>
+            </label>
             <label class="cpay-page__field">
               Description
               <input pInputText formControlName="description" />
             </label>
             <div class="cpay-page__form-actions">
-              <p-button type="submit" [loading]="recording()" [disabled]="form.invalid" label="Record Payment" />
+              <p-button type="submit" [loading]="recording()" [disabled]="form.invalid || selectedInvoiceId() === null" label="Record Payment" />
             </div>
           </form>
         </p-card>
@@ -128,12 +136,13 @@ export class CustomerPaymentListPage {
   protected readonly invoices = signal<SalesInvoice[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly recording = signal(false);
+  protected readonly selectedInvoiceId = signal<string | null>(null);
 
-  protected readonly unpaidInvoices = computed(() => this.invoices().filter((i) => i.status === 'Posted'));
+  protected readonly unpaidInvoices = computed(() => this.invoices().filter((i) => i.status === 'Posted' || i.status === 'PartiallyPaid'));
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
 
   protected readonly form = this.formBuilder.nonNullable.group({
-    salesInvoiceId: [null as string | null, Validators.required],
+    amount: [0, [Validators.required, Validators.min(0.01)]],
     paymentDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     cashAccountId: [null as string | null, Validators.required],
     description: [''],
@@ -146,21 +155,30 @@ export class CustomerPaymentListPage {
   }
 
   protected invoiceLabel(invoice: SalesInvoice | undefined): string {
-    return invoice ? `${invoice.number} -- ${invoice.customerCode} (${invoice.amount.toFixed(2)})` : '';
+    return invoice ? `${invoice.number} -- ${invoice.customerCode} (balance ${balanceOf(invoice).toFixed(2)})` : '';
   }
 
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
   }
 
+  protected onInvoiceChange(invoiceId: string | null): void {
+    this.selectedInvoiceId.set(invoiceId);
+
+    const invoice = this.invoices().find((i) => i.id === invoiceId);
+    this.form.patchValue({ amount: invoice ? balanceOf(invoice) : 0 });
+  }
+
   protected save(): void {
-    if (this.form.invalid) {
+    const invoiceId = this.selectedInvoiceId();
+
+    if (this.form.invalid || invoiceId === null) {
       return;
     }
 
     const value = this.form.getRawValue();
 
-    if (value.salesInvoiceId === null || value.cashAccountId === null) {
+    if (value.cashAccountId === null) {
       return;
     }
 
@@ -169,7 +187,8 @@ export class CustomerPaymentListPage {
     this.customerPaymentService
       .record(
         {
-          salesInvoiceId: value.salesInvoiceId,
+          salesInvoiceId: invoiceId,
+          amount: value.amount,
           paymentDate: value.paymentDate,
           cashAccountId: value.cashAccountId,
           description: value.description || null,
@@ -179,7 +198,8 @@ export class CustomerPaymentListPage {
       .subscribe({
         next: () => {
           this.toastService.success('Payment recorded.');
-          this.form.reset({ paymentDate: today(), description: '' });
+          this.form.reset({ amount: 0, paymentDate: today(), description: '' });
+          this.selectedInvoiceId.set(null);
           this.recording.set(false);
           this.loadPayments();
           this.salesInvoiceService.list().subscribe((invoices) => this.invoices.set(invoices));

@@ -363,8 +363,7 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("Number")
                         .IsUnique();
 
-                    b.HasIndex("SalesInvoiceId")
-                        .IsUnique();
+                    b.HasIndex("SalesInvoiceId");
 
                     b.ToTable("CustomerPayments", "billing");
                 });
@@ -774,6 +773,10 @@ namespace GreenLand.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<decimal>("AmountPaid")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -811,9 +814,6 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("character varying(64)");
 
                     b.Property<Guid>("PayableAccountId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("PaymentId")
                         .HasColumnType("uuid");
 
                     b.Property<byte[]>("RowVersion")
@@ -864,6 +864,10 @@ namespace GreenLand.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<decimal>("AmountPaid")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -899,9 +903,6 @@ namespace GreenLand.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
-
-                    b.Property<Guid?>("PaymentId")
-                        .HasColumnType("uuid");
 
                     b.Property<Guid>("ReceivableAccountId")
                         .HasColumnType("uuid");
@@ -1076,8 +1077,7 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("Number")
                         .IsUnique();
 
-                    b.HasIndex("PurchaseInvoiceId")
-                        .IsUnique();
+                    b.HasIndex("PurchaseInvoiceId");
 
                     b.HasIndex("SupplierId");
 

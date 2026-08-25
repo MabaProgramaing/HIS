@@ -7,6 +7,7 @@ public sealed class RecordSupplierPaymentCommandValidator : AbstractValidator<Re
     public RecordSupplierPaymentCommandValidator()
     {
         RuleFor(x => x.PurchaseInvoiceId).NotEmpty();
+        RuleFor(x => x.Amount).GreaterThan(0m);
         RuleFor(x => x.CashAccountId).NotEmpty();
     }
 }

@@ -16,7 +16,9 @@ public sealed class SalesInvoiceConfiguration : IEntityTypeConfiguration<SalesIn
         builder.Property(i => i.InvoiceDate).IsRequired();
         builder.Property(i => i.Description).HasMaxLength(1000);
         builder.Property(i => i.Amount).HasPrecision(18, 4).IsRequired();
+        builder.Property(i => i.AmountPaid).HasPrecision(18, 4).IsRequired();
         builder.Property(i => i.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
+        builder.Ignore(i => i.Balance);
 
         builder.Property(i => i.CreatedAt).IsRequired();
         builder.Property(i => i.RowVersion).IsConcurrencyToken();

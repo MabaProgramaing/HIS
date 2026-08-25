@@ -121,6 +121,7 @@ function today(): string {
                   <th>Customer</th>
                   <th>Date</th>
                   <th>Amount</th>
+                  <th>Balance</th>
                   <th>Status</th>
                   <th class="inv-page__actions-col">Actions</th>
                 </tr>
@@ -131,6 +132,7 @@ function today(): string {
                   <td>{{ invoice.customerCode }} -- {{ invoice.customerName }}</td>
                   <td>{{ invoice.invoiceDate }}</td>
                   <td>{{ invoice.amount | number: '1.2-2' }}</td>
+                  <td>{{ invoice.amount - invoice.amountPaid | number: '1.2-2' }}</td>
                   <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="invoice.status" /></td>
                   <td class="inv-page__actions-col">
                     @if (invoice.status === 'Draft') {
@@ -191,10 +193,11 @@ export class SalesInvoiceListPage {
     return account ? `${account.code} -- ${account.name}` : '';
   }
 
-  protected statusSeverity(status: SalesInvoiceStatus): 'secondary' | 'success' | 'info' | 'danger' {
+  protected statusSeverity(status: SalesInvoiceStatus): 'secondary' | 'success' | 'info' | 'warn' | 'danger' {
     if (status === 'Draft') return 'secondary';
     if (status === 'Posted') return 'success';
     if (status === 'Paid') return 'info';
+    if (status === 'PartiallyPaid') return 'warn';
     return 'danger';
   }
 

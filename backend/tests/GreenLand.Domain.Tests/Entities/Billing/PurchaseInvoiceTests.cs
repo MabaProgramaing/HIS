@@ -87,23 +87,44 @@ public class PurchaseInvoiceTests
     }
 
     [Fact]
-    public void MarkPaid_FromPosted_Succeeds()
+    public void ApplyPayment_FullAmount_TransitionsToPaid()
     {
-        var invoice = CreateDraft();
+        var invoice = CreateDraft(100m);
         invoice.MarkPosted(Guid.NewGuid());
-        var paymentId = Guid.NewGuid();
 
-        invoice.MarkPaid(paymentId);
+        invoice.ApplyPayment(100m);
 
         Assert.Equal(PurchaseInvoiceStatus.Paid, invoice.Status);
-        Assert.Equal(paymentId, invoice.PaymentId);
+        Assert.Equal(100m, invoice.AmountPaid);
+        Assert.Equal(0m, invoice.Balance);
     }
 
     [Fact]
-    public void MarkPaid_FromDraft_Throws()
+    public void ApplyPayment_PartialAmount_TransitionsToPartiallyPaid()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+
+        invoice.ApplyPayment(30m);
+
+        Assert.Equal(PurchaseInvoiceStatus.PartiallyPaid, invoice.Status);
+        Assert.Equal(70m, invoice.Balance);
+    }
+
+    [Fact]
+    public void ApplyPayment_FromDraft_Throws()
     {
         var invoice = CreateDraft();
 
-        Assert.Throws<InvalidOperationException>(() => invoice.MarkPaid(Guid.NewGuid()));
+        Assert.Throws<InvalidOperationException>(() => invoice.ApplyPayment(100m));
+    }
+
+    [Fact]
+    public void ApplyPayment_ExceedingBalance_Throws()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => invoice.ApplyPayment(150m));
     }
 }

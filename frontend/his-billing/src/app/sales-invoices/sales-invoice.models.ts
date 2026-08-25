@@ -1,4 +1,4 @@
-export type SalesInvoiceStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled' | 'Paid';
+export type SalesInvoiceStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled' | 'Paid' | 'PartiallyPaid';
 
 export interface SalesInvoice {
   id: string;
@@ -12,6 +12,7 @@ export interface SalesInvoice {
   receivableAccountId: string;
   revenueAccountId: string;
   amount: number;
+  amountPaid: number;
   status: SalesInvoiceStatus;
   journalEntryId: string | null;
   voidJournalEntryId: string | null;
