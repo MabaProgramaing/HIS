@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +15,7 @@ import { PayslipService } from './payslips.service';
 @Component({
   selector: 'his-hr-payslips-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, FormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,54 +27,62 @@ import { PayslipService } from './payslips.service';
 
         <section class="master-data-page__card">
           <div class="eval-page__row">
-            <label class="master-data-page__field">
+            <label class="master-data-page__field" for="payslip-filter-run">
               Payroll Run
-              <select class="master-data-page__select" [(ngModel)]="filterPayrollRunId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="load()">
-                <option [ngValue]="null">All payroll runs</option>
-                @for (r of runs(); track r.id) {
-                  <option [ngValue]="r.id">{{ r.payrollRunNumber }}</option>
-                }
-              </select>
+              <p-select
+                inputId="payslip-filter-run"
+                [(ngModel)]="filterPayrollRunId"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="load()"
+                [options]="runs()"
+                optionLabel="payrollRunNumber"
+                optionValue="id"
+                placeholder="All payroll runs"
+                [showClear]="true"
+                fluid
+              />
             </label>
-            <label class="master-data-page__field">
+            <label class="master-data-page__field" for="payslip-filter-employee">
               Employee
-              <select class="master-data-page__select" [(ngModel)]="filterEmployeeId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="load()">
-                <option [ngValue]="null">All employees</option>
-                @for (e of employees(); track e.id) {
-                  <option [ngValue]="e.id">{{ e.fullName }}</option>
-                }
-              </select>
+              <p-select
+                inputId="payslip-filter-employee"
+                [(ngModel)]="filterEmployeeId"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="load()"
+                [options]="employees()"
+                optionLabel="fullName"
+                optionValue="id"
+                placeholder="All employees"
+                [showClear]="true"
+                [filter]="true"
+                fluid
+              />
             </label>
           </div>
 
-          @if (payslips().length === 0) {
-            <p class="master-data-page__empty">No payslips found.</p>
-          } @else {
-            <div class="master-data-page__table-wrap">
-              <table class="master-data-page__table">
-                <thead>
-                  <tr>
-                    <th>Employee</th>
-                    <th>Gross Earnings</th>
-                    <th>Deductions</th>
-                    <th>Net Pay</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (p of payslips(); track p.id) {
-                    <tr (click)="open(p)" class="master-data-page__row">
-                      <td>{{ p.employeeName }}</td>
-                      <td>{{ p.grossEarnings }}</td>
-                      <td>{{ p.totalDeductions }}</td>
-                      <td>{{ p.netPay }}</td>
-                      <td>{{ p.status }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
+          <p-table [value]="payslips()" [rowHover]="true">
+            <ng-template #header>
+              <tr>
+                <th>Employee</th>
+                <th>Gross Earnings</th>
+                <th>Deductions</th>
+                <th>Net Pay</th>
+                <th>Status</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-p>
+              <tr (click)="open(p)" class="master-data-page__row">
+                <td>{{ p.employeeName }}</td>
+                <td>{{ p.grossEarnings }}</td>
+                <td>{{ p.totalDeductions }}</td>
+                <td>{{ p.netPay }}</td>
+                <td>{{ p.status }}</td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr><td colspan="5" class="master-data-page__empty">No payslips found.</td></tr>
+            </ng-template>
+          </p-table>
         </section>
       </div>
     </gl-app-shell-layout>

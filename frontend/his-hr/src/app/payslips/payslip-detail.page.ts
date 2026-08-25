@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { LeaveType } from '../leave-config/leave-config.models';
 import { LeaveTypeService } from '../leave-config/leave-config.service';
@@ -16,7 +18,7 @@ const LEAVE_ENCASHMENT_SOURCE_EVENT_TYPE = 'LeaveEncashment';
 @Component({
   selector: 'his-hr-payslip-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -57,58 +59,62 @@ const LEAVE_ENCASHMENT_SOURCE_EVENT_TYPE = 'LeaveEncashment';
 
           <section class="contract-form__card">
             <div class="contract-form__section-title">Lines</div>
-            @if (lines().length === 0) {
-              <p class="privilege-detail__empty">No lines yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Component</th>
-                      <th>Type</th>
-                      <th>Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (l of lines(); track l.id) {
-                      <tr>
-                        <td>{{ l.componentCodeSnapshot }} — {{ l.componentNameSnapshot }}</td>
-                        <td>{{ l.componentType }}</td>
-                        <td>{{ l.amount }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="lines()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Component</th>
+                  <th>Type</th>
+                  <th>Amount</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-l>
+                <tr>
+                  <td>{{ l.componentCodeSnapshot }} — {{ l.componentNameSnapshot }}</td>
+                  <td>{{ l.componentType }}</td>
+                  <td>{{ l.amount }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="3" class="privilege-detail__empty">No lines yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
 
           @if (p.status === 'Calculated') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">Add Manual Line</div>
               <div class="contract-form__row">
-                <label class="contract-form__field">
+                <label class="contract-form__field" for="payslip-line-component">
                   Component <span aria-hidden="true">*</span>
-                  <select class="contract-form__select" [(ngModel)]="lineComponentIdInput" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select component...</option>
-                    @for (c of components(); track c.id) {
-                      <option [ngValue]="c.id">{{ c.code }} — {{ c.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="payslip-line-component"
+                    [(ngModel)]="lineComponentIdInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [options]="componentOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select component..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Amount" type="number" [required]="true" [(ngModel)]="lineAmountInput" [ngModelOptions]="{ standalone: true }" />
               </div>
 
               @if (isLeaveEncashmentSelected()) {
                 <div class="contract-form__row">
-                  <label class="contract-form__field">
+                  <label class="contract-form__field" for="payslip-line-leave-type">
                     Leave Type <span aria-hidden="true">*</span>
-                    <select class="contract-form__select" [(ngModel)]="lineLeaveTypeIdInput" [ngModelOptions]="{ standalone: true }">
-                      <option [ngValue]="null">Select leave type...</option>
-                      @for (t of leaveTypes(); track t.id) {
-                        <option [ngValue]="t.id">{{ t.name }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="payslip-line-leave-type"
+                      [(ngModel)]="lineLeaveTypeIdInput"
+                      [ngModelOptions]="{ standalone: true }"
+                      [options]="leaveTypes()"
+                      optionLabel="name"
+                      optionValue="id"
+                      placeholder="Select leave type..."
+                      fluid
+                    />
                   </label>
                   <gl-input label="Encashed Days" type="number" [(ngModel)]="lineEncashedDaysInput" [ngModelOptions]="{ standalone: true }" />
                 </div>
@@ -135,6 +141,7 @@ export class PayslipDetailPage {
   protected readonly payslip = signal<Payslip | null>(null);
   protected readonly lines = signal<PayslipLine[]>([]);
   protected readonly components = signal<PayrollComponent[]>([]);
+  protected readonly componentOptions = computed(() => this.components().map((c) => ({ label: `${c.code} — ${c.name}`, value: c.id })));
   protected readonly leaveTypes = signal<LeaveType[]>([]);
   protected readonly voidLoading = signal(false);
   protected readonly addingLine = signal(false);

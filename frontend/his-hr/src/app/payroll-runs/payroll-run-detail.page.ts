@@ -3,6 +3,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -16,7 +18,7 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
 @Component({
   selector: 'his-hr-payroll-run-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -71,14 +73,19 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
             <section class="contract-form__card">
               <div class="contract-form__section-title">Decision ({{ r.currentApprovalStage }})</div>
               <div class="contract-form__row">
-                <label class="contract-form__field">
+                <label class="contract-form__field" for="run-approver">
                   Approving As <span aria-hidden="true">*</span>
-                  <select class="contract-form__select" [(ngModel)]="approverIdInput" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select employee...</option>
-                    @for (e of employees(); track e.id) {
-                      <option [ngValue]="e.id">{{ e.fullName }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="run-approver"
+                    [(ngModel)]="approverIdInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    placeholder="Select employee..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Comments / Rejection Reason" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
@@ -135,34 +142,29 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
 
           <section class="contract-form__card">
             <div class="contract-form__section-title">Payslips</div>
-            @if (payslips().length === 0) {
-              <p class="privilege-detail__empty">No payslips generated yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Gross Earnings</th>
-                      <th>Deductions</th>
-                      <th>Net Pay</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (p of payslips(); track p.id) {
-                      <tr (click)="openPayslip(p)" class="master-data-page__row">
-                        <td>{{ p.employeeName }}</td>
-                        <td>{{ p.grossEarnings }}</td>
-                        <td>{{ p.totalDeductions }}</td>
-                        <td>{{ p.netPay }}</td>
-                        <td>{{ p.status }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="payslips()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Gross Earnings</th>
+                  <th>Deductions</th>
+                  <th>Net Pay</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-p>
+                <tr (click)="openPayslip(p)" class="master-data-page__row">
+                  <td>{{ p.employeeName }}</td>
+                  <td>{{ p.grossEarnings }}</td>
+                  <td>{{ p.totalDeductions }}</td>
+                  <td>{{ p.netPay }}</td>
+                  <td>{{ p.status }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="privilege-detail__empty">No payslips generated yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       }

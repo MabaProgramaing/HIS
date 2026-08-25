@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PayrollRun } from '../payroll-runs/payroll-runs.models';
 import { PayrollRunService } from '../payroll-runs/payroll-runs.service';
@@ -11,7 +13,7 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
 @Component({
   selector: 'his-hr-payroll-bank-payments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,14 +28,17 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
             <h2 class="master-data-page__card-title">Generate Batch</h2>
 
             <form [formGroup]="form" (ngSubmit)="generate()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="bank-payment-run">
                 Payroll Run (Locked) <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="payrollRunId">
-                  <option [ngValue]="null">Select payroll run...</option>
-                  @for (r of lockedRuns(); track r.id) {
-                    <option [ngValue]="r.id">{{ r.payrollRunNumber }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="bank-payment-run"
+                  formControlName="payrollRunId"
+                  [options]="lockedRuns()"
+                  optionLabel="payrollRunNumber"
+                  optionValue="id"
+                  placeholder="Select payroll run..."
+                  fluid
+                />
               </label>
               <gl-input label="Batch Number" formControlName="batchNumber" [required]="true" placeholder="e.g. BATCH-2026-08" />
               <gl-input label="Bank Name" formControlName="bankName" placeholder="optional" />
@@ -46,32 +51,27 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Batches</h2>
 
-            @if (batches().length === 0) {
-              <p class="master-data-page__empty">No bank batches yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Batch Number</th>
-                      <th>Payroll Run</th>
-                      <th>Bank</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (b of batches(); track b.id) {
-                      <tr (click)="open(b)" class="master-data-page__row">
-                        <td class="master-data-page__code">{{ b.batchNumber }}</td>
-                        <td>{{ b.payrollRunNumber }}</td>
-                        <td>{{ b.bankName ?? '—' }}</td>
-                        <td>{{ b.status }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="batches()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Batch Number</th>
+                  <th>Payroll Run</th>
+                  <th>Bank</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-b>
+                <tr (click)="open(b)" class="master-data-page__row">
+                  <td class="master-data-page__code">{{ b.batchNumber }}</td>
+                  <td>{{ b.payrollRunNumber }}</td>
+                  <td>{{ b.bankName ?? '—' }}</td>
+                  <td>{{ b.status }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="master-data-page__empty">No bank batches yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
