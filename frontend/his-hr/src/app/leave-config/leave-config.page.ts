@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EMPLOYEE_TYPES, GENDERS } from '../employees/employee.models';
 import { Facility } from '../facilities/facility.models';
@@ -13,7 +18,19 @@ type LeaveConfigTab = 'types' | 'policies';
 @Component({
   selector: 'his-hr-leave-config-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    TableModule,
+    TabsModule,
+    TagModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,14 +40,12 @@ type LeaveConfigTab = 'types' | 'policies';
       <div class="master-data-page">
         <h1>Leave Configuration</h1>
 
-        <div class="master-data-page__tabs" role="tablist">
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'types'" (click)="activeTab.set('types')">
-            Leave Types
-          </button>
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'policies'" (click)="activeTab.set('policies')">
-            Leave Policies
-          </button>
-        </div>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+          <p-tablist>
+            <p-tab value="types">Leave Types</p-tab>
+            <p-tab value="policies">Leave Policies</p-tab>
+          </p-tablist>
+        </p-tabs>
 
         @if (activeTab() === 'types') {
           <div class="master-data-page__grid">
@@ -41,8 +56,8 @@ type LeaveConfigTab = 'types' | 'policies';
                 <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. ANNUAL" />
                 <gl-input label="Name (English)" formControlName="name" [required]="true" placeholder="Annual Leave" />
                 <gl-input label="Name (Arabic)" formControlName="arabicName" dir="rtl" />
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" formControlName="isPaid" />
+                <label class="master-data-page__toggle" for="leave-is-paid">
+                  <p-checkbox inputId="leave-is-paid" [binary]="true" formControlName="isPaid" />
                   Paid leave
                 </label>
                 <div class="master-data-page__form-actions">
@@ -54,42 +69,42 @@ type LeaveConfigTab = 'types' | 'policies';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Leave Types</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveTypes()" (change)="toggleShowInactiveTypes()" />
+                <label class="master-data-page__toggle" for="leave-types-show-inactive">
+                  <p-checkbox
+                    inputId="leave-types-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactiveTypes()"
+                    (onChange)="toggleShowInactiveTypes()"
+                  />
                   Show inactive
                 </label>
               </div>
 
-              @if (leaveTypes().length === 0) {
-                <p class="master-data-page__empty">No leave types yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name</th>
-                        <th>Paid</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (t of leaveTypes(); track t.id) {
-                        <tr>
-                          <td class="master-data-page__code">{{ t.code }}</td>
-                          <td>{{ t.name }}</td>
-                          <td>{{ t.isPaid ? 'Paid' : 'Unpaid' }}</td>
-                          <td>{{ t.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleTypeActive(t)">{{ t.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="leaveTypes()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Paid</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-t>
+                  <tr>
+                    <td class="master-data-page__code">{{ t.code }}</td>
+                    <td>{{ t.name }}</td>
+                    <td>{{ t.isPaid ? 'Paid' : 'Unpaid' }}</td>
+                    <td><p-tag [severity]="t.isActive ? 'success' : 'secondary'" [value]="t.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="toggleTypeActive(t)">{{ t.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="5" class="master-data-page__empty">No leave types yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
@@ -100,61 +115,79 @@ type LeaveConfigTab = 'types' | 'policies';
               <h2 class="master-data-page__card-title">New Leave Policy</h2>
 
               <form [formGroup]="policyForm" (ngSubmit)="createPolicy()" class="master-data-page__form">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="policy-leave-type">
                   Leave Type <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="leaveTypeId">
-                    <option [ngValue]="null">Select leave type...</option>
-                    @for (t of leaveTypes(); track t.id) {
-                      <option [ngValue]="t.id">{{ t.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="policy-leave-type"
+                    formControlName="leaveTypeId"
+                    [options]="leaveTypes()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="Select leave type..."
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="policy-facility">
                   Facility (blank = all facilities)
-                  <select class="master-data-page__select" formControlName="facilityId">
-                    <option [ngValue]="null">All facilities</option>
-                    @for (f of facilities(); track f.id) {
-                      <option [ngValue]="f.id">{{ f.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="policy-facility"
+                    formControlName="facilityId"
+                    [options]="facilities()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="All facilities"
+                    [showClear]="true"
+                    fluid
+                  />
                 </label>
                 <div class="eval-page__row">
-                  <label class="master-data-page__field">
+                  <label class="master-data-page__field" for="policy-employee-type">
                     Employee Type (blank = all)
-                    <select class="master-data-page__select" formControlName="employeeType">
-                      <option [ngValue]="null">All employee types</option>
-                      @for (et of employeeTypes; track et.value) {
-                        <option [ngValue]="et.value">{{ et.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="policy-employee-type"
+                      formControlName="employeeType"
+                      [options]="employeeTypes"
+                      optionLabel="label"
+                      optionValue="value"
+                      placeholder="All employee types"
+                      [showClear]="true"
+                      fluid
+                    />
                   </label>
-                  <label class="master-data-page__field">
+                  <label class="master-data-page__field" for="policy-gender">
                     Gender (blank = all)
-                    <select class="master-data-page__select" formControlName="gender">
-                      <option [ngValue]="null">All genders</option>
-                      @for (g of genders; track g.value) {
-                        <option [ngValue]="g.value">{{ g.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="policy-gender"
+                      formControlName="gender"
+                      [options]="genders"
+                      optionLabel="label"
+                      optionValue="value"
+                      placeholder="All genders"
+                      [showClear]="true"
+                      fluid
+                    />
                   </label>
                 </div>
                 <gl-input label="Min Job Grade Level" type="number" formControlName="minJobGradeLevel" placeholder="optional" />
 
                 <div class="eval-page__row">
                   <gl-input label="Annual Entitlement Days" type="number" formControlName="annualEntitlementDays" [required]="true" />
-                  <label class="master-data-page__field">
+                  <label class="master-data-page__field" for="policy-accrual-frequency">
                     Accrual Frequency
-                    <select class="master-data-page__select" formControlName="accrualFrequency">
-                      @for (freq of accrualFrequencies; track freq.value) {
-                        <option [ngValue]="freq.value">{{ freq.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="policy-accrual-frequency"
+                      formControlName="accrualFrequency"
+                      [options]="accrualFrequencies"
+                      optionLabel="label"
+                      optionValue="value"
+                      fluid
+                    />
                   </label>
                 </div>
                 <gl-input label="Accrual Amount / Period (Monthly only)" type="number" formControlName="accrualAmountPerPeriod" />
 
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" formControlName="requiresProbationComplete" />
+                <label class="master-data-page__toggle" for="leave-requires-probation-complete">
+                  <p-checkbox inputId="leave-requires-probation-complete" [binary]="true" formControlName="requiresProbationComplete" />
                   Requires probation complete
                 </label>
                 <gl-input label="Min Service Months" type="number" formControlName="minServiceMonths" placeholder="optional" />
@@ -164,8 +197,8 @@ type LeaveConfigTab = 'types' | 'policies';
                   <gl-input label="Max Request Days" type="number" formControlName="maxRequestDays" placeholder="optional" />
                 </div>
 
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" formControlName="carryForwardAllowed" />
+                <label class="master-data-page__toggle" for="leave-carry-forward-allowed">
+                  <p-checkbox inputId="leave-carry-forward-allowed" [binary]="true" formControlName="carryForwardAllowed" />
                   Allow carry forward
                 </label>
                 <div class="eval-page__row">
@@ -174,19 +207,19 @@ type LeaveConfigTab = 'types' | 'policies';
                 </div>
 
                 <gl-input label="Requires Attachment Above Days" type="number" formControlName="requiresAttachmentAboveDays" placeholder="optional" />
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" formControlName="requiresHrApproval" />
+                <label class="master-data-page__toggle" for="leave-requires-hr-approval">
+                  <p-checkbox inputId="leave-requires-hr-approval" [binary]="true" formControlName="requiresHrApproval" />
                   Requires HR approval (2-stage chain)
                 </label>
 
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" formControlName="allowEncashment" />
+                <label class="master-data-page__toggle" for="leave-allow-encashment">
+                  <p-checkbox inputId="leave-allow-encashment" [binary]="true" formControlName="allowEncashment" />
                   Allow encashment
                 </label>
                 <gl-input label="Max Encashment Days / Year" type="number" formControlName="maxEncashmentDaysPerYear" placeholder="optional" />
 
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" formControlName="allowNegativeBalance" />
+                <label class="master-data-page__toggle" for="leave-allow-negative-balance">
+                  <p-checkbox inputId="leave-allow-negative-balance" [binary]="true" formControlName="allowNegativeBalance" />
                   Allow negative balance
                 </label>
                 <gl-input label="Max Negative Balance Days" type="number" formControlName="maxNegativeBalanceDays" placeholder="optional" />
@@ -200,46 +233,46 @@ type LeaveConfigTab = 'types' | 'policies';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Leave Policies</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactivePolicies()" (change)="toggleShowInactivePolicies()" />
+                <label class="master-data-page__toggle" for="leave-policies-show-inactive">
+                  <p-checkbox
+                    inputId="leave-policies-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactivePolicies()"
+                    (onChange)="toggleShowInactivePolicies()"
+                  />
                   Show inactive
                 </label>
               </div>
 
-              @if (leavePolicies().length === 0) {
-                <p class="master-data-page__empty">No leave policies yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Leave Type</th>
-                        <th>Scope</th>
-                        <th>Entitlement</th>
-                        <th>Accrual</th>
-                        <th>Approval</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (p of leavePolicies(); track p.id) {
-                        <tr>
-                          <td>{{ p.leaveTypeName }}</td>
-                          <td>{{ p.facilityName ?? 'All facilities' }}@if (p.employeeType) { / {{ p.employeeType }} }@if (p.gender) { / {{ p.gender }} }</td>
-                          <td>{{ p.annualEntitlementDays }} days</td>
-                          <td>{{ p.accrualFrequency }}@if (p.accrualFrequency === 'Monthly') { ({{ p.accrualAmountPerPeriod }}/mo) }</td>
-                          <td>{{ p.requiresHrApproval ? 'Manager + HR' : 'Manager only' }}</td>
-                          <td>{{ p.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="togglePolicyActive(p)">{{ p.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="leavePolicies()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Leave Type</th>
+                    <th>Scope</th>
+                    <th>Entitlement</th>
+                    <th>Accrual</th>
+                    <th>Approval</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-p>
+                  <tr>
+                    <td>{{ p.leaveTypeName }}</td>
+                    <td>{{ p.facilityName ?? 'All facilities' }}@if (p.employeeType) { / {{ p.employeeType }} }@if (p.gender) { / {{ p.gender }} }</td>
+                    <td>{{ p.annualEntitlementDays }} days</td>
+                    <td>{{ p.accrualFrequency }}@if (p.accrualFrequency === 'Monthly') { ({{ p.accrualAmountPerPeriod }}/mo) }</td>
+                    <td>{{ p.requiresHrApproval ? 'Manager + HR' : 'Manager only' }}</td>
+                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="p.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="togglePolicyActive(p)">{{ p.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="7" class="master-data-page__empty">No leave policies yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
@@ -256,9 +289,9 @@ export class LeaveConfigPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly activeTab = signal<LeaveConfigTab>('types');
-  protected readonly employeeTypes = EMPLOYEE_TYPES;
-  protected readonly genders = GENDERS;
-  protected readonly accrualFrequencies = ACCRUAL_FREQUENCIES;
+  protected readonly employeeTypes = [...EMPLOYEE_TYPES];
+  protected readonly genders = [...GENDERS];
+  protected readonly accrualFrequencies = [...ACCRUAL_FREQUENCIES];
 
   protected readonly leaveTypes = signal<LeaveType[]>([]);
   protected readonly leavePolicies = signal<LeavePolicy[]>([]);
@@ -303,6 +336,12 @@ export class LeaveConfigPage {
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.loadTypes();
     this.loadPolicies();
+  }
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as LeaveConfigTab);
+    }
   }
 
   protected createType(): void {
