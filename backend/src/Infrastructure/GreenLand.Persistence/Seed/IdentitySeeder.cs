@@ -267,7 +267,11 @@ public static class IdentitySeeder
         ("billing:fiscal-years:reopen", "Reopen a closed fiscal year -- a distinct, high-trust grant from routine close/lock."),
         ("billing:fiscal-periods:read", "View fiscal periods."),
         ("billing:fiscal-periods:write", "Create fiscal periods and soft-close/close/lock them."),
-        ("billing:fiscal-periods:reopen", "Reopen a closed fiscal period -- a distinct, high-trust grant from routine close/lock.")
+        ("billing:fiscal-periods:reopen", "Reopen a closed fiscal period -- a distinct, high-trust grant from routine close/lock."),
+        ("billing:journal-entries:read", "View journal entries."),
+        ("billing:journal-entries:write", "Create draft journal entries, submit them for approval, and cancel them."),
+        ("billing:journal-entries:approve", "Approve and post journal entries -- the checker side of maker-checker, distinct from drafting."),
+        ("billing:journal-entries:reverse", "Reverse a posted journal entry.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

@@ -12,5 +12,6 @@ export class BillingNavComponent {
     { label: 'Chart of Accounts', icon: 'pi-sitemap', routerLink: '/accounts' },
     { label: 'Currencies', icon: 'pi-money-bill', routerLink: '/currencies' },
     { label: 'Fiscal Years', icon: 'pi-calendar', routerLink: '/fiscal-years' },
+    { label: 'Journal Entries', icon: 'pi-book', routerLink: '/journal-entries' },
   ];
 }

@@ -1,0 +1,101 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.je-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.je-page__header {
+  @include page.page-header;
+}
+
+.je-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.je-page__empty {
+  @include page.empty-state;
+}
+
+.je-page__form {
+  @include layout.form-stack;
+}
+
+.je-page__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gl-space-3);
+
+  @media (max-width: 700px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.je-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input,
+  p-select {
+    width: 100%;
+  }
+}
+
+.je-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.je-page__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.je-page__line {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  gap: var(--gl-space-3);
+  align-items: end;
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+
+  @media (max-width: 700px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.je-page__balance {
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+
+  &--unbalanced {
+    color: var(--gl-color-danger);
+  }
+}
+
+.je-page__form-actions {
+  @include layout.form-actions;
+}
+
+.je-page__actions-col {
+  @include layout.actions-col;
+}
+
+.je-page__number {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}

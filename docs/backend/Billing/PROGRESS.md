@@ -46,13 +46,13 @@ Confirmed by direct codebase inventory:
 |---|---|---|---|
 | **Phase 1 — Financial Core** | | | |
 | 1 | Domain Model (Financial Core) | §1-3 Accounting Philosophy, GL, JE Lifecycle | **In Progress** |
-| 2 | Accounting Model | §1, §2, §6, §7, §8, §9, §11, §156-158 | Not Started |
+| 2 | Accounting Model | §1, §2, §6, §7, §8, §9, §11, §156-158 | **In Progress** — double-entry balance rule, JE lifecycle, and reversal-based correction now run for real through the API, not just domain unit tests; §6 Financial Statements, §7-9 Dimensions/Cost/Profit Centers not started |
 | 3 | Database Architecture | §93, §150, §219, §220 | **In Progress** — `billing` schema + all 6 Step-1 tables migrated (see below) |
-| 4 | Accounting Rules | §83-84, §114, §175 | Not Started |
-| 5 | Posting Engine | §85-88, §165-167, §172-174 | Not Started |
+| 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks, base-currency-only check enforced on every line; no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
+| 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
 | 6 | Financial Dimensions | §7, §8, §9 | Not Started |
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
-| 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 10 permissions exist (Accounts, Currencies, Fiscal Years/Periods CRUD + 2 distinct high-privilege Reopen permissions); Reopen actions write a real audit trail entry. No RBAC data-scoping, no approval workflow, no maker-checker yet |
+| 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | Not Started |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
@@ -66,7 +66,7 @@ Confirmed by direct codebase inventory:
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | Not Started |
 | **Phase 5 — Enterprise Extensions** | | | |
-| 18 | UI | §138-140 | **In Progress** — three real screens (Chart of Accounts, Currencies, Fiscal Years & Periods), everything else still nothing |
+| 18 | UI | §138-140 | **In Progress** — four real screens (Chart of Accounts, Currencies, Fiscal Years & Periods, Journal Entries with full lifecycle actions), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
 
 Cross-cutting concerns that apply across *every* step above, per spec (not a single step to
@@ -175,6 +175,43 @@ top-to-bottom through all the layers Step 1-3 span, for 3 of the 6 Step-1 entiti
 but no application layer, API, or UI (there's still no way to create or post a journal entry
 through the app), the posting engine, financial dimensions, and everything in Steps 4+.
 
+## Vertical slice done end-to-end: Journal Entries (the posting engine)
+
+The fourth slice, and the first to actually touch Step 4-5 (Accounting Rules / Posting Engine)
+rather than just master data:
+
+- **Application**: `Features/Billing/JournalEntries/` — `CreateJournalEntry` (batch-creates a Draft
+  with all its lines in one call, like `PurchaseOrder`'s `CreatePurchaseOrder`, not one `AddLine`
+  call per line); `SubmitJournalEntryForApproval`, `ApproveJournalEntry`, `PostJournalEntry`,
+  `CancelJournalEntry`, `ReverseJournalEntry`; `ListJournalEntries`/`GetJournalEntryById`.
+- **Accounting rules actually enforced now, not just modeled**: every line's account must exist,
+  be `IsActive`, and be a posting (not header) account -- exactly the gap called out as "not yet
+  done" after the Step 1 domain-only slice. Every line's currency must be the configured base
+  currency; anything else is rejected with a clear "exchange rate engine not built yet" error
+  (spec §231 No Simplification Rule -- flagged, not silently accepted as if it worked). The
+  fiscal-period-accepts-postings gate (spec §116-117) is checked at **Post** time, not at
+  Draft/Submit/Approve time, since the period could be closed by someone else in between.
+- **Reversal is auto-posted, not left as another Draft**: `ReverseJournalEntry` builds the
+  debit/credit-swapped mirror via `JournalEntry.CreateReversal`, then drives it straight through
+  Submit → Approve → Post in the same handler call and marks the original Reversed -- a design
+  choice (documented in the handler) that a system-generated correcting entry mirroring an
+  already-balanced Posted original doesn't need a human to re-review it line by line the way a
+  novel entry does.
+- **Permissions**: 4 more — `billing:journal-entries:{read,write,approve,reverse}`, with `approve`
+  kept distinct from `write` specifically so the person drafting an entry isn't necessarily the one
+  who can approve/post it (maker-checker, spec §58).
+- **API**: `Controllers/Billing/JournalEntriesController` — full CRUD + `/submit`, `/approve`,
+  `/post`, `/cancel`, `/reverse`.
+- **Frontend**: a Journal Entries screen with a dynamic line-item form (add/remove rows, live
+  running debit/credit totals with an unbalanced warning) and per-status lifecycle action buttons
+  in the list (Submit/Approve/Post/Cancel/Reverse), reachable from the module nav.
+
+**Not** part of this slice: financial dimensions on lines, the exchange rate engine (non-base
+currencies are rejected, not converted), a configurable Accounting Rules Engine / Posting Profiles
+(today's rules are hardcoded in `CreateJournalEntryCommandHandler`, not data-driven per spec §83-84),
+and Financial Events / Event Outbox (spec §165-167) — no other module can trigger a posting yet,
+only a human manually creating a Journal Entry through this screen or the API directly.
+
 ## Session log
 
 ### 2026-08-25
@@ -220,3 +257,25 @@ through the app), the posting engine, financial dimensions, and everything in St
   (Accounting Rules + Posting Engine) the natural next move — there's now a real account, currency,
   and open fiscal period to post a journal entry against, whereas starting the posting engine
   earlier would have had nothing real to reference.
+- Continued same-day: built the posting engine (see "Vertical slice: Journal Entries" above) —
+  Create/Submit/Approve/Post/Cancel/Reverse, with real accounting-rule enforcement (posting-account
+  only, active-account only, base-currency only) and the fiscal-period-closed gate at Post time.
+- Verified for real, thoroughly, against the live API with `curl`: rejected a line posted to a
+  header (non-posting) account (400, as expected); created and fully drove a balanced entry through
+  Draft → PendingApproval → Approved → Posted; reversed it and confirmed the reversal entry has
+  debit/credit correctly swapped, is itself auto-posted, and the original flips to `Reversed` with
+  the correct `reversedByJournalEntryId` link; separately closed a fiscal period mid-flight and
+  confirmed posting into it is rejected with a clear `JournalEntry.PeriodClosed` error, then
+  reopened it and confirmed the same post now succeeds. `dotnet build`/`dotnet test` clean (Domain
+  480/480, Application 391/391); `nx run his-billing:build:development` clean; the new screen
+  confirmed rendering correctly in the real browser (list, per-status action buttons, live
+  running-balance indicator on the create form) after a Vite dependency-reoptimization hiccup
+  (new `rxjs-interop`/`rxjs` imports triggered a stale dep-cache 504 the first load; a second
+  reload fixed it — noted here in case it recurs, not a code defect). Two Cash/Revenue posting
+  accounts and three journal entries created during this pass were left in place as real
+  demonstration data, same rationale as the earlier Currency/Fiscal Year data.
+- All 4 non-JournalEntry Step-1 entities plus the posting engine itself are now working end-to-end.
+  Next session candidates: (a) Financial Dimensions (Cost Center/Profit Center) so journal lines can
+  carry more than just an account, (b) a real Exchange Rate entity so non-base-currency lines stop
+  being rejected outright, or (c) move on to Step 6-8 breadth (Security/Audit hardening, RBAC data
+  scoping) before Phase 2 (AR/AP) — worth a decision before continuing.
