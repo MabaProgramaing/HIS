@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 24)_
+_Last updated: 2026-08-25 (Second Roadmap Phase 25)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -30,7 +30,8 @@ pauses), plan saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`.
 23. Targeted Inline-Edit UX Endpoints (small partial-update commands where a full-form round-trip is
     poor UX) — **done, see below**.
 24. Full Backend Regression & Cross-Phase Integration Checkpoint (no new features) — **done, see below**.
-25-26. (not yet started — see the plan file for full phase descriptions)
+25. Frontend Build, Lint & Verification Checkpoint (no new features) — **done, see below**.
+26. (not yet started — see the plan file for full phase description)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -94,6 +95,67 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 25 of the second roadmap: Frontend Build, Lint & Verification Checkpoint.** No-new-features
+  frontend counterpart to Phase 24's backend audit — a fresh `nx lint/test/build` across both
+  `his-inventory` and `his-hr`, a real measured bundle-size re-check of the Phase 20 chart.js
+  integration, and an RTL regression re-verification after Phases 15-23 added new pages/components.
+  Zero bugs found; zero code changes needed.
+  - **Build/lint/test, both apps, `--skip-nx-cache` (genuinely fresh, no cache reuse):**
+    `npx nx run-many --target=lint,test,build --projects=his-inventory,his-hr --skip-nx-cache` — all
+    green. `his-inventory` lint: all files pass. `his-hr` lint: all files pass. `his-inventory` test:
+    2/2 passed. `his-hr` test: 2/2 passed. `his-shared:build:production` (dependency): succeeds.
+    `his-inventory:build:production`: succeeds, zero `anyComponentStyle` budget warnings.
+    `his-hr:build:production`: succeeds, zero `anyComponentStyle` budget warnings — the only warning
+    emitted anywhere in the run is `his-hr`'s pre-existing initial-bundle budget warning (609.48 kB
+    vs. its 500 kB configured budget, exceeded by 109.48 kB), which is a long-standing, already-known
+    condition of that app's `angular.json` budget config, not something this phase's scope (or any of
+    Phases 13-23, none of which touched `his-hr` other than Phase 14's RTL cleanup) introduced.
+  - **Measured bundle-size re-check of the Phase 20 chart.js integration (`his-inventory` production
+    build, actual output, not estimated):** initial bundle (`main` + `styles`) is currently
+    **609.68 kB raw / 139.17 kB transfer** — compare to Phase 20's reported before/after of
+    609.60→609.68 kB raw / 139.07→139.13 kB transfer. The raw initial-bundle number is *exactly* the
+    same 609.68 kB Phase 20 reported after adding chart.js, confirming chart.js has not leaked any
+    further weight into the eagerly-loaded bundle across Phases 21-23 — the only initial-bundle
+    movement since Phase 20 is a negligible +0.04 kB transfer-size rounding, not a regression. The
+    `dashboard-page` lazy chunk — where chart.js actually lives — is now **226.69 kB raw / 65.97 kB
+    transfer**, up from Phase 20's 219.83 kB raw / 64.80 kB transfer: a **+6.86 kB raw / +1.17 kB
+    transfer** growth, proportionate to the dashboard markup/quick-action-tile work Phase 21 added on
+    top of the charts, not a runaway regression. Conclusion: chart.js remains cleanly isolated to the
+    lazy dashboard chunk; nothing caused it to become part of the initial bundle.
+  - **RTL regression check:**
+    1. Re-read `frontend/his-shared/src/lib/services/direction/direction.service.ts` in full (exact
+       path confirmed unchanged since Phase 14) — mechanism is unchanged: a signal-backed
+       `AppDirection`, an `effect()` that sets `document.documentElement`'s `dir`/`lang` attributes
+       and persists to `localStorage`, with bilingual-content fields (`.gl-rtl-field`-equivalent
+       inline `dir="rtl"` on Arabic-name inputs) explicitly documented as an independent, intentional
+       exception to the app-wide toggle.
+    2. Grepped every `*.page.ts` in `his-inventory/src` (26 files, covering every page added across
+       Phases 13-23: Issues, Activity Log, Dashboard, Warehouse Transfer, the Phase 23 inline-edit
+       surfaces, etc.) for `gl-app-shell-layout`/`AppShellLayoutComponent` — all 26 reference the
+       shared app shell; none bypass it, so `dir` attribute propagation from `DirectionService` is
+       confirmed intact for every page these 11 phases added.
+    3. Grepped `his-inventory/src` and `his-hr/src` for hardcoded `dir="ltr"`, `dir="rtl"`, or
+       `[dir]=` bindings. `his-inventory`: zero matches — no ad-hoc dir attributes anywhere. `his-hr`:
+       11 matches, all pre-existing, all the same intentional pattern documented in
+       `DirectionService`'s own docstring — inline `dir="rtl"` on individual bilingual Arabic-name
+       `gl-input` fields (`cost-center-form`, `employee-detail`, `employee-hire`, `facility-form`,
+       `job-master-data` x2, `job-form`, `leave-config`, `org-unit-form`, `organization-form`,
+       `payroll-components`), never a page-level or app-shell-level override. No new ad-hoc dir
+       attributes found in either app; Phase 14's cleanup and Phase 22's sweep both hold.
+  - **Honest visual-verification attempt:** did not re-attempt a headless-browser RTL toggle capture.
+    Phase 12 already established, with concrete evidence (a real `nx serve` + real headless Chrome via
+    `playwright-core`, both genuinely working), that the blocker is a real authentication wall: the
+    app requires a live shell + backend + login flow simultaneously, `AuthService` holds its token in
+    an in-memory signal bootstrapped only via a real `/auth/refresh` call (not readable/fakeable from
+    `localStorage`), and there is no test-credential/MFA-bypass path. Nothing in this phase's scope
+    changed any of those conditions, so re-running the same attempt would reproduce the same
+    documented `ERR_CONNECTION_REFUSED` result for no new information — stating the still-blocked
+    status plainly instead, per this phase's own instructions.
+  - **Verification:** `npx nx run-many --target=lint,test,build --projects=his-inventory,his-hr
+    --skip-nx-cache` — all green, 0 lint errors, 4/4 tests passed across both apps, both production
+    builds succeed, 0 `anyComponentStyle` budget warnings in either app. Bundle-size numbers above are
+    read directly from this run's actual build output.
 
 - **Phase 24 of the second roadmap: Full Backend Regression & Cross-Phase Integration Checkpoint.**
   A no-new-features audit phase re-verifying everything Phases 13-23 built, looking specifically for
