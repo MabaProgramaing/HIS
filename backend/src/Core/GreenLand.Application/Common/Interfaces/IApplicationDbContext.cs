@@ -370,6 +370,10 @@ public interface IApplicationDbContext
 
     DbSet<ProfitCenter> ProfitCenters { get; }
 
+    DbSet<Customer> Customers { get; }
+
+    DbSet<SalesInvoice> SalesInvoices { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }

@@ -16,5 +16,7 @@ export class BillingNavComponent {
     { label: 'Journal Entries', icon: 'pi-book', routerLink: '/journal-entries' },
     { label: 'Cost Centers', icon: 'pi-sitemap', routerLink: '/cost-centers' },
     { label: 'Profit Centers', icon: 'pi-chart-line', routerLink: '/profit-centers' },
+    { label: 'Customers', icon: 'pi-users', routerLink: '/customers' },
+    { label: 'Sales Invoices', icon: 'pi-file', routerLink: '/sales-invoices' },
   ];
 }

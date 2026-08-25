@@ -371,6 +371,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ProfitCenter> ProfitCenters => Set<ProfitCenter>();
 
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
+
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 
     public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();

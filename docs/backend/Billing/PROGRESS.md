@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | Not Started |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR only (Customer + Sales Invoice, auto-posting), no AP, no line items/tax/partial payments/aging/credit-limit enforcement |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -282,6 +282,62 @@ test suite after the change, not by only building.
 Project, Business Unit, Employee, Warehouse, Sales Channel, Region, Contract, Custom Dimension) --
 most of those need Multi-Company (§47-48, not built) or cross-module wiring that doesn't exist yet.
 
+## Vertical slice done end-to-end: Accounts Receivable (Customer + Sales Invoice)
+
+The seventh slice, and the first to touch Phase 2 (Step 9, AR/AP) — the first "Financial Event"
+where a document from *outside* the GL (a sales invoice) auto-generates and auto-posts its own
+Journal Entry, rather than a human building one by hand on the Journal Entries screen.
+
+- **Domain**: `Customer` (code/name/email/credit limit/payment terms, active/inactive) and
+  `SalesInvoice` (Draft/Posted/Voided/Cancelled). `SalesInvoice` deliberately does **not** build its
+  own `JournalEntry` in the domain layer — that orchestration (loading the base currency, checking
+  the fiscal period, driving the entry through Submit/Approve/Post) is application-layer, matching
+  where `CreateJournalEntryCommandHandler` already lives for manual entries.
+- **`PostSalesInvoiceCommandHandler`**: the actual auto-posting path — builds a two-line balanced
+  entry (Dr Receivable / Cr Revenue) tagged `SourceType: "SalesInvoice"`, `SourceId: <invoiceId>`
+  (spec §87 source-document traceability), drives it straight through Submit → Approve → Post in
+  one call (same "system-generated, doesn't need line-by-line human re-review" rationale already
+  used for `ReverseJournalEntry`), and marks the invoice Posted with the resulting `JournalEntryId`.
+  `VoidSalesInvoiceCommandHandler` mirrors this with `JournalEntry.CreateReversal`.
+- **Permissions**: `billing:customers:{read,write}`, `billing:sales-invoices:{read,write,post}` —
+  `post` kept distinct from `write` (maker-checker: drafting an invoice isn't the same authority as
+  posting it to the ledger).
+- **API**: `Controllers/Billing/{CustomersController,SalesInvoicesController}` — Create/List/SetActive
+  for customers; Create/List/Post/Void/Cancel for invoices.
+- **Frontend**: Customers screen (create + activate/deactivate); Sales Invoices screen (create-draft
+  form with cascading Fiscal Year→Period pickers and posting-account-only Receivable/Revenue
+  pickers, plus a list with per-status Post/Void/Cancel actions).
+
+**Two real bugs were caught this slice, both by actually exercising the code, not by `dotnet build`**:
+
+1. **Production bug**: `ListSalesInvoicesQueryHandler` had `.Join(...resultSelector: new
+   SalesInvoiceDto(...)).OrderByDescending(i => i.InvoiceDate)` — ordering by a member of the DTO
+   record the query had just constructed, in the same LINQ chain. This compiles fine but EF Core
+   cannot translate it, throwing `InvalidOperationException` only when the query actually executes.
+   Found via live `curl GET /api/v1/billing/sales-invoices` returning HTTP 500 — the endpoint had
+   never been hit by an automated test. Fixed by moving the ordering to before the `.Join(...)`,
+   ordering on the raw entity's `InvoiceDate`/`Number` instead of the DTO.
+2. **Process gap this bug exposed**: zero Application-layer (SQLite-fixture) tests existed for
+   *any* Billing feature before this slice — only Domain unit tests plus manual `curl` checks. That
+   is exactly why bug #1 wasn't caught earlier. Retroactively added
+   `backend/tests/GreenLand.Application.Tests/Features/Billing/{Customers,SalesInvoices}/` (9 tests)
+   following the existing `SqliteInMemoryFixture` + inline-entity-seeding convention from
+   `CreatePurchaseOrderCommandHandlerTests`, including `ListSalesInvoicesQueryHandlerTests` — the
+   test that would have caught bug #1 had it existed first.
+3. **Bug in the new test itself**: the first version of `ListSalesInvoicesQueryHandlerTests` used
+   `id => $"INV-{id:N}"[..8]` (first 8 hex chars) as its invoice-number factory for two invoices
+   created back-to-back. `AuditableEntity.Id` uses `Guid.CreateVersion7()`, which is time-ordered —
+   two GUIDs minted in the same millisecond share their *leading* hex digits, so both invoices got
+   the same number and the real SQLite unique index on `SalesInvoices.Number` rejected the second
+   `SaveChanges()`. Production code avoids this correctly (`id.ToString()[^8..]`, the *last* 8 chars,
+   which are effectively random); the test just hadn't followed that convention. Fixed by using the
+   full GUID as the test's number suffix instead of slicing it.
+
+**Not** part of this slice: AP (no vendor/purchase-invoice side at all), line items (one amount per
+invoice, no per-line tax/discount), tax, partial payments/aging/credit-limit enforcement (credit
+limit is captured as reference data only, not checked), and any other Financial Event source beyond
+Sales Invoice (Purchasing, Cash/Bank, Inventory issuance are all still manual-JE-only or untouched).
+
 ## Session log
 
 ### 2026-08-25
@@ -394,3 +450,33 @@ most of those need Multi-Company (§47-48, not built) or cross-module wiring tha
   revaluation, or (c) Security/Audit hardening (RBAC data scoping, approval workflow engine) before
   starting Phase 2 (AR/AP) -- AR/AP is probably the highest-value move now, since Financial Core is
   reasonably rounded out and AR/AP is what makes the system usable for an actual first invoice.
+- Continued same-day: chose AR/AP (Phase 2, Step 9) — the first slice to leave Financial Core and
+  build the first real Financial Event. Built `Customer` + `SalesInvoice` and the auto-posting
+  `PostSalesInvoiceCommandHandler`/`VoidSalesInvoiceCommandHandler` (see "Vertical slice: Accounts
+  Receivable" above). Migration `AddAccountsReceivable` applied — 11 `billing.*` tables now exist.
+- **Caught two real bugs this slice, both only by exercising the running system, not by
+  `dotnet build`**: a `curl` smoke test on `GET /api/v1/billing/sales-invoices` returned HTTP 500
+  from an EF-untranslatable `OrderBy`-after-DTO-projection in `ListSalesInvoicesQueryHandler`; fixing
+  it exposed that *no* Application-layer test existed for any Billing feature all session, so 9 tests
+  were retroactively added, which in turn caught a GUID-prefix-collision bug in the new test's own
+  invoice-number factory (Version-7 GUIDs collide on their *leading* hex chars within the same
+  millisecond, not the trailing ones production code correctly uses). Full detail in the slice
+  section above.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 506/506 — 12 new; Application
+  400/400 — 9 new, all for Billing); `nx run his-billing:build:development` clean; restarted the
+  backend (had to explicitly pass `--urls http://localhost:5080` — the default launch profile is
+  `:5185`, but the frontend dev proxy (`frontend/tools/dev-proxy.mjs`) is hardcoded to `:5080`, so
+  starting without the override silently 502'd every API call from the browser); full flow
+  smoke-tested against the live API with `curl` (create customer → create draft invoice → list
+  returns 200, not 500 → post → `psql` confirms a Posted `JournalEntry` with `SourceType:
+  "SalesInvoice"` and the correct Dr Receivable/Cr Revenue split → void → `psql` confirms the
+  original flips to `Reversed` and the reversal `JournalEntry` is `Posted` with debit/credit
+  correctly swapped against the same two accounts); confirmed the Customers and Sales Invoices
+  screens both render correctly in the real browser with the live data. The Acme Corp customer and
+  its (now voided, for testing the void path) invoice were left in place as real demonstration data.
+- AR now has a real, verified, auto-posting first Financial Event. Broader Application-test coverage
+  for the *other* already-built Billing features (Account, Currency, FiscalYear/Period, JournalEntry,
+  ExchangeRate, CostCenter/ProfitCenter) is still a gap (spec §216-218 Testing Requirements) — flagged
+  but not filled this session. Next-session candidates: (a) fill that test-coverage gap across the
+  rest of Billing, (b) AP (vendor/purchase-invoice side, symmetric to what AR just got), or
+  (c) FX gain/loss + period-end revaluation, still outstanding from two slices ago.

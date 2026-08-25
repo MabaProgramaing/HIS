@@ -277,7 +277,12 @@ public static class IdentitySeeder
         ("billing:cost-centers:read", "View cost centers."),
         ("billing:cost-centers:write", "Create cost centers and activate/deactivate them."),
         ("billing:profit-centers:read", "View profit centers."),
-        ("billing:profit-centers:write", "Create profit centers and activate/deactivate them.")
+        ("billing:profit-centers:write", "Create profit centers and activate/deactivate them."),
+        ("billing:customers:read", "View AR customer accounts."),
+        ("billing:customers:write", "Create customers and activate/deactivate them."),
+        ("billing:sales-invoices:read", "View sales invoices."),
+        ("billing:sales-invoices:write", "Create draft sales invoices and cancel them."),
+        ("billing:sales-invoices:post", "Post and void sales invoices -- the checker side of maker-checker, distinct from drafting.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

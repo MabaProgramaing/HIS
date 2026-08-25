@@ -1,0 +1,55 @@
+using GreenLand.Domain.Common;
+
+namespace GreenLand.Domain.Entities.Billing;
+
+/// <summary>An AR customer account (spec §10). Deliberately new rather than reusing EMR's
+/// <c>Patient</c> -- a customer is a billing/financial party, not a clinical one, and not every
+/// customer is necessarily a patient (e.g. an insurer billed directly). Credit management (spec
+/// §13 -- limit checks, blocking) is not built yet; <see cref="CreditLimit"/> is captured as
+/// master data only for now.</summary>
+public sealed class Customer : AuditableEntity
+{
+    public string Code { get; private set; } = null!;
+
+    public string Name { get; private set; } = null!;
+
+    public string? Email { get; private set; }
+
+    public decimal CreditLimit { get; private set; }
+
+    public int PaymentTermsDays { get; private set; }
+
+    public bool IsActive { get; private set; } = true;
+
+    private Customer()
+    {
+    }
+
+    public static Customer Create(string code, string name, string? email, decimal creditLimit, int paymentTermsDays)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            throw new ArgumentException("Customer code is required.", nameof(code));
+
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Customer name is required.", nameof(name));
+
+        if (creditLimit < 0)
+            throw new ArgumentOutOfRangeException(nameof(creditLimit), "Credit limit cannot be negative.");
+
+        if (paymentTermsDays < 0)
+            throw new ArgumentOutOfRangeException(nameof(paymentTermsDays), "Payment terms cannot be negative.");
+
+        return new Customer
+        {
+            Code = code.Trim().ToUpperInvariant(),
+            Name = name.Trim(),
+            Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim(),
+            CreditLimit = creditLimit,
+            PaymentTermsDays = paymentTermsDays
+        };
+    }
+
+    public void Deactivate() => IsActive = false;
+
+    public void Reactivate() => IsActive = true;
+}

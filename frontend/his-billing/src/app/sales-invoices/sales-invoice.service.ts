@@ -1,0 +1,29 @@
+import { Injectable, inject } from '@angular/core';
+import { ApiClient } from '@greenland/his-shared';
+import { Observable } from 'rxjs';
+import { CreateSalesInvoiceRequest, SalesInvoice } from './sales-invoice.models';
+
+@Injectable({ providedIn: 'root' })
+export class SalesInvoiceService {
+  private readonly apiClient = inject(ApiClient);
+
+  list(customerId: string | null = null): Observable<SalesInvoice[]> {
+    return this.apiClient.get<SalesInvoice[]>('/billing/sales-invoices', { customerId: customerId ?? undefined });
+  }
+
+  create(request: CreateSalesInvoiceRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/billing/sales-invoices', request, idempotencyKey);
+  }
+
+  post(id: string): Observable<void> {
+    return this.apiClient.put<void>(`/billing/sales-invoices/${id}/post`, {});
+  }
+
+  void(id: string, voidDate: string): Observable<void> {
+    return this.apiClient.put<void>(`/billing/sales-invoices/${id}/void`, { voidDate });
+  }
+
+  cancel(id: string): Observable<void> {
+    return this.apiClient.put<void>(`/billing/sales-invoices/${id}/cancel`, {});
+  }
+}
