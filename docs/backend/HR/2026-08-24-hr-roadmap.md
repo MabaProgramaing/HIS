@@ -1354,5 +1354,126 @@ Non-blocking findings noted along the way, not fixed here (still out of scope):
   role/permission assignment exists yet for any HR module) — the 7 new codes in this phase followed that
   same existing shape rather than inventing a new one.
 
-### Next up: Phase 13 — ESS/MSS & Service Desk: Employee/Manager Self-Service, HR Service Desk, Asset
-Assignment, Access Management integration (§90–96).
+### 2026-08-25 — Phase 13: ESS/MSS & Service Desk — Access Management, Asset Assignment, HR Service
+Desk, Employee Self-Service, Manager Self-Service — done
+
+Backend: the one design constraint this whole phase turns on is that no ESS/MSS endpoint ever trusts a
+client-supplied employeeId. `Employee.UserId` (nullable Guid, unique partial index) is the new link from
+an Identity `AppUser` to its employee row, set only via `LinkUserAccount`/`UnlinkUserAccount`
+(guard-then-fail: refuses to relink an already-linked employee to a different account). A new
+`ICurrentEmployeeResolver` (Application-layer service, not a MediatR handler) turns
+`ICurrentUserService.UserId` into the caller's own `Employee` — or a clean `Result.Failure`
+("Ess.NoLinkedEmployee") for the real, expected case of an unlinked account — and a second method
+resolves a manager's direct reports (`Employee.CurrentManagerId == callerId`, one level, deliberately
+excluding the manager's own id from the team set). Access Management (§96) adds
+`Link/Unlink/Provision/RevokeEmployeeUserAccountCommand`: Provision reuses `CreateAppUserCommandHandler`
+directly (composed, not re-dispatched) to create+link an account in one call — HR still supplies the
+username/password since no notification/email engine exists yet to generate and deliver credentials
+safely, so full auto-provisioning-on-onboarding stays HR-triggered, not silent. `CompleteOnboardingTaskCommand`
+gained an optional `ProvisionUserAccount` flag (default off, backward compatible) that provisions in the
+same call the moment the last task closes the whole onboarding checklist out — the real hook the spec
+asked for. Revoke reuses `SetAppUserActiveStatusCommandHandler` directly; it is deliberately NOT wired to
+`Employee.ChangeStatus`/termination, since full Offboarding (§97) is Phase 14 and doesn't exist yet — an
+explicit Phase-14 handoff, not faked. Two new baseline roles (`Employee`: `hr:ess:access`; `Manager`: adds
+`hr:mss:access`) sit alongside the existing single `Administrator`-holds-everything shape so ESS/MSS
+access can be granted broadly without also granting the full underlying admin permission for every module
+ESS/MSS composes; `LinkEmployeeUserAccountCommand` auto-assigns the `Employee` role in the same save.
+
+Asset Assignment (§95): `EmployeeAsset` (Issued → Returned, one-way — a returned asset is reissued as a
+new record, never reopened), full CQRS, `hr:assets:read/write`. HR Service Desk (§92), genuinely new:
+`HrTicket` (Open → Assigned → InProgress → Resolved → Closed, Escalated reachable from any open state) +
+append-only `TicketComment`; `TicketNumber` and SLA `DueBy` are both computed by the handler (no
+sequence-generator infrastructure exists anywhere in this codebase — every other module's "number" field
+is caller-supplied, so this is a deliberate, documented exception, not an oversight) — SLA is a
+transparent rule (Urgent=1/High=2/Normal=5/Low=10 days, capped at 3 for routine certificate/bank-change
+requests and 2 for complaints regardless of chosen priority). File attachments explicitly out of scope —
+no blob-storage infrastructure exists yet to point tickets at honestly.
+
+ESS (§90) and MSS (§91) are ~60 thin MediatR wrapper commands/queries (`Features/Hr/Ess/*`,
+`Features/Hr/Mss/*`) behind two controllers, each wrapper implementing `IRequirePermission` with a single
+coarse `hr:ess:access`/`hr:mss:access` code, composing the real existing handler for that data area
+directly — the exact `GetPredictiveAnalyticsSummaryQueryHandler` composition pattern from Phase 12, now
+applied to authorization scope instead of just avoiding a redundant permission check. ESS resolves the
+caller's own employee once per action and forces it into the composed command/query; every ESS mutation
+that targets an existing record the caller doesn't own (cancel my leave request, cancel my shift swap,
+add a line to my expense claim, comment on my ticket) re-fetches that record and checks ownership itself
+before delegating, returning `Auth.Forbidden` rather than trusting the record's own id. MSS resolves the
+caller's direct-report id set once per action; every list is scoped to that set (fresh direct
+`IApplicationDbContext` LINQ where the underlying query only supports a single nullable employeeId, not a
+list — Leave/Overtime/Attendance-Correction/Shift-Swap approvals, Documents, Probation, Performance,
+Goals, Salary Review, Credential Expiry; the existing query's own filter reused directly where it already
+takes `OrgUnitId` or `HiringManagerId` — Training Compliance, Headcount, Workforce Cost, Recruitment)
+and every approve/reject re-verifies the target request's employee is actually a direct report before
+delegating to the real existing `Approve*/Reject*` command, returning `Mss.NotYourTeam` otherwise. Team
+Documents is deliberately restricted to Public/Internal confidentiality only — Confidential/Restricted
+stays HR-only via the real `hr:documents:read` permission. Notifications (§90's last item) are honestly
+not exposed anywhere — no Notification Engine exists yet (a later, not-yet-built cross-cutting phase).
+
+3 new entities (`EmployeeAsset`, `HrTicket`, `TicketComment`) + `Employee.UserId`, migration
+`AddHrEssMssServiceDesk`, 9 new permission codes (`hr:access-management`/`hr:assets`/`hr:service-desk`
+read+write, `hr:ess:access`, `hr:mss:access`).
+
+Verified for real, not assumed:
+- `dotnet build` clean (0 errors); `dotnet test` clean: 314/314 Domain tests (25 new, covering
+  `Employee.LinkUserAccount`/`UnlinkUserAccount`, `EmployeeAsset.Create`/`RecordReturn`, and the full
+  `HrTicket` lifecycle including every rejected transition), 96/96 Application tests. Migration applied
+  to the local Postgres; `Employees.UserId` (unique partial index) and all 3 new `hr.*` tables confirmed
+  via `psql`.
+- A full HTTP walkthrough against the running API (login, scaffold a manager + direct report + an
+  unrelated third employee, provision+link both accounts, exercise ESS/MSS end to end) caught two real
+  bugs neither the build nor the guard-clause self-review had caught:
+  1. **`ProvisionEmployeeUserAccountCommandHandler` 500'd on every call.** It wrapped itself in
+     `IUnitOfWork.ExecuteInTransactionAsync`, not realizing every plain `ICommand` already runs inside an
+     outer transaction opened by `TransactionBehavior` in the MediatR pipeline (`Features/Hr/Onboarding`'s
+     precedent of doing this was itself copied from three pre-existing Inventory handlers that carry the
+     exact same latent bug, apparently never exercised — noted below, not fixed, out of scope for this
+     phase). Fixed by removing the inner `ExecuteInTransactionAsync` wrapper; the outer transaction already
+     provides atomicity across the create-account-then-link-employee steps.
+  2. **Two pre-existing Phase 5/7 guard-clause gaps became reachable through the new public ESS
+     endpoints.** `CreateAttendanceAdjustmentRequestCommandHandler` never pre-checked
+     `AttendanceAdjustmentRequest.Create`'s "at least one of check-in/check-out is required" guard before
+     calling it (500 on a same-day correction with neither time set); `CreateLeaveRequestCommandHandler`
+     never pre-checked `LeaveRequest.Create`'s "end date can't be before start" or "a half-day request
+     needs matching start/end dates" guards. Both handlers had no validator at all for the affected
+     fields — the domain entity was the only guard, and it wasn't pre-checked. Fixed both handlers with
+     the standard pre-check-then-`Result.Failure` shape, and mirrored the same rules into the new ESS
+     wrapper validators (`EssSubmitAttendanceCorrectionCommandValidator`,
+     `EssCreateMyLeaveRequestCommandValidator`) — necessary because composing a handler directly, by
+     design, bypasses `ValidationBehavior` for the inner command, so the wrapper's own validator is the
+     only thing that runs before the domain guard.
+  After both fixes, the full walkthrough passed clean: ESS profile resolved to the caller's own record
+  (never a client-supplied id); an unlinked account got a clean 400 `Ess.NoLinkedEmployee`, never a 500;
+  an attendance correction submitted via ESS, approved via MSS; MSS team profile listed only the direct
+  report, never the unrelated third employee; **the core security case — a manager attempting to approve
+  a correction belonging to an employee who is not their direct report — was correctly rejected with a
+  real 403 `Mss.NotYourTeam`**; an asset issued then returned (double-return correctly rejected 409); an
+  HR ticket submitted via ESS, assigned/progressed/resolved/closed by HR, a comment on the closed ticket
+  correctly rejected 409; an account revoke correctly deactivated the `AppUser` row (an already-issued,
+  unexpired JWT continuing to work until its natural ~15-minute expiry is existing, system-wide JWT
+  behavior — not a Phase 13 defect, and not remediated here). All seeded test data cleaned up afterward,
+  verified back to zero rows via `psql`.
+
+Non-blocking findings noted along the way, not fixed here (still out of scope):
+- `nx test` still broken repo-wide on the pre-existing jest/ts-node config issue (see Phase 1a entry).
+- Inventory's controllers still lack `[Authorize]` (see Phase 1a entry).
+- The shared `authInterceptor`'s concurrent-401 refresh race is still open (see Phase 3 entry).
+- Hangfire is still unused for real recurring jobs (see Phase 5 entry).
+- No HR Application-layer (MediatR handler) unit tests exist for any phase — see Phase 9 entry (Phase 13
+  added Domain-layer tests for its new entities only, following that same still-open gap).
+- **Newly found, latent, pre-existing:** `PostInventoryTransactionCommandHandler`,
+  `ReverseInventoryTransactionCommandHandler`, and `CreateGoodsReceiptCommandHandler` all wrap themselves
+  in `IUnitOfWork.ExecuteInTransactionAsync` despite being plain `ICommand`s that already run inside
+  `TransactionBehavior`'s outer transaction — the same double-transaction bug fixed in this phase's own
+  `ProvisionEmployeeUserAccountCommandHandler`. Not exercised by any existing Inventory test or this
+  phase's verification (Inventory is out of scope here); worth a real HTTP check next time Inventory is
+  touched, since as written any call to these three would 500 on `RelationalConnection.EnsureNoTransactions`.
+- Onboarding's auto-provisioning hook (`CompleteOnboardingTaskCommand.ProvisionUserAccount`) still
+  requires HR to supply the initial username/password by hand — a real credential-delivery mechanism
+  (generate + notify) needs the not-yet-built Notification Engine to close honestly.
+- MSS "Team Documents" scope (Public/Internal confidentiality tiers only) and "Team Training Compliance"
+  scope (the manager's own org unit, not the exact direct-report id list) are both judgment calls made
+  explicit in code comments, not spec-mandated; revisit if a real customer conversation surfaces a
+  different expectation.
+
+### Next up: Phase 14 — Offboarding: Offboarding workflow, Final Settlement, Rehire, Service Breaks
+(§97–99, §186–187).

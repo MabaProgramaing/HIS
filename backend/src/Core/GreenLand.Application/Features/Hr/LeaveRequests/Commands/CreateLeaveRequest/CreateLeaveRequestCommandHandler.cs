@@ -22,6 +22,15 @@ public sealed class CreateLeaveRequestCommandHandler(IUnitOfWork unitOfWork, IAp
 {
     public async Task<Result<Guid>> Handle(CreateLeaveRequestCommand request, CancellationToken cancellationToken)
     {
+        if (request.EndDate < request.StartDate)
+            return Result.Failure<Guid>(Error.Validation("LeaveRequest.InvalidDateRange", "End date cannot be before start date."));
+
+        if (request.IsHalfDay && request.EndDate != request.StartDate)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "LeaveRequest.HalfDayDateMismatch", "A half-day request must have the same start and end date."));
+        }
+
         var employee = await unitOfWork.Repository<Employee>().GetByIdAsync(request.EmployeeId, cancellationToken);
 
         if (employee is null)

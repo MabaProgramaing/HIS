@@ -310,5 +310,11 @@ public interface IApplicationDbContext
 
     DbSet<WorkloadAssessment> WorkloadAssessments { get; }
 
+    DbSet<EmployeeAsset> EmployeeAssets { get; }
+
+    DbSet<HrTicket> HrTickets { get; }
+
+    DbSet<TicketComment> TicketComments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

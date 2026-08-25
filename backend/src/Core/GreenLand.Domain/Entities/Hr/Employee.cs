@@ -67,6 +67,15 @@ public sealed class Employee : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>
+    /// The Identity <c>AppUser</c> this employee logs in as, when one has been provisioned/linked
+    /// (spec §96 Access Management). Null for employees with no self-service account -- a normal,
+    /// expected state, not an error. Set only via <see cref="LinkUserAccount"/>/<see cref="UnlinkUserAccount"/>
+    /// so every ESS/MSS handler can resolve "which employee is the caller" without ever trusting a
+    /// client-supplied employeeId.
+    /// </summary>
+    public Guid? UserId { get; private set; }
+
     private Employee()
     {
     }
@@ -210,4 +219,24 @@ public sealed class Employee : AuditableEntity
     public void Activate() => IsActive = true;
 
     public void Deactivate() => IsActive = false;
+
+    /// <summary>Links this employee to an Identity user account. Refuses to relink an employee already linked to a different account -- unlink first.</summary>
+    public void LinkUserAccount(Guid userId)
+    {
+        if (userId == Guid.Empty)
+            throw new ArgumentException("User is required.", nameof(userId));
+
+        if (UserId is { } existing && existing != userId)
+            throw new InvalidOperationException("This employee is already linked to a different user account. Unlink it first.");
+
+        UserId = userId;
+    }
+
+    public void UnlinkUserAccount()
+    {
+        if (UserId is null)
+            throw new InvalidOperationException("This employee has no linked user account.");
+
+        UserId = null;
+    }
 }

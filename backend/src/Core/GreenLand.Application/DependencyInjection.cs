@@ -1,6 +1,8 @@
 using System.Reflection;
 using FluentValidation;
 using GreenLand.Application.Common.Behaviors;
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GreenLand.Application;
@@ -25,6 +27,8 @@ public static class DependencyInjection
         });
 
         services.AddValidatorsFromAssembly(assembly);
+
+        services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
 
         return services;
     }

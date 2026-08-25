@@ -314,6 +314,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WorkloadAssessment> WorkloadAssessments => Set<WorkloadAssessment>();
 
+    public DbSet<EmployeeAsset> EmployeeAssets => Set<EmployeeAsset>();
+
+    public DbSet<HrTicket> HrTickets => Set<HrTicket>();
+
+    public DbSet<TicketComment> TicketComments => Set<TicketComment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

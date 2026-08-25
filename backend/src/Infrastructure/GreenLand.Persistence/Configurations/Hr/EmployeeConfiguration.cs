@@ -45,6 +45,7 @@ public sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.Property(e => e.EmploymentStatus).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(e => e.Fte).HasPrecision(4, 2).IsRequired();
         builder.Property(e => e.IsActive).IsRequired();
+        builder.Property(e => e.UserId);
 
         builder.Property(e => e.CreatedAt).IsRequired();
         builder.Property(e => e.RowVersion).IsConcurrencyToken();
@@ -54,6 +55,7 @@ public sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
 
         builder.HasIndex(e => e.EmployeeNumber).IsUnique();
         builder.HasIndex(e => e.NationalId).IsUnique().HasFilter("\"NationalId\" IS NOT NULL");
+        builder.HasIndex(e => e.UserId).IsUnique().HasFilter("\"UserId\" IS NOT NULL");
         builder.HasIndex(e => e.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }

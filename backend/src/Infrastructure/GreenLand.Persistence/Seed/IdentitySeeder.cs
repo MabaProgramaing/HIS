@@ -195,10 +195,32 @@ public static class IdentitySeeder
         ("hr:workforce-costing:read", "View the workforce costing report (salary, overtime, allowance, insurance, employer contribution, benefit, and training cost)."),
         ("hr:reports:read", "View standard HR reports (employee, workforce, credentialing, attendance, roster, leave, payroll, performance, training) and export them."),
         ("hr:dashboards:read", "View HR dashboards (Executive HR, Clinical Workforce, Payroll)."),
-        ("hr:analytics:read", "View predictive HR analytics (turnover risk, credential renewal risk, training gap, understaffing risk, payroll anomaly detection).")
+        ("hr:analytics:read", "View predictive HR analytics (turnover risk, credential renewal risk, training gap, understaffing risk, payroll anomaly detection)."),
+        ("hr:access-management:read", "View an employee's linked-account (ESS/MSS access) status."),
+        ("hr:access-management:write", "Link, unlink, provision, and revoke an employee's Identity user account."),
+        ("hr:assets:read", "View employee asset assignments."),
+        ("hr:assets:write", "Issue employee assets and record their return."),
+        ("hr:service-desk:read", "View HR service desk tickets and their comments."),
+        ("hr:service-desk:write", "Assign, escalate, resolve, and close HR service desk tickets."),
+        ("hr:ess:access", "Employee Self-Service: view and act on your own HR data."),
+        ("hr:mss:access", "Manager Self-Service: view and act on your direct reports' HR data.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
+
+    /// <summary>
+    /// Baseline self-service roles (spec §90/§91). Kept separate from the single "Administrator"
+    /// role-holds-everything shape used everywhere else in this codebase so ESS/MSS access can be
+    /// granted broadly without also granting the full underlying admin permission for every module
+    /// ESS/MSS composes -- see the Phase 13 roadmap note on why a role (not a bespoke grant mechanism)
+    /// is the cleanest fit for "every authenticated user with a linked employee should have this."
+    /// "Manager" includes every ESS permission too, since a manager is also an employee.
+    /// </summary>
+    private static readonly (string Name, string Description, string[] PermissionCodes)[] BaselineRoles =
+    [
+        ("Employee", "Baseline self-service access for every employee with a linked account.", ["module:hr", "hr:ess:access"]),
+        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access"])
+    ];
 
     public static async Task SeedAsync(
         ApplicationDbContext dbContext,
@@ -235,6 +257,27 @@ public static class IdentitySeeder
 
         foreach (var permission in allPermissions)
             administrator.AddPermission(permission);
+
+        var permissionsByCode = allPermissions.ToDictionary(p => p.Code);
+
+        foreach (var (name, description, permissionCodes) in BaselineRoles)
+        {
+            var role = await dbContext.Roles
+                .Include(r => r.Permissions)
+                .FirstOrDefaultAsync(r => r.Name == name, cancellationToken);
+
+            if (role is null)
+            {
+                role = Role.Create(name, description);
+                dbContext.Roles.Add(role);
+            }
+
+            foreach (var code in permissionCodes)
+            {
+                if (permissionsByCode.TryGetValue(code, out var permission))
+                    role.AddPermission(permission);
+            }
+        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
