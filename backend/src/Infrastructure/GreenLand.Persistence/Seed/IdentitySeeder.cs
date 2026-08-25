@@ -233,6 +233,29 @@ public static class IdentitySeeder
         ("hr:workplace-safety:write", "Manage workplace safety incidents through investigation, corrective/preventive actions, and closure.")
     ];
 
+    private static readonly (string Code, string Description)[] InventoryPermissions =
+    [
+        ("inventory:items:read", "View inventory items and look them up by barcode."),
+        ("inventory:items:write", "Create, update, and retire inventory items."),
+        ("inventory:item-categories:read", "View item categories."),
+        ("inventory:item-categories:write", "Create, update, and retire item categories."),
+        ("inventory:units-of-measure:read", "View units of measure."),
+        ("inventory:units-of-measure:write", "Create, update, and retire units of measure."),
+        ("inventory:warehouses:read", "View warehouses."),
+        ("inventory:warehouses:write", "Create, update, and retire warehouses."),
+        ("inventory:warehouse-locations:read", "View warehouse locations."),
+        ("inventory:warehouse-locations:write", "Create, update, and retire warehouse locations."),
+        ("inventory:suppliers:read", "View suppliers."),
+        ("inventory:suppliers:write", "Create, update, and retire suppliers."),
+        ("inventory:purchase-orders:read", "View purchase orders."),
+        ("inventory:purchase-orders:write", "Create, submit, approve, and cancel purchase orders."),
+        ("inventory:goods-receipts:read", "View goods receipts."),
+        ("inventory:goods-receipts:write", "Confirm goods receipts against purchase orders."),
+        ("inventory:ledger:read", "View stock balances and the inventory transaction ledger."),
+        ("inventory:ledger:write", "Post and reverse inventory transactions."),
+        ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages).")
+    ];
+
     private const string AdministratorRoleName = "Administrator";
 
     public static async Task SeedAsync(
@@ -243,7 +266,7 @@ public static class IdentitySeeder
         CancellationToken cancellationToken = default)
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
-        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions);
+        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))
