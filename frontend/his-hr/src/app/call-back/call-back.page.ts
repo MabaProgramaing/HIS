@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -10,7 +11,7 @@ import { CallBackService } from './call-back.service';
 @Component({
   selector: 'his-hr-call-back-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,23 +26,31 @@ import { CallBackService } from './call-back.service';
             <h2 class="master-data-page__card-title">New Call-Back</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="call-back-employee">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="call-back-employee"
+                  formControlName="employeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="call-back-called-by">
                 Called By <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="calledByEmployeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="call-back-called-by"
+                  formControlName="calledByEmployeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
               <gl-input label="Call Time (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ" formControlName="callTime" [required]="true" />
               <gl-input label="Reason" formControlName="reason" [required]="true" />

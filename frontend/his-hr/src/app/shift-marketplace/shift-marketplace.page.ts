@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +13,7 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
 @Component({
   selector: 'his-hr-shift-marketplace-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,55 +26,81 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
         <section class="master-data-page__card">
           <h2 class="master-data-page__card-title">New Request</h2>
 
-          <label class="master-data-page__field">
+          <label class="master-data-page__field" for="marketplace-period">
             Roster Period <span aria-hidden="true">*</span>
-            <select class="master-data-page__select" [ngModel]="selectedPeriodId()" (ngModelChange)="onPeriodChange($event)" [ngModelOptions]="{ standalone: true }">
-              <option [ngValue]="null">Select a roster period...</option>
-              @for (p of periods(); track p.id) {
-                <option [ngValue]="p.id">{{ p.orgUnitName }} ({{ p.periodStart }} – {{ p.periodEnd }})</option>
-              }
-            </select>
+            <p-select
+              inputId="marketplace-period"
+              [options]="periodOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="selectedPeriodId()"
+              (ngModelChange)="onPeriodChange($event)"
+              [ngModelOptions]="{ standalone: true }"
+              placeholder="Select a roster period..."
+              [showClear]="true"
+              [filter]="true"
+              fluid
+            />
           </label>
 
           @if (selectedPeriodId()) {
             <div class="eval-page__row">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="marketplace-type">
                 Type <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" [(ngModel)]="typeInput" [ngModelOptions]="{ standalone: true }">
-                  @for (t of types; track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="marketplace-type"
+                  [(ngModel)]="typeInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="types"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="marketplace-requester-entry">
                 Requester Entry <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" [(ngModel)]="requesterEntryIdInput" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select entry...</option>
-                  @for (e of entries(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.entryDate }} — {{ e.shiftCode }} ({{ e.employeeName ?? 'open' }})</option>
-                  }
-                </select>
+                <p-select
+                  inputId="marketplace-requester-entry"
+                  [(ngModel)]="requesterEntryIdInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="entryOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select entry..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
             </div>
             <div class="eval-page__row">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="marketplace-target-employee">
                 Target Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" [(ngModel)]="targetEmployeeIdInput" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="marketplace-target-employee"
+                  [(ngModel)]="targetEmployeeIdInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
               @if (typeInput === 1) {
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="marketplace-target-entry">
                   Target Entry (given in exchange) <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" [(ngModel)]="targetEntryIdInput" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select entry...</option>
-                    @for (e of entries(); track e.id) {
-                      <option [ngValue]="e.id">{{ e.entryDate }} — {{ e.shiftCode }} ({{ e.employeeName ?? 'open' }})</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="marketplace-target-entry"
+                    [(ngModel)]="targetEntryIdInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [options]="entryOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select entry..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
               }
             </div>
@@ -109,14 +136,19 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
 
                       @if (r.status === 'Pending') {
                         <div class="eval-page__row">
-                          <label class="master-data-page__field">
+                          <label class="master-data-page__field" for="marketplace-decider">
                             Decided By
-                            <select class="master-data-page__select" [(ngModel)]="deciderIdInput" [ngModelOptions]="{ standalone: true }">
-                              <option [ngValue]="null">Select employee...</option>
-                              @for (e of employees(); track e.id) {
-                                <option [ngValue]="e.id">{{ e.fullName }}</option>
-                              }
-                            </select>
+                            <p-select
+                              inputId="marketplace-decider"
+                              [(ngModel)]="deciderIdInput"
+                              [ngModelOptions]="{ standalone: true }"
+                              [options]="employees()"
+                              optionLabel="fullName"
+                              optionValue="id"
+                              placeholder="Select employee..."
+                              [filter]="true"
+                              fluid
+                            />
                           </label>
                           <gl-input label="Comments" [(ngModel)]="decisionCommentsInput" [ngModelOptions]="{ standalone: true }" />
                         </div>
@@ -144,9 +176,15 @@ export class ShiftMarketplacePage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
 
-  protected readonly types = SHIFT_SWAP_TYPES;
+  protected readonly types = [...SHIFT_SWAP_TYPES];
   protected readonly periods = signal<RosterPeriod[]>([]);
+  protected readonly periodOptions = computed(() =>
+    this.periods().map((p) => ({ label: `${p.orgUnitName} (${p.periodStart} – ${p.periodEnd})`, value: p.id })),
+  );
   protected readonly entries = signal<RosterEntry[]>([]);
+  protected readonly entryOptions = computed(() =>
+    this.entries().map((e) => ({ label: `${e.entryDate} — ${e.shiftCode} (${e.employeeName ?? 'open'})`, value: e.id })),
+  );
   protected readonly employees = signal<Employee[]>([]);
   protected readonly requests = signal<ShiftSwapRequest[]>([]);
   protected readonly selectedPeriodId = signal<string | null>(null);
@@ -168,7 +206,8 @@ export class ShiftMarketplacePage {
     this.loadRequests();
   }
 
-  protected onPeriodChange(periodId: string | null): void {
+  protected onPeriodChange(periodId: string | null | undefined): void {
+    periodId = periodId ?? null;
     this.selectedPeriodId.set(periodId);
     this.requesterEntryIdInput = null;
     this.targetEntryIdInput = null;
