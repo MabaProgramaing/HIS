@@ -6,6 +6,7 @@ public sealed record WarehouseDto(
     Guid Id,
     string Code,
     string Name,
+    string? ArabicName,
     bool IsActive,
     WarehouseType Type,
     string? AddressLine1,

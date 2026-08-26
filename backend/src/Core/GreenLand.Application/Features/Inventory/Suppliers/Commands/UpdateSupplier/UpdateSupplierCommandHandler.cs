@@ -17,7 +17,7 @@ public sealed class UpdateSupplierCommandHandler(IUnitOfWork unitOfWork)
         if (supplier is null)
             return Result.Failure(Error.NotFound("Supplier.NotFound", $"Supplier '{request.Id}' was not found."));
 
-        supplier.Update(request.Name, request.ContactEmail, request.ContactPhone);
+        supplier.Update(request.Name, request.ContactEmail, request.ContactPhone, request.ArabicName);
 
         repository.Update(supplier);
         await unitOfWork.SaveChangesAsync(cancellationToken);

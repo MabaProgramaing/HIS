@@ -22,6 +22,7 @@ public sealed class CreateWarehouseCommandHandler(IUnitOfWork unitOfWork, IAppli
             request.Code,
             request.Name,
             request.Type,
+            request.ArabicName,
             request.AddressLine1,
             request.AddressLine2,
             request.City,

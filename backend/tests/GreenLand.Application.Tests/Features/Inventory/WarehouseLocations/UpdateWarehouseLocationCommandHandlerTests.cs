@@ -40,6 +40,36 @@ public class UpdateWarehouseLocationCommandHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_WithArabicName_PersistsIt()
+    {
+        var command = new UpdateWarehouseLocationCommand(_locationId, "New Name", " اسم جديد ");
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var location = await _fixture.DbContext.WarehouseLocations.FindAsync(_locationId);
+        Assert.Equal("اسم جديد", location!.ArabicName);
+    }
+
+    [Fact]
+    public async Task Handle_OmittingArabicName_ClearsIt()
+    {
+        var location = await _fixture.DbContext.WarehouseLocations.FindAsync(_locationId);
+        location!.Update("Original Name", "اسم عربي");
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var command = new UpdateWarehouseLocationCommand(_locationId, "Original Name");
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var updated = await _fixture.DbContext.WarehouseLocations.FindAsync(_locationId);
+        Assert.Null(updated!.ArabicName);
+    }
+
+    [Fact]
     public async Task Handle_NonExistentLocation_FailsNotFound()
     {
         var command = new UpdateWarehouseLocationCommand(Guid.NewGuid(), "Name");

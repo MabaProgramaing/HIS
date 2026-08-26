@@ -70,6 +70,10 @@ import { SupplierService } from './supplier.service';
               <input pInputText formControlName="name" />
             </label>
             <label class="supplier-page__field">
+              Name (Arabic)
+              <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="اسم المورد" />
+            </label>
+            <label class="supplier-page__field">
               Contact Email
               <input pInputText type="email" formControlName="contactEmail" />
             </label>
@@ -193,6 +197,7 @@ export class SupplierListPage {
   protected readonly form = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
     name: ['', Validators.required],
+    arabicName: [''],
     contactEmail: [''],
     contactPhone: [''],
   });
@@ -225,6 +230,7 @@ export class SupplierListPage {
     this.form.patchValue({
       code: supplier.code,
       name: supplier.name,
+      arabicName: supplier.arabicName ?? '',
       contactEmail: supplier.contactEmail ?? '',
       contactPhone: supplier.contactPhone ?? '',
     });
@@ -249,6 +255,7 @@ export class SupplierListPage {
       ? this.supplierService.update({
           id: editingId,
           name: value.name,
+          arabicName: value.arabicName || null,
           contactEmail: value.contactEmail || null,
           contactPhone: value.contactPhone || null,
         })
@@ -256,6 +263,7 @@ export class SupplierListPage {
           {
             code: value.code,
             name: value.name,
+            arabicName: value.arabicName || null,
             contactEmail: value.contactEmail || null,
             contactPhone: value.contactPhone || null,
           },

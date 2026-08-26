@@ -41,6 +41,32 @@ public class CreateSupplierCommandHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_WithArabicName_PersistsIt()
+    {
+        var command = new CreateSupplierCommand("SUP3", "Supplier Three", null, null, " مورد ثلاثة ");
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var supplier = await _fixture.DbContext.Suppliers.FindAsync(result.Value);
+        Assert.Equal("مورد ثلاثة", supplier!.ArabicName);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutArabicName_PersistsNull()
+    {
+        var command = new CreateSupplierCommand("SUP4", "Supplier Four", null, null);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var supplier = await _fixture.DbContext.Suppliers.FindAsync(result.Value);
+        Assert.Null(supplier!.ArabicName);
+    }
+
+    [Fact]
     public async Task Handle_DuplicateCode_FailsConflict()
     {
         await CreateHandler().Handle(new CreateSupplierCommand("DUP1", "First", null, null), CancellationToken.None);

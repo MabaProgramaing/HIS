@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 30)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 31)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -24,7 +24,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 28. Goods Receipt void + Warehouse Transfer void — **done, see below**.
 29. Issue Stock structured department destination + lot/expiry capture — **done, see below**.
 30. Print for Purchase Order, Goods Receipt, Cycle Count sheet — **done, see below**.
-31. (not yet started)
+31. Bilingual (ArabicName) data-layer parity for Warehouse, WarehouseLocation, Supplier — **done, see below**.
 32. (not yet started)
 33. (not yet started)
 34. (not yet started)
@@ -234,6 +234,67 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 31 of the third roadmap: Bilingual (ArabicName) data-layer parity for Warehouse,
+  WarehouseLocation, Supplier.** `Item`, `ItemCategory`, and `UnitOfMeasure` have had full bilingual
+  support (a nullable `ArabicName` column plus a form field) since early in the First Roadmap.
+  `Warehouse`, `WarehouseLocation`, and `Supplier` had none — there was no way to record an Arabic
+  name for these entities even at the data layer, which was inconsistent for a bilingual hospital
+  system where these three entity types are just as user-facing as items.
+  - **Domain**: added a nullable `ArabicName` (`string?`) property to `Warehouse`, `WarehouseLocation`,
+    and `Supplier`, with the exact same trim/null-if-blank behavior as `Item.ArabicName` in each
+    entity's `Create`/`Update` factory methods. Used the same 300-char max length as `Item.ArabicName`
+    (not the entities' own, shorter, English `Name` max lengths) for consistency across all bilingual
+    fields in the system.
+  - **EF configuration + migration**: `WarehouseConfiguration.cs`, `WarehouseLocationConfiguration.cs`,
+    `SupplierConfiguration.cs` each got a `HasMaxLength(300)` mapping for the new column. One migration,
+    `AddArabicNameToWarehouseLocationSupplier`, adds all three nullable columns in a single Up/Down —
+    verified as three simple `AddColumn` calls with no other side effects.
+  - **Application layer**: `CreateWarehouseCommand`/`UpdateWarehouseCommand`,
+    `CreateWarehouseLocationCommand`/`UpdateWarehouseLocationCommand`, and
+    `CreateSupplierCommand`/`UpdateSupplierCommand` all gained an optional `ArabicName` parameter, with
+    matching `MaximumLength(300)` FluentValidation rules, handlers passing it through to the entity, and
+    `WarehouseDto`/`WarehouseLocationDto`/`SupplierDto` returning it. Left `UpdateWarehouseManagerCommand`
+    untouched — that command only ever targets the manager name/contact pair, not the warehouse's own
+    name fields. Updated the two small `WarehouseLocationsController` request records
+    (`CreateWarehouseLocationRequest`/`UpdateWarehouseLocationRequest`) to carry the new optional field
+    through to their commands; the Warehouse and Supplier controllers already bind their commands
+    directly from the request body, so no controller changes were needed there.
+  - **Frontend**: `warehouse-list.page.ts` (both the Warehouse dialog and the WarehouseLocation dialog
+    on the same page) and `supplier-list.page.ts` each gained a "Name (Arabic)" input using the exact
+    same `gl-rtl-field` shared CSS class pattern as `item-form.page.ts`'s existing Arabic name field —
+    confirmed this is the current post-Phase-14 pattern (the old per-input `dir="rtl"` attribute is
+    gone). `warehouse.models.ts` and `supplier.models.ts` updated with `arabicName: string | null` on
+    the read models and `arabicName?: string | null` on the create/update request shapes;
+    `warehouse.service.ts`'s previously-inline `{ name: string }` update-location parameter type was
+    replaced with a proper `UpdateWarehouseLocationRequest` interface so the new field has a home.
+  - **Scope decision (form-only, matching how Item's own bilingual rollout happened
+    incrementally)**: did not add `arabicName` as a list/table column on the Warehouse, Location, or
+    Supplier tables — those lists already show Code/Name/Type/Manager/Status and adding another column
+    was judged out of scope per the phase's own explicit carve-out, consistent with how the Item list
+    itself does not show `arabicName` as a column either. The field is fully readable/writable via the
+    edit dialogs and returned in every DTO, so it round-trips correctly; only the table display is
+    deferred, exactly as `Item`'s original incremental rollout did.
+  - **Tests**: added `WarehouseLocationTests.cs` and `SupplierTests.cs` domain-level test files (there
+    were none before this phase) covering `Create`/`Update` trim and null-on-blank behavior for
+    `ArabicName`, matching `ItemTests.cs`'s existing style. Extended the existing
+    `CreateWarehouseCommandHandlerTests`/`UpdateWarehouseCommandHandlerTests`,
+    `CreateWarehouseLocationCommandHandlerTests`/`UpdateWarehouseLocationCommandHandlerTests`, and
+    `CreateSupplierCommandHandlerTests`/`UpdateSupplierCommandHandlerTests` (all `SqliteInMemoryFixture`-
+    based) with cases confirming `ArabicName` persists when provided, stays/becomes null when omitted,
+    and is trimmed — for both Create and Update on all three entities. Fixed two pre-existing tests
+    (`WarehouseTests.cs`, plus the two Warehouse command handler tests) that called
+    `Warehouse.Create`/`Update` with trailing positional booleans, which broke once `arabicName` was
+    inserted as a new optional parameter before `isDepartmentDestination`/`addressLine1` — converted
+    those calls to named arguments rather than reordering the new parameter to the end, keeping
+    `arabicName` adjacent to `name`/`type` for readability the way `Item.ArabicName` sits next to
+    `Item.Name`.
+  - **Verification**: `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+    GreenLand.slnx -c Release --no-build` run 3 consecutive times, identical every run: Domain.Tests
+    575 passed / 0 failed, Application.Tests 559 passed / 0 failed (1134 total, 0 failures, all 3
+    runs). `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` — lint
+    clean, Jest 2/2 passed, production build succeeded with no `anyComponentStyle` budget warnings
+    (the Warehouse dialog stayed within budget despite the extra field).
 
 - **Phase 30 of the third roadmap: Print for Purchase Order, Goods Receipt, Cycle Count sheet.**
   Hospitals need physical printouts — a Purchase Order to fax/hand to a supplier, a Goods Receipt

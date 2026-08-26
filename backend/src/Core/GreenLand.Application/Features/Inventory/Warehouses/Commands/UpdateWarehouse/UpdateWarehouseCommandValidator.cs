@@ -9,6 +9,7 @@ public sealed class UpdateWarehouseCommandValidator : AbstractValidator<UpdateWa
         RuleFor(x => x.Id).NotEmpty();
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Type).IsInEnum();
+        RuleFor(x => x.ArabicName).MaximumLength(300);
         RuleFor(x => x.AddressLine1).MaximumLength(200);
         RuleFor(x => x.AddressLine2).MaximumLength(200);
         RuleFor(x => x.City).MaximumLength(100);

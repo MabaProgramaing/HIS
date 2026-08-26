@@ -8,6 +8,8 @@ public sealed class Warehouse : AuditableEntity
 
     public string Name { get; private set; } = null!;
 
+    public string? ArabicName { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public WarehouseType Type { get; private set; }
@@ -36,6 +38,7 @@ public sealed class Warehouse : AuditableEntity
         string code,
         string name,
         WarehouseType type = WarehouseType.MainWarehouse,
+        string? arabicName = null,
         string? addressLine1 = null,
         string? addressLine2 = null,
         string? city = null,
@@ -55,6 +58,7 @@ public sealed class Warehouse : AuditableEntity
         {
             Code = code.Trim().ToUpperInvariant(),
             Name = name.Trim(),
+            ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim(),
             IsActive = true,
             Type = type,
             AddressLine1 = string.IsNullOrWhiteSpace(addressLine1) ? null : addressLine1.Trim(),
@@ -71,6 +75,7 @@ public sealed class Warehouse : AuditableEntity
     public void Update(
         string name,
         WarehouseType type = WarehouseType.MainWarehouse,
+        string? arabicName = null,
         string? addressLine1 = null,
         string? addressLine2 = null,
         string? city = null,
@@ -84,6 +89,7 @@ public sealed class Warehouse : AuditableEntity
             throw new ArgumentException("Warehouse name is required.", nameof(name));
 
         Name = name.Trim();
+        ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim();
         Type = type;
         AddressLine1 = string.IsNullOrWhiteSpace(addressLine1) ? null : addressLine1.Trim();
         AddressLine2 = string.IsNullOrWhiteSpace(addressLine2) ? null : addressLine2.Trim();

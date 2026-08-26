@@ -14,6 +14,7 @@ public sealed class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
 
         builder.Property(s => s.Code).HasMaxLength(32).IsRequired();
         builder.Property(s => s.Name).HasMaxLength(200).IsRequired();
+        builder.Property(s => s.ArabicName).HasMaxLength(300);
         builder.Property(s => s.ContactEmail).HasMaxLength(256);
         builder.Property(s => s.ContactPhone).HasMaxLength(32);
         builder.Property(s => s.IsActive).IsRequired();

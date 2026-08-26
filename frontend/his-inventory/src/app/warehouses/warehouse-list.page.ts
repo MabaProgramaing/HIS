@@ -102,6 +102,10 @@ import { WarehouseService } from './warehouse.service';
                 Name <span class="warehouse-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
+              <label class="warehouse-page__field">
+                Name (Arabic)
+                <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="اسم المخزن" />
+              </label>
               <label class="warehouse-page__field" for="warehouse-type">
                 Type <span class="warehouse-page__required" aria-hidden="true">*</span>
                 <p-select
@@ -275,6 +279,10 @@ import { WarehouseService } from './warehouse.service';
                 Name <span class="warehouse-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
+              <label class="warehouse-page__field">
+                Name (Arabic)
+                <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="اسم الموقع" />
+              </label>
               <div class="warehouse-page__form-actions">
                 @if (editingLocationId()) {
                   <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="locationDialogVisible.set(false)" />
@@ -390,6 +398,7 @@ export class WarehouseListPage {
   protected readonly warehouseForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
     name: ['', Validators.required],
+    arabicName: [''],
     type: ['MainWarehouse' as WarehouseType, Validators.required],
     addressLine1: [''],
     addressLine2: [''],
@@ -404,6 +413,7 @@ export class WarehouseListPage {
   protected readonly locationForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
     name: ['', Validators.required],
+    arabicName: [''],
   });
 
   protected readonly managerForm = this.formBuilder.nonNullable.group({
@@ -469,6 +479,7 @@ export class WarehouseListPage {
     this.warehouseForm.patchValue({
       code: warehouse.code,
       name: warehouse.name,
+      arabicName: warehouse.arabicName ?? '',
       type: warehouse.type,
       addressLine1: warehouse.addressLine1 ?? '',
       addressLine2: warehouse.addressLine2 ?? '',
@@ -494,7 +505,7 @@ export class WarehouseListPage {
 
   protected startEditLocation(location: WarehouseLocation): void {
     this.editingLocationId.set(location.id);
-    this.locationForm.patchValue({ code: location.code, name: location.name });
+    this.locationForm.patchValue({ code: location.code, name: location.name, arabicName: location.arabicName ?? '' });
     this.locationDialogVisible.set(true);
   }
 
@@ -514,6 +525,7 @@ export class WarehouseListPage {
 
     const depthFields = {
       type: value.type,
+      arabicName: value.arabicName || null,
       addressLine1: value.addressLine1 || null,
       addressLine2: value.addressLine2 || null,
       city: value.city || null,
@@ -554,8 +566,12 @@ export class WarehouseListPage {
     this.creatingLocation.set(true);
 
     const request$: Observable<unknown> = editingId
-      ? this.warehouseService.updateLocation(warehouseId, editingId, { name: value.name })
-      : this.warehouseService.createLocation(warehouseId, value, crypto.randomUUID());
+      ? this.warehouseService.updateLocation(warehouseId, editingId, { name: value.name, arabicName: value.arabicName || null })
+      : this.warehouseService.createLocation(
+          warehouseId,
+          { code: value.code, name: value.name, arabicName: value.arabicName || null },
+          crypto.randomUUID(),
+        );
 
     request$.subscribe({
       next: () => {

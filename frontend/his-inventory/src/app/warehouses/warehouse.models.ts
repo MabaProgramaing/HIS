@@ -21,6 +21,7 @@ export interface Warehouse {
   id: string;
   code: string;
   name: string;
+  arabicName: string | null;
   isActive: boolean;
   type: WarehouseType;
   addressLine1: string | null;
@@ -38,11 +39,13 @@ export interface WarehouseLocation {
   warehouseId: string;
   code: string;
   name: string;
+  arabicName: string | null;
   isActive: boolean;
 }
 
 export interface WarehouseDepthFields {
   type: WarehouseType;
+  arabicName?: string | null;
   addressLine1?: string | null;
   addressLine2?: string | null;
   city?: string | null;
@@ -65,4 +68,10 @@ export interface UpdateWarehouseRequest extends WarehouseDepthFields {
 export interface CreateWarehouseLocationRequest {
   code: string;
   name: string;
+  arabicName?: string | null;
+}
+
+export interface UpdateWarehouseLocationRequest {
+  name: string;
+  arabicName?: string | null;
 }
