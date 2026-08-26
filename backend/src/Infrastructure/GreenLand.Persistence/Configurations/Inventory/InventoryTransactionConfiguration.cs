@@ -30,8 +30,10 @@ public sealed class InventoryTransactionConfiguration : IEntityTypeConfiguration
         builder.HasOne<InventoryTransaction>().WithMany()
             .HasForeignKey(t => t.ReversalOfTransactionId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Warehouse>().WithMany().HasForeignKey(t => t.DestinationWarehouseId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(t => new { t.ItemId, t.WarehouseId });
         builder.HasIndex(t => t.CreatedAt);
+        builder.HasIndex(t => t.DestinationWarehouseId);
     }
 }

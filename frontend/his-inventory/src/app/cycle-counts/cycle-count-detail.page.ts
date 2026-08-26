@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
@@ -31,15 +31,16 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
     InputTextModule,
     TableModule,
     TagModule,
+    PrintableDocumentComponent,
   ],
   template: `
     <gl-app-shell-layout>
-      <div gl-sidebar-nav>
+      <div gl-sidebar-nav class="no-print">
         <his-inventory-nav />
       </div>
 
       @if (cycleCount(); as cycleCount) {
-        <div class="cycle-count-detail">
+        <div class="cycle-count-detail no-print">
           <p-button
             severity="secondary"
             [text]="true"
@@ -66,6 +67,13 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             </dl>
 
             <div class="cycle-count-detail__actions">
+              <p-button
+                severity="secondary"
+                [outlined]="true"
+                icon="pi pi-print"
+                label="Print Count Sheet"
+                (onClick)="print()"
+              />
               @if (cycleCount.status === 'Planned') {
                 <p-button icon="pi pi-play" label="Start Count" [loading]="actionInFlight()" (onClick)="start()" />
                 <p-button severity="danger" [outlined]="true" icon="pi pi-times" label="Cancel" [loading]="actionInFlight()" (onClick)="cancel()" />
@@ -133,6 +141,43 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             </p-table>
           </div>
         </div>
+
+        <div class="print-only">
+          <gl-printable-document
+            title="Cycle Count Sheet {{ cycleCount.number }}"
+            subtitle="Walk the warehouse with this sheet and record counted quantities by hand."
+          >
+            <dl class="cycle-count-detail__print-meta">
+              <dt>Warehouse</dt>
+              <dd>{{ cycleCount.warehouseName }}</dd>
+              <dt>Scheduled Date</dt>
+              <dd>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</dd>
+            </dl>
+
+            <table class="cycle-count-detail__print-table">
+              <thead>
+                <tr>
+                  <th>Item Code</th>
+                  <th>Item Name</th>
+                  <th>Expected Quantity</th>
+                  <th>Counted Quantity</th>
+                  <th>Variance</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of lineRows(); track line.id) {
+                  <tr>
+                    <td>{{ line.itemCode }}</td>
+                    <td>{{ line.itemName }}</td>
+                    <td>{{ line.expectedQuantity }}</td>
+                    <td class="cycle-count-detail__print-blank"></td>
+                    <td class="cycle-count-detail__print-blank"></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </gl-printable-document>
+        </div>
       } @else if (loadError()) {
         <div class="inventory-empty">
           <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
@@ -181,6 +226,10 @@ export class CycleCountDetailPage {
 
   protected statusSeverity(status: CycleCountStatus): 'info' | 'warn' | 'success' | 'danger' {
     return STATUS_SEVERITY[status];
+  }
+
+  protected print(): void {
+    window.print();
   }
 
   protected retry(): void {

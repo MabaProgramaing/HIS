@@ -20,6 +20,7 @@ public sealed class UpdateWarehouseCommandHandler(IUnitOfWork unitOfWork)
         warehouse.Update(
             request.Name,
             request.Type,
+            request.ArabicName,
             request.AddressLine1,
             request.AddressLine2,
             request.City,

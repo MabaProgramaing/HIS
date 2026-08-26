@@ -2,6 +2,7 @@ using GreenLand.Application.Features.Inventory.Ledger.Commands.PostInventoryTran
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Inventory;
+using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Tests.Features.Inventory.Ledger;
 
@@ -239,6 +240,73 @@ public class PostInventoryTransactionCommandHandlerTests : IDisposable
             CancellationToken.None);
 
         Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Handle_IssueWithDestinationWarehouse_PersistsDestination()
+    {
+        var destinationWarehouse = Warehouse.Create("DEPT1", "Ward One", WarehouseType.DepartmentalStore);
+        _fixture.DbContext.Warehouses.Add(destinationWarehouse);
+        _fixture.DbContext.SaveChanges();
+
+        var handler = CreateHandler();
+
+        await handler.Handle(
+            new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, _itemId, _warehouseId, 10m, null, null, null),
+            CancellationToken.None);
+
+        var result = await handler.Handle(
+            new PostInventoryTransactionCommand(
+                InventoryTransactionType.Issue, _itemId, _warehouseId, 4m, null, null, null,
+                DestinationWarehouseId: destinationWarehouse.Id),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var posted = await _fixture.DbContext.InventoryTransactions.AsNoTracking()
+            .FirstAsync(t => t.Id == result.Value);
+
+        Assert.Equal(destinationWarehouse.Id, posted.DestinationWarehouseId);
+    }
+
+    [Fact]
+    public async Task Handle_IssueWithoutDestinationWarehouse_StaysNull()
+    {
+        var handler = CreateHandler();
+
+        await handler.Handle(
+            new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, _itemId, _warehouseId, 10m, null, null, null),
+            CancellationToken.None);
+
+        var result = await handler.Handle(
+            new PostInventoryTransactionCommand(InventoryTransactionType.Issue, _itemId, _warehouseId, 4m, null, null, null),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var posted = await _fixture.DbContext.InventoryTransactions.AsNoTracking()
+            .FirstAsync(t => t.Id == result.Value);
+
+        Assert.Null(posted.DestinationWarehouseId);
+    }
+
+    [Fact]
+    public async Task Handle_WithNonExistentDestinationWarehouse_FailsValidation()
+    {
+        var handler = CreateHandler();
+
+        await handler.Handle(
+            new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, _itemId, _warehouseId, 10m, null, null, null),
+            CancellationToken.None);
+
+        var result = await handler.Handle(
+            new PostInventoryTransactionCommand(
+                InventoryTransactionType.Issue, _itemId, _warehouseId, 4m, null, null, null,
+                DestinationWarehouseId: Guid.NewGuid()),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("InventoryTransaction.InvalidDestinationWarehouse", result.FirstError.Code);
     }
 
     public void Dispose() => _fixture.Dispose();

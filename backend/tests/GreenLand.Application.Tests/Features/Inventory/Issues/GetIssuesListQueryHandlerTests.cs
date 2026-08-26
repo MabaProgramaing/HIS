@@ -40,12 +40,14 @@ public class GetIssuesListQueryHandlerTests : IDisposable
 
     private GetIssuesListQueryHandler CreateHandler() => new(_fixture.DbContext);
 
-    private async Task PostTransactionAsync(InventoryTransactionType type, Guid itemId, Guid warehouseId, decimal quantity)
+    private async Task PostTransactionAsync(
+        InventoryTransactionType type, Guid itemId, Guid warehouseId, decimal quantity, Guid? destinationWarehouseId = null)
     {
         var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
 
         var result = await handler.Handle(
-            new PostInventoryTransactionCommand(type, itemId, warehouseId, quantity, null, null, null),
+            new PostInventoryTransactionCommand(
+                type, itemId, warehouseId, quantity, null, null, null, DestinationWarehouseId: destinationWarehouseId),
             CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -58,7 +60,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         await PostTransactionAsync(InventoryTransactionType.Issue, _itemId, _warehouseId, 10m);
         await PostTransactionAsync(InventoryTransactionType.PositiveAdjustment, _itemId, _warehouseId, 5m);
 
-        var result = await CreateHandler().Handle(new GetIssuesListQuery(null, null, null, null, null), CancellationToken.None);
+        var result = await CreateHandler().Handle(new GetIssuesListQuery(null, null, null, null, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Single(result.Value.Items);
@@ -74,7 +76,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         await PostTransactionAsync(InventoryTransactionType.Issue, _itemId, _warehouse2Id, 20m);
 
         var result = await CreateHandler().Handle(
-            new GetIssuesListQuery(null, null, _warehouseId, null, null), CancellationToken.None);
+            new GetIssuesListQuery(null, null, _warehouseId, null, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Single(result.Value.Items);
@@ -91,7 +93,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         await PostTransactionAsync(InventoryTransactionType.Issue, _item2Id, _warehouseId, 20m);
 
         var result = await CreateHandler().Handle(
-            new GetIssuesListQuery(null, null, null, _item2Id, null), CancellationToken.None);
+            new GetIssuesListQuery(null, null, null, _item2Id, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Single(result.Value.Items);
@@ -110,12 +112,12 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         var tomorrow = today.AddDays(1);
 
         var inRange = await CreateHandler().Handle(
-            new GetIssuesListQuery(yesterday, tomorrow, null, null, null), CancellationToken.None);
+            new GetIssuesListQuery(yesterday, tomorrow, null, null, null, null), CancellationToken.None);
         Assert.True(inRange.IsSuccess);
         Assert.Single(inRange.Value.Items);
 
         var outOfRange = await CreateHandler().Handle(
-            new GetIssuesListQuery(tomorrow, tomorrow.AddDays(5), null, null, null), CancellationToken.None);
+            new GetIssuesListQuery(tomorrow, tomorrow.AddDays(5), null, null, null, null), CancellationToken.None);
         Assert.True(outOfRange.IsSuccess);
         Assert.Empty(outOfRange.Value.Items);
     }
@@ -129,7 +131,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
             await PostTransactionAsync(InventoryTransactionType.Issue, _itemId, _warehouseId, 1m);
 
         var firstPage = await CreateHandler().Handle(
-            new GetIssuesListQuery(null, null, null, null, null, PageSize: 2), CancellationToken.None);
+            new GetIssuesListQuery(null, null, null, null, null, null, PageSize: 2), CancellationToken.None);
 
         Assert.True(firstPage.IsSuccess);
         Assert.Equal(2, firstPage.Value.Items.Count);
@@ -137,7 +139,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.NotNull(firstPage.Value.NextCursor);
 
         var secondPage = await CreateHandler().Handle(
-            new GetIssuesListQuery(null, null, null, null, firstPage.Value.NextCursor, PageSize: 2), CancellationToken.None);
+            new GetIssuesListQuery(null, null, null, null, null, firstPage.Value.NextCursor, PageSize: 2), CancellationToken.None);
 
         Assert.True(secondPage.IsSuccess);
         Assert.Equal(2, secondPage.Value.Items.Count);
@@ -149,11 +151,44 @@ public class GetIssuesListQueryHandlerTests : IDisposable
     {
         await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
 
-        var result = await CreateHandler().Handle(new GetIssuesListQuery(null, null, null, null, null), CancellationToken.None);
+        var result = await CreateHandler().Handle(new GetIssuesListQuery(null, null, null, null, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Empty(result.Value.Items);
         Assert.False(result.Value.HasMore);
+    }
+
+    [Fact]
+    public async Task Handle_FiltersByDestinationWarehouse_AndResolvesDestinationName()
+    {
+        await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
+        await PostTransactionAsync(InventoryTransactionType.Issue, _itemId, _warehouseId, 10m, destinationWarehouseId: _warehouse2Id);
+        await PostTransactionAsync(InventoryTransactionType.Issue, _itemId, _warehouseId, 20m);
+
+        var result = await CreateHandler().Handle(
+            new GetIssuesListQuery(null, null, null, null, _warehouse2Id, null), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(result.Value.Items);
+        Assert.Equal(10m, result.Value.Items[0].Quantity);
+        Assert.Equal(_warehouse2Id, result.Value.Items[0].DestinationWarehouseId);
+        Assert.Equal("WH2", result.Value.Items[0].DestinationWarehouseCode);
+        Assert.Equal("Warehouse Two", result.Value.Items[0].DestinationWarehouseName);
+    }
+
+    [Fact]
+    public async Task Handle_HistoricalRowWithoutStructuredDestination_LeavesDestinationFieldsNull()
+    {
+        await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
+        await PostTransactionAsync(InventoryTransactionType.Issue, _itemId, _warehouseId, 10m);
+
+        var result = await CreateHandler().Handle(new GetIssuesListQuery(null, null, null, null, null, null), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(result.Value.Items);
+        Assert.Null(result.Value.Items[0].DestinationWarehouseId);
+        Assert.Null(result.Value.Items[0].DestinationWarehouseCode);
+        Assert.Null(result.Value.Items[0].DestinationWarehouseName);
     }
 
     public void Dispose() => _fixture.Dispose();

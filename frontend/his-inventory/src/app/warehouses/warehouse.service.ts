@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   CreateWarehouseLocationRequest,
   CreateWarehouseRequest,
+  UpdateWarehouseLocationRequest,
   UpdateWarehouseRequest,
   Warehouse,
   WarehouseLocation,
@@ -47,7 +48,7 @@ export class WarehouseService {
     );
   }
 
-  updateLocation(warehouseId: string, locationId: string, request: { name: string }): Observable<void> {
+  updateLocation(warehouseId: string, locationId: string, request: UpdateWarehouseLocationRequest): Observable<void> {
     return this.apiClient.put<void>(`/inventory/warehouses/${warehouseId}/locations/${locationId}`, request);
   }
 

@@ -128,6 +128,11 @@ export interface IssueLine {
   quantity: number;
   referenceNumber: string | null;
   reasonCode: string | null;
+  destinationWarehouseId: string | null;
+  destinationWarehouseCode: string | null;
+  destinationWarehouseName: string | null;
+  lotNumber: string | null;
+  expiryDate: string | null;
   createdAt: string;
   createdBy: string | null;
 }
@@ -142,6 +147,7 @@ export interface PostInventoryTransactionRequest {
   reasonCode: string | null;
   lotNumber: string | null;
   expiryDate: string | null;
+  destinationWarehouseId?: string | null;
 }
 
 export interface ExpiringStockLine {

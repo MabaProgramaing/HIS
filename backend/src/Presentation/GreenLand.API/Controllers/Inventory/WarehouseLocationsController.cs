@@ -42,7 +42,7 @@ public sealed class WarehouseLocationsController(ISender sender) : ControllerBas
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> Create(Guid warehouseId, [FromBody] CreateWarehouseLocationRequest request, CancellationToken cancellationToken)
     {
-        var command = new CreateWarehouseLocationCommand(warehouseId, request.Code, request.Name);
+        var command = new CreateWarehouseLocationCommand(warehouseId, request.Code, request.Name, request.ArabicName);
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
@@ -54,7 +54,7 @@ public sealed class WarehouseLocationsController(ISender sender) : ControllerBas
     public async Task<IActionResult> Update(
         Guid warehouseId, Guid locationId, [FromBody] UpdateWarehouseLocationRequest request, CancellationToken cancellationToken)
     {
-        var command = new UpdateWarehouseLocationCommand(locationId, request.Name);
+        var command = new UpdateWarehouseLocationCommand(locationId, request.Name, request.ArabicName);
         var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);
     }
@@ -71,6 +71,6 @@ public sealed class WarehouseLocationsController(ISender sender) : ControllerBas
     }
 }
 
-public sealed record CreateWarehouseLocationRequest(string Code, string Name);
+public sealed record CreateWarehouseLocationRequest(string Code, string Name, string? ArabicName = null);
 
-public sealed record UpdateWarehouseLocationRequest(string Name);
+public sealed record UpdateWarehouseLocationRequest(string Name, string? ArabicName = null);

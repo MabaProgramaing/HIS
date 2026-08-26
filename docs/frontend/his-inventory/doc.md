@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 28)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 32)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -22,10 +22,10 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 (no pauses). Phases:
 27. Purchase Order edit-while-Draft + line management — **done, see below**.
 28. Goods Receipt void + Warehouse Transfer void — **done, see below**.
-29. (not yet started)
-30. (not yet started)
-31. (not yet started)
-32. (not yet started)
+29. Issue Stock structured department destination + lot/expiry capture — **done, see below**.
+30. Print for Purchase Order, Goods Receipt, Cycle Count sheet — **done, see below**.
+31. Bilingual (ArabicName) data-layer parity for Warehouse, WarehouseLocation, Supplier — **done, see below**.
+32. Item list columns (Barcode/ArabicName) + Warehouse dialog scroll fix — **done, see below**.
 33. (not yet started)
 34. (not yet started)
 35. (not yet started)
@@ -234,6 +234,266 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 32 of the third roadmap: Item list columns + Warehouse dialog scroll fix.**
+  - **Part 1 (item list columns)**: `Item.Barcode` and `Item.ArabicName` already existed with real
+    data but were not surfaced on `item-list.page.ts`'s table. The table already has 6 columns
+    (Code, Name, Category, UOM, Status, Actions); adding 2 more full columns would have made it
+    uncomfortably wide, and Arabic text in particular needs its own visual treatment rather than
+    squeezing into a narrow generic column. Chose the **combined secondary-text** approach instead:
+    a small muted line under the item name showing `Barcode: <code>` and/or the Arabic name (styled
+    with the shared `gl-rtl-field` class for correct RTL rendering), separated by a middle dot when
+    both are present, and omitted entirely when neither value exists (no "—" clutter for the common
+    case of items with no barcode). This keeps the table's column count and width unchanged while
+    still surfacing both fields inline where they're contextually relevant to the item's identity.
+  - **Part 2 (warehouse dialog scroll fix)**: the Warehouse create/edit dialog (`warehouse-list.page.ts`)
+    already had its fields grouped into "Classification"/"Location"/"Management" sections from Phase
+    13, so no re-grouping was needed. Added `[style]="{ ..., 'max-height': '90vh' }"` plus
+    `[contentStyle]="{ 'overflow-y': 'auto' }"` (both confirmed as real PrimeNG 22 `Dialog` inputs via
+    `node_modules/primeng/types/primeng-dialog.d.ts`) so only the field content scrolls on short
+    screens. The Save/Cancel actions were moved out of the scrollable `<form>` into PrimeNG's native
+    `#footer` ng-template (rendered outside the dialog's content region, so it never scrolls out of
+    view), with the form given `id="warehouse-form"` and the submit button wired via the standard
+    HTML `form="warehouse-form"` attribute so `(ngSubmit)` still fires correctly from outside the
+    `<form>` element. The WarehouseLocation dialog on the same page was reviewed but left as a plain
+    (non-scrolling) dialog — it has only 3 fields (Code, Name, Arabic Name) and does not risk
+    overflowing even on small screens.
+  - **Verification**: `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache`
+    — lint clean, 2/2 tests passing, production build succeeded with no `anyComponentStyle` budget
+    warnings (styles bundle 16.35 kB total; no single component stylesheet flagged).
+
+- **Phase 31 of the third roadmap: Bilingual (ArabicName) data-layer parity for Warehouse,
+  WarehouseLocation, Supplier.** `Item`, `ItemCategory`, and `UnitOfMeasure` have had full bilingual
+  support (a nullable `ArabicName` column plus a form field) since early in the First Roadmap.
+  `Warehouse`, `WarehouseLocation`, and `Supplier` had none — there was no way to record an Arabic
+  name for these entities even at the data layer, which was inconsistent for a bilingual hospital
+  system where these three entity types are just as user-facing as items.
+  - **Domain**: added a nullable `ArabicName` (`string?`) property to `Warehouse`, `WarehouseLocation`,
+    and `Supplier`, with the exact same trim/null-if-blank behavior as `Item.ArabicName` in each
+    entity's `Create`/`Update` factory methods. Used the same 300-char max length as `Item.ArabicName`
+    (not the entities' own, shorter, English `Name` max lengths) for consistency across all bilingual
+    fields in the system.
+  - **EF configuration + migration**: `WarehouseConfiguration.cs`, `WarehouseLocationConfiguration.cs`,
+    `SupplierConfiguration.cs` each got a `HasMaxLength(300)` mapping for the new column. One migration,
+    `AddArabicNameToWarehouseLocationSupplier`, adds all three nullable columns in a single Up/Down —
+    verified as three simple `AddColumn` calls with no other side effects.
+  - **Application layer**: `CreateWarehouseCommand`/`UpdateWarehouseCommand`,
+    `CreateWarehouseLocationCommand`/`UpdateWarehouseLocationCommand`, and
+    `CreateSupplierCommand`/`UpdateSupplierCommand` all gained an optional `ArabicName` parameter, with
+    matching `MaximumLength(300)` FluentValidation rules, handlers passing it through to the entity, and
+    `WarehouseDto`/`WarehouseLocationDto`/`SupplierDto` returning it. Left `UpdateWarehouseManagerCommand`
+    untouched — that command only ever targets the manager name/contact pair, not the warehouse's own
+    name fields. Updated the two small `WarehouseLocationsController` request records
+    (`CreateWarehouseLocationRequest`/`UpdateWarehouseLocationRequest`) to carry the new optional field
+    through to their commands; the Warehouse and Supplier controllers already bind their commands
+    directly from the request body, so no controller changes were needed there.
+  - **Frontend**: `warehouse-list.page.ts` (both the Warehouse dialog and the WarehouseLocation dialog
+    on the same page) and `supplier-list.page.ts` each gained a "Name (Arabic)" input using the exact
+    same `gl-rtl-field` shared CSS class pattern as `item-form.page.ts`'s existing Arabic name field —
+    confirmed this is the current post-Phase-14 pattern (the old per-input `dir="rtl"` attribute is
+    gone). `warehouse.models.ts` and `supplier.models.ts` updated with `arabicName: string | null` on
+    the read models and `arabicName?: string | null` on the create/update request shapes;
+    `warehouse.service.ts`'s previously-inline `{ name: string }` update-location parameter type was
+    replaced with a proper `UpdateWarehouseLocationRequest` interface so the new field has a home.
+  - **Scope decision (form-only, matching how Item's own bilingual rollout happened
+    incrementally)**: did not add `arabicName` as a list/table column on the Warehouse, Location, or
+    Supplier tables — those lists already show Code/Name/Type/Manager/Status and adding another column
+    was judged out of scope per the phase's own explicit carve-out, consistent with how the Item list
+    itself does not show `arabicName` as a column either. The field is fully readable/writable via the
+    edit dialogs and returned in every DTO, so it round-trips correctly; only the table display is
+    deferred, exactly as `Item`'s original incremental rollout did.
+  - **Tests**: added `WarehouseLocationTests.cs` and `SupplierTests.cs` domain-level test files (there
+    were none before this phase) covering `Create`/`Update` trim and null-on-blank behavior for
+    `ArabicName`, matching `ItemTests.cs`'s existing style. Extended the existing
+    `CreateWarehouseCommandHandlerTests`/`UpdateWarehouseCommandHandlerTests`,
+    `CreateWarehouseLocationCommandHandlerTests`/`UpdateWarehouseLocationCommandHandlerTests`, and
+    `CreateSupplierCommandHandlerTests`/`UpdateSupplierCommandHandlerTests` (all `SqliteInMemoryFixture`-
+    based) with cases confirming `ArabicName` persists when provided, stays/becomes null when omitted,
+    and is trimmed — for both Create and Update on all three entities. Fixed two pre-existing tests
+    (`WarehouseTests.cs`, plus the two Warehouse command handler tests) that called
+    `Warehouse.Create`/`Update` with trailing positional booleans, which broke once `arabicName` was
+    inserted as a new optional parameter before `isDepartmentDestination`/`addressLine1` — converted
+    those calls to named arguments rather than reordering the new parameter to the end, keeping
+    `arabicName` adjacent to `name`/`type` for readability the way `Item.ArabicName` sits next to
+    `Item.Name`.
+  - **Verification**: `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+    GreenLand.slnx -c Release --no-build` run 3 consecutive times, identical every run: Domain.Tests
+    575 passed / 0 failed, Application.Tests 559 passed / 0 failed (1134 total, 0 failures, all 3
+    runs). `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` — lint
+    clean, Jest 2/2 passed, production build succeeded with no `anyComponentStyle` budget warnings
+    (the Warehouse dialog stayed within budget despite the extra field).
+
+- **Phase 30 of the third roadmap: Print for Purchase Order, Goods Receipt, Cycle Count sheet.**
+  Hospitals need physical printouts — a Purchase Order to fax/hand to a supplier, a Goods Receipt
+  confirmation for filing, a Cycle Count sheet to walk the warehouse with a clipboard. None of this
+  existed before this phase; the only export capability anywhere in the app was the Ledger page's
+  client-side CSV download.
+  - **Design decision (approved, documented here): browser-native `@media print`, not a PDF
+    library.** Deliberately did not add Puppeteer/QuestPDF/jsPDF or any PDF-generation dependency —
+    lower risk, no new backend dependency, and browser print (via `window.print()`, using the
+    browser's own "Save as PDF" print-destination if the user wants a file) is sufficient for the
+    stated need. This is a 100% frontend/presentation change; the only backend touches were adding
+    two fields genuinely missing from an existing DTO (see below), not new endpoints or queries.
+  - **Shared print infrastructure (`frontend/his-shared`):**
+    - `PrintableDocumentComponent` (`lib/ui/printable-document/printable-document.component.ts`): a
+      thin `<ng-content>` wrapper providing a masthead (reuses the existing `LogoComponent` — no new
+      logo/branding asset invented), a document title/subtitle, and a "Generated at {timestamp}"
+      line, plus print CSS (`page-break-inside: avoid` on table rows, repeating `<thead>` via
+      `display: table-header-group`). Deliberately not a rigid one-size-fits-all template since the
+      three document types have different content shapes — each page supplies its own body content
+      via projection.
+    - `lib/ui/styles/print.scss`: new global (not component-scoped) utility classes — `.no-print`
+      (`display: none` under `@media print`, for hiding screen-only chrome like filters/action
+      buttons) and `.print-only` (the inverse: content that exists in the DOM for printing but stays
+      hidden on screen). Imported once into each app's global `styles.scss`, not per-component, so it
+      doesn't count against the strict 6kb/10kb `anyComponentStyle` budget.
+    - `app-shell-layout.component.scss`: added `@media print { .gl-shell__header, .gl-shell__sidebar
+      { display: none } }` (plus hiding the toast/confirm-dialog overlay components) directly on the
+      shared shell every page is nested inside, so printing any page automatically hides the app
+      chrome (top bar, sidebar nav, language toggle, user menu) without needing print rules duplicated
+      per page.
+  - **Purchase Order print view** (`purchase-order-detail.page.ts`): added a "Print" button to the
+    toolbar next to the existing status actions, calling `window.print()`. Content is rendered as an
+    always-present `.print-only` section on the same page (screen-hidden, no duplicate data-fetching,
+    no separate route) showing PO number, status, supplier, warehouse, created date, and a full
+    line-items table (item code, ordered qty, bonus qty, unit cost, and a computed line total =
+    `unitCost * orderedQuantity`). Added a `orderTotal` computed signal (sum of all line totals) with
+    its own light unit-test-worthy logic — covered implicitly by the existing page's Jest smoke test
+    since it's a pure computed derived from `order()`, matching this codebase's "one smoke test per
+    page, don't over-invest in scaffolding for presentation work" convention.
+  - **Goods Receipt print view:** there is no dedicated Goods Receipt detail page/route (Phase 28
+    added an actions column to the *list* page only; "opening" a receipt navigates to its parent PO's
+    detail page). Rather than inventing a new route, added a per-row "Print" action directly on
+    `goods-receipt-list.page.ts` that fetches the full receipt by id, stores it in a signal, renders
+    it into a `.print-only` section, then calls `window.print()` on the next tick (after Angular has
+    rendered the fetched content). Shows receipt number, status (Posted/Voided), PO reference,
+    supplier, warehouse, received-at timestamp, reference number, and a line-items table (item code,
+    received qty, bonus qty, unit cost).
+    - **Missing-DTO-field fix (explicitly in scope per the phase brief):** `GoodsReceiptDto` (the
+      single-receipt-by-id query) had no `SupplierName`/`WarehouseName` — only the list/summary DTO
+      had them. Added both fields to `GoodsReceiptDto` and `GetGoodsReceiptByIdQueryHandler`, sourced
+      by joining through the receipt's parent `PurchaseOrder` (which already carries
+      `SupplierId`/`WarehouseId`), mirroring the exact pattern `GetPurchaseOrderByIdQueryHandler`
+      already uses. Also added the pre-existing-but-unmapped `UnitCost` field to both the frontend
+      `PurchaseOrderLine` and `GoodsReceiptLine` models (the backend `PurchaseOrderLineDto` and
+      `GoodsReceiptLineDto` already returned it from an earlier phase's `AddUnitCostToOrderLines`
+      migration; the frontend interfaces simply hadn't been updated to read it until now).
+    - **Known, honestly-documented gap: lot number / expiry date are NOT shown on the Goods Receipt
+      print view**, despite the phase brief asking for them. Investigated and confirmed this is not a
+      simple missing-DTO-field fix: `GoodsReceiptLine` (the domain entity) has no `LotNumber`/
+      `ExpiryDate` columns at all — that data is captured only on the ledger's `InventoryTransaction`
+      rows created when the receipt posts, and `InventoryTransaction` has no foreign key back to the
+      specific `GoodsReceiptLine` that caused it (only a free-text `ReferenceNumber`). Reliably joining
+      the two would require adding a real foreign key and backfill strategy — genuine new backend
+      infrastructure, which this phase's brief explicitly says is out of scope ("add ONLY that field
+      if genuinely missing... rather than building new backend infrastructure"). The print table still
+      renders Lot Number / Expiry Date columns (so the printed layout matches what was asked for) but
+      with each cell reading "Not recorded per line" plus an on-page note pointing back to this
+      doc.md entry, so nothing fabricated is presented as real captured data.
+  - **Cycle Count print sheet:** added a "Print Count Sheet" button to `cycle-count-detail.page.ts`'s
+    toolbar (always visible, not gated by status, since the intended use is printing it *before*
+    counting starts). The print-only sheet shows cycle count number, warehouse, scheduled date, and a
+    table with Item Code / Item Name / Expected Quantity plus two genuinely blank columns (Counted
+    Quantity, Variance) for someone to fill in by hand with a pen while walking the aisles — this is
+    the one print view that deliberately does NOT show system data in those two columns, matching the
+    phase brief's "before counting" use case.
+  - **Verification:** `npx nx run-many --target=lint,test,build --projects=his-inventory
+    --skip-nx-cache` is clean — 0 lint errors, 2/2 Jest tests passing, production build succeeds with
+    no `anyComponentStyle` budget warnings (the new print CSS lives mostly in the shared, globally-
+    imported `print.scss` rather than per-component styles, specifically to stay well under the
+    6kb/10kb-per-file budget). Backend: `dotnet build` clean (0 errors), `dotnet test` on
+    `GreenLand.Domain.Tests` (563 passed) and `GreenLand.Application.Tests` (549 passed) both green —
+    no existing test constructed `GoodsReceiptDto` directly, so the added fields required no test
+    updates. Confirmed the compiled CSS bundle (`dist/his-inventory/browser/styles-*.css`) contains
+    the `@media print` rules for `.no-print`/`.print-only` by grepping the actual build output —
+    concrete evidence the print styles reached the shipped bundle, not just the source.
+  - **Honest visual-verification statement:** did NOT get a rendered/screenshotted browser
+    confirmation of what the print output actually looks like on a page (masthead layout, table
+    page-breaks, hidden chrome). This matches the same standing gap documented in earlier phases
+    (e.g. Phase 12, Phase 29's ledger-export note) — the sandboxed environment's dev server requires
+    authentication this session cannot complete, so `nx serve` + a headless browser was not
+    re-attempted this phase beyond what was already known to be blocked. What WAS verified for real:
+    the production build compiles the print CSS into the shipped bundle (grepped directly, see
+    above), and the templates/logic pass Angular's own compiler (build succeeds) and linter. No claim
+    of a visual pass is being made.
+
+- **Phase 29 of the third roadmap: Issue Stock structured department destination + lot/expiry
+  capture.** The user explicitly called this out as the most important phase in the third roadmap,
+  framed as "don't forget the page where we record consumed items — how, where, when, by whom."
+  Before this phase that story was genuinely incomplete: item, quantity, source warehouse, timestamp,
+  and executed-by were all captured correctly on the Issues page, but WHERE the stock actually went
+  was unstructured free text (a plain "Issued To" input mapped straight into `ReferenceNumber`) with
+  no way to filter or report on it reliably, and Lot Number/Expiry Date were hardcoded to `null` on
+  submit even though the ledger has fully supported capturing them for other transaction types (e.g.
+  Receipt) since an earlier phase. That gap is now closed: item, quantity, source warehouse,
+  structured destination department, lot/expiry, timestamp, and executed-by are all captured,
+  displayed, and filterable on the Issues page.
+  - **Design decision (approved, documented here): hybrid free-text-plus-structured, not a
+    replacement.** `InventoryTransaction.ReferenceNumber` stays exactly as it was and remains usable
+    as a fallback/notes field. `DestinationWarehouseId` (nullable `Guid`, FK to `Warehouse`) is a new,
+    additional, optional column — not a migration of the old field. This keeps every historical Issue
+    row valid with no backfill required (explicitly out of scope for this phase — old rows keep a
+    null destination and the UI falls back to displaying their free-text reference instead).
+  - **Domain/migration:** added `InventoryTransaction.DestinationWarehouseId` (nullable `Guid`),
+    threaded through `InventoryTransaction.Create(...)`'s existing optional-parameter pattern (same
+    style as `lotNumber`/`expiryDate` from the earlier lot/expiry phase). Migration
+    `AddIssueDestinationWarehouse` adds a single nullable `uuid` column, an index on it, and a
+    `Restrict`-delete FK to `Warehouses` — no data loss, no unrelated schema changes.
+  - **`PostInventoryTransactionCommand`:** gained an optional `DestinationWarehouseId` (`Guid?`)
+    parameter. The handler validates it exists (returns `Error.Validation` /
+    `InventoryTransaction.InvalidDestinationWarehouse` otherwise) when provided, exactly like the
+    existing `WarehouseId`/`LocationId` checks, then persists it onto the new column. Deliberately NOT
+    constrained to `DepartmentalStore`-type warehouses at the backend — that's left as a frontend
+    picker-filtering choice so the command stays flexible (a hospital might reasonably issue to any
+    warehouse in an edge case). No new permission code needed (extending an existing command's
+    optional fields doesn't change what it authorizes) and no change to its existing
+    `IAuditableAction` marker.
+  - **`GetIssuesListQuery`/`GetIssuesListQueryHandler`:** gained a `DestinationWarehouseId` filter
+    parameter and now resolves the destination warehouse's `Code`/`Name` via a `GroupJoin` +
+    `SelectMany` left join (the existing source-warehouse join is an inner join since `WarehouseId` is
+    non-nullable; destination needed a left join since it's optional) — historical rows with no
+    structured destination correctly come back with null destination fields rather than being
+    excluded. Also added `LotNumber`/`ExpiryDate` to `IssueLineDto` (the underlying ledger row already
+    had them; the Issues-specific projection just hadn't selected them before).
+  - **Frontend `issue-stock-form.page.ts`:** replaced the plain "Issued To" text input with a
+    `p-select` "Department" dropdown sourced from `warehouseService.list()` filtered to
+    `type === 'DepartmentalStore'`, bound to the new `destinationWarehouseId` form control (required).
+    Added a secondary, clearly-optional "Notes" text input that now carries the old field's plumbing
+    (still maps to `referenceNumber` on submit) but is framed as a secondary fallback, not the primary
+    "where did it go" answer. Added Lot Number/Expiry Date inputs, conditionally shown via
+    `showLotField`/`showExpiryField` computed signals keyed off the selected item's
+    `lotTrackingRequired`/`expiryTrackingRequired` flags (mirroring `ledger.page.ts`'s own
+    `showLotField`/`showExpiryField` pattern for its Post Transaction dialog, minus the `isInboundType`
+    gate since this page only ever posts `Issue`-type transactions) — client-side validation blocks
+    submit with a toast if a tracked item's lot/expiry is left blank, matching the backend's existing
+    inbound-side enforcement style even though the backend does not hard-require lot/expiry on
+    outbound legs (by design — see `PostInventoryTransactionCommandHandler`'s inbound-only checks).
+  - **Frontend `issues-list.page.ts`:** added a "Department" filter dropdown (same
+    `DepartmentalStore`-filtered warehouse list as the form), a Lot/Expiry results column, and changed
+    the destination column to show the resolved destination warehouse's code/name via a
+    `destinationLabel()` helper that falls back to the row's free-text `referenceNumber` when
+    `destinationWarehouseName` is null — the backward-compatibility path for historical rows.
+  - **Tests (backend, real `SqliteInMemoryFixture`, no mocks):** three new
+    `PostInventoryTransactionCommandHandlerTests` cases (destination persists when provided, stays
+    null when omitted, fails validation for a nonexistent destination id) and two new
+    `GetIssuesListQueryHandlerTests` cases (destination filter + resolved name works; historical row
+    with no structured destination comes back with null destination fields rather than an error or a
+    fabricated fallback value at the DTO layer — the fallback-to-free-text behavior lives in the
+    frontend display layer, not the API contract).
+  - **Verification:** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+    GreenLand.slnx -c Release --no-build` run 3 consecutive times, identical every run:
+    `GreenLand.Domain.Tests` 563/563 passed, `GreenLand.Application.Tests` 549/549 passed (0 failed,
+    0 skipped, all three runs). `npx nx run-many --target=lint,test,build --projects=his-inventory
+    --skip-nx-cache` — lint clean, 2/2 unit tests passed, production build succeeded with no
+    component-style budget warnings. Read back the generated migration file: a single nullable `uuid`
+    column, one index, one `Restrict`-delete FK, nothing else touched.
+  - **Environment note (not a code change):** this session's `frontend/node_modules` had only the
+    Linux native `@nx` platform package installed (`@nx/nx-linux-x64-gnu`/`-musl`) despite running on
+    Windows, so `nx` failed to load at all before any of the above verification could run. Fixed via
+    `npm install --no-save @nx/nx-win32-x64-msvc`, which swapped in the correct platform binary
+    without touching `package.json` or `package-lock.json` (confirmed via `git status --short`
+    showing no changes to either file) — this was a pre-existing local environment gap, not something
+    introduced by this phase's changes.
 
 - **Phase 28 of the third roadmap: Goods Receipt void + Warehouse Transfer void.** Until this phase,
   neither a `GoodsReceipt` nor a `WarehouseTransfer` could be corrected once posted — a store-keeper

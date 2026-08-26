@@ -24,6 +24,14 @@ public sealed class InventoryTransaction : AuditableEntity
 
     public string? ReasonCode { get; private set; }
 
+    /// <summary>
+    /// Structured destination for outbound (typically Issue) transactions -- e.g. the department/ward
+    /// warehouse stock was issued to. Additive to <see cref="ReferenceNumber"/>, which remains a free-text
+    /// fallback/notes field; older rows posted before this field existed keep it null and continue to rely
+    /// on ReferenceNumber alone.
+    /// </summary>
+    public Guid? DestinationWarehouseId { get; private set; }
+
     public Guid? ReversalOfTransactionId { get; private set; }
 
     /// <summary>Lot/batch number this transaction's quantity belongs to. Captured, not yet used for FEFO picking.</summary>
@@ -45,7 +53,8 @@ public sealed class InventoryTransaction : AuditableEntity
         string? reasonCode = null,
         Guid? reversalOfTransactionId = null,
         string? lotNumber = null,
-        DateOnly? expiryDate = null)
+        DateOnly? expiryDate = null,
+        Guid? destinationWarehouseId = null)
     {
         if (itemId == Guid.Empty)
             throw new ArgumentException("Item is required.", nameof(itemId));
@@ -67,7 +76,8 @@ public sealed class InventoryTransaction : AuditableEntity
             ReasonCode = string.IsNullOrWhiteSpace(reasonCode) ? null : reasonCode.Trim(),
             ReversalOfTransactionId = reversalOfTransactionId,
             LotNumber = string.IsNullOrWhiteSpace(lotNumber) ? null : lotNumber.Trim(),
-            ExpiryDate = expiryDate
+            ExpiryDate = expiryDate,
+            DestinationWarehouseId = destinationWarehouseId
         };
     }
 

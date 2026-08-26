@@ -9,6 +9,7 @@ public sealed record GetIssuesListQuery(
     DateOnly? ToDate,
     Guid? WarehouseId,
     Guid? ItemId,
+    Guid? DestinationWarehouseId,
     Guid? AfterId,
     int PageSize = 20) : IQuery<Result<CursorPagedResult<IssueLineDto>>>, IRequirePermission
 {

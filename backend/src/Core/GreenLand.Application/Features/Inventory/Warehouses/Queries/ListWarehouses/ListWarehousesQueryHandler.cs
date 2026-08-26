@@ -28,6 +28,7 @@ public sealed class ListWarehousesQueryHandler(IApplicationDbContext dbContext)
                 w.Id,
                 w.Code,
                 w.Name,
+                w.ArabicName,
                 w.IsActive,
                 w.Type,
                 w.AddressLine1,

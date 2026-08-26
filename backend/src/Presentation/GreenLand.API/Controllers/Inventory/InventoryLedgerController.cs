@@ -58,10 +58,11 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ListIssues(
         [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate, [FromQuery] Guid? warehouseId,
-        [FromQuery] Guid? itemId, [FromQuery] Guid? afterId, [FromQuery] int pageSize,
-        CancellationToken cancellationToken)
+        [FromQuery] Guid? itemId, [FromQuery] Guid? destinationWarehouseId, [FromQuery] Guid? afterId,
+        [FromQuery] int pageSize, CancellationToken cancellationToken)
     {
-        var query = new GetIssuesListQuery(fromDate, toDate, warehouseId, itemId, afterId, pageSize == 0 ? 20 : pageSize);
+        var query = new GetIssuesListQuery(
+            fromDate, toDate, warehouseId, itemId, destinationWarehouseId, afterId, pageSize == 0 ? 20 : pageSize);
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }

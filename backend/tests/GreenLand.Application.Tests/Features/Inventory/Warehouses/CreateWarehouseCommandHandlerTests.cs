@@ -56,14 +56,15 @@ public class CreateWarehouseCommandHandlerTests : IDisposable
             "WH2",
             "Cold Store",
             WarehouseType.ColdStorage,
-            "Line1",
-            "Line2",
-            "Amman",
-            "Central",
-            "Jane Doe",
-            "jane@example.com",
-            "approx. 50 pallet positions",
-            true);
+            ArabicName: " مخزن بارد ",
+            AddressLine1: "Line1",
+            AddressLine2: "Line2",
+            City: "Amman",
+            Region: "Central",
+            ManagerName: "Jane Doe",
+            ManagerContact: "jane@example.com",
+            CapacityNotes: "approx. 50 pallet positions",
+            IsDepartmentDestination: true);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -72,6 +73,7 @@ public class CreateWarehouseCommandHandlerTests : IDisposable
         var warehouse = await _fixture.DbContext.Warehouses.FindAsync(result.Value);
         Assert.NotNull(warehouse);
         Assert.Equal(WarehouseType.ColdStorage, warehouse!.Type);
+        Assert.Equal("مخزن بارد", warehouse.ArabicName);
         Assert.Equal("Line1", warehouse.AddressLine1);
         Assert.Equal("Line2", warehouse.AddressLine2);
         Assert.Equal("Amman", warehouse.City);
@@ -96,7 +98,21 @@ public class CreateWarehouseCommandHandlerTests : IDisposable
         Assert.Equal(WarehouseType.MainWarehouse, warehouse!.Type);
         Assert.Null(warehouse.AddressLine1);
         Assert.Null(warehouse.ManagerName);
+        Assert.Null(warehouse.ArabicName);
         Assert.False(warehouse.IsDepartmentDestination);
+    }
+
+    [Fact]
+    public async Task Handle_ArabicNameWhitespace_PersistsNull()
+    {
+        var command = new CreateWarehouseCommand("WH4", "Whitespace Warehouse", ArabicName: "   ");
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var warehouse = await _fixture.DbContext.Warehouses.FindAsync(result.Value);
+        Assert.Null(warehouse!.ArabicName);
     }
 
     public void Dispose() => _fixture.Dispose();

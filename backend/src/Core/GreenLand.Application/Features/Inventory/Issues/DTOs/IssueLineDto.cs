@@ -11,5 +11,10 @@ public sealed record IssueLineDto(
     decimal Quantity,
     string? ReferenceNumber,
     string? ReasonCode,
+    Guid? DestinationWarehouseId,
+    string? DestinationWarehouseCode,
+    string? DestinationWarehouseName,
+    string? LotNumber,
+    DateOnly? ExpiryDate,
     DateTimeOffset CreatedAt,
     string? CreatedBy);

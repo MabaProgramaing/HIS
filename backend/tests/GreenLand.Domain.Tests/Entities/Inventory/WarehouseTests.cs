@@ -30,16 +30,18 @@ public class WarehouseTests
             "wh2",
             "Cold Store",
             WarehouseType.ColdStorage,
-            " Street 1 ",
-            " Building A ",
-            " Amman ",
-            " Central ",
-            " Jane Doe ",
-            " jane@example.com ",
-            " approx. 50 pallet positions ",
-            true);
+            arabicName: " مخزن بارد ",
+            addressLine1: " Street 1 ",
+            addressLine2: " Building A ",
+            city: " Amman ",
+            region: " Central ",
+            managerName: " Jane Doe ",
+            managerContact: " jane@example.com ",
+            capacityNotes: " approx. 50 pallet positions ",
+            isDepartmentDestination: true);
 
         Assert.Equal(WarehouseType.ColdStorage, warehouse.Type);
+        Assert.Equal("مخزن بارد", warehouse.ArabicName);
         Assert.Equal("Street 1", warehouse.AddressLine1);
         Assert.Equal("Building A", warehouse.AddressLine2);
         Assert.Equal("Amman", warehouse.City);
@@ -53,10 +55,11 @@ public class WarehouseTests
     [Fact]
     public void Create_WhitespaceOptionalFields_AreStoredAsNull()
     {
-        var warehouse = Warehouse.Create("wh3", "Depot", addressLine1: "   ", managerName: "   ");
+        var warehouse = Warehouse.Create("wh3", "Depot", addressLine1: "   ", managerName: "   ", arabicName: "   ");
 
         Assert.Null(warehouse.AddressLine1);
         Assert.Null(warehouse.ManagerName);
+        Assert.Null(warehouse.ArabicName);
     }
 
     [Theory]
@@ -85,18 +88,20 @@ public class WarehouseTests
         warehouse.Update(
             "Updated Name",
             WarehouseType.Quarantine,
-            "Line1",
-            "Line2",
-            "City",
-            "Region",
-            "Manager",
-            "Contact",
-            "Notes",
-            true);
+            arabicName: "اسم محدث",
+            addressLine1: "Line1",
+            addressLine2: "Line2",
+            city: "City",
+            region: "Region",
+            managerName: "Manager",
+            managerContact: "Contact",
+            capacityNotes: "Notes",
+            isDepartmentDestination: true);
 
         Assert.Equal("WH1", warehouse.Code);
         Assert.Equal("Updated Name", warehouse.Name);
         Assert.Equal(WarehouseType.Quarantine, warehouse.Type);
+        Assert.Equal("اسم محدث", warehouse.ArabicName);
         Assert.Equal("Line1", warehouse.AddressLine1);
         Assert.Equal("Line2", warehouse.AddressLine2);
         Assert.Equal("City", warehouse.City);

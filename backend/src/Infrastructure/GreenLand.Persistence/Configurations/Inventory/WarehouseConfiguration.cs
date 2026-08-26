@@ -14,6 +14,7 @@ public sealed class WarehouseConfiguration : IEntityTypeConfiguration<Warehouse>
 
         builder.Property(w => w.Code).HasMaxLength(32).IsRequired();
         builder.Property(w => w.Name).HasMaxLength(200).IsRequired();
+        builder.Property(w => w.ArabicName).HasMaxLength(300);
         builder.Property(w => w.IsActive).IsRequired();
 
         builder.Property(w => w.Type).IsRequired().HasDefaultValue(WarehouseType.MainWarehouse);

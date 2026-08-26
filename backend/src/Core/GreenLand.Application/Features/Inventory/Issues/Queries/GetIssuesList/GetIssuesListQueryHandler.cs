@@ -27,6 +27,9 @@ public sealed class GetIssuesListQueryHandler(IApplicationDbContext dbContext)
         if (request.ItemId is not null)
             query = query.Where(t => t.ItemId == request.ItemId);
 
+        if (request.DestinationWarehouseId is not null)
+            query = query.Where(t => t.DestinationWarehouseId == request.DestinationWarehouseId);
+
         if (request.AfterId is { } afterId)
             query = query.Where(t => t.Id.CompareTo(afterId) < 0);
 
@@ -37,19 +40,32 @@ public sealed class GetIssuesListQueryHandler(IApplicationDbContext dbContext)
         var candidates = await query
             .OrderByDescending(t => t.Id)
             .Join(dbContext.Items.AsNoTracking(), t => t.ItemId, i => i.Id, (t, i) => new { t, i })
-            .Join(dbContext.Warehouses.AsNoTracking(), x => x.t.WarehouseId, w => w.Id, (x, w) => new IssueLineDto(
-                x.t.Id,
-                x.t.ItemId,
-                x.i.Code,
-                x.i.Name,
-                x.t.WarehouseId,
-                w.Code,
-                w.Name,
-                x.t.Quantity,
-                x.t.ReferenceNumber,
-                x.t.ReasonCode,
-                x.t.CreatedAt,
-                x.t.CreatedBy))
+            .Join(dbContext.Warehouses.AsNoTracking(), x => x.t.WarehouseId, w => w.Id, (x, w) => new { x.t, x.i, w })
+            .GroupJoin(
+                dbContext.Warehouses.AsNoTracking(),
+                x => x.t.DestinationWarehouseId,
+                dw => (Guid?)dw.Id,
+                (x, destinationMatches) => new { x.t, x.i, x.w, destinationMatches })
+            .SelectMany(
+                x => x.destinationMatches.DefaultIfEmpty(),
+                (x, destination) => new IssueLineDto(
+                    x.t.Id,
+                    x.t.ItemId,
+                    x.i.Code,
+                    x.i.Name,
+                    x.t.WarehouseId,
+                    x.w.Code,
+                    x.w.Name,
+                    x.t.Quantity,
+                    x.t.ReferenceNumber,
+                    x.t.ReasonCode,
+                    x.t.DestinationWarehouseId,
+                    destination != null ? destination.Code : null,
+                    destination != null ? destination.Name : null,
+                    x.t.LotNumber,
+                    x.t.ExpiryDate,
+                    x.t.CreatedAt,
+                    x.t.CreatedBy))
             .ToListAsync(cancellationToken);
 
         IEnumerable<IssueLineDto> filtered = candidates;

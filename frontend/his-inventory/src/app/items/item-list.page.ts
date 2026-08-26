@@ -76,7 +76,22 @@ import { ItemService } from './item.service';
             <ng-template #body let-item>
               <tr (click)="edit(item)" class="item-list__row">
                 <td class="item-list__code">{{ item.code }}</td>
-                <td>{{ item.name }}</td>
+                <td>
+                  <div>{{ item.name }}</div>
+                  @if (item.barcode || item.arabicName) {
+                    <div class="item-list__meta">
+                      @if (item.barcode) {
+                        <span>Barcode: {{ item.barcode }}</span>
+                      }
+                      @if (item.barcode && item.arabicName) {
+                        <span aria-hidden="true"> &middot; </span>
+                      }
+                      @if (item.arabicName) {
+                        <span class="gl-rtl-field">{{ item.arabicName }}</span>
+                      }
+                    </div>
+                  }
+                </td>
                 <td>{{ item.categoryName }}</td>
                 <td>{{ item.baseUomCode }}</td>
                 <td>
