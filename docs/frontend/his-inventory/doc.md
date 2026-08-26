@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 36)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 37)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -30,7 +30,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 34. Client-side permission awareness (foundation) — **done, see below**.
 35. Client-side permission awareness (rollout) — **done, see below**.
 36. Proactive alerting: shortage/expiry badge + banner — **done, see below**.
-37. (not yet started)
+37. Consumption-tracking checkpoint + Issues page final polish — **done, see below**.
 38. (not yet started)
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
@@ -234,6 +234,78 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 37 of the third roadmap: Consumption-tracking checkpoint + Issues page final polish.**
+  A dedicated re-verification checkpoint for the user's twice-explicitly-called-out requirement —
+  "who consumed what/where/when/by whom" — scoped to `issues-list.page.ts` and its backing query
+  (`GetIssuesListQueryHandler`). Every one of the 7 required fields was checked against the actual
+  current code (not against what earlier phases' doc entries claimed), itemized here honestly:
+  1. **Item** — already correct. Visible as code + name (`issue.itemCode`/`issue.itemName`
+     columns) and filterable via the searchable item `p-select` (`itemId` filter, wired since an
+     earlier phase).
+  2. **Quantity** — already correct. Visible in its own right-aligned column. (No filter needed or
+     requested for a numeric quantity column; out of scope per the plan.)
+  3. **Warehouse-of-origin** — already correct. Visible as `issue.warehouseCode` /
+     `issue.warehouseName` (the source warehouse the stock was issued from) and filterable via the
+     `warehouseId` `p-select` (distinct from the destination-department filter).
+  4. **Structured destination department** — already correct (built in Phase 29). Visible via
+     `destinationLabel(issue)`, resolved server-side to `DestinationWarehouseName`/
+     `DestinationWarehouseCode` by `GetIssuesListQueryHandler`'s `GroupJoin` against `Warehouses`,
+     and filterable via the `destinationWarehouseId` `p-select` (`departmentOptions`, restricted to
+     `type === 'DepartmentalStore'`).
+  5. **Lot / Expiry** — already correct as visibility-only, matching Phase 29's original design (its
+     doc entry never claimed a filter, only a column) — confirmed by re-reading
+     `GetIssuesListQuery`/`GetIssuesListQueryHandler`, neither of which has a lot/expiry filter
+     parameter. Visible in its own "Lot / Expiry" column (`issue.lotNumber` + formatted
+     `issue.expiryDate`). No filter added — out of scope per the plan, which only called out
+     filter-by-user as the expected residual gap.
+  6. **Timestamp** — already correct. Visible via `issue.createdAt | date: 'medium'` and filterable
+     by date range via the existing `fromDate`/`toDate` `p-datepicker` pair, which
+     `GetIssuesListQueryHandler` applies as an inclusive `DateOnly` range against `CreatedAt`
+     (materialized-then-filtered, matching the SQLite-provider workaround already documented inline
+     in that handler).
+  7. **Executed-by (who)** — **gap found and fixed.** The column already existed
+     (`issue.createdBy`), but there was no way to filter the Issues list by who posted the issue —
+     exactly the residual gap the plan predicted. Fixed end-to-end:
+     - `GetIssuesListQuery` gained an optional `string? ExecutedBy` parameter.
+     - `GetIssuesListQueryHandler` filters with
+       `t.CreatedBy != null && t.CreatedBy.Contains(request.ExecutedBy)` when non-blank — a
+       case-sensitive substring match against the free-text `CreatedBy` string stamped by
+       `AuditableEntitySaveChangesInterceptor` (there is no separate user-id foreign key on
+       `InventoryTransaction` to join against, so substring match against the stored identifier is
+       the only filter shape available without a schema change, which is out of scope for this
+       checkpoint).
+     - `InventoryLedgerController.ListIssues` accepts `[FromQuery] string? executedBy` and passes it
+       through.
+     - `LedgerService.listIssues()` and `issues-list.page.ts` gained an `executedBy` filter field —
+       a plain `pInputText` text box ("Executed By" / "Search by user...") placed in the existing
+       filter bar alongside the date/warehouse/department/item filters, using the same
+       signal-plus-`(ngModelChange)`-triggers-`load()` convention as every other filter on this
+       page (trimmed to `null` when blank so an empty string never gets sent as a filter).
+     - New backend test `Handle_FiltersByExecutedBy` in `GetIssuesListQueryHandlerTests.cs`: posts
+       an issue, stamps its `CreatedBy` to `"alice"`, confirms filtering by `"alice"` returns
+       exactly that row and filtering by `"bob"` returns an empty result.
+  - **CSV export.** Added an "Export CSV" `p-button` (`pi pi-download`,
+    secondary/outlined, disabled when the currently-loaded page has 0 rows) to a new toolbar row on
+    `issues-list.page.ts`, placed directly under the filter bar, matching `ledger.page.ts`'s
+    "Export Ledger" button's icon/severity/outlined/disabled-when-empty convention exactly.
+    `exportIssuesCsv()` copies-and-adapts (rather than extracting a shared utility)
+    `LedgerPage.exportLedgerCsv()`'s exact blob-construction/escaping/filename pattern — same
+    `escapeCell` regex-based CSV-quoting, same `Blob`/`URL.createObjectURL`/anchor-click/
+    `revokeObjectURL` sequence. A shared utility was considered but rejected as unnecessary
+    complexity for just two call sites with slightly different column sets and filename schemes;
+    a straight copy keeps each page's export logic readable in place. Exports every currently
+    loaded/filtered row (client-side only, no new backend endpoint, consistent with the Ledger
+    page's own documented rationale) with columns: Date & Time (ISO 8601), Item Code, Item Name,
+    Source Warehouse, Quantity, Destination Department (via the same `destinationLabel()` helper
+    the table already uses), Lot Number, Expiry Date (`yyyy-MM-dd`), Reason, Executed By.
+  - **Verification.** Backend: `dotnet build GreenLand.slnx -c Release` — 0 errors (only
+    pre-existing, unrelated `Program.cs` API-versioning analyzer warnings). `dotnet test
+    GreenLand.slnx -c Release --no-build --filter
+    FullyQualifiedName~GetIssuesListQueryHandlerTests` run 3 consecutive times: **9/9 passed** every
+    run (8 pre-existing + 1 new). Frontend: `npx nx run-many --target=lint,test,build
+    --projects=his-inventory --skip-nx-cache` — lint clean, 2/2 unit tests passed, production build
+    succeeded with no component-style budget warnings.
 
 - **Phase 36 of the third roadmap: Proactive alerting — shortage/expiry badge + banner.** Adds an
   in-app-only (no push/email/SMS, no background job/scheduler) proactive signal for Warehouse

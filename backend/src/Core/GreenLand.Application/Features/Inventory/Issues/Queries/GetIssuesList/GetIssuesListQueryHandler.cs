@@ -30,6 +30,9 @@ public sealed class GetIssuesListQueryHandler(IApplicationDbContext dbContext)
         if (request.DestinationWarehouseId is not null)
             query = query.Where(t => t.DestinationWarehouseId == request.DestinationWarehouseId);
 
+        if (!string.IsNullOrWhiteSpace(request.ExecutedBy))
+            query = query.Where(t => t.CreatedBy != null && t.CreatedBy.Contains(request.ExecutedBy));
+
         if (request.AfterId is { } afterId)
             query = query.Where(t => t.Id.CompareTo(afterId) < 0);
 

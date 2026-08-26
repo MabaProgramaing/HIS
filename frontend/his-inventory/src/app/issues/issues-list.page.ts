@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
+import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
@@ -25,6 +26,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     FormsModule,
     ButtonModule,
     DatePickerModule,
+    InputTextModule,
     InventoryNavComponent,
     SelectModule,
     TableModule,
@@ -98,6 +100,28 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             [ngModel]="itemId()"
             (ngModelChange)="onItemChange($event)"
             placeholder="All items"
+          />
+
+          <label class="issues-list__filter-field" for="issues-executed-by">
+            <span class="issues-list__filter-label">Executed By</span>
+            <input
+              pInputText
+              id="issues-executed-by"
+              [ngModel]="executedBy()"
+              (ngModelChange)="onExecutedByChange($event)"
+              placeholder="Search by user..."
+            />
+          </label>
+        </div>
+
+        <div class="issues-list__toolbar">
+          <p-button
+            severity="secondary"
+            [outlined]="true"
+            icon="pi pi-download"
+            label="Export CSV"
+            [disabled]="issues().length === 0"
+            (onClick)="exportIssuesCsv()"
           />
         </div>
 
@@ -180,6 +204,7 @@ export class IssuesListPage {
   protected readonly warehouseId = signal<string | null>(null);
   protected readonly destinationWarehouseId = signal<string | null>(null);
   protected readonly itemId = signal<string | null>(null);
+  protected readonly executedBy = signal<string | null>(null);
   protected readonly warehouseOptions = signal<{ label: string; value: string | null }[]>([
     { label: 'All warehouses', value: null },
   ]);
@@ -249,6 +274,11 @@ export class IssuesListPage {
     this.load();
   }
 
+  protected onExecutedByChange(executedBy: string | null): void {
+    this.executedBy.set(executedBy?.trim() || null);
+    this.load();
+  }
+
   protected destinationLabel(issue: IssueLine): string {
     if (issue.destinationWarehouseName) {
       return issue.destinationWarehouseCode
@@ -265,6 +295,7 @@ export class IssuesListPage {
       warehouseId: this.warehouseId(),
       itemId: this.itemId(),
       destinationWarehouseId: this.destinationWarehouseId(),
+      executedBy: this.executedBy(),
     };
   }
 
@@ -284,6 +315,55 @@ export class IssuesListPage {
         this.loading.set(false);
       },
     });
+  }
+
+  // Client-side only, matching the Ledger page's export -- no backend export endpoint exists, so
+  // this builds a CSV from the rows already loaded/filtered in the table.
+  protected exportIssuesCsv(): void {
+    const rows = this.issues();
+    if (rows.length === 0) {
+      return;
+    }
+
+    const header = [
+      'Date & Time',
+      'Item Code',
+      'Item Name',
+      'Source Warehouse',
+      'Quantity',
+      'Destination Department',
+      'Lot Number',
+      'Expiry Date',
+      'Reason',
+      'Executed By',
+    ];
+    const csvRows = rows.map((issue) => [
+      new Date(issue.createdAt).toISOString(),
+      issue.itemCode,
+      issue.itemName,
+      `${issue.warehouseCode} — ${issue.warehouseName}`,
+      issue.quantity,
+      this.destinationLabel(issue),
+      issue.lotNumber || '',
+      issue.expiryDate ? issue.expiryDate.slice(0, 10) : '',
+      issue.reasonCode || '',
+      issue.createdBy || '',
+    ]);
+
+    const escapeCell = (cell: unknown): string => {
+      const value = String(cell);
+      return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+    };
+
+    const csv = [header, ...csvRows].map((row) => row.map(escapeCell).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = `issues-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   protected loadMore(): void {

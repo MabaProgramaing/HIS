@@ -11,7 +11,8 @@ public sealed record GetIssuesListQuery(
     Guid? ItemId,
     Guid? DestinationWarehouseId,
     Guid? AfterId,
-    int PageSize = 20) : IQuery<Result<CursorPagedResult<IssueLineDto>>>, IRequirePermission
+    int PageSize = 20,
+    string? ExecutedBy = null) : IQuery<Result<CursorPagedResult<IssueLineDto>>>, IRequirePermission
 {
     public string PermissionCode => "inventory:issues:read";
 }
