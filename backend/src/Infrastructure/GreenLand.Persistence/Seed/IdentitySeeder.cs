@@ -181,6 +181,7 @@ public static class IdentitySeeder
         ("hr:promotions:write", "Promote an employee to a higher-graded position, optionally proposing a compensation change."),
         ("hr:disciplinary:read", "View disciplinary cases and their actions."),
         ("hr:disciplinary:write", "Manage disciplinary cases through investigation, hearing, decision, HR-approved actions, appeal, and closure."),
+        ("hr:disciplinary:case-notes:read", "View the free-text notes on a disciplinary case (description, hearing notes, decision summary, closure notes) -- a separate tier from the blanket hr:disciplinary:read (spec §204 case notes security)."),
         ("hr:grievances:read", "View grievances and their investigation notes."),
         ("hr:grievances:write", "File grievances and drive them through investigation, escalation, resolution, dismissal, and appeal."),
         ("hr:occupational-health:read", "View occupational health assessments."),
@@ -208,6 +209,8 @@ public static class IdentitySeeder
         ("hr:mss:access", "Manager Self-Service: view and act on your direct reports' HR data."),
         ("hr:offboarding:read", "View offboarding cases, their clearances, and Final Settlement calculations."),
         ("hr:offboarding:write", "Run the offboarding workflow: acknowledge, review, clearances, Final Settlement, and case closure."),
+        ("hr:compliance-exceptions:read", "View compliance exceptions (documented, time-boxed waivers of a compliance requirement, spec §209)."),
+        ("hr:compliance-exceptions:write", "Create and revoke compliance exceptions."),
         ("hr:service-breaks:read", "View an employee's recorded service breaks."),
         ("hr:service-breaks:write", "Record and close an employee's service breaks."),
         ("hr:workflows:manage", "Configure Generic Workflow Engine definitions, reassign steps, and trigger SLA evaluation."),
@@ -219,7 +222,14 @@ public static class IdentitySeeder
         ("hr:numbering-sequences:read", "View numbering sequences (spec §129 auto-numbering for employee/requisition/payroll batch numbers)."),
         ("hr:numbering-sequences:write", "Create, update, and activate/deactivate numbering sequences."),
         ("hr:end-of-service-policies:read", "View end-of-service policies (spec §130 configurable gratuity days-per-year)."),
-        ("hr:end-of-service-policies:write", "Create, update, and activate/deactivate end-of-service policies.")
+        ("hr:end-of-service-policies:write", "Create, update, and activate/deactivate end-of-service policies."),
+        ("hr:work-authorizations:read", "View work authorizations (visas, work permits, residency permits) for international employees."),
+        ("hr:work-authorizations:write", "Create, renew, and revoke work authorizations."),
+        ("hr:committees:read", "View committees, their members, meetings, and recorded decisions."),
+        ("hr:committees:write", "Manage committees and members, schedule/hold/cancel meetings, record attendance, and record decisions."),
+        ("hr:surveys:read", "View surveys, their questions, and aggregated (and, where not anonymous, individual) results."),
+        ("hr:surveys:write", "Create, publish, and close surveys."),
+        ("hr:surveys:respond", "Submit a response to an open survey.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

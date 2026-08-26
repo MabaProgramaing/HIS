@@ -18,6 +18,10 @@ public sealed class OffboardingCaseConfiguration : IEntityTypeConfiguration<Offb
         builder.Property(c => c.InitiatedBy).HasMaxLength(200).IsRequired();
         builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(c => c.ExitInterviewNotes).HasMaxLength(4000);
+        builder.Property(c => c.ExitInterviewManagerFeedback).HasMaxLength(4000);
+        builder.Property(c => c.ExitInterviewWorkEnvironmentFeedback).HasMaxLength(4000);
+        builder.Property(c => c.ExitInterviewCompensationFeedback).HasMaxLength(4000);
+        builder.Property(c => c.ExitInterviewCareerFeedback).HasMaxLength(4000);
         builder.Property(c => c.KnowledgeTransferNotes).HasMaxLength(4000);
         builder.Property(c => c.RehireNotes).HasMaxLength(2000);
         builder.Property(c => c.ClosureNotes).HasMaxLength(2000);

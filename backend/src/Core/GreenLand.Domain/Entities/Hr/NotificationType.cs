@@ -17,5 +17,6 @@ public enum NotificationType
     ProbationEnding = 10,
     PerformanceReviewDue = 11,
     MandatoryTaskOverdue = 12,
-    WorkflowStepEscalated = 13
+    WorkflowStepEscalated = 13,
+    WorkAuthorizationExpiring = 14
 }

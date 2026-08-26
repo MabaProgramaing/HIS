@@ -16,7 +16,9 @@ using GreenLand.Application.Features.Hr.Ess.Profile;
 using GreenLand.Application.Features.Hr.Ess.Roster;
 using GreenLand.Application.Features.Hr.Ess.ServiceDesk;
 using GreenLand.Application.Features.Hr.Ess.ShiftSwap;
+using GreenLand.Application.Features.Hr.Ess.Surveys;
 using GreenLand.Application.Features.Hr.Ess.Training;
+using GreenLand.Application.Features.Hr.Surveys.Commands.SubmitSurveyResponse;
 using EssLeave = GreenLand.Application.Features.Hr.Ess.Leave;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
@@ -348,6 +350,24 @@ public sealed class EssController(ISender sender) : ControllerBase
     public async Task<IActionResult> ListMyLetters([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
     {
         var result = await sender.Send(new EssListMyLettersQuery(pageNumber, pageSize), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    // ---- Surveys ----
+
+    public sealed record SubmitSurveyResponseRequest(IReadOnlyList<SubmitSurveyAnswerInput> Answers);
+
+    [HttpGet("surveys")]
+    public async Task<IActionResult> ListActiveSurveys([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(new EssListActiveSurveysQuery(pageNumber, pageSize), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("surveys/{surveyId:guid}/responses")]
+    public async Task<IActionResult> SubmitSurveyResponse(Guid surveyId, [FromBody] SubmitSurveyResponseRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new EssSubmitSurveyResponseCommand(surveyId, request.Answers), cancellationToken);
         return result.ToActionResult(this);
     }
 

@@ -322,6 +322,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<OffboardingClearance> OffboardingClearances => Set<OffboardingClearance>();
 
+    public DbSet<KnowledgeTransferTask> KnowledgeTransferTasks => Set<KnowledgeTransferTask>();
+
+    public DbSet<ComplianceException> ComplianceExceptions => Set<ComplianceException>();
+
     public DbSet<ServiceBreak> ServiceBreaks => Set<ServiceBreak>();
 
     public DbSet<WorkflowDefinition> WorkflowDefinitions => Set<WorkflowDefinition>();
@@ -349,6 +353,26 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<NumberingSequence> NumberingSequences => Set<NumberingSequence>();
 
     public DbSet<EndOfServicePolicy> EndOfServicePolicies => Set<EndOfServicePolicy>();
+
+    public DbSet<WorkAuthorization> WorkAuthorizations => Set<WorkAuthorization>();
+
+    public DbSet<Committee> Committees => Set<Committee>();
+
+    public DbSet<CommitteeMember> CommitteeMembers => Set<CommitteeMember>();
+
+    public DbSet<CommitteeMeeting> CommitteeMeetings => Set<CommitteeMeeting>();
+
+    public DbSet<CommitteeMeetingAttendee> CommitteeMeetingAttendees => Set<CommitteeMeetingAttendee>();
+
+    public DbSet<CommitteeDecision> CommitteeDecisions => Set<CommitteeDecision>();
+
+    public DbSet<Survey> Surveys => Set<Survey>();
+
+    public DbSet<SurveyQuestion> SurveyQuestions => Set<SurveyQuestion>();
+
+    public DbSet<SurveyResponse> SurveyResponses => Set<SurveyResponse>();
+
+    public DbSet<SurveyAnswer> SurveyAnswers => Set<SurveyAnswer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

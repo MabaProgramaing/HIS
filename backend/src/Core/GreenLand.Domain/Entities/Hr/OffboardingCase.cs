@@ -55,10 +55,28 @@ public sealed class OffboardingCase : AuditableEntity
 
     public bool ExitInterviewCompleted { get; private set; }
 
+    /// <summary>General/other-notes catch-all for the exit interview -- anything that doesn't fit the
+    /// structured feedback fields below. "Reason for leaving" (spec §200) is deliberately not duplicated
+    /// here: <see cref="TerminationReason"/>, captured once at <see cref="Create"/>, already answers it.</summary>
     public string? ExitInterviewNotes { get; private set; }
+
+    public string? ExitInterviewManagerFeedback { get; private set; }
+
+    public string? ExitInterviewWorkEnvironmentFeedback { get; private set; }
+
+    public string? ExitInterviewCompensationFeedback { get; private set; }
+
+    public string? ExitInterviewCareerFeedback { get; private set; }
+
+    /// <summary>The exit interviewer's own rehire recommendation -- distinct from <see cref="RehireEligible"/>,
+    /// HR's final decision recorded only at <see cref="Close"/>; the two may disagree.</summary>
+    public bool? ExitInterviewRehireRecommended { get; private set; }
 
     public bool KnowledgeTransferCompleted { get; private set; }
 
+    /// <summary>General/other-notes catch-all for knowledge transfer -- the real task list (successor,
+    /// due date, outstanding-responsibility tracking, spec §203) lives in the <see cref="KnowledgeTransferTask"/>
+    /// child rows instead.</summary>
     public string? KnowledgeTransferNotes { get; private set; }
 
     public bool ExperienceCertificateIssued { get; private set; }
@@ -153,12 +171,19 @@ public sealed class OffboardingCase : AuditableEntity
         Status = OffboardingCaseStatus.FinalSettlementApproved;
     }
 
-    public void RecordExitInterview(string? notes)
+    public void RecordExitInterview(
+        string? managerFeedback, string? workEnvironmentFeedback, string? compensationFeedback, string? careerFeedback,
+        bool? rehireRecommended, string? notes)
     {
         if (Status == OffboardingCaseStatus.Closed)
             throw new InvalidOperationException("Cannot record an exit interview on a closed case.");
 
         ExitInterviewCompleted = true;
+        ExitInterviewManagerFeedback = string.IsNullOrWhiteSpace(managerFeedback) ? null : managerFeedback.Trim();
+        ExitInterviewWorkEnvironmentFeedback = string.IsNullOrWhiteSpace(workEnvironmentFeedback) ? null : workEnvironmentFeedback.Trim();
+        ExitInterviewCompensationFeedback = string.IsNullOrWhiteSpace(compensationFeedback) ? null : compensationFeedback.Trim();
+        ExitInterviewCareerFeedback = string.IsNullOrWhiteSpace(careerFeedback) ? null : careerFeedback.Trim();
+        ExitInterviewRehireRecommended = rehireRecommended;
         ExitInterviewNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
     }
 

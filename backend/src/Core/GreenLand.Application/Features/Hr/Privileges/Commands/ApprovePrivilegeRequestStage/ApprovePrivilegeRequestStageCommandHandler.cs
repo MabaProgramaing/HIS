@@ -36,10 +36,32 @@ public sealed class ApprovePrivilegeRequestStageCommandHandler(IUnitOfWork unitO
         var stage = privilegeRequest.CurrentApprovalStage.Value;
         var now = dateTimeProvider.UtcNow;
 
+        if (request.CommitteeDecisionId is not null)
+        {
+            if (stage is not (PrivilegeApprovalStage.CredentialsCommittee or PrivilegeApprovalStage.MedicalExecutiveCommittee))
+                return Result.Failure(Error.Validation(
+                    "PrivilegeRequest.CommitteeDecisionNotApplicable",
+                    "A committee decision can only back the Credentials Committee or Medical Executive Committee stage."));
+
+            var committeeDecision = await unitOfWork.Repository<CommitteeDecision>().GetByIdAsync(request.CommitteeDecisionId.Value, cancellationToken);
+
+            if (committeeDecision is null)
+                return Result.Failure(Error.NotFound("CommitteeDecision.NotFound", $"Committee decision '{request.CommitteeDecisionId}' was not found."));
+
+            if (committeeDecision.CaseReferenceType != nameof(PrivilegeRequest) || committeeDecision.CaseReferenceId != privilegeRequest.Id)
+                return Result.Failure(Error.Validation(
+                    "PrivilegeRequest.CommitteeDecisionMismatch", "The referenced committee decision does not correspond to this privilege request."));
+
+            if (committeeDecision.DecisionOutcome is not (CommitteeDecisionOutcome.Approved or CommitteeDecisionOutcome.ConditionallyApproved))
+                return Result.Failure(Error.Conflict(
+                    "PrivilegeRequest.CommitteeDecisionNotApproving", "The referenced committee decision does not represent an approval."));
+        }
+
         privilegeRequest.AdvanceApproval();
         repository.Update(privilegeRequest);
 
-        var approval = PrivilegeApproval.Create(privilegeRequest.Id, stage, request.ApproverId, ApprovalDecision.Approved, request.Comments, now);
+        var approval = PrivilegeApproval.Create(
+            privilegeRequest.Id, stage, request.ApproverId, ApprovalDecision.Approved, request.Comments, now, request.CommitteeDecisionId);
         await unitOfWork.Repository<PrivilegeApproval>().AddAsync(approval, cancellationToken);
 
         if (privilegeRequest.Status == PrivilegeRequestStatus.Approved)

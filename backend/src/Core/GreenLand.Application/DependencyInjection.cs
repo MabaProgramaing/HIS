@@ -4,6 +4,7 @@ using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Services;
 using GreenLand.Application.Features.Hr.BusinessRules;
+using GreenLand.Application.Features.Hr.ComplianceExceptions.Jobs;
 using GreenLand.Application.Features.Hr.Notifications;
 using GreenLand.Application.Features.Hr.Notifications.Jobs;
 using GreenLand.Application.Features.Hr.Privileges;
@@ -47,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<ContractExpiryNotificationJob>();
         services.AddScoped<ProbationEndingNotificationJob>();
         services.AddScoped<WorkflowEscalationNotificationJob>();
+        services.AddScoped<ComplianceExceptionExpiryJob>();
+        services.AddScoped<WorkAuthorizationExpiryNotificationJob>();
 
         return services;
     }

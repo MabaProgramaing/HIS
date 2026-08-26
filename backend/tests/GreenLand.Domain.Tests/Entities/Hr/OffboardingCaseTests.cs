@@ -163,9 +163,14 @@ public class OffboardingCaseTests
     {
         var @case = CreateValidCase();
 
-        @case.RecordExitInterview("Left on good terms");
+        @case.RecordExitInterview("Manager was supportive", "Positive", "Fair", "Wanted more growth", true, "Left on good terms");
 
         Assert.True(@case.ExitInterviewCompleted);
+        Assert.Equal("Manager was supportive", @case.ExitInterviewManagerFeedback);
+        Assert.Equal("Positive", @case.ExitInterviewWorkEnvironmentFeedback);
+        Assert.Equal("Fair", @case.ExitInterviewCompensationFeedback);
+        Assert.Equal("Wanted more growth", @case.ExitInterviewCareerFeedback);
+        Assert.True(@case.ExitInterviewRehireRecommended);
         Assert.Equal("Left on good terms", @case.ExitInterviewNotes);
     }
 
@@ -175,7 +180,7 @@ public class OffboardingCaseTests
         var @case = FinalSettlementApprovedCase();
         @case.Close(true, null, null, false, DateTimeOffset.UtcNow);
 
-        Assert.Throws<InvalidOperationException>(() => @case.RecordExitInterview(null));
+        Assert.Throws<InvalidOperationException>(() => @case.RecordExitInterview(null, null, null, null, null, null));
     }
 
     [Fact]

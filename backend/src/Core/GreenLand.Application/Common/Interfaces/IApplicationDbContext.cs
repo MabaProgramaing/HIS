@@ -318,6 +318,10 @@ public interface IApplicationDbContext
 
     DbSet<OffboardingClearance> OffboardingClearances { get; }
 
+    DbSet<KnowledgeTransferTask> KnowledgeTransferTasks { get; }
+
+    DbSet<ComplianceException> ComplianceExceptions { get; }
+
     DbSet<ServiceBreak> ServiceBreaks { get; }
 
     DbSet<WorkflowDefinition> WorkflowDefinitions { get; }
@@ -345,6 +349,26 @@ public interface IApplicationDbContext
     DbSet<NumberingSequence> NumberingSequences { get; }
 
     DbSet<EndOfServicePolicy> EndOfServicePolicies { get; }
+
+    DbSet<WorkAuthorization> WorkAuthorizations { get; }
+
+    DbSet<Committee> Committees { get; }
+
+    DbSet<CommitteeMember> CommitteeMembers { get; }
+
+    DbSet<CommitteeMeeting> CommitteeMeetings { get; }
+
+    DbSet<CommitteeMeetingAttendee> CommitteeMeetingAttendees { get; }
+
+    DbSet<CommitteeDecision> CommitteeDecisions { get; }
+
+    DbSet<Survey> Surveys { get; }
+
+    DbSet<SurveyQuestion> SurveyQuestions { get; }
+
+    DbSet<SurveyResponse> SurveyResponses { get; }
+
+    DbSet<SurveyAnswer> SurveyAnswers { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

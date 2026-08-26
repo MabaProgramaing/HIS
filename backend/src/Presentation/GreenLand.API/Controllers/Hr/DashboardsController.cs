@@ -3,6 +3,7 @@ using GreenLand.Application.Features.Hr.Dashboards.Queries.GetClinicalWorkforceD
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetComplianceDashboard;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetExecutiveHrDashboard;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetPayrollDashboard;
+using GreenLand.Application.Features.Hr.Dashboards.Queries.GetTurnoverAnalytics;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -54,6 +55,17 @@ public sealed class DashboardsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetCompliance([FromQuery] Guid? facilityId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetComplianceDashboardQuery(facilityId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("turnover-analytics")]
+    public async Task<IActionResult> GetTurnoverAnalytics(
+        [FromQuery] DateOnly periodStart,
+        [FromQuery] DateOnly periodEnd,
+        [FromQuery] Guid? facilityId,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetTurnoverAnalyticsQuery(periodStart, periodEnd, facilityId), cancellationToken);
         return result.ToActionResult(this);
     }
 }

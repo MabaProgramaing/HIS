@@ -169,6 +169,39 @@ public class DisciplinaryActionTests
         Assert.Equal(expectedOpen, action.IsOpen);
     }
 
+    [Fact]
+    public void AcknowledgeByEmployee_BeforeIssued_Throws()
+    {
+        var action = CreateValidAction();
+        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+
+        Assert.Throws<InvalidOperationException>(() => action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void AcknowledgeByEmployee_AfterIssued_SetsAcknowledgedByAndAt()
+    {
+        var action = CreateValidAction();
+        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.Issue(DateTimeOffset.UtcNow);
+
+        action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow);
+
+        Assert.Equal("Jane Doe", action.AcknowledgedBy);
+        Assert.NotNull(action.AcknowledgedAt);
+    }
+
+    [Fact]
+    public void AcknowledgeByEmployee_WhenAlreadyAcknowledged_Throws()
+    {
+        var action = CreateValidAction();
+        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.Issue(DateTimeOffset.UtcNow);
+        action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow);
+
+        Assert.Throws<InvalidOperationException>(() => action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow));
+    }
+
     private static DisciplinaryAction CreateValidAction() =>
         DisciplinaryAction.Create(Guid.NewGuid(), DisciplinaryActionType.WrittenWarning, "Written warning for tardiness", null, null);
 }

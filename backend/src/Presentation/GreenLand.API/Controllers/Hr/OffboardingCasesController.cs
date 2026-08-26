@@ -1,7 +1,9 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Hr.Offboarding.Commands.AcknowledgeOffboardingCaseByManager;
+using GreenLand.Application.Features.Hr.Offboarding.Commands.AddKnowledgeTransferTask;
 using GreenLand.Application.Features.Hr.Offboarding.Commands.CalculateFinalSettlement;
 using GreenLand.Application.Features.Hr.Offboarding.Commands.CloseOffboardingCase;
+using GreenLand.Application.Features.Hr.Offboarding.Commands.CompleteKnowledgeTransferTask;
 using GreenLand.Application.Features.Hr.Offboarding.Commands.CompleteOffboardingClearance;
 using GreenLand.Application.Features.Hr.Offboarding.Commands.CompleteOffboardingClearanceStage;
 using GreenLand.Application.Features.Hr.Offboarding.Commands.CompleteOffboardingHrReview;
@@ -13,6 +15,7 @@ using GreenLand.Application.Features.Hr.Offboarding.Commands.StartOffboardingCle
 using GreenLand.Application.Features.Hr.Offboarding.Commands.WaiveOffboardingClearance;
 using GreenLand.Application.Features.Hr.Offboarding.Queries.GetFinalSettlementPreview;
 using GreenLand.Application.Features.Hr.Offboarding.Queries.GetOffboardingCaseById;
+using GreenLand.Application.Features.Hr.Offboarding.Queries.ListKnowledgeTransferTasks;
 using GreenLand.Application.Features.Hr.Offboarding.Queries.ListOffboardingCases;
 using GreenLand.Application.Features.Hr.Offboarding.Queries.ListOffboardingClearances;
 using GreenLand.Domain.Entities.Hr;
@@ -29,6 +32,12 @@ namespace GreenLand.API.Controllers.Hr;
 public sealed class OffboardingCasesController(ISender sender) : ControllerBase
 {
     public sealed record NotesRequest(string? Notes);
+
+    public sealed record ExitInterviewRequest(
+        string? ManagerFeedback, string? WorkEnvironmentFeedback, string? CompensationFeedback, string? CareerFeedback,
+        bool? RehireRecommended, string? Notes);
+
+    public sealed record AddKnowledgeTransferTaskRequest(string Description, Guid? SuccessorEmployeeId, DateOnly DueDate);
 
     public sealed record CompleteClearanceRequest(string CompletedBy, string? Notes, bool AcknowledgeOutstandingBalance);
 
@@ -74,9 +83,13 @@ public sealed class OffboardingCasesController(ISender sender) : ControllerBase
     }
 
     [HttpPut("{id:guid}/exit-interview")]
-    public async Task<IActionResult> RecordExitInterview(Guid id, [FromBody] NotesRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> RecordExitInterview(Guid id, [FromBody] ExitInterviewRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new RecordExitInterviewCommand(id, request.Notes), cancellationToken);
+        var result = await sender.Send(
+            new RecordExitInterviewCommand(
+                id, request.ManagerFeedback, request.WorkEnvironmentFeedback, request.CompensationFeedback, request.CareerFeedback,
+                request.RehireRecommended, request.Notes),
+            cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -84,6 +97,28 @@ public sealed class OffboardingCasesController(ISender sender) : ControllerBase
     public async Task<IActionResult> RecordKnowledgeTransfer(Guid id, [FromBody] NotesRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new RecordKnowledgeTransferCommand(id, request.Notes), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}/knowledge-transfer-tasks")]
+    public async Task<IActionResult> ListKnowledgeTransferTasks(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListKnowledgeTransferTasksQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("{id:guid}/knowledge-transfer-tasks")]
+    public async Task<IActionResult> AddKnowledgeTransferTask(Guid id, [FromBody] AddKnowledgeTransferTaskRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new AddKnowledgeTransferTaskCommand(id, request.Description, request.SuccessorEmployeeId, request.DueDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("knowledge-transfer-tasks/{taskId:guid}/complete")]
+    public async Task<IActionResult> CompleteKnowledgeTransferTask(Guid taskId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new CompleteKnowledgeTransferTaskCommand(taskId), cancellationToken);
         return result.ToActionResult(this);
     }
 

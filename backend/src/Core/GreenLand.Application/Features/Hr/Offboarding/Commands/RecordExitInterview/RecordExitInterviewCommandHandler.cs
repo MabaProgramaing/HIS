@@ -19,7 +19,9 @@ public sealed class RecordExitInterviewCommandHandler(IUnitOfWork unitOfWork)
         if (offboardingCase.Status == OffboardingCaseStatus.Closed)
             return Result.Failure(Error.Conflict("OffboardingCase.Closed", "Cannot record an exit interview on a closed case."));
 
-        offboardingCase.RecordExitInterview(request.Notes);
+        offboardingCase.RecordExitInterview(
+            request.ManagerFeedback, request.WorkEnvironmentFeedback, request.CompensationFeedback, request.CareerFeedback,
+            request.RehireRecommended, request.Notes);
         repository.Update(offboardingCase);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

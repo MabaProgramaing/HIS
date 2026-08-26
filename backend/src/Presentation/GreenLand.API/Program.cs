@@ -4,6 +4,7 @@ using Asp.Versioning;
 using GreenLand.API.Middleware;
 using GreenLand.Application;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Hr.ComplianceExceptions.Jobs;
 using GreenLand.Application.Features.Hr.Notifications.Jobs;
 using GreenLand.Application.Features.Hr.Workflows.Jobs;
 using GreenLand.Identity;
@@ -189,6 +190,12 @@ try
             "hr-contract-expiry-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
         recurringJobManager.AddOrUpdate<ProbationEndingNotificationJob>(
             "hr-probation-ending-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+        recurringJobManager.AddOrUpdate<WorkAuthorizationExpiryNotificationJob>(
+            "hr-work-authorization-expiry-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
+        // Compliance Exceptions (spec §209) -- daily automatic expiry of exceptions past their ExpirationDate.
+        recurringJobManager.AddOrUpdate<ComplianceExceptionExpiryJob>(
+            "hr-compliance-exception-expiry", job => job.RunAsync(CancellationToken.None), Cron.Daily());
 
         // Escalation Engine (spec §103) -- runs far more often than the expiry scans above since an overdue
         // approval's SLA clock is measured in hours, not weeks.
