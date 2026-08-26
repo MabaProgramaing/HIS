@@ -6,7 +6,7 @@ using MediatR;
 
 namespace GreenLand.Application.Features.Hr.LeaveRequests.Commands.RejectLeaveRequest;
 
-public sealed class RejectLeaveRequestCommandHandler(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+public sealed class RejectLeaveRequestCommandHandler(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider, INotificationService notificationService)
     : IRequestHandler<RejectLeaveRequestCommand, Result>
 {
     public async Task<Result> Handle(RejectLeaveRequestCommand request, CancellationToken cancellationToken)
@@ -46,6 +46,12 @@ public sealed class RejectLeaveRequestCommandHandler(IUnitOfWork unitOfWork, IDa
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await notificationService.NotifyAsync(
+            leaveRequest.EmployeeId, NotificationType.LeaveRejected, "Leave request rejected",
+            $"Your leave request from {leaveRequest.StartDate:yyyy-MM-dd} to {leaveRequest.EndDate:yyyy-MM-dd} has been rejected."
+                + (string.IsNullOrWhiteSpace(request.Reason) ? "" : $" Reason: {request.Reason}"),
+            sendEmail: true, "LeaveRequest", leaveRequest.Id, cancellationToken);
 
         return Result.Success();
     }

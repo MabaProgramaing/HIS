@@ -4,6 +4,8 @@ using Asp.Versioning;
 using GreenLand.API.Middleware;
 using GreenLand.Application;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Hr.Notifications.Jobs;
+using GreenLand.Application.Features.Hr.Workflows.Jobs;
 using GreenLand.Identity;
 using GreenLand.Infrastructure;
 using GreenLand.Infrastructure.Services;
@@ -172,6 +174,26 @@ try
             scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
             app.Configuration,
             scope.ServiceProvider.GetRequiredService<ILogger<Program>>());
+
+        // JobStorage.Current is only initialized once Hangfire's own hosted-service machinery has started,
+        // which hasn't happened yet at builder.Services.AddHangfire(...) call time above -- registering via
+        // the DI-resolved IRecurringJobManager here (rather than the static RecurringJob.AddOrUpdate API)
+        // avoids the "Current JobStorage instance has not been initialized yet" startup failure that comes
+        // from calling the static API too early.
+        var recurringJobManager = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
+
+        // Notification Engine scan jobs (spec §102) -- daily is the right cadence for expiry-horizon scans.
+        recurringJobManager.AddOrUpdate<CredentialExpiryNotificationJob>(
+            "hr-credential-expiry-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+        recurringJobManager.AddOrUpdate<ContractExpiryNotificationJob>(
+            "hr-contract-expiry-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+        recurringJobManager.AddOrUpdate<ProbationEndingNotificationJob>(
+            "hr-probation-ending-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
+        // Escalation Engine (spec §103) -- runs far more often than the expiry scans above since an overdue
+        // approval's SLA clock is measured in hours, not weeks.
+        recurringJobManager.AddOrUpdate<WorkflowEscalationNotificationJob>(
+            "hr-workflow-escalation-notifications", job => job.RunAsync(CancellationToken.None), Cron.MinuteInterval(15));
     }
 
     app.UseSerilogRequestLogging();

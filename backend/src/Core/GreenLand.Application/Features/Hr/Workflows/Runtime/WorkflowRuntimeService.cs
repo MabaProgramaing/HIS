@@ -234,9 +234,17 @@ public sealed class WorkflowRuntimeService(IApplicationDbContext dbContext, IUni
     {
         var now = dateTimeProvider.UtcNow;
 
-        var overdueSteps = await dbContext.WorkflowStepInstances
-            .Where(s => s.Status == WorkflowStepStatus.Pending && s.SlaDueAt != null && s.SlaDueAt < now)
+        // The SLA-elapsed check itself runs client-side, over just the Pending steps with an SLA -- SQLite
+        // (used by this codebase's in-memory integration tests) cannot translate a DateTimeOffset </>
+        // comparison server-side (its TEXT-based storage doesn't order correctly across differing offsets)
+        // and refuses to run one rather than risk a silently wrong answer. This working set is the exact
+        // same "every currently-pending step system-wide" scale ListPendingApprovalsAsync already pulls
+        // into memory above, so this is not a new scalability concern.
+        var pendingStepsWithSla = await dbContext.WorkflowStepInstances
+            .Where(s => s.Status == WorkflowStepStatus.Pending && s.SlaDueAt != null)
             .ToListAsync(cancellationToken);
+
+        var overdueSteps = pendingStepsWithSla.Where(s => s.SlaDueAt < now).ToList();
 
         if (overdueSteps.Count == 0)
             return [];
@@ -267,6 +275,62 @@ public sealed class WorkflowRuntimeService(IApplicationDbContext dbContext, IUni
         }
 
         return newlyEscalated;
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetEligibleApproverEmployeeIdsAsync(Guid workflowStepInstanceId, CancellationToken cancellationToken)
+    {
+        var stepInstance = await dbContext.WorkflowStepInstances.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == workflowStepInstanceId, cancellationToken);
+
+        if (stepInstance is null)
+            return [];
+
+        var stepDefinition = await dbContext.WorkflowStepDefinitions.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == stepInstance.WorkflowStepDefinitionId, cancellationToken);
+
+        if (stepDefinition is null)
+            return [];
+
+        var instance = await dbContext.WorkflowInstances.AsNoTracking()
+            .FirstOrDefaultAsync(i => i.Id == stepInstance.WorkflowInstanceId, cancellationToken);
+
+        if (instance is null)
+            return [];
+
+        var baseApprovers = stepInstance.OverrideApproverEmployeeId is { } overrideId
+            ? [overrideId]
+            : await ResolveSourceApproversAsync(stepDefinition, instance.RequesterEmployeeId, cancellationToken);
+
+        if (baseApprovers.Count == 0)
+            return [];
+
+        var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.UtcDateTime);
+
+        var delegates = await dbContext.WorkflowDelegations.AsNoTracking()
+            .Where(d => d.IsActive && d.StartDate <= today && d.EndDate >= today && baseApprovers.Contains(d.DelegatorEmployeeId))
+            .Select(d => d.DelegateEmployeeId)
+            .ToListAsync(cancellationToken);
+
+        return baseApprovers.Concat(delegates).Distinct().ToList();
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetEmployeeIdsInRoleAsync(string roleName, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(roleName))
+            return [];
+
+        var appUserIds = await dbContext.AppUsers.AsNoTracking()
+            .Where(u => u.Roles.Any(r => r.Name == roleName))
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken);
+
+        if (appUserIds.Count == 0)
+            return [];
+
+        return await dbContext.Employees.AsNoTracking()
+            .Where(e => e.UserId != null && appUserIds.Contains(e.UserId!.Value))
+            .Select(e => e.Id)
+            .ToListAsync(cancellationToken);
     }
 
     /// <summary>Enters every step after <paramref name="fromStepOrder"/> in order, resolving each one's
@@ -366,19 +430,7 @@ public sealed class WorkflowRuntimeService(IApplicationDbContext dbContext, IUni
                 if (string.IsNullOrWhiteSpace(stepDefinition.ApproverRoleCode))
                     return [];
 
-                var appUserIds = await dbContext.AppUsers.AsNoTracking()
-                    .Where(u => u.Roles.Any(r => r.Name == stepDefinition.ApproverRoleCode))
-                    .Select(u => u.Id)
-                    .ToListAsync(cancellationToken);
-
-                if (appUserIds.Count == 0)
-                    return [];
-
-                var employeeIds = await dbContext.Employees.AsNoTracking()
-                    .Where(e => e.UserId != null && appUserIds.Contains(e.UserId!.Value))
-                    .Select(e => e.Id)
-                    .ToListAsync(cancellationToken);
-
+                var employeeIds = await GetEmployeeIdsInRoleAsync(stepDefinition.ApproverRoleCode, cancellationToken);
                 return employeeIds.ToHashSet();
             }
 

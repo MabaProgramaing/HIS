@@ -55,7 +55,22 @@ public interface IWorkflowRuntime
 
     /// <summary>Marks every Pending step instance whose SLA has elapsed as Escalated and records one
     /// <see cref="WorkflowEscalationEvent"/> each (skipping any already escalated). Does not re-route or
-    /// notify anyone -- that's a later Escalation/Notification Engine phase's job. Returns the ids of the
-    /// step instances newly escalated by this call.</summary>
+    /// notify anyone itself -- see <c>WorkflowEscalationNotifier</c>, which calls this and then dispatches
+    /// the actual notifications. Returns the ids of the step instances newly escalated by this call.</summary>
     Task<IReadOnlyList<Guid>> EvaluateSlaBreachesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Every employee id currently eligible to decide <paramref name="workflowStepInstanceId"/>
+    /// right now -- the step's override approver if one was reassigned, else its resolved source
+    /// approvers, unioned with anyone currently covering one of those approvers via an active
+    /// <see cref="WorkflowDelegation"/>. The read-only counterpart to <c>IsEligibleApproverAsync</c>'s
+    /// membership check, used by the Escalation Engine (spec §103) to know who to notify about an overdue
+    /// step. Returns an empty list (never throws) for an unknown/orphaned step instance -- a notifier
+    /// finding nobody to tell is not itself an error.</summary>
+    Task<IReadOnlyList<Guid>> GetEligibleApproverEmployeeIdsAsync(Guid workflowStepInstanceId, CancellationToken cancellationToken);
+
+    /// <summary>Every employee id currently linked to an <c>AppUser</c> holding the named role -- the same
+    /// resolution a <see cref="WorkflowApproverSourceType.Role"/> step already uses internally, exposed so
+    /// other callers (e.g. the Escalation Engine's "Higher Authority" = Administrator-role-holders
+    /// convention) can reuse it instead of re-implementing the AppUser/Employee join.</summary>
+    Task<IReadOnlyList<Guid>> GetEmployeeIdsInRoleAsync(string roleName, CancellationToken cancellationToken);
 }

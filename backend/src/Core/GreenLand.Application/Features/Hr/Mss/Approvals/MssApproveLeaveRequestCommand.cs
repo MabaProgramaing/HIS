@@ -12,7 +12,9 @@ public sealed record MssApproveLeaveRequestCommand(Guid LeaveRequestId, string? 
     public string PermissionCode => "hr:mss:access";
 }
 
-public sealed class MssApproveLeaveRequestCommandHandler(ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+public sealed class MssApproveLeaveRequestCommandHandler(
+    ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider,
+    INotificationService notificationService)
     : IRequestHandler<MssApproveLeaveRequestCommand, Result>
 {
     public async Task<Result> Handle(MssApproveLeaveRequestCommand request, CancellationToken cancellationToken)
@@ -32,6 +34,6 @@ public sealed class MssApproveLeaveRequestCommandHandler(ICurrentEmployeeResolve
 
         var command = new ApproveLeaveRequestCommand(request.LeaveRequestId, teamResult.Value.Manager.Id, request.Comments);
 
-        return await new ApproveLeaveRequestCommandHandler(unitOfWork, dbContext, dateTimeProvider).Handle(command, cancellationToken);
+        return await new ApproveLeaveRequestCommandHandler(unitOfWork, dbContext, dateTimeProvider, notificationService).Handle(command, cancellationToken);
     }
 }

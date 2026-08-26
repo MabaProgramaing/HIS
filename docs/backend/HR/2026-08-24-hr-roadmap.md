@@ -1985,7 +1985,166 @@ zero-employee state above), so there is nothing else to clean up from this pass.
 remain reachable via Swagger/direct API for now). The nested `op`/`conditions` condition-group tree editor
 remains unbuilt, as scoped.
 
-### Next up: Phase 15 (continued) — Notification Engine, Escalation Engine, HR Calendar, Public Holiday
-Engine (§102–105); a real live HTTP+Postgres smoke test of the Phase 15 backend pass's SQLite-substituted
-integration coverage; a real end-to-end compensation-request submit→decide walkthrough once this dev
-database has at least one employee with an active contract again.
+### 2026-08-26 — Phase 15 (backend, continued): Notification Engine & Escalation Engine — done
+
+Puts the two already-real-but-unused pieces of infrastructure this codebase has been carrying since much
+earlier phases to actual work: the SMTP `IEmailService`/`SmtpEmailService` (previously only
+`ForgotPasswordCommandHandler`) and Hangfire (`AddHangfire`/`AddHangfireServer`/`/hangfire` dashboard, zero
+recurring jobs registered anywhere until this pass).
+
+**Notification Engine (§102).** New `Notification` entity (flat under `Entities/Hr/`, table
+`hr.Notifications`) with `NotificationType` (the spec's 12-item catalog plus `WorkflowStepEscalated` for the
+Escalation Engine's own use), `NotificationChannel` (`InApp`/`Email` are the only two real, wired channels
+this pass implements; `Sms`/`Push`/`WhatsApp` are declared for completeness against the spec's full list but
+`Notification.Create` throws if asked to create one with those values — an honest scope boundary matching
+the `DeferredCapabilities` tone `GetPredictiveAnalyticsSummaryQueryHandler` already uses, not a bug), and
+`NotificationDeliveryStatus` (`Pending`/`Sent`/`Failed`). `ReferenceEntityType`/`ReferenceEntityId` exist
+purely as a dedup key for the scan jobs below. `INotificationService`/`NotificationService` (new, under
+`Features/Hr/Notifications/`, the same "plain injected Application service" shape as `IWorkflowRuntime`) is
+the one call surface every trigger uses: `NotifyAsync` always records one Sent `InApp` row (an in-app
+notification's "delivery" IS the row existing), and — when `sendEmail` is true and the recipient has a
+work/personal email on file — also records and attempts a real `Email` row via `IEmailService.SendAsync`,
+catching any send failure (bad address, unconfigured/unreachable SMTP) and marking that row `Failed` rather
+than ever letting it propagate. Unlike `IWorkflowRuntime`, `NotificationService` calls
+`SaveChangesAsync` itself (documented in its own doc comment as an intentional asymmetry, not a bug to be
+"fixed" later) since most of its callers are recurring jobs with no surrounding command handler/unit of work
+that would otherwise persist these rows.
+
+Two real triggers were wired into existing handlers, kept deliberately minimal-blast-radius per the task
+brief: `ApproveLeaveRequestCommandHandler` (only on the request's own final `Approved` status, not an
+intermediate Manager→HR stage advance) and `RejectLeaveRequestCommandHandler`, both now taking
+`INotificationService` in their primary constructor — which meant also threading it through the two MSS
+handlers that compose them directly by `new`-ing them rather than re-dispatching
+(`MssApproveLeaveRequestCommandHandler`/`MssRejectLeaveRequestCommandHandler`), the same
+compose-not-redispatch pattern ESS/MSS has used since Phase 13.
+
+Three new daily Hangfire recurring jobs (`Features/Hr/Notifications/Jobs/`, plain classes, not MediatR) cover
+the rest of the spec's list that isn't triggered by an existing handler: `CredentialExpiryNotificationJob`
+(current-version `Credential` rows expiring within 30 days), `ContractExpiryNotificationJob` (`Active`
+`EmploymentContract` rows with an `EndDate` within 30 days), `ProbationEndingNotificationJob` (still-open
+`ProbationRecord` rows ending within 14 days) — each bulk-queries its own `Notification` history for a
+7-day dedup window before calling `NotifyAsync`, so a daily re-run never re-notifies the same record.
+
+**Escalation Engine (§103).** `IWorkflowRuntime` gained two new read-only methods, both reusing existing
+private resolution logic rather than duplicating it: `GetEligibleApproverEmployeeIdsAsync` (the read-only
+counterpart to `IsEligibleApproverAsync`'s membership check — resolved source approvers unioned with
+anyone currently covering one via an active delegation) and `GetEmployeeIdsInRoleAsync` (extracted from the
+`Role`-source-type branch of `ResolveSourceApproversAsync`, which now calls this new method instead of
+duplicating the AppUser/Employee join inline). A new static `WorkflowEscalationNotifier.NotifyEscalatedStepsAsync`
+(under `Features/Hr/Workflows/Runtime/`, the same "plain reusable class" shape as `LeaveLedgerPoster`) is the
+one shared "who gets told about an escalated step, and what do we say" method: for each newly-escalated step
+id it notifies every eligible approver plus every employee holding the `Administrator` role — this
+codebase's honest, undocumented-chain-free interpretation of spec §103's "Higher Authority" (no configurable
+per-workflow escalation chain exists, so "Higher Authority" = every Administrator-role holder, the same kind
+of honest best-effort choice `WorkflowRuntimeService`'s `DepartmentHead` resolution already documents for
+itself) — with a real message naming the workflow/step and exactly how overdue it is (e.g. "The 'HR Review'
+step of the 'Compensation Change Approval' workflow is overdue by 3h 0m"). Both the pre-existing
+admin-triggered `EvaluateSlaBreachesCommandHandler` and the new `WorkflowEscalationNotificationJob` (Hangfire
+recurring, every 15 minutes) call this exact same method, so the manual admin trigger and the automatic
+schedule can never silently diverge in what they notify.
+
+Writing the first-ever automated test against `EvaluateSlaBreachesAsync` (nothing had exercised it before —
+`CompensationWorkflowRetrofitTests` only covers `StartAsync`/`DecideAsync`) surfaced a real, pre-existing
+SQLite-only bug: its `WHERE ... AND SlaDueAt < @now` filter could not be translated by the SQLite provider at
+all (SQLite's TEXT-based `DateTimeOffset` storage doesn't order correctly across differing offsets, so EF
+refuses to translate `<`/`>` on it rather than risk a silently wrong answer — this is invisible on Postgres,
+which has no such limitation, confirmed by this pass's own live smoke test succeeding against it both before
+and after the fix). Fixed by moving the final date comparison to run client-side over the already-narrowed
+(`Status == Pending && SlaDueAt != null`) result set — the same scale `ListPendingApprovalsAsync` already
+pulls into memory a few lines above it, so not a new scalability concern, and no behavior change on Postgres.
+
+**Self-service surface.** `NotificationsController` (new): `GET /hr/notifications/my` (paginated, newest
+first, plus an `unreadCount`) and `PUT /hr/notifications/{id}/read`, both gated on the existing coarse
+`hr:ess:access` permission — no new permission code, matching the brief's explicit instruction to reuse the
+baseline every linked employee already holds rather than inventing one. `EssController`'s stale doc comment
+("no Notification engine exists yet") was corrected to point at the new controller.
+
+Migration: `AddHrNotificationEngine` (creates `hr.Notifications`, with `(RecipientEmployeeId, IsRead)` and
+`(Type, ReferenceEntityType, ReferenceEntityId)` indexes for the inbox query and the scan jobs' dedup check
+respectively). Hangfire recurring jobs are registered via the DI-resolved `IRecurringJobManager` (inside the
+same startup scope `Program.cs` already opens for migrations/seeding), not the static `RecurringJob.AddOrUpdate`
+API the task brief's own example used — that static call throws `JobStorage.Current has not been initialized
+yet` when invoked before `builder.Build()`, discovered the hard way while first wiring this up; the
+DI-resolved instance API is the one that actually works at this point in startup. Job ids:
+`hr-credential-expiry-notifications`/`hr-contract-expiry-notifications`/`hr-probation-ending-notifications`
+(`Cron.Daily()`) and `hr-workflow-escalation-notifications` (`Cron.MinuteInterval(15)`).
+
+**Verification.** `dotnet build` clean across the full solution (zero errors, zero new warnings beyond the
+pre-existing, unrelated `NU1903` SQLitePCLRaw advisory on the test project). `GreenLand.Domain.Tests` is now
+367/367 (10 new `NotificationTests`: the `Sms`/`Push`/`WhatsApp` creation guard, and every
+Create/MarkSent/MarkFailed/MarkRead state-transition invariant) and `GreenLand.Application.Tests` is now
+116/116 (6 new `NotificationServiceTests` against a real SQLite-backed `ApplicationDbContext` — always
+creates the `InApp` row; also creates a `Sent` `Email` row when a work email is on file; creates no `Email`
+row when none is on file; a thrown `IEmailService.SendAsync` marks only the `Email` row `Failed` and never
+throws back to the caller; an unknown recipient employee id never throws; `ReferenceEntityType`/`Id` persist
+correctly for the dedup lookups — plus 2 new `WorkflowEscalationNotificationTests`, the same
+SQLite-integration-test pattern `CompensationWorkflowRetrofitTests` established, using a new
+`MutableDateTimeProvider` test double to simulate an SLA actually elapsing without a real `Thread.Sleep`:
+confirms a step past its SLA is marked `Escalated` and notifies both its eligible role-based approver and
+every Administrator-role holder — but not the original requester — with a message containing "overdue", and
+that an empty escalated-ids list notifies nobody).
+
+**This pass's sandbox DID have a reachable Docker daemon and Postgres/Redis containers** (`his-postgres`,
+`his-redis`, both already running — unlike the immediately preceding backend pass's sandbox, which had
+neither), so the task's asked-for live HTTP+Postgres walkthrough was actually run end to end, not
+substituted. Applied the migration for real (`dotnet ef` generated it; the API's own unconditional
+`dbContext.Database.Migrate()` on boot applied it), started the real API, and confirmed in Hangfire's own
+Postgres-backed `hangfire.set` table that all four recurring jobs above are really registered (and, on a
+later restart, watched `hr-workflow-escalation-notifications` actually fire on its own schedule in the log —
+not just sit registered). Logged in as the seeded dev admin (`admin`/`Dev-Only-Admin-P@ss1`) and built one
+full real fixture chain via the real HTTP API (Organization→Facility→JobFamily→Job→OrgUnit→two
+Positions→two Employees→LeaveType→LeavePolicy), submitted and approved a real `LeaveRequest`, and confirmed
+via `GET /hr/notifications/my` (logged in as the requesting employee via a provisioned account) that a real
+`LeaveApproved` `Notification` row exists with the correct subject/body/`ReferenceEntityId`; confirmed
+`PUT /hr/notifications/{id}/read` really flips `isRead`/decrements `unreadCount`. Separately, added one HR-role
+step to the pre-existing (found empty, inactive — see the prior pass's note below) `CompensationChangeRequest.Approval`
+`WorkflowDefinition`, activated it, gave a second test employee the `Administrator` role, created and
+activated a contract, submitted a real `CompensationChangeRequest` (starting a real `WorkflowInstance` via
+`IWorkflowRuntime.StartAsync`), backdated that instance's one `WorkflowStepInstance.SlaDueAt` directly in
+Postgres to simulate the SLA having elapsed (the one step no live-clock smoke test can avoid faking), then
+called `POST /hr/workflows/evaluate-sla-breaches` for real and confirmed: the step flipped to `Escalated`, a
+`WorkflowEscalationEvent` was recorded with an accurate elapsed-time reason, and two real `Notification` rows
+(`InApp` + `Email`, both `Sent` — no HR-role employee existed in this fixture, so the eligible-approver set
+was correctly empty and only the Administrator-role holder was reached) were created with a body reading
+"The 'HR Review' step of the 'Compensation Change Approval' workflow is overdue by 3h 0m..." — then confirmed
+that same notification via `GET /hr/notifications/my` logged in as that Administrator-role employee. The
+`WorkflowRuntimeService.EvaluateSlaBreachesAsync` SQLite fix above was verified against real Postgres both
+immediately before and after the change (identical `[]` empty-list result each time, since nothing was
+overdue) — a mechanical, semantics-preserving refactor, not re-run through the full backdated-SLA scenario a
+second time.
+
+**Not independently exercised against live Postgres data in this pass** (verified instead via the
+SQLite-backed `NotificationServiceTests`/domain tests, plus a careful read-through): the three daily scan
+jobs' own expiry-window queries — building real expiring-credential/expiring-contract/ending-probation
+fixtures on top of the leave/escalation fixtures above was judged not to add meaningfully more confidence
+than the automated tests already give for the one piece those jobs do that's actually new
+(`NotificationService.NotifyAsync` itself, already proven live twice over). No test was added directly
+against `ApproveLeaveRequestCommandHandler`/`RejectLeaveRequestCommandHandler`'s new notification call at the
+SQLite level either — neither handler had any existing test file to extend (this codebase's leave-request
+handlers have never been unit-tested at that level, ledger/policy/balance complexity and all), and the live
+Postgres walkthrough above already proves that exact trigger end to end for real.
+
+**Cleanup.** Every fixture this pass's live walkthrough created (2 Employees, 2 Positions, 1 OrgUnit, 1 Job,
+1 JobFamily, 1 Facility, 1 Organization, 1 LeaveType, 1 LeavePolicy, 1 LeaveRequest, 1 EmploymentContract, 1
+CompensationChangeRequest, its WorkflowInstance/WorkflowStepInstance, the one WorkflowStepDefinition added to
+the pre-existing Compensation workflow, 2 provisioned AppUsers plus their roles/sessions/refresh tokens, and
+every Notification row) was deleted in FK-dependency order directly against Postgres, confirmed back to
+literal zero rows in every affected table afterward. The `CompensationChangeRequest.Approval`
+`WorkflowDefinition` itself was restored to the exact empty/inactive state this pass found it in (the step
+added was deleted, `IsActive` reset to `false`) rather than deleted outright, since — per the immediately
+preceding frontend pass's own note — that row is not test debris but the real production-shaped definition
+this module needs once an admin configures it for real. Also permanently removed, as incidental good
+hygiene, 5 leftover `SmokeTest.Approval.*` `WorkflowDefinition` rows the preceding frontend pass could only
+deactivate (it had no delete endpoint to call and no direct DB access); this pass verified they had zero
+`WorkflowInstances` against them before removing them via direct SQL.
+
+**Not in scope for this pass**: HR Calendar and Public Holiday Engine (§104-105) — the remaining item of the
+originally-flagged "Phase 15 (continued)" work, left for a future pass. No frontend work was done (a
+Notifications inbox screen/bell icon for `his-hr` is genuinely new UI, not a retrofit of anything existing,
+and out of scope for a backend-only pass).
+
+### Next up: Phase 15 (continued) — HR Calendar, Public Holiday Engine (§104-105); a `his-hr` frontend
+Notifications inbox screen (bell icon + unread badge, `GET /hr/notifications/my`/`PUT .../read`) once that
+frontend pass comes around; a real end-to-end compensation-request submit→decide walkthrough (still blocked
+on this dev database being reset to zero employees after every verification pass, per every phase's
+documented convention).

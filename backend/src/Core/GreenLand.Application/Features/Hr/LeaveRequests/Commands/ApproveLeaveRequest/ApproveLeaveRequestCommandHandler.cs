@@ -14,7 +14,8 @@ namespace GreenLand.Application.Features.Hr.LeaveRequests.Commands.ApproveLeaveR
 /// transaction, and the Attendance Engine re-runs for every date the leave covers so a day already marked
 /// absent (or awaiting punches) picks up the new approved-leave status immediately.
 /// </summary>
-public sealed class ApproveLeaveRequestCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+public sealed class ApproveLeaveRequestCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider, INotificationService notificationService)
     : IRequestHandler<ApproveLeaveRequestCommand, Result>
 {
     public async Task<Result> Handle(ApproveLeaveRequestCommand request, CancellationToken cancellationToken)
@@ -71,6 +72,17 @@ public sealed class ApproveLeaveRequestCommandHandler(IUnitOfWork unitOfWork, IA
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Only the request's own final Approved status is worth telling the employee about -- an
+        // intermediate stage advance (e.g. Manager Review cleared, now awaiting HR Review) is not yet the
+        // spec §102 "Leave approved" event.
+        if (leaveRequest.Status == LeaveRequestStatus.Approved)
+        {
+            await notificationService.NotifyAsync(
+                leaveRequest.EmployeeId, NotificationType.LeaveApproved, "Leave request approved",
+                $"Your leave request from {leaveRequest.StartDate:yyyy-MM-dd} to {leaveRequest.EndDate:yyyy-MM-dd} has been approved.",
+                sendEmail: true, "LeaveRequest", leaveRequest.Id, cancellationToken);
+        }
 
         return Result.Success();
     }

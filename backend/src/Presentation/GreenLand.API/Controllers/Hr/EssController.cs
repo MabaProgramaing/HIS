@@ -31,8 +31,9 @@ namespace GreenLand.API.Controllers.Hr;
 /// client-supplied employeeId. Gated by the single <c>hr:ess:access</c> permission (the "Employee"
 /// baseline role); each underlying data area's own, stricter permission (e.g. <c>hr:leave-requests:read</c>)
 /// is never re-checked, since the wrapped handlers are composed directly rather than re-dispatched.
-/// Notifications (spec §90's last item) are deliberately not exposed here -- no Notification engine exists
-/// yet anywhere in this codebase (a later, not-yet-built phase per the roadmap).
+/// Notifications (spec §90's last item) are deliberately not exposed here -- the Notification Engine's
+/// self-service inbox (spec §102) has its own dedicated <c>NotificationsController</c> instead, gated by
+/// the same <c>hr:ess:access</c> permission.
 /// </summary>
 [ApiController]
 [Authorize]
