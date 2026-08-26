@@ -297,7 +297,9 @@ public static class IdentitySeeder
         ("billing:bank-accounts:read", "View bank/cash subledger accounts."),
         ("billing:bank-accounts:write", "Create bank accounts and activate/deactivate them."),
         ("billing:bank-transactions:read", "View bank account transaction history."),
-        ("billing:bank-transactions:write", "Record a bank Deposit, Withdrawal, or Transfer -- posts its own journal entry immediately, since recording one is itself the source financial event.")
+        ("billing:bank-transactions:write", "Record a bank Deposit, Withdrawal, or Transfer -- posts its own journal entry immediately, since recording one is itself the source financial event."),
+        ("billing:bank-reconciliations:read", "View bank reconciliation sessions, their statement lines, and the computed book/adjusted-bank balances."),
+        ("billing:bank-reconciliations:write", "Start a reconciliation session, add statement lines, match/unmatch them against bank transactions, and mark a session complete.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

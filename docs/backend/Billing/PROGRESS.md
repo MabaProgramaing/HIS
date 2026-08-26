@@ -58,7 +58,7 @@ Confirmed by direct codebase inventory:
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
-| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31 Cash/Bank Management); no Petty Cash, Cheques, Treasury/Cash Forecasting, or Bank Statement Import/Reconciliation (§29, §32-35) yet |
+| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) now matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula, catching a real outstanding/in-transit item live; no Petty Cash, Cheques, Treasury/Cash Forecasting, one-to-many matching, or Bank Statement Import (§29, §32-33, §35) yet |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | Not Started |
 | 15 | Assets (Fixed Assets) | §36-38 | Not Started |
@@ -1296,6 +1296,58 @@ IBAN/SWIFT validation beyond free-text fields, Treasury/Cash Position/Forecastin
 (§33), and Bank Reconciliation / Bank Statement Import (§34-35) -- each is its own follow-up slice on
 top of the `BankAccount` foundation this one lays down.
 
+## Vertical slice done end-to-end: Bank Reconciliation (matching + adjusted-balance)
+
+The twenty-fifth slice, and the first of Bank Accounts' own documented follow-ups: matching a bank
+account's own `BankTransaction` history against a real bank statement (spec §34), the highest-value
+gap now that the ledger itself exists (an unreconciled bank account is close to useless in practice).
+
+- **`BankReconciliation` is a session aggregate, `BankStatementLine` its child** -- the exact
+  Allocations-on-a-parent shape `CustomerPayment` already established, right down to needing the
+  same `dbContext.<ChildSet>.Add(...)` workaround for EF inferring a newly-added child of an
+  already-persisted parent as `Modified` rather than `Added` when a line is added to an
+  already-saved reconciliation.
+- **Matching is one-to-one only** (spec §34 lists one-to-many/many-to-one too, e.g. several
+  transactions clearing as a single bank line) -- deliberately deferred; a unique filtered index on
+  `BankStatementLine.MatchedBankTransactionId` (`WHERE NOT NULL`) enforces at the database level that
+  a transaction can never be matched twice, with the application layer checking the same thing
+  first for a clean 409 instead of a raw constraint violation.
+- **`AdjustedBankBalance` uses the standard formula**: the statement's own ending balance, plus
+  deposits/transfers-in the books already show but the bank hasn't cleared yet (outstanding,
+  unmatched as of the statement date), minus withdrawals/transfers-out in the same boat. It's
+  compared against `BookBalance` -- the linked GL account's own running balance, summed straight
+  from `JournalEntryLine`s up to the statement date rather than trusted from anywhere else, the same
+  "derive, don't store" precedent `GetStockBalanceQueryHandler` and this session's other
+  reconciliation-shaped reports already follow (see `GetArReconciliationQueryHandler`'s identical
+  materialize-then-aggregate comment, reused verbatim here). `Difference` is the two, compared.
+- **`Complete` doesn't block on unmatched lines** -- an incomplete match is exactly what Difference
+  Detection/Bank Fees Detection/Missing Transaction Detection (§34) are *for*, not something worth
+  blocking a session over; the frontend surfaces it instead (a red-bordered Difference card, and a
+  confirm-to-proceed dialog if the user tries to complete with a nonzero difference anyway).
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 619/619 (14 new), Application 565/565 (17 new) including two tests that build a full
+  GL history via real posted `JournalEntry`s and assert the exact computed `BookBalance`/
+  `AdjustedBankBalance`/`Difference`, one proving zero when everything reconciles and one proving a
+  deliberately-wrong statement balance surfaces as a nonzero difference (the same "prove it catches
+  a real discrepancy" bar the AR/AP Reconciliation slice set). Migration `AddBankReconciliations`
+  applied to the live database (two brand-new tables). `nx run his-billing:build:development` clean,
+  new `bank-reconciliation-page` lazy chunk. Live end-to-end against the running API: a fresh GL
+  cash account and bank account (avoiding entanglement with this session's accumulated demo
+  history), three transactions (a $1,000 deposit, a $50 withdrawal, and a second $100 deposit
+  deliberately left off the statement), a reconciliation session with a $950 statement ending
+  balance and two matched lines, confirming `BookBalance` (1,050.00) = `AdjustedBankBalance`
+  (950.00 statement + 100.00 outstanding deposit) with `Difference` = 0.00 and the $100 transaction
+  correctly surfaced as the sole outstanding item; also confirmed live that re-matching an
+  already-matched transaction 409s, that `Complete` succeeds and is reflected in the session list,
+  and that adding a line to a Completed session correctly 400s.
+- Browser click-through not attempted, same environment reason as the last fourteen slices.
+
+**Not** part of this slice: one-to-many/many-to-one matching, automatic/suggested matching (spec
+§34 lists both -- this is manual-only), Bank Fees/Missing Transaction Detection as a distinct
+guided workflow (the unmatched-transactions list and nonzero Difference already surface the same
+information, just not with a dedicated "add the missing fee" shortcut), and Bank Statement Import
+(§35, CSV/OFX/bank API -- lines are entered one at a time by hand in this slice).
+
 ## Session log
 
 ### 2026-08-25
@@ -2065,3 +2117,30 @@ top of the `BankAccount` foundation this one lays down.
   simpler self-contained fund/custodian/replenishment cycle), or returning to Step 10 (Inventory)
   once that module's own ownership/coordination question is resolved with the team. Final choice
   deferred to next session.
+
+### 2026-08-26 (continued)
+- Took the highest-value follow-up from directly above: Bank Reconciliation (§34), now that the
+  Bank Accounts ledger from the previous slice has real transactions worth matching against a
+  statement. Scoped to one-to-one manual matching plus the standard adjusted-balance formula --
+  left one-to-many matching, automatic/suggested matching, and Bank Statement Import as documented
+  follow-ups; see the vertical-slice section above for the full detail and verification.
+- Reused two established patterns rather than inventing new ones: `BankReconciliation`/
+  `BankStatementLine`'s parent/child shape mirrors `CustomerPayment`/`Allocations` exactly (same EF
+  Added-vs-Modified workaround included), and the balance computation mirrors
+  `GetArReconciliationQueryHandler`'s materialize-then-aggregate GL-balance pattern.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 619/619 -- 14 new; Application
+  565/565 -- 17 new, including two that build a real GL history and assert the exact adjusted-balance
+  arithmetic, one reconciling to zero and one deliberately not). Migration `AddBankReconciliations`
+  applied to the live database. `nx run his-billing:build:development` clean, new
+  `bank-reconciliation-page` lazy chunk. Live end-to-end against the running API: a fresh bank
+  account with three transactions (two on the statement, one deliberately left off as
+  outstanding/in-transit) reconciled to a confirmed $0.00 difference, with the one held-back
+  transaction correctly surfacing as the outstanding item; also confirmed live that re-matching an
+  already-matched transaction 409s, that completing a session with a matched difference succeeds,
+  and that mutating a Completed session's lines correctly 400s.
+- Browser click-through not attempted, same environment reason as the last fourteen slices.
+- Cash/Bank's own next candidates: Petty Cash (§29, a simpler self-contained fund/custodian/
+  replenishment cycle, no reconciliation-style matching needed), one-to-many/many-to-one matching on
+  top of this slice's foundation, Cheques (§33), or returning to Step 10 (Inventory) once that
+  module's ownership/coordination question is resolved with the team. Final choice deferred to next
+  session.
