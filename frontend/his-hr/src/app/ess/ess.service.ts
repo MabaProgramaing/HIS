@@ -24,6 +24,7 @@ import { GeneratedLetter } from '../letters/letter.models';
 import { HrTicket } from '../hr-tickets/hr-tickets.models';
 import { LeaveType } from '../leave-config/leave-config.models';
 import { CostCenter } from '../cost-centers/cost-center.models';
+import { Survey } from '../surveys/survey.models';
 import {
   AddMyExpenseClaimLineRequest,
   CreateMyExpenseClaimRequest,
@@ -31,6 +32,7 @@ import {
   CreateMyOvertimeRequestBody,
   CreateShiftSwapRequestBody,
   SubmitAttendanceCorrectionRequest,
+  SubmitMySurveyResponseRequest,
   SubmitMyTicketRequest,
   UpdateMyContactInfoRequest,
 } from './ess.models';
@@ -263,5 +265,15 @@ export class EssService {
 
   addMyTicketComment(ticketId: string, body: string): Observable<string> {
     return this.apiClient.post<string>(`/hr/ess/tickets/${ticketId}/comments`, { body });
+  }
+
+  // ---- Surveys ----
+
+  listActiveSurveys(pageNumber = 1, pageSize = 20): Observable<OffsetPagedResponse<Survey>> {
+    return this.apiClient.get<OffsetPagedResponse<Survey>>('/hr/ess/surveys', { pageNumber, pageSize });
+  }
+
+  submitSurveyResponse(surveyId: string, request: SubmitMySurveyResponseRequest): Observable<string> {
+    return this.apiClient.post<string>(`/hr/ess/surveys/${surveyId}/responses`, request);
   }
 }

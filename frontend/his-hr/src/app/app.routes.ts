@@ -167,6 +167,13 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./privileges/privilege-request-detail.page').then((m) => m.PrivilegeRequestDetailPage),
       },
 
+      { path: 'committees', loadComponent: () => import('./committees/committee-list.page').then((m) => m.CommitteeListPage) },
+      {
+        path: 'committees/meetings/:meetingId',
+        loadComponent: () => import('./committees/committee-meeting-detail.page').then((m) => m.CommitteeMeetingDetailPage),
+      },
+      { path: 'committees/:id', loadComponent: () => import('./committees/committee-detail.page').then((m) => m.CommitteeDetailPage) },
+
       { path: 'oppe', loadComponent: () => import('./oppe/oppe.page').then((m) => m.OppePage) },
       { path: 'fppe', loadComponent: () => import('./fppe/fppe.page').then((m) => m.FppePage) },
 
@@ -325,6 +332,10 @@ export const appRoutes: Route[] = [
           import('./performance-improvement-plans/performance-improvement-plan-detail.page').then((m) => m.PerformanceImprovementPlanDetailPage),
       },
       { path: 'training', loadComponent: () => import('./training/training.page').then((m) => m.TrainingPage) },
+
+      { path: 'surveys', loadComponent: () => import('./surveys/survey-list.page').then((m) => m.SurveyListPage) },
+      { path: 'surveys/new', loadComponent: () => import('./surveys/survey-form.page').then((m) => m.SurveyFormPage) },
+      { path: 'surveys/:id', loadComponent: () => import('./surveys/survey-detail.page').then((m) => m.SurveyDetailPage) },
       {
         path: 'career-development',
         loadComponent: () => import('./career-development/career-development.page').then((m) => m.CareerDevelopmentPage),

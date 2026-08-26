@@ -127,6 +127,10 @@ import { AuthService } from '@greenland/his-shared';
         <span class="hr-nav__icon" aria-hidden="true">⚕️</span>
         <span class="hr-nav__label">Privileging</span>
       </a>
+      <a class="hr-nav__link" routerLink="/committees" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🏛️</span>
+        <span class="hr-nav__label">Committees</span>
+      </a>
       <a class="hr-nav__link" routerLink="/oppe" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📊</span>
         <span class="hr-nav__label">OPPE</span>
@@ -286,6 +290,10 @@ import { AuthService } from '@greenland/his-shared';
       <a class="hr-nav__link" routerLink="/training" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🎓</span>
         <span class="hr-nav__label">Training</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/surveys" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📋</span>
+        <span class="hr-nav__label">Employee Surveys</span>
       </a>
       <a class="hr-nav__link" routerLink="/career-development" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🧭</span>

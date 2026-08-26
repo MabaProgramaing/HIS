@@ -57,3 +57,13 @@ export interface SubmitMyTicketRequest {
   subject: string;
   description: string;
 }
+
+export interface SubmitMySurveyAnswer {
+  surveyQuestionId: string;
+  answerText: string | null;
+  answerRating: number | null;
+}
+
+export interface SubmitMySurveyResponseRequest {
+  answers: SubmitMySurveyAnswer[];
+}

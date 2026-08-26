@@ -26,6 +26,8 @@ import { PerformanceGoal } from '../goals/goals.models';
 import { PerformanceReview } from '../performance-reviews/performance-reviews.models';
 import { GeneratedLetter } from '../letters/letter.models';
 import { HrTicket, TICKET_CATEGORIES, TICKET_PRIORITIES } from '../hr-tickets/hr-tickets.models';
+import { Survey, SurveyDetail } from '../surveys/survey.models';
+import { SurveyService } from '../surveys/survey.service';
 import { EssService } from './ess.service';
 
 type EssTab =
@@ -44,6 +46,7 @@ type EssTab =
   | 'goals'
   | 'performance'
   | 'letters'
+  | 'surveys'
   | 'tickets';
 
 const TABS: { id: EssTab; label: string }[] = [
@@ -62,6 +65,7 @@ const TABS: { id: EssTab; label: string }[] = [
   { id: 'goals', label: 'Goals' },
   { id: 'performance', label: 'Performance Reviews' },
   { id: 'letters', label: 'Letters' },
+  { id: 'surveys', label: 'My Surveys' },
   { id: 'tickets', label: 'My Tickets' },
 ];
 
@@ -856,6 +860,96 @@ const TICKET_STATUS_OPTIONS = [
           </div>
         }
 
+        <!-- My Surveys -->
+        @if (activeTab() === 'surveys') {
+          <div class="master-data-page__grid">
+            <section class="master-data-page__card" style="grid-column: 1 / -1;">
+              <h2 class="master-data-page__card-title">Surveys Open for Response</h2>
+              @if (activeSurveys().length === 0) {
+                <p class="master-data-page__empty">No surveys are currently open for you to respond to.</p>
+              } @else {
+                <div class="master-data-page__table-wrap">
+                  <table class="master-data-page__table">
+                    <thead><tr><th>Title</th><th>Type</th><th>Anonymous</th><th>Closes</th><th></th></tr></thead>
+                    <tbody>
+                      @for (s of activeSurveys(); track s.id) {
+                        <tr>
+                          <td>{{ s.title }}</td>
+                          <td>{{ s.surveyType }}</td>
+                          <td>{{ s.isAnonymous ? 'Yes' : 'No' }}</td>
+                          <td>{{ s.closesAt ? s.closesAt.substring(0, 10) : '—' }}</td>
+                          <td><gl-button variant="ghost" (pressed)="selectSurvey(s)">Respond</gl-button></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+
+              @if (loadingSurveyDetail()) {
+                <p class="master-data-page__empty">Loading survey questions...</p>
+              }
+
+              @if (surveyDetailUnavailable()) {
+                <p class="master-data-page__empty">
+                  This survey's questions couldn't be loaded for your account right now. Contact HR if this keeps happening.
+                </p>
+              }
+
+              @if (selectedSurvey(); as sd) {
+                <h2 class="master-data-page__card-title">{{ sd.survey.title }}</h2>
+                <form (ngSubmit)="submitSurveyResponse()" class="master-data-page__form">
+                  @for (q of sd.questions; track q.id) {
+                    @if (q.questionType === 'Rating1To5') {
+                      <label class="master-data-page__field">
+                        {{ q.text }}
+                        <select
+                          class="master-data-page__select"
+                          [ngModel]="getSurveyAnswer(q.id)"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="setSurveyAnswer(q.id, $event)"
+                        >
+                          <option [ngValue]="null">Select a rating...</option>
+                          @for (n of ratingOptions; track n) {
+                            <option [ngValue]="n">{{ n }}</option>
+                          }
+                        </select>
+                      </label>
+                    } @else if (q.questionType === 'YesNo') {
+                      <label class="master-data-page__field">
+                        {{ q.text }}
+                        <select
+                          class="master-data-page__select"
+                          [ngModel]="getSurveyAnswer(q.id)"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="setSurveyAnswer(q.id, $event)"
+                        >
+                          <option [ngValue]="null">Select...</option>
+                          <option [ngValue]="'Yes'">Yes</option>
+                          <option [ngValue]="'No'">No</option>
+                        </select>
+                      </label>
+                    } @else {
+                      <gl-input
+                        [label]="q.text"
+                        [ngModel]="getSurveyAnswer(q.id)"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="setSurveyAnswer(q.id, $event)"
+                      />
+                    }
+                  }
+                  <div class="master-data-page__form-actions" style="gap: var(--gl-space-3);">
+                    <gl-button type="button" variant="secondary" (pressed)="cancelSurveyResponse()">Cancel</gl-button>
+                    <gl-button [loading]="submittingSurveyResponse()" [disabled]="!canSubmitSurveyResponse()" (pressed)="submitSurveyResponse()">
+                      Submit Response
+                    </gl-button>
+                  </div>
+                </form>
+              }
+            </section>
+          </div>
+        }
+
         <!-- Tickets -->
         @if (activeTab() === 'tickets') {
           <div class="master-data-page__grid">
@@ -942,6 +1036,7 @@ const TICKET_STATUS_OPTIONS = [
 })
 export class EssPage {
   private readonly essService = inject(EssService);
+  private readonly surveyService = inject(SurveyService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
 
@@ -1072,6 +1167,15 @@ export class EssPage {
   protected readonly performanceReviews = signal<PerformanceReview[]>([]);
   protected readonly letters = signal<GeneratedLetter[]>([]);
 
+  // My Surveys
+  protected readonly ratingOptions = [1, 2, 3, 4, 5];
+  protected readonly activeSurveys = signal<Survey[]>([]);
+  protected readonly selectedSurvey = signal<SurveyDetail | null>(null);
+  protected readonly loadingSurveyDetail = signal(false);
+  protected readonly surveyDetailUnavailable = signal(false);
+  protected readonly submittingSurveyResponse = signal(false);
+  private surveyAnswerValues: Record<string, string | number | null> = {};
+
   // Tickets
   protected readonly tickets = signal<HrTicket[]>([]);
   protected readonly selectedTicket = signal<HrTicket | null>(null);
@@ -1160,6 +1264,9 @@ export class EssPage {
         break;
       case 'letters':
         this.essService.listMyLetters(1, 50).subscribe((page) => this.letters.set([...page.items]));
+        break;
+      case 'surveys':
+        this.essService.listActiveSurveys(1, 50).subscribe((page) => this.activeSurveys.set([...page.items]));
         break;
       case 'tickets':
         this.loadTickets();
@@ -1569,6 +1676,100 @@ export class EssPage {
 
   private loadTraining(): void {
     this.essService.listMyTraining(this.trainingStatusFilter(), 1, 50).subscribe((page) => this.trainingEnrollments.set([...page.items]));
+  }
+
+  // ---- My Surveys ----
+
+  /** Fetches the survey's full question list for the response form. There's no dedicated ESS
+   * "get one survey's questions" endpoint (only the active-surveys list and the response-submit
+   * command) -- this best-effort call reuses the admin `GET /hr/surveys/{id}` the same way the Roster
+   * tab's colleague picker best-effort reuses the admin employee list, degrading gracefully rather
+   * than crashing if the logged-in account doesn't hold the admin `hr:surveys:read` permission. */
+  protected selectSurvey(survey: Survey): void {
+    this.selectedSurvey.set(null);
+    this.surveyDetailUnavailable.set(false);
+    this.surveyAnswerValues = {};
+    this.loadingSurveyDetail.set(true);
+
+    this.surveyService.getById(survey.id).subscribe({
+      next: (detail) => {
+        this.selectedSurvey.set(detail);
+        this.loadingSurveyDetail.set(false);
+      },
+      error: () => {
+        this.surveyDetailUnavailable.set(true);
+        this.loadingSurveyDetail.set(false);
+      },
+    });
+  }
+
+  protected cancelSurveyResponse(): void {
+    this.selectedSurvey.set(null);
+    this.surveyDetailUnavailable.set(false);
+    this.surveyAnswerValues = {};
+  }
+
+  protected getSurveyAnswer(questionId: string): string | number | null {
+    return this.surveyAnswerValues[questionId] ?? null;
+  }
+
+  protected setSurveyAnswer(questionId: string, value: string | number | null): void {
+    this.surveyAnswerValues = { ...this.surveyAnswerValues, [questionId]: value };
+  }
+
+  protected canSubmitSurveyResponse(): boolean {
+    const detail = this.selectedSurvey();
+
+    if (!detail || detail.questions.length === 0) {
+      return false;
+    }
+
+    return detail.questions.every((q) => {
+      const value = this.surveyAnswerValues[q.id];
+
+      if (q.questionType === 'Rating1To5') {
+        return typeof value === 'number' && value >= 1 && value <= 5;
+      }
+
+      if (q.questionType === 'YesNo') {
+        return value === 'Yes' || value === 'No';
+      }
+
+      return typeof value === 'string' && value.trim().length > 0;
+    });
+  }
+
+  protected submitSurveyResponse(): void {
+    const detail = this.selectedSurvey();
+
+    if (!detail || !this.canSubmitSurveyResponse()) {
+      return;
+    }
+
+    this.submittingSurveyResponse.set(true);
+
+    const answers = detail.questions.map((q) => {
+      const value = this.surveyAnswerValues[q.id];
+
+      return {
+        surveyQuestionId: q.id,
+        answerText: q.questionType === 'Rating1To5' ? null : (value as string),
+        answerRating: q.questionType === 'Rating1To5' ? (value as number) : null,
+      };
+    });
+
+    this.essService.submitSurveyResponse(detail.survey.id, { answers }).subscribe({
+      next: () => {
+        this.toastService.success('Response submitted. Thank you.');
+        this.selectedSurvey.set(null);
+        this.surveyAnswerValues = {};
+        this.submittingSurveyResponse.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to submit your response.');
+        this.submittingSurveyResponse.set(false);
+      },
+    });
   }
 
   // ---- Tickets ----
