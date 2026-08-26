@@ -106,6 +106,34 @@ function today(): string {
           </form>
         </p-card>
 
+        @if (creditableInvoices().length > 0) {
+          <p-card header="Issue Customer Credit Note">
+            <p class="inv-page__subtitle">Reduce an invoice's balance without any cash changing hands -- a goodwill adjustment or pricing correction. Posts its own Journal Entry (Dr the invoice's revenue account, Cr its receivable account); the invoice's original posting entry is untouched.</p>
+            <form [formGroup]="creditNoteForm" (ngSubmit)="issueCreditNote()" class="inv-page__form">
+              <div class="inv-page__row">
+                <label class="inv-page__field">
+                  Invoice <span class="inv-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="invoiceId" [options]="creditableInvoices()" optionLabel="number" optionValue="id" placeholder="Select invoice...">
+                    <ng-template #selectedItem let-selected>{{ creditableInvoiceLabel(selected) }}</ng-template>
+                    <ng-template #item let-option>{{ creditableInvoiceLabel(option) }}</ng-template>
+                  </p-select>
+                </label>
+                <label class="inv-page__field">
+                  Amount <span class="inv-page__required" aria-hidden="true">*</span>
+                  <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
+                </label>
+              </div>
+              <label class="inv-page__field">
+                Description
+                <input pInputText formControlName="description" />
+              </label>
+              <div class="inv-page__form-actions">
+                <p-button type="submit" [loading]="issuingCreditNote()" [disabled]="creditNoteForm.invalid" label="Issue Credit Note" severity="secondary" />
+              </div>
+            </form>
+          </p-card>
+        }
+
         <p-card header="Invoices">
           @if (invoices().length === 0) {
             <div class="inv-page__empty">
@@ -132,7 +160,7 @@ function today(): string {
                   <td>{{ invoice.customerCode }} -- {{ invoice.customerName }}</td>
                   <td>{{ invoice.invoiceDate }}</td>
                   <td>{{ invoice.amount | number: '1.2-2' }}</td>
-                  <td>{{ invoice.amount - invoice.amountPaid | number: '1.2-2' }}</td>
+                  <td>{{ invoice.balance | number: '1.2-2' }}</td>
                   <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="invoice.status" /></td>
                   <td class="inv-page__actions-col">
                     @if (invoice.status === 'Draft') {
@@ -171,6 +199,17 @@ export class SalesInvoiceListPage {
   protected readonly creating = signal(false);
 
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+  protected readonly creditableInvoices = computed(() =>
+    this.invoices().filter((i) => i.status === 'Posted' || i.status === 'PartiallyPaid'),
+  );
+
+  protected readonly issuingCreditNote = signal(false);
+
+  protected readonly creditNoteForm = this.formBuilder.nonNullable.group({
+    invoiceId: [null as string | null, Validators.required],
+    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    description: [''],
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     customerId: [null as string | null, Validators.required],
@@ -191,6 +230,10 @@ export class SalesInvoiceListPage {
 
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
+  }
+
+  protected creditableInvoiceLabel(invoice: SalesInvoice | undefined): string {
+    return invoice ? `${invoice.number} (balance ${invoice.balance.toFixed(2)})` : '';
   }
 
   protected statusSeverity(status: SalesInvoiceStatus): 'secondary' | 'success' | 'info' | 'warn' | 'danger' {
@@ -302,6 +345,41 @@ export class SalesInvoiceListPage {
       },
       error: () => this.toastService.error('Failed to cancel invoice.'),
     });
+  }
+
+  protected issueCreditNote(): void {
+    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
+
+    if (this.creditNoteForm.invalid || fiscalPeriodId === null) {
+      return;
+    }
+
+    const value = this.creditNoteForm.getRawValue();
+
+    if (value.invoiceId === null || value.amount === null) {
+      return;
+    }
+
+    this.issuingCreditNote.set(true);
+
+    this.salesInvoiceService
+      .issueCreditNote(
+        value.invoiceId,
+        { amount: value.amount, fiscalPeriodId, entryDate: today(), description: value.description || null },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Credit note issued.');
+          this.creditNoteForm.reset({ invoiceId: null, amount: null, description: '' });
+          this.issuingCreditNote.set(false);
+          this.loadInvoices();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to issue credit note.');
+          this.issuingCreditNote.set(false);
+        },
+      });
   }
 
   private loadInvoices(): void {

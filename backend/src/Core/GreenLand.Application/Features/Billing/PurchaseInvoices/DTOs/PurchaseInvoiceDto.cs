@@ -15,6 +15,8 @@ public sealed record PurchaseInvoiceDto(
     Guid ExpenseAccountId,
     decimal Amount,
     decimal AmountPaid,
+    decimal AmountCredited,
+    decimal Balance,
     PurchaseInvoiceStatus Status,
     Guid? JournalEntryId,
     Guid? VoidJournalEntryId);

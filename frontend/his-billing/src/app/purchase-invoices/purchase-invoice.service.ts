@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreatePurchaseInvoiceRequest, PurchaseInvoice } from './purchase-invoice.models';
+import { CreatePurchaseInvoiceRequest, IssueSupplierDebitNoteRequest, PurchaseInvoice } from './purchase-invoice.models';
 
 @Injectable({ providedIn: 'root' })
 export class PurchaseInvoiceService {
@@ -25,5 +25,9 @@ export class PurchaseInvoiceService {
 
   cancel(id: string): Observable<void> {
     return this.apiClient.put<void>(`/billing/purchase-invoices/${id}/cancel`, {});
+  }
+
+  issueDebitNote(id: string, request: IssueSupplierDebitNoteRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/billing/purchase-invoices/${id}/debit-note`, request, idempotencyKey);
   }
 }

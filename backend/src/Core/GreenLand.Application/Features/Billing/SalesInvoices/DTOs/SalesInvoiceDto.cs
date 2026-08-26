@@ -15,6 +15,8 @@ public sealed record SalesInvoiceDto(
     Guid RevenueAccountId,
     decimal Amount,
     decimal AmountPaid,
+    decimal AmountCredited,
+    decimal Balance,
     SalesInvoiceStatus Status,
     Guid? JournalEntryId,
     Guid? VoidJournalEntryId);

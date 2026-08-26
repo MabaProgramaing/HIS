@@ -106,6 +106,34 @@ function today(): string {
           </form>
         </p-card>
 
+        @if (debitableInvoices().length > 0) {
+          <p-card header="Issue Supplier Debit Note">
+            <p class="pinv-page__subtitle">Reduce an invoice's balance without any cash changing hands -- e.g. for damaged goods or a pricing correction the supplier agreed to. Posts its own Journal Entry (Dr the invoice's payable account, Cr its expense account); the invoice's original posting entry is untouched.</p>
+            <form [formGroup]="debitNoteForm" (ngSubmit)="issueDebitNote()" class="pinv-page__form">
+              <div class="pinv-page__row">
+                <label class="pinv-page__field">
+                  Invoice <span class="pinv-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="invoiceId" [options]="debitableInvoices()" optionLabel="number" optionValue="id" placeholder="Select invoice...">
+                    <ng-template #selectedItem let-selected>{{ debitableInvoiceLabel(selected) }}</ng-template>
+                    <ng-template #item let-option>{{ debitableInvoiceLabel(option) }}</ng-template>
+                  </p-select>
+                </label>
+                <label class="pinv-page__field">
+                  Amount <span class="pinv-page__required" aria-hidden="true">*</span>
+                  <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
+                </label>
+              </div>
+              <label class="pinv-page__field">
+                Description
+                <input pInputText formControlName="description" />
+              </label>
+              <div class="pinv-page__form-actions">
+                <p-button type="submit" [loading]="issuingDebitNote()" [disabled]="debitNoteForm.invalid" label="Issue Debit Note" severity="secondary" />
+              </div>
+            </form>
+          </p-card>
+        }
+
         <p-card header="Invoices">
           @if (invoices().length === 0) {
             <div class="pinv-page__empty">
@@ -132,7 +160,7 @@ function today(): string {
                   <td>{{ invoice.supplierCode }} -- {{ invoice.supplierName }}</td>
                   <td>{{ invoice.invoiceDate }}</td>
                   <td>{{ invoice.amount | number: '1.2-2' }}</td>
-                  <td>{{ invoice.amount - invoice.amountPaid | number: '1.2-2' }}</td>
+                  <td>{{ invoice.balance | number: '1.2-2' }}</td>
                   <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="invoice.status" /></td>
                   <td class="pinv-page__actions-col">
                     @if (invoice.status === 'Draft') {
@@ -171,6 +199,17 @@ export class PurchaseInvoiceListPage {
   protected readonly creating = signal(false);
 
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+  protected readonly debitableInvoices = computed(() =>
+    this.invoices().filter((i) => i.status === 'Posted' || i.status === 'PartiallyPaid'),
+  );
+
+  protected readonly issuingDebitNote = signal(false);
+
+  protected readonly debitNoteForm = this.formBuilder.nonNullable.group({
+    invoiceId: [null as string | null, Validators.required],
+    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    description: [''],
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     supplierId: [null as string | null, Validators.required],
@@ -191,6 +230,10 @@ export class PurchaseInvoiceListPage {
 
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
+  }
+
+  protected debitableInvoiceLabel(invoice: PurchaseInvoice | undefined): string {
+    return invoice ? `${invoice.number} (balance ${invoice.balance.toFixed(2)})` : '';
   }
 
   protected statusSeverity(status: PurchaseInvoiceStatus): 'secondary' | 'success' | 'info' | 'warn' | 'danger' {
@@ -302,6 +345,41 @@ export class PurchaseInvoiceListPage {
       },
       error: () => this.toastService.error('Failed to cancel invoice.'),
     });
+  }
+
+  protected issueDebitNote(): void {
+    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
+
+    if (this.debitNoteForm.invalid || fiscalPeriodId === null) {
+      return;
+    }
+
+    const value = this.debitNoteForm.getRawValue();
+
+    if (value.invoiceId === null || value.amount === null) {
+      return;
+    }
+
+    this.issuingDebitNote.set(true);
+
+    this.purchaseInvoiceService
+      .issueDebitNote(
+        value.invoiceId,
+        { amount: value.amount, fiscalPeriodId, entryDate: today(), description: value.description || null },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Debit note issued.');
+          this.debitNoteForm.reset({ invoiceId: null, amount: null, description: '' });
+          this.issuingDebitNote.set(false);
+          this.loadInvoices();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to issue debit note.');
+          this.issuingDebitNote.set(false);
+        },
+      });
   }
 
   private loadInvoices(): void {

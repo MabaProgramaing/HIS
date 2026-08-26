@@ -13,6 +13,8 @@ export interface SalesInvoice {
   revenueAccountId: string;
   amount: number;
   amountPaid: number;
+  amountCredited: number;
+  balance: number;
   status: SalesInvoiceStatus;
   journalEntryId: string | null;
   voidJournalEntryId: string | null;
@@ -25,5 +27,12 @@ export interface CreateSalesInvoiceRequest {
   receivableAccountId: string;
   revenueAccountId: string;
   amount: number;
+  description: string | null;
+}
+
+export interface IssueCustomerCreditNoteRequest {
+  amount: number;
+  fiscalPeriodId: string;
+  entryDate: string;
   description: string | null;
 }

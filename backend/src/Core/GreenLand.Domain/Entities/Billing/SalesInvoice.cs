@@ -7,7 +7,11 @@ namespace GreenLand.Domain.Entities.Billing;
 /// boundary); it only records the resulting entry's id once the application layer has created and
 /// posted it, mirroring how <see cref="JournalEntry.CreateReversal"/> is orchestrated externally
 /// too. Only a single receivable/revenue line pair is supported so far -- no line items, no tax,
-/// no multi-currency (spec §39 Tax Engine, §42 Discount Engine are not built).</summary>
+/// no multi-currency (spec §39 Tax Engine, §42 Discount Engine are not built). <see cref="Balance"/>
+/// can be reduced two ways: cash received (<see cref="ApplyPayment"/>) or a non-cash Customer
+/// Credit Note (<see cref="ApplyCreditNote"/>, spec §10) -- tracked in separate fields since only
+/// one of them represents money actually entering the business, even though both equally reduce
+/// what the customer still owes.</summary>
 public sealed class SalesInvoice : AuditableEntity
 {
     public string Number { get; private set; } = null!;
@@ -34,7 +38,9 @@ public sealed class SalesInvoice : AuditableEntity
 
     public decimal AmountPaid { get; private set; }
 
-    public decimal Balance => Amount - AmountPaid;
+    public decimal AmountCredited { get; private set; }
+
+    public decimal Balance => Amount - AmountPaid - AmountCredited;
 
     private SalesInvoice()
     {
@@ -128,6 +134,29 @@ public sealed class SalesInvoice : AuditableEntity
             throw new ArgumentOutOfRangeException(nameof(amount), $"Payment of {amount} would exceed the remaining balance of {Balance}.");
 
         AmountPaid += amount;
+        Status = Balance == 0 ? SalesInvoiceStatus.Paid : SalesInvoiceStatus.PartiallyPaid;
+    }
+
+    /// <summary>Reduces <see cref="Balance"/> the same way <see cref="ApplyPayment"/> does, but for
+    /// a non-cash Customer Credit Note (spec §10) instead of cash received -- a goodwill adjustment,
+    /// pricing correction, or similar reason no money changes hands for. The application layer posts
+    /// its own Journal Entry (Dr the invoice's own revenue account, Cr the invoice's receivable
+    /// account) rather than reusing the invoice's original posting entry, which stays untouched.
+    /// Same status transitions and overpayment rejection as <see cref="ApplyPayment"/> -- this
+    /// system has no separate "Written Off" status, so a balance credited down to zero is still
+    /// just <see cref="SalesInvoiceStatus.Paid"/>, a deliberate simplification.</summary>
+    public void ApplyCreditNote(decimal amount)
+    {
+        if (Status is not (SalesInvoiceStatus.Posted or SalesInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot apply a credit note to an invoice in {Status} status -- it must be Posted or PartiallyPaid.");
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Credit note amount must be greater than zero.");
+
+        if (amount > Balance)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Credit note of {amount} would exceed the remaining balance of {Balance}.");
+
+        AmountCredited += amount;
         Status = Balance == 0 ? SalesInvoiceStatus.Paid : SalesInvoiceStatus.PartiallyPaid;
     }
 

@@ -208,4 +208,60 @@ public class SalesInvoiceTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => invoice.UndoPayment(41m));
     }
+
+    [Fact]
+    public void ApplyCreditNote_PartialAmount_TransitionsToPartiallyPaidAndTracksSeparatelyFromAmountPaid()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+
+        invoice.ApplyCreditNote(30m);
+
+        Assert.Equal(SalesInvoiceStatus.PartiallyPaid, invoice.Status);
+        Assert.Equal(30m, invoice.AmountCredited);
+        Assert.Equal(0m, invoice.AmountPaid);
+        Assert.Equal(70m, invoice.Balance);
+    }
+
+    [Fact]
+    public void ApplyCreditNote_FullAmount_TransitionsToPaid()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+
+        invoice.ApplyCreditNote(100m);
+
+        Assert.Equal(SalesInvoiceStatus.Paid, invoice.Status);
+        Assert.Equal(0m, invoice.Balance);
+    }
+
+    [Fact]
+    public void ApplyCreditNote_CombinedWithPayment_BothReduceTheSameBalance()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+
+        invoice.ApplyPayment(40m);
+        invoice.ApplyCreditNote(60m);
+
+        Assert.Equal(SalesInvoiceStatus.Paid, invoice.Status);
+        Assert.Equal(0m, invoice.Balance);
+    }
+
+    [Fact]
+    public void ApplyCreditNote_ExceedingBalance_Throws()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => invoice.ApplyCreditNote(101m));
+    }
+
+    [Fact]
+    public void ApplyCreditNote_FromDraft_Throws()
+    {
+        var invoice = CreateDraft();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.ApplyCreditNote(1m));
+    }
 }

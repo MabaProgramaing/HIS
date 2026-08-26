@@ -13,6 +13,8 @@ export interface PurchaseInvoice {
   expenseAccountId: string;
   amount: number;
   amountPaid: number;
+  amountCredited: number;
+  balance: number;
   status: PurchaseInvoiceStatus;
   journalEntryId: string | null;
   voidJournalEntryId: string | null;
@@ -25,5 +27,12 @@ export interface CreatePurchaseInvoiceRequest {
   payableAccountId: string;
   expenseAccountId: string;
   amount: number;
+  description: string | null;
+}
+
+export interface IssueSupplierDebitNoteRequest {
+  amount: number;
+  fiscalPeriodId: string;
+  entryDate: string;
   description: string | null;
 }

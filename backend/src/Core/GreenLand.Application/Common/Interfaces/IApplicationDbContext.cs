@@ -374,6 +374,8 @@ public interface IApplicationDbContext
 
     DbSet<SalesInvoice> SalesInvoices { get; }
 
+    DbSet<CustomerCreditNote> CustomerCreditNotes { get; }
+
     // Named BillingSuppliers, not Suppliers, because GreenLand.Domain.Entities.Inventory.Supplier
     // already claims that DbSet name above -- a Billing AP supplier and an Inventory procurement
     // supplier are deliberately separate entities (see GreenLand.Domain.Entities.Billing.Supplier's
@@ -381,6 +383,8 @@ public interface IApplicationDbContext
     DbSet<GreenLand.Domain.Entities.Billing.Supplier> BillingSuppliers { get; }
 
     DbSet<PurchaseInvoice> PurchaseInvoices { get; }
+
+    DbSet<SupplierDebitNote> SupplierDebitNotes { get; }
 
     DbSet<CustomerPayment> CustomerPayments { get; }
 

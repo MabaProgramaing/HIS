@@ -375,9 +375,13 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
 
+    public DbSet<CustomerCreditNote> CustomerCreditNotes => Set<CustomerCreditNote>();
+
     public DbSet<GreenLand.Domain.Entities.Billing.Supplier> BillingSuppliers => Set<GreenLand.Domain.Entities.Billing.Supplier>();
 
     public DbSet<PurchaseInvoice> PurchaseInvoices => Set<PurchaseInvoice>();
+
+    public DbSet<SupplierDebitNote> SupplierDebitNotes => Set<SupplierDebitNote>();
 
     public DbSet<CustomerPayment> CustomerPayments => Set<CustomerPayment>();
 

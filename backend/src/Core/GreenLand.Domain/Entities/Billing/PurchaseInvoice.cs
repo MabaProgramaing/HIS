@@ -34,7 +34,9 @@ public sealed class PurchaseInvoice : AuditableEntity
 
     public decimal AmountPaid { get; private set; }
 
-    public decimal Balance => Amount - AmountPaid;
+    public decimal AmountCredited { get; private set; }
+
+    public decimal Balance => Amount - AmountPaid - AmountCredited;
 
     private PurchaseInvoice()
     {
@@ -126,6 +128,24 @@ public sealed class PurchaseInvoice : AuditableEntity
             throw new ArgumentOutOfRangeException(nameof(amount), $"Payment of {amount} would exceed the remaining balance of {Balance}.");
 
         AmountPaid += amount;
+        Status = Balance == 0 ? PurchaseInvoiceStatus.Paid : PurchaseInvoiceStatus.PartiallyPaid;
+    }
+
+    /// <summary>Mirrors <see cref="SalesInvoice.ApplyCreditNote"/> for the AP side (a Supplier
+    /// Debit Note, spec §14) -- a non-cash reduction of what's owed, posted as its own Journal
+    /// Entry (Dr the invoice's own payable account, Cr the invoice's expense account).</summary>
+    public void ApplyDebitNote(decimal amount)
+    {
+        if (Status is not (PurchaseInvoiceStatus.Posted or PurchaseInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot apply a debit note to an invoice in {Status} status -- it must be Posted or PartiallyPaid.");
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Debit note amount must be greater than zero.");
+
+        if (amount > Balance)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Debit note of {amount} would exceed the remaining balance of {Balance}.");
+
+        AmountCredited += amount;
         Status = Balance == 0 ? PurchaseInvoiceStatus.Paid : PurchaseInvoiceStatus.PartiallyPaid;
     }
 

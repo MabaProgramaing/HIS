@@ -173,4 +173,47 @@ public class PurchaseInvoiceTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => invoice.UndoPayment(41m));
     }
+
+    [Fact]
+    public void ApplyDebitNote_PartialAmount_TransitionsToPartiallyPaidAndTracksSeparatelyFromAmountPaid()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+
+        invoice.ApplyDebitNote(30m);
+
+        Assert.Equal(PurchaseInvoiceStatus.PartiallyPaid, invoice.Status);
+        Assert.Equal(30m, invoice.AmountCredited);
+        Assert.Equal(0m, invoice.AmountPaid);
+        Assert.Equal(70m, invoice.Balance);
+    }
+
+    [Fact]
+    public void ApplyDebitNote_FullAmount_TransitionsToPaid()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+
+        invoice.ApplyDebitNote(100m);
+
+        Assert.Equal(PurchaseInvoiceStatus.Paid, invoice.Status);
+        Assert.Equal(0m, invoice.Balance);
+    }
+
+    [Fact]
+    public void ApplyDebitNote_ExceedingBalance_Throws()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => invoice.ApplyDebitNote(101m));
+    }
+
+    [Fact]
+    public void ApplyDebitNote_FromDraft_Throws()
+    {
+        var invoice = CreateDraft();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.ApplyDebitNote(1m));
+    }
 }

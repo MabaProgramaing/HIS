@@ -2,6 +2,7 @@ using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CancelSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
+using GreenLand.Application.Features.Billing.SalesInvoices.Commands.IssueCustomerCreditNote;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.PostSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.VoidSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesInvoices.Queries.ListSalesInvoices;
@@ -77,4 +78,22 @@ public sealed class SalesInvoicesController(ISender sender) : ControllerBase
     }
 
     public sealed record VoidSalesInvoiceRequest(DateOnly VoidDate);
+
+    /// <summary>Issues a Customer Credit Note against a Posted/PartiallyPaid invoice, reducing its
+    /// balance without any cash changing hands. Posts its own Journal Entry (Dr the invoice's
+    /// revenue account, Cr its receivable account); the invoice's original posting entry is
+    /// untouched.</summary>
+    [HttpPost("{id:guid}/credit-note")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> IssueCreditNote(Guid id, [FromBody] IssueCustomerCreditNoteRequest request, CancellationToken cancellationToken)
+    {
+        var command = new IssueCustomerCreditNoteCommand(id, request.Amount, request.FiscalPeriodId, request.EntryDate, request.Description);
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record IssueCustomerCreditNoteRequest(decimal Amount, Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
 }

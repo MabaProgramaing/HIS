@@ -2,6 +2,7 @@ using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CancelPurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CreatePurchaseInvoice;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.IssueSupplierDebitNote;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.PostPurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.VoidPurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Queries.ListPurchaseInvoices;
@@ -77,4 +78,20 @@ public sealed class PurchaseInvoicesController(ISender sender) : ControllerBase
     }
 
     public sealed record VoidPurchaseInvoiceRequest(DateOnly VoidDate);
+
+    /// <summary>Mirrors <see cref="SalesInvoicesController.IssueCreditNote"/> for the AP side (a
+    /// Supplier Debit Note): Dr the invoice's payable account, Cr its expense account.</summary>
+    [HttpPost("{id:guid}/debit-note")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> IssueDebitNote(Guid id, [FromBody] IssueSupplierDebitNoteRequest request, CancellationToken cancellationToken)
+    {
+        var command = new IssueSupplierDebitNoteCommand(id, request.Amount, request.FiscalPeriodId, request.EntryDate, request.Description);
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record IssueSupplierDebitNoteRequest(decimal Amount, Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
 }
