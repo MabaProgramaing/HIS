@@ -1,6 +1,106 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 41 closeout)_
+_Last updated: 2026-08-26 (i18n loader path fix, commit `f49287b`)_
+
+## Session Handoff (2026-08-26) — read this section first, it supersedes the 2026-08-24 one below
+
+A fresh session should read ONLY this section plus whatever it links to — do not re-read the full
+3000+ line history below unless you need a specific past decision's exact reasoning. This section
+exists so a new session can orient itself in under a minute instead of re-deriving context.
+
+**Repo/branch**: `c:\Users\hamza\source\HIS` (Windows), remote `https://github.com/AbdelrhmanFrehat/HIS.git`,
+work branch `7mza`. As of this writing, `7mza` HEAD = `origin/7mza` HEAD = `f49287b` — fully pushed,
+clean working tree. `main` receives frequent unrelated EMR/HR/Billing work from other
+sessions/contributors — **always `git fetch origin && git merge origin/main --no-edit` before
+starting new work**, then verify with a build before pushing. This has been a routine, safe,
+conflict-free merge every time so far (EMR/HR/Billing never touch `backend/**/Inventory/**` or
+`frontend/his-inventory/**`/`frontend/his-shared/**`'s inventory-relevant pieces) — but always
+re-verify, don't assume.
+
+**What exists**: three completed, fully-shipped roadmaps (36 phases total: 1-12, 13-26, 27-41) took
+inventory from MVP to a genuinely deep, hospital-appropriate module — see the three
+"`## N Roadmap`"/"`## N-Phase Roadmap`" sections below for the full phase-by-phase history if you
+need it. The module now has: full CRUD+lifecycle on every entity (Item, Category, UOM, Warehouse,
+Location, Supplier, PurchaseOrder with Draft-only edit, GoodsReceipt with void, WarehouseTransfer
+with void, CycleCount, Issues); barcode, lot/expiry, bonus-qty/carton conversion; warehouses with
+real depth (type/address/manager) and hospital departments as transfer destinations; a structured
+Issue-Stock consumption-tracking workflow (item/qty/source/destination/lot/expiry/timestamp/who,
+all visible and filterable — this was explicitly the user's most-repeated priority, verified twice
+in dedicated checkpoints); a cross-entity audit log; sequential document numbering; browser-native
+print views; client-side permission-gated buttons; proactive shortage/expiry alerts; Item Tags for
+free-form multi-value search; and full Arabic UI translation (RTL layout + real translated text,
+708 keys, switchable live via a combined language/RTL control in the app shell header).
+
+**What just got fixed (2026-08-26, commit `f49287b`)**: the Arabic translation feature (Phases
+39-40) shipped with every automated test green, but a real user screenshot showed every page
+rendering raw translation KEYS (`dashboard.title`, `nav.items`, etc.) instead of actual text —
+tests never caught it because they mock/stub the translate pipe rather than exercising a real HTTP
+fetch of the JSON catalog. **Root cause**: `frontend/his-shared/src/lib/provide-greenland-shared.ts`
+configured the ngx-translate HTTP loader with an absolute path prefix (`/i18n/`), but every module
+app (his-inventory, his-hr, etc.) is deployed under its own `baseHref` (e.g. `/inventory/`) via this
+same shared provider — an absolute path resolves to the domain root and 404s for every app except
+one hypothetically served at `/`. The pipe doesn't throw on a missing dictionary, it just falls back
+to showing the raw key, which is why lint/test/build all stayed green while the feature was
+completely non-functional in a real browser. **Fix**: changed the prefix to relative (`i18n/`, no
+leading slash) so it resolves against each app's actual base href. Verified by inspecting the
+compiled bundle for the literal string and confirming `en.json`/`ar.json` land at the correct
+relative build-output path — **not yet re-confirmed with an actual rendered screenshot** (same
+standing sandboxed-browser limitation as every visual claim in this doc — see "Known Gaps /
+Blocked" below). **If you're picking this up next: get an actual screenshot/live check of the
+Arabic toggle before trusting this fix beyond what's stated here** — every other i18n verification
+in Phases 39-41 was build/lint/test-only and is now known to have missed a real breakage once
+already, so extra skepticism here is warranted specifically for this feature.
+
+**Where NOT to touch without a real reason**:
+- `frontend/his-shared/src/lib/provide-greenland-shared.ts` — shared across every module app; a
+  change here has app-wide blast radius, not just inventory. The `provideTranslateService(...)`
+  block is fragile against ngx-translate's API surface changing between major versions (confirmed:
+  Phase 39's first attempt guessed at an older, wrong `TranslateHttpLoader` constructor API and it
+  compiled fine in isolation but broke the real build — always read the actual installed package's
+  type definitions before touching this file, never assume an API shape from memory/training data).
+- `frontend/package-lock.json` — this session had a real, confirmed CI incident where a lockfile
+  regenerated with the wrong local npm version (11.6.2) produced a lockfile that looked completely
+  valid but failed `npm ci` on GitHub's actual Linux runner (which uses npm 11.17.0 as of this
+  writing — **check `.github/workflows/deploy.yml`'s `setup-node` step and the runner's actual
+  resolved npm version, don't assume this number stays fixed forever**). If you must touch a
+  `package.json` and regenerate the lockfile: confirm your local `npm --version` matches CI's
+  before running `npm install`, and always follow up with a **real `npm ci` from a clean
+  `node_modules`** (not just `npm install`) as your actual proof it works — `npm install` succeeding
+  is a weaker guarantee and this exact class of bug has already happened twice in this repo.
+- **Never spawn nested agents for code-editing work.** This happened once in this session (Phase
+  39's first attempt spawned 5 concurrent sub-agents to parallelize string extraction across pages)
+  and produced a genuinely broken, internally-inconsistent build that had to be caught, killed, and
+  the entire uncommitted diff discarded. A single **read-only** investigation/audit sub-agent is
+  fine; anything that writes code must be done directly, sequentially, by whoever is doing the work.
+- `GenericRepository<T>`'s `GetByIdAsync`/`Update` tracking mismatch — a real, known, pre-existing,
+  repo-wide bug (not written by any inventory work), explicitly out of scope for this module across
+  all three roadmaps. Don't fix it as a drive-by; if you're touching a handler that seems to
+  interact with it, that's worth flagging, not silently patching.
+- Hard delete — never add it. Every entity in this module uses `IsActive`/soft-deactivate by
+  design, confirmed intentional and audit-appropriate (a hospital inventory system should never
+  lose history). `IsDeleted` on `AuditableEntity` exists but is never set by any Inventory command;
+  that's correct, not a bug to fix.
+
+**Known real gaps still open** (see "## Third Roadmap Known Gaps (Phase 41 Closeout)" below for the
+full, itemized list with reasoning): no real PDF library (print is browser-native `@media print`
+only); no bulk operations (CSV import, bulk tag-assignment, bulk deactivate); backend/API error
+messages are English-only (only frontend static UI chrome got translated); Item Tags are a flat,
+unhierarchical vocabulary; the Issue Stock department-destination picker is optional/hybrid, not
+enforced; no local Postgres/Docker in this dev environment so no migration has ever been applied to
+a live database (all migrations are generated + read-back-verified only); no real rendered-browser
+screenshot exists for ANY feature across all three roadmaps (see "Known Gaps / Blocked" below) —
+every visual claim in this entire doc is build/lint/test/compiled-output verification only, and the
+2026-08-26 i18n bug above is the concrete proof that this gap is real and not just a formality.
+
+**Standing working rules** (all three roadmaps followed these, keep following them): full autonomy,
+don't ask before proceeding on already-scoped work; every command/query implements
+`IRequirePermission`; handlers never open a nested `ExecuteInTransactionAsync` (the pipeline
+`TransactionBehavior` already wraps every command); any `GroupBy`/conditional-`Sum` query must
+`.ToListAsync()` before aggregating in C# (the Npgsql-vs-SQLite translation gap — `SqliteInMemoryFixture`
+tests can pass while the same query 500s against real Postgres if this rule is skipped); real
+`SqliteInMemoryFixture` tests per handler, 3 consecutive `dotnet test` runs for anything touching
+aggregation/ordering/concurrency; no fabricated data — an honest "N/A" beats a fake number; commit
+messages explain WHY not WHAT; push after each verified unit of work, don't batch.
 
 **Third Roadmap: COMPLETE (2026-08-26).** All 15 phases (27-41) of the third roadmap have shipped,
 verified, and been pushed to `7mza`. See "## Third Roadmap Known Gaps (Phase 41 Closeout)"
@@ -303,7 +403,12 @@ the one category of check this whole effort was structurally unable to perform):
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
-## Session Handoff (2026-08-24) — read this first if you're picking this up cold
+## Session Handoff (2026-08-24) — SUPERSEDED, see the 2026-08-26 handoff at the very top of this file
+
+_Kept for history per this doc's own convention of never deleting a prior status entry. The task
+described immediately below (basic CRUD/filtering completeness) was fully completed by the
+12-Phase, Second, and Third Roadmaps that followed — read the 2026-08-26 handoff at the top of this
+file instead of this one for current state._
 
 The user is switching to a different computer, so this is a durable handoff for a fresh Claude Code session with no memory of prior conversation. Read this whole section, then check "Known Gaps / Blocked" and "Next" below for exact current state.
 
