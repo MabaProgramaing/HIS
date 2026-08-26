@@ -10,6 +10,7 @@ using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeeBanking
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeeContactInfo;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeePersonalInfo;
 using GreenLand.Application.Features.Hr.Employees.Queries.GetEmployeeById;
+using GreenLand.Application.Features.Hr.Employees.Queries.GetPhysicianClinicalStatus;
 using GreenLand.Application.Features.Hr.Employees.Queries.ListEmployees;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -136,6 +137,16 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetCredentialCompliance(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetEmployeeCredentialComplianceQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>HIS/EMR integration (spec §131/§132) -- the employee's specialty/status/clinical-privilege
+    /// data that EMR consults in-process via <c>IPhysicianClinicalStatusProvider</c> before opening an
+    /// encounter under this employee as provider (see <c>OpenEncounterCommandHandler</c>).</summary>
+    [HttpGet("{id:guid}/clinical-status")]
+    public async Task<IActionResult> GetClinicalStatus(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPhysicianClinicalStatusQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 }

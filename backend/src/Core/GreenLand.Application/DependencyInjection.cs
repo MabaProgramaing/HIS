@@ -6,6 +6,7 @@ using GreenLand.Application.Common.Services;
 using GreenLand.Application.Features.Hr.BusinessRules;
 using GreenLand.Application.Features.Hr.Notifications;
 using GreenLand.Application.Features.Hr.Notifications.Jobs;
+using GreenLand.Application.Features.Hr.Privileges;
 using GreenLand.Application.Features.Hr.Workflows.Jobs;
 using GreenLand.Application.Features.Hr.Workflows.Runtime;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IWorkflowRuntime, WorkflowRuntimeService>();
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IPhysicianClinicalStatusProvider, PhysicianClinicalStatusProvider>();
 
         // Hangfire's AspNetCore job activator can construct an unregistered concrete type via its
         // constructor anyway, but registering these explicitly keeps them discoverable here alongside
