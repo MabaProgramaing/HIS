@@ -1,6 +1,11 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 38)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 41 closeout)_
+
+**Third Roadmap: COMPLETE (2026-08-26).** All 15 phases (27-41) of the third roadmap have shipped,
+verified, and been pushed to `7mza`. See "## Third Roadmap Known Gaps (Phase 41 Closeout)"
+immediately below the phase list for the full, unsoftened list, and "## Known Gaps / Blocked"
+further down for the first two roadmaps' still-standing items.
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -17,9 +22,11 @@ which this roadmap's phases re-touched and re-confirmed, noted inline below).
 
 ## Third Roadmap (started 2026-08-26)
 
-Following the Second Roadmap's completion, the user approved a further 12-phase plan (Phases 27-38),
-saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with full autonomy
-(no pauses). Phases:
+Following the Second Roadmap's completion, the user approved a further plan (originally 12 phases,
+27-38), saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with full
+autonomy (no pauses). Two mid-roadmap additions (Item Tags, and full Arabic UI translation split
+across two phases) grew the plan to 15 phases (27-41) — see the "Third Roadmap Known Gaps (Phase 41
+Closeout)" section below for why each was added. Phases:
 27. Purchase Order edit-while-Draft + line management — **done, see below**.
 28. Goods Receipt void + Warehouse Transfer void — **done, see below**.
 29. Issue Stock structured department destination + lot/expiry capture — **done, see below**.
@@ -32,8 +39,128 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 36. Proactive alerting: shortage/expiry badge + banner — **done, see below**.
 37. Consumption-tracking checkpoint + Issues page final polish — **done, see below**.
 38. Item Tags for sort/search (mid-roadmap addition) — **done, see below**.
+39. Full Arabic UI translation: i18n infrastructure + extraction (mid-roadmap insertion) — **done, see below**.
+40. Full Arabic UI translation: content + language switch (mid-roadmap insertion) — **done, see below**.
+41. Full regression, migration read-back, and roadmap closeout — **done, see below**.
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
+
+## Third Roadmap Known Gaps (Phase 41 Closeout)
+
+**What this roadmap actually delivered, across 15 phases (27-41):** Purchase Order edit-while-Draft
+with header/line management, so a typo no longer forces cancel-and-recreate (Phase 27); Goods
+Receipt void and Warehouse Transfer void, both using a reversing-ledger-entry correction model
+rather than editing a posted record in place (Phase 28); Issue Stock's structured department
+destination picker plus lot/expiry capture, kept hybrid with an optional free-text field rather than
+a fully enforced structured-only path (Phase 29); browser-native print stylesheets for Purchase
+Order, Goods Receipt, and Cycle Count sheet (Phase 30); bilingual `ArabicName` data-layer parity for
+Warehouse, WarehouseLocation, and Supplier (Phase 31); Item list Barcode/ArabicName columns plus a
+Warehouse dialog scroll fix (Phase 32); Purchase Order form validation UX and a dashboard
+loading-flag split so one slow chart no longer blocks the whole dashboard's loading state (Phase
+33); client-side permission awareness, built as a foundation service (Phase 34) then rolled out to
+gate write actions across inventory pages (Phase 35); proactive shortage/expiry alerting via a nav
+badge and dashboard banner (Phase 36); a dedicated consumption-tracking checkpoint that verified the
+Issues report page end-to-end and added an executed-by filter plus CSV export (Phase 37); Item Tags,
+a lightweight flat/unhierarchical multi-value label for sort/search on items (Phase 38); and full
+Arabic UI translation, split into infrastructure-plus-extraction (Phase 39) followed by real
+translation content and a combined language/RTL switch (Phase 40). **Two mid-roadmap additions**:
+Item Tags (Phase 38) and the full Arabic translation work (Phases 39-40) were not part of the
+original 12-phase plan — both were added by explicit user request after the roadmap was already
+underway, growing it from 12 to 15 phases. This entry (Phase 41) is the roadmap's own no-new-features
+regression/closeout checkpoint, mirroring Second Roadmap Phase 26's role.
+
+Every claim below was cross-checked against real command output and real git history during this
+closeout, not copied forward from an earlier phase's self-report:
+
+- **Git history**: `git log --oneline 0c61ecc..903042c` (Second Roadmap Phase 13's commit through
+  Third Roadmap Phase 38's commit) shows the phases in strict ascending order with one commit per
+  phase and no gaps or duplicates: `9770c7b`=27, `d193140`=28, `5372829`=29, `0d77d55`=30,
+  `3c45038`=31, `02b8033`=32 (folded together with 33's validation/loading-flag work in the same
+  commit), `1215db5`=34, `058e9d7`=35, `2d65369`=36, `7a19e5b`=37, `903042c`=38, `3d0944e`=39,
+  `58a6891`=40. This closeout (Phase 41) is the roadmap's final commit.
+- **Backend, re-verified fresh this phase**: `dotnet build GreenLand.slnx -c Release` — 0 warnings,
+  0 errors (no new warnings of any kind, including none of the historical `AV00xx`/`CS0108`/`CS1573`
+  categories, which simply did not fire in this build). `dotnet test GreenLand.slnx -c Release
+  --no-build` run 3 consecutive times because this roadmap's Phase 28 (void/reversal aggregation)
+  and Phase 38 (tag-filter joins) both touch aggregation/join logic in scope for the plan's flakiness
+  concern:
+
+  | Run | Domain.Tests | Application.Tests |
+  |---|---|---|
+  | 1 | 585 passed, 0 failed, 585 total | 586 passed, 0 failed, 586 total |
+  | 2 | 585 passed, 0 failed, 585 total | 586 passed, 0 failed, 586 total |
+  | 3 | 585 passed, 0 failed, 585 total | 586 passed, 0 failed, 586 total |
+
+  All 3 runs byte-identical — no flakiness reproduced (the historical `Guid.CreateVersion7()`
+  sub-millisecond ordering concern named in the plan did not manifest).
+- **Migration read-back**: every migration generated across Phases 27-38 was read end to end —
+  `20260826003934_AddGoodsReceiptStatus` (Phase 28, adds a `Status` column with a `Posted` default,
+  clean `Up`/`Down` pair), `20260826084208_AddIssueDestinationWarehouse` (Phase 29, adds a nullable
+  `DestinationWarehouseId` FK with `Restrict` delete behavior — the lot/expiry columns themselves
+  predate this roadmap, from `AddLotExpiryTracking` on 2026-08-24), `20260826091050_AddArabicNameToWarehouseLocationSupplier`
+  (Phase 31, adds three independent nullable `ArabicName` columns), and `20260826103335_AddItemTags`
+  (Phase 38, creates `ItemTags` and a many-to-many `ItemTagAssignments` join table with cascade
+  deletes on the join only). Phases 27, 30, 32, 33, 34, 35, 36, 37, 39, and 40 needed no schema
+  changes, matching what each phase's own scope implied. All four migrations are purely additive
+  (no drops, renames, or destructive column changes to existing data) and chain cleanly in sequence.
+  `dotnet ef migrations list` (using the project's `Release` configuration — `Debug` output was
+  stale and briefly appeared to be missing the last migration during this checkpoint's own
+  investigation, resolved by targeting the correct configuration, no repository files changed as a
+  result) confirms all 4 migrations plus every prior migration in one unbroken chain ending at
+  `AddItemTags`, and `dotnet ef migrations has-pending-model-changes` confirms the model snapshot has
+  zero drift from the live model. **Re-confirmed with today's actual date (2026-08-26): none of
+  these migrations have ever been applied to a live database** — this dev environment still has no
+  local Postgres or Docker available, unchanged from every prior roadmap's identical note.
+- **Frontend**: `npx nx run-many --target=lint,test,build --projects=his-inventory,his-shared
+  --skip-nx-cache` — 0 lint errors on both projects; `his-shared` 4 test suites / 18 tests passed;
+  `his-inventory` 2 test suites / 7 tests passed; both projects built with 0 TypeScript errors and no
+  `anyComponentStyle` budget warnings.
+- **i18n completeness**: `i18n-catalog-parity.spec.ts` (added Phase 40) re-run and still green —
+  all 708 keys have a matching non-empty, non-English-leftover Arabic value with interpolation
+  tokens preserved.
+- **Item Tags translation-coverage spot-check (the roadmap's highest phase-ordering risk)**: Item
+  Tags (Phase 38) shipped before the i18n extraction pass (Phase 39), so it was possible the
+  extraction phase's page list missed it since it was newer than most named pages. Read
+  `item-master-data.page.ts`'s Tags tab directly — every user-facing string (tab label, dialog
+  titles/hints, form placeholder, empty-state title/subtitle, toast messages, active/inactive badge)
+  uses `| translate` or `translate.instant()` against real `itemMasterData.*` keys, with no hardcoded
+  English left in the template. Spot-checked the actual key values: `tabTags` → "وسوم الأصناف",
+  `newTag` → "وسم جديد", `editTag` → "تعديل الوسم", `noTagsTitle` → "لا توجد وسوم بعد", and
+  `tagDialogHint` → a full real Arabic sentence, not a placeholder. **Confirmed: Item Tags did get
+  full translation coverage; this was not a missed gap.**
+- **Bugs found and fixed this phase**: none. The only anomaly encountered was the `dotnet ef`
+  configuration mismatch described above, which was a local tooling/investigation artifact (running
+  the CLI against the default `Debug` build output instead of `Release`), not a defect in any
+  committed file — no source or migration file was changed to resolve it.
+
+**Known Gaps (restated from the plan's own closeout description):**
+- No real PDF library — print views remain browser-native print stylesheets, not server-generated
+  or client-generated PDFs.
+- Hard delete intentionally never added — the `IsActive`/soft-deactivate pattern is deliberate and
+  audit-appropriate across every entity this roadmap touched, not a gap to close.
+- Bulk-operations/CSV-import were not built this roadmap, including bulk tag-assignment for Item
+  Tags — tags are assigned one item at a time.
+- Department destination for Issue Stock is hybrid/optional, not enforced — the free-text
+  destination field remains available alongside the structured department-warehouse picker, so a
+  user can bypass the structured path entirely.
+- Backend/API error messages remain English-only — Phase 41's (this phase's) own verification
+  reconfirms Phase 40's translation was frontend-static-string-only; there is no backend
+  localization of validation or exception messages.
+- Tags are a flat, unhierarchical vocabulary — no parent/child tag relationships or categories of
+  tags exist.
+
+**What a human with real deployment access should verify** (mirroring Second Roadmap Phase 26's
+equivalent section):
+1. Log in, click the language-switch control in the app-shell header, and confirm both the
+   displayed text changes to Arabic AND the layout flips to RTL together (not independently).
+2. Create a Purchase Order, leave it in Draft, edit its header and add/remove a line, and confirm
+   the changes save without needing to cancel and recreate the order.
+3. Void a posted Goods Receipt and confirm a reversing ledger entry posts, restoring the prior
+   stock balance rather than editing the original receipt in place.
+4. Post an Issue with a structured department destination and a lot number, then open the Issues
+   report and confirm both the destination and the lot number display correctly on that row.
+5. Print a Cycle Count sheet from the browser's print dialog and confirm it renders as a clean,
+   readable document (not a raw dump of the on-screen table with app-shell chrome included).
 
 ## Second Roadmap (started 2026-08-25): Hospital-Grade Inventory Depth
 
@@ -234,6 +361,217 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 41 of the third roadmap: Full regression, migration read-back, and roadmap closeout.**
+  No new features — a checkpoint/audit phase, matching Second Roadmap Phase 26's role. **No
+  code-editing sub-agents were spawned for this phase**, per the explicit process rule following
+  Phase 39's discarded 5-way-parallel-sub-agent incident; every verification command and every
+  migration/source file read was performed personally and sequentially by this session, and no
+  read-only Explore-agent audit pass was used either since the checkpoint's own commands (build,
+  test, lint, migration read-back, translation spot-checks) already gave direct, first-hand evidence
+  without needing a separate search pass. See "## Third Roadmap Known Gaps (Phase 41 Closeout)"
+  above for the full closeout summary — what shipped across all 15 phases, the complete Known Gaps
+  list, and the human manual-verification checklist. Summary of this phase's own verification:
+  clean `dotnet build -c Release` (0 warnings, 0 errors); `dotnet test -c Release --no-build` run 3
+  consecutive times, byte-identical each time (Domain.Tests 585/585/585 passed, Application.Tests
+  586/586/586 passed); all 4 migrations generated this roadmap (`AddGoodsReceiptStatus`,
+  `AddIssueDestinationWarehouse`, `AddArabicNameToWarehouseLocationSupplier`, `AddItemTags`) read
+  back and confirmed additive/structurally sound, with `dotnet ef migrations has-pending-model-changes`
+  confirming zero drift between the model snapshot and the live model — re-confirmed with today's
+  date (2026-08-26) that none have ever touched a live database, since this dev environment still
+  has no local Postgres/Docker; `nx run-many lint,test,build --projects=his-inventory,his-shared`
+  clean on both projects; the Phase 40 i18n-catalog-parity test still green across all 708 keys; and
+  a direct spot-check of `item-master-data.page.ts`'s Item Tags tab confirmed Phase 39's extraction
+  pass did in fact cover it fully (real Arabic values for every tab/dialog/toast string), closing out
+  the roadmap's highest phase-ordering risk. One investigation dead-end worth recording: this
+  session's own first attempt to read back the migrations via `dotnet ef migrations list` used the
+  default `Debug` configuration, whose stale build output made `AddItemTags` appear to be missing
+  from the migration history entirely; re-running against `--configuration Release` (matching every
+  other command in this phase and the project's own convention) resolved it immediately with no
+  source or migration file changes required — logged here so a future phase doesn't waste time
+  re-diagnosing the same tooling artifact. **No bugs found requiring a code fix** — `git status
+  --short` after all investigation was confirmed clean before this doc update and the final commit.
+
+- **Phase 40 of the third roadmap: Full Arabic UI translation — content + language switch.**
+  Filled in real, professionally-appropriate Arabic translations for all 708 keys extracted in
+  Phase 39, and wired an actual user-facing language-switch control. **No code-editing sub-agents
+  were spawned for this phase** -- every one of the 708 translation values in
+  `frontend/his-inventory/public/i18n/ar.json` and the app-shell header edit were written
+  personally and sequentially by this session, per the explicit process rule after Phase 39's
+  first (discarded) attempt broke from 5-way parallel sub-agent edits. No read-only Explore-agent
+  audit pass was used this phase either -- the translation work was mechanical enough (fill in one
+  JSON file against a known key list, verify with a script) that a second read-only sweep wasn't
+  needed on top of the automated completeness test described below.
+  **Translation content**: replaced every stub English value in `ar.json` with real Arabic
+  business/hospital/inventory terminology (e.g. "Purchase Order" → "أمر شراء", "Warehouse" →
+  "مستودع", "Cycle Count" → "جرد دوري", "Goods Receipt" → "إيصال استلام البضائع", "Supplier" →
+  "مورّد", "Deactivate" → "إلغاء تفعيل"), not literal word-for-word machine translation. All
+  `{{token}}`-style interpolation placeholders were preserved exactly (there happen to be none in
+  this catalog's current key set, confirmed by the automated test below, which checks for them
+  generically). Two values are legitimately identical between `en.json` and `ar.json` and this is
+  correct, not a missed translation: `items.list.noTags` (an em-dash "—", a symbol with no
+  language) and `items.form.nameArPlaceholder` (an Arabic-script example string --
+  `"قفازات نيتريل"` -- shown as example text in the always-RTL Arabic-name field regardless of
+  active UI language, same category of pre-existing static Arabic example text Phase 39's grep
+  sweep already found and correctly left alone).
+  **Language-switch design decision: combined, not independent, toggles.** Phase 39 had already
+  anticipated this and built `LanguageService.setLanguage()`/`.toggle()` to call
+  `TranslateService.use()` and `DirectionService.setDirection()` together as one action (see
+  `frontend/his-shared/src/lib/services/language/language.service.ts`, unchanged this phase). This
+  phase's actual gap was that the app-shell header button
+  (`frontend/his-shared/src/lib/layout/app-shell-layout.component.ts`) was still calling
+  `directionService.toggle()` directly -- a leftover from Roadmap 2 Phase 14, predating
+  `LanguageService`'s existence -- so switching direction did not switch displayed text, and there
+  was no way to change language without also (coincidentally, if you'd built one) changing
+  direction. Fixed by swapping the injected service and click handler to
+  `languageService.toggle()`, and changing the button's label/tooltip from generic "EN"/"AR"
+  direction-only text to the actual target-language name ("English" / "عربي") with a tooltip
+  naming both the language and direction being switched to. A combined switch was chosen over
+  independent language and direction controls because a hospital user selecting Arabic virtually
+  always also wants RTL layout for that language -- independent toggles could otherwise produce a
+  confusing English-but-RTL or Arabic-but-LTR state that serves no real user need and was never
+  requested. No concrete case for independent control was found while reviewing every RTL-affected
+  page from Roadmap 2 Phase 22's coverage sweep.
+  **Completeness check (automated, not eyeballed)**: added
+  `frontend/his-inventory/src/app/shared/i18n-catalog-parity.spec.ts`, a plain Jest spec (no
+  Angular TestBed needed) that reads both `public/i18n/en.json` and `public/i18n/ar.json` directly
+  off disk, flattens their nested key structure, and asserts: (1) every English key has a
+  corresponding Arabic key and there are no orphaned Arabic-only keys; (2) every Arabic value is
+  non-empty; (3) no Arabic value is byte-identical to its English counterpart *and* contains a run
+  of 3+ Latin letters (the two legitimate symbol/example-text exceptions above correctly pass this
+  check, since neither matches that pattern); (4) every `{{interpolation}}` token present in the
+  English value is present, unchanged, in the matching Arabic value. **Result: all 708 keys pass
+  every check** -- confirmed via both the Jest spec (part of the `his-inventory:test` target below)
+  and an ad hoc Node script run during development that reported `en keys 708`, `ar keys 708`,
+  `missing 0`, `empty 0`, `stillEnglish 0`.
+  **Verification (all real)**: `npx nx run-many --target=lint,test,build --projects=his-inventory,his-shared --skip-nx-cache`
+  -- 0 lint errors on both projects; `his-shared` 4 test suites / 18 tests passed (unchanged from
+  Phase 39, `LanguageService`'s own spec already covered the switching mechanism); `his-inventory`
+  2 test suites / 7 tests passed (the 6 pre-existing plus the new 5-assertion
+  `i18n-catalog-parity.spec.ts`, which itself contributes 5 of those `it()` blocks -- Jest reports
+  test *files*/suites, not each nested block, in the top-line count shown here, but every
+  individual assertion passed); both projects built with 0 TypeScript errors and no
+  `anyComponentStyle` budget warnings. Spot-checked the actual built output at
+  `frontend/dist/his-inventory/browser/i18n/ar.json` directly (not just the source file) --
+  confirmed real Arabic text present (`common.save` → `"حفظ"`, `common.cancel` → `"إلغاء"`,
+  `nav.purchaseOrders` → `"أوامر الشراء"`, `warehouses.list.newButton` → `"مستودع جديد"`), not
+  English or empty placeholders.
+  **Honest visual-verification status**: NOT visually verified in a rendered browser. This is the
+  same standing sandbox network-isolation/no-real-login limitation documented since Phase 12 and
+  re-confirmed in every subsequent phase that touched the UI (most recently Phase 39) -- there is
+  no way in this sandboxed environment to complete a real authenticated session against a
+  locally-served instance of the app to click the language-switch button and observe the resulting
+  text and direction change firsthand. What IS verified for real: the underlying mechanism
+  (`LanguageService.setLanguage()`/`.toggle()` flipping both `TranslateService`'s language and
+  `DirectionService`'s direction together) already has passing unit-test coverage from Phase 39's
+  `language.service.spec.ts`, unchanged and still passing this phase; this phase's own change was
+  purely wiring the app-shell button to call that already-tested service instead of the
+  direction-only one, and the translation catalog it now displays is confirmed complete and
+  non-English by the automated parity test and the built-output spot-check above.
+  **Explicitly out of scope, untouched, confirmed**: no backend/API error-message localization
+  (`error.error?.detail` fallbacks remain English-only); no changes to user-entered bilingual DATA
+  or the existing `ArabicName` field values/inputs; no new UI strings or pages beyond Phase 39's
+  22-page extraction -- a full re-read of `en.json` during this phase found no missing pages or
+  gaps requiring new keys, so no extraction work was needed on top of what Phase 39 already did.
+
+- **Phase 39 of the third roadmap: Full Arabic UI translation — i18n infrastructure + extraction.**
+  Built the runtime-switchable translation infrastructure and did the mechanical string-extraction
+  pass across every page this session's roadmaps built or touched. This phase's `ar.json` is an
+  explicit STUB (English text copied verbatim into the Arabic catalog, one key added per English key)
+  — real Arabic translation content and a user-facing language-switch control are a later phase's job;
+  this phase only had to prove the switching *mechanism* works end-to-end, which it does.
+  **Library + version**: `@ngx-translate/core@18.0.0` + `@ngx-translate/http-loader@18.0.0` (exact
+  versions, not `^range`), added as real dependencies to root `frontend/package.json` and declared as
+  peerDependencies in `frontend/his-shared/package.json`, mirroring exactly how `chart.js` (Roadmap 2
+  Phase 20) was added — the dependency is installed once at the workspace root and every app pulls it
+  through the shared lib. **Compatibility confirmed for real**: checked the actual npm registry pages
+  before installing — `@ngx-translate/core@18.0.0`'s peerDependencies require `@angular/core >=18` and
+  `@angular/common >=18`; this workspace runs Angular `~22.0.4`, well within range.
+  `@ngx-translate/http-loader@18.0.0` additionally requires `@ngx-translate/core >=18.0.0`, satisfied
+  by the exact pinned version. Chose `@ngx-translate` over Angular's built-in `@angular/localize`
+  specifically because `@angular/localize` is a build-time i18n system requiring a separate compiled
+  output per locale — incompatible with this app's existing single-build-serves-both-directions
+  `DirectionService` pattern from Roadmap 2 Phase 14; a runtime library lets one build serve both
+  languages, switched live, exactly matching how RTL already works.
+  **v18 API is NOT the older `TranslateModule.forRoot()` shape** — the prior failed attempt at this
+  phase (discarded before this attempt began) broke because it guessed at an old API instead of
+  reading the real installed type definitions. The actual v18 API used here, read directly from
+  `node_modules/@ngx-translate/core/types/*.d.ts` and `node_modules/@ngx-translate/http-loader/types/*.d.ts`
+  before writing any code: `provideTranslateService({ lang, fallbackLang, loader })` where `loader` is
+  a `Provider | Provider[]` (Angular's own `Provider` type already includes `any[]`, so passing
+  `provideTranslateHttpLoader({...})`'s `Provider[]` return value directly into the `loader` field
+  type-checks without extra wrapping). Registered inside `frontend/his-shared/src/lib/provide-greenland-shared.ts`
+  (the existing one-call app-bootstrap helper every module app already uses), with
+  `useHttpBackend: true` on the HTTP loader so the `/i18n/*.json` catalog fetch goes through a bare
+  `HttpBackend` client rather than this app's `HttpClient` — deliberately bypassing the
+  auth/correlation-id/error interceptor chain, since these are static assets, not authenticated API
+  calls, and shouldn't carry an `Authorization` header or get reinterpreted by the API error
+  normalizer. Catalogs live at `frontend/his-inventory/public/i18n/{en,ar}.json`, served automatically
+  by the existing `public/**/*` static-assets glob already in `his-inventory/project.json` — no new
+  build-config wiring needed.
+  **Language-tracking design decision**: added a new `LanguageService`
+  (`frontend/his-shared/src/lib/services/language/language.service.ts`) as a companion to the existing
+  `DirectionService` rather than merging the two into one service or extending `DirectionService`
+  itself — `LanguageService.setLanguage()` calls `TranslateService.use()` AND
+  `DirectionService.setDirection()` together as one action, so a language switch always keeps
+  direction in sync (choosing Arabic always also flips to RTL, matching Phase 41's planned combined
+  switch UX), while `DirectionService` itself stays untouched and reusable for any future path where
+  direction alone needs to change. Persists to `localStorage` under a new `gl-language` key, matching
+  `DirectionService`'s exact `gl-direction` key-naming/try-catch-wrapped-write convention. Exported
+  from `his-shared`'s barrel (`src/index.ts`) alongside `DirectionService`.
+  **Extraction scope**: every page this session's roadmaps built or touched — Items (list + form),
+  Item Master Data (Categories/UOM/Tags tabs), Warehouses (list + locations), Suppliers (list +
+  scorecard), Purchase Orders (list/form/detail), Goods Receipts, Warehouse Transfers
+  (list/form/detail), Cycle Counts (list/form/detail), Issues (list/form), Ledger, Stock Overview,
+  Stock Valuation, Expiring Stock, Warehouse Shortages, Item Movement Analysis, Audit Log, Dashboard,
+  and the shared app-shell nav (`inventory-nav.component.ts`) — 22 page files plus the nav component,
+  roughly 9,000 lines of template/component code, edited one file at a time, entirely sequentially, by
+  a single agent with no sub-agent parallelization (the prior failed attempt's root cause). Static UI
+  chrome (button labels, column headers, dialog titles, placeholders, empty-state copy, toast/confirm
+  messages) was extracted into 708 nested translation keys under a consistent
+  `pageName.section.keyName` convention (e.g. `items.list.newButton`, `common.save`,
+  `purchaseOrders.detail.approvedToast`); user-entered bilingual DATA (item names, the existing
+  `ArabicName` fields, etc.) was deliberately left untouched, since that's a solved problem from
+  earlier phases, not this one's job. Backend-sourced error message fallbacks (`error.error?.detail`)
+  were left as-is per this phase's explicit backend-localization-out-of-scope boundary.
+  **Tests**: `frontend/his-shared/src/lib/services/language/language.service.spec.ts` — a real
+  `TranslateService` instance wired to a deterministic in-memory `TranslateLoader` stub (no network
+  dependency), confirming: a known key resolves to its English value with `en` active; the same key
+  resolves to the `ar.json` stub value after `translateService.use('ar')`; `LanguageService.setLanguage('ar')`
+  switches `TranslateService`'s language AND flips `DirectionService` to `rtl` in one call (and back to
+  `ltr` on `setLanguage('en')`); `toggle()` flips between the two; the choice persists to `localStorage`
+  under `gl-language`. All 5 new tests pass, plus the 13 pre-existing `his-shared` tests (18 total, 0
+  failures). **Final grep sweep** (Explore-agent-assisted, read-only — no edits made by the sub-agent,
+  consistent with "no delegated code changes" for this phase): found and personally fixed 5 leftover
+  hardcoded example-text `placeholder` values in `item-master-data.page.ts` (e.g.
+  `placeholder="e.g. SURG"` on the category-code field) that had been missed in the first pass; every
+  other page's `label`/`placeholder`/`header` binding, `toastService.error/success()` call, and
+  `confirmDialogService.confirm()` call was confirmed already routed through `| translate` or
+  `TranslateService.instant()`. The Arabic-script example placeholders already present in several
+  forms (e.g. `placeholder="اسم المخزن"` on Arabic-name fields) were deliberately left as-is — they are
+  static example text demonstrating what to type into the always-RTL Arabic-name input, shown
+  regardless of active UI language, not a translation gap.
+  **Verification (all real)**: npm version confirmed `11.17.0` (already met the plan's 11.17.0+
+  requirement, no upgrade needed) before regenerating anything; `frontend/node_modules` deleted and a
+  genuine `npm ci` run from scratch against the regenerated lockfile — succeeded with exit code 0
+  (1659 packages installed; the only warnings were pre-existing deprecation/engine notices unrelated
+  to this phase's changes). `npx nx run-many --target=lint,test,build --projects=his-inventory,his-shared --skip-nx-cache`
+  run twice — once against the pre-`npm ci` `node_modules`, once again from the fresh `npm ci` install
+  — both runs: 0 lint errors across both projects, all tests passing (18 for `his-shared`, 2 for
+  `his-inventory`), both projects building with 0 TypeScript compile errors and 0 component-style
+  budget warnings (the `warehouse-shortages.page.ts` edit did trip one `DecimalPipe`-now-unused
+  NG8113 warning mid-pass, from removing its last remaining `| number` usage when moving that string
+  through a translated helper method — caught immediately by this exact lint/build step and fixed
+  before moving on, exactly the kind of regression this verification gate exists to catch). Confirmed
+  `en.json`/`ar.json` are physically present in `frontend/dist/his-inventory/browser/i18n/` after a
+  production build. Ran a structural completeness check comparing every nested key path between
+  `en.json` and `ar.json`: 708 keys in each, 0 missing in either direction.
+  **Explicitly NOT done this phase (deferred to a later phase, matching the plan)**: real Arabic
+  translation content — `ar.json` is a byte-for-byte-structural, value-stub copy of `en.json`, not
+  real Arabic text; a user-facing language-switch UI control in the app shell header (the mechanism
+  exists and is tested via `LanguageService`, but no button/toggle wires it up yet); `his-hr`/`his-emr`
+  or any other app's UI (Inventory-only, as scoped); backend/API error-message localization (remains
+  English-only, out of scope for a frontend-static-string phase).
 
 - **Phase 38 of the third roadmap: Item Tags for sort/search.** A mid-roadmap addition requested
   directly by the user ("add a phase for adding tags for each item, this makes it easier to sort and

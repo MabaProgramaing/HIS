@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -30,6 +31,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -40,37 +42,37 @@ import { WarehouseService } from '../warehouses/warehouse.service';
       <div class="stock-valuation">
         <header class="stock-valuation__header">
           <div>
-            <h1>Stock Valuation</h1>
+            <h1>{{ 'stockValuation.title' | translate }}</h1>
             <p class="stock-valuation__subtitle">
-              Estimated value of on-hand stock, by item and warehouse.
+              {{ 'stockValuation.subtitle' | translate }}
             </p>
           </div>
         </header>
 
         <p-message severity="warn" [closable]="false" styleClass="stock-valuation__disclaimer">
-          <strong>Approximate valuation.</strong>
-          {{ report()?.approximationNote ?? 'Estimated using each item\\'s last known unit cost x current on-hand quantity. This is not true FIFO or weighted-average costing.' }}
+          <strong>{{ 'stockValuation.approximateValuation' | translate }}</strong>
+          {{ report()?.approximationNote ?? ('stockValuation.approximationNoteDefault' | translate) }}
         </p-message>
 
         <div class="inventory-kpi-grid">
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
-              Estimated Total Value
+              {{ 'stockValuation.estimatedTotalValue' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ report()?.summary?.totalEstimatedValue ?? 0 | number: '1.2-2' }}</span>
           </div>
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-list" aria-hidden="true"></i></span>
-              Stocked Lines
+              {{ 'stockValuation.stockedLines' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ report()?.summary?.totalRows ?? 0 }}</span>
           </div>
           <div class="inventory-kpi-card inventory-kpi-card--warning">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-question-circle" aria-hidden="true"></i></span>
-              Unknown Cost
+              {{ 'stockValuation.unknownCost' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ report()?.summary?.rowsWithUnknownCost ?? 0 }}</span>
           </div>
@@ -81,7 +83,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             <p-inputicon styleClass="pi pi-search" />
             <input
               pInputText
-              placeholder="Search by item code or name..."
+              [placeholder]="'stockValuation.searchPlaceholder' | translate"
               [ngModel]="search()"
               (ngModelChange)="onSearchChange($event)"
             />
@@ -93,7 +95,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             optionValue="value"
             [ngModel]="warehouseId()"
             (ngModelChange)="onWarehouseChange($event)"
-            placeholder="All warehouses"
+            [placeholder]="'stockOverview.allWarehouses' | translate"
           />
         </div>
 
@@ -101,11 +103,11 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           <p-table [value]="report()?.lines ?? []" [loading]="loading()" dataKey="itemId" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Item</th>
-                <th>Warehouse</th>
-                <th class="stock-valuation__qty-col">On Hand</th>
-                <th class="stock-valuation__qty-col">Unit Cost</th>
-                <th class="stock-valuation__qty-col">Estimated Value</th>
+                <th>{{ 'common.item' | translate }}</th>
+                <th>{{ 'common.warehouse' | translate }}</th>
+                <th class="stock-valuation__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
+                <th class="stock-valuation__qty-col">{{ 'stockValuation.unitCost' | translate }}</th>
+                <th class="stock-valuation__qty-col">{{ 'stockValuation.estimatedValue' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-line>
@@ -120,7 +122,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                   @if (line.hasKnownCost) {
                     {{ line.unitCost | number: '1.2-2' }}
                   } @else {
-                    <p-tag severity="warn" value="Unknown" />
+                    <p-tag severity="warn" [value]="'stockValuation.unknown' | translate" />
                   }
                 </td>
                 <td class="stock-valuation__qty-col">
@@ -137,8 +139,8 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                 <td colspan="5">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">No stock on hand</p>
-                    <p class="inventory-empty__subtitle">There is currently no stock to valuate for this filter.</p>
+                    <p class="inventory-empty__title">{{ 'stockValuation.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'stockValuation.emptySubtitle' | translate }}</p>
                   </div>
                 </td>
               </tr>
@@ -154,13 +156,14 @@ export class StockValuationPage {
   private readonly ledgerService = inject(LedgerService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly report = signal<StockValuationReport | null>(null);
   protected readonly loading = signal(false);
   protected readonly search = signal('');
   protected readonly warehouseId = signal<string | null>(null);
   protected readonly warehouseOptions = signal<{ label: string; value: string | null }[]>([
-    { label: 'All warehouses', value: null },
+    { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
   ]);
 
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
@@ -168,7 +171,7 @@ export class StockValuationPage {
   constructor() {
     this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {
       this.warehouseOptions.set([
-        { label: 'All warehouses', value: null },
+        { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
         ...warehouses.map((w) => ({ label: `${w.code} — ${w.name}`, value: w.id })),
       ]);
     });
@@ -196,7 +199,7 @@ export class StockValuationPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load stock valuation.');
+        this.toastService.error(this.translate.instant('stockValuation.loadError'));
         this.loading.set(false);
       },
     });

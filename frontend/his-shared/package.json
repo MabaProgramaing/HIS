@@ -11,7 +11,9 @@
     "@angular/platform-browser": "~22.0.4",
     "@primeuix/themes": "2.0.3",
     "@primeng/themes": "^21.0.4",
-    "chart.js": "^4.5.1"
+    "chart.js": "^4.5.1",
+    "@ngx-translate/core": "18.0.0",
+    "@ngx-translate/http-loader": "18.0.0"
   },
   "sideEffects": false
 }

@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
@@ -30,6 +31,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     InventoryNavComponent,
     SelectModule,
     TableModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -40,19 +42,19 @@ import { WarehouseService } from '../warehouses/warehouse.service';
       <div class="issues-list">
         <header class="issues-list__header">
           <div>
-            <h1>Issues</h1>
+            <h1>{{ 'nav.issues' | translate }}</h1>
             <p class="issues-list__subtitle">
-              Stock issued out to departments and requesters, drawn from the inventory ledger.
+              {{ 'issuesList.subtitle' | translate }}
             </p>
           </div>
           @if (permissionService.hasPermission('inventory:ledger:write')) {
-            <p-button icon="pi pi-arrow-up-right" label="Issue Stock" routerLink="/issues/new" />
+            <p-button icon="pi pi-arrow-up-right" [label]="'issues.form.issueStock' | translate" routerLink="/issues/new" />
           }
         </header>
 
         <div class="issues-list__filters">
           <label class="issues-list__filter-field" for="issues-from-date">
-            <span class="issues-list__filter-label">From</span>
+            <span class="issues-list__filter-label">{{ 'auditLog.fromDate' | translate }}</span>
             <p-datepicker
               inputId="issues-from-date"
               [ngModel]="fromDate()"
@@ -63,7 +65,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           </label>
 
           <label class="issues-list__filter-field" for="issues-to-date">
-            <span class="issues-list__filter-label">To</span>
+            <span class="issues-list__filter-label">{{ 'auditLog.toDate' | translate }}</span>
             <p-datepicker
               inputId="issues-to-date"
               [ngModel]="toDate()"
@@ -79,7 +81,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             optionValue="value"
             [ngModel]="warehouseId()"
             (ngModelChange)="onWarehouseChange($event)"
-            placeholder="All warehouses"
+            [placeholder]="'stockOverview.allWarehouses' | translate"
           />
 
           <p-select
@@ -88,7 +90,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             optionValue="value"
             [ngModel]="destinationWarehouseId()"
             (ngModelChange)="onDestinationWarehouseChange($event)"
-            placeholder="All departments"
+            [placeholder]="'issuesList.allDepartments' | translate"
           />
 
           <p-select
@@ -99,17 +101,17 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             filterBy="label"
             [ngModel]="itemId()"
             (ngModelChange)="onItemChange($event)"
-            placeholder="All items"
+            [placeholder]="'issuesList.allItems' | translate"
           />
 
           <label class="issues-list__filter-field" for="issues-executed-by">
-            <span class="issues-list__filter-label">Executed By</span>
+            <span class="issues-list__filter-label">{{ 'issuesList.executedBy' | translate }}</span>
             <input
               pInputText
               id="issues-executed-by"
               [ngModel]="executedBy()"
               (ngModelChange)="onExecutedByChange($event)"
-              placeholder="Search by user..."
+              [placeholder]="'issuesList.executedByPlaceholder' | translate"
             />
           </label>
         </div>
@@ -119,7 +121,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             severity="secondary"
             [outlined]="true"
             icon="pi pi-download"
-            label="Export CSV"
+            [label]="'common.exportCsv' | translate"
             [disabled]="issues().length === 0"
             (onClick)="exportIssuesCsv()"
           />
@@ -129,14 +131,14 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           <p-table [value]="issues()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Date &amp; Time</th>
-                <th>Item</th>
-                <th>Warehouse</th>
-                <th class="issues-list__qty-col">Quantity</th>
-                <th>Department</th>
-                <th>Lot / Expiry</th>
-                <th>Reason</th>
-                <th>Executed By</th>
+                <th>{{ 'auditLog.dateAndTime' | translate }}</th>
+                <th>{{ 'common.item' | translate }}</th>
+                <th>{{ 'common.warehouse' | translate }}</th>
+                <th class="issues-list__qty-col">{{ 'common.quantity' | translate }}</th>
+                <th>{{ 'issues.form.department' | translate }}</th>
+                <th>{{ 'issuesList.lotExpiry' | translate }}</th>
+                <th>{{ 'issues.form.reason' | translate }}</th>
+                <th>{{ 'issuesList.executedBy' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-issue>
@@ -153,7 +155,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                   @if (issue.lotNumber || issue.expiryDate) {
                     {{ issue.lotNumber || '—' }}
                     @if (issue.expiryDate) {
-                      (exp. {{ issue.expiryDate | date: 'yyyy-MM-dd' }})
+                      ({{ 'issuesList.expAbbrev' | translate }} {{ issue.expiryDate | date: 'yyyy-MM-dd' }})
                     }
                   } @else {
                     —
@@ -168,9 +170,9 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                 <td colspan="8">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-arrow-up-right" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">No issues recorded</p>
+                    <p class="inventory-empty__title">{{ 'issuesList.emptyTitle' | translate }}</p>
                     <p class="inventory-empty__subtitle">
-                      Use "Issue Stock" above to record stock given out to a department or requester.
+                      {{ 'issuesList.emptySubtitle' | translate }}
                     </p>
                   </div>
                 </td>
@@ -180,7 +182,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
 
           @if (hasMore()) {
             <div class="issues-list__load-more">
-              <p-button severity="secondary" [outlined]="true" label="Load More" [loading]="loading()" (onClick)="loadMore()" />
+              <p-button severity="secondary" [outlined]="true" [label]="'auditLog.loadMore' | translate" [loading]="loading()" (onClick)="loadMore()" />
             </div>
           }
         </div>
@@ -194,6 +196,7 @@ export class IssuesListPage {
   private readonly itemService = inject(ItemService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly issues = signal<IssueLine[]>([]);
@@ -206,23 +209,25 @@ export class IssuesListPage {
   protected readonly itemId = signal<string | null>(null);
   protected readonly executedBy = signal<string | null>(null);
   protected readonly warehouseOptions = signal<{ label: string; value: string | null }[]>([
-    { label: 'All warehouses', value: null },
+    { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
   ]);
   protected readonly departmentOptions = signal<{ label: string; value: string | null }[]>([
-    { label: 'All departments', value: null },
+    { label: this.translate.instant('issuesList.allDepartments'), value: null },
   ]);
-  protected readonly itemOptions = signal<{ label: string; value: string | null }[]>([{ label: 'All items', value: null }]);
+  protected readonly itemOptions = signal<{ label: string; value: string | null }[]>([
+    { label: this.translate.instant('issuesList.allItems'), value: null },
+  ]);
 
   private nextCursor: string | null = null;
 
   constructor() {
     this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {
       this.warehouseOptions.set([
-        { label: 'All warehouses', value: null },
+        { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
         ...warehouses.map((w) => ({ label: `${w.code} — ${w.name}`, value: w.id })),
       ]);
       this.departmentOptions.set([
-        { label: 'All departments', value: null },
+        { label: this.translate.instant('issuesList.allDepartments'), value: null },
         ...warehouses
           .filter((w) => w.type === 'DepartmentalStore')
           .map((w) => ({ label: `${w.code} — ${w.name}`, value: w.id })),
@@ -231,7 +236,7 @@ export class IssuesListPage {
 
     this.itemService.list(null, null, 200).subscribe((page) => {
       this.itemOptions.set([
-        { label: 'All items', value: null },
+        { label: this.translate.instant('issuesList.allItems'), value: null },
         ...page.items.map((item: Item) => ({ label: `${item.code} — ${item.name}`, value: item.id })),
       ]);
     });
@@ -311,7 +316,7 @@ export class IssuesListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load issues.');
+        this.toastService.error(this.translate.instant('issuesList.loadError'));
         this.loading.set(false);
       },
     });
@@ -326,16 +331,16 @@ export class IssuesListPage {
     }
 
     const header = [
-      'Date & Time',
-      'Item Code',
-      'Item Name',
-      'Source Warehouse',
-      'Quantity',
-      'Destination Department',
-      'Lot Number',
-      'Expiry Date',
-      'Reason',
-      'Executed By',
+      this.translate.instant('auditLog.dateAndTime'),
+      this.translate.instant('issuesList.csvItemCode'),
+      this.translate.instant('issuesList.csvItemName'),
+      this.translate.instant('issuesList.csvSourceWarehouse'),
+      this.translate.instant('common.quantity'),
+      this.translate.instant('issuesList.csvDestinationDepartment'),
+      this.translate.instant('issuesList.csvLotNumber'),
+      this.translate.instant('issuesList.csvExpiryDate'),
+      this.translate.instant('issues.form.reason'),
+      this.translate.instant('issuesList.executedBy'),
     ];
     const csvRows = rows.map((issue) => [
       new Date(issue.createdAt).toISOString(),
@@ -381,7 +386,7 @@ export class IssuesListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load more issues.');
+        this.toastService.error(this.translate.instant('issuesList.loadMoreError'));
         this.loading.set(false);
       },
     });

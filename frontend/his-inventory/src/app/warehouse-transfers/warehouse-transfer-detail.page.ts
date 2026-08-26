@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -12,7 +13,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
 @Component({
   selector: 'his-inventory-warehouse-transfer-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, DatePipe, ButtonModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, DatePipe, ButtonModule, TableModule, TagModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,7 +26,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             severity="secondary"
             [text]="true"
             icon="pi pi-arrow-left"
-            label="Back to Warehouse Transfers"
+            [label]="'warehouseTransfers.detail.back' | translate"
             routerLink="/warehouse-transfers"
           />
 
@@ -36,25 +37,25 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             </div>
 
             <dl class="warehouse-transfer-detail__meta">
-              <dt>Source Warehouse</dt>
+              <dt>{{ 'warehouseTransfers.detail.sourceWarehouse' | translate }}</dt>
               <dd>{{ transfer.sourceWarehouseName }}</dd>
-              <dt>Destination Warehouse</dt>
+              <dt>{{ 'warehouseTransfers.detail.destinationWarehouse' | translate }}</dt>
               <dd>{{ transfer.destinationWarehouseName }}</dd>
-              <dt>Reference</dt>
+              <dt>{{ 'warehouseTransfers.detail.reference' | translate }}</dt>
               <dd>{{ transfer.referenceNumber || '—' }}</dd>
-              <dt>Created</dt>
+              <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
               <dd>{{ transfer.createdAt | date: 'medium' }}</dd>
             </dl>
           </header>
 
-          <div class="warehouse-transfer-detail__section-title">Transfer Lines</div>
+          <div class="warehouse-transfer-detail__section-title">{{ 'warehouseTransfers.detail.transferLines' | translate }}</div>
 
           <div class="warehouse-transfer-detail__card">
             <p-table [value]="transfer.lines" dataKey="id" styleClass="inventory-table">
               <ng-template #header>
                 <tr>
-                  <th>Item</th>
-                  <th>Quantity</th>
+                  <th>{{ 'common.item' | translate }}</th>
+                  <th>{{ 'common.quantity' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-line>
@@ -69,12 +70,12 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
       } @else if (loadError()) {
         <div class="inventory-empty">
           <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
-          <p class="inventory-empty__title">Failed to load this warehouse transfer</p>
+          <p class="inventory-empty__title">{{ 'warehouseTransfers.detail.loadFailedTitle' | translate }}</p>
           <p class="inventory-empty__subtitle">{{ loadError() }}</p>
-          <p-button severity="secondary" [outlined]="true" label="Retry" (onClick)="retry()" />
+          <p-button severity="secondary" [outlined]="true" [label]="'warehouseTransfers.detail.retry' | translate" (onClick)="retry()" />
         </div>
       } @else {
-        <p>Loading...</p>
+        <p>{{ 'common.loading' | translate }}</p>
       }
     </gl-app-shell-layout>
   `,
@@ -84,6 +85,7 @@ export class WarehouseTransferDetailPage {
   private readonly warehouseTransferService = inject(WarehouseTransferService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
 
   protected readonly transfer = signal<WarehouseTransfer | null>(null);
   protected readonly loadError = signal<string | null>(null);
@@ -109,8 +111,8 @@ export class WarehouseTransferDetailPage {
     this.warehouseTransferService.getById(id).subscribe({
       next: (transfer) => this.transfer.set(transfer),
       error: () => {
-        this.toastService.error('Failed to load warehouse transfer.');
-        this.loadError.set('The transfer could not be loaded. It may not exist, or there was a network problem.');
+        this.toastService.error(this.translate.instant('warehouseTransfers.detail.loadErrorToast'));
+        this.loadError.set(this.translate.instant('warehouseTransfers.detail.loadErrorDetail'));
       },
     });
   }

@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, PermissionService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
@@ -32,6 +33,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
     TableModule,
     TagModule,
     PrintableDocumentComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -45,24 +47,24 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             severity="secondary"
             [text]="true"
             icon="pi pi-arrow-left"
-            label="Back to Cycle Counts"
+            [label]="'cycleCounts.form.back' | translate"
             routerLink="/cycle-counts"
           />
 
           <header class="cycle-count-detail__header">
             <div class="cycle-count-detail__title-row">
               <h1>{{ cycleCount.number }}</h1>
-              <p-tag class="cycle-count-detail__status" [severity]="statusSeverity(cycleCount.status)" [value]="cycleCount.status" />
+              <p-tag class="cycle-count-detail__status" [severity]="statusSeverity(cycleCount.status)" [value]="statusLabel(cycleCount.status)" />
             </div>
 
             <dl class="cycle-count-detail__meta">
-              <dt>Warehouse</dt>
+              <dt>{{ 'common.warehouse' | translate }}</dt>
               <dd>{{ cycleCount.warehouseName }}</dd>
-              <dt>Scheduled Date</dt>
+              <dt>{{ 'cycleCounts.form.scheduledDate' | translate }}</dt>
               <dd>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</dd>
-              <dt>Notes</dt>
+              <dt>{{ 'cycleCounts.form.notes' | translate }}</dt>
               <dd>{{ cycleCount.notes || '—' }}</dd>
-              <dt>Created</dt>
+              <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
               <dd>{{ cycleCount.createdAt | date: 'medium' }}</dd>
             </dl>
 
@@ -71,17 +73,17 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
                 severity="secondary"
                 [outlined]="true"
                 icon="pi pi-print"
-                label="Print Count Sheet"
+                [label]="'cycleCounts.detail.printCountSheet' | translate"
                 (onClick)="print()"
               />
               @if (cycleCount.status === 'Planned' && permissionService.hasPermission('inventory:cycle-counts:write')) {
-                <p-button icon="pi pi-play" label="Start Count" [loading]="actionInFlight()" (onClick)="start()" />
-                <p-button severity="danger" [outlined]="true" icon="pi pi-times" label="Cancel" [loading]="actionInFlight()" (onClick)="cancel()" />
+                <p-button icon="pi pi-play" [label]="'cycleCounts.detail.startCount' | translate" [loading]="actionInFlight()" (onClick)="start()" />
+                <p-button severity="danger" [outlined]="true" icon="pi pi-times" [label]="'common.cancel' | translate" [loading]="actionInFlight()" (onClick)="cancel()" />
               }
               @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
                 <p-button
                   icon="pi pi-save"
-                  label="Save Counts"
+                  [label]="'cycleCounts.detail.saveCounts' | translate"
                   [loading]="actionInFlight()"
                   [disabled]="!hasUnsavedChanges()"
                   (onClick)="saveCounts()"
@@ -89,30 +91,30 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
                 <p-button
                   severity="success"
                   icon="pi pi-check"
-                  label="Complete Count"
+                  [label]="'cycleCounts.detail.completeCount' | translate"
                   [loading]="actionInFlight()"
                   [disabled]="!allLinesCounted()"
                   (onClick)="complete()"
                 />
-                <p-button severity="danger" [outlined]="true" icon="pi pi-times" label="Cancel" [loading]="actionInFlight()" (onClick)="cancel()" />
+                <p-button severity="danger" [outlined]="true" icon="pi pi-times" [label]="'common.cancel' | translate" [loading]="actionInFlight()" (onClick)="cancel()" />
               }
             </div>
 
             @if (cycleCount.status === 'InProgress' && !allLinesCounted()) {
-              <p class="cycle-count-detail__hint">Every line must have a counted quantity before this count can be completed.</p>
+              <p class="cycle-count-detail__hint">{{ 'cycleCounts.detail.allLinesRequiredHint' | translate }}</p>
             }
           </header>
 
-          <div class="cycle-count-detail__section-title">Count Sheet</div>
+          <div class="cycle-count-detail__section-title">{{ 'cycleCounts.detail.countSheet' | translate }}</div>
 
           <div class="cycle-count-detail__card">
             <p-table [value]="lineRows()" dataKey="id" styleClass="inventory-table">
               <ng-template #header>
                 <tr>
-                  <th>Item</th>
-                  <th>Expected Quantity</th>
-                  <th>Counted Quantity</th>
-                  <th>Variance</th>
+                  <th>{{ 'common.item' | translate }}</th>
+                  <th>{{ 'cycleCounts.detail.expectedQuantity' | translate }}</th>
+                  <th>{{ 'cycleCounts.detail.countedQuantity' | translate }}</th>
+                  <th>{{ 'cycleCounts.detail.variance' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-line>
@@ -144,24 +146,24 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
 
         <div class="print-only">
           <gl-printable-document
-            title="Cycle Count Sheet {{ cycleCount.number }}"
-            subtitle="Walk the warehouse with this sheet and record counted quantities by hand."
+            [title]="printTitle(cycleCount)"
+            [subtitle]="'cycleCounts.detail.printSubtitle' | translate"
           >
             <dl class="cycle-count-detail__print-meta">
-              <dt>Warehouse</dt>
+              <dt>{{ 'common.warehouse' | translate }}</dt>
               <dd>{{ cycleCount.warehouseName }}</dd>
-              <dt>Scheduled Date</dt>
+              <dt>{{ 'cycleCounts.form.scheduledDate' | translate }}</dt>
               <dd>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</dd>
             </dl>
 
             <table class="cycle-count-detail__print-table">
               <thead>
                 <tr>
-                  <th>Item Code</th>
-                  <th>Item Name</th>
-                  <th>Expected Quantity</th>
-                  <th>Counted Quantity</th>
-                  <th>Variance</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'cycleCounts.detail.expectedQuantity' | translate }}</th>
+                  <th>{{ 'cycleCounts.detail.countedQuantity' | translate }}</th>
+                  <th>{{ 'cycleCounts.detail.variance' | translate }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -181,12 +183,12 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
       } @else if (loadError()) {
         <div class="inventory-empty">
           <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
-          <p class="inventory-empty__title">Failed to load this cycle count</p>
+          <p class="inventory-empty__title">{{ 'cycleCounts.detail.loadFailedTitle' | translate }}</p>
           <p class="inventory-empty__subtitle">{{ loadError() }}</p>
-          <p-button severity="secondary" [outlined]="true" label="Retry" (onClick)="retry()" />
+          <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="retry()" />
         </div>
       } @else {
-        <p>Loading...</p>
+        <p>{{ 'common.loading' | translate }}</p>
       }
     </gl-app-shell-layout>
   `,
@@ -196,7 +198,15 @@ export class CycleCountDetailPage {
   private readonly cycleCountService = inject(CycleCountService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
+
+  private readonly statusLabelKeyByValue: Record<CycleCountStatus, string> = {
+    Planned: 'cycleCounts.list.statusPlanned',
+    InProgress: 'cycleCounts.list.statusInProgress',
+    Completed: 'cycleCounts.list.statusCompleted',
+    Cancelled: 'cycleCounts.list.statusCancelled',
+  };
 
   protected readonly cycleCount = signal<CycleCount | null>(null);
   protected readonly loadError = signal<string | null>(null);
@@ -229,6 +239,14 @@ export class CycleCountDetailPage {
     return STATUS_SEVERITY[status];
   }
 
+  protected statusLabel(status: CycleCountStatus): string {
+    return this.translate.instant(this.statusLabelKeyByValue[status]);
+  }
+
+  protected printTitle(cycleCount: CycleCount): string {
+    return `${this.translate.instant('cycleCounts.detail.printTitlePrefix')} ${cycleCount.number}`;
+  }
+
   protected print(): void {
     window.print();
   }
@@ -255,11 +273,11 @@ export class CycleCountDetailPage {
 
     this.cycleCountService.start(id).subscribe({
       next: () => {
-        this.toastService.success('Cycle count started.');
+        this.toastService.success(this.translate.instant('cycleCounts.detail.startedToast'));
         this.load(id);
       },
       error: (error: { error?: { detail?: string } }) => {
-        this.toastService.error(error.error?.detail ?? 'Failed to start cycle count.');
+        this.toastService.error(error.error?.detail ?? this.translate.instant('cycleCounts.detail.startError'));
         this.actionInFlight.set(false);
       },
     });
@@ -285,11 +303,11 @@ export class CycleCountDetailPage {
 
     this.cycleCountService.recordLines(id, lines).subscribe({
       next: () => {
-        this.toastService.success('Counted quantities saved.');
+        this.toastService.success(this.translate.instant('cycleCounts.detail.savedToast'));
         this.load(id);
       },
       error: (error: { error?: { detail?: string } }) => {
-        this.toastService.error(error.error?.detail ?? 'Failed to save counted quantities.');
+        this.toastService.error(error.error?.detail ?? this.translate.instant('cycleCounts.detail.saveError'));
         this.actionInFlight.set(false);
       },
     });
@@ -306,11 +324,11 @@ export class CycleCountDetailPage {
 
     this.cycleCountService.complete(id, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Cycle count completed. Variance adjustments have been posted.');
+        this.toastService.success(this.translate.instant('cycleCounts.detail.completedToast'));
         this.load(id);
       },
       error: (error: { error?: { detail?: string } }) => {
-        this.toastService.error(error.error?.detail ?? 'Failed to complete cycle count.');
+        this.toastService.error(error.error?.detail ?? this.translate.instant('cycleCounts.detail.completeError'));
         this.actionInFlight.set(false);
       },
     });
@@ -327,11 +345,11 @@ export class CycleCountDetailPage {
 
     this.cycleCountService.cancel(id).subscribe({
       next: () => {
-        this.toastService.success('Cycle count cancelled.');
+        this.toastService.success(this.translate.instant('cycleCounts.detail.cancelledToast'));
         this.load(id);
       },
       error: (error: { error?: { detail?: string } }) => {
-        this.toastService.error(error.error?.detail ?? 'Failed to cancel cycle count.');
+        this.toastService.error(error.error?.detail ?? this.translate.instant('cycleCounts.detail.cancelError'));
         this.actionInFlight.set(false);
       },
     });
@@ -347,9 +365,9 @@ export class CycleCountDetailPage {
         this.actionInFlight.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load cycle count.');
+        this.toastService.error(this.translate.instant('cycleCounts.detail.loadErrorToast'));
         this.actionInFlight.set(false);
-        this.loadError.set('The cycle count could not be loaded. It may not exist, or there was a network problem.');
+        this.loadError.set(this.translate.instant('cycleCounts.detail.loadErrorDetail'));
       },
     });
   }

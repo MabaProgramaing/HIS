@@ -9,6 +9,7 @@ import {
   PrintableDocumentComponent,
   ToastService,
 } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -41,6 +42,7 @@ import { PurchaseOrderService } from './purchase-order.service';
     TableModule,
     TagModule,
     PrintableDocumentComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -54,22 +56,22 @@ import { PurchaseOrderService } from './purchase-order.service';
             severity="secondary"
             [text]="true"
             icon="pi pi-arrow-left"
-            label="Back to Purchase Orders"
+            [label]="'purchaseOrders.form.backToOrders' | translate"
             routerLink="/purchase-orders"
           />
 
           <header class="purchase-order-detail__header">
             <div class="purchase-order-detail__title-row">
               <h1>{{ order.number }}</h1>
-              <p-tag class="purchase-order-detail__status" [severity]="severity(order.status)" [value]="order.status" />
+              <p-tag class="purchase-order-detail__status" [severity]="severity(order.status)" [value]="statusLabel(order.status)" />
             </div>
 
             <dl class="purchase-order-detail__meta">
-              <dt>Supplier</dt>
+              <dt>{{ 'common.supplier' | translate }}</dt>
               <dd>{{ order.supplierName }}</dd>
-              <dt>Warehouse</dt>
+              <dt>{{ 'common.warehouse' | translate }}</dt>
               <dd>{{ order.warehouseName }}</dd>
-              <dt>Created</dt>
+              <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
               <dd>{{ order.createdAt | date: 'medium' }}</dd>
             </dl>
 
@@ -78,7 +80,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                 severity="secondary"
                 [outlined]="true"
                 icon="pi pi-print"
-                label="Print"
+                [label]="'goodsReceipts.list.print' | translate"
                 (onClick)="print()"
               />
               @if (order.status === 'Draft') {
@@ -87,39 +89,39 @@ import { PurchaseOrderService } from './purchase-order.service';
                     severity="secondary"
                     [outlined]="true"
                     icon="pi pi-pencil"
-                    label="Edit"
+                    [label]="'common.edit' | translate"
                     [routerLink]="['/purchase-orders', order.id, 'edit']"
                   />
                 }
                 @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
-                  <p-button [loading]="actioning()" label="Submit" (onClick)="submit(order.id)" />
-                  <p-button severity="danger" [outlined]="true" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
+                  <p-button [loading]="actioning()" [label]="'purchaseOrders.detail.submit' | translate" (onClick)="submit(order.id)" />
+                  <p-button severity="danger" [outlined]="true" [loading]="actioning()" [label]="'common.cancel' | translate" (onClick)="cancel(order.id)" />
                 }
               }
               @if (order.status === 'Submitted' && permissionService.hasPermission('inventory:purchase-orders:write')) {
-                <p-button [loading]="actioning()" label="Approve" (onClick)="approve(order.id)" />
-                <p-button severity="danger" [outlined]="true" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
+                <p-button [loading]="actioning()" [label]="'purchaseOrders.detail.approve' | translate" (onClick)="approve(order.id)" />
+                <p-button severity="danger" [outlined]="true" [loading]="actioning()" [label]="'common.cancel' | translate" (onClick)="cancel(order.id)" />
               }
               @if (
                 (order.status === 'Approved' || order.status === 'PartiallyReceived') &&
                 permissionService.hasPermission('inventory:purchase-orders:write')
               ) {
-                <p-button severity="danger" [outlined]="true" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
+                <p-button severity="danger" [outlined]="true" [loading]="actioning()" [label]="'common.cancel' | translate" (onClick)="cancel(order.id)" />
               }
             </div>
           </header>
 
-          <div class="purchase-order-detail__section-title">Order Lines</div>
+          <div class="purchase-order-detail__section-title">{{ 'purchaseOrders.detail.orderLines' | translate }}</div>
 
           <div class="purchase-order-detail__card">
             <p-table [value]="order.lines" dataKey="id" styleClass="inventory-table">
               <ng-template #header>
                 <tr>
-                  <th>Item</th>
-                  <th>Ordered</th>
-                  <th>Bonus</th>
-                  <th>Received</th>
-                  <th>Remaining</th>
+                  <th>{{ 'common.item' | translate }}</th>
+                  <th>{{ 'purchaseOrders.detail.ordered' | translate }}</th>
+                  <th>{{ 'goodsReceipts.list.bonus' | translate }}</th>
+                  <th>{{ 'purchaseOrders.detail.received' | translate }}</th>
+                  <th>{{ 'purchaseOrders.detail.remaining' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-line>
@@ -135,61 +137,61 @@ import { PurchaseOrderService } from './purchase-order.service';
           </div>
 
           @if (canReceive(order) && permissionService.hasPermission('inventory:goods-receipts:write')) {
-            <p-card header="Receive Goods">
+            <p-card [header]="'purchaseOrders.detail.receiveGoods' | translate">
               <p class="purchase-order-detail__section-hint">
-                Enter received quantities for the remaining lines. Leave a line at zero to skip it.
+                {{ 'purchaseOrders.detail.receiveGoodsHint' | translate }}
               </p>
               <form [formGroup]="receiveForm" (ngSubmit)="receiveGoods(order.id)" class="purchase-order-detail__receive-form">
                 <label class="purchase-order-detail__field" for="po-detail-reference">
-                  Reference Number
+                  {{ 'warehouseTransfers.form.referenceNumber' | translate }}
                   <input id="po-detail-reference" pInputText formControlName="referenceNumber" />
                 </label>
 
                 <div formArrayName="lines">
                   @for (lineGroup of receiveLines.controls; track $index; let i = $index) {
                     <div [formGroupName]="i" class="purchase-order-detail__receive-line">
-                      <span>{{ remainingLines()[i].itemCode }} (remaining: {{ remainingLines()[i].remaining }})</span>
+                      <span>{{ remainingLines()[i].itemCode }} ({{ 'purchaseOrders.detail.remaining' | translate }}: {{ remainingLines()[i].remaining }})</span>
 
                       <label class="purchase-order-detail__checkbox" [attr.for]="'po-detail-line-cartons-' + i">
                         <p-checkbox [inputId]="'po-detail-line-cartons-' + i" formControlName="enterInCartons" [binary]="true" />
-                        By carton
+                        {{ 'purchaseOrders.detail.byCarton' | translate }}
                       </label>
 
                       @if (lineGroup.value.enterInCartons) {
                         <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-qty-ctn-' + i">
-                          Quantity (cartons)
+                          {{ 'purchaseOrders.form.quantityCartons' | translate }}
                           <input [id]="'po-detail-line-qty-ctn-' + i" pInputText type="number" formControlName="quantityInCartons" />
                         </label>
                         @if (!itemHasCartonFactor(i)) {
-                          <span class="purchase-order-detail__error">This item has no units-per-carton conversion factor.</span>
+                          <span class="purchase-order-detail__error">{{ 'purchaseOrders.form.noCartonFactor' | translate }}</span>
                         }
                       } @else {
                         <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-qty-' + i">
-                          Quantity
+                          {{ 'common.quantity' | translate }}
                           <input [id]="'po-detail-line-qty-' + i" pInputText type="number" formControlName="quantity" />
                         </label>
                       }
 
                       <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-bonus-' + i">
-                        Bonus Quantity
+                        {{ 'purchaseOrders.form.bonusQuantity' | translate }}
                         <input
                           [id]="'po-detail-line-bonus-' + i"
                           pInputText
                           type="number"
                           min="0"
                           formControlName="bonusQuantity"
-                          placeholder="Optional free stock"
+                          [placeholder]="'purchaseOrders.form.bonusQuantityPlaceholder' | translate"
                         />
                       </label>
                       @if (lineRequiresLot(i)) {
                         <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-lot-' + i">
-                          Lot / Batch Number <span class="purchase-order-detail__required" aria-hidden="true">*</span>
+                          {{ 'purchaseOrders.detail.lotBatchNumber' | translate }} <span class="purchase-order-detail__required" aria-hidden="true">*</span>
                           <input [id]="'po-detail-line-lot-' + i" pInputText formControlName="lotNumber" />
                         </label>
                       }
                       @if (lineRequiresExpiry(i)) {
                         <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-expiry-' + i">
-                          Expiry Date <span class="purchase-order-detail__required" aria-hidden="true">*</span>
+                          {{ 'issues.form.expiryDate' | translate }} <span class="purchase-order-detail__required" aria-hidden="true">*</span>
                           <p-datepicker [inputId]="'po-detail-line-expiry-' + i" formControlName="expiryDate" dateFormat="yy-mm-dd" />
                         </label>
                       }
@@ -201,7 +203,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                   type="submit"
                   [loading]="receiving()"
                   [disabled]="receiveForm.invalid"
-                  label="Confirm Receipt"
+                  [label]="'purchaseOrders.detail.confirmReceipt' | translate"
                 />
               </form>
             </p-card>
@@ -209,24 +211,24 @@ import { PurchaseOrderService } from './purchase-order.service';
         </div>
 
         <div class="print-only">
-          <gl-printable-document title="Purchase Order {{ order.number }}" [subtitle]="order.status">
+          <gl-printable-document [title]="printTitle(order)" [subtitle]="statusLabel(order.status)">
             <dl class="purchase-order-detail__print-meta">
-              <dt>Supplier</dt>
+              <dt>{{ 'common.supplier' | translate }}</dt>
               <dd>{{ order.supplierName }}</dd>
-              <dt>Warehouse</dt>
+              <dt>{{ 'common.warehouse' | translate }}</dt>
               <dd>{{ order.warehouseName }}</dd>
-              <dt>Created</dt>
+              <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
               <dd>{{ order.createdAt | date: 'medium' }}</dd>
             </dl>
 
             <table class="purchase-order-detail__print-table">
               <thead>
                 <tr>
-                  <th>Item</th>
-                  <th>Ordered</th>
-                  <th>Bonus</th>
-                  <th>Unit Cost</th>
-                  <th>Line Total</th>
+                  <th>{{ 'common.item' | translate }}</th>
+                  <th>{{ 'purchaseOrders.detail.ordered' | translate }}</th>
+                  <th>{{ 'goodsReceipts.list.bonus' | translate }}</th>
+                  <th>{{ 'stockValuation.unitCost' | translate }}</th>
+                  <th>{{ 'purchaseOrders.detail.lineTotal' | translate }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -242,7 +244,7 @@ import { PurchaseOrderService } from './purchase-order.service';
               </tbody>
               <tfoot>
                 <tr>
-                  <td colspan="4">Total</td>
+                  <td colspan="4">{{ 'purchaseOrders.detail.total' | translate }}</td>
                   <td>{{ orderTotal() | number: '1.2-2' }}</td>
                 </tr>
               </tfoot>
@@ -250,7 +252,7 @@ import { PurchaseOrderService } from './purchase-order.service';
           </gl-printable-document>
         </div>
       } @else {
-        <p>Loading...</p>
+        <p>{{ 'common.loading' | translate }}</p>
       }
     </gl-app-shell-layout>
   `,
@@ -264,7 +266,17 @@ export class PurchaseOrderDetailPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
+
+  private readonly statusLabelKeyByValue: Record<PurchaseOrderStatus, string> = {
+    Draft: 'purchaseOrders.list.statusDraft',
+    Submitted: 'purchaseOrders.list.statusSubmitted',
+    Approved: 'purchaseOrders.list.statusApproved',
+    PartiallyReceived: 'purchaseOrders.list.statusPartiallyReceived',
+    Received: 'purchaseOrders.list.statusReceived',
+    Cancelled: 'purchaseOrders.list.statusCancelled',
+  };
 
   protected readonly order = signal<PurchaseOrder | null>(null);
   protected readonly items = signal<Item[]>([]);
@@ -316,6 +328,14 @@ export class PurchaseOrderDetailPage {
     return PURCHASE_ORDER_STATUS_SEVERITY[status];
   }
 
+  protected statusLabel(status: PurchaseOrderStatus): string {
+    return this.translate.instant(this.statusLabelKeyByValue[status]);
+  }
+
+  protected printTitle(order: PurchaseOrder): string {
+    return `${this.translate.instant('purchaseOrders.detail.printTitlePrefix')} ${order.number}`;
+  }
+
   protected print(): void {
     window.print();
   }
@@ -346,11 +366,11 @@ export class PurchaseOrderDetailPage {
 
     this.purchaseOrderService.submit(id, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Purchase order submitted.');
+        this.toastService.success(this.translate.instant('purchaseOrders.detail.submittedToast'));
         this.load(id);
       },
       error: () => {
-        this.toastService.error('Failed to submit purchase order.');
+        this.toastService.error(this.translate.instant('purchaseOrders.detail.submitError'));
         this.actioning.set(false);
       },
     });
@@ -361,11 +381,11 @@ export class PurchaseOrderDetailPage {
 
     this.purchaseOrderService.approve(id, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Purchase order approved.');
+        this.toastService.success(this.translate.instant('purchaseOrders.detail.approvedToast'));
         this.load(id);
       },
       error: () => {
-        this.toastService.error('Failed to approve purchase order.');
+        this.toastService.error(this.translate.instant('purchaseOrders.detail.approveError'));
         this.actioning.set(false);
       },
     });
@@ -373,9 +393,9 @@ export class PurchaseOrderDetailPage {
 
   protected async cancel(id: string): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Cancel purchase order',
-      message: 'Cancel this purchase order? This cannot be undone.',
-      confirmLabel: 'Cancel Order',
+      title: this.translate.instant('purchaseOrders.detail.cancelConfirmTitle'),
+      message: this.translate.instant('purchaseOrders.detail.cancelConfirmMessage'),
+      confirmLabel: this.translate.instant('purchaseOrders.detail.cancelConfirmLabel'),
       variant: 'danger',
     });
 
@@ -387,11 +407,11 @@ export class PurchaseOrderDetailPage {
 
     this.purchaseOrderService.cancel(id, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Purchase order cancelled.');
+        this.toastService.success(this.translate.instant('purchaseOrders.detail.cancelledToast'));
         this.load(id);
       },
       error: () => {
-        this.toastService.error('Failed to cancel purchase order.');
+        this.toastService.error(this.translate.instant('purchaseOrders.detail.cancelError'));
         this.actioning.set(false);
       },
     });
@@ -418,23 +438,23 @@ export class PurchaseOrderDetailPage {
       .filter((line) => (line.quantity ?? 0) > 0 || (line.quantityInCartons ?? 0) > 0);
 
     if (lines.length === 0) {
-      this.toastService.error('Enter a quantity for at least one line.');
+      this.toastService.error(this.translate.instant('purchaseOrders.detail.enterQuantityError'));
       return;
     }
 
     for (const line of lines) {
       if (this.lineRequiresLot(line.index) && !line.lotNumber) {
-        this.toastService.error('This item requires a lot number to be recorded on receipt.');
+        this.toastService.error(this.translate.instant('purchaseOrders.detail.lotRequiredError'));
         return;
       }
 
       if (this.lineRequiresExpiry(line.index) && !line.expiryDate) {
-        this.toastService.error('This item requires an expiry date to be recorded on receipt.');
+        this.toastService.error(this.translate.instant('purchaseOrders.detail.expiryRequiredError'));
         return;
       }
 
       if (line.quantityInCartons !== null && !this.itemHasCartonFactor(line.index)) {
-        this.toastService.error('This item has no units-per-carton conversion factor.');
+        this.toastService.error(this.translate.instant('purchaseOrders.form.noCartonFactor'));
         return;
       }
     }
@@ -454,12 +474,12 @@ export class PurchaseOrderDetailPage {
       .create({ purchaseOrderId, referenceNumber: value.referenceNumber || null, lines: requestLines }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Goods receipt confirmed.');
+          this.toastService.success(this.translate.instant('purchaseOrders.detail.goodsReceiptConfirmedToast'));
           this.receiving.set(false);
           this.load(purchaseOrderId);
         },
         error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? 'Failed to confirm goods receipt.');
+          this.toastService.error(error.error?.detail ?? this.translate.instant('purchaseOrders.detail.confirmReceiptError'));
           this.receiving.set(false);
         },
       });
@@ -491,7 +511,7 @@ export class PurchaseOrderDetailPage {
         this.order.set(order);
         this.rebuildReceiveForm(order);
       },
-      error: () => this.toastService.error('Failed to load purchase order.'),
+      error: () => this.toastService.error(this.translate.instant('purchaseOrders.form.loadError')),
     });
   }
 

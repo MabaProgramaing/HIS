@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin, Observable, of } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -27,6 +28,7 @@ import { ItemService } from './item.service';
     InputTextModule,
     MultiSelectModule,
     SelectModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -40,89 +42,88 @@ import { ItemService } from './item.service';
             severity="secondary"
             [text]="true"
             icon="pi pi-arrow-left"
-            label="Back to Items"
+            [label]="'items.form.backToItems' | translate"
             routerLink="/items"
           />
-          <h1>{{ isEditMode() ? 'Edit Item' : 'New Item' }}</h1>
+          <h1>{{ (isEditMode() ? 'items.form.titleEdit' : 'items.form.titleNew') | translate }}</h1>
           <p class="item-form__subtitle">
-            {{ isEditMode() ? 'Update this item, its classification, and tracking rules.' : 'Add a new item to the master catalog.' }}
+            {{ (isEditMode() ? 'items.form.subtitleEdit' : 'items.form.subtitleNew') | translate }}
           </p>
         </header>
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="item-form__form">
-            <div class="item-form__section-title">Identification</div>
-            <p class="item-form__section-hint">The code is permanent once created and cannot be changed later.</p>
+            <div class="item-form__section-title">{{ 'items.form.sectionIdentification' | translate }}</div>
+            <p class="item-form__section-hint">{{ 'items.form.identificationHint' | translate }}</p>
 
             <div class="item-form__row">
               @if (!isEditMode()) {
                 <label class="item-form__field">
-                  Code <span class="item-form__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="code" placeholder="e.g. GLV-100" />
+                  {{ 'items.form.codeLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
+                  <input pInputText formControlName="code" [placeholder]="'items.form.codePlaceholder' | translate" />
                 </label>
               }
               <label class="item-form__field">
-                Name (English) <span class="item-form__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" placeholder="Nitrile Gloves" />
+                {{ 'items.form.nameEnLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" [placeholder]="'items.form.namePlaceholder' | translate" />
               </label>
             </div>
 
             <div class="item-form__row">
               <label class="item-form__field">
-                Name (Arabic)
-                <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="قفازات نيتريل" />
+                {{ 'items.form.nameArLabel' | translate }}
+                <input pInputText formControlName="arabicName" class="gl-rtl-field" [placeholder]="'items.form.nameArPlaceholder' | translate" />
               </label>
               <label class="item-form__field">
-                Description
-                <input pInputText formControlName="description" placeholder="Optional notes" />
+                {{ 'items.form.descriptionLabel' | translate }}
+                <input pInputText formControlName="description" [placeholder]="'items.form.descriptionPlaceholder' | translate" />
               </label>
             </div>
 
             <div class="item-form__row">
               <label class="item-form__field">
-                Barcode
-                <input pInputText formControlName="barcode" placeholder="Optional, e.g. scanned UPC/EAN" />
+                {{ 'items.form.barcodeLabel' | translate }}
+                <input pInputText formControlName="barcode" [placeholder]="'items.form.barcodePlaceholder' | translate" />
               </label>
             </div>
 
-            <div class="item-form__section-title">Classification</div>
-            <p class="item-form__section-hint">Determines which reports and pickers this item appears in.</p>
+            <div class="item-form__section-title">{{ 'items.form.sectionClassification' | translate }}</div>
+            <p class="item-form__section-hint">{{ 'items.form.classificationHint' | translate }}</p>
 
             <div class="item-form__row">
               <label class="item-form__field" for="item-form-category">
-                Category <span class="item-form__required" aria-hidden="true">*</span>
+                {{ 'items.form.categoryLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="item-form-category"
                   formControlName="categoryId"
                   [options]="categories()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="Select category..."
+                  [placeholder]="'items.form.categoryPlaceholder' | translate"
                 />
               </label>
 
               <label class="item-form__field" for="item-form-uom">
-                Base Unit of Measure <span class="item-form__required" aria-hidden="true">*</span>
+                {{ 'items.form.uomLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="item-form-uom"
                   formControlName="baseUomId"
                   [options]="unitsOfMeasure()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="Select UOM..."
+                  [placeholder]="'items.form.uomPlaceholder' | translate"
                 />
               </label>
             </div>
 
-            <div class="item-form__section-title">Tags</div>
+            <div class="item-form__section-title">{{ 'items.form.sectionTags' | translate }}</div>
             <p class="item-form__section-hint">
-              Optional, multi-value labels (e.g. "Cold Chain", "High Value") to make this item easier to
-              search and filter -- independent of the mandatory category above.
+              {{ 'items.form.tagsHint' | translate }}
             </p>
 
             <div class="item-form__row">
               <label class="item-form__field" for="item-form-tags">
-                Tags
+                {{ 'items.form.tagsLabel' | translate }}
                 <p-multiselect
                   inputId="item-form-tags"
                   formControlName="tagIds"
@@ -130,57 +131,54 @@ import { ItemService } from './item.service';
                   optionLabel="name"
                   optionValue="id"
                   display="chip"
-                  placeholder="No tags"
+                  [placeholder]="'items.form.tagsPlaceholder' | translate"
                   [filter]="true"
                 />
               </label>
             </div>
 
-            <div class="item-form__section-title">Tracking</div>
-            <p class="item-form__section-hint">Controls whether receiving and issuing this item require lot/expiry capture.</p>
+            <div class="item-form__section-title">{{ 'items.form.sectionTracking' | translate }}</div>
+            <p class="item-form__section-hint">{{ 'items.form.trackingHint' | translate }}</p>
 
             <div class="item-form__checkbox-row">
               <label class="item-form__checkbox" for="item-form-lot-tracking">
                 <p-checkbox inputId="item-form-lot-tracking" formControlName="lotTrackingRequired" [binary]="true" />
-                Lot tracking required
+                {{ 'items.form.lotTrackingLabel' | translate }}
               </label>
 
               <label class="item-form__checkbox" for="item-form-expiry-tracking">
                 <p-checkbox inputId="item-form-expiry-tracking" formControlName="expiryTrackingRequired" [binary]="true" />
-                Expiry tracking required
+                {{ 'items.form.expiryTrackingLabel' | translate }}
               </label>
             </div>
 
-            <div class="item-form__section-title">Reorder Point</div>
+            <div class="item-form__section-title">{{ 'items.form.sectionReorderPoint' | translate }}</div>
             <p class="item-form__section-hint">
-              When on-hand stock across a warehouse falls to or below this level, the item appears on the
-              Warehouse Shortages report. Leave blank to exclude this item from that report entirely.
+              {{ 'items.form.reorderPointHint' | translate }}
             </p>
 
             <div class="item-form__row">
               <label class="item-form__field">
-                Minimum Quantity
-                <input pInputText type="number" min="0" formControlName="minQuantity" placeholder="No threshold set" />
+                {{ 'items.form.minQuantityLabel' | translate }}
+                <input pInputText type="number" min="0" formControlName="minQuantity" [placeholder]="'items.form.minQuantityPlaceholder' | translate" />
               </label>
             </div>
 
-            <div class="item-form__section-title">Carton Packaging</div>
+            <div class="item-form__section-title">{{ 'items.form.sectionCartonPackaging' | translate }}</div>
             <p class="item-form__section-hint">
-              When set, purchase order and goods receipt lines for this item can be entered by carton
-              instead of base unit — the quantity is converted automatically. Leave blank if this item
-              has no carton packaging.
+              {{ 'items.form.cartonPackagingHint' | translate }}
             </p>
 
             <div class="item-form__row">
               <label class="item-form__field">
-                Units per Carton
+                {{ 'items.form.unitsPerCartonLabel' | translate }}
                 <input
                   pInputText
                   type="number"
                   min="0"
                   step="0.01"
                   formControlName="unitsPerCarton"
-                  placeholder="e.g. 24"
+                  [placeholder]="'items.form.unitsPerCartonPlaceholder' | translate"
                 />
               </label>
             </div>
@@ -191,22 +189,22 @@ import { ItemService } from './item.service';
                   severity="secondary"
                   [text]="true"
                   icon="pi pi-chart-line"
-                  label="View Movement Analysis"
+                  [label]="'items.form.viewMovementAnalysis' | translate"
                   [routerLink]="['/items', itemIdForLink(), 'movement-analysis']"
                 />
               }
-              <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="cancel()" />
+              <p-button severity="secondary" [outlined]="true" [label]="'common.cancel' | translate" (onClick)="cancel()" />
               @if (isEditMode() && permissionService.hasPermission('inventory:items:write')) {
                 <p-button
                   severity="danger"
                   [outlined]="true"
                   [loading]="togglingActive()"
-                  [label]="isActive() ? 'Deactivate' : 'Activate'"
+                  [label]="(isActive() ? 'items.form.deactivate' : 'items.form.activate') | translate"
                   (onClick)="toggleActive()"
                 />
               }
               @if (permissionService.hasPermission('inventory:items:write')) {
-                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Save" />
+                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'common.save' | translate" />
               }
             </div>
           </form>
@@ -222,6 +220,7 @@ export class ItemFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly categories = signal<ItemCategory[]>([]);
@@ -304,11 +303,11 @@ export class ItemFormPage {
     this.itemService.setActive(this.itemId, nextActive).subscribe({
       next: () => {
         this.isActive.set(nextActive);
-        this.toastService.success(nextActive ? 'Item activated.' : 'Item deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'items.form.activatedToast' : 'items.form.deactivatedToast'));
         this.togglingActive.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to update item status.');
+        this.toastService.error(this.translate.instant('items.form.statusUpdateError'));
         this.togglingActive.set(false);
       },
     });
@@ -364,25 +363,25 @@ export class ItemFormPage {
         const itemId = this.itemId ?? (result as { id: string } | null)?.id ?? null;
 
         if (!itemId) {
-          this.toastService.success(this.isEditMode() ? 'Item updated.' : 'Item created.');
+          this.toastService.success(this.translate.instant(this.isEditMode() ? 'items.form.updatedToast' : 'items.form.createdToast'));
           this.router.navigate(['/items']);
           return;
         }
 
         this.applyTagChanges(itemId, value.tagIds).subscribe({
           next: () => {
-            this.toastService.success(this.isEditMode() ? 'Item updated.' : 'Item created.');
+            this.toastService.success(this.translate.instant(this.isEditMode() ? 'items.form.updatedToast' : 'items.form.createdToast'));
             this.router.navigate(['/items']);
           },
           error: () => {
             // The item itself saved successfully; only the tag diff failed partway through.
-            this.toastService.error('Item saved, but updating its tags failed. Please retry from the edit screen.');
+            this.toastService.error(this.translate.instant('items.form.tagsSaveError'));
             this.router.navigate(['/items']);
           },
         });
       },
       error: () => {
-        this.toastService.error('Failed to save item.');
+        this.toastService.error(this.translate.instant('items.form.saveError'));
         this.saving.set(false);
       },
     });

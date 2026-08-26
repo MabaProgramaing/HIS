@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -28,6 +29,7 @@ import { ItemService } from './item.service';
     MultiSelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -38,11 +40,11 @@ import { ItemService } from './item.service';
       <div class="item-list">
         <header class="item-list__header">
           <div>
-            <h1>Items</h1>
-            <p class="item-list__subtitle">Manage the item master used across warehouses and purchase orders.</p>
+            <h1>{{ 'items.list.title' | translate }}</h1>
+            <p class="item-list__subtitle">{{ 'items.list.subtitle' | translate }}</p>
           </div>
           @if (permissionService.hasPermission('inventory:items:write')) {
-            <p-button icon="pi pi-plus" label="New Item" routerLink="/items/new" />
+            <p-button icon="pi pi-plus" [label]="'items.list.newButton' | translate" routerLink="/items/new" />
           }
         </header>
 
@@ -52,7 +54,7 @@ import { ItemService } from './item.service';
             <input
               pInputText
               type="text"
-              placeholder="Search by code or name..."
+              [placeholder]="'items.list.searchPlaceholder' | translate"
               [ngModel]="search()"
               (ngModelChange)="onSearchChange($event)"
             />
@@ -64,7 +66,7 @@ import { ItemService } from './item.service';
             optionLabel="name"
             optionValue="id"
             display="chip"
-            placeholder="Filter by tag"
+            [placeholder]="'items.list.tagFilterPlaceholder' | translate"
             [filter]="true"
             [ngModel]="selectedTagIds()"
             (ngModelChange)="onTagFilterChange($event)"
@@ -81,12 +83,12 @@ import { ItemService } from './item.service';
           >
             <ng-template #header>
               <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Category</th>
-                <th>UOM</th>
-                <th>Tags</th>
-                <th>Status</th>
+                <th>{{ 'items.list.columnCode' | translate }}</th>
+                <th>{{ 'items.list.columnName' | translate }}</th>
+                <th>{{ 'items.list.columnCategory' | translate }}</th>
+                <th>{{ 'items.list.columnUom' | translate }}</th>
+                <th>{{ 'items.list.columnTags' | translate }}</th>
+                <th>{{ 'common.status' | translate }}</th>
                 <th></th>
               </tr>
             </ng-template>
@@ -98,7 +100,7 @@ import { ItemService } from './item.service';
                   @if (item.barcode || item.arabicName) {
                     <div class="item-list__meta">
                       @if (item.barcode) {
-                        <span>Barcode: {{ item.barcode }}</span>
+                        <span>{{ 'items.list.barcodeLabel' | translate }} {{ item.barcode }}</span>
                       }
                       @if (item.barcode && item.arabicName) {
                         <span aria-hidden="true"> &middot; </span>
@@ -119,11 +121,14 @@ import { ItemService } from './item.service';
                       }
                     </div>
                   } @else {
-                    <span class="item-list__no-tags">—</span>
+                    <span class="item-list__no-tags">{{ 'items.list.noTags' | translate }}</span>
                   }
                 </td>
                 <td>
-                  <p-tag [severity]="item.isActive ? 'success' : 'secondary'" [value]="item.isActive ? 'Active' : 'Inactive'" />
+                  <p-tag
+                    [severity]="item.isActive ? 'success' : 'secondary'"
+                    [value]="item.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+                  />
                 </td>
                 <td>
                   <p-button
@@ -131,7 +136,7 @@ import { ItemService } from './item.service';
                     [text]="true"
                     size="small"
                     icon="pi pi-sliders-h"
-                    label="Adjust Stock"
+                    [label]="'items.list.adjustStock' | translate"
                     (onClick)="adjustStock(item, $event)"
                   />
                 </td>
@@ -142,8 +147,8 @@ import { ItemService } from './item.service';
                 <td colspan="7">
                   <div class="item-list__empty">
                     <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">No items found</p>
-                    <p class="inventory-empty__subtitle">Try a different search, or create a new item to get started.</p>
+                    <p class="inventory-empty__title">{{ 'items.list.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'items.list.emptySubtitle' | translate }}</p>
                   </div>
                 </td>
               </tr>
@@ -157,7 +162,7 @@ import { ItemService } from './item.service';
               severity="secondary"
               [outlined]="true"
               [loading]="loading()"
-              label="Load more"
+              [label]="'items.list.loadMore' | translate"
               (onClick)="loadMore()"
             />
           </div>
@@ -171,6 +176,7 @@ export class ItemListPage {
   private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly items = signal<Item[]>([]);
@@ -228,7 +234,7 @@ export class ItemListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load items.');
+        this.toastService.error(this.translate.instant('items.list.loadError'));
         this.loading.set(false);
       },
     });

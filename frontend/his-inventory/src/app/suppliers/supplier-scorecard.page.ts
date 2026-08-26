@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
@@ -22,6 +23,7 @@ import { SupplierService } from './supplier.service';
     CardModule,
     MessageModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -34,83 +36,92 @@ import { SupplierService } from './supplier.service';
           severity="secondary"
           [text]="true"
           icon="pi pi-arrow-left"
-          label="Back to Suppliers"
+          [label]="'supplierScorecard.back' | translate"
           routerLink="/suppliers"
         />
 
         @if (loading()) {
-          <p class="supplier-scorecard__loading">Loading scorecard...</p>
+          <p class="supplier-scorecard__loading">{{ 'supplierScorecard.loading' | translate }}</p>
         } @else if (scorecard(); as scorecard) {
           <header class="supplier-scorecard__header">
             <div>
               <h1>{{ scorecard.supplierName }}</h1>
-              <p class="supplier-scorecard__subtitle">{{ scorecard.supplierCode }} — supplier scorecard</p>
+              <p class="supplier-scorecard__subtitle">{{ scorecard.supplierCode }} — {{ 'supplierScorecard.subtitleSuffix' | translate }}</p>
             </div>
             <div class="supplier-scorecard__overall">
-              <span class="supplier-scorecard__overall-label">Overall Score</span>
+              <span class="supplier-scorecard__overall-label">{{ 'supplierScorecard.overallScore' | translate }}</span>
               @if (scorecard.overallScore !== null) {
                 <span class="supplier-scorecard__overall-value">{{ scorecard.overallScore | number: '1.0-1' }}</span>
               } @else {
-                <span class="supplier-scorecard__overall-value supplier-scorecard__overall-value--none">N/A</span>
+                <span class="supplier-scorecard__overall-value supplier-scorecard__overall-value--none">{{ 'supplierScorecard.notAvailable' | translate }}</span>
               }
             </div>
           </header>
 
           <p-message severity="info" [closable]="false" styleClass="supplier-scorecard__disclaimer">
-            Every criterion below is computed live from this supplier's purchase order and goods receipt
-            history -- there is no stored, manually-entered, or subjective score. A criterion with too
-            little history shows "Insufficient data" rather than a fabricated number.
+            {{ 'supplierScorecard.disclaimer' | translate }}
           </p-message>
 
           @if (!scorecard.hasAnyCompletedActivity) {
             <p-message severity="warn" [closable]="false" styleClass="supplier-scorecard__disclaimer">
-              This supplier has no completed purchase orders or goods receipts yet, so no criterion can be
-              scored. This does not mean the supplier performs poorly -- it simply has not been used.
+              {{ 'supplierScorecard.noActivityWarning' | translate }}
             </p-message>
           }
 
           <div class="supplier-scorecard__grid">
-            <p-card header="Delivery Timeliness">
+            <p-card [header]="'supplierScorecard.deliveryTimeliness' | translate">
               @if (scorecard.deliveryTimeliness.hasSufficientData) {
                 <span class="supplier-scorecard__criterion-score">{{ scorecard.deliveryTimeliness.score }}</span>
                 <p class="supplier-scorecard__criterion-detail">
-                  Averages {{ scorecard.deliveryTimeliness.averageDaysToDeliver | number: '1.1-1' }} days from order
-                  to first receipt, across {{ scorecard.deliveryTimeliness.completedDeliveryCount }} completed
-                  {{ scorecard.deliveryTimeliness.completedDeliveryCount === 1 ? 'delivery' : 'deliveries' }}.
+                  {{ 'supplierScorecard.averagesDaysPrefix' | translate }}
+                  {{ scorecard.deliveryTimeliness.averageDaysToDeliver | number: '1.1-1' }}
+                  {{ 'supplierScorecard.averagesDaysMiddle' | translate }}
+                  {{ scorecard.deliveryTimeliness.completedDeliveryCount }}
+                  {{
+                    (scorecard.deliveryTimeliness.completedDeliveryCount === 1
+                      ? 'supplierScorecard.delivery'
+                      : 'supplierScorecard.deliveries'
+                    ) | translate
+                  }}.
                 </p>
               } @else {
-                <p-tag severity="secondary" value="Insufficient data" />
-                <p class="supplier-scorecard__criterion-detail">No completed goods receipts yet for this supplier.</p>
+                <p-tag severity="secondary" [value]="'supplierScorecard.insufficientData' | translate" />
+                <p class="supplier-scorecard__criterion-detail">{{ 'supplierScorecard.noReceiptsYet' | translate }}</p>
               }
             </p-card>
 
-            <p-card header="Order Fulfillment Completeness">
+            <p-card [header]="'supplierScorecard.fulfillmentCompleteness' | translate">
               @if (scorecard.fulfillmentCompleteness.hasSufficientData) {
                 <span class="supplier-scorecard__criterion-score"
                   >{{ scorecard.fulfillmentCompleteness.fulfillmentPercent | number: '1.0-1' }}%</span
                 >
                 <p class="supplier-scorecard__criterion-detail">
-                  Received {{ scorecard.fulfillmentCompleteness.totalReceivedQuantity }} of
-                  {{ scorecard.fulfillmentCompleteness.totalOrderedQuantity }} ordered units across all purchase
-                  order lines.
+                  {{ 'supplierScorecard.receivedPrefix' | translate }}
+                  {{ scorecard.fulfillmentCompleteness.totalReceivedQuantity }}
+                  {{ 'supplierScorecard.receivedOf' | translate }}
+                  {{ scorecard.fulfillmentCompleteness.totalOrderedQuantity }}
+                  {{ 'supplierScorecard.receivedSuffix' | translate }}
                 </p>
               } @else {
-                <p-tag severity="secondary" value="Insufficient data" />
-                <p class="supplier-scorecard__criterion-detail">No purchase order lines recorded for this supplier.</p>
+                <p-tag severity="secondary" [value]="'supplierScorecard.insufficientData' | translate" />
+                <p class="supplier-scorecard__criterion-detail">{{ 'supplierScorecard.noPoLines' | translate }}</p>
               }
             </p-card>
 
-            <p-card header="Price Consistency">
+            <p-card [header]="'supplierScorecard.priceConsistency' | translate">
               @if (scorecard.priceConsistency.hasSufficientData) {
                 <span class="supplier-scorecard__criterion-score">{{ scorecard.priceConsistency.score | number: '1.0-1' }}</span>
                 <p class="supplier-scorecard__criterion-detail">
-                  Based on {{ scorecard.priceConsistency.itemsWithMultiplePricePoints }} item(s) with 2 or more
-                  priced receipts (out of {{ scorecard.priceConsistency.itemsConsidered }} priced items total).
+                  {{ 'supplierScorecard.basedOnPrefix' | translate }}
+                  {{ scorecard.priceConsistency.itemsWithMultiplePricePoints }}
+                  {{ 'supplierScorecard.basedOnMiddle' | translate }}
+                  {{ scorecard.priceConsistency.itemsConsidered }}
+                  {{ 'supplierScorecard.basedOnSuffix' | translate }}
                 </p>
               } @else {
-                <p-tag severity="secondary" value="Insufficient data" />
+                <p-tag severity="secondary" [value]="'supplierScorecard.insufficientData' | translate" />
                 <p class="supplier-scorecard__criterion-detail">
-                  Needs at least two priced receipts for the same item to measure price variance.
+                  {{ 'supplierScorecard.needsTwoReceipts' | translate }}
                 </p>
               }
             </p-card>
@@ -118,12 +129,12 @@ import { SupplierService } from './supplier.service';
         } @else if (loadError()) {
           <div class="inventory-empty">
             <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
-            <p class="inventory-empty__title">Failed to load this scorecard</p>
+            <p class="inventory-empty__title">{{ 'supplierScorecard.loadFailedTitle' | translate }}</p>
             <p class="inventory-empty__subtitle">{{ loadError() }}</p>
-            <p-button severity="secondary" [outlined]="true" label="Retry" (onClick)="retry()" />
+            <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="retry()" />
           </div>
         } @else {
-          <p class="supplier-scorecard__loading">Supplier not found.</p>
+          <p class="supplier-scorecard__loading">{{ 'supplierScorecard.supplierNotFound' | translate }}</p>
         }
       </div>
     </gl-app-shell-layout>
@@ -134,6 +145,7 @@ export class SupplierScorecardPage {
   private readonly route = inject(ActivatedRoute);
   private readonly supplierService = inject(SupplierService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly scorecard = signal<SupplierScorecard | null>(null);
   protected readonly loading = signal(true);
@@ -167,9 +179,9 @@ export class SupplierScorecardPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load supplier scorecard.');
+        this.toastService.error(this.translate.instant('supplierScorecard.loadErrorToast'));
         this.loading.set(false);
-        this.loadError.set('The scorecard could not be loaded. It may not exist, or there was a network problem.');
+        this.loadError.set(this.translate.instant('supplierScorecard.loadErrorDetail'));
       },
     });
   }

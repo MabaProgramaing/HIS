@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin, of } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -32,6 +33,7 @@ import { PurchaseOrderService } from './purchase-order.service';
     InputTextModule,
     MessageModule,
     SelectModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -45,83 +47,82 @@ import { PurchaseOrderService } from './purchase-order.service';
             severity="secondary"
             [text]="true"
             icon="pi pi-arrow-left"
-            [label]="isEditMode() ? 'Back to Purchase Order' : 'Back to Purchase Orders'"
+            [label]="(isEditMode() ? 'purchaseOrders.form.backToOrder' : 'purchaseOrders.form.backToOrders') | translate"
             [routerLink]="isEditMode() ? ['/purchase-orders', editingId()] : ['/purchase-orders']"
           />
-          <h1>{{ isEditMode() ? 'Edit Purchase Order' : 'New Purchase Order' }}</h1>
+          <h1>{{ (isEditMode() ? 'purchaseOrders.form.titleEdit' : 'purchaseOrders.form.titleNew') | translate }}</h1>
           <p class="purchase-order-form__subtitle">
             @if (isEditMode()) {
-              Edit this Draft order's supplier, warehouse, and lines before submitting it for approval.
+              {{ 'purchaseOrders.form.subtitleEdit' | translate }}
             } @else {
-              Create a draft order and add lines before submitting it for approval.
+              {{ 'purchaseOrders.form.subtitleNew' | translate }}
             }
           </p>
         </header>
 
         @if (prefilledFromShortage()) {
           <p-message severity="info" [closable]="false" styleClass="purchase-order-form__prefill-notice">
-            Pre-filled from the Warehouse Shortages report -- supplier and item/quantity below are the
-            suggested reorder. Review before submitting.
+            {{ 'purchaseOrders.form.prefillNotice' | translate }}
           </p-message>
         }
 
         @if (loadedNonDraft()) {
           <p-message severity="warn" [closable]="false" styleClass="purchase-order-form__prefill-notice">
-            Only Draft purchase orders can be edited -- cancel and recreate this order to make changes.
+            {{ 'purchaseOrders.form.nonDraftNotice' | translate }}
           </p-message>
         } @else {
           <p-card>
             <form [formGroup]="form" (ngSubmit)="save()" class="purchase-order-form__form">
-              <div class="purchase-order-form__section-title">Order Details</div>
-              <p class="purchase-order-form__section-hint">Choose the supplier to order from and the warehouse to receive into.</p>
+              <div class="purchase-order-form__section-title">{{ 'purchaseOrders.form.sectionOrderDetails' | translate }}</div>
+              <p class="purchase-order-form__section-hint">{{ 'purchaseOrders.form.orderDetailsHint' | translate }}</p>
 
               <div class="purchase-order-form__row">
                 <label class="purchase-order-form__field" for="po-form-supplier">
-                  Supplier
+                  {{ 'common.supplier' | translate }}
                   <p-select
                     inputId="po-form-supplier"
                     formControlName="supplierId"
                     [options]="suppliers()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="Select supplier..."
+                    [placeholder]="'purchaseOrders.form.supplierPlaceholder' | translate"
                   />
                   @if (isInvalid(form.controls.supplierId)) {
-                    <small class="purchase-order-form__field-error">Supplier is required.</small>
+                    <small class="purchase-order-form__field-error">{{ 'purchaseOrders.form.supplierRequired' | translate }}</small>
                   }
                 </label>
 
                 <label class="purchase-order-form__field" for="po-form-warehouse">
-                  Warehouse
+                  {{ 'common.warehouse' | translate }}
                   <p-select
                     inputId="po-form-warehouse"
                     formControlName="warehouseId"
                     [options]="warehouses()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="Select warehouse..."
+                    [placeholder]="'cycleCounts.form.warehousePlaceholder' | translate"
                   />
                   @if (isInvalid(form.controls.warehouseId)) {
-                    <small class="purchase-order-form__field-error">Warehouse is required.</small>
+                    <small class="purchase-order-form__field-error">{{ 'purchaseOrders.form.warehouseRequired' | translate }}</small>
                   }
                 </label>
               </div>
 
-              <div class="purchase-order-form__section-title">Lines</div>
-              <p class="purchase-order-form__section-hint">Add at least one item and the quantity to order.</p>
+              <div class="purchase-order-form__section-title">{{ 'warehouseTransfers.form.sectionLines' | translate }}</div>
+              <p class="purchase-order-form__section-hint">{{ 'purchaseOrders.form.linesHint' | translate }}</p>
 
               <div formArrayName="lines" class="purchase-order-form__lines">
                 @for (line of lines.controls; track $index; let i = $index) {
                   <div [formGroupName]="i" class="purchase-order-form__line">
                     <label class="purchase-order-form__field" [attr.for]="'po-form-line-item-' + i">
-                      Item
+                      {{ 'common.item' | translate }}
                       <p-select
                         [inputId]="'po-form-line-item-' + i"
                         formControlName="itemId"
                         [options]="items()"
                         optionLabel="code"
                         optionValue="id"
-                        placeholder="Select item..."
+                        [placeholder]="'warehouseTransfers.form.selectItemPlaceholder' | translate"
                       >
                         <ng-template #selectedItem let-selected>
                           {{ itemLabel(selected) }}
@@ -131,18 +132,18 @@ import { PurchaseOrderService } from './purchase-order.service';
                         </ng-template>
                       </p-select>
                       @if (isInvalid(line.get('itemId'))) {
-                        <small class="purchase-order-form__field-error">Item is required.</small>
+                        <small class="purchase-order-form__field-error">{{ 'purchaseOrders.form.itemRequired' | translate }}</small>
                       }
                     </label>
 
                     <label class="purchase-order-form__checkbox" [attr.for]="'po-form-line-cartons-' + i">
                       <p-checkbox [inputId]="'po-form-line-cartons-' + i" formControlName="enterInCartons" [binary]="true" />
-                      Enter by carton
+                      {{ 'purchaseOrders.form.enterByCarton' | translate }}
                     </label>
 
                     @if (line.value.enterInCartons) {
                       <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-ctn-' + i">
-                        Quantity (cartons)
+                        {{ 'purchaseOrders.form.quantityCartons' | translate }}
                         <input
                           [id]="'po-form-line-qty-ctn-' + i"
                           pInputText
@@ -150,34 +151,34 @@ import { PurchaseOrderService } from './purchase-order.service';
                           formControlName="orderedQuantityInCartons"
                         />
                         @if (isInvalid(line.get('orderedQuantityInCartons'))) {
-                          <small class="purchase-order-form__field-error">Quantity must be greater than 0.</small>
+                          <small class="purchase-order-form__field-error">{{ 'purchaseOrders.form.quantityGreaterThanZero' | translate }}</small>
                         }
                       </label>
                       @if (!itemHasCartonFactor(i)) {
-                        <span class="purchase-order-form__error">This item has no units-per-carton conversion factor.</span>
+                        <span class="purchase-order-form__error">{{ 'purchaseOrders.form.noCartonFactor' | translate }}</span>
                       }
                     } @else {
                       <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-' + i">
-                        Quantity
+                        {{ 'common.quantity' | translate }}
                         <input [id]="'po-form-line-qty-' + i" pInputText type="number" formControlName="orderedQuantity" />
                         @if (isInvalid(line.get('orderedQuantity'))) {
-                          <small class="purchase-order-form__field-error">Quantity must be greater than 0.</small>
+                          <small class="purchase-order-form__field-error">{{ 'purchaseOrders.form.quantityGreaterThanZero' | translate }}</small>
                         }
                       </label>
                     }
 
                     <label class="purchase-order-form__field" [attr.for]="'po-form-line-bonus-' + i">
-                      Bonus Quantity
+                      {{ 'purchaseOrders.form.bonusQuantity' | translate }}
                       <input
                         [id]="'po-form-line-bonus-' + i"
                         pInputText
                         type="number"
                         min="0"
                         formControlName="bonusQuantity"
-                        placeholder="Optional free stock"
+                        [placeholder]="'purchaseOrders.form.bonusQuantityPlaceholder' | translate"
                       />
                       @if (isInvalid(line.get('bonusQuantity'))) {
-                        <small class="purchase-order-form__field-error">Bonus quantity cannot be negative.</small>
+                        <small class="purchase-order-form__field-error">{{ 'purchaseOrders.form.bonusQuantityNonNegative' | translate }}</small>
                       }
                     </label>
 
@@ -186,7 +187,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                         severity="secondary"
                         [text]="true"
                         icon="pi pi-trash"
-                        label="Remove"
+                        [label]="'warehouseTransfers.form.remove' | translate"
                         (onClick)="removeLine(i)"
                       />
                     }
@@ -195,17 +196,17 @@ import { PurchaseOrderService } from './purchase-order.service';
               </div>
 
               @if (canWrite()) {
-                <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" label="Add Line" (onClick)="addLine()" />
+                <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" [label]="'warehouseTransfers.form.addLine' | translate" (onClick)="addLine()" />
               }
 
               <div class="purchase-order-form__actions">
-                <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancel()" />
+                <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel()" />
                 @if (canWrite()) {
                   <p-button
                     type="submit"
                     [loading]="saving()"
                     [disabled]="form.invalid"
-                    [label]="isEditMode() ? 'Save Changes' : 'Create'"
+                    [label]="(isEditMode() ? 'suppliers.list.saveChanges' : 'purchaseOrders.form.create') | translate"
                   />
                 }
               </div>
@@ -226,6 +227,7 @@ export class PurchaseOrderFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly canWrite = (): boolean =>
@@ -336,7 +338,7 @@ export class PurchaseOrderFormPage {
           this.originalLineIds.push(null);
         }
       },
-      error: () => this.toastService.error('Failed to load purchase order.'),
+      error: () => this.toastService.error(this.translate.instant('purchaseOrders.form.loadError')),
     });
   }
 
@@ -413,11 +415,11 @@ export class PurchaseOrderFormPage {
       )
       .subscribe({
         next: (created) => {
-          this.toastService.success('Purchase order created.');
+          this.toastService.success(this.translate.instant('purchaseOrders.form.createdToast'));
           this.router.navigate(['/purchase-orders', created.id]);
         },
         error: () => {
-          this.toastService.error('Failed to create purchase order.');
+          this.toastService.error(this.translate.instant('purchaseOrders.form.createError'));
           this.saving.set(false);
         },
       });
@@ -462,11 +464,11 @@ export class PurchaseOrderFormPage {
       of(null),
     ]).subscribe({
       next: () => {
-        this.toastService.success('Purchase order updated.');
+        this.toastService.success(this.translate.instant('purchaseOrders.form.updatedToast'));
         this.router.navigate(['/purchase-orders', id]);
       },
       error: () => {
-        this.toastService.error('Failed to update purchase order.');
+        this.toastService.error(this.translate.instant('purchaseOrders.form.updateError'));
         this.saving.set(false);
       },
     });

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -29,6 +30,7 @@ import { CycleCountService } from './cycle-count.service';
     InputTextModule,
     MultiSelectModule,
     SelectModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -42,53 +44,51 @@ import { CycleCountService } from './cycle-count.service';
             severity="secondary"
             [text]="true"
             icon="pi pi-arrow-left"
-            label="Back to Cycle Counts"
+            [label]="'cycleCounts.form.back' | translate"
             routerLink="/cycle-counts"
           />
-          <h1>New Cycle Count</h1>
+          <h1>{{ 'cycleCounts.form.title' | translate }}</h1>
           <p class="cycle-count-form__subtitle">
-            Plan a physical stock count for a warehouse. Each line's expected quantity is snapshotted from the current
-            ledger balance when the count is created.
+            {{ 'cycleCounts.form.subtitle' | translate }}
           </p>
         </header>
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="cycle-count-form__form">
-            <div class="cycle-count-form__section-title">Count Details</div>
+            <div class="cycle-count-form__section-title">{{ 'cycleCounts.form.sectionCountDetails' | translate }}</div>
 
             <div class="cycle-count-form__row">
               <label class="cycle-count-form__field" for="cc-form-warehouse">
-                Warehouse
+                {{ 'common.warehouse' | translate }}
                 <p-select
                   inputId="cc-form-warehouse"
                   formControlName="warehouseId"
                   [options]="warehouses()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="Select warehouse..."
+                  [placeholder]="'cycleCounts.form.warehousePlaceholder' | translate"
                   (onChange)="onWarehouseChange()"
                 />
               </label>
 
               <label class="cycle-count-form__field" for="cc-form-date">
-                Scheduled Date
+                {{ 'cycleCounts.form.scheduledDate' | translate }}
                 <p-datepicker inputId="cc-form-date" formControlName="scheduledDate" dateFormat="yy-mm-dd" />
               </label>
             </div>
 
             <label class="cycle-count-form__field" for="cc-form-notes">
-              Notes
+              {{ 'cycleCounts.form.notes' | translate }}
               <textarea id="cc-form-notes" rows="2" formControlName="notes"></textarea>
             </label>
 
-            <div class="cycle-count-form__section-title">Items to Count</div>
+            <div class="cycle-count-form__section-title">{{ 'cycleCounts.form.sectionItemsToCount' | translate }}</div>
             <p class="cycle-count-form__section-hint">
-              Leave empty to count every item currently carrying a non-zero balance in this warehouse, or pick specific
-              items to count only those (including items with a zero balance).
+              {{ 'cycleCounts.form.itemsToCountHint' | translate }}
             </p>
 
             <label class="cycle-count-form__field" for="cc-form-items">
-              Items
+              {{ 'common.items' | translate }}
               <p-multiselect
                 inputId="cc-form-items"
                 formControlName="itemIds"
@@ -96,7 +96,7 @@ import { CycleCountService } from './cycle-count.service';
                 optionLabel="code"
                 optionValue="id"
                 display="chip"
-                placeholder="All items with a non-zero balance"
+                [placeholder]="'cycleCounts.form.itemsPlaceholder' | translate"
                 [filter]="true"
               >
                 <ng-template #item let-option>
@@ -106,9 +106,9 @@ import { CycleCountService } from './cycle-count.service';
             </label>
 
             <div class="cycle-count-form__actions">
-              <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancel()" />
+              <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel()" />
               @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
-                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Create Cycle Count" />
+                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'cycleCounts.form.createButton' | translate" />
               }
             </div>
           </form>
@@ -125,6 +125,7 @@ export class CycleCountFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly warehouses = signal<Warehouse[]>([]);
@@ -180,11 +181,11 @@ export class CycleCountFormPage {
       )
       .subscribe({
         next: (created) => {
-          this.toastService.success('Cycle count created.');
+          this.toastService.success(this.translate.instant('cycleCounts.form.createdToast'));
           this.router.navigate(['/cycle-counts', created.id]);
         },
         error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? 'Failed to create cycle count.');
+          this.toastService.error(error.error?.detail ?? this.translate.instant('cycleCounts.form.createError'));
           this.saving.set(false);
         },
       });
