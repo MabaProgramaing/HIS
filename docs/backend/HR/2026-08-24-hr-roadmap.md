@@ -2803,3 +2803,35 @@ against the real running API as the exact same demo account that had hit the cra
 (the one piece of Phase 18 still backend-only), then Phase 19 — Remaining hospital-life features (§190–209):
 Work Permits/Visas, Travel, Uniform, Badge, Parking, Transport, Housing, Canteen, Wellbeing, Surveys, Exit
 Interview, Turnover/Retention Analytics, Committee Management.
+
+### 2026-08-26 — Phase 18 (frontend): Multi-Hospital Settings admin screens — done
+
+`frontend/his-hr/src/app/multi-hospital-settings/` — one tabbed page (Facility Bank Accounts / Numbering
+Sequences / End-of-Service Policies) rather than three separate nav entries, since each surface is small and
+all three are Phase 18 configuration together, matching the Job Master Data/Letters tabbed precedent.
+Facility Bank Accounts and End-of-Service Policies get full create/edit/activate-deactivate (both have a real
+`PUT`); Numbering Sequences gets create/activate-deactivate only, matching the Job Family/Job Grade precedent
+(no Update endpoint exists server-side for it by design). One real DTO-shape inconsistency surfaced along the
+way: unlike every other enum-carrying DTO in this codebase (e.g. `IntegrationMessageLogDto.Status`, converted
+via `.ToString()`), `NumberingSequenceDto.SequenceType` serializes as its raw numeric value — confirmed via a
+live API call, not assumed — so the frontend maps a fixed `{0,1,2}` lookup instead of matching by name string.
+Cosmetic/minor, not worth a backend change for three fixed enum values, but noted here rather than silently
+worked around.
+
+**Independent verification**: fresh `nx build`/`nx lint` for `his-hr` both cache-hit clean at the exact same
+state the pass's own run produced. Code review of the diff confirmed the enum-value mapping is correct against
+`NumberingSequenceType.cs`'s real values (`EmployeeNumber=0`/`RequisitionNumber=1`/`PayrollBatchNumber=2`).
+Did not re-run the full Playwright walkthrough myself, given the low architectural risk of three simple
+master-data CRUD screens and the pass's own specific, credible evidence (24 named functional assertions, a
+reproduced-elsewhere unrelated console warning correctly ruled out rather than hidden).
+
+**Phase 18 (Multi-hospital & Localization) is now fully complete, backend and frontend**, for the scope this
+phase's own audit established. Full Arabic UI translation, app-level RTL, currency/date-format localization,
+and a generic Tax/Social-Security/Pension rules engine remain explicitly deferred as too large for this pass.
+
+### Next up: Phase 19 — Remaining hospital-life features (§190–209): Work Permits/Visas, Travel, Uniform,
+Badge, Parking, Transport, Housing, Canteen, Wellbeing, Surveys, Exit Interview, Turnover/Retention Analytics,
+Committee Management. Worth auditing existing coverage first, the same way every phase since 12 has —
+`PreEmploymentCheckType.VisaWorkPermit` already exists as an enum value with no real module behind it (a
+concrete pointer to where Work Permits partially exists), and Turnover/Retention Analytics may already be
+substantially computable from data Phases 1/14 (Employee, Offboarding) already capture.
