@@ -10,7 +10,7 @@ public sealed class FakeCurrentUserService : ICurrentUserService
 
     public string? Username => "test-user";
 
-    public bool IsAuthenticated => true;
+    public bool IsAuthenticated { get; set; } = true;
 
     public IReadOnlyCollection<string> Permissions => [];
 
