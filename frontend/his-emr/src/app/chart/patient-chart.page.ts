@@ -41,6 +41,7 @@ import { ConsultationsTabComponent } from './tabs/consultations-tab.component';
 import { DocumentsTabComponent } from './tabs/documents-tab.component';
 import { PregnancyTabComponent } from './tabs/pregnancy-tab.component';
 import { AlertsTabComponent } from './tabs/alerts-tab.component';
+import { FhirExportTabComponent } from './tabs/fhir-export-tab.component';
 
 type ChartTab =
   | 'overview'
@@ -67,7 +68,8 @@ type ChartTab =
   | 'consultations'
   | 'documents'
   | 'pregnancy'
-  | 'alerts';
+  | 'alerts'
+  | 'fhirExport';
 
 /**
  * The Patient Clinical Chart -- the clinician's main workspace (Master EMR Spec §6). Each tab
@@ -110,6 +112,7 @@ type ChartTab =
     DocumentsTabComponent,
     PregnancyTabComponent,
     AlertsTabComponent,
+    FhirExportTabComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -286,6 +289,9 @@ type ChartTab =
               @case ('alerts') {
                 <his-emr-alerts-tab [patientId]="id" />
               }
+              @case ('fhirExport') {
+                <his-emr-fhir-export-tab [patientId]="id" />
+              }
             }
           </div>
         }
@@ -373,6 +379,7 @@ export class PatientChartPage {
     { key: 'anatomicalMap', label: 'Anatomical Map' },
     { key: 'history', label: 'Medical History' },
     { key: 'timeline', label: 'Timeline' },
+    { key: 'fhirExport', label: 'FHIR Export' },
   ];
 
   protected readonly patientId = this.route.snapshot.paramMap.get('id');

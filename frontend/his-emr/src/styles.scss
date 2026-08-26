@@ -24,8 +24,8 @@ p-table {
 // ---------------------------------------------------------------------------
 
 $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinical-notes, consultations, diagnoses,
-  documents, encounters, imaging, intake-output, lab-results, medical-history, medication-reconciliation, medications,
-  orders, overview, pathology, pregnancy, problems, referrals, timeline, vitals, wound-assessments;
+  documents, encounters, fhir-export, imaging, intake-output, lab-results, medical-history, medication-reconciliation,
+  medications, orders, overview, pathology, pregnancy, problems, referrals, timeline, vitals, wound-assessments;
 
 @each $t in $chart-tabs {
   .#{$t}-tab {
@@ -293,6 +293,18 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
 
 .vitals-tab__trend-metric {
   max-width: 20rem;
+}
+
+.fhir-export-tab__json {
+  margin: 0;
+  padding: var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font-size: var(--gl-font-size-sm);
+  overflow-x: auto;
+  max-height: 32rem;
+  overflow-y: auto;
 }
 
 .vitals-tab__chart {
