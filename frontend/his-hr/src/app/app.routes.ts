@@ -463,6 +463,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./predictive-analytics/predictive-analytics.page').then((m) => m.PredictiveAnalyticsPage),
       },
 
+      {
+        path: 'integration-hub',
+        loadComponent: () => import('./integration-hub/integration-hub.page').then((m) => m.IntegrationHubPage),
+      },
+
       { path: 'ess', loadComponent: () => import('./ess/ess.page').then((m) => m.EssPage) },
       { path: 'mss', loadComponent: () => import('./mss/mss.page').then((m) => m.MssPage) },
 

@@ -399,6 +399,10 @@ import { AuthService } from '@greenland/his-shared';
         <span class="hr-nav__icon" aria-hidden="true">🔮</span>
         <span class="hr-nav__label">Predictive Analytics</span>
       </a>
+      <a class="hr-nav__link" routerLink="/integration-hub" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🔌</span>
+        <span class="hr-nav__label">Integration Hub</span>
+      </a>
 
       <span class="hr-nav__group-title">HR Service Desk</span>
       <a class="hr-nav__link" routerLink="/hr-tickets" routerLinkActive="hr-nav__link--active">
