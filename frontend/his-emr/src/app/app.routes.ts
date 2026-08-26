@@ -15,6 +15,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./patients/patient-form.page').then((m) => m.PatientFormPage),
       },
       { path: 'patients/:id', loadComponent: () => import('./chart/patient-chart.page').then((m) => m.PatientChartPage) },
+      {
+        path: 'note-templates',
+        loadComponent: () => import('./clinical-note-templates/note-templates.page').then((m) => m.NoteTemplatesPage),
+      },
     ],
   },
 ];
