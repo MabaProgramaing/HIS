@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 32)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 33)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -26,7 +26,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 30. Print for Purchase Order, Goods Receipt, Cycle Count sheet — **done, see below**.
 31. Bilingual (ArabicName) data-layer parity for Warehouse, WarehouseLocation, Supplier — **done, see below**.
 32. Item list columns (Barcode/ArabicName) + Warehouse dialog scroll fix — **done, see below**.
-33. (not yet started)
+33. Purchase Order form validation UX + dashboard chart loading-flag split — **done, see below**.
 34. (not yet started)
 35. (not yet started)
 36. (not yet started)
@@ -234,6 +234,44 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 33 of the third roadmap: Purchase Order form validation UX + dashboard chart loading-flag split.**
+  - **Part 1 (PO form validation UX)**: `purchase-order-form.page.ts` had zero inline field-level
+    error messages — a required field left blank or an invalid quantity just silently disabled the
+    submit button with no explanation. Searched the whole `his-inventory` app first for an existing
+    inline-validation pattern (`p-error`, `ng-invalid`/`touched`-gated error `<span>`/`<small>`,
+    etc.) and found none anywhere — no other form in this codebase surfaces field errors inline. Built
+    a new pattern following the standard Angular/PrimeNG (v22) convention: a `isInvalid(control)`
+    helper (`control.invalid && (control.dirty || control.touched)`) plus a `<small
+    class="purchase-order-form__field-error">` shown conditionally under the field, styled to match
+    the form's existing `--gl-color-danger` error color (reusing the same token the form's
+    pre-existing carton-factor warning already used). Messages added to: Supplier (required),
+    Warehouse (required), and per line: Item (required), Quantity/Quantity-in-cartons (must be > 0,
+    whichever mode the line is in), and Bonus Quantity (cannot be negative) — this exact set matches
+    the `Validators` actually attached in `createLineGroup()`/the top-level `form` group, no
+    validation rules were invented or changed. Applies uniformly to lines added by Phase 27's
+    edit-mode add/remove-line commands since they reuse the same `createLineGroup()` factory.
+  - **Part 2 (dashboard chart loading-flag split)**: `dashboard.page.ts` had one shared
+    `chartsLoading()` signal gating all 3 chart widgets, so a slow query for one chart kept the other
+    two stuck in a loading state even after their own data had already arrived. Replaced it with three
+    independent signals — `topConsumedItemsLoading()`, `consumptionTrendLoading()`,
+    `stockMovementLoading()` — matching the existing per-chart data-signal naming
+    (`topConsumedItems`/`consumptionTrend`/`stockMovement`). `loadCharts()`'s three `subscribe()`
+    calls each now set their own signal to `false` independently in both `next` and `error` (no more
+    shared `remaining`/`done()` counter), and each chart's template `@if` blocks now check only their
+    own loading signal instead of the shared one. Verified by code inspection: traced each of the 3
+    `dashboardService.get*()` subscriptions end-to-end and confirmed no signal write references
+    another chart's loading state, and confirmed the empty-state `@else if` branch for each chart is
+    still gated on that same chart's own loading signal so it only renders once that chart's own
+    query has actually settled (not when the other two settle). Did not spin up a dev server with an
+    artificial per-endpoint delay for a live run — the wiring is a direct 1:1 mechanical split of
+    already-correct per-chart logic (each chart already had its own data signal and its own
+    subscribe/error handling; only the `remaining`-counter loading flag was shared), so code
+    inspection alone was conclusive here.
+  - Verification: `npx nx run-many --target=lint,test,build --projects=his-inventory
+    --skip-nx-cache` — lint clean, existing test suite passes unchanged (dashboard/PO-form pages have
+    no dedicated spec files to update), production build succeeds with no `anyComponentStyle` budget
+    warnings.
 
 - **Phase 32 of the third roadmap: Item list columns + Warehouse dialog scroll fix.**
   - **Part 1 (item list columns)**: `Item.Barcode` and `Item.ArabicName` already existed with real

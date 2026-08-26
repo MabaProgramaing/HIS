@@ -106,6 +106,12 @@
   align-self: center;
 }
 
+.purchase-order-form__field-error {
+  font-size: var(--gl-font-size-xs, 0.75rem);
+  font-weight: 500;
+  color: var(--gl-color-danger, #d32f2f);
+}
+
 .purchase-order-form__actions {
   display: flex;
   justify-content: flex-end;
