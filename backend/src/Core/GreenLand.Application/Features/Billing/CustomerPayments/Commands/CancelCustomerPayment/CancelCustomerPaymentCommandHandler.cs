@@ -18,6 +18,7 @@ public sealed class CancelCustomerPaymentCommandHandler(IApplicationDbContext db
     {
         var payment = await dbContext.CustomerPayments
             .Include(p => p.Allocations)
+            .Include(p => p.CreditApplications)
             .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
 
         if (payment is null)
@@ -25,6 +26,10 @@ public sealed class CancelCustomerPaymentCommandHandler(IApplicationDbContext db
 
         if (payment.Status != CustomerPaymentStatus.Posted)
             return Result.Failure<Guid>(Error.Validation("CustomerPayment.AlreadyCancelled", $"Payment '{payment.Number}' is already {payment.Status}."));
+
+        if (payment.CreditApplications.Count > 0)
+            return Result.Failure<Guid>(Error.Validation(
+                "CustomerPayment.HasCreditApplications", $"Cannot cancel payment '{payment.Number}' -- {payment.CreditApplications.Count} credit application(s) have already drawn against it."));
 
         var originalEntry = await dbContext.JournalEntries
             .Include(e => e.Lines)

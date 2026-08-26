@@ -1,0 +1,102 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Billing;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Billing.SupplierPayments.Commands.ApplySupplierCredit;
+
+/// <summary>Mirrors <c>ApplyCustomerCreditCommandHandler</c> for the AP side, debit/credit swapped:
+/// Dr the invoice's payable account (settling what's owed), Cr the advance's own prepaid-asset
+/// account (drawing it down).</summary>
+public sealed class ApplySupplierCreditCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+    : IRequestHandler<ApplySupplierCreditCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(ApplySupplierCreditCommand request, CancellationToken cancellationToken)
+    {
+        var payment = await dbContext.SupplierPayments
+            .Include(p => p.CreditApplications)
+            .FirstOrDefaultAsync(p => p.Id == request.SupplierPaymentId, cancellationToken);
+
+        if (payment is null)
+            return Result.Failure<Guid>(Error.NotFound("SupplierCredit.NotFound", $"Supplier payment '{request.SupplierPaymentId}' was not found."));
+
+        if (payment.Status != SupplierPaymentStatus.Posted)
+            return Result.Failure<Guid>(Error.Validation("SupplierCredit.PaymentNotPosted", $"Payment '{payment.Number}' is {payment.Status}, not Posted."));
+
+        if (payment.AdvanceAccountId is null)
+            return Result.Failure<Guid>(Error.Validation("SupplierCredit.NoAdvanceAccount", $"Payment '{payment.Number}' has no unapplied advance to draw against."));
+
+        if (request.Amount > payment.RemainingCredit)
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierCredit.ExceedsRemainingCredit", $"Cannot apply {request.Amount} -- only {payment.RemainingCredit} of credit remains on payment '{payment.Number}'."));
+
+        var invoice = await dbContext.PurchaseInvoices.FirstOrDefaultAsync(i => i.Id == request.PurchaseInvoiceId, cancellationToken);
+
+        if (invoice is null)
+            return Result.Failure<Guid>(Error.Validation("SupplierCredit.InvalidInvoice", "The specified invoice does not exist."));
+
+        if (invoice.SupplierId != payment.SupplierId)
+            return Result.Failure<Guid>(Error.Validation("SupplierCredit.InvoiceSupplierMismatch", $"Invoice '{invoice.Number}' does not belong to this payment's supplier."));
+
+        if (invoice.Status is not (PurchaseInvoiceStatus.Posted or PurchaseInvoiceStatus.PartiallyPaid))
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierCredit.InvoiceNotPosted", $"Cannot apply credit to invoice '{invoice.Number}' in {invoice.Status} status -- it must be Posted or PartiallyPaid."));
+
+        if (request.Amount > invoice.Balance)
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierCredit.ExceedsBalance", $"Applying {request.Amount} to invoice '{invoice.Number}' would exceed its remaining balance of {invoice.Balance}."));
+
+        var baseCurrency = await dbContext.Currencies.AsNoTracking().FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
+
+        if (baseCurrency is null)
+            return Result.Failure<Guid>(Error.Validation("SupplierCredit.NoBaseCurrency", "No base currency is configured yet."));
+
+        var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
+
+        if (fiscalPeriod is null || !fiscalPeriod.CanAcceptPostings)
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierCredit.PeriodClosed", $"Fiscal period is {(fiscalPeriod is null ? "missing" : fiscalPeriod.Status.ToString())} and cannot accept new postings."));
+
+        var journalEntry = JournalEntry.Create(
+            id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
+            request.FiscalPeriodId,
+            request.EntryDate,
+            request.Description ?? $"Credit from {payment.Number} applied to invoice {invoice.Number}",
+            sourceType: "SupplierCreditApplication",
+            sourceId: invoice.Id);
+
+        try
+        {
+            journalEntry.AddLine(JournalEntryLine.Create(invoice.PayableAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
+            journalEntry.AddLine(JournalEntryLine.Create(payment.AdvanceAccountId.Value, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+
+            journalEntry.SubmitForApproval();
+            journalEntry.Approve();
+            journalEntry.Post(dateTimeProvider.UtcNow);
+
+            payment.ApplyCredit(invoice.Id, request.Amount);
+            invoice.ApplyPayment(request.Amount);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure<Guid>(Error.Validation("SupplierCredit.InvalidTransition", ex.Message));
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure<Guid>(Error.Validation("SupplierCredit.Invalid", ex.Message));
+        }
+
+        await unitOfWork.Repository<JournalEntry>().AddAsync(journalEntry, cancellationToken);
+        unitOfWork.Repository<SupplierPayment>().Update(payment);
+        unitOfWork.Repository<PurchaseInvoice>().Update(invoice);
+
+        // See ApplyCustomerCreditCommandHandler's identical line for why this is needed: EF infers a
+        // newly-added child of an already-tracked, pre-existing parent as Modified rather than Added.
+        dbContext.SupplierPaymentCreditApplications.Add(payment.CreditApplications.Last());
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(journalEntry.Id);
+    }
+}

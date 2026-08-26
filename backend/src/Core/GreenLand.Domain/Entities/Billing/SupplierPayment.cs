@@ -26,6 +26,9 @@ public sealed class SupplierPayment : AuditableEntity
     /// advance, spec §14).</summary>
     public decimal UnappliedAmount { get; private set; }
 
+    /// <summary>Mirrors <see cref="CustomerPayment.AdvanceAccountId"/> for the AP side.</summary>
+    public Guid? AdvanceAccountId { get; private set; }
+
     public Guid JournalEntryId { get; private set; }
 
     public SupplierPaymentStatus Status { get; private set; }
@@ -33,6 +36,14 @@ public sealed class SupplierPayment : AuditableEntity
     private readonly List<SupplierPaymentAllocation> _allocations = [];
 
     public IReadOnlyCollection<SupplierPaymentAllocation> Allocations => _allocations.AsReadOnly();
+
+    private readonly List<SupplierPaymentCreditApplication> _creditApplications = [];
+
+    /// <summary>Mirrors <see cref="CustomerPayment.CreditApplications"/> for the AP side.</summary>
+    public IReadOnlyCollection<SupplierPaymentCreditApplication> CreditApplications => _creditApplications.AsReadOnly();
+
+    /// <summary>Mirrors <see cref="CustomerPayment.RemainingCredit"/> for the AP side.</summary>
+    public decimal RemainingCredit => UnappliedAmount - _creditApplications.Sum(a => a.Amount);
 
     private SupplierPayment()
     {
@@ -46,7 +57,8 @@ public sealed class SupplierPayment : AuditableEntity
         Guid cashAccountId,
         Guid journalEntryId,
         string? description = null,
-        decimal unappliedAmount = 0m)
+        decimal unappliedAmount = 0m,
+        Guid? advanceAccountId = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
@@ -65,6 +77,9 @@ public sealed class SupplierPayment : AuditableEntity
         if (unappliedAmount < 0)
             throw new ArgumentOutOfRangeException(nameof(unappliedAmount), "Unapplied amount cannot be negative.");
 
+        if (unappliedAmount > 0 && (advanceAccountId is null || advanceAccountId == Guid.Empty))
+            throw new ArgumentException("Advance account is required when there is an unapplied amount.", nameof(advanceAccountId));
+
         var payment = new SupplierPayment
         {
             SupplierId = supplierId,
@@ -75,6 +90,7 @@ public sealed class SupplierPayment : AuditableEntity
             JournalEntryId = journalEntryId,
             Amount = unappliedAmount,
             UnappliedAmount = unappliedAmount,
+            AdvanceAccountId = advanceAccountId,
             Status = SupplierPaymentStatus.Posted
         };
 
@@ -99,11 +115,25 @@ public sealed class SupplierPayment : AuditableEntity
         Amount += amount;
     }
 
+    /// <summary>Mirrors <see cref="CustomerPayment.ApplyCredit"/> for the AP side.</summary>
+    public void ApplyCredit(Guid purchaseInvoiceId, decimal amount)
+    {
+        if (amount > RemainingCredit)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot apply {amount} -- only {RemainingCredit} of credit remains on this payment.");
+
+        var application = SupplierPaymentCreditApplication.Create(purchaseInvoiceId, amount);
+        application.AssignToPayment(Id);
+        _creditApplications.Add(application);
+    }
+
     /// <summary>Mirrors <see cref="CustomerPayment.Cancel"/> for the AP side.</summary>
     public void Cancel()
     {
         if (Status != SupplierPaymentStatus.Posted)
             throw new InvalidOperationException($"Cannot cancel a payment in {Status} status.");
+
+        if (_creditApplications.Count > 0)
+            throw new InvalidOperationException("Cannot cancel a payment that already has credit applied against an invoice.");
 
         Status = SupplierPaymentStatus.Cancelled;
     }

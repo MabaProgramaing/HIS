@@ -13,8 +13,11 @@ namespace GreenLand.Domain.Entities.Billing;
 /// builds and posts the Journal Entry in the same handler that creates this record. A payment can
 /// also carry an <see cref="UnappliedAmount"/> (spec §80's "payment on account") received but not
 /// yet allocated to any invoice -- recorded via a dedicated advance-recording command rather than
-/// mixed into the normal allocate-to-invoices flow, and (in this slice) fixed at creation with no
-/// way to later apply it to a new invoice.</summary>
+/// mixed into the normal allocate-to-invoices flow. That credit can later be drawn down against a
+/// new invoice via <see cref="ApplyCredit"/>, tracked in a separate <see cref="CreditApplications"/>
+/// collection (deliberately not reusing <see cref="Allocations"/> -- see that property's own
+/// remarks) -- each application posts its own independent Journal Entry, so once any credit has
+/// been applied the original advance can no longer be <see cref="Cancel"/>led.</summary>
 public sealed class CustomerPayment : AuditableEntity
 {
     public string Number { get; private set; } = null!;
@@ -33,11 +36,18 @@ public sealed class CustomerPayment : AuditableEntity
     /// <see cref="UnappliedAmount"/>.</summary>
     public decimal Amount { get; private set; }
 
-    /// <summary>The portion of <see cref="Amount"/> not allocated to any invoice -- an advance/"on
-    /// account" balance (spec §80, §14 Supplier Advances). Always zero for a normal
-    /// allocate-to-invoices payment; set once at <see cref="Create"/> time for a dedicated advance
-    /// and never changes afterward -- consuming it against a future invoice is not built.</summary>
+    /// <summary>The portion of <see cref="Amount"/> not allocated to any invoice at recording time --
+    /// an advance/"on account" balance (spec §80, §14 Supplier Advances). Always zero for a normal
+    /// allocate-to-invoices payment; fixed at <see cref="Create"/> time and never changes afterward --
+    /// <see cref="RemainingCredit"/> is what actually shrinks as <see cref="ApplyCredit"/> draws it
+    /// down.</summary>
     public decimal UnappliedAmount { get; private set; }
+
+    /// <summary>The account credited for <see cref="UnappliedAmount"/> at recording time (e.g.
+    /// "Customer Advances") -- null for a normal payment with no unapplied portion. Needed by
+    /// <see cref="ApplyCredit"/>'s application layer to know which account to debit when drawing
+    /// the credit down against a new invoice.</summary>
+    public Guid? AdvanceAccountId { get; private set; }
 
     public Guid JournalEntryId { get; private set; }
 
@@ -46,6 +56,16 @@ public sealed class CustomerPayment : AuditableEntity
     private readonly List<CustomerPaymentAllocation> _allocations = [];
 
     public IReadOnlyCollection<CustomerPaymentAllocation> Allocations => _allocations.AsReadOnly();
+
+    private readonly List<CustomerPaymentCreditApplication> _creditApplications = [];
+
+    /// <summary>See the type's own remarks for why this is a separate collection from
+    /// <see cref="Allocations"/>.</summary>
+    public IReadOnlyCollection<CustomerPaymentCreditApplication> CreditApplications => _creditApplications.AsReadOnly();
+
+    /// <summary>How much of <see cref="UnappliedAmount"/> has not yet been drawn down via
+    /// <see cref="ApplyCredit"/>.</summary>
+    public decimal RemainingCredit => UnappliedAmount - _creditApplications.Sum(a => a.Amount);
 
     private CustomerPayment()
     {
@@ -59,7 +79,8 @@ public sealed class CustomerPayment : AuditableEntity
         Guid cashAccountId,
         Guid journalEntryId,
         string? description = null,
-        decimal unappliedAmount = 0m)
+        decimal unappliedAmount = 0m,
+        Guid? advanceAccountId = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
@@ -78,6 +99,9 @@ public sealed class CustomerPayment : AuditableEntity
         if (unappliedAmount < 0)
             throw new ArgumentOutOfRangeException(nameof(unappliedAmount), "Unapplied amount cannot be negative.");
 
+        if (unappliedAmount > 0 && (advanceAccountId is null || advanceAccountId == Guid.Empty))
+            throw new ArgumentException("Advance account is required when there is an unapplied amount.", nameof(advanceAccountId));
+
         var payment = new CustomerPayment
         {
             CustomerId = customerId,
@@ -88,6 +112,7 @@ public sealed class CustomerPayment : AuditableEntity
             JournalEntryId = journalEntryId,
             Amount = unappliedAmount,
             UnappliedAmount = unappliedAmount,
+            AdvanceAccountId = advanceAccountId,
             Status = CustomerPaymentStatus.Posted
         };
 
@@ -114,16 +139,37 @@ public sealed class CustomerPayment : AuditableEntity
         Amount += amount;
     }
 
+    /// <summary>Draws down this payment's <see cref="RemainingCredit"/> against a new invoice. The
+    /// application layer posts the corresponding Journal Entry (Dr <see cref="AdvanceAccountId"/>,
+    /// Cr the invoice's receivable account) and calls <see cref="SalesInvoice.ApplyPayment"/>
+    /// separately -- this only records that the draw-down happened, mirroring how
+    /// <see cref="AddAllocation"/> only records an allocation rather than building the entry itself.</summary>
+    public void ApplyCredit(Guid salesInvoiceId, decimal amount)
+    {
+        if (amount > RemainingCredit)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot apply {amount} -- only {RemainingCredit} of credit remains on this payment.");
+
+        var application = CustomerPaymentCreditApplication.Create(salesInvoiceId, amount);
+        application.AssignToPayment(Id);
+        _creditApplications.Add(application);
+    }
+
     /// <summary>Undoes a mistakenly-recorded payment: the application layer reverses this payment's
     /// <see cref="JournalEntry"/> and rolls back <see cref="Amount"/> paid on every allocated invoice
     /// separately, then calls this to mark the payment itself as no longer standing. Not a refund
     /// (spec §81 Refund Engine) -- no money is modeled as leaving the business, this only corrects a
     /// recording mistake, the same distinction <see cref="JournalEntry.MarkReversed"/> draws for GL
-    /// entries.</summary>
+    /// entries. Rejected once any credit has been applied (see <see cref="CreditApplications"/>'s
+    /// remarks) -- those applications posted their own independent entries this Cancel doesn't know
+    /// about, so reversing just the original advance's cash receipt would leave the ledger
+    /// inconsistent with what actually happened to that money.</summary>
     public void Cancel()
     {
         if (Status != CustomerPaymentStatus.Posted)
             throw new InvalidOperationException($"Cannot cancel a payment in {Status} status.");
+
+        if (_creditApplications.Count > 0)
+            throw new InvalidOperationException("Cannot cancel a payment that already has credit applied against an invoice.");
 
         Status = CustomerPaymentStatus.Cancelled;
     }

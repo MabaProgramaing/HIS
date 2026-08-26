@@ -171,6 +171,35 @@ interface AllocationRow {
           </p-card>
         }
 
+        @if (creditPayments().length > 0) {
+          <p-card header="Apply Existing Credit">
+            <p class="spay-page__subtitle">Draw down this supplier's remaining "on account" credit against one of their invoices below. Posts its own Journal Entry (Dr the invoice's payable account, Cr the advance's account) -- the advance's own original entry is untouched.</p>
+            <form [formGroup]="creditForm" (ngSubmit)="saveCredit()" class="spay-page__form">
+              <div class="spay-page__row">
+                <label class="spay-page__field">
+                  Source Advance <span class="spay-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="sourcePaymentId" [options]="creditPayments()" optionLabel="number" optionValue="id" placeholder="Select advance...">
+                    <ng-template #selectedItem let-selected>{{ creditPaymentLabel(selected) }}</ng-template>
+                    <ng-template #item let-option>{{ creditPaymentLabel(option) }}</ng-template>
+                  </p-select>
+                </label>
+                <label class="spay-page__field">
+                  Invoice <span class="spay-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="purchaseInvoiceId" [options]="eligibleInvoices()" optionLabel="number" optionValue="id" placeholder="Select invoice..." />
+                </label>
+                <label class="spay-page__field">
+                  Amount <span class="spay-page__required" aria-hidden="true">*</span>
+                  <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
+                </label>
+              </div>
+              <div class="spay-page__form-actions">
+                <span></span>
+                <p-button type="submit" [loading]="applyingCredit()" [disabled]="creditForm.invalid" label="Apply Credit" severity="secondary" />
+              </div>
+            </form>
+          </p-card>
+        }
+
         <p-card header="Payments">
           @if (payments().length === 0) {
             <div class="spay-page__empty">
@@ -261,6 +290,18 @@ export class SupplierPaymentListPage {
     description: [''],
   });
 
+  protected readonly applyingCredit = signal(false);
+  protected readonly eligibleInvoices = computed(() => this.allocationRows().map((r) => r.invoice));
+  protected readonly creditPayments = computed(() =>
+    this.payments().filter((p) => p.supplierId === this.selectedSupplierId() && p.status === 'Posted' && p.remainingCredit > 0),
+  );
+
+  protected readonly creditForm = this.formBuilder.nonNullable.group({
+    sourcePaymentId: [null as string | null, Validators.required],
+    purchaseInvoiceId: [null as string | null, Validators.required],
+    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+  });
+
   constructor() {
     this.loadPayments();
     this.supplierService.list(false).subscribe((suppliers) => this.suppliers.set(suppliers));
@@ -276,6 +317,10 @@ export class SupplierPaymentListPage {
 
   protected invoiceListLabel(payment: SupplierPayment): string {
     return payment.allocations.map((a) => a.purchaseInvoiceNumber).join(', ');
+  }
+
+  protected creditPaymentLabel(payment: SupplierPayment | undefined): string {
+    return payment ? `${payment.number} (${payment.remainingCredit.toFixed(2)} remaining)` : '';
   }
 
   protected statusSeverity(status: SupplierPayment['status']): 'success' | 'danger' {
@@ -425,6 +470,46 @@ export class SupplierPaymentListPage {
         error: (err) => {
           this.toastService.error(err?.error?.detail ?? 'Failed to record advance.');
           this.recordingAdvance.set(false);
+        },
+      });
+  }
+
+  protected saveCredit(): void {
+    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
+
+    if (this.creditForm.invalid || fiscalPeriodId === null) {
+      return;
+    }
+
+    const value = this.creditForm.getRawValue();
+
+    if (value.sourcePaymentId === null || value.purchaseInvoiceId === null || value.amount === null) {
+      return;
+    }
+
+    this.applyingCredit.set(true);
+
+    this.supplierPaymentService
+      .applyCredit(
+        value.sourcePaymentId,
+        { purchaseInvoiceId: value.purchaseInvoiceId, amount: value.amount, fiscalPeriodId, entryDate: today(), description: null },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Credit applied.');
+          this.creditForm.reset({ sourcePaymentId: null, purchaseInvoiceId: null, amount: null });
+          this.applyingCredit.set(false);
+          this.loadPayments();
+
+          const supplierId = this.selectedSupplierId();
+          if (supplierId !== null) {
+            this.onSupplierChange(supplierId);
+          }
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to apply credit.');
+          this.applyingCredit.set(false);
         },
       });
   }

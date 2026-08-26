@@ -386,9 +386,13 @@ public interface IApplicationDbContext
 
     DbSet<CustomerPaymentAllocation> CustomerPaymentAllocations { get; }
 
+    DbSet<CustomerPaymentCreditApplication> CustomerPaymentCreditApplications { get; }
+
     DbSet<SupplierPayment> SupplierPayments { get; }
 
     DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations { get; }
+
+    DbSet<SupplierPaymentCreditApplication> SupplierPaymentCreditApplications { get; }
 
     DbSet<FiscalYear> FiscalYears { get; }
 

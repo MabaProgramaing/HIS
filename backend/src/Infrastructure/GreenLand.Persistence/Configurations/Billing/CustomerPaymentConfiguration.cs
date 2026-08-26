@@ -24,6 +24,7 @@ public sealed class CustomerPaymentConfiguration : IEntityTypeConfiguration<Cust
 
         builder.HasOne<Customer>().WithMany().HasForeignKey(p => p.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(p => p.CashAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany().HasForeignKey(p => p.AdvanceAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<JournalEntry>().WithMany().HasForeignKey(p => p.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(p => p.Number).IsUnique();
@@ -35,6 +36,15 @@ public sealed class CustomerPaymentConfiguration : IEntityTypeConfiguration<Cust
 
         builder.Navigation(p => p.Allocations)
             .HasField("_allocations")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.HasMany(p => p.CreditApplications)
+            .WithOne()
+            .HasForeignKey(a => a.CustomerPaymentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Navigation(p => p.CreditApplications)
+            .HasField("_creditApplications")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

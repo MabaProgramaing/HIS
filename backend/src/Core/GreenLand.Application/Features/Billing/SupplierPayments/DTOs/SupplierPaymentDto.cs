@@ -14,6 +14,7 @@ public sealed record SupplierPaymentDto(
     Guid CashAccountId,
     decimal Amount,
     decimal UnappliedAmount,
+    decimal RemainingCredit,
     Guid JournalEntryId,
     string Status,
     IReadOnlyList<SupplierPaymentAllocationDto> Allocations);

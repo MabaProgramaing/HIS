@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
+  ApplySupplierCreditRequest,
   CancelSupplierPaymentRequest,
   RecordSupplierAdvanceRequest,
   RecordSupplierPaymentRequest,
@@ -26,5 +27,9 @@ export class SupplierPaymentService {
 
   recordAdvance(request: RecordSupplierAdvanceRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/billing/supplier-payments/advance', request, idempotencyKey);
+  }
+
+  applyCredit(id: string, request: ApplySupplierCreditRequest, idempotencyKey: string): Observable<{ journalEntryId: string }> {
+    return this.apiClient.post<{ journalEntryId: string }>(`/billing/supplier-payments/${id}/apply-credit`, request, idempotencyKey);
   }
 }

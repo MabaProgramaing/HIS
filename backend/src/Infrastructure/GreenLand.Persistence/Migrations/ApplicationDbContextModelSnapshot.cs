@@ -295,6 +295,9 @@ namespace GreenLand.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AdvanceAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
@@ -360,6 +363,8 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AdvanceAccountId");
+
                     b.HasIndex("CashAccountId");
 
                     b.HasIndex("CustomerId");
@@ -395,6 +400,31 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("SalesInvoiceId");
 
                     b.ToTable("CustomerPaymentAllocations", "billing");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.CustomerPaymentCreditApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<Guid>("CustomerPaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SalesInvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerPaymentId");
+
+                    b.HasIndex("SalesInvoiceId");
+
+                    b.ToTable("CustomerPaymentCreditApplications", "billing");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.ExchangeRate", b =>
@@ -1040,6 +1070,9 @@ namespace GreenLand.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AdvanceAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
@@ -1105,6 +1138,8 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AdvanceAccountId");
+
                     b.HasIndex("CashAccountId");
 
                     b.HasIndex("JournalEntryId");
@@ -1140,6 +1175,31 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("SupplierPaymentId");
 
                     b.ToTable("SupplierPaymentAllocations", "billing");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.SupplierPaymentCreditApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<Guid>("PurchaseInvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SupplierPaymentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PurchaseInvoiceId");
+
+                    b.HasIndex("SupplierPaymentId");
+
+                    b.ToTable("SupplierPaymentCreditApplications", "billing");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Emr.Allergy", b =>
@@ -15159,6 +15219,11 @@ namespace GreenLand.Persistence.Migrations
                 {
                     b.HasOne("GreenLand.Domain.Entities.Billing.Account", null)
                         .WithMany()
+                        .HasForeignKey("AdvanceAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Billing.Account", null)
+                        .WithMany()
                         .HasForeignKey("CashAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -15180,6 +15245,21 @@ namespace GreenLand.Persistence.Migrations
                 {
                     b.HasOne("GreenLand.Domain.Entities.Billing.CustomerPayment", null)
                         .WithMany("Allocations")
+                        .HasForeignKey("CustomerPaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Billing.SalesInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("SalesInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.CustomerPaymentCreditApplication", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Billing.CustomerPayment", null)
+                        .WithMany("CreditApplications")
                         .HasForeignKey("CustomerPaymentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -15262,6 +15342,11 @@ namespace GreenLand.Persistence.Migrations
                 {
                     b.HasOne("GreenLand.Domain.Entities.Billing.Account", null)
                         .WithMany()
+                        .HasForeignKey("AdvanceAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Billing.Account", null)
+                        .WithMany()
                         .HasForeignKey("CashAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -15289,6 +15374,21 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasOne("GreenLand.Domain.Entities.Billing.SupplierPayment", null)
                         .WithMany("Allocations")
+                        .HasForeignKey("SupplierPaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.SupplierPaymentCreditApplication", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Billing.PurchaseInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Billing.SupplierPayment", null)
+                        .WithMany("CreditApplications")
                         .HasForeignKey("SupplierPaymentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -18102,6 +18202,8 @@ namespace GreenLand.Persistence.Migrations
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.CustomerPayment", b =>
                 {
                     b.Navigation("Allocations");
+
+                    b.Navigation("CreditApplications");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.JournalEntry", b =>
@@ -18112,6 +18214,8 @@ namespace GreenLand.Persistence.Migrations
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.SupplierPayment", b =>
                 {
                     b.Navigation("Allocations");
+
+                    b.Navigation("CreditApplications");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Inventory.GoodsReceipt", b =>

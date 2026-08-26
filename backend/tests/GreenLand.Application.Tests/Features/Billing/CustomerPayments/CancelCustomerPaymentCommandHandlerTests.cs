@@ -1,4 +1,6 @@
+using GreenLand.Application.Features.Billing.CustomerPayments.Commands.ApplyCustomerCredit;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.CancelCustomerPayment;
+using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerAdvance;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerPayment;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Billing;
@@ -14,6 +16,7 @@ public class CancelCustomerPaymentCommandHandlerTests : IDisposable
     private readonly Guid _invoiceBId;
     private readonly Guid _cashAccountId;
     private readonly Guid _receivableAccountId;
+    private readonly Guid _advanceAccountId;
     private readonly Guid _fiscalPeriodId;
 
     public CancelCustomerPaymentCommandHandlerTests()
@@ -25,6 +28,7 @@ public class CancelCustomerPaymentCommandHandlerTests : IDisposable
         var receivable = Account.Create("1200", "Accounts Receivable", AccountType.Asset, isPostingAccount: true);
         var revenue = Account.Create("4000", "Sales Revenue", AccountType.Revenue, isPostingAccount: true);
         var cash = Account.Create("1010", "Cash", AccountType.Asset, isPostingAccount: true);
+        var advanceAccount = Account.Create("2200", "Customer Advances", AccountType.Liability, isPostingAccount: true);
 
         var invoiceA = SalesInvoice.Create(
             id => $"INV-{id:N}", customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
@@ -38,7 +42,7 @@ public class CancelCustomerPaymentCommandHandlerTests : IDisposable
         _fixture.DbContext.Customers.Add(customer);
         _fixture.DbContext.FiscalYears.Add(fiscalYear);
         _fixture.DbContext.FiscalPeriods.Add(fiscalPeriod);
-        _fixture.DbContext.Accounts.AddRange(receivable, revenue, cash);
+        _fixture.DbContext.Accounts.AddRange(receivable, revenue, cash, advanceAccount);
         _fixture.DbContext.SalesInvoices.AddRange(invoiceA, invoiceB);
         _fixture.DbContext.SaveChanges();
 
@@ -47,6 +51,7 @@ public class CancelCustomerPaymentCommandHandlerTests : IDisposable
         _invoiceBId = invoiceB.Id;
         _cashAccountId = cash.Id;
         _receivableAccountId = receivable.Id;
+        _advanceAccountId = advanceAccount.Id;
         _fiscalPeriodId = fiscalPeriod.Id;
 
         _fixture.DbContext.ChangeTracker.Clear();
@@ -162,6 +167,27 @@ public class CancelCustomerPaymentCommandHandlerTests : IDisposable
 
         Assert.True(result.IsFailure);
         Assert.Equal("CustomerPayment.PeriodClosed", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_AdvanceWithCreditAlreadyApplied_Fails()
+    {
+        var recordResult = await new RecordCustomerAdvanceCommandHandler(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider())
+            .Handle(new RecordCustomerAdvanceCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 10), _cashAccountId, _advanceAccountId, 300m, "Deposit"), CancellationToken.None);
+        Assert.True(recordResult.IsSuccess);
+        var advancePaymentId = recordResult.Value;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var applyResult = await new ApplyCustomerCreditCommandHandler(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider())
+            .Handle(new ApplyCustomerCreditCommand(advancePaymentId, _invoiceAId, 100m, _fiscalPeriodId, new DateOnly(2026, 1, 20), null), CancellationToken.None);
+        Assert.True(applyResult.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateCancelHandler().Handle(
+            new CancelCustomerPaymentCommand(advancePaymentId, _fiscalPeriodId, new DateOnly(2026, 1, 25), null), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("CustomerPayment.HasCreditApplications", result.FirstError.Code);
     }
 
     public void Dispose() => _fixture.Dispose();

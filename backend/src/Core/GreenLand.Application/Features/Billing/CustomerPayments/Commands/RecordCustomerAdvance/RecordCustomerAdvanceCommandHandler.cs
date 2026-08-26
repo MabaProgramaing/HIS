@@ -70,7 +70,7 @@ public sealed class RecordCustomerAdvanceCommandHandler(IApplicationDbContext db
             payment = CustomerPayment.Create(
                 id => $"RCPT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 request.CustomerId, request.FiscalPeriodId, request.PaymentDate,
-                request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount);
+                request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount, advanceAccountId: request.AdvanceAccountId);
         }
         catch (InvalidOperationException ex)
         {

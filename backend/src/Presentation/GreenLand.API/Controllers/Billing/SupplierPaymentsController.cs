@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.SupplierPayments.Commands.ApplySupplierCredit;
 using GreenLand.Application.Features.Billing.SupplierPayments.Commands.CancelSupplierPayment;
 using GreenLand.Application.Features.Billing.SupplierPayments.Commands.RecordSupplierAdvance;
 using GreenLand.Application.Features.Billing.SupplierPayments.Commands.RecordSupplierPayment;
@@ -60,8 +61,8 @@ public sealed class SupplierPaymentsController(ISender sender) : ControllerBase
     public sealed record CancelSupplierPaymentRequest(Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
 
     /// <summary>Records a payment made with no invoice to allocate it against yet -- a supplier
-    /// advance (spec §14). Posts Dr the caller-chosen advance account, Cr Cash; applying it to a
-    /// future invoice is not built.</summary>
+    /// advance (spec §14). Posts Dr the caller-chosen advance account, Cr Cash. Draw it down later
+    /// against a real invoice via <see cref="ApplyCredit"/>.</summary>
     [HttpPost("advance")]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -72,4 +73,21 @@ public sealed class SupplierPaymentsController(ISender sender) : ControllerBase
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
+
+    /// <summary>Draws down a previously-recorded advance's remaining credit against a real invoice
+    /// of the same supplier. Posts its own Journal Entry (Dr the invoice's payable account, Cr the
+    /// advance's account); the advance's own original entry is untouched.</summary>
+    [HttpPost("{id:guid}/apply-credit")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> ApplyCredit(Guid id, [FromBody] ApplySupplierCreditRequest request, CancellationToken cancellationToken)
+    {
+        var command = new ApplySupplierCreditCommand(id, request.PurchaseInvoiceId, request.Amount, request.FiscalPeriodId, request.EntryDate, request.Description);
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record ApplySupplierCreditRequest(Guid PurchaseInvoiceId, decimal Amount, Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
 }

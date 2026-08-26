@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.CustomerPayments.Commands.ApplyCustomerCredit;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.CancelCustomerPayment;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerAdvance;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerPayment;
@@ -64,7 +65,8 @@ public sealed class CustomerPaymentsController(ISender sender) : ControllerBase
 
     /// <summary>Records a payment received with no invoice to allocate it against yet -- a deposit,
     /// prepayment, or "on account" credit (spec §80, §13 Available Credit). Posts Dr Cash, Cr the
-    /// caller-chosen advance account; applying it to a future invoice is not built.</summary>
+    /// caller-chosen advance account. Draw it down later against a real invoice via
+    /// <see cref="ApplyCredit"/>.</summary>
     [HttpPost("advance")]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -75,4 +77,21 @@ public sealed class CustomerPaymentsController(ISender sender) : ControllerBase
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
+
+    /// <summary>Draws down a previously-recorded advance's remaining credit against a real invoice
+    /// of the same customer. Posts its own Journal Entry (Dr the advance's account, Cr the invoice's
+    /// receivable account); the advance's own original entry is untouched.</summary>
+    [HttpPost("{id:guid}/apply-credit")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> ApplyCredit(Guid id, [FromBody] ApplyCustomerCreditRequest request, CancellationToken cancellationToken)
+    {
+        var command = new ApplyCustomerCreditCommand(id, request.SalesInvoiceId, request.Amount, request.FiscalPeriodId, request.EntryDate, request.Description);
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record ApplyCustomerCreditRequest(Guid SalesInvoiceId, decimal Amount, Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
 }

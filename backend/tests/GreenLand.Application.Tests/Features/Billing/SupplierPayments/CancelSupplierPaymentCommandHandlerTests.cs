@@ -1,4 +1,6 @@
+using GreenLand.Application.Features.Billing.SupplierPayments.Commands.ApplySupplierCredit;
 using GreenLand.Application.Features.Billing.SupplierPayments.Commands.CancelSupplierPayment;
+using GreenLand.Application.Features.Billing.SupplierPayments.Commands.RecordSupplierAdvance;
 using GreenLand.Application.Features.Billing.SupplierPayments.Commands.RecordSupplierPayment;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Billing;
@@ -14,6 +16,7 @@ public class CancelSupplierPaymentCommandHandlerTests : IDisposable
     private readonly Guid _invoiceBId;
     private readonly Guid _cashAccountId;
     private readonly Guid _payableAccountId;
+    private readonly Guid _advanceAccountId;
     private readonly Guid _fiscalPeriodId;
 
     public CancelSupplierPaymentCommandHandlerTests()
@@ -25,6 +28,7 @@ public class CancelSupplierPaymentCommandHandlerTests : IDisposable
         var payable = Account.Create("2100", "Accounts Payable", AccountType.Liability, isPostingAccount: true);
         var expense = Account.Create("5000", "Operating Expense", AccountType.Expense, isPostingAccount: true);
         var cash = Account.Create("1010", "Cash", AccountType.Asset, isPostingAccount: true);
+        var advanceAccount = Account.Create("1300", "Supplier Advances", AccountType.Asset, isPostingAccount: true);
 
         var invoiceA = PurchaseInvoice.Create(
             id => $"PINV-{id:N}", supplier.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), payable.Id, expense.Id, 300m);
@@ -38,7 +42,7 @@ public class CancelSupplierPaymentCommandHandlerTests : IDisposable
         _fixture.DbContext.BillingSuppliers.Add(supplier);
         _fixture.DbContext.FiscalYears.Add(fiscalYear);
         _fixture.DbContext.FiscalPeriods.Add(fiscalPeriod);
-        _fixture.DbContext.Accounts.AddRange(payable, expense, cash);
+        _fixture.DbContext.Accounts.AddRange(payable, expense, cash, advanceAccount);
         _fixture.DbContext.PurchaseInvoices.AddRange(invoiceA, invoiceB);
         _fixture.DbContext.SaveChanges();
 
@@ -47,6 +51,7 @@ public class CancelSupplierPaymentCommandHandlerTests : IDisposable
         _invoiceBId = invoiceB.Id;
         _cashAccountId = cash.Id;
         _payableAccountId = payable.Id;
+        _advanceAccountId = advanceAccount.Id;
         _fiscalPeriodId = fiscalPeriod.Id;
 
         _fixture.DbContext.ChangeTracker.Clear();
@@ -145,6 +150,27 @@ public class CancelSupplierPaymentCommandHandlerTests : IDisposable
 
         Assert.True(result.IsFailure);
         Assert.Equal("SupplierPayment.PeriodClosed", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_AdvanceWithCreditAlreadyApplied_Fails()
+    {
+        var recordResult = await new RecordSupplierAdvanceCommandHandler(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider())
+            .Handle(new RecordSupplierAdvanceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 10), _cashAccountId, _advanceAccountId, 200m, "Advance"), CancellationToken.None);
+        Assert.True(recordResult.IsSuccess);
+        var advancePaymentId = recordResult.Value;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var applyResult = await new ApplySupplierCreditCommandHandler(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider())
+            .Handle(new ApplySupplierCreditCommand(advancePaymentId, _invoiceAId, 100m, _fiscalPeriodId, new DateOnly(2026, 1, 20), null), CancellationToken.None);
+        Assert.True(applyResult.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateCancelHandler().Handle(
+            new CancelSupplierPaymentCommand(advancePaymentId, _fiscalPeriodId, new DateOnly(2026, 1, 25), null), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("SupplierPayment.HasCreditApplications", result.FirstError.Code);
     }
 
     public void Dispose() => _fixture.Dispose();

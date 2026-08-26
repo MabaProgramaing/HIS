@@ -16,6 +16,7 @@ export interface CustomerPayment {
   cashAccountId: string;
   amount: number;
   unappliedAmount: number;
+  remainingCredit: number;
   journalEntryId: string;
   status: 'Posted' | 'Cancelled';
   allocations: CustomerPaymentAllocation[];
@@ -48,5 +49,13 @@ export interface RecordCustomerAdvanceRequest {
   cashAccountId: string;
   advanceAccountId: string;
   amount: number;
+  description: string | null;
+}
+
+export interface ApplyCustomerCreditRequest {
+  salesInvoiceId: string;
+  amount: number;
+  fiscalPeriodId: string;
+  entryDate: string;
   description: string | null;
 }

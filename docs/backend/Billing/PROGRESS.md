@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and now also recordable as a pure advance/"on account" credit with no invoice yet (spec §80, §14 Supplier Advances), each posting its own balanced entry (spec §78 Payment Engine); still no line items/tax, no way to later *apply* a recorded advance to a new invoice, no Overpaid/Refunded status or Refund Engine, no aging/credit-limit enforcement, no supplier credit notes/reconciliation (spec §14) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip -- record an advance with no invoice yet, and later apply its remaining credit against a real invoice (spec §80, §14), each posting its own balanced entry (spec §78 Payment Engine); still no line items/tax, no Overpaid/Refunded status or Refund Engine, no aging/credit-limit enforcement, no supplier credit notes/reconciliation (spec §14) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -704,6 +704,70 @@ recorded correctly in the ledger and on the customer/supplier's payment history,
 "available credit" summary/balance endpoint (spec §13), Overpaid/Refunded status, and the Refund
 Engine.
 
+## Vertical slice done end-to-end: Apply Credit (consuming a recorded advance)
+
+The fourteenth slice: the natural completion of the previous one -- an advance now has somewhere
+real to go. Draws down a `CustomerPayment`/`SupplierPayment`'s `RemainingCredit` against a real
+invoice, posting its own independent Journal Entry rather than touching the advance's original one.
+
+- **Domain**: new child-of-aggregate entities `CustomerPaymentCreditApplication`/
+  `SupplierPaymentCreditApplication`, mirroring `CustomerPaymentAllocation`'s shape exactly --
+  deliberately a *separate* collection from `Allocations` rather than reusing it, since an
+  allocation always traces back to the payment's own original Journal Entry (exactly what `Cancel`
+  reverses), while a credit application posts its own independent, later entry; conflating the two
+  would make `Cancel` try to reverse ledger effects it never actually posted. `CustomerPayment`
+  gained `AdvanceAccountId` (set once at `Create` time alongside `UnappliedAmount`, needed so a
+  later credit application knows which account to debit) and `RemainingCredit` (a computed
+  property: `UnappliedAmount` minus the sum of `CreditApplications`). New `ApplyCredit(invoiceId,
+  amount)` method, guarded against exceeding `RemainingCredit`. `Cancel()` now also rejects once any
+  credit has been applied -- reversing the original advance's cash receipt would otherwise leave the
+  ledger inconsistent with money that's already been spent reducing a specific invoice via a
+  separate entry.
+- **`ApplyCustomerCreditCommandHandler`/`ApplySupplierCreditCommandHandler`**: validates the source
+  payment is `Posted` with an `AdvanceAccountId` and enough `RemainingCredit`, the target invoice
+  belongs to the same customer/supplier and is Posted/PartiallyPaid with enough balance, then posts
+  a two-line entry (Dr the advance's account / Cr the invoice's receivable account for AR; swapped
+  for AP) and calls `payment.ApplyCredit(...)` + `invoice.ApplyPayment(...)` together.
+- **Persistence**: migration `AddPaymentCreditApplications` adds a nullable `AdvanceAccountId` FK to
+  both payment tables (correctly `NULL` for every pre-existing row -- none of them had an advance
+  account before this) and the two new child tables.
+- **API**: `POST /billing/{customer,supplier}-payments/{id}/apply-credit`.
+- **Frontend**: a new "Apply Existing Credit" card appears once the selected customer/supplier has
+  at least one `Posted` payment with `remainingCredit > 0`, listing those as a picker (labeled with
+  remaining credit) alongside an invoice picker and amount.
+
+**A real EF Core lesson hit and fixed this slice**, worth recording since nothing earlier in this
+project needed it: adding a new child entity to an aggregate that was *already persisted* (as
+opposed to brand new, the only case `AddAllocation` had ever been exercised against before) makes
+EF Core's change tracker infer the new child as `Modified` rather than `Added` -- it already has a
+non-default, client-generated key (`Guid.CreateVersion7()`), so EF assumes it must already exist in
+the database. `SaveChanges` then issues an `UPDATE` for a row that was never `INSERT`ed, hits 0
+affected rows, and throws a `DbUpdateConcurrencyException` that (misleadingly) looks like a
+RowVersion clash rather than a missing-insert. Fixed by explicitly adding the newly-created
+`CustomerPaymentCreditApplication`/`SupplierPaymentCreditApplication` to its own `DbSet` right after
+`payment.ApplyCredit(...)`, forcing its tracked state to `Added`. Found via
+`DbUpdateConcurrencyException.Entries` naming the exact entity type -- worth remembering as the
+fastest way to diagnose this class of error if it resurfaces (e.g. once a Refund Engine or similar
+adds another child to an existing aggregate).
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 565/565 -- 10 new; Application
+480/480 -- 24 new, including the EF state bug fix above and a dedicated Cancel-blocked-by-
+credit-application test on both AR and AP). Migration applied; confirmed via `psql` all pre-existing
+rows backfilled `AdvanceAccountId = NULL` correctly. Full flow smoke-tested against the live API on
+both AR and AP: created a fresh invoice and a fresh $150/$100 advance, applied part of the credit,
+confirmed via `psql` the invoice went `PartiallyPaid`, the new Journal Entry is correctly balanced
+and in the right debit/credit direction for each side, and the advance's own `Amount`/
+`UnappliedAmount` stayed untouched while `RemainingCredit` dropped by the applied amount; confirmed
+over-drawing the remaining credit is rejected (`CustomerCredit.ExceedsRemainingCredit`); confirmed
+attempting to cancel the advance after credit was drawn against it is rejected
+(`CustomerPayment.HasCreditApplications`). `nx run his-billing:build:development` clean, both
+payment-list-page chunks grew as expected with the new Apply Credit card. Browser click-through not
+attempted, same environment reason as the last three slices.
+
+**Not** part of this slice: Overpaid/Refunded status and the Refund Engine remain out of scope.
+Both halves of spec §80's "payment on account" concept (recording an advance, and now applying it)
+are complete.
+
 ## Session log
 
 ### 2026-08-25
@@ -1081,3 +1145,39 @@ Engine.
   advance correctly exists), (b) FX gain/loss + revaluation (still blocked on AR/AP staying
   base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a Valuation
   Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-26 (continued)
+- Continued autonomously: built (a), Apply Credit -- the natural completion of the advance feature
+  just landed (see "Vertical slice: Apply Credit" above for full detail). New
+  `CustomerPaymentCreditApplication`/`SupplierPaymentCreditApplication` child entities track a
+  draw-down separately from `Allocations`, specifically so `Cancel` never has to reason about a
+  later, independent Journal Entry it didn't create. `CustomerPayment`/`SupplierPayment` gained
+  `AdvanceAccountId` (persisted at advance-recording time, needed later to know which account to
+  debit) and a computed `RemainingCredit`. `Cancel()` now also refuses once any credit has been
+  drawn against the payment.
+- Hit and fixed a real EF Core gotcha new to this project: adding a child entity to an aggregate
+  that was already persisted (every prior slice's child-adding, like `AddAllocation`, only ever ran
+  against a brand-new, not-yet-saved payment) makes EF's change tracker infer the new child as
+  `Modified` instead of `Added`, since it already carries a non-default client-generated key. This
+  surfaced as a `DbUpdateConcurrencyException` on `SaveChanges` that read exactly like a RowVersion
+  clash, not a missing-insert -- `ex.Entries` naming the actual entity type (`CustomerPaymentCreditApplication`)
+  was what actually cracked it. Fixed by explicitly adding the new child to its own `DbSet` right
+  after calling `payment.ApplyCredit(...)`, forcing its tracked state to `Added`. Worth remembering
+  verbatim if a future slice (Refund Engine, most likely) adds another child to an existing
+  aggregate and hits the same wall.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 565/565, Application 480/480 -- 24
+  new, including a dedicated Cancel-blocked-by-credit-application test on both AR and AP); migration
+  `AddPaymentCreditApplications` applied; full flow smoke-tested against the live API on both AR and
+  AP -- created a fresh advance and a fresh invoice, applied part of the credit, confirmed via
+  `psql` the invoice went `PartiallyPaid`, the new Journal Entry is balanced in the correct
+  debit/credit direction for each side, and the advance's own `Amount`/`UnappliedAmount` stayed
+  untouched while `RemainingCredit` dropped correctly; confirmed over-drawing the remaining credit
+  is rejected; confirmed cancelling an advance after credit was drawn against it is now rejected.
+  `nx run his-billing:build:development` clean, both payment screens gained an "Apply Existing
+  Credit" card.
+- Browser click-through not attempted, same environment reason as the last three slices.
+- Both halves of spec §80's "payment on account" concept are now complete end-to-end (record an
+  advance, apply its credit). Next-session candidates: (a) FX gain/loss + revaluation (still blocked
+  on AR/AP staying base-currency-only), or (b) Step 10 (Inventory accounting integration, needs a
+  Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth -- AR/AP's Payment
+  Engine (spec §78-80) is now about as complete as it gets without line items/tax or a Refund Engine.

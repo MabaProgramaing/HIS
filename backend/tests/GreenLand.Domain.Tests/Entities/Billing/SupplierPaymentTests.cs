@@ -21,16 +21,22 @@ public class SupplierPaymentTests
         Assert.Equal(SupplierPaymentStatus.Posted, payment.Status);
     }
 
+    private static SupplierPayment CreateAdvance(decimal unappliedAmount = 200m) =>
+        SupplierPayment.Create(
+            id => $"PMT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(),
+            DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(),
+            unappliedAmount: unappliedAmount, advanceAccountId: Guid.NewGuid());
+
     [Fact]
     public void Create_WithUnappliedAmount_SetsAmountAndUnappliedAmountWithNoAllocations()
     {
-        var payment = SupplierPayment.Create(
-            id => $"PMT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(),
-            DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), unappliedAmount: 200m);
+        var payment = CreateAdvance();
 
         Assert.Equal(200m, payment.Amount);
         Assert.Equal(200m, payment.UnappliedAmount);
+        Assert.Equal(200m, payment.RemainingCredit);
         Assert.Empty(payment.Allocations);
+        Assert.Empty(payment.CreditApplications);
     }
 
     [Fact]
@@ -39,6 +45,46 @@ public class SupplierPaymentTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             SupplierPayment.Create(id => $"PMT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(),
                 DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), unappliedAmount: -1m));
+    }
+
+    [Fact]
+    public void Create_WithUnappliedAmountButNoAdvanceAccount_Throws()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            SupplierPayment.Create(id => $"PMT-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(),
+                DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), unappliedAmount: 200m));
+    }
+
+    [Fact]
+    public void ApplyCredit_WithinRemainingCredit_RecordsApplication()
+    {
+        var payment = CreateAdvance();
+        var invoiceId = Guid.NewGuid();
+
+        payment.ApplyCredit(invoiceId, 80m);
+
+        Assert.Equal(120m, payment.RemainingCredit);
+        var application = Assert.Single(payment.CreditApplications);
+        Assert.Equal(invoiceId, application.PurchaseInvoiceId);
+        Assert.Equal(80m, application.Amount);
+        Assert.Equal(payment.Id, application.SupplierPaymentId);
+    }
+
+    [Fact]
+    public void ApplyCredit_ExceedingRemainingCredit_Throws()
+    {
+        var payment = CreateAdvance();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => payment.ApplyCredit(Guid.NewGuid(), 201m));
+    }
+
+    [Fact]
+    public void Cancel_PaymentWithCreditApplied_Throws()
+    {
+        var payment = CreateAdvance();
+        payment.ApplyCredit(Guid.NewGuid(), 50m);
+
+        Assert.Throws<InvalidOperationException>(() => payment.Cancel());
     }
 
     [Fact]

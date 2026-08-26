@@ -71,7 +71,7 @@ public sealed class RecordSupplierAdvanceCommandHandler(IApplicationDbContext db
             payment = SupplierPayment.Create(
                 id => $"PMT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 request.SupplierId, request.FiscalPeriodId, request.PaymentDate,
-                request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount);
+                request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount, advanceAccountId: request.AdvanceAccountId);
         }
         catch (InvalidOperationException ex)
         {

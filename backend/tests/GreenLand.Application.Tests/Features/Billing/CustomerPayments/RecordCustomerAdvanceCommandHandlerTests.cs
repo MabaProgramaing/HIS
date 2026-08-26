@@ -52,6 +52,8 @@ public class RecordCustomerAdvanceCommandHandlerTests : IDisposable
         var payment = await _fixture.DbContext.CustomerPayments.Include(p => p.Allocations).FirstAsync(p => p.Id == result.Value);
         Assert.Equal(300m, payment.Amount);
         Assert.Equal(300m, payment.UnappliedAmount);
+        Assert.Equal(300m, payment.RemainingCredit);
+        Assert.Equal(_advanceAccountId, payment.AdvanceAccountId);
         Assert.Empty(payment.Allocations);
 
         var journalEntry = await _fixture.DbContext.JournalEntries.Include(e => e.Lines).FirstAsync(e => e.Id == payment.JournalEntryId);

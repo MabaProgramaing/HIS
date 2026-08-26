@@ -16,6 +16,7 @@ export interface SupplierPayment {
   cashAccountId: string;
   amount: number;
   unappliedAmount: number;
+  remainingCredit: number;
   journalEntryId: string;
   status: 'Posted' | 'Cancelled';
   allocations: SupplierPaymentAllocation[];
@@ -48,5 +49,13 @@ export interface RecordSupplierAdvanceRequest {
   cashAccountId: string;
   advanceAccountId: string;
   amount: number;
+  description: string | null;
+}
+
+export interface ApplySupplierCreditRequest {
+  purchaseInvoiceId: string;
+  amount: number;
+  fiscalPeriodId: string;
+  entryDate: string;
   description: string | null;
 }
