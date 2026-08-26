@@ -2943,7 +2943,59 @@ flip) and this pass's lower architectural risk relative to Phase 15's from-scrat
 these are largely admin/governance surfaces (Committees, Compliance Exceptions, Work Authorizations) and
 self-service additions (Surveys) that would need their own dedicated frontend pass, left open for later.
 
-### Next up: Phase 19 frontend (Committees admin, Compliance Exceptions admin, Work Authorizations tab on the
-Employee detail page, Employee Surveys ESS/admin screens), then Phase 20 -- Advanced/optional (§160-163: AI
-capabilities, Roster Optimization, Predictive analytics extensions) or Phase 21 -- Non-functional hardening
-(§155-159, §218-235), whichever this session's own next scoping audit finds more tractable first.
+### 2026-08-26 — Phase 19 (frontend): Work Authorizations, Compliance Exceptions, Committees, Surveys — done
+
+Built in two sequential passes rather than parallel, deliberately, to avoid a repeat of this same phase's own
+backend-side shared-file collision -- both would have touched `app.routes.ts`/`hr-nav.component.ts` at once.
+
+**Work Authorizations + Compliance Exceptions** (first pass). `frontend/his-hr/src/app/work-authorizations/`
+mirrors Credentials' own version/renew/revoke list-plus-detail shape (the closest real precedent, since this
+entity has the same real version-history behavior) rather than flat CRUD; the employee filter reuses the full
+`EmployeeService.list(...)` search, not the lightweight `/hr/employees/directory` picker, since an admin
+screen like this is expected to already hold `hr:employees:read`. `frontend/his-hr/src/app/compliance-exceptions/`
+is a lean master-data list + inline create + per-row Revoke, with an Active/red vs. Expired-or-Revoked/muted
+badge -- no "mark expired" control exists in the UI at all, since that state only ever comes from the daily
+background job, never a manual action.
+
+**Committees + Surveys** (second pass). `frontend/his-hr/src/app/committees/` gives the quorum concept real
+visibility before a user ever hits the server error: the meeting detail page shows "X of Y required attended"
+live as attendance is recorded, confirmed in a live walkthrough to flip from a red "quorum not met" to a green
+"quorum met" state at the real threshold, and a decision genuinely can't be recorded until the meeting is Held
+and quorate. `frontend/his-hr/src/app/surveys/` gives admins a dynamic question builder (mirroring this app's
+existing repeatable-sub-form pattern) plus a results view that renders `individualResponses: null` correctly
+for an anonymous survey (aggregates only, with an explicit "never attributed" notice) versus real per-employee
+attribution for a non-anonymous one. A "My Surveys" tab was added to the existing ESS page for the actual
+employee-facing response flow.
+
+**Real gap found and fixed, not worked around**: the build pass correctly flagged that ESS's survey API surface
+(`GET /hr/ess/surveys` list + `POST .../responses`) had no endpoint for a baseline employee to fetch a specific
+survey's own questions -- the response form as first built called the admin `GET /hr/surveys/{id}`
+(`hr:surveys:read`), which no `Employee`/`Manager` role holds, only `hr:ess:access`. The build pass's own
+verification correctly caught this (a real Employee-role account couldn't render the form) but worked around
+it by temporarily granting its test account `Administrator` -- flagged honestly in its own report rather than
+silently left in place. Fixed properly rather than accepting the workaround: added
+`GET /hr/ess/surveys/{id}` (`EssGetSurveyByIdQuery`, composed directly from `GetSurveyByIdQueryHandler` the
+same way `EssGetMyProfileQuery` reuses `GetEmployeeByIdQueryHandler` -- so the admin permission is never
+checked -- restricted to `Active` surveys only, matching `EssListActiveSurveysQuery`'s own restriction) gated
+on `hr:ess:access`, pointed the ESS page at it, and removed the now-dead admin `SurveyService` import from the
+ESS page entirely. Live-verified with the real `layla.haddad` (`Manager` role, no admin permissions) demo
+account: the admin endpoint correctly still 403s for it, the new ESS endpoint returns `200` with the survey's
+real questions. The stray `Administrator` grant left on the (already-deactivated) test account from the
+workaround was also revoked via the real `DELETE /app-users/{id}/roles/{roleId}` endpoint -- confirmed via
+`psql` down to just its original `Employee` role.
+
+**Independent verification**: `nx build`/`nx lint` for `his-hr` clean on all three passes (the first two
+verified via matching cache-hit state after each landed; the ESS fix via a fresh, non-cached build). Full
+backend suite re-confirmed unchanged (173 Application) after adding the new ESS query. This is the second time
+this session a build pass's own admin-account-only testing missed a real permission gap that broke a feature
+for its actual non-admin audience -- the first was the My Approvals crash earlier this phase-cluster (see the
+dedicated "Bug found via live use" entry above) -- worth remembering as a standing verification blind spot:
+every self-service (ESS/MSS) feature needs at least one live check with a real non-admin, permission-scoped
+account, not just the seeded admin.
+
+**Phase 19 (Remaining hospital-life features) is now fully complete, backend and frontend**, for the scope
+this phase's own audit established.
+
+### Next up: Phase 20 -- Advanced/optional (§160-163: AI capabilities, Roster Optimization, Predictive
+analytics extensions) or Phase 21 -- Non-functional hardening (§155-159, §218-235), whichever this session's
+own next scoping audit finds more tractable first.
