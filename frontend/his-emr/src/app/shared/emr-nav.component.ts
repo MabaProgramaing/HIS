@@ -8,5 +8,8 @@ import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
   template: `<gl-module-nav [items]="items" />`,
 })
 export class EmrNavComponent {
-  protected readonly items: ModuleNavItem[] = [{ label: 'Patients', icon: 'pi-users', routerLink: '/patients' }];
+  protected readonly items: ModuleNavItem[] = [
+    { label: 'Patients', icon: 'pi-users', routerLink: '/patients' },
+    { label: 'Note Templates', icon: 'pi-file-edit', routerLink: '/note-templates' },
+  ];
 }

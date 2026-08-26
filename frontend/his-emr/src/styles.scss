@@ -1,6 +1,549 @@
 @use '../../his-shared/src/lib/ui/styles/tokens.scss';
+@use '../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
+}
+
+// ---------------------------------------------------------------------------
+// Chart tabs. All 25 tab components share one BEM vocabulary (X-tab,
+// X-tab__form, X-tab__field, ...) but none carries its own stylesheet, so the
+// shared shapes are generated here once instead of 25 identical files.
+// ---------------------------------------------------------------------------
+
+$chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinical-notes, consultations, diagnoses,
+  documents, encounters, imaging, intake-output, lab-results, medical-history, medication-reconciliation, medications,
+  orders, overview, pathology, pregnancy, problems, referrals, timeline, vitals, wound-assessments;
+
+@each $t in $chart-tabs {
+  .#{$t}-tab {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gl-space-5);
+    font-family: var(--gl-font-family);
+    color: var(--gl-color-text);
+
+    > section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gl-space-4);
+      background: var(--gl-color-bg);
+      border: 1px solid var(--gl-color-border);
+      border-radius: var(--gl-radius);
+      padding: var(--gl-space-5);
+    }
+
+    section h2 {
+      @include layout.card-title;
+    }
+
+    section h3 {
+      margin: var(--gl-space-2) 0 0;
+      font-size: var(--gl-font-size-base);
+      font-weight: 700;
+    }
+  }
+
+  // Entry forms become a compact responsive field grid instead of a full-width stack.
+  .#{$t}-tab section form {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: var(--gl-space-4);
+    align-items: end;
+
+    > gl-button {
+      grid-column: 1 / -1;
+      justify-self: end;
+    }
+  }
+
+  .#{$t}-tab__field {
+    @include forms.field-label;
+
+    // Free-text areas get the full form width.
+    &:has(textarea) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .#{$t}-tab__field--inline {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--gl-space-2);
+  }
+
+  // Contextual sub-forms (record result, amend, reconcile...) sit in a tinted panel.
+  .#{$t}-tab__inline-form {
+    background: var(--gl-color-surface);
+    border: 1px solid var(--gl-color-border);
+    border-radius: var(--gl-radius);
+    padding: var(--gl-space-4);
+  }
+
+  form.#{$t}-tab__inline-form,
+  .#{$t}-tab__inline-form form {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: var(--gl-space-4);
+    align-items: end;
+
+    > gl-button {
+      grid-column: 1 / -1;
+      justify-self: end;
+    }
+  }
+
+  .#{$t}-tab__empty {
+    margin: 0;
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  .#{$t}-tab__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      padding: var(--gl-space-2) 0;
+      border-bottom: 1px solid var(--gl-color-border);
+
+      &:last-child {
+        border-bottom: none;
+      }
+    }
+  }
+
+  .#{$t}-tab__meta,
+  .#{$t}-tab__hint {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  .#{$t}-tab__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gl-space-3);
+    margin-top: var(--gl-space-2);
+  }
+
+  .#{$t}-tab__detail-meta {
+    margin: 0;
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  .#{$t}-tab__amendments {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      padding: var(--gl-space-2) 0;
+      border-bottom: 1px solid var(--gl-color-border);
+
+      &:last-child {
+        border-bottom: none;
+      }
+    }
+  }
+}
+
+// --- Tab-specific overrides ------------------------------------------------
+
+// Overview is a dashboard: summary cards in a responsive grid.
+.overview-tab {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  align-items: start;
+}
+
+// Anatomical map: body map beside the findings/annotation detail.
+.anatomical-map-tab {
+  display: grid;
+  grid-template-columns: minmax(18rem, 26rem) 1fr;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.anatomical-map-tab__view-toggle {
+  display: flex;
+  gap: var(--gl-space-2);
+}
+
+.timeline-tab__list {
+  margin: 0;
+  padding: 0 0 0 var(--gl-space-5);
+  list-style: none;
+  border-inline-start: 2px solid var(--gl-color-border);
+}
+
+.timeline-tab__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-3) 0;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: calc(-1 * var(--gl-space-5) - 7px);
+    top: calc(var(--gl-space-3) + 0.4em);
+    width: 12px;
+    height: 12px;
+    border-radius: var(--gl-radius-full);
+    background: var(--gl-color-primary);
+    border: 2px solid var(--gl-color-bg);
+  }
+}
+
+.timeline-tab__time {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.timeline-tab__summary {
+  font-weight: 600;
+}
+
+.clinical-notes-tab__structured {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-4);
+  margin: 0;
+
+  legend {
+    font-weight: 700;
+    font-size: var(--gl-font-size-sm);
+    padding: 0 var(--gl-space-2);
+  }
+}
+
+.clinical-notes-tab__radio-option {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-weight: 400;
+}
+
+.clinical-notes-tab__note-text {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.clinical-notes-tab__error-notice {
+  margin: 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-danger) 10%, transparent);
+  color: var(--gl-color-danger);
+  font-size: var(--gl-font-size-sm);
+}
+
+.clinical-notes-tab__gap-notice {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+}
+
+.medications-tab__active-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: var(--gl-space-2) 0;
+    border-bottom: 1px solid var(--gl-color-border);
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+}
+
+.encounters-tab__disposition {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+// --- Body map (SVG) --------------------------------------------------------
+
+.body-map {
+  width: 100%;
+  max-width: 22rem;
+  height: auto;
+}
+
+.body-map__region {
+  fill: var(--gl-color-surface);
+  stroke: var(--gl-color-border);
+  stroke-width: 1;
+  cursor: pointer;
+  transition: fill 0.1s ease;
+
+  &:hover {
+    fill: color-mix(in srgb, var(--gl-color-primary) 15%, var(--gl-color-surface));
+  }
+
+  &--has-findings {
+    fill: color-mix(in srgb, var(--gl-color-warning) 35%, var(--gl-color-surface));
+  }
+
+  &--selected {
+    stroke: var(--gl-color-primary);
+    stroke-width: 2;
+  }
+}
+
+.body-map__marker {
+  fill: var(--gl-color-danger);
+  pointer-events: none;
+}
+
+// --- Patient chart shell ---------------------------------------------------
+
+.patient-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.patient-chart__content {
+  min-width: 0;
+}
+
+// --- Patient header banner -------------------------------------------------
+
+.patient-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gl-space-4) var(--gl-space-6);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-inline-start: 4px solid var(--gl-color-primary);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-4) var(--gl-space-5);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.patient-header__identity {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.patient-header__mrn {
+  color: var(--gl-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.patient-header__inactive-badge,
+.patient-header__confidentiality-badge {
+  align-self: center;
+  padding: 0 var(--gl-space-2);
+  border-radius: var(--gl-radius-full);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.patient-header__inactive-badge {
+  background: color-mix(in srgb, var(--gl-color-danger) 12%, transparent);
+  color: var(--gl-color-danger);
+}
+
+.patient-header__confidentiality-badge {
+  background: color-mix(in srgb, var(--gl-color-warning) 20%, transparent);
+}
+
+.patient-header__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2) var(--gl-space-5);
+  margin: 0;
+
+  > div {
+    display: flex;
+    align-items: baseline;
+    gap: var(--gl-space-2);
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.patient-header__edit {
+  margin-inline-start: auto;
+  color: var(--gl-color-primary);
+  font-size: var(--gl-font-size-sm);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// --- Patient list ----------------------------------------------------------
+
+.patient-list {
+  @include layout.page;
+
+  > gl-input {
+    max-width: 28rem;
+  }
+}
+
+.patient-list__header {
+  @include layout.page-header;
+}
+
+.patient-list__row {
+  @include layout.clickable-row;
+}
+
+.patient-list__mrn {
+  @include layout.code-cell;
+}
+
+// --- Patient form ----------------------------------------------------------
+
+.patient-form {
+  @include layout.page;
+  max-width: 60rem;
+
+  form {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: var(--gl-space-4);
+    align-items: end;
+    background: var(--gl-color-bg);
+    border: 1px solid var(--gl-color-border);
+    border-radius: var(--gl-radius);
+    padding: var(--gl-space-6);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.patient-form__field {
+  @include forms.field-label;
+}
+
+.patient-form__actions {
+  @include layout.form-actions;
+  grid-column: 1 / -1;
+}
+
+// --- Note templates admin --------------------------------------------------
+
+.note-templates {
+  @include layout.page;
+}
+
+.note-templates__header {
+  @include layout.page-header;
+}
+
+.note-templates__grid {
+  @include layout.sidebar-grid;
+}
+
+.note-templates__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-5);
+}
+
+.note-templates__card-title {
+  @include layout.card-title;
+}
+
+.note-templates__form {
+  @include layout.form-stack;
+}
+
+.note-templates__field {
+  @include forms.field-label;
+}
+
+.note-templates__form-actions {
+  @include layout.form-actions;
+}
+
+.note-templates__empty {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.note-templates__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.note-templates__textarea {
+  @include forms.select-control;
+  resize: vertical;
+  font-family: monospace;
+  font-size: var(--gl-font-size-sm);
+}
+
+.note-templates__row {
+  @include layout.clickable-row;
+}
+
+.note-templates__field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.note-templates__json {
+  margin: 0;
+  padding: var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font-size: var(--gl-font-size-sm);
+  overflow-x: auto;
 }

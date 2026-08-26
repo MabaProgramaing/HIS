@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { calculateAge, fullName, Patient } from './patient.models';
 import { PatientService } from './patient.service';
@@ -10,7 +11,7 @@ import { PatientService } from './patient.service';
 @Component({
   selector: 'his-emr-patient-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, EmrNavComponent, TableModule],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, EmrNavComponent, TableModule, TagModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -30,7 +31,7 @@ import { PatientService } from './patient.service';
           (ngModelChange)="onSearchChange($event)"
         />
 
-        <p-table [value]="patients()" [loading]="loading()">
+        <p-table [value]="patients()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
               <th>MRN</th>
@@ -43,12 +44,12 @@ import { PatientService } from './patient.service';
           </ng-template>
           <ng-template #body let-patient>
             <tr (click)="openChart(patient)" class="patient-list__row">
-              <td>{{ patient.mrn }}</td>
+              <td class="patient-list__mrn">{{ patient.mrn }}</td>
               <td>{{ fullName(patient) }}</td>
               <td>{{ calculateAge(patient.dateOfBirth) }}</td>
               <td>{{ patient.biologicalSex }}</td>
               <td>{{ patient.phoneNumber || '—' }}</td>
-              <td>{{ patient.isActive ? 'Active' : 'Inactive' }}</td>
+              <td><p-tag [severity]="patient.isActive ? 'success' : 'secondary'" [value]="patient.isActive ? 'Active' : 'Inactive'" /></td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
