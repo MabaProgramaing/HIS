@@ -448,6 +448,10 @@ export const appRoutes: Route[] = [
         path: 'dashboards/payroll',
         loadComponent: () => import('./dashboards/payroll-dashboard.page').then((m) => m.PayrollDashboardPage),
       },
+      {
+        path: 'dashboards/compliance',
+        loadComponent: () => import('./dashboards/compliance-dashboard.page').then((m) => m.ComplianceDashboardPage),
+      },
 
       {
         path: 'hr-calendar',

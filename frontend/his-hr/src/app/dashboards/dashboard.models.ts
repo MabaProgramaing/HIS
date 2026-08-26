@@ -112,3 +112,11 @@ export interface PayrollDashboard {
   netVariancePercent: number | null;
   trend: PayrollDashboardTrendPoint[];
 }
+
+export interface ComplianceDashboard {
+  credentialCompliancePercent: number | null;
+  licenseExpirationsNext90Days: number;
+  trainingCompliancePercent: number | null;
+  vaccinationCompliancePercent: number | null;
+  contractExpirationsNext90Days: number;
+}

@@ -387,6 +387,10 @@ import { AuthService } from '@greenland/his-shared';
         <span class="hr-nav__icon" aria-hidden="true">💰</span>
         <span class="hr-nav__label">Payroll Dashboard</span>
       </a>
+      <a class="hr-nav__link" routerLink="/dashboards/compliance" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🛡️</span>
+        <span class="hr-nav__label">Compliance Dashboard</span>
+      </a>
       <a class="hr-nav__link" routerLink="/hr-calendar" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📅</span>
         <span class="hr-nav__label">HR Calendar</span>

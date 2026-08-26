@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { ClinicalWorkforceDashboard, ExecutiveHrDashboard, PayrollDashboard } from './dashboard.models';
+import { ClinicalWorkforceDashboard, ComplianceDashboard, ExecutiveHrDashboard, PayrollDashboard } from './dashboard.models';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardsService {
@@ -25,5 +25,9 @@ export class DashboardsService {
 
   getPayroll(payrollRunId: string, trendRunCount: number): Observable<PayrollDashboard> {
     return this.apiClient.get<PayrollDashboard>('/hr/dashboards/payroll', { payrollRunId, trendRunCount });
+  }
+
+  getCompliance(): Observable<ComplianceDashboard> {
+    return this.apiClient.get<ComplianceDashboard>('/hr/dashboards/compliance');
   }
 }
