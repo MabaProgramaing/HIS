@@ -48,6 +48,12 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./job-master-data/job-master-data.page').then((m) => m.JobMasterDataPage),
       },
 
+      {
+        path: 'multi-hospital-settings',
+        loadComponent: () =>
+          import('./multi-hospital-settings/multi-hospital-settings.page').then((m) => m.MultiHospitalSettingsPage),
+      },
+
       { path: 'jobs', loadComponent: () => import('./jobs/job-list.page').then((m) => m.JobListPage) },
       { path: 'jobs/new', loadComponent: () => import('./jobs/job-form.page').then((m) => m.JobFormPage) },
       { path: 'jobs/:id', loadComponent: () => import('./jobs/job-form.page').then((m) => m.JobFormPage) },

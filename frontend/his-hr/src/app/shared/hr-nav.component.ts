@@ -47,6 +47,10 @@ import { AuthService } from '@greenland/his-shared';
         <span class="hr-nav__icon" aria-hidden="true">💰</span>
         <span class="hr-nav__label">Cost Centers</span>
       </a>
+      <a class="hr-nav__link" routerLink="/multi-hospital-settings" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🌐</span>
+        <span class="hr-nav__label">Multi-Hospital Settings</span>
+      </a>
 
       <span class="hr-nav__group-title">Workforce</span>
       <a class="hr-nav__link" routerLink="/job-master-data" routerLinkActive="hr-nav__link--active">
