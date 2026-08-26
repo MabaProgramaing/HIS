@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { Employee } from '../employees/employee.models';
+import { EmployeeDirectoryEntry } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PendingWorkflowApproval, WORKFLOW_STEP_DECISIONS } from './my-approvals.models';
@@ -141,7 +141,7 @@ export class MyApprovalsPage {
 
   protected readonly decisions = WORKFLOW_STEP_DECISIONS;
   protected readonly approvals = signal<PendingWorkflowApproval[]>([]);
-  protected readonly employees = signal<Employee[]>([]);
+  protected readonly employees = signal<EmployeeDirectoryEntry[]>([]);
   protected readonly loading = signal(false);
 
   protected readonly activeRowId = signal<string | null>(null);
@@ -156,7 +156,10 @@ export class MyApprovalsPage {
   protected delegateReason = '';
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.employeeService.listDirectory().subscribe({
+      next: (entries) => this.employees.set([...entries]),
+      error: () => this.employees.set([]),
+    });
     this.load();
   }
 

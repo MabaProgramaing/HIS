@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   Employee,
   EmployeeCredentialCompliance,
+  EmployeeDirectoryEntry,
   HireEmployeeRequest,
   RehireEmployeeRequest,
   TransferEmployeeRequest,
@@ -31,6 +32,12 @@ export class EmployeeService {
       pageNumber,
       pageSize,
     });
+  }
+
+  /** Minimal name/number picker (spec §100 delegation, etc.) -- gated on `hr:workflows:access`, not the
+   * full `hr:employees:read` `list()` needs, so any employee/manager who can reach My Approvals can use it. */
+  listDirectory(): Observable<EmployeeDirectoryEntry[]> {
+    return this.apiClient.get<EmployeeDirectoryEntry[]>('/hr/employees/directory');
   }
 
   getById(id: string): Observable<Employee> {

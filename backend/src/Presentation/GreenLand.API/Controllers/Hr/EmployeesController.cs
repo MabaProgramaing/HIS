@@ -11,6 +11,7 @@ using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeeContact
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeePersonalInfo;
 using GreenLand.Application.Features.Hr.Employees.Queries.GetEmployeeById;
 using GreenLand.Application.Features.Hr.Employees.Queries.GetPhysicianClinicalStatus;
+using GreenLand.Application.Features.Hr.Employees.Queries.ListEmployeeDirectory;
 using GreenLand.Application.Features.Hr.Employees.Queries.ListEmployees;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -39,6 +40,13 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
         var query = new ListEmployeesQuery(
             facilityId, orgUnitId, search, includeInactive, pageNumber == 0 ? 1 : pageNumber, pageSize == 0 ? 20 : pageSize);
         var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("directory")]
+    public async Task<IActionResult> ListDirectory(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListEmployeeDirectoryQuery(), cancellationToken);
         return result.ToActionResult(this);
     }
 
