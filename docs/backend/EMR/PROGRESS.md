@@ -475,6 +475,15 @@ Overview tab now also surfaces allergies / active medications / latest vitals �
 that had them "intentionally omitted until their phases land" is satisfied since those phases
 landed.
 
+**Continued (same session):** two cross-patient safety worklist screens, both joining the patient
+identity so the list is actionable without opening charts blind, both ordered oldest-first in
+memory (SQLite fixture limitation), both with handler tests, both reusing existing read
+permissions: **Critical Labs** (`GET /emr/lab-results/critical-worklist` — unacknowledged
+critical results) and **Pending Referrals** (`GET /emr/referrals/pending-worklist`). Rows
+deep-link to the owning chart tab (`?tab=labResults` / `?tab=referrals`) where
+acknowledge/accept/decline live, and the corresponding dashboard stat cards now link to the
+worklists — the dashboard's safety counts became actionable instead of informational.
+
 ---
 
 ## Session Summary (2026-08-23, continued) — Phase 5 Backend
