@@ -1742,5 +1742,151 @@ not application bugs) were deactivated via the existing `setActive` toggle so th
 default active-only list view; the one fully-completed chain (case created → closed → rehired) was left
 active as a real, working example.
 
-### Next up: Phase 15 — Cross-cutting engines: Generic Workflow Engine, Business Rules Engine,
-Notification Engine, Escalation Engine, HR Calendar, Public Holiday Engine (§100–105).
+### 2026-08-26 — Phase 15 (backend, partial): Generic Workflow Engine + Business Rule Engine (§100–101) — done
+
+Spec §100 is explicit: "Do not hardcode approval flows separately inside each module." Fourteen phases had
+done exactly that anyway (`CompensationApprovalStage`, `PrivilegeApprovalStage`, `PayrollApprovalStage`, ...
+each with its own fixed-stage enum plus its own `XxxApproval` audit entity) because no configurable engine
+existed yet. This pass builds that engine for real and retrofits one live consumer end to end, rather than
+adding another admin screen nobody calls.
+
+**Generic Workflow Engine** — new flat entities under `Entities/Hr` (this codebase's convention: no
+per-feature subfolder): `WorkflowDefinition` (key + steps, starts unpublished, `Activate`/`Deactivate`,
+`AddStep`/`RemoveStep` guarded to unpublished-only) → `WorkflowStepDefinition` (`ApprovalMode`
+Sequential/Parallel with `MinApprovalsRequired` for quorum, `ApproverSourceType`
+Role/SpecificUser/ManagerHierarchy/DepartmentHead, `SlaHours`, and a `ConditionJson`+`ConditionEffect`
+None/Skip/AutoApprove/AutoReject pair) → `WorkflowInstance` (one run against a concrete entity, context
+snapshotted as JSON at start, same "snapshot at submission" principle as `LeaveRequest.TotalDays`) →
+`WorkflowStepInstance` → `WorkflowStepDecision` (the generic replacement for every hardcoded `XxxApproval`
+entity) → `WorkflowDelegation` (self-service "route my approvals to X while away") →
+`WorkflowEscalationEvent` (append-only SLA-breach audit row; this pass marks a step Escalated and records
+the event, it does not re-route or notify anyone — that's the later Escalation/Notification Engine phase,
+§102-103). `ApproverRoleCode` resolves against this codebase's real RBAC primitive, `Role.Name` (there's no
+separate "Identity role" concept here — Role holds Permissions, AppUser holds Roles). `DepartmentHead`
+resolution is an honest best-effort: `OrgUnit` has no dedicated head field yet, so it's derived as the
+employee occupying the position with no internal report-to within the requester's own org unit, documented
+as a real limitation, not asserted as more precise than it is.
+
+The runtime, `WorkflowRuntimeService : IWorkflowRuntime` (plain injected Application service, not a MediatR
+request — same shape as `AttendanceRecalculationRunner`/`LeaveLedgerPoster`, doesn't call SaveChangesAsync
+itself), owns `StartAsync`/`DecideAsync`/`CancelAsync`/`ReassignStepAsync`/`DelegateAsync`/
+`RevokeDelegationAsync`/`ListPendingApprovalsAsync`/`EvaluateSlaBreachesAsync`. `DecideAsync` returns a
+`WorkflowDecisionOutcome` (StillPending/Approved/Rejected/ReturnedForModification) rather than mutating the
+owning entity itself — routing/eligibility/quorum/conditions live in the engine, "what does approval
+actually DO to my entity" stays owned by the concrete module's own handler, exactly the split the task
+asked for. One real subtlety the generic repository's `GetByIdAsync` doesn't `Include()` child collections:
+`WorkflowDefinition.AddStep`/`RemoveStep` need the real persisted `_steps` to enforce "no duplicate step
+order"/"has at least one step", so their command handlers load via
+`dbContext.WorkflowDefinitions.Include("_steps")` instead of the generic repository, and EF's own field-only
+navigation pattern (`HasMany<WorkflowStepDefinition>("_steps")` + `builder.Ignore(d => d.Steps)` so the
+computed convenience property doesn't collide with the real field-backed navigation).
+
+**Business Rule Engine** — `BusinessRuleDefinition` (Key/Category/ConditionJson/ActionsJson/Priority/
+EffectiveFrom-To/IsActive/Version; `Update()` only while inactive, same "can't edit a published definition"
+rule as `WorkflowDefinition`) + `BusinessRuleEvaluationService` (loads active, in-effect rules for a
+category, evaluates each, collects fired actions ordered by Priority). Both engines share one condition-tree
+evaluator, `RuleConditionEvaluator` (`Common/Services/`, static, AND/OR groups over leaf comparisons —
+Equals/NotEquals/GreaterThan(OrEqual)/LessThan(OrEqual)/Contains/In — deserialized via System.Text.Json;
+malformed JSON returns false rather than throwing, so a bad admin edit can't crash a running workflow or
+silently fire a rule). 9 focused unit tests cover it directly (null/malformed input, AND/OR groups, each
+operator, missing context field).
+
+**Real consumer #1 — `CompensationChangeRequest` retrofit.** Chosen because, unlike `LeaveRequest`, it had
+almost no MSS/ESS surface yet, so the blast radius was small. Deleted `CompensationApprovalStage` and
+`CompensationChangeRequestApproval` entirely (table dropped in the migration). `CompensationChangeRequest`
+lost `CurrentStage`/`AdvanceApproval`/`Reject`, gained `MarkApproved`/`MarkRejected`/
+`MarkReturnedForModification`/`Revise` (the last is new — a returned-for-modification request needed a real
+way back to Draft instead of being a dead end, so `ReviseCompensationChangeRequestCommand` +
+`PUT .../revise` were added). `SubmitCompensationChangeRequestCommandHandler` now calls
+`IWorkflowRuntime.StartAsync("CompensationChangeRequest.Approval", ...)` after `SubmitForApproval()`; no
+active definition published for that key fails the whole submit with `Workflow.NotConfigured` (rolled back
+by `TransactionBehavior` like any other command failure) — intentional, matching this codebase's existing
+choice not to migration-seed configurable catalogs (`LeaveTypes`, `PayrollComponents`, and now workflows).
+`Approve`/`RejectCompensationChangeRequestCommandHandler` keep their exact old signatures/routes but now
+call `IWorkflowRuntime.DecideAsync` and branch on the returned outcome — the Approved branch performs the
+same contract-revision creation this module always owned (Phase 2's version/supersede pattern), now
+triggered by "the engine says this instance just completed", not by a hardcoded "was this the last stage"
+check. `CancelCompensationChangeRequestCommandHandler` now also cancels the running `WorkflowInstance`
+(`CancelAsync` is a no-op success when none exists, e.g. a still-Draft request) so nothing is ever left
+dangling in `Running` with no one able to decide it.
+`ListCompensationChangeRequestApprovalsQueryHandler` was rewritten to resolve the request's
+`WorkflowInstance` and project `WorkflowStepInstance`+`WorkflowStepDecision` into the exact same
+`CompensationChangeRequestApprovalDto` shape the existing frontend already consumes — frontend untouched,
+unaware anything changed underneath it. `GetCompensationChangeRequestByIdQuery`/
+`ListCompensationChangeRequestsQuery`/`MssListPendingSalaryReviewsQuery` now derive `CurrentStage` from the
+running instance's current step name (batched in one follow-up query per page, not N+1) instead of reading
+a column that no longer exists.
+
+**Admin CRUD + runtime API surface** — `Features/Hr/Workflows/Definitions` (Create/AddStep/RemoveStep/
+Activate/Deactivate/List/GetById, permission `hr:workflows:manage`) and `Features/Hr/Workflows/Runtime`
+(Decide/Delegate/RevokeDelegation/ReassignStep/EvaluateSlaBreaches commands + ListMyPendingApprovals query;
+Decide/Delegate/RevokeDelegation/ListMyPendingApprovals gated by the coarser `hr:workflows:access` granted
+to the baseline Employee/Manager roles too, since eligibility is resolved dynamically per step — Reassign
+and EvaluateSlaBreaches stay `hr:workflows:manage`-only). `Features/Hr/BusinessRules` mirrors the same CRUD
+shape under `hr:business-rules:manage`. New controllers: `WorkflowDefinitionsController`
+(`/hr/workflow-definitions`), `WorkflowInstancesController` (`/hr/workflows/...` — my-pending-approvals,
+instances/{id}/decide, delegations, steps/{id}/reassign, evaluate-sla-breaches), and
+`BusinessRuleDefinitionsController` (`/hr/business-rules`).
+
+**Real consumer #2 — Business Rule Engine wired into Credentialing.** `GetJobCredentialRequirementsQuery`
+(new, `JobsController.GET /hr/jobs/{id}/credential-requirements`) evaluates the
+`"Credentialing.RequiredForJob"` category against `{"Job.Code": ...}` and collects every
+`"RequireCredentialType"` action — a credential "type" in this codebase is the existing `CredentialCategory`
+enum, there's no separate credential-type catalog table, so an action's value is that enum's name (e.g.
+`"Bls"`). `GetEmployeeCredentialComplianceQuery` (new, `EmployeesController.GET
+/hr/employees/{id}/credential-compliance`) resolves the employee's current Job via their Position, asks the
+query above what it requires, and cross-references the employee's actual current-version `Credential` rows
+to report Missing/Expired/compliant per required category. No rules configured for a job is a clean, fully
+compliant empty report (unlike the Workflow Engine's hard `Workflow.NotConfigured` failure) — credentialing
+requirements are optional enrichment, not a mandatory approval gate, so the two engines' "nothing configured
+yet" behaviors are deliberately different.
+
+New permission codes: `hr:workflows:manage`, `hr:workflows:access` (added to the baseline Employee/Manager
+roles alongside `hr:ess:access`/`hr:mss:access`), `hr:business-rules:manage`. Migration:
+`AddHrWorkflowAndBusinessRuleEngine` (drops `CompensationChangeRequestApprovals` and
+`CompensationChangeRequests.CurrentStage`; creates `WorkflowDefinitions`, `WorkflowStepDefinitions`,
+`WorkflowInstances`, `WorkflowStepInstances`, `WorkflowStepDecisions`, `WorkflowDelegations`,
+`WorkflowEscalationEvents`, `BusinessRuleDefinitions`, all under the `hr` schema).
+
+**Verification.** `dotnet build` clean across the full solution (zero errors, zero new warnings).
+`GreenLand.Domain.Tests` 357/357 and `GreenLand.Application.Tests` 108/108 green, including the 9 new
+`RuleConditionEvaluatorTests` and a new `CompensationWorkflowRetrofitTests` (3 tests) that seed a full
+Organization→Facility→OrgUnit→Job→Position→Employee/Contract graph plus HR/Finance-role `AppUser`s against
+the real `ApplicationDbContext`/`UnitOfWork` (SQLite in-memory, this codebase's existing handler-test
+pattern) and drive the actual production handlers: publish the exact 2-step HR-then-Finance definition with
+the `ProposedSalary<5000` Finance-skip condition the task describes, submit one request at 4500 (confirms
+Finance auto-skips, Approved after only the HR decision, a new Active contract at 4500 with the old one
+Superseded) and one at 6000 (confirms Finance stays a real pending step, the HR-only approver is correctly
+refused with `Workflow.NotEligibleApprover` when trying to also clear it, and it only completes — with a
+6000 contract — after a distinct Finance-role approver decides), plus a bare-definition scenario confirming
+`Workflow.NotConfigured` leaves the request untouched in Draft. Writing this integration test caught two
+real bugs before they shipped: (1) `DecideAsync`'s quorum count queried the database for already-Approved
+decisions on a step, but the decision just cast in the same call is only added to the change tracker, not
+yet flushed — every single-approver ("MinApprovalsRequired = 1", the common case) step was silently staying
+Pending forever; fixed by counting the in-flight decision itself. (2) `ListCompensationChangeRequestApprovals`
+ordered by a `DateTimeOffset` column via SQL `ORDER BY`, which this test's SQLite provider can't translate
+(a real, if narrow, portability rough edge — Postgres has no such issue); moved the sort to run client-side
+on the already-materialized rows.
+
+**This sandbox has no reachable Postgres or Docker daemon** (`docker version` connects to the client but not
+the engine; no local Postgres service or listener on 5432; `Start-Service com.docker.service` failed) so the
+task's asked-for live walkthrough — start the real API, log in as the seeded dev admin, publish the
+definition and submit/approve real requests over raw HTTP — could not be run in this pass. The
+SQLite-backed integration test above exercises the identical production code (same handler classes, same
+`WorkflowRuntimeService`, same `RuleConditionEvaluator`) end to end and is the most rigorous substitute
+available here, but it is not the same as a real HTTP+Postgres run; that live check is still owed and should
+be run by whoever next has Docker/Postgres access, the same way the SSO Phase 0 migration's live
+`dotnet ef database update` confirmation was deferred to a session with real Postgres access. No test data
+was left in any shared database — the SQLite databases are created in-memory per test and discarded when the
+test process exits — so there is nothing to clean up from this pass.
+
+**Not in scope for this pass** (left for the rest of Phase 15): Notification Engine and Escalation Engine
+proper (§102-103) — `EvaluateSlaBreachesAsync` marks steps Escalated and records the audit event but doesn't
+re-route or notify anyone yet, by design; a real scheduled job calling it is also not wired up, only the
+admin-triggered `POST /hr/workflows/evaluate-sla-breaches` action. HR Calendar and Public Holiday Engine
+(§104-105) are untouched. No frontend work was done this pass (the retrofit was designed specifically so the
+existing `compensation-requests/` screens keep working unchanged against the same DTO shapes).
+
+### Next up: Phase 15 (continued) — Notification Engine, Escalation Engine, HR Calendar, Public Holiday
+Engine (§102–105); frontend admin screens for Workflow/Business Rule definitions; a real live HTTP+Postgres
+smoke test of this backend pass once Docker/Postgres access is available.
