@@ -40,6 +40,7 @@ export * from './lib/logging/error-logger.service';
 
 // Services
 export * from './lib/services/direction/direction.service';
+export * from './lib/services/permission/permission.service';
 
 // Layout
 export * from './lib/layout/app-shell-layout.component';
