@@ -22,3 +22,15 @@ export interface ClinicalAlert {
   overrideReason: string | null;
   createdAt: string;
 }
+
+export interface ActiveAlertWorklistItem {
+  id: string;
+  patientId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  mrn: string;
+  alertType: string;
+  severity: string;
+  message: string;
+  createdAt: string;
+}

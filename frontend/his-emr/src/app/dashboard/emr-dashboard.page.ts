@@ -53,10 +53,14 @@ import { EmrDashboard, EncounterTrendPoint, EmrDashboardService } from './emr-da
               <span class="emr-dashboard__stat-hint">Open the worklist to acknowledge them</span>
             </section>
 
-            <section class="emr-dashboard__stat" [class.emr-dashboard__stat--attention]="d.activeClinicalAlerts > 0">
+            <section
+              class="emr-dashboard__stat emr-dashboard__stat--link"
+              [class.emr-dashboard__stat--attention]="d.activeClinicalAlerts > 0"
+              routerLink="/active-alerts"
+            >
               <span class="emr-dashboard__stat-value">{{ d.activeClinicalAlerts }}</span>
               <span class="emr-dashboard__stat-label">Active Clinical Alerts</span>
-              <span class="emr-dashboard__stat-hint">Decision-support alerts awaiting a response</span>
+              <span class="emr-dashboard__stat-hint">Open the worklist to respond to them</span>
             </section>
 
             <section class="emr-dashboard__stat emr-dashboard__stat--link" routerLink="/pending-referrals">

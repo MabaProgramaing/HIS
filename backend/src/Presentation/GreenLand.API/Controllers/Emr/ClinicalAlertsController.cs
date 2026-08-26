@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Emr.ClinicalAlerts.Commands.AcknowledgeClinicalAlert;
+using GreenLand.Application.Features.Emr.ClinicalAlerts.Queries.GetActiveAlertWorklist;
 using GreenLand.Application.Features.Emr.ClinicalAlerts.Commands.OverrideClinicalAlert;
 using GreenLand.Application.Features.Emr.ClinicalAlerts.Queries.ListClinicalAlertsForPatient;
 using GreenLand.Domain.Entities.Emr;
@@ -21,6 +22,13 @@ namespace GreenLand.API.Controllers.Emr;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class ClinicalAlertsController(ISender sender) : ControllerBase
 {
+    [HttpGet("active-worklist")]
+    public async Task<IActionResult> GetActiveWorklist(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetActiveAlertWorklistQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(
         Guid patientId, [FromQuery] ClinicalAlertStatus? status, [FromQuery] Guid? afterId, [FromQuery] int pageSize, CancellationToken cancellationToken)
