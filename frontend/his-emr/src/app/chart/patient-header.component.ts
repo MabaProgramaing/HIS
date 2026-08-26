@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ButtonComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { calculateAge, fullName, Patient } from '../patients/patient.models';
 import { PatientService } from '../patients/patient.service';
 
@@ -13,7 +14,7 @@ import { PatientService } from '../patients/patient.service';
 @Component({
   selector: 'his-emr-patient-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ButtonComponent],
+  imports: [RouterLink, FormsModule, ButtonComponent, InputComponent],
   template: `
     @if (patient) {
       <header class="patient-header">
@@ -34,12 +35,30 @@ import { PatientService } from '../patients/patient.service';
           <div><dt>Phone</dt><dd>{{ patient.phoneNumber || '—' }}</dd></div>
         </dl>
         <a class="patient-header__edit" [routerLink]="['/patients', patient.id, 'edit']">Edit demographics</a>
-        @if (patient.confidentialityLevel !== 'Normal') {
-          <gl-button variant="secondary" [loading]="recordingBreakGlass()" (pressed)="recordBreakGlassAccess(patient.id)">
-            Break-glass access
-          </gl-button>
+        @if (patient.confidentialityLevel !== 'Normal' && !breakGlassOpen()) {
+          <gl-button variant="secondary" (pressed)="breakGlassOpen.set(true)">Break-glass access</gl-button>
         }
       </header>
+
+      @if (breakGlassOpen()) {
+        <div class="patient-header__break-glass">
+          <gl-input
+            label="Reason for break-glass access (recorded on the audit trail)"
+            [(ngModel)]="breakGlassReason"
+            [required]="true"
+          />
+          <div class="patient-header__break-glass-actions">
+            <gl-button variant="secondary" (pressed)="cancelBreakGlass()">Cancel</gl-button>
+            <gl-button
+              [disabled]="!breakGlassReason.trim()"
+              [loading]="recordingBreakGlass()"
+              (pressed)="recordBreakGlassAccess(patient.id)"
+            >
+              Record Access
+            </gl-button>
+          </div>
+        </div>
+      }
     }
   `,
 })
@@ -52,9 +71,17 @@ export class PatientHeaderComponent {
   protected readonly fullName = fullName;
   protected readonly calculateAge = calculateAge;
   protected readonly recordingBreakGlass = signal(false);
+  protected readonly breakGlassOpen = signal(false);
+
+  protected breakGlassReason = '';
+
+  protected cancelBreakGlass(): void {
+    this.breakGlassOpen.set(false);
+    this.breakGlassReason = '';
+  }
 
   protected recordBreakGlassAccess(patientId: string): void {
-    const reason = prompt('Reason for break-glass access (recorded on the audit trail):');
+    const reason = this.breakGlassReason.trim();
 
     if (!reason) {
       return;
@@ -66,6 +93,7 @@ export class PatientHeaderComponent {
       next: () => {
         this.toastService.success('Break-glass access recorded.');
         this.recordingBreakGlass.set(false);
+        this.cancelBreakGlass();
       },
       error: () => {
         this.toastService.error('Failed to record break-glass access.');

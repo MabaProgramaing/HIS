@@ -1,19 +1,41 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, SimpleChartComponent, SimpleChartDatum, ToastService } from '@greenland/his-shared';
 import { VitalSigns } from '../../vital-signs/vital-signs.models';
 import { VitalSignsService } from '../../vital-signs/vital-signs.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 
+type TrendMetric =
+  | 'heartRate'
+  | 'systolicBloodPressure'
+  | 'diastolicBloodPressure'
+  | 'temperatureCelsius'
+  | 'respiratoryRate'
+  | 'oxygenSaturation'
+  | 'weightKg'
+  | 'bmi'
+  | 'bloodGlucose'
+  | 'painScore';
+
 @Component({
   selector: 'his-emr-vitals-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule],
+  imports: [
+    ReactiveFormsModule,
+    FormsModule,
+    ButtonComponent,
+    InputComponent,
+    SimpleChartComponent,
+    SlicePipe,
+    SelectModule,
+    TableModule,
+    InputNumberModule,
+  ],
   template: `
     <div class="vitals-tab">
       <section class="vitals-tab__form">
@@ -93,6 +115,29 @@ import { EncounterService } from '../../encounters/encounter.service';
       </section>
 
       <section>
+        <h2>Trends</h2>
+        @if (trendData().length < 2) {
+          <p class="vitals-tab__empty">Record at least two readings of a metric to see its trend.</p>
+        } @else {
+          <label class="vitals-tab__field vitals-tab__trend-metric" for="vitals-tab-trend-metric">
+            Metric
+            <p-select
+              inputId="vitals-tab-trend-metric"
+              [ngModel]="trendMetric()"
+              (ngModelChange)="trendMetric.set($event)"
+              [options]="trendMetrics"
+              optionLabel="label"
+              optionValue="value"
+              fluid
+            />
+          </label>
+          <div class="vitals-tab__chart">
+            <gl-simple-chart type="line" [data]="trendData()" [label]="trendMetricLabel()" ariaLabel="Vital signs trend chart" />
+          </div>
+        }
+      </section>
+
+      <section>
         <h2>Vital Signs History</h2>
         @if (loading()) {
           <p>Loading...</p>
@@ -144,6 +189,35 @@ export class VitalsTabComponent implements OnInit {
   protected readonly encounterOptions = computed(() =>
     this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
   );
+
+  protected readonly trendMetrics: { label: string; value: TrendMetric }[] = [
+    { label: 'Heart Rate (bpm)', value: 'heartRate' },
+    { label: 'Systolic BP (mmHg)', value: 'systolicBloodPressure' },
+    { label: 'Diastolic BP (mmHg)', value: 'diastolicBloodPressure' },
+    { label: 'Temperature (°C)', value: 'temperatureCelsius' },
+    { label: 'Respiratory Rate (/min)', value: 'respiratoryRate' },
+    { label: 'SpO2 (%)', value: 'oxygenSaturation' },
+    { label: 'Weight (kg)', value: 'weightKg' },
+    { label: 'BMI', value: 'bmi' },
+    { label: 'Blood Glucose (mg/dL)', value: 'bloodGlucose' },
+    { label: 'Pain Score', value: 'painScore' },
+  ];
+
+  protected readonly trendMetric = signal<TrendMetric>('heartRate');
+
+  protected readonly trendMetricLabel = computed(
+    () => this.trendMetrics.find((metric) => metric.value === this.trendMetric())?.label ?? '',
+  );
+
+  // Readings arrive newest-first; the chart wants them chronological.
+  protected readonly trendData = computed<SimpleChartDatum[]>(() => {
+    const metric = this.trendMetric();
+
+    return [...this.readings()]
+      .reverse()
+      .filter((reading) => reading[metric] !== null)
+      .map((reading) => ({ label: reading.recordedAt.slice(5, 16).replace('T', ' '), value: reading[metric] as number }));
+  });
 
   private nextCursor: string | null = null;
 

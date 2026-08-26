@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { SkeletonComponent } from '@greenland/his-shared';
 import { Problem } from '../../problems/problem.models';
@@ -22,7 +22,10 @@ import { VitalSignsService } from '../../vital-signs/vital-signs.service';
   template: `
     <div class="overview-tab">
       <section>
-        <h2>Allergies</h2>
+        <div class="overview-tab__card-header">
+          <h2>Allergies</h2>
+          <button type="button" class="overview-tab__view-all" (click)="openTab.emit('allergies')">View all</button>
+        </div>
         @if (loadingAllergies()) {
           <gl-skeleton />
         } @else if (activeAllergies().length === 0) {
@@ -40,7 +43,10 @@ import { VitalSignsService } from '../../vital-signs/vital-signs.service';
       </section>
 
       <section>
-        <h2>Active Problems</h2>
+        <div class="overview-tab__card-header">
+          <h2>Active Problems</h2>
+          <button type="button" class="overview-tab__view-all" (click)="openTab.emit('problems')">View all</button>
+        </div>
         @if (loadingProblems()) {
           <gl-skeleton />
         } @else if (activeProblems().length === 0) {
@@ -55,7 +61,10 @@ import { VitalSignsService } from '../../vital-signs/vital-signs.service';
       </section>
 
       <section>
-        <h2>Active Medications</h2>
+        <div class="overview-tab__card-header">
+          <h2>Active Medications</h2>
+          <button type="button" class="overview-tab__view-all" (click)="openTab.emit('medications')">View all</button>
+        </div>
         @if (loadingMedications()) {
           <gl-skeleton />
         } @else if (activeMedications().length === 0) {
@@ -73,7 +82,10 @@ import { VitalSignsService } from '../../vital-signs/vital-signs.service';
       </section>
 
       <section>
-        <h2>Latest Vitals</h2>
+        <div class="overview-tab__card-header">
+          <h2>Latest Vitals</h2>
+          <button type="button" class="overview-tab__view-all" (click)="openTab.emit('vitals')">View all</button>
+        </div>
         @if (loadingVitals()) {
           <gl-skeleton />
         } @else if (latestVitals(); as vitals) {
@@ -101,7 +113,10 @@ import { VitalSignsService } from '../../vital-signs/vital-signs.service';
       </section>
 
       <section>
-        <h2>Recent Encounters</h2>
+        <div class="overview-tab__card-header">
+          <h2>Recent Encounters</h2>
+          <button type="button" class="overview-tab__view-all" (click)="openTab.emit('encounters')">View all</button>
+        </div>
         @if (loadingEncounters()) {
           <gl-skeleton />
         } @else if (recentEncounters().length === 0) {
@@ -119,7 +134,10 @@ import { VitalSignsService } from '../../vital-signs/vital-signs.service';
       </section>
 
       <section>
-        <h2>Recent Timeline</h2>
+        <div class="overview-tab__card-header">
+          <h2>Recent Timeline</h2>
+          <button type="button" class="overview-tab__view-all" (click)="openTab.emit('timeline')">View all</button>
+        </div>
         @if (loadingTimeline()) {
           <gl-skeleton />
         } @else if (recentEvents().length === 0) {
@@ -137,6 +155,7 @@ import { VitalSignsService } from '../../vital-signs/vital-signs.service';
 })
 export class OverviewTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
+  @Output() readonly openTab = new EventEmitter<string>();
 
   private readonly problemService = inject(ProblemService);
   private readonly encounterService = inject(EncounterService);

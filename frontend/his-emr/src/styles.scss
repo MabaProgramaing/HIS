@@ -1,6 +1,7 @@
 @use '../../his-shared/src/lib/ui/styles/tokens.scss';
 @use '../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../his-shared/src/lib/ui/styles/forms.scss' as forms;
+@use '../../his-shared/src/lib/ui/styles/print.scss';
 
 html,
 body {
@@ -23,8 +24,8 @@ p-table {
 // ---------------------------------------------------------------------------
 
 $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinical-notes, consultations, diagnoses,
-  documents, encounters, imaging, intake-output, lab-results, medical-history, medication-reconciliation, medications,
-  orders, overview, pathology, pregnancy, problems, referrals, timeline, vitals, wound-assessments;
+  documents, encounters, fhir-export, imaging, intake-output, lab-results, medical-history, medication-reconciliation,
+  medications, orders, overview, pathology, pregnancy, problems, referrals, timeline, vitals, wound-assessments;
 
 @each $t in $chart-tabs {
   .#{$t}-tab {
@@ -170,6 +171,25 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   align-items: start;
 }
 
+.overview-tab__card-header {
+  @include layout.card-header;
+}
+
+.overview-tab__view-all {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-primary);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 // Anatomical map: body map beside the findings/annotation detail.
 .anatomical-map-tab {
   display: grid;
@@ -290,6 +310,26 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   font-size: var(--gl-font-size-sm);
 }
 
+.vitals-tab__trend-metric {
+  max-width: 20rem;
+}
+
+.fhir-export-tab__json {
+  margin: 0;
+  padding: var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font-size: var(--gl-font-size-sm);
+  overflow-x: auto;
+  max-height: 32rem;
+  overflow-y: auto;
+}
+
+.vitals-tab__chart {
+  height: 18rem;
+}
+
 // --- Body map (SVG) --------------------------------------------------------
 
 .body-map {
@@ -337,6 +377,26 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
 
 .patient-chart__content {
   min-width: 0;
+}
+
+.patient-chart__toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.patient-chart__print-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--gl-space-1) var(--gl-space-4);
+  margin: 0 0 var(--gl-space-4);
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
 }
 
 // The 25 tabs wrap into rows instead of a single horizontally scrolled strip.
@@ -433,6 +493,29 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
     margin: 0;
     font-weight: 600;
   }
+}
+
+.patient-header__break-glass {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--gl-space-4);
+  margin-top: var(--gl-space-3);
+  padding: var(--gl-space-4);
+  background: color-mix(in srgb, var(--gl-color-warning) 12%, transparent);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font-family: var(--gl-font-family);
+
+  > gl-input {
+    flex: 1;
+    min-width: 20rem;
+  }
+}
+
+.patient-header__break-glass-actions {
+  display: flex;
+  gap: var(--gl-space-3);
 }
 
 .patient-header__edit {

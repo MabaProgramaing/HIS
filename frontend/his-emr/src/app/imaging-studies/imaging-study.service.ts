@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { ImagingStudy, OrderImagingStudyRequest } from './imaging-study.models';
+import { ImagingStudy, ImagingStudyStatus, OrderImagingStudyRequest } from './imaging-study.models';
 
 @Injectable({ providedIn: 'root' })
 export class ImagingStudyService {
@@ -20,5 +20,9 @@ export class ImagingStudyService {
 
   recordReport(id: string, report: string, impression: string | null, findings: string | null): Observable<void> {
     return this.apiClient.put<void>(`/emr/imaging-studies/${id}/report`, { report, impression, findings });
+  }
+
+  changeStatus(id: string, targetStatus: ImagingStudyStatus): Observable<void> {
+    return this.apiClient.put<void>(`/emr/imaging-studies/${id}/status`, { id, targetStatus });
   }
 }

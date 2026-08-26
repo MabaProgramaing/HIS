@@ -1,0 +1,206 @@
+import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { SlicePipe } from '@angular/common';
+import { TableModule } from 'primeng/table';
+import { ButtonComponent, ToastService } from '@greenland/his-shared';
+import { Encounter } from '../../encounters/encounter.models';
+import { EncounterService } from '../../encounters/encounter.service';
+import { Diagnosis } from '../../diagnoses/diagnosis.models';
+import { DiagnosisService } from '../../diagnoses/diagnosis.service';
+import { Allergy } from '../../allergies/allergy.models';
+import { AllergyService } from '../../allergies/allergy.service';
+import { MedicationOrder } from '../../medication-orders/medication-order.models';
+import { MedicationOrderService } from '../../medication-orders/medication-order.service';
+import { FhirExportService, FhirResourceType } from '../../interoperability/fhir-export.service';
+
+/**
+ * Surfaces the read-only FHIR R4 export endpoints (spec §74/§75). Only the five mapped
+ * resources are offered; the exported JSON is shown verbatim for copy/download.
+ */
+@Component({
+  selector: 'his-emr-fhir-export-tab',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ButtonComponent, SlicePipe, TableModule],
+  template: `
+    <div class="fhir-export-tab">
+      <section>
+        <h2>Patient Record</h2>
+        <p class="fhir-export-tab__hint">
+          Export this chart's data as FHIR R4 resources. Available mappings: Patient, Encounter, Condition (diagnoses),
+          AllergyIntolerance, and MedicationRequest.
+        </p>
+        <div class="fhir-export-tab__actions">
+          <gl-button variant="secondary" (pressed)="exportResource('Patient', patientId, 'Patient record')">
+            Export Patient Resource
+          </gl-button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Encounters</h2>
+        <p-table [value]="encounters()" [rowHover]="true">
+          <ng-template #header>
+            <tr><th>Date</th><th>Type</th><th>Reason</th><th>Actions</th></tr>
+          </ng-template>
+          <ng-template #body let-encounter>
+            <tr>
+              <td>{{ encounter.startedAt | slice: 0 : 10 }}</td>
+              <td>{{ encounter.encounterType }}</td>
+              <td>{{ encounter.reason }}</td>
+              <td>
+                <gl-button variant="ghost" (pressed)="exportResource('Encounter', encounter.id, encounter.reason)">Export FHIR</gl-button>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="4" class="fhir-export-tab__empty">No encounters recorded.</td></tr>
+          </ng-template>
+        </p-table>
+      </section>
+
+      <section>
+        <h2>Diagnoses (Condition)</h2>
+        <p-table [value]="diagnoses()" [rowHover]="true">
+          <ng-template #header>
+            <tr><th>Date</th><th>Code</th><th>Description</th><th>Actions</th></tr>
+          </ng-template>
+          <ng-template #body let-diagnosis>
+            <tr>
+              <td>{{ diagnosis.diagnosedAt | slice: 0 : 10 }}</td>
+              <td>{{ diagnosis.code }}</td>
+              <td>{{ diagnosis.codeDisplay }}</td>
+              <td>
+                <gl-button variant="ghost" (pressed)="exportResource('Condition', diagnosis.id, diagnosis.codeDisplay)">Export FHIR</gl-button>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="4" class="fhir-export-tab__empty">No diagnoses recorded.</td></tr>
+          </ng-template>
+        </p-table>
+      </section>
+
+      <section>
+        <h2>Allergies (AllergyIntolerance)</h2>
+        <p-table [value]="allergies()" [rowHover]="true">
+          <ng-template #header>
+            <tr><th>Allergen</th><th>Severity</th><th>Status</th><th>Actions</th></tr>
+          </ng-template>
+          <ng-template #body let-allergy>
+            <tr>
+              <td>{{ allergy.allergen }}</td>
+              <td>{{ allergy.severity }}</td>
+              <td>{{ allergy.status }}</td>
+              <td>
+                <gl-button variant="ghost" (pressed)="exportResource('AllergyIntolerance', allergy.id, allergy.allergen)">Export FHIR</gl-button>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="4" class="fhir-export-tab__empty">No allergies recorded.</td></tr>
+          </ng-template>
+        </p-table>
+      </section>
+
+      <section>
+        <h2>Medications (MedicationRequest)</h2>
+        <p-table [value]="medications()" [rowHover]="true">
+          <ng-template #header>
+            <tr><th>Medication</th><th>Dose</th><th>Status</th><th>Actions</th></tr>
+          </ng-template>
+          <ng-template #body let-medication>
+            <tr>
+              <td>{{ medication.medicationName }}</td>
+              <td>{{ medication.dose }}, {{ medication.frequency }}</td>
+              <td>{{ medication.status }}</td>
+              <td>
+                <gl-button variant="ghost" (pressed)="exportResource('MedicationRequest', medication.id, medication.medicationName)">
+                  Export FHIR
+                </gl-button>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="4" class="fhir-export-tab__empty">No medication orders recorded.</td></tr>
+          </ng-template>
+        </p-table>
+      </section>
+
+      @if (exportedJson(); as json) {
+        <section>
+          <h2>{{ exportedTitle() }}</h2>
+          <div class="fhir-export-tab__actions">
+            <gl-button variant="secondary" (pressed)="copyJson()">Copy JSON</gl-button>
+            <gl-button variant="secondary" (pressed)="downloadJson()">Download</gl-button>
+          </div>
+          <pre class="fhir-export-tab__json">{{ json }}</pre>
+        </section>
+      }
+    </div>
+  `,
+})
+export class FhirExportTabComponent implements OnInit {
+  @Input({ required: true }) patientId!: string;
+
+  private readonly encounterService = inject(EncounterService);
+  private readonly diagnosisService = inject(DiagnosisService);
+  private readonly allergyService = inject(AllergyService);
+  private readonly medicationOrderService = inject(MedicationOrderService);
+  private readonly fhirExportService = inject(FhirExportService);
+  private readonly toastService = inject(ToastService);
+
+  protected readonly encounters = signal<Encounter[]>([]);
+  protected readonly diagnoses = signal<Diagnosis[]>([]);
+  protected readonly allergies = signal<Allergy[]>([]);
+  protected readonly medications = signal<MedicationOrder[]>([]);
+  protected readonly exportedJson = signal<string | null>(null);
+  protected readonly exportedTitle = signal('');
+
+  private exportedFileName = 'fhir-resource.json';
+
+  ngOnInit(): void {
+    this.encounterService.listForPatient(this.patientId, null, 20).subscribe((page) => this.encounters.set([...page.items]));
+    this.diagnosisService.listForPatient(this.patientId, null, 20).subscribe((page) => this.diagnoses.set([...page.items]));
+    this.allergyService.listForPatient(this.patientId).subscribe((allergies) => this.allergies.set(allergies));
+    this.medicationOrderService.listForPatient(this.patientId, null, 20).subscribe((page) => this.medications.set([...page.items]));
+  }
+
+  protected exportResource(resourceType: FhirResourceType, id: string, label: string): void {
+    this.fhirExportService.get(resourceType, id).subscribe({
+      next: (resource) => {
+        this.exportedJson.set(JSON.stringify(resource, null, 2));
+        this.exportedTitle.set(`FHIR ${resourceType} — ${label}`);
+        this.exportedFileName = `fhir-${resourceType.toLowerCase()}-${id}.json`;
+      },
+      error: () => this.toastService.error(`Failed to export the ${resourceType} resource.`),
+    });
+  }
+
+  protected copyJson(): void {
+    const json = this.exportedJson();
+
+    if (!json) {
+      return;
+    }
+
+    navigator.clipboard.writeText(json).then(
+      () => this.toastService.success('Copied to clipboard.'),
+      () => this.toastService.error('Failed to copy to clipboard.'),
+    );
+  }
+
+  protected downloadJson(): void {
+    const json = this.exportedJson();
+
+    if (!json) {
+      return;
+    }
+
+    const blob = new Blob([json], { type: 'application/fhir+json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = this.exportedFileName;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+}
