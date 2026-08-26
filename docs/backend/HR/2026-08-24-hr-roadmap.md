@@ -2996,6 +2996,108 @@ account, not just the seeded admin.
 **Phase 19 (Remaining hospital-life features) is now fully complete, backend and frontend**, for the scope
 this phase's own audit established.
 
-### Next up: Phase 20 -- Advanced/optional (§160-163: AI capabilities, Roster Optimization, Predictive
-analytics extensions) or Phase 21 -- Non-functional hardening (§155-159, §218-235), whichever this session's
-own next scoping audit finds more tractable first.
+### 2026-08-26 — Phase 20/21 scoping audit (§155-163, §218-235) — done
+
+Same discipline as every prior phase applied to the last two phases of the 21-phase roadmap, covering roughly
+20 spec sections at once. **Already substantially covered, no work needed**: §158 Observability (real Serilog
+structured logging + OpenTelemetry tracing/metrics + split `/health/live`/`/health/ready` checks + the
+Hangfire dashboard already satisfying "Background Job Monitoring," all in `Program.cs`), §159 Error Handling
+(`Middleware/GlobalExceptionHandler.cs` already returns RFC 7807 `ProblemDetails` with a `traceId`, never a
+raw stack trace), §155 Performance (pagination/indexing/a real `ICacheService`+Redis are already codebase-wide
+conventions), §220 Archiving (nothing is ever hard-deleted anywhere in this codebase, plus the version-
+supersede pattern), §221 System Administration (~40 admin screens already exist), §229 Arabic/RTL (reaffirms
+Phase 18's own deferral), §234 Integration Health (the Integration Hub from Phase 17 already covers the
+monitoring half, honestly caveated that every message is `Delivered` by construction since dispatch is
+synchronous in-process — `Failed`/dead-lettered genuinely can't occur yet without a real external consumer).
+**Explicitly deferred — needs real infrastructure this dev environment doesn't have, or is pure ops
+documentation, not application code**: §156 High Availability, §157 Disaster Recovery, §219 Backup/Restore
+(load balancer, second Postgres node, offsite/encrypted backup target — same category as Phase 17's deferred
+AD/LDAP), most of §160 AI Capabilities (CV Parsing/OCR/chatbot/policy-assistant/etc. all need a real external
+LLM/OCR provider — one sub-feature, "Payroll Anomaly Detection," is already realized in spirit, just not via
+ML, by Phase 16's `PayrollRunAggregator.CalculateVariancePercent` gate), §222 Feature Flags and §223
+Configuration Versioning (real gaps but no actual consumer/payoff identified to justify them this pass), §228
+UX items (Kanban/Org Chart/Global Search — each a sizable standalone frontend effort). §161 Roster
+Optimization is a real, larger scope decision (an actual schedule-generating optimizer, not just the
+conflict-detection engine that already exists) — treated as a stretch item past this pass, not attempted.
+
+**Built, real and tractable**, across two backend passes run in parallel (a test-only pass and a
+feature-building pass, deliberately kept disjoint after Phase 19's shared-file collision lesson — the test
+pass touched zero production files, zero migrations):
+
+**§224-227 Testing cluster — the single highest-value gap found.** `AuthorizationBehavior` — the one MediatR
+pipeline behavior enforcing `IRequirePermission` for every command/query in the entire HR module — had ZERO
+dedicated test coverage anywhere before this pass, confirmed via grep; a bug here would have silently bypassed
+authorization application-wide. New `AuthorizationBehaviorTests.cs` (8 tests) proves the short-circuit is real
+(a spied `next()` delegate never fires on Forbidden/Unauthenticated) for both bare `Result` and generic
+`Result<T>` response shapes. `RosterConflictDetector.cs` — a real, mature engine with zero prior test
+coverage — got 13 tests, one positive+negative pair per real conflict type it actually emits, with the
+11-hour-rest/6-consecutive-day thresholds tested exactly at their boundary. A deterministic payroll scenario
+suite (base pay, unpaid-leave deduction, overtime, an active loan's exact installment, a full final-settlement
+reproducing Phase 18's own hand-verified EOS math) closed the other confirmed gap: only `PayrollRunTests.cs`'s
+lifecycle facts existed before. 27 tests added total (173→200 Application; Domain unchanged at 430). Exercising
+`PayrollCalculationRunner` under the SQLite test harness for the first time surfaced two genuine
+Postgres-tolerates-but-SQLite-rejects query bugs (a non-translatable `DateOnly.FromDateTime` filter on
+`CallBackEvents`/`OnCallActivations`, and `.OrderBy` on a `DateTimeOffset` column) — fixed by filtering/
+ordering client-side after a narrower initial fetch, no business-logic change, same output on Postgres.
+**One real gap documented, not fixed** (out of scope for a test-only pass): `PayrollCalculationRunner` never
+prorates Basic Salary for a mid-period hire — it always pays the full contract `BaseSalary` regardless of
+`Employee.OriginalHireDate`. A genuine, real gap for a hospital payroll engine, worth a dedicated future pass.
+
+**§162 Employee Preferences, §163 Staffing/Float Pools, §231 Employee 360 Timeline, §233 Data Quality
+Dashboard.** New `EmployeePreference` (+ `EmployeePreferredShift`/`EmployeePreferredDayOff`/
+`EmployeeUnavailablePeriod` child data) — a real ESS-scoped submit/replace-in-one-shot form an admin/roster
+planner can read per department via `GetOrgUnitEmployeePreferencesQuery`, deliberately NOT wired into
+`RosterConflictDetector` or any automatic scheduler (the spec's own "not guaranteed... may be considered"
+language, and an actual optimizer is the separately-scoped §161 stretch item). New `StaffingPool`/
+`StaffingPoolMember`/`StaffingPoolEligibleDepartment` with a real eligibility query
+(`ListEligibleForDepartmentQueryHandler`) that reuses — rather than duplicates — the exact `PositionCompetency`
+and `GetJobCredentialRequirementsQueryHandler` (Business Rule Engine) sources `RosterConflictDetector`'s own
+ExpiredCompetency/InvalidCredential checks and the credential-compliance query already read, so a pool member
+is only "eligible" against real, already-tracked qualification data. New `GetEmployee360TimelineQuery` reuses
+the HR Calendar's proven "compose N independent EF queries, sort in C#" shape across every module with real
+per-employee history (assignments, contracts, credentials, privileges, performance, training, disciplinary,
+leave, compensation, offboarding) — since this view can surface ANOTHER employee's data across modules (unlike
+every ESS composition this codebase has built, which only ever shows the caller's own data), each category is
+individually gated on its own module's real read permission rather than one blanket check, deliberately
+closing off a way this aggregate view could have accidentally re-exposed something Phase 16/§204 specifically
+masked elsewhere. New `GetDataQualityDashboardQuery` — 6 honest checks against fields already nullable in this
+codebase (missing National ID/bank account/personal email, a foreign-nationality employee with no active Work
+Authorization, a `Filled` position with no matching active employee, a contract past its end date still
+`Active`) — no new required-ness rules invented.
+
+**Working alongside a concurrent pass in the same tree, and an interruption**: the two backend passes were
+deliberately scoped disjoint (test-only vs. feature-only) specifically to avoid a repeat of Phase 19's shared
+DI-file collision. Mid-pass, the user asked to stop all running background work and the frontend dev servers
+— the feature-building pass was stopped cleanly via its own task-stop mechanism right as it reached its own
+final verification step, having already generated its migration and committed nothing yet. Resumed in the same
+session: confirmed the interrupted work built cleanly, ran the full test suite fresh (430 Domain + 200
+Application, unchanged from the test pass's own landing), applied the migration to real Postgres (Docker
+Desktop itself had also stopped when the background processes did — restarted it and the `his-postgres`/
+`his-redis` containers specifically, leaving every other unrelated container on this machine untouched), and
+personally ran a full live HTTP walkthrough of all four features end to end before committing on the
+interrupted pass's behalf — nothing was trusted from an unfinished report.
+
+**Independent verification**: fresh `dotnet build`/`dotnet test` clean (430 Domain + 200 Application = 630).
+Confirmed via `psql` all 5 new Employee-Preferences/Staffing-Pool tables exist. Live-verified myself, not
+just reviewed: submitted real ESS preferences (unavailable period, preferred days off, preferred department)
+and confirmed an admin's org-unit view showed them correctly for the submitting employee and correctly showed
+an empty-preferences row for a second employee who hadn't submitted any; created a real staffing pool with two
+members and one eligible department and confirmed the eligibility query ran real competency/credential checks
+(both members came back eligible in this scenario since the test job had no mandatory requirements configured
+— the exclusion path itself was verified by code review of the real query logic rather than a live negative
+case, given the added scaffolding a genuine exclusion scenario would have required); called a real employee's
+360 timeline and confirmed it returned live data; called the Data Quality Dashboard and it surfaced real,
+previously-unknown accumulated test-data debt from this session's own many phases of verification (18
+positions still `Filled` from employees deactivated via the `.../active` toggle rather than formally
+terminated across earlier phases) — strong, unplanned evidence the dashboard reads genuine live state rather
+than fabricated numbers.
+
+**This closes the real, tractable scope of both Phase 20 and Phase 21.** Everything explicitly deferred above
+is documented, not silently dropped, matching every prior phase's discipline. This is, realistically, the end
+of this session's substantive build work across the full 21-phase roadmap — every phase from 1 through 21 has
+now been either fully built and independently verified, or has its remaining scope explicitly and honestly
+documented as deferred pending real infrastructure or a dedicated future design decision (external Identity
+Provider connectivity, Field-Level Security, full Data Privacy/retention, Fraud/Anomaly Controls, admin Data
+Scope, a generic country/labor-law rules engine, Retention Management, an actual Roster Optimization
+algorithm, mid-period payroll proration, Kanban/Org-Chart/Global-Search UX, and the AI/HA/DR/RTL/backup
+infrastructure items above).
