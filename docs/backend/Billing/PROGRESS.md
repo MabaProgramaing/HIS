@@ -64,7 +64,7 @@ Confirmed by direct codebase inventory:
 | 15 | Assets (Fixed Assets) | §36-38 | Not Started |
 | 16 | Budget | §51-54 | Not Started |
 | **Phase 4 — Analytics + Automation** | | | |
-| 17 | Reporting | §68-77, §196-203 | **In Progress** — Trial Balance (spec §6, the first Financial Statement), cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones; everything else in §6 (Balance Sheet, Income Statement, Cash Flow, Statement of Changes in Equity) and all of §68-77's broader Reporting Engine not started |
+| 17 | Reporting | §68-77, §196-203 | **In Progress** — Trial Balance, Balance Sheet, and Income Statement (spec §6 Financial Statements), all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; Balance Sheet won't balance (`Assets = Liabilities + Equity`) until Period-End Closing (§116-119) exists to roll Net Income into Equity; Cash Flow Statement, Statement of Changes in Equity, and all of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
 | 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
@@ -818,6 +818,58 @@ Changes in Equity, Retained Earnings, comparative/period-over-period/year-over-y
 still spec §6, all still Not Started), General Ledger/Account Ledger/Account Statement drill-down
 views, and any of Step 17's broader Reporting Engine (§68-77) beyond this one statement.
 
+## Vertical slice done end-to-end: Balance Sheet + Income Statement
+
+The sixteenth slice: the next two Financial Statements (spec §6), landed together since both are
+literally the same underlying per-account activity Trial Balance already computes -- just filtered
+to a subset of account types and each balance re-signed onto its own natural (positive-when-healthy)
+side instead of a raw debit-minus-credit figure.
+
+- **Extracted `PeriodToDateActivity`**, an internal shared calculator, out of what was previously
+  `GetTrialBalanceQueryHandler`'s own logic -- with a *third* consumer now needing the identical
+  "cumulative Posted+Reversed activity per account since fiscal-year start" computation, repeating
+  it a third time would have violated this project's own no-duplication convention. All three
+  handlers (Trial Balance, refactored to use it too, plus the two new ones) now just call
+  `PeriodToDateActivity.ComputeAsync` and shape their own DTO from the same per-account totals.
+- **`GetBalanceSheetQueryHandler`**: splits into Assets / Liabilities / Equity sections. Each
+  account's `Balance` is shown on its own natural side (Assets: debit-minus-credit; Liabilities/
+  Equity: credit-minus-debit) so a healthy account of that type reads as a positive number, matching
+  how a real Balance Sheet presents figures rather than a raw signed total.
+- **`GetIncomeStatementQueryHandler`**: splits into Revenue / Expenses, `NetIncome = TotalRevenue -
+  TotalExpenses`. Unlike the Balance Sheet, "cumulative since fiscal-year start" is exactly correct
+  here, not a gap -- Revenue/Expense are temporary/nominal accounts that reset every fiscal year in
+  real accounting (via period-end closing, spec §116-119, which this system doesn't build yet).
+- **A known, explicitly-documented limitation carried over from Trial Balance**: without a
+  period-end closing/rollforward process, a Balance Sheet's `Assets` won't equal `Liabilities +
+  Equity` until Net Income for the year is manually closed into Equity -- correct today (this
+  system only has one fiscal year of demo data), but would need Opening Balances (spec §5) for a
+  real multi-year deployment. The frontend Balance Sheet page shows this gap directly, labeled as
+  "Unclosed Net Income" rather than presenting it as an error.
+- **Frontend**: two new screens (Balance Sheet, Income Statement) mirroring the Trial Balance
+  screen's fiscal year/period picker shell -- section tables with a totals row each, and (Balance
+  Sheet only) a footer comparing Assets against Liabilities+Equity with a Balanced/Unclosed-Net-
+  Income tag.
+
+**A genuinely satisfying real-data cross-check, not just a unit test**: called live against the
+same accumulated demo data Trial Balance was verified against. Balance Sheet showed `Assets =
+2510`, `Liabilities = 510`, `Equity = 0` -- an apparent gap of exactly `2000`. Income Statement,
+called separately, showed `Net Income = 2000` (`Revenue 2670 - Expenses 670`) -- an exact match,
+confirming the "unclosed Net Income" limitation is real and correctly explains the gap rather than
+masking an actual bug, and that both new reports and the underlying `PeriodToDateActivity`
+extraction are internally consistent with each other and with Trial Balance.
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 565/565 unchanged; Application
+490/490 -- 4 new, plus the existing 6 Trial Balance tests re-verified unchanged after the
+`PeriodToDateActivity` refactor). No migration -- reads existing tables only. `nx run
+his-billing:build:development` clean, new `balance-sheet-page` and `income-statement-page` lazy
+chunks present. Browser click-through not attempted, same environment reason as the last five
+slices.
+
+**Not** part of this slice: Cash Flow Statement, Statement of Changes in Equity, Retained Earnings,
+comparative/period-over-period/year-over-year reports, General Ledger/Account Ledger/Account
+Statement drill-down views, and Opening Balances (spec §5) / Period-End Closing (§116-119) -- the
+actual fix for the Balance Sheet's documented limitation, still a separate, larger undertaking.
+
 ## Session log
 
 ### 2026-08-25
@@ -1263,3 +1315,37 @@ views, and any of Step 17's broader Reporting Engine (§68-77) beyond this one s
   just a Trial Balance filtered to a subset of account types), (b) FX gain/loss + revaluation (still
   blocked on AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting integration,
   needs a Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-26 (continued)
+- Took the (a) candidate from directly above: Balance Sheet and Income Statement, since both really
+  are a Trial Balance filtered to a subset of account types, and Trial Balance's aggregation logic
+  was proven correct on the previous slice.
+- Noticed the third handler needing "cumulative Posted+Reversed activity per account since
+  fiscal-year start" was the point where copy-pasting it a third time would violate this project's
+  own no-duplication convention, so extracted the shared `PeriodToDateActivity` internal calculator
+  and refactored `GetTrialBalanceQueryHandler` to use it too, rather than writing it inline a third
+  time. Trial Balance's own 6 tests re-verified unchanged after the refactor.
+- Worked out the sign-convention point that would have silently produced a misleading report: each
+  account's balance needs to show on its *own* natural (positive-when-healthy) side, not a raw
+  debit-minus-credit figure -- so `BuildSection` takes a `creditNormal` flag (Assets/Expenses:
+  debit-minus-credit; Liabilities/Equity/Revenue: credit-minus-debit).
+- Confirmed and explicitly documented (in the query's own doc comment, and to the user) a real
+  limitation rather than treating it as a bug: without a period-end closing/rollforward process
+  (spec §116-119), the Balance Sheet's `Assets` won't equal `Liabilities + Equity` until Net Income
+  is manually closed into Equity. The frontend surfaces this directly as "Unclosed Net Income" in
+  the accounting-equation footer instead of silently looking wrong.
+- Verified for real, including a cross-report sanity check beyond a unit test: `dotnet build`/
+  `dotnet test` clean (Domain 565/565 unchanged; Application 490/490 -- 4 new). No migration --
+  both are pure reads over existing tables. Called live against the same accumulated demo data as
+  Trial Balance: Balance Sheet returned `Assets 2510`, `Liabilities 510`, `Equity 0` (a `2000` gap),
+  and Income Statement returned `Net Income 2000` (`Revenue 2670 - Expenses 670`) -- an exact match,
+  confirming the documented limitation is the real (and only) explanation for the gap. `nx run
+  his-billing:build:development` clean, new `balance-sheet-page` and `income-statement-page` lazy
+  chunks present.
+- Browser click-through not attempted, same environment reason as the last five slices.
+- All three of spec §6's simplest Financial Statements (Trial Balance, Balance Sheet, Income
+  Statement) are now done. Next-session candidates: (a) Cash Flow Statement (spec §6, notably
+  harder -- needs operating/investing/financing classification, not just account-type filtering),
+  (b) FX gain/loss + revaluation (still blocked on AR/AP staying base-currency-only), or (c) Step 10
+  (Inventory accounting integration, needs a Valuation Architecture first) or Step 11 (Sales),
+  continuing Phase 2 breadth -- final choice deferred to next session.
