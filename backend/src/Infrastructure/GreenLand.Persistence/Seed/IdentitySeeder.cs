@@ -211,7 +211,8 @@ public static class IdentitySeeder
         ("hr:service-breaks:write", "Record and close an employee's service breaks."),
         ("hr:workflows:manage", "Configure Generic Workflow Engine definitions, reassign steps, and trigger SLA evaluation."),
         ("hr:workflows:access", "Decide workflow steps assigned to you, delegate your approvals, and view your pending approvals."),
-        ("hr:business-rules:manage", "Configure Business Rule Engine definitions.")
+        ("hr:business-rules:manage", "Configure Business Rule Engine definitions."),
+        ("hr:integration-hub:read", "View the Integration Hub message log (event-driven HR integration audit trail, spec §137).")
     ];
 
     private const string AdministratorRoleName = "Administrator";

@@ -2451,3 +2451,115 @@ for any of them); the credential was revoked, the contract suspended, and the tr
 none of them keep affecting this shared dev database's hospital-wide compliance numbers going forward (none
 of these transactional HR record types has a delete endpoint by design). Confirmed clean: a final
 `GET /hr/dashboards/compliance` call returned to `null`/`0` across the board.
+
+### 2026-08-26 — Phase 17 (backend, part 1 of 2): HR domain events + AppUser deprovisioning (§135-136) — done
+
+An audit confirmed this codebase's domain-event pipeline (`AddDomainEvent` → `DispatchDomainEventsInterceptor`
+→ MediatR post-commit dispatch) was fully built and used extensively in EMR (`EncounterOpenedDomainEvent` etc.)
+but had ZERO HR entities wired up. Wired 7 new events, each raised from inside the owning entity's own method
+(never from a command handler, since `AddDomainEvent` is `protected`):
+
+- `EmployeeCreatedDomainEvent` (`Employee.Create`), `EmployeeActivatedDomainEvent` (`Employee.Activate`, only
+  when `IsActive` actually flips false→true), `EmployeeTerminatedDomainEvent` (`Employee.ChangeStatus`, only
+  on the transition landing on `Terminated` from non-Terminated -- `ChangeStatus` now captures the previous
+  status internally instead of being a blind one-line setter).
+- Position-change design decision: `Employee.AssignTo` turned out to be called only by `TransferEmployeeCommandHandler`
+  and `PromoteEmployeeCommandHandler` -- never by `Create` (hire sets `CurrentPositionId` directly via the
+  object initializer), so the spec's "hire vs. transfer" distinction this phase's own scoping note anticipated
+  doesn't actually arise. Landed on: `AssignTo` raises the generic `EmployeePositionChangedDomainEvent` only
+  when the position value itself changes (covers both a transfer and a promotion); a new `Employee.Transfer`
+  wrapper -- called only by `TransferEmployeeCommandHandler`, not `PromoteEmployeeCommandHandler` -- always
+  additionally raises the business-semantic `EmployeeTransferredDomainEvent`, even for a transfer that only
+  changes manager/FTE without the position value changing. `EmployeePositionChangedDomainEvent` deliberately
+  has no Integration Hub subscriber (see part 2) to avoid a redundant second log row alongside `EmployeeTransferred`
+  on every real transfer; it stays available for a future non-Hub consumer.
+- `CredentialExpiredDomainEvent` (`Credential.MarkExpired`), `PrivilegeSuspendedDomainEvent` (`PrivilegeHistory.Suspend`),
+  `PayrollFinalizedDomainEvent` (`PayrollRun.AdvanceApproval`, only in the branch that lands on `Finalized` --
+  never on the earlier HR→Finance stage advance).
+
+**AppUser deprovisioning on termination (§135).** Confirmed gap: nothing deactivated an employee's linked
+`AppUser` on termination -- `SetEmployeeStatusCommandHandler` only vacated the `Position`. Added: in the same
+`!wasTerminated && Terminated` guard, if `employee.UserId` is set, look up the `AppUser` and call its existing
+`Deactivate()`, saved by the same `SaveChangesAsync` call. Deliberately one-directional -- rehire never
+re-activates the old `AppUser`, matching this same handler's pre-existing "does not re-fill the position"
+precedent for `RehireEmployeeCommand`.
+
+**Verification**: `dotnet build` clean (0 warnings introduced, 0 errors); `dotnet test` clean on both projects
+both before and after -- 367→383 Domain (+16: `EmployeeTests` event-raising/no-op-guard cases for all 4
+`Employee` events plus `AssignTo`/`Transfer`'s distinct-event split; new `CredentialTests`/`PrivilegeHistoryTests`/`PayrollRunTests`).
+Full HTTP + `psql` verification (including the AppUser-deprovisioning login check) is covered together with
+the Integration Hub in part 2 below, since both were verified in one continuous walkthrough.
+
+### 2026-08-26 — Phase 17 (backend, part 2 of 2): Integration Hub (§137) — done
+
+Confirmed via grep (no `IntegrationHub`/`IntegrationLog`/`OutboundMessage`/`DeadLetter`/`Webhook`/`Subscriber`
+hits) that no integration-monitoring concept existed anywhere in this codebase. Since every event above
+dispatches synchronously in-process via MediatR (no real network hop, no real external subscriber exists in
+this dev environment), built the Hub's honest job today: durably log every one of the 7 events above as they
+fire, into a new `IntegrationMessageLog` (`Domain/Entities/Hr/`, matching this codebase's own precedent of
+putting cross-cutting engines under the Hr namespace since HR is their first real producer -- same as Phase
+15's Workflow/Business Rule/Notification Engines). Fields: `SourceSystem`/`TargetSystem`/`EventType`/`Payload`
+(JSON via `System.Text.Json`)/`Status` (`Delivered`/`Failed`/`DeadLettered`, always `Delivered` today)/`RetryCount`
+(always 0)/`ErrorMessage` (always null)/`CorrelationId` (fresh per occurrence)/`OccurredAtUtc`. The entity's own
+doc comment states honestly that `RetryCount`/`ErrorMessage`/`Failed`/`DeadLettered` sit unused at their
+defaults -- there is no real failure/retry mechanism in this pass to fake, matching `Credential`'s own
+SHA-256-hash-instead-of-e-signature precedent. `TargetSystem` per event: `EmployeeCreated`/`EmployeeActivated`/
+`EmployeeTerminated` → "Identity/EMR", `EmployeeTransferred`/`CredentialExpired`/`PrivilegeSuspended` →
+"EMR/HIS", `PayrollFinalized` → "Finance". 7 thin `INotificationHandler<DomainEventNotification<T>>`s under
+`Application/Features/Hr/Integration/EventHandlers/` share one `IntegrationMessageLogWriter` helper for the
+serialize-and-save shape (exactly matching `EncounterOpenedDomainEventHandler`'s second-transaction pattern).
+New `GET /hr/integration-hub/messages` (offset-paged, filterable by `EventType`/`Status`/`CorrelationId`/date
+range) behind a new Administrator-only `hr:integration-hub:read` permission, seeded in `IdentitySeeder` the
+same way `hr:employees:pii:read` was added in Phase 16.
+
+**Independent verification**: `dotnet build` clean; `dotnet test` clean on both projects -- 367→383 Domain,
+136→156 Application (+20 total; 11 of which are this pass's own `IntegrationHubEventHandlerTests` (all 7
+handlers) and `SetEmployeeStatusCommandHandlerTests` (4 cases covering the AppUser-deprovisioning gap plus a
+non-terminated-status/no-linked-account control), the remainder belonging to a concurrent in-flight pass
+working the EMR/Privilege side of this same phase in this shared working tree). Migration `AddHrIntegrationHub`
+applied to the real local Postgres; `hr.IntegrationMessageLogs` confirmed to exist via `psql` with all 6
+expected indexes. Full real HTTP walkthrough against the running API (fresh org/facility/job/position/employee
+chain): hired an employee (`EmployeeCreated` row confirmed, correct `EmployeeId`/`PositionId`/`HireDate` in
+`Payload`) → deactivated then reactivated (`EmployeeActivated` row) → transferred to a second position
+(`EmployeeTransferred` row with old/new position ids) → provisioned a login account via
+`POST .../access-management/employees/{id}/provision` and confirmed it could log in → terminated the employee
+(`EmployeeTerminated` row; `Position` confirmed `Vacant` via `GET`; the provisioned account's subsequent login
+attempt now returns 401, proving `AppUser.Deactivate()` actually ran) → created/verified/expired a credential
+(`CredentialExpired` row) → drove a `ClinicalPrivilege` request through all 5 real governance stages
+(`CredentialReview`→...→`MedicalExecutiveCommittee`) to a real grant, then suspended it (`PrivilegeSuspended`
+row) → ran a payroll run through its full real pipeline to `SubmitForApproval`, confirmed `PayrollFinalized`
+was NOT yet raised after only the HR approval stage, then approved the Finance stage and confirmed the row
+appeared. Filter verification on `GET .../messages`: `eventType` narrowed to exactly the matching rows for
+each of the 7 event types individually; `status=Delivered` returned all of them; `correlationId` narrowed to
+exactly 1 row; a future `fromDate` excluded everything, a past `fromDate` included everything -- every filter
+demonstrably narrows.
+
+**Bug found while scripting the walkthrough (pre-existing, not introduced this phase)**: `ProvisionEmployeeUserAccountCommand`
+correctly refuses to provision an account for an employee with no work/personal email on file
+(`Employee.NoEmailOnFile`) -- not a bug, just a real precondition the first verification attempt had to
+satisfy by re-hiring with a `workEmail` set.
+
+**Test data cleanup**: every organization/facility/job-family/job/org-unit/position/employee created (across
+one aborted early attempt before the workEmail fix, one aborted mid-way attempt before a response-shape fix
+in the verification script itself, and the final complete pass) deactivated via their existing `.../active`
+toggles -- confirmed via `psql` (all `IsActive = false`). Both provisioned test `AppUser`s confirmed
+deactivated. The abandoned mid-flow `PendingVerification` credential from the aborted attempt was `Revoke()`d
+(a real, always-available action, unlike `MarkExpired`/`Suspend`, which require a prior state) rather than
+left dangling. Deliberately left in place, matching this phase's own honest-residue precedent and Phase 16's
+before it: the one `Terminated` employee + deactivated `AppUser` (evidence for §135), the one `Expired`
+credential, the one `Suspended` privilege grant, and the one `Finalized` payroll run (no lock/delete path,
+same as Phase 16's own leftover `Locked` run) -- each is itself the proof its event fired, and none has a
+delete path. The `IntegrationMessageLog` rows themselves (17 across all three attempts) are permanent
+by design (an audit trail, same precedent as `AuditEvent`) and were never a cleanup candidate.
+
+**Working alongside a concurrent pass in the same tree**: a second, independent effort was live in this same
+working directory for the EMR/Privilege side of this phase (a `PhysicianClinicalStatusProvider`/`GetPhysicianClinicalStatus`
+addition to `OpenEncounterCommandHandler`, plus a genuine pre-existing bug fix removing an undeclared
+`Encounters.ProviderId → AppUsers` foreign key that had slipped in during Phase 2 and could 500 on any
+`ProviderId` that wasn't coincidentally a valid `AppUser.Id`). `dotnet ef migrations add` diffs against the
+*current compiled model*, so it twice picked up that concurrent, uncommitted change alongside this pass's own
+-- caught both times before applying, by diffing the generated migration's `Up()`/`Down()` against what this
+phase actually intended, then regenerated cleanly (temporarily reverting the shared config file to `HEAD`,
+regenerating, restoring it) so the committed migration and model snapshot contain only this phase's own
+`IntegrationMessageLogs` table. Only this phase's own files are staged/committed here; the concurrent pass's
+files are left exactly as that other effort has them.

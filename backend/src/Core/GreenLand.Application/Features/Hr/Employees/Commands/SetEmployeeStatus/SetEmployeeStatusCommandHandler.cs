@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Hr;
+using GreenLand.Domain.Entities.Shared;
 using MediatR;
 
 namespace GreenLand.Application.Features.Hr.Employees.Commands.SetEmployeeStatus;
@@ -34,6 +35,21 @@ public sealed class SetEmployeeStatusCommandHandler(IUnitOfWork unitOfWork)
             {
                 position.MarkVacant();
                 positionRepository.Update(position);
+            }
+
+            // Deprovisioning the linked login account is deliberately one-directional (spec §135) --
+            // rehiring a terminated employee (RehireEmployeeCommand) never re-activates the old AppUser,
+            // matching this same method's "does not re-fill the position" precedent above.
+            if (employee.UserId is { } userId)
+            {
+                var appUserRepository = unitOfWork.Repository<AppUser>();
+                var appUser = await appUserRepository.GetByIdAsync(userId, cancellationToken);
+
+                if (appUser is not null)
+                {
+                    appUser.Deactivate();
+                    appUserRepository.Update(appUser);
+                }
             }
         }
 

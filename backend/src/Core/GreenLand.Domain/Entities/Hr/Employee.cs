@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events;
 using GreenLand.Domain.ValueObjects;
 
 namespace GreenLand.Domain.Entities.Hr;
@@ -130,7 +131,7 @@ public sealed class Employee : AuditableEntity
         if (fte is <= 0 or > 1)
             throw new ArgumentException("FTE must be greater than 0 and no more than 1.", nameof(fte));
 
-        return new Employee
+        var employee = new Employee
         {
             EmployeeNumber = employeeNumber.Trim().ToUpperInvariant(),
             Name = name,
@@ -159,6 +160,10 @@ public sealed class Employee : AuditableEntity
             IsActive = true,
             RehireOfEmployeeId = rehireOfEmployeeId
         };
+
+        employee.AddDomainEvent(new EmployeeCreatedDomainEvent(employee.Id, employee.EmployeeNumber, currentPositionId, hireDate));
+
+        return employee;
     }
 
     public void UpdatePersonalInfo(
@@ -213,7 +218,10 @@ public sealed class Employee : AuditableEntity
         Iban = string.IsNullOrWhiteSpace(iban) ? null : iban.Trim().ToUpperInvariant();
     }
 
-    /// <summary>Moves the employee onto a new position/manager/FTE. The handler is responsible for closing the old <see cref="EmploymentAssignment"/> period, opening a new one, and updating old/new Position fill status.</summary>
+    /// <summary>Moves the employee onto a new position/manager/FTE. The handler is responsible for closing the old <see cref="EmploymentAssignment"/> period, opening a new one, and updating old/new Position fill status.
+    /// Raises <see cref="EmployeePositionChangedDomainEvent"/> only when the position actually changes -- a
+    /// purely technical "this field changed" signal. Called directly by <c>PromoteEmployeeCommandHandler</c>;
+    /// <see cref="Transfer"/> is the business-semantic wrapper <c>TransferEmployeeCommandHandler</c> uses instead.</summary>
     public void AssignTo(Guid positionId, Guid? managerId, decimal fte)
     {
         if (positionId == Guid.Empty)
@@ -222,14 +230,52 @@ public sealed class Employee : AuditableEntity
         if (fte is <= 0 or > 1)
             throw new ArgumentException("FTE must be greater than 0 and no more than 1.", nameof(fte));
 
+        var oldPositionId = CurrentPositionId;
+
         CurrentPositionId = positionId;
         CurrentManagerId = managerId;
         Fte = fte;
+
+        if (oldPositionId != positionId)
+            AddDomainEvent(new EmployeePositionChangedDomainEvent(Id, oldPositionId, positionId));
     }
 
-    public void ChangeStatus(EmploymentStatus status) => EmploymentStatus = status;
+    /// <summary>The business-semantic counterpart to <see cref="AssignTo"/>, used exclusively by
+    /// <c>TransferEmployeeCommandHandler</c> so a real employee transfer raises <see cref="EmployeeTransferredDomainEvent"/>
+    /// -- unlike a promotion (which calls <see cref="AssignTo"/> directly and never raises it) -- always,
+    /// even for a transfer that only changes manager/FTE without the position value itself changing.</summary>
+    public void Transfer(Guid positionId, Guid? managerId, decimal fte)
+    {
+        var oldPositionId = CurrentPositionId;
+        var oldManagerId = CurrentManagerId;
 
-    public void Activate() => IsActive = true;
+        AssignTo(positionId, managerId, fte);
+
+        AddDomainEvent(new EmployeeTransferredDomainEvent(Id, oldPositionId, positionId, oldManagerId, managerId));
+    }
+
+    /// <summary>Raises <see cref="EmployeeTerminatedDomainEvent"/> only on the transition that actually
+    /// lands on <see cref="EmploymentStatus.Terminated"/> from a non-Terminated status -- never on a
+    /// no-op re-set of an already-terminated employee, and never on any other transition.</summary>
+    public void ChangeStatus(EmploymentStatus status)
+    {
+        var previousStatus = EmploymentStatus;
+        EmploymentStatus = status;
+
+        if (previousStatus is not EmploymentStatus.Terminated && status is EmploymentStatus.Terminated)
+            AddDomainEvent(new EmployeeTerminatedDomainEvent(Id, previousStatus));
+    }
+
+    /// <summary>Raises <see cref="EmployeeActivatedDomainEvent"/> only when this actually flips
+    /// <see cref="IsActive"/> from false to true -- a no-op re-activate stays silent.</summary>
+    public void Activate()
+    {
+        var wasActive = IsActive;
+        IsActive = true;
+
+        if (!wasActive)
+            AddDomainEvent(new EmployeeActivatedDomainEvent(Id));
+    }
 
     public void Deactivate() => IsActive = false;
 
