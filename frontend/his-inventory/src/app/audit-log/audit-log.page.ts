@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
@@ -19,7 +20,17 @@ import { AuditLogService } from './audit-log.service';
 @Component({
   selector: 'his-inventory-audit-log-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, DatePipe, FormsModule, ButtonModule, DatePickerModule, InputTextModule, InventoryNavComponent, TableModule],
+  imports: [
+    AppShellLayoutComponent,
+    DatePipe,
+    FormsModule,
+    ButtonModule,
+    DatePickerModule,
+    InputTextModule,
+    InventoryNavComponent,
+    TableModule,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -29,14 +40,14 @@ import { AuditLogService } from './audit-log.service';
       <div class="audit-log">
         <header class="audit-log__header">
           <div>
-            <h1>Activity Log</h1>
-            <p class="audit-log__subtitle">Who did what, and when -- a cross-entity record of significant inventory actions.</p>
+            <h1>{{ 'auditLog.title' | translate }}</h1>
+            <p class="audit-log__subtitle">{{ 'auditLog.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="audit-log__filters">
           <label class="audit-log__filter-field" for="audit-from-date">
-            <span class="audit-log__filter-label">From</span>
+            <span class="audit-log__filter-label">{{ 'auditLog.fromDate' | translate }}</span>
             <p-datepicker
               inputId="audit-from-date"
               [ngModel]="fromDate()"
@@ -48,7 +59,7 @@ import { AuditLogService } from './audit-log.service';
           </label>
 
           <label class="audit-log__filter-field" for="audit-to-date">
-            <span class="audit-log__filter-label">To</span>
+            <span class="audit-log__filter-label">{{ 'auditLog.toDate' | translate }}</span>
             <p-datepicker
               inputId="audit-to-date"
               [ngModel]="toDate()"
@@ -60,24 +71,24 @@ import { AuditLogService } from './audit-log.service';
           </label>
 
           <label class="audit-log__filter-field" for="audit-entity-name">
-            <span class="audit-log__filter-label">Entity</span>
+            <span class="audit-log__filter-label">{{ 'auditLog.entity' | translate }}</span>
             <input
               id="audit-entity-name"
               pInputText
               type="text"
-              placeholder="e.g. Warehouse"
+              [placeholder]="'auditLog.entityPlaceholder' | translate"
               [ngModel]="entityName()"
               (ngModelChange)="onEntityNameChange($event)"
             />
           </label>
 
           <label class="audit-log__filter-field" for="audit-action">
-            <span class="audit-log__filter-label">Action</span>
+            <span class="audit-log__filter-label">{{ 'auditLog.action' | translate }}</span>
             <input
               id="audit-action"
               pInputText
               type="text"
-              placeholder="e.g. CreateWarehouseCommand"
+              [placeholder]="'auditLog.actionPlaceholder' | translate"
               [ngModel]="action()"
               (ngModelChange)="onActionChange($event)"
             />
@@ -88,11 +99,11 @@ import { AuditLogService } from './audit-log.service';
           <p-table [value]="entries()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Date &amp; Time</th>
-                <th>User</th>
-                <th>Action</th>
-                <th>Entity</th>
-                <th>Summary</th>
+                <th>{{ 'auditLog.dateAndTime' | translate }}</th>
+                <th>{{ 'auditLog.user' | translate }}</th>
+                <th>{{ 'auditLog.action' | translate }}</th>
+                <th>{{ 'auditLog.entity' | translate }}</th>
+                <th>{{ 'auditLog.summary' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-entry>
@@ -116,12 +127,12 @@ import { AuditLogService } from './audit-log.service';
                 <tr class="audit-log__detail-row">
                   <td colspan="5">
                     <details>
-                      <summary>View raw JSON</summary>
+                      <summary>{{ 'auditLog.viewRawJson' | translate }}</summary>
                       @if (entry.oldValueJson) {
-                        <pre class="audit-log__json"><strong>Old:</strong> {{ entry.oldValueJson }}</pre>
+                        <pre class="audit-log__json"><strong>{{ 'auditLog.old' | translate }}:</strong> {{ entry.oldValueJson }}</pre>
                       }
                       @if (entry.newValueJson) {
-                        <pre class="audit-log__json"><strong>New:</strong> {{ entry.newValueJson }}</pre>
+                        <pre class="audit-log__json"><strong>{{ 'auditLog.new' | translate }}:</strong> {{ entry.newValueJson }}</pre>
                       }
                     </details>
                   </td>
@@ -133,9 +144,9 @@ import { AuditLogService } from './audit-log.service';
                 <td colspan="5">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">No activity recorded</p>
+                    <p class="inventory-empty__title">{{ 'auditLog.emptyTitle' | translate }}</p>
                     <p class="inventory-empty__subtitle">
-                      Significant inventory actions (creating warehouses, posting stock, completing cycle counts, etc.) will appear here.
+                      {{ 'auditLog.emptySubtitle' | translate }}
                     </p>
                   </div>
                 </td>
@@ -145,7 +156,7 @@ import { AuditLogService } from './audit-log.service';
 
           @if (hasMore()) {
             <div class="audit-log__load-more">
-              <p-button severity="secondary" [outlined]="true" label="Load More" [loading]="loading()" (onClick)="loadMore()" />
+              <p-button severity="secondary" [outlined]="true" [label]="'auditLog.loadMore' | translate" [loading]="loading()" (onClick)="loadMore()" />
             </div>
           }
         </div>
@@ -157,6 +168,7 @@ import { AuditLogService } from './audit-log.service';
 export class AuditLogPage {
   private readonly auditLogService = inject(AuditLogService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly entries = signal<AuditLogEntry[]>([]);
   protected readonly loading = signal(false);
@@ -213,7 +225,7 @@ export class AuditLogPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the activity log.');
+        this.toastService.error(this.translate.instant('auditLog.loadError'));
         this.loading.set(false);
       },
     });
@@ -234,7 +246,7 @@ export class AuditLogPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load more activity.');
+        this.toastService.error(this.translate.instant('auditLog.loadMoreError'));
         this.loading.set(false);
       },
     });

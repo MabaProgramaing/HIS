@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 38)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 39)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -234,6 +234,105 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 39 of the third roadmap: Full Arabic UI translation — i18n infrastructure + extraction.**
+  Built the runtime-switchable translation infrastructure and did the mechanical string-extraction
+  pass across every page this session's roadmaps built or touched. This phase's `ar.json` is an
+  explicit STUB (English text copied verbatim into the Arabic catalog, one key added per English key)
+  — real Arabic translation content and a user-facing language-switch control are a later phase's job;
+  this phase only had to prove the switching *mechanism* works end-to-end, which it does.
+  **Library + version**: `@ngx-translate/core@18.0.0` + `@ngx-translate/http-loader@18.0.0` (exact
+  versions, not `^range`), added as real dependencies to root `frontend/package.json` and declared as
+  peerDependencies in `frontend/his-shared/package.json`, mirroring exactly how `chart.js` (Roadmap 2
+  Phase 20) was added — the dependency is installed once at the workspace root and every app pulls it
+  through the shared lib. **Compatibility confirmed for real**: checked the actual npm registry pages
+  before installing — `@ngx-translate/core@18.0.0`'s peerDependencies require `@angular/core >=18` and
+  `@angular/common >=18`; this workspace runs Angular `~22.0.4`, well within range.
+  `@ngx-translate/http-loader@18.0.0` additionally requires `@ngx-translate/core >=18.0.0`, satisfied
+  by the exact pinned version. Chose `@ngx-translate` over Angular's built-in `@angular/localize`
+  specifically because `@angular/localize` is a build-time i18n system requiring a separate compiled
+  output per locale — incompatible with this app's existing single-build-serves-both-directions
+  `DirectionService` pattern from Roadmap 2 Phase 14; a runtime library lets one build serve both
+  languages, switched live, exactly matching how RTL already works.
+  **v18 API is NOT the older `TranslateModule.forRoot()` shape** — the prior failed attempt at this
+  phase (discarded before this attempt began) broke because it guessed at an old API instead of
+  reading the real installed type definitions. The actual v18 API used here, read directly from
+  `node_modules/@ngx-translate/core/types/*.d.ts` and `node_modules/@ngx-translate/http-loader/types/*.d.ts`
+  before writing any code: `provideTranslateService({ lang, fallbackLang, loader })` where `loader` is
+  a `Provider | Provider[]` (Angular's own `Provider` type already includes `any[]`, so passing
+  `provideTranslateHttpLoader({...})`'s `Provider[]` return value directly into the `loader` field
+  type-checks without extra wrapping). Registered inside `frontend/his-shared/src/lib/provide-greenland-shared.ts`
+  (the existing one-call app-bootstrap helper every module app already uses), with
+  `useHttpBackend: true` on the HTTP loader so the `/i18n/*.json` catalog fetch goes through a bare
+  `HttpBackend` client rather than this app's `HttpClient` — deliberately bypassing the
+  auth/correlation-id/error interceptor chain, since these are static assets, not authenticated API
+  calls, and shouldn't carry an `Authorization` header or get reinterpreted by the API error
+  normalizer. Catalogs live at `frontend/his-inventory/public/i18n/{en,ar}.json`, served automatically
+  by the existing `public/**/*` static-assets glob already in `his-inventory/project.json` — no new
+  build-config wiring needed.
+  **Language-tracking design decision**: added a new `LanguageService`
+  (`frontend/his-shared/src/lib/services/language/language.service.ts`) as a companion to the existing
+  `DirectionService` rather than merging the two into one service or extending `DirectionService`
+  itself — `LanguageService.setLanguage()` calls `TranslateService.use()` AND
+  `DirectionService.setDirection()` together as one action, so a language switch always keeps
+  direction in sync (choosing Arabic always also flips to RTL, matching Phase 41's planned combined
+  switch UX), while `DirectionService` itself stays untouched and reusable for any future path where
+  direction alone needs to change. Persists to `localStorage` under a new `gl-language` key, matching
+  `DirectionService`'s exact `gl-direction` key-naming/try-catch-wrapped-write convention. Exported
+  from `his-shared`'s barrel (`src/index.ts`) alongside `DirectionService`.
+  **Extraction scope**: every page this session's roadmaps built or touched — Items (list + form),
+  Item Master Data (Categories/UOM/Tags tabs), Warehouses (list + locations), Suppliers (list +
+  scorecard), Purchase Orders (list/form/detail), Goods Receipts, Warehouse Transfers
+  (list/form/detail), Cycle Counts (list/form/detail), Issues (list/form), Ledger, Stock Overview,
+  Stock Valuation, Expiring Stock, Warehouse Shortages, Item Movement Analysis, Audit Log, Dashboard,
+  and the shared app-shell nav (`inventory-nav.component.ts`) — 22 page files plus the nav component,
+  roughly 9,000 lines of template/component code, edited one file at a time, entirely sequentially, by
+  a single agent with no sub-agent parallelization (the prior failed attempt's root cause). Static UI
+  chrome (button labels, column headers, dialog titles, placeholders, empty-state copy, toast/confirm
+  messages) was extracted into 708 nested translation keys under a consistent
+  `pageName.section.keyName` convention (e.g. `items.list.newButton`, `common.save`,
+  `purchaseOrders.detail.approvedToast`); user-entered bilingual DATA (item names, the existing
+  `ArabicName` fields, etc.) was deliberately left untouched, since that's a solved problem from
+  earlier phases, not this one's job. Backend-sourced error message fallbacks (`error.error?.detail`)
+  were left as-is per this phase's explicit backend-localization-out-of-scope boundary.
+  **Tests**: `frontend/his-shared/src/lib/services/language/language.service.spec.ts` — a real
+  `TranslateService` instance wired to a deterministic in-memory `TranslateLoader` stub (no network
+  dependency), confirming: a known key resolves to its English value with `en` active; the same key
+  resolves to the `ar.json` stub value after `translateService.use('ar')`; `LanguageService.setLanguage('ar')`
+  switches `TranslateService`'s language AND flips `DirectionService` to `rtl` in one call (and back to
+  `ltr` on `setLanguage('en')`); `toggle()` flips between the two; the choice persists to `localStorage`
+  under `gl-language`. All 5 new tests pass, plus the 13 pre-existing `his-shared` tests (18 total, 0
+  failures). **Final grep sweep** (Explore-agent-assisted, read-only — no edits made by the sub-agent,
+  consistent with "no delegated code changes" for this phase): found and personally fixed 5 leftover
+  hardcoded example-text `placeholder` values in `item-master-data.page.ts` (e.g.
+  `placeholder="e.g. SURG"` on the category-code field) that had been missed in the first pass; every
+  other page's `label`/`placeholder`/`header` binding, `toastService.error/success()` call, and
+  `confirmDialogService.confirm()` call was confirmed already routed through `| translate` or
+  `TranslateService.instant()`. The Arabic-script example placeholders already present in several
+  forms (e.g. `placeholder="اسم المخزن"` on Arabic-name fields) were deliberately left as-is — they are
+  static example text demonstrating what to type into the always-RTL Arabic-name input, shown
+  regardless of active UI language, not a translation gap.
+  **Verification (all real)**: npm version confirmed `11.17.0` (already met the plan's 11.17.0+
+  requirement, no upgrade needed) before regenerating anything; `frontend/node_modules` deleted and a
+  genuine `npm ci` run from scratch against the regenerated lockfile — succeeded with exit code 0
+  (1659 packages installed; the only warnings were pre-existing deprecation/engine notices unrelated
+  to this phase's changes). `npx nx run-many --target=lint,test,build --projects=his-inventory,his-shared --skip-nx-cache`
+  run twice — once against the pre-`npm ci` `node_modules`, once again from the fresh `npm ci` install
+  — both runs: 0 lint errors across both projects, all tests passing (18 for `his-shared`, 2 for
+  `his-inventory`), both projects building with 0 TypeScript compile errors and 0 component-style
+  budget warnings (the `warehouse-shortages.page.ts` edit did trip one `DecimalPipe`-now-unused
+  NG8113 warning mid-pass, from removing its last remaining `| number` usage when moving that string
+  through a translated helper method — caught immediately by this exact lint/build step and fixed
+  before moving on, exactly the kind of regression this verification gate exists to catch). Confirmed
+  `en.json`/`ar.json` are physically present in `frontend/dist/his-inventory/browser/i18n/` after a
+  production build. Ran a structural completeness check comparing every nested key path between
+  `en.json` and `ar.json`: 708 keys in each, 0 missing in either direction.
+  **Explicitly NOT done this phase (deferred to a later phase, matching the plan)**: real Arabic
+  translation content — `ar.json` is a byte-for-byte-structural, value-stub copy of `en.json`, not
+  real Arabic text; a user-facing language-switch UI control in the app shell header (the mechanism
+  exists and is tested via `LanguageService`, but no button/toggle wires it up yet); `his-hr`/`his-emr`
+  or any other app's UI (Inventory-only, as scoped); backend/API error-message localization (remains
+  English-only, out of scope for a frontend-static-string phase).
 
 - **Phase 38 of the third roadmap: Item Tags for sort/search.** A mid-roadmap addition requested
   directly by the user ("add a phase for adding tags for each item, this makes it easier to sort and

@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -33,6 +34,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -43,11 +45,11 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
       <div class="warehouse-transfer-list">
         <header class="warehouse-transfer-list__header">
           <div>
-            <h1>Warehouse Transfers</h1>
-            <p class="warehouse-transfer-list__subtitle">Move stock between warehouses. Transfers post immediately.</p>
+            <h1>{{ 'nav.warehouseTransfers' | translate }}</h1>
+            <p class="warehouse-transfer-list__subtitle">{{ 'warehouseTransfers.list.subtitle' | translate }}</p>
           </div>
           @if (permissionService.hasPermission('inventory:transfers:write')) {
-            <p-button icon="pi pi-plus" label="New Transfer" routerLink="/warehouse-transfers/new" />
+            <p-button icon="pi pi-plus" [label]="'warehouseTransfers.list.newButton' | translate" routerLink="/warehouse-transfers/new" />
           }
         </header>
 
@@ -55,7 +57,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i></span>
-              Total Transfers
+              {{ 'warehouseTransfers.list.totalTransfers' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ kpis().total }}</span>
           </div>
@@ -66,7 +68,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             <p-inputicon styleClass="pi pi-search" />
             <input
               pInputText
-              placeholder="Search by transfer number..."
+              [placeholder]="'warehouseTransfers.list.searchPlaceholder' | translate"
               [ngModel]="search()"
               (ngModelChange)="onSearchChange($event)"
               [ngModelOptions]="{ standalone: true }"
@@ -80,7 +82,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             [ngModel]="warehouseId()"
             (ngModelChange)="onWarehouseChange($event)"
             [ngModelOptions]="{ standalone: true }"
-            placeholder="All warehouses"
+            [placeholder]="'stockOverview.allWarehouses' | translate"
             [showClear]="true"
           />
         </div>
@@ -89,12 +91,12 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
           <p-table [value]="transfers()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Number</th>
-                <th>Source</th>
-                <th>Destination</th>
-                <th>Reference</th>
-                <th>Status</th>
-                <th>Created</th>
+                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
+                <th>{{ 'warehouseTransfers.list.source' | translate }}</th>
+                <th>{{ 'warehouseTransfers.list.destination' | translate }}</th>
+                <th>{{ 'warehouseTransfers.detail.reference' | translate }}</th>
+                <th>{{ 'common.status' | translate }}</th>
+                <th>{{ 'purchaseOrders.list.columnCreated' | translate }}</th>
                 <th></th>
               </tr>
             </ng-template>
@@ -104,7 +106,12 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                 <td>{{ transfer.sourceWarehouseName }}</td>
                 <td>{{ transfer.destinationWarehouseName }}</td>
                 <td>{{ transfer.referenceNumber || '—' }}</td>
-                <td><p-tag [severity]="transfer.status === 'Voided' ? 'danger' : 'success'" [value]="transfer.status" /></td>
+                <td>
+                  <p-tag
+                    [severity]="transfer.status === 'Voided' ? 'danger' : 'success'"
+                    [value]="(transfer.status === 'Voided' ? 'warehouseTransfers.list.statusVoided' : 'warehouseTransfers.list.statusCompleted') | translate"
+                  />
+                </td>
                 <td>{{ transfer.createdAt | date: 'short' }}</td>
                 <td (click)="$event.stopPropagation()">
                   @if (transfer.status === 'Completed' && permissionService.hasPermission('inventory:transfers:write')) {
@@ -112,7 +119,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                       severity="danger"
                       [text]="true"
                       [loading]="voidingId() === transfer.id"
-                      label="Void"
+                      [label]="'warehouseTransfers.list.void' | translate"
                       (onClick)="voidTransfer(transfer)"
                     />
                   }
@@ -124,10 +131,10 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                 <td colspan="7">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">No warehouse transfers found</p>
-                    <p class="inventory-empty__subtitle">Move stock between warehouses to see transfers here.</p>
+                    <p class="inventory-empty__title">{{ 'warehouseTransfers.list.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'warehouseTransfers.list.emptySubtitle' | translate }}</p>
                     @if (permissionService.hasPermission('inventory:transfers:write')) {
-                      <p-button icon="pi pi-plus" label="Create Transfer" routerLink="/warehouse-transfers/new" />
+                      <p-button icon="pi pi-plus" [label]="'warehouseTransfers.list.createButton' | translate" routerLink="/warehouse-transfers/new" />
                     }
                   </div>
                 </td>
@@ -142,7 +149,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
               severity="secondary"
               [outlined]="true"
               [loading]="loading()"
-              label="Load more"
+              [label]="'items.list.loadMore' | translate"
               (onClick)="loadMore()"
             />
           </div>
@@ -158,6 +165,7 @@ export class WarehouseTransferListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly transfers = signal<WarehouseTransferSummary[]>([]);
@@ -204,9 +212,9 @@ export class WarehouseTransferListPage {
 
   protected async voidTransfer(transfer: WarehouseTransferSummary): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Void warehouse transfer',
-      message: 'This posts a reversing entry, it does not delete the transfer. Continue?',
-      confirmLabel: 'Void Transfer',
+      title: this.translate.instant('warehouseTransfers.list.voidConfirmTitle'),
+      message: this.translate.instant('warehouseTransfers.list.voidConfirmMessage'),
+      confirmLabel: this.translate.instant('warehouseTransfers.list.voidConfirmLabel'),
       variant: 'danger',
     });
 
@@ -218,12 +226,12 @@ export class WarehouseTransferListPage {
 
     this.warehouseTransferService.void(transfer.id, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Warehouse transfer voided.');
+        this.toastService.success(this.translate.instant('warehouseTransfers.list.voidedToast'));
         this.voidingId.set(null);
         this.load(true);
       },
       error: (error: { error?: { detail?: string } }) => {
-        this.toastService.error(error.error?.detail ?? 'Failed to void warehouse transfer.');
+        this.toastService.error(error.error?.detail ?? this.translate.instant('warehouseTransfers.list.voidError'));
         this.voidingId.set(null);
       },
     });
@@ -245,7 +253,7 @@ export class WarehouseTransferListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load warehouse transfers.');
+        this.toastService.error(this.translate.instant('warehouseTransfers.list.loadError'));
         this.loading.set(false);
       },
     });

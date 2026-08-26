@@ -9,6 +9,7 @@ import {
   PrintableDocumentComponent,
   ToastService,
 } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -35,6 +36,7 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
     TableModule,
     TagModule,
     PrintableDocumentComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -45,8 +47,8 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
       <div class="goods-receipt-list no-print">
         <header class="goods-receipt-list__header">
           <div>
-            <h1>Goods Receipts</h1>
-            <p class="goods-receipt-list__subtitle">Review goods received against approved purchase orders.</p>
+            <h1>{{ 'nav.goodsReceipts' | translate }}</h1>
+            <p class="goods-receipt-list__subtitle">{{ 'goodsReceipts.list.subtitle' | translate }}</p>
           </div>
         </header>
 
@@ -55,7 +57,7 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
             <p-inputicon styleClass="pi pi-search" />
             <input
               pInputText
-              placeholder="Search by receipt or reference number..."
+              [placeholder]="'goodsReceipts.list.searchPlaceholder' | translate"
               [ngModel]="search()"
               (ngModelChange)="onSearchChange($event)"
             />
@@ -66,13 +68,13 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
           <p-table [value]="receipts()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Number</th>
-                <th>Purchase Order</th>
-                <th>Supplier</th>
-                <th>Warehouse</th>
-                <th>Reference</th>
-                <th>Received</th>
-                <th>Status</th>
+                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
+                <th>{{ 'goodsReceipts.list.purchaseOrder' | translate }}</th>
+                <th>{{ 'common.supplier' | translate }}</th>
+                <th>{{ 'common.warehouse' | translate }}</th>
+                <th>{{ 'warehouseTransfers.detail.reference' | translate }}</th>
+                <th>{{ 'goodsReceipts.list.received' | translate }}</th>
+                <th>{{ 'common.status' | translate }}</th>
                 <th></th>
               </tr>
             </ng-template>
@@ -84,14 +86,19 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                 <td>{{ receipt.warehouseName }}</td>
                 <td>{{ receipt.referenceNumber || '—' }}</td>
                 <td>{{ receipt.receivedAt | date: 'short' }}</td>
-                <td><p-tag [severity]="receipt.status === 'Voided' ? 'danger' : 'success'" [value]="receipt.status" /></td>
+                <td>
+                  <p-tag
+                    [severity]="receipt.status === 'Voided' ? 'danger' : 'success'"
+                    [value]="(receipt.status === 'Voided' ? 'warehouseTransfers.list.statusVoided' : 'goodsReceipts.list.statusPosted') | translate"
+                  />
+                </td>
                 <td (click)="$event.stopPropagation()">
                   <p-button
                     severity="secondary"
                     [text]="true"
                     icon="pi pi-print"
                     [loading]="printingId() === receipt.id"
-                    label="Print"
+                    [label]="'goodsReceipts.list.print' | translate"
                     (onClick)="printReceipt(receipt)"
                   />
                   @if (receipt.status === 'Posted' && permissionService.hasPermission('inventory:goods-receipts:write')) {
@@ -99,7 +106,7 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                       severity="danger"
                       [text]="true"
                       [loading]="voidingId() === receipt.id"
-                      label="Void"
+                      [label]="'warehouseTransfers.list.void' | translate"
                       (onClick)="voidReceipt(receipt)"
                     />
                   }
@@ -111,8 +118,8 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                 <td colspan="8">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">No goods receipts found</p>
-                    <p class="inventory-empty__subtitle">Receive against an approved purchase order to create one.</p>
+                    <p class="inventory-empty__title">{{ 'goodsReceipts.list.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'goodsReceipts.list.emptySubtitle' | translate }}</p>
                   </div>
                 </td>
               </tr>
@@ -126,7 +133,7 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
               severity="secondary"
               [outlined]="true"
               [loading]="loading()"
-              label="Load more"
+              [label]="'items.list.loadMore' | translate"
               (onClick)="loadMore()"
             />
           </div>
@@ -135,29 +142,29 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
 
       @if (printReceiptData(); as receipt) {
         <div class="print-only">
-          <gl-printable-document title="Goods Receipt {{ receipt.number }}" [subtitle]="receipt.status">
+          <gl-printable-document [title]="printTitle(receipt)" [subtitle]="receipt.status">
             <dl class="goods-receipt-list__print-meta">
-              <dt>Purchase Order</dt>
+              <dt>{{ 'goodsReceipts.list.purchaseOrder' | translate }}</dt>
               <dd>{{ receipt.purchaseOrderNumber }}</dd>
-              <dt>Supplier</dt>
+              <dt>{{ 'common.supplier' | translate }}</dt>
               <dd>{{ receipt.supplierName }}</dd>
-              <dt>Warehouse</dt>
+              <dt>{{ 'common.warehouse' | translate }}</dt>
               <dd>{{ receipt.warehouseName }}</dd>
-              <dt>Received At</dt>
+              <dt>{{ 'goodsReceipts.list.receivedAt' | translate }}</dt>
               <dd>{{ receipt.receivedAt | date: 'medium' }}</dd>
-              <dt>Reference</dt>
+              <dt>{{ 'warehouseTransfers.detail.reference' | translate }}</dt>
               <dd>{{ receipt.referenceNumber || '—' }}</dd>
             </dl>
 
             <table class="goods-receipt-list__print-table">
               <thead>
                 <tr>
-                  <th>Item</th>
-                  <th>Received Qty</th>
-                  <th>Bonus</th>
-                  <th>Unit Cost</th>
-                  <th>Lot Number</th>
-                  <th>Expiry Date</th>
+                  <th>{{ 'common.item' | translate }}</th>
+                  <th>{{ 'goodsReceipts.list.receivedQty' | translate }}</th>
+                  <th>{{ 'goodsReceipts.list.bonus' | translate }}</th>
+                  <th>{{ 'stockValuation.unitCost' | translate }}</th>
+                  <th>{{ 'expiringStock.lotNumber' | translate }}</th>
+                  <th>{{ 'expiringStock.expiryDate' | translate }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -167,15 +174,14 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                     <td>{{ line.quantity }}</td>
                     <td>{{ line.bonusQuantity ?? '—' }}</td>
                     <td>{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '—' }}</td>
-                    <td>Not recorded per line</td>
-                    <td>Not recorded per line</td>
+                    <td>{{ 'goodsReceipts.list.notRecordedPerLine' | translate }}</td>
+                    <td>{{ 'goodsReceipts.list.notRecordedPerLine' | translate }}</td>
                   </tr>
                 }
               </tbody>
             </table>
             <p class="goods-receipt-list__print-note">
-              Lot number and expiry date are captured on receipt but not currently stored per goods-receipt
-              line for retrieval here -- see doc.md for details.
+              {{ 'goodsReceipts.list.printNote' | translate }}
             </p>
           </gl-printable-document>
         </div>
@@ -189,6 +195,7 @@ export class GoodsReceiptListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly receipts = signal<GoodsReceiptSummary[]>([]);
@@ -220,6 +227,10 @@ export class GoodsReceiptListPage {
     this.router.navigate(['/purchase-orders', receipt.purchaseOrderId]);
   }
 
+  protected printTitle(receipt: GoodsReceipt): string {
+    return `${this.translate.instant('goodsReceipts.list.printTitlePrefix')} ${receipt.number}`;
+  }
+
   protected printReceipt(receipt: GoodsReceiptSummary): void {
     this.printingId.set(receipt.id);
 
@@ -231,7 +242,7 @@ export class GoodsReceiptListPage {
         setTimeout(() => window.print(), 0);
       },
       error: () => {
-        this.toastService.error('Failed to load goods receipt for printing.');
+        this.toastService.error(this.translate.instant('goodsReceipts.list.printLoadError'));
         this.printingId.set(null);
       },
     });
@@ -239,9 +250,9 @@ export class GoodsReceiptListPage {
 
   protected async voidReceipt(receipt: GoodsReceiptSummary): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Void goods receipt',
-      message: 'This posts a reversing entry, it does not delete the receipt. Continue?',
-      confirmLabel: 'Void Receipt',
+      title: this.translate.instant('goodsReceipts.list.voidConfirmTitle'),
+      message: this.translate.instant('goodsReceipts.list.voidConfirmMessage'),
+      confirmLabel: this.translate.instant('goodsReceipts.list.voidConfirmLabel'),
       variant: 'danger',
     });
 
@@ -253,12 +264,12 @@ export class GoodsReceiptListPage {
 
     this.goodsReceiptService.void(receipt.id, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Goods receipt voided.');
+        this.toastService.success(this.translate.instant('goodsReceipts.list.voidedToast'));
         this.voidingId.set(null);
         this.load(true);
       },
       error: (error: { error?: { detail?: string } }) => {
-        this.toastService.error(error.error?.detail ?? 'Failed to void goods receipt.');
+        this.toastService.error(error.error?.detail ?? this.translate.instant('goodsReceipts.list.voidError'));
         this.voidingId.set(null);
       },
     });
@@ -280,7 +291,7 @@ export class GoodsReceiptListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load goods receipts.');
+        this.toastService.error(this.translate.instant('goodsReceipts.list.loadError'));
         this.loading.set(false);
       },
     });

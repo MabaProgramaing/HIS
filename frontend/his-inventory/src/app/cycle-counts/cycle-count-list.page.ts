@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -17,11 +18,11 @@ import { WarehouseService } from '../warehouses/warehouse.service';
 import { CycleCountStatus, CycleCountSummary } from './cycle-count.models';
 import { CycleCountService } from './cycle-count.service';
 
-const STATUS_OPTIONS: { label: string; value: CycleCountStatus }[] = [
-  { label: 'Planned', value: 'Planned' },
-  { label: 'In Progress', value: 'InProgress' },
-  { label: 'Completed', value: 'Completed' },
-  { label: 'Cancelled', value: 'Cancelled' },
+const STATUS_KEYS: { key: string; value: CycleCountStatus }[] = [
+  { key: 'cycleCounts.list.statusPlanned', value: 'Planned' },
+  { key: 'cycleCounts.list.statusInProgress', value: 'InProgress' },
+  { key: 'cycleCounts.list.statusCompleted', value: 'Completed' },
+  { key: 'cycleCounts.list.statusCancelled', value: 'Cancelled' },
 ];
 
 const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'danger'> = {
@@ -47,6 +48,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -57,11 +59,11 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
       <div class="cycle-count-list">
         <header class="cycle-count-list__header">
           <div>
-            <h1>Cycle Counts</h1>
-            <p class="cycle-count-list__subtitle">Plan and run physical stock counts, and post variances back to the ledger.</p>
+            <h1>{{ 'nav.cycleCounts' | translate }}</h1>
+            <p class="cycle-count-list__subtitle">{{ 'cycleCounts.list.subtitle' | translate }}</p>
           </div>
           @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
-            <p-button icon="pi pi-plus" label="New Cycle Count" routerLink="/cycle-counts/new" />
+            <p-button icon="pi pi-plus" [label]="'cycleCounts.list.newButton' | translate" routerLink="/cycle-counts/new" />
           }
         </header>
 
@@ -69,7 +71,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
-              Total Cycle Counts
+              {{ 'cycleCounts.list.totalCycleCounts' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ kpis().total }}</span>
           </div>
@@ -80,7 +82,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             <p-inputicon styleClass="pi pi-search" />
             <input
               pInputText
-              placeholder="Search by cycle count number..."
+              [placeholder]="'cycleCounts.list.searchPlaceholder' | translate"
               [ngModel]="search()"
               (ngModelChange)="onSearchChange($event)"
               [ngModelOptions]="{ standalone: true }"
@@ -94,7 +96,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             [ngModel]="warehouseId()"
             (ngModelChange)="onWarehouseChange($event)"
             [ngModelOptions]="{ standalone: true }"
-            placeholder="All warehouses"
+            [placeholder]="'stockOverview.allWarehouses' | translate"
             [showClear]="true"
           />
 
@@ -105,7 +107,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             [ngModel]="status()"
             (ngModelChange)="onStatusChange($event)"
             [ngModelOptions]="{ standalone: true }"
-            placeholder="All statuses"
+            [placeholder]="'purchaseOrders.list.statusAll' | translate"
             [showClear]="true"
           />
         </div>
@@ -114,12 +116,12 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
           <p-table [value]="cycleCounts()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Number</th>
-                <th>Warehouse</th>
-                <th>Scheduled Date</th>
-                <th>Lines</th>
-                <th>Status</th>
-                <th>Created</th>
+                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
+                <th>{{ 'common.warehouse' | translate }}</th>
+                <th>{{ 'cycleCounts.form.scheduledDate' | translate }}</th>
+                <th>{{ 'cycleCounts.list.columnLines' | translate }}</th>
+                <th>{{ 'common.status' | translate }}</th>
+                <th>{{ 'purchaseOrders.list.columnCreated' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-cycleCount>
@@ -128,7 +130,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
                 <td>{{ cycleCount.warehouseName }}</td>
                 <td>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</td>
                 <td>{{ cycleCount.lineCount }}</td>
-                <td><p-tag [severity]="statusSeverity(cycleCount.status)" [value]="cycleCount.status" /></td>
+                <td><p-tag [severity]="statusSeverity(cycleCount.status)" [value]="statusLabel(cycleCount.status)" /></td>
                 <td>{{ cycleCount.createdAt | date: 'short' }}</td>
               </tr>
             </ng-template>
@@ -137,10 +139,10 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
                 <td colspan="6">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">No cycle counts found</p>
-                    <p class="inventory-empty__subtitle">Plan a physical stock count to see it here.</p>
+                    <p class="inventory-empty__title">{{ 'cycleCounts.list.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'cycleCounts.list.emptySubtitle' | translate }}</p>
                     @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
-                      <p-button icon="pi pi-plus" label="Create Cycle Count" routerLink="/cycle-counts/new" />
+                      <p-button icon="pi pi-plus" [label]="'cycleCounts.form.createButton' | translate" routerLink="/cycle-counts/new" />
                     }
                   </div>
                 </td>
@@ -155,7 +157,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
               severity="secondary"
               [outlined]="true"
               [loading]="loading()"
-              label="Load more"
+              [label]="'items.list.loadMore' | translate"
               (onClick)="loadMore()"
             />
           </div>
@@ -170,9 +172,13 @@ export class CycleCountListPage {
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
-  protected readonly statusOptions = STATUS_OPTIONS;
+  protected readonly statusOptions = STATUS_KEYS.map((option) => ({
+    label: this.translate.instant(option.key),
+    value: option.value,
+  }));
 
   protected readonly cycleCounts = signal<CycleCountSummary[]>([]);
   protected readonly warehouses = signal<Warehouse[]>([]);
@@ -199,8 +205,19 @@ export class CycleCountListPage {
     });
   }
 
+  private readonly statusLabelKeyByValue: Record<CycleCountStatus, string> = {
+    Planned: 'cycleCounts.list.statusPlanned',
+    InProgress: 'cycleCounts.list.statusInProgress',
+    Completed: 'cycleCounts.list.statusCompleted',
+    Cancelled: 'cycleCounts.list.statusCancelled',
+  };
+
   protected statusSeverity(status: CycleCountStatus): 'info' | 'warn' | 'success' | 'danger' {
     return STATUS_SEVERITY[status];
+  }
+
+  protected statusLabel(status: CycleCountStatus): string {
+    return this.translate.instant(this.statusLabelKeyByValue[status]);
   }
 
   protected onSearchChange(search: string): void {
@@ -241,7 +258,7 @@ export class CycleCountListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load cycle counts.');
+        this.toastService.error(this.translate.instant('cycleCounts.list.loadError'));
         this.loading.set(false);
       },
     });

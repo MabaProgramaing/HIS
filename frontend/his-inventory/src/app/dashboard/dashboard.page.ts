@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService, AppShellLayoutComponent, SimpleChartComponent, SimpleChartDatum } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { ItemService } from '../items/item.service';
@@ -11,63 +12,63 @@ import { DashboardService } from './dashboard.service';
 import { ConsumptionTrendReport, StockMovementByWarehouseReport, TopConsumedItemsReport } from './dashboard.models';
 
 interface ActionTile {
-  label: string;
-  description: string;
+  labelKey: string;
+  descriptionKey: string;
   icon: string;
   routerLink: string;
 }
 
 interface QuickLink {
-  label: string;
-  description: string;
+  labelKey: string;
+  descriptionKey: string;
   icon: string;
   routerLink: string;
 }
 
 const QUICK_ACTIONS: ActionTile[] = [
-  { label: 'Post an Issue', description: 'Record stock issued out to consumption.', icon: 'pi-upload', routerLink: '/issues/new' },
+  { labelKey: 'dashboard.actions.postIssue', descriptionKey: 'dashboard.actions.postIssueDescription', icon: 'pi-upload', routerLink: '/issues/new' },
   {
-    label: 'Receive Goods',
-    description: 'Receive against an approved purchase order.',
+    labelKey: 'dashboard.actions.receiveGoods',
+    descriptionKey: 'dashboard.actions.receiveGoodsDescription',
     icon: 'pi-inbox',
     routerLink: '/purchase-orders',
   },
   {
-    label: 'Start a Cycle Count',
-    description: 'Plan a new physical stock count.',
+    labelKey: 'dashboard.actions.startCycleCount',
+    descriptionKey: 'dashboard.actions.startCycleCountDescription',
     icon: 'pi-list-check',
     routerLink: '/cycle-counts/new',
   },
   {
-    label: 'Create a Transfer',
-    description: 'Move stock between warehouses.',
+    labelKey: 'dashboard.actions.createTransfer',
+    descriptionKey: 'dashboard.actions.createTransferDescription',
     icon: 'pi-arrow-right-arrow-left',
     routerLink: '/warehouse-transfers/new',
   },
 ];
 
 const QUICK_LINKS: QuickLink[] = [
-  { label: 'Items', description: 'Manage the item master.', icon: 'pi-box', routerLink: '/items' },
+  { labelKey: 'nav.items', descriptionKey: 'dashboard.links.itemsDescription', icon: 'pi-box', routerLink: '/items' },
   {
-    label: 'Purchase Orders',
-    description: 'Review and track supplier orders.',
+    labelKey: 'nav.purchaseOrders',
+    descriptionKey: 'dashboard.links.purchaseOrdersDescription',
     icon: 'pi-shopping-cart',
     routerLink: '/purchase-orders',
   },
   {
-    label: 'Warehouse Shortages',
-    description: 'Items at or below reorder point.',
+    labelKey: 'nav.warehouseShortages',
+    descriptionKey: 'dashboard.links.warehouseShortagesDescription',
     icon: 'pi-exclamation-triangle',
     routerLink: '/warehouse-shortages',
   },
   {
-    label: 'Cycle Counts',
-    description: 'Review planned and in-progress counts.',
+    labelKey: 'nav.cycleCounts',
+    descriptionKey: 'dashboard.links.cycleCountsDescription',
     icon: 'pi-clipboard',
     routerLink: '/cycle-counts',
   },
-  { label: 'Stock Overview', description: 'Balances across every item and warehouse.', icon: 'pi-chart-bar', routerLink: '/stock-overview' },
-  { label: 'Ledger', description: 'Browse posted and reversed inventory transactions.', icon: 'pi-book', routerLink: '/ledger' },
+  { labelKey: 'nav.stockOverview', descriptionKey: 'dashboard.links.stockOverviewDescription', icon: 'pi-chart-bar', routerLink: '/stock-overview' },
+  { labelKey: 'nav.ledger', descriptionKey: 'dashboard.links.ledgerDescription', icon: 'pi-book', routerLink: '/ledger' },
 ];
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -97,7 +98,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 @Component({
   selector: 'his-inventory-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, ButtonModule, SimpleChartComponent],
+  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, ButtonModule, SimpleChartComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -107,12 +108,12 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
       <div class="dashboard">
         <header class="dashboard__header">
           <div>
-            <h1>Inventory Overview</h1>
+            <h1>{{ 'dashboard.title' | translate }}</h1>
             <p class="dashboard__subtitle">
               @if (username(); as username) {
-                Welcome back, {{ username }}.
+                {{ 'dashboard.welcomeBackNamed' | translate }} {{ username }}.
               } @else {
-                Welcome back.
+                {{ 'dashboard.welcomeBack' | translate }}
               }
             </p>
           </div>
@@ -127,14 +128,12 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
             <div style="flex: 1; min-width: 0">
               @if (shortageCount() > 0) {
                 <p style="margin: 0">
-                  <a style="color: inherit" [routerLink]="['/warehouse-shortages']">{{ shortageCount() }} item{{ shortageCount() === 1 ? '' : 's' }}
-                  at or below reorder point</a>
+                  <a style="color: inherit" [routerLink]="['/warehouse-shortages']">{{ shortageCount() }} {{ 'dashboard.banner.itemsAtOrBelowReorder' | translate }}</a>
                 </p>
               }
               @if (expiringStockCount() > 0) {
                 <p style="margin: 0">
-                  <a style="color: inherit" [routerLink]="['/expiring-stock']">{{ expiringStockCount() }} lot{{ expiringStockCount() === 1 ? '' : 's' }}
-                  expiring within 90 days</a>
+                  <a style="color: inherit" [routerLink]="['/expiring-stock']">{{ expiringStockCount() }} {{ 'dashboard.banner.lotsExpiring90Days' | translate }}</a>
                 </p>
               }
             </div>
@@ -142,7 +141,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
               severity="secondary"
               [text]="true"
               icon="pi pi-times"
-              ariaLabel="Dismiss"
+              [ariaLabel]="'dashboard.banner.dismiss' | translate"
               (onClick)="bannerDismissed.set(true)"
             />
           </div>
@@ -151,9 +150,9 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
         @if (loadError()) {
           <div class="inventory-empty">
             <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
-            <p class="inventory-empty__title">Some dashboard data couldn't be loaded</p>
+            <p class="inventory-empty__title">{{ 'dashboard.loadErrorTitle' | translate }}</p>
             <p class="inventory-empty__subtitle">{{ loadError() }}</p>
-            <p-button severity="secondary" [outlined]="true" label="Retry" (onClick)="load()" />
+            <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="load()" />
           </div>
         }
 
@@ -161,118 +160,118 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-              Active Items
+              {{ 'dashboard.kpi.activeItems' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ loading() ? '—' : activeItemCount() }}</span>
           </div>
           <div class="inventory-kpi-card inventory-kpi-card--danger">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
-              Open Shortages
+              {{ 'dashboard.kpi.openShortages' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ loading() ? '—' : shortageCount() }}</span>
           </div>
           <div class="inventory-kpi-card inventory-kpi-card--warning">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
-              Pending Cycle Counts
+              {{ 'dashboard.kpi.pendingCycleCounts' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ loading() ? '—' : pendingCycleCountCount() }}</span>
           </div>
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-shopping-cart" aria-hidden="true"></i></span>
-              POs Awaiting Approval
+              {{ 'dashboard.kpi.posAwaitingApproval' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ loading() ? '—' : posAwaitingApprovalCount() }}</span>
           </div>
         </div>
 
-        <div class="dashboard__section-title">Quick Actions</div>
+        <div class="dashboard__section-title">{{ 'dashboard.quickActions' | translate }}</div>
 
         <div class="dashboard__actions-grid">
           @for (action of quickActions; track action.routerLink) {
             <a class="dashboard__action-tile" [routerLink]="action.routerLink">
               <span class="dashboard__action-icon"><i [class]="'pi ' + action.icon" aria-hidden="true"></i></span>
-              <span class="dashboard__action-label">{{ action.label }}</span>
-              <span class="dashboard__action-description">{{ action.description }}</span>
+              <span class="dashboard__action-label">{{ action.labelKey | translate }}</span>
+              <span class="dashboard__action-description">{{ action.descriptionKey | translate }}</span>
               <span class="dashboard__action-arrow"><i class="pi pi-arrow-right" aria-hidden="true"></i></span>
             </a>
           }
         </div>
 
-        <div class="dashboard__section-title">Analytics</div>
+        <div class="dashboard__section-title">{{ 'dashboard.analytics' | translate }}</div>
 
         <div class="dashboard__charts-grid">
           <div class="dashboard__chart-card">
-            <h2 class="dashboard__chart-title">Top Consumed Items</h2>
-            <p class="dashboard__chart-caption">Top 10 items by quantity issued, last 3 months.</p>
+            <h2 class="dashboard__chart-title">{{ 'dashboard.charts.topConsumedItems' | translate }}</h2>
+            <p class="dashboard__chart-caption">{{ 'dashboard.charts.topConsumedItemsCaption' | translate }}</p>
             @if (!topConsumedItemsLoading() && topConsumedItemsData().length > 0) {
               <div class="dashboard__chart-canvas-wrap">
                 <gl-simple-chart
                   type="bar"
                   [data]="topConsumedItemsData()"
-                  label="Quantity Issued"
-                  ariaLabel="Top consumed items over the last 3 months"
+                  [label]="'dashboard.charts.quantityIssued' | translate"
+                  [ariaLabel]="'dashboard.charts.topConsumedItemsAriaLabel' | translate"
                   color="#3b82f6"
                 />
               </div>
             } @else if (!topConsumedItemsLoading()) {
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-chart-bar" aria-hidden="true"></i></span>
-                <p class="inventory-empty__title">No consumption yet</p>
-                <p class="inventory-empty__subtitle">No issue transactions were posted in the last 3 months.</p>
+                <p class="inventory-empty__title">{{ 'dashboard.charts.noConsumptionYet' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noConsumption3Months' | translate }}</p>
               </div>
             }
           </div>
 
           <div class="dashboard__chart-card">
-            <h2 class="dashboard__chart-title">Consumption Trend</h2>
-            <p class="dashboard__chart-caption">Total quantity issued per month, last 12 months.</p>
+            <h2 class="dashboard__chart-title">{{ 'dashboard.charts.consumptionTrend' | translate }}</h2>
+            <p class="dashboard__chart-caption">{{ 'dashboard.charts.consumptionTrendCaption' | translate }}</p>
             @if (!consumptionTrendLoading() && consumptionTrendData().length > 0) {
               <div class="dashboard__chart-canvas-wrap">
                 <gl-simple-chart
                   type="line"
                   [data]="consumptionTrendData()"
-                  label="Quantity Issued"
-                  ariaLabel="Consumption trend over the last 12 months"
+                  [label]="'dashboard.charts.quantityIssued' | translate"
+                  [ariaLabel]="'dashboard.charts.consumptionTrendAriaLabel' | translate"
                   color="#059669"
                 />
               </div>
             } @else if (!consumptionTrendLoading()) {
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
-                <p class="inventory-empty__title">No consumption yet</p>
-                <p class="inventory-empty__subtitle">No issue transactions were posted in the last 12 months.</p>
+                <p class="inventory-empty__title">{{ 'dashboard.charts.noConsumptionYet' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noConsumption12Months' | translate }}</p>
               </div>
             }
           </div>
 
           <div class="dashboard__chart-card dashboard__chart-card--wide">
-            <h2 class="dashboard__chart-title">Stock Movement by Warehouse</h2>
-            <p class="dashboard__chart-caption">Total inbound and outbound quantity per warehouse, last 3 months.</p>
+            <h2 class="dashboard__chart-title">{{ 'dashboard.charts.stockMovementByWarehouse' | translate }}</h2>
+            <p class="dashboard__chart-caption">{{ 'dashboard.charts.stockMovementCaption' | translate }}</p>
             @if (!stockMovementLoading() && stockMovementInboundData().length > 0) {
               <div class="dashboard__chart-split">
                 <div>
-                  <p class="dashboard__chart-subcaption">Inbound</p>
+                  <p class="dashboard__chart-subcaption">{{ 'dashboard.charts.inbound' | translate }}</p>
                   <div class="dashboard__chart-canvas-wrap dashboard__chart-canvas-wrap--split">
                     <gl-simple-chart
                       type="bar"
                       [data]="stockMovementInboundData()"
-                      label="Inbound Quantity"
-                      ariaLabel="Inbound stock movement per warehouse"
+                      [label]="'dashboard.charts.inboundQuantity' | translate"
+                      [ariaLabel]="'dashboard.charts.inboundAriaLabel' | translate"
                       color="#0ea5e9"
                     />
                   </div>
                 </div>
                 <div>
-                  <p class="dashboard__chart-subcaption">Outbound</p>
+                  <p class="dashboard__chart-subcaption">{{ 'dashboard.charts.outbound' | translate }}</p>
                   <div class="dashboard__chart-canvas-wrap dashboard__chart-canvas-wrap--split">
                     <gl-simple-chart
                       type="bar"
                       [data]="stockMovementOutboundData()"
-                      label="Outbound Quantity"
-                      ariaLabel="Outbound stock movement per warehouse"
+                      [label]="'dashboard.charts.outboundQuantity' | translate"
+                      [ariaLabel]="'dashboard.charts.outboundAriaLabel' | translate"
                       color="#f97316"
                     />
                   </div>
@@ -281,21 +280,21 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
             } @else if (!stockMovementLoading()) {
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-warehouse" aria-hidden="true"></i></span>
-                <p class="inventory-empty__title">No stock movement yet</p>
-                <p class="inventory-empty__subtitle">No inbound or outbound transactions were posted in the last 3 months.</p>
+                <p class="inventory-empty__title">{{ 'dashboard.charts.noStockMovementYet' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noStockMovementDetail' | translate }}</p>
               </div>
             }
           </div>
         </div>
 
-        <div class="dashboard__section-title">Reports &amp; Views</div>
+        <div class="dashboard__section-title">{{ 'dashboard.reportsAndViews' | translate }}</div>
 
         <div class="dashboard__links-grid">
           @for (link of quickLinks; track link.routerLink) {
             <a class="dashboard__link-card" [routerLink]="link.routerLink">
               <span class="dashboard__link-icon"><i [class]="'pi ' + link.icon" aria-hidden="true"></i></span>
-              <span class="dashboard__link-label">{{ link.label }}</span>
-              <span class="dashboard__link-description">{{ link.description }}</span>
+              <span class="dashboard__link-label">{{ link.labelKey | translate }}</span>
+              <span class="dashboard__link-description">{{ link.descriptionKey | translate }}</span>
             </a>
           }
         </div>
@@ -311,6 +310,7 @@ export class DashboardPage {
   private readonly cycleCountService = inject(CycleCountService);
   private readonly purchaseOrderService = inject(PurchaseOrderService);
   private readonly dashboardService = inject(DashboardService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly quickActions = QUICK_ACTIONS;
   protected readonly quickLinks = QUICK_LINKS;
@@ -375,7 +375,7 @@ export class DashboardPage {
     const finish = () => {
       this.loading.set(false);
       if (failures > 0) {
-        this.loadError.set('One or more KPI tiles may be showing stale or partial data.');
+        this.loadError.set(this.translate.instant('dashboard.partialDataError'));
       }
     };
 

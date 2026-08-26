@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -51,14 +52,14 @@ const TRANSACTION_BADGE: Record<InventoryTransactionType, 'success' | 'danger' |
   TransferOut: 'warning',
 };
 
-const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
-  OpeningBalance: 'Opening Balance',
-  Receipt: 'Inbound Receipt',
-  Issue: 'Outbound Issue',
-  PositiveAdjustment: 'Positive Adjustment',
-  NegativeAdjustment: 'Negative Adjustment',
-  TransferIn: 'Transfer In',
-  TransferOut: 'Transfer Out',
+const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
+  OpeningBalance: 'ledger.transactionTypes.openingBalance',
+  Receipt: 'ledger.transactionTypes.inboundReceipt',
+  Issue: 'ledger.transactionTypes.outboundIssue',
+  PositiveAdjustment: 'ledger.transactionTypes.positiveAdjustment',
+  NegativeAdjustment: 'ledger.transactionTypes.negativeAdjustment',
+  TransferIn: 'ledger.transactionTypes.transferIn',
+  TransferOut: 'ledger.transactionTypes.transferOut',
 };
 
 @Component({
@@ -79,6 +80,7 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -89,17 +91,17 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
       <div class="ledger-page">
         <header class="ledger-page__header">
           <div>
-            <h1>Stock &amp; Ledger</h1>
+            <h1>{{ 'ledger.title' | translate }}</h1>
             <p class="ledger-page__subtitle">
-              Post and reverse inventory transactions, and review the movement history for a specific item and warehouse.
+              {{ 'ledger.subtitle' | translate }}
             </p>
           </div>
         </header>
 
-        <section class="ledger-page__filter-card" aria-label="Item and warehouse filters">
+        <section class="ledger-page__filter-card" [attr.aria-label]="'ledger.filtersAriaLabel' | translate">
           <div class="ledger-page__filter-grid">
             <label class="ledger-page__field" for="ledger-item-select">
-              <span class="ledger-page__field-label"><i class="pi pi-box" aria-hidden="true"></i> Item</span>
+              <span class="ledger-page__field-label"><i class="pi pi-box" aria-hidden="true"></i> {{ 'common.item' | translate }}</span>
               <p-select
                 inputId="ledger-item-select"
                 [formControl]="itemControl"
@@ -108,7 +110,7 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
                 optionValue="id"
                 filter="true"
                 filterBy="code,name"
-                placeholder="Search item by code or name..."
+                [placeholder]="'issues.form.searchItemPlaceholder' | translate"
                 (onChange)="onSelectionChange()"
               >
                 <ng-template #selectedItem let-selected>
@@ -121,7 +123,7 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
             </label>
 
             <label class="ledger-page__field" for="ledger-warehouse-select">
-              <span class="ledger-page__field-label"><i class="pi pi-building" aria-hidden="true"></i> Warehouse</span>
+              <span class="ledger-page__field-label"><i class="pi pi-building" aria-hidden="true"></i> {{ 'common.warehouse' | translate }}</span>
               <p-select
                 inputId="ledger-warehouse-select"
                 [formControl]="warehouseControl"
@@ -130,7 +132,7 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
                 optionValue="id"
                 filter="true"
                 filterBy="code,name"
-                placeholder="Select warehouse..."
+                [placeholder]="'cycleCounts.form.warehousePlaceholder' | translate"
                 (onChange)="onSelectionChange()"
               >
                 <ng-template #selectedItem let-selected>
@@ -149,21 +151,21 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
             <div class="inventory-kpi-card inventory-kpi-card--success">
               <span class="inventory-kpi-card__label">
                 <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-                On-Hand Stock
+                {{ 'ledger.onHandStock' | translate }}
               </span>
               <span class="inventory-kpi-card__value">{{ balance() ?? '—' }}</span>
             </div>
             <div class="inventory-kpi-card">
               <span class="inventory-kpi-card__label">
                 <span class="inventory-kpi-card__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
-                Transactions Shown
+                {{ 'ledger.transactionsShown' | translate }}
               </span>
               <span class="inventory-kpi-card__value">{{ transactions().length }}</span>
             </div>
             <div class="inventory-kpi-card">
               <span class="inventory-kpi-card__label">
                 <span class="inventory-kpi-card__icon"><i class="pi pi-clock" aria-hidden="true"></i></span>
-                Last Movement
+                {{ 'ledger.lastMovement' | translate }}
               </span>
               <span class="inventory-kpi-card__value ledger-page__kpi-date">{{ lastMovementLabel() }}</span>
             </div>
@@ -171,12 +173,12 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
 
           <div class="ledger-page__toolbar">
             @if (permissionService.hasPermission('inventory:ledger:write')) {
-              <p-button icon="pi pi-plus" label="Post Transaction" (onClick)="postDialogVisible.set(true)" />
+              <p-button icon="pi pi-plus" [label]="'stockOverview.postReverseTransaction' | translate" (onClick)="postDialogVisible.set(true)" />
               <p-button
                 severity="secondary"
                 [outlined]="true"
                 icon="pi pi-history"
-                label="Reverse Entry"
+                [label]="'ledger.reverseEntry' | translate"
                 [disabled]="!lastReversibleTransactionId()"
                 (onClick)="startReversal(lastReversibleTransactionId()!)"
               />
@@ -185,7 +187,7 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
               severity="secondary"
               [outlined]="true"
               icon="pi pi-download"
-              label="Export Ledger"
+              [label]="'ledger.exportLedger' | translate"
               [disabled]="transactionRows().length === 0"
               (onClick)="exportLedgerCsv()"
             />
@@ -193,18 +195,18 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
 
           <div class="ledger-page__card">
             <div class="ledger-page__card-header">
-              <span class="ledger-page__card-title">Transaction History</span>
+              <span class="ledger-page__card-title">{{ 'ledger.transactionHistory' | translate }}</span>
             </div>
 
             <p-table [value]="transactionRows()" [loading]="loadingTransactions()" dataKey="id" styleClass="inventory-table">
               <ng-template #header>
                 <tr>
-                  <th>Date &amp; Time</th>
-                  <th>Transaction Type</th>
-                  <th>Reference #</th>
-                  <th class="ledger-page__qty-col">Quantity</th>
-                  <th class="ledger-page__qty-col">Balance After</th>
-                  <th>Executed By</th>
+                  <th>{{ 'auditLog.dateAndTime' | translate }}</th>
+                  <th>{{ 'ledger.transactionType' | translate }}</th>
+                  <th>{{ 'ledger.referenceHash' | translate }}</th>
+                  <th class="ledger-page__qty-col">{{ 'common.quantity' | translate }}</th>
+                  <th class="ledger-page__qty-col">{{ 'ledger.balanceAfter' | translate }}</th>
+                  <th>{{ 'issuesList.executedBy' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -223,7 +225,7 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
                         severity="secondary"
                         [text]="true"
                         icon="pi pi-pencil"
-                        ariaLabel="Correct reference"
+                        [ariaLabel]="'ledger.correctReferenceAriaLabel' | translate"
                         (onClick)="startCorrectReference(row.transaction)"
                       />
                     }
@@ -235,21 +237,21 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
                   <td>{{ row.transaction.createdBy || '—' }}</td>
                   <td>
                     @if (row.transaction.reversalOfTransactionId) {
-                      <p-tag severity="info" value="Reversal" />
+                      <p-tag severity="info" [value]="'ledger.reversal' | translate" />
                     } @else if (reversingTransactionId() === row.transaction.id) {
                       <div class="ledger-page__reverse-inline">
-                        <input pInputText placeholder="Reason" [formControl]="reverseReasonControl" />
+                        <input pInputText [placeholder]="'ledger.reason' | translate" [formControl]="reverseReasonControl" />
                         <p-button
                           severity="danger"
                           [loading]="reversing()"
                           [disabled]="reverseReasonControl.invalid"
-                          label="Confirm"
+                          [label]="'ledger.confirm' | translate"
                           (onClick)="confirmReversal(row.transaction.id, itemControl.value!, warehouseControl.value!)"
                         />
-                        <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelReversal()" />
+                        <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancelReversal()" />
                       </div>
                     } @else if (permissionService.hasPermission('inventory:ledger:write')) {
-                      <p-button severity="secondary" [text]="true" label="Reverse" (onClick)="startReversal(row.transaction.id)" />
+                      <p-button severity="secondary" [text]="true" [label]="'ledger.reverse' | translate" (onClick)="startReversal(row.transaction.id)" />
                     }
                   </td>
                 </tr>
@@ -259,9 +261,9 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
                   <td colspan="7">
                     <div class="inventory-empty">
                       <span class="inventory-empty__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
-                      <p class="inventory-empty__title">No transactions yet</p>
+                      <p class="inventory-empty__title">{{ 'ledger.emptyTitle' | translate }}</p>
                       <p class="inventory-empty__subtitle">
-                        Use "Post Transaction" above to start building the movement history for this item and warehouse.
+                        {{ 'ledger.emptySubtitle' | translate }}
                       </p>
                     </div>
                   </td>
@@ -271,23 +273,22 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
           </div>
 
           <p-dialog
-            header="Correct Reference"
+            [header]="'ledger.correctReference' | translate"
             [(visible)]="correctReferenceDialogVisible"
             [modal]="true"
             [style]="{ width: '24rem' }"
             [closable]="!correctingReference()"
           >
             <p class="ledger-page__hint">
-              Corrects only the reference/reason metadata on this posted transaction -- quantity, type,
-              item, and warehouse remain unchanged. Use Reverse instead if the quantity or type was wrong.
+              {{ 'ledger.correctReferenceHint' | translate }}
             </p>
             <form [formGroup]="correctReferenceForm" (ngSubmit)="saveCorrectedReference()" class="ledger-page__post-form">
               <label class="ledger-page__field">
-                Reference Number
+                {{ 'warehouseTransfers.form.referenceNumber' | translate }}
                 <input pInputText formControlName="referenceNumber" />
               </label>
               <label class="ledger-page__field">
-                Reason Code
+                {{ 'ledger.reasonCode' | translate }}
                 <input pInputText formControlName="reasonCode" />
               </label>
               <div class="ledger-page__dialog-actions">
@@ -295,65 +296,63 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
                   type="button"
                   severity="secondary"
                   [text]="true"
-                  label="Cancel"
+                  [label]="'common.cancel' | translate"
                   [disabled]="correctingReference()"
                   (onClick)="correctReferenceDialogVisible.set(false)"
                 />
-                <p-button type="submit" [loading]="correctingReference()" label="Save Changes" />
+                <p-button type="submit" [loading]="correctingReference()" [label]="'suppliers.list.saveChanges' | translate" />
               </div>
             </form>
           </p-dialog>
 
           <p-dialog
-            header="Post Transaction"
+            [header]="'stockOverview.postReverseTransaction' | translate"
             [(visible)]="postDialogVisible"
             [modal]="true"
             [style]="{ width: '32rem' }"
             [closable]="!posting()"
           >
             <p class="ledger-page__hint">
-              Records a new movement against this item and warehouse. Corrections should use Reverse on the
-              transaction below rather than posting an opposite entry manually.
+              {{ 'ledger.postTransactionHint' | translate }}
             </p>
             <form [formGroup]="postForm" (ngSubmit)="postTransaction()" class="ledger-page__post-form">
               <label class="ledger-page__field" for="ledger-post-type">
-                Type <span class="ledger-page__required" aria-hidden="true">*</span>
+                {{ 'ledger.type' | translate }} <span class="ledger-page__required" aria-hidden="true">*</span>
                 <p-select inputId="ledger-post-type" formControlName="type" [options]="transactionTypes" />
               </label>
 
               <label class="ledger-page__field">
-                Quantity <span class="ledger-page__required" aria-hidden="true">*</span>
+                {{ 'common.quantity' | translate }} <span class="ledger-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" formControlName="quantity" />
               </label>
               <label class="ledger-page__field">
-                Reference Number
+                {{ 'warehouseTransfers.form.referenceNumber' | translate }}
                 <input
                   pInputText
                   formControlName="referenceNumber"
-                  placeholder="Requisition slip, external PO, patient ID..."
+                  [placeholder]="'ledger.referenceNumberPlaceholder' | translate"
                 />
                 <p class="ledger-page__hint">
-                  Optional external reference only. Document numbers for orders, receipts, and transfers are
-                  generated automatically and don't need to be entered here.
+                  {{ 'ledger.referenceNumberHint' | translate }}
                 </p>
               </label>
               <label class="ledger-page__field">
-                Reason Code
-                <input pInputText formControlName="reasonCode" placeholder="Optional..." />
+                {{ 'ledger.reasonCode' | translate }}
+                <input pInputText formControlName="reasonCode" [placeholder]="'ledger.optionalPlaceholder' | translate" />
               </label>
 
               @if (showLotField()) {
                 <label class="ledger-page__field">
-                  Lot / Batch Number
+                  {{ 'purchaseOrders.detail.lotBatchNumber' | translate }}
                   @if (lotRequired()) {
                     <span class="ledger-page__required" aria-hidden="true">*</span>
                   }
-                  <input pInputText formControlName="lotNumber" placeholder="Lot number..." />
+                  <input pInputText formControlName="lotNumber" [placeholder]="'issues.form.lotNumberPlaceholder' | translate" />
                 </label>
               }
               @if (showExpiryField()) {
                 <label class="ledger-page__field" for="ledger-post-expiry-date">
-                  Expiry Date
+                  {{ 'issues.form.expiryDate' | translate }}
                   @if (expiryRequired()) {
                     <span class="ledger-page__required" aria-hidden="true">*</span>
                   }
@@ -366,11 +365,11 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
                   type="button"
                   severity="secondary"
                   [text]="true"
-                  label="Cancel"
+                  [label]="'common.cancel' | translate"
                   [disabled]="posting()"
                   (onClick)="postDialogVisible.set(false)"
                 />
-                <p-button type="submit" [loading]="posting()" [disabled]="postForm.invalid" label="Post Transaction" />
+                <p-button type="submit" [loading]="posting()" [disabled]="postForm.invalid" [label]="'stockOverview.postReverseTransaction' | translate" />
               </div>
             </form>
           </p-dialog>
@@ -383,13 +382,13 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
                 <path d="M22 22v-6a10 10 0 0 1 20 0v6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
                 <path d="M24 38h16M24 46h10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
               </svg>
-              <p class="inventory-empty__title">Select an Item &amp; Warehouse to View Stock &amp; Ledger</p>
+              <p class="inventory-empty__title">{{ 'ledger.selectPromptTitle' | translate }}</p>
               <p class="inventory-empty__subtitle">
-                Choose both above to see on-hand stock and post or reverse transactions.
+                {{ 'ledger.selectPromptSubtitle' | translate }}
               </p>
               <a class="ledger-page__empty-cta" routerLink="/stock-overview">
                 <i class="pi pi-th-large" aria-hidden="true"></i>
-                View Stock Overview instead
+                {{ 'ledger.viewStockOverviewInstead' | translate }}
               </a>
             </div>
           </div>
@@ -406,6 +405,7 @@ export class LedgerPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly transactionTypes = TRANSACTION_TYPES;
@@ -558,12 +558,12 @@ export class LedgerPage {
     }
 
     if (this.lotRequired() && !this.postForm.controls.lotNumber.value.trim()) {
-      this.toastService.error('This item requires a lot number to be recorded on receipt.');
+      this.toastService.error(this.translate.instant('purchaseOrders.detail.lotRequiredError'));
       return;
     }
 
     if (this.expiryRequired() && !this.postForm.controls.expiryDate.value) {
-      this.toastService.error('This item requires an expiry date to be recorded on receipt.');
+      this.toastService.error(this.translate.instant('purchaseOrders.detail.expiryRequiredError'));
       return;
     }
 
@@ -587,7 +587,7 @@ export class LedgerPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Transaction posted.');
+          this.toastService.success(this.translate.instant('ledger.postedToast'));
           this.postForm.reset({
             type: 'Receipt',
             quantity: 0,
@@ -601,14 +601,14 @@ export class LedgerPage {
           this.refresh(itemId, warehouseId);
         },
         error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? 'Failed to post transaction.');
+          this.toastService.error(error.error?.detail ?? this.translate.instant('ledger.postError'));
           this.posting.set(false);
         },
       });
   }
 
   protected typeLabel(type: InventoryTransactionType): string {
-    return TRANSACTION_LABEL[type];
+    return this.translate.instant(TRANSACTION_LABEL_KEY[type]);
   }
 
   protected badgeTone(type: InventoryTransactionType): 'success' | 'danger' | 'info' | 'warning' {
@@ -623,7 +623,14 @@ export class LedgerPage {
       return;
     }
 
-    const header = ['Date & Time', 'Transaction Type', 'Reference #', 'Quantity', 'Balance After', 'Executed By'];
+    const header = [
+      this.translate.instant('auditLog.dateAndTime'),
+      this.translate.instant('ledger.transactionType'),
+      this.translate.instant('ledger.referenceHash'),
+      this.translate.instant('common.quantity'),
+      this.translate.instant('ledger.balanceAfter'),
+      this.translate.instant('issuesList.executedBy'),
+    ];
     const csvRows = rows.map((row) => {
       const signedQuantity = this.direction(row.transaction.type) === 'Outbound' ? -row.transaction.quantity : row.transaction.quantity;
       return [
@@ -679,14 +686,14 @@ export class LedgerPage {
       .correctTransactionReference(transactionId, value.referenceNumber || null, value.reasonCode || null)
       .subscribe({
         next: () => {
-          this.toastService.success('Transaction reference corrected.');
+          this.toastService.success(this.translate.instant('ledger.referenceCorrectedToast'));
           this.correctingReference.set(false);
           this.correctReferenceDialogVisible.set(false);
           this.correctingTransactionId = null;
           this.refresh(itemId, warehouseId);
         },
         error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? 'Failed to correct transaction reference.');
+          this.toastService.error(error.error?.detail ?? this.translate.instant('ledger.correctReferenceError'));
           this.correctingReference.set(false);
         },
       });
@@ -710,13 +717,13 @@ export class LedgerPage {
 
     this.ledgerService.reverseTransaction(transactionId, this.reverseReasonControl.value, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Transaction reversed.');
+        this.toastService.success(this.translate.instant('ledger.reversedToast'));
         this.reversing.set(false);
         this.reversingTransactionId.set(null);
         this.refresh(itemId, warehouseId);
       },
       error: (error: { error?: { detail?: string } }) => {
-        this.toastService.error(error.error?.detail ?? 'Failed to reverse transaction.');
+        this.toastService.error(error.error?.detail ?? this.translate.instant('ledger.reverseError'));
         this.reversing.set(false);
       },
     });
@@ -733,7 +740,7 @@ export class LedgerPage {
         this.loadingTransactions.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load transactions.');
+        this.toastService.error(this.translate.instant('ledger.loadTransactionsError'));
         this.loadingTransactions.set(false);
       },
     });

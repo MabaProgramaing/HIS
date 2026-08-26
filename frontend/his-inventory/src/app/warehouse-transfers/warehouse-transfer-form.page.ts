@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -27,6 +28,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
     InputTextModule,
     SelectModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -40,36 +42,36 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             severity="secondary"
             [text]="true"
             icon="pi pi-arrow-left"
-            label="Back to Warehouse Transfers"
+            [label]="'warehouseTransfers.detail.back' | translate"
             routerLink="/warehouse-transfers"
           />
-          <h1>New Warehouse Transfer</h1>
+          <h1>{{ 'warehouseTransfers.form.title' | translate }}</h1>
           <p class="warehouse-transfer-form__subtitle">
-            Move stock from one warehouse to another. Transfers post immediately -- there is no draft or approval step.
+            {{ 'warehouseTransfers.form.subtitle' | translate }}
           </p>
         </header>
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="warehouse-transfer-form__form">
-            <div class="warehouse-transfer-form__section-title">Transfer Details</div>
-            <p class="warehouse-transfer-form__section-hint">Choose the warehouse stock is leaving and the warehouse it's going to.</p>
+            <div class="warehouse-transfer-form__section-title">{{ 'warehouseTransfers.form.sectionTransferDetails' | translate }}</div>
+            <p class="warehouse-transfer-form__section-hint">{{ 'warehouseTransfers.form.transferDetailsHint' | translate }}</p>
 
             <div class="warehouse-transfer-form__row">
               <label class="warehouse-transfer-form__field" for="xfr-form-source">
-                Source Warehouse
+                {{ 'warehouseTransfers.form.sourceWarehouse' | translate }}
                 <p-select
                   inputId="xfr-form-source"
                   formControlName="sourceWarehouseId"
                   [options]="warehouses()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="Select source warehouse..."
+                  [placeholder]="'warehouseTransfers.form.sourceWarehousePlaceholder' | translate"
                 >
                   <ng-template #item let-option>
                     <span class="warehouse-transfer-form__option">
                       {{ option.name }}
                       @if (isDepartment(option)) {
-                        <p-tag severity="success" value="Department" />
+                        <p-tag severity="success" [value]="'warehouseTransfers.form.department' | translate" />
                       }
                     </span>
                   </ng-template>
@@ -77,20 +79,20 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
               </label>
 
               <label class="warehouse-transfer-form__field" for="xfr-form-destination">
-                Destination Warehouse
+                {{ 'warehouseTransfers.form.destinationWarehouse' | translate }}
                 <p-select
                   inputId="xfr-form-destination"
                   formControlName="destinationWarehouseId"
                   [options]="warehouses()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="Select destination warehouse..."
+                  [placeholder]="'warehouseTransfers.form.destinationWarehousePlaceholder' | translate"
                 >
                   <ng-template #item let-option>
                     <span class="warehouse-transfer-form__option">
                       {{ option.name }}
                       @if (isDepartment(option)) {
-                        <p-tag severity="success" value="Department" />
+                        <p-tag severity="success" [value]="'warehouseTransfers.form.department' | translate" />
                       }
                     </span>
                   </ng-template>
@@ -98,38 +100,38 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
               </label>
 
               <label class="warehouse-transfer-form__field" for="xfr-form-reference">
-                Reference Number
+                {{ 'warehouseTransfers.form.referenceNumber' | translate }}
                 <input
                   id="xfr-form-reference"
                   pInputText
                   formControlName="referenceNumber"
-                  placeholder="Requisition slip or external reference..."
+                  [placeholder]="'warehouseTransfers.form.referenceNumberPlaceholder' | translate"
                 />
                 <p class="warehouse-transfer-form__field-hint">
-                  Optional external reference only. The transfer number is generated automatically.
+                  {{ 'warehouseTransfers.form.referenceNumberHint' | translate }}
                 </p>
               </label>
             </div>
 
             @if (sameWarehouseError()) {
-              <p class="warehouse-transfer-form__error">Source and destination warehouses must be different.</p>
+              <p class="warehouse-transfer-form__error">{{ 'warehouseTransfers.form.sameWarehouseError' | translate }}</p>
             }
 
-            <div class="warehouse-transfer-form__section-title">Lines</div>
-            <p class="warehouse-transfer-form__section-hint">Add at least one item and the quantity to transfer.</p>
+            <div class="warehouse-transfer-form__section-title">{{ 'warehouseTransfers.form.sectionLines' | translate }}</div>
+            <p class="warehouse-transfer-form__section-hint">{{ 'warehouseTransfers.form.linesHint' | translate }}</p>
 
             <div formArrayName="lines" class="warehouse-transfer-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="warehouse-transfer-form__line">
                   <label class="warehouse-transfer-form__field" [attr.for]="'xfr-form-line-item-' + i">
-                    Item
+                    {{ 'common.item' | translate }}
                     <p-select
                       [inputId]="'xfr-form-line-item-' + i"
                       formControlName="itemId"
                       [options]="items()"
                       optionLabel="code"
                       optionValue="id"
-                      placeholder="Select item..."
+                      [placeholder]="'warehouseTransfers.form.selectItemPlaceholder' | translate"
                     >
                       <ng-template #selectedItem let-selected>
                         {{ itemLabel(selected) }}
@@ -141,7 +143,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                   </label>
 
                   <label class="warehouse-transfer-form__field" [attr.for]="'xfr-form-line-qty-' + i">
-                    Quantity
+                    {{ 'common.quantity' | translate }}
                     <input [id]="'xfr-form-line-qty-' + i" pInputText type="number" formControlName="quantity" />
                   </label>
 
@@ -150,7 +152,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                       severity="secondary"
                       [text]="true"
                       icon="pi pi-trash"
-                      label="Remove"
+                      [label]="'warehouseTransfers.form.remove' | translate"
                       (onClick)="removeLine(i)"
                     />
                   }
@@ -159,13 +161,13 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             </div>
 
             @if (permissionService.hasPermission('inventory:transfers:write')) {
-              <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" label="Add Line" (onClick)="addLine()" />
+              <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" [label]="'warehouseTransfers.form.addLine' | translate" (onClick)="addLine()" />
             }
 
             <div class="warehouse-transfer-form__actions">
-              <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancel()" />
+              <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel()" />
               @if (permissionService.hasPermission('inventory:transfers:write')) {
-                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Post Transfer" />
+                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'warehouseTransfers.form.postTransfer' | translate" />
               }
             </div>
           </form>
@@ -182,6 +184,7 @@ export class WarehouseTransferFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly warehouses = signal<Warehouse[]>([]);
@@ -258,11 +261,11 @@ export class WarehouseTransferFormPage {
       )
       .subscribe({
         next: (created) => {
-          this.toastService.success('Warehouse transfer posted.');
+          this.toastService.success(this.translate.instant('warehouseTransfers.form.postedToast'));
           this.router.navigate(['/warehouse-transfers', created.id]);
         },
         error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? 'Failed to post warehouse transfer.');
+          this.toastService.error(error.error?.detail ?? this.translate.instant('warehouseTransfers.form.postError'));
           this.saving.set(false);
         },
       });

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
 import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -36,6 +37,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
     TableModule,
     TabsModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -46,23 +48,23 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
       <div class="master-data-page">
         <header class="master-data-page__header">
           <div>
-            <h1>Item Master Data</h1>
-            <p class="master-data-page__subtitle">Manage the categories, units of measure, and tags used by the item catalog.</p>
+            <h1>{{ 'itemMasterData.title' | translate }}</h1>
+            <p class="master-data-page__subtitle">{{ 'itemMasterData.subtitle' | translate }}</p>
           </div>
         </header>
 
         <p-tabs [value]="activeTab()" (valueChange)="activeTab.set($any($event))">
           <p-tablist>
-            <p-tab value="categories">Item Categories</p-tab>
-            <p-tab value="uom">Units of Measure</p-tab>
-            <p-tab value="tags">Item Tags</p-tab>
+            <p-tab value="categories">{{ 'itemMasterData.tabCategories' | translate }}</p-tab>
+            <p-tab value="uom">{{ 'itemMasterData.tabUom' | translate }}</p-tab>
+            <p-tab value="tags">{{ 'itemMasterData.tabTags' | translate }}</p-tab>
           </p-tablist>
 
           <p-tabpanels>
             <p-tabpanel value="categories">
               <div class="master-data-page__actions">
                 @if (permissionService.hasPermission('inventory:item-categories:write')) {
-                  <p-button icon="pi pi-plus" label="New Category" (onClick)="openNewCategoryDialog()" />
+                  <p-button icon="pi pi-plus" [label]="'itemMasterData.newCategory' | translate" (onClick)="openNewCategoryDialog()" />
                 }
               </div>
 
@@ -71,36 +73,36 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 (onHide)="cancelEditCategory()"
                 [modal]="true"
                 [style]="{ width: '28rem' }"
-                [header]="editingCategoryId() ? 'Edit Category' : 'New Category'"
+                [header]="(editingCategoryId() ? 'itemMasterData.editCategory' : 'itemMasterData.newCategory') | translate"
               >
                 <p class="master-data-page__hint">
-                  Categories group items for reporting and filtering across the catalog.
+                  {{ 'itemMasterData.categoryDialogHint' | translate }}
                 </p>
                 <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()" class="master-data-page__form">
                   @if (!editingCategoryId()) {
                     <label class="master-data-page__field">
-                      Code <span class="master-data-page__required" aria-hidden="true">*</span>
-                      <input pInputText formControlName="code" placeholder="e.g. SURG" />
+                      {{ 'common.code' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
+                      <input pInputText formControlName="code" [placeholder]="'itemMasterData.categoryCodePlaceholder' | translate" />
                     </label>
                   }
                   <label class="master-data-page__field">
-                    Name (English) <span class="master-data-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="name" placeholder="Surgical Supplies" />
+                    {{ 'items.form.nameEnLabel' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="name" [placeholder]="'itemMasterData.categoryNamePlaceholder' | translate" />
                   </label>
                   <label class="master-data-page__field">
-                    Name (Arabic)
+                    {{ 'items.form.nameArLabel' | translate }}
                     <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="مستلزمات جراحية" />
                   </label>
 
                   <div class="master-data-page__form-actions">
                     @if (editingCategoryId()) {
-                      <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="categoryDialogVisible.set(false)" />
+                      <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="categoryDialogVisible.set(false)" />
                     }
                     <p-button
                       type="submit"
                       [loading]="creatingCategory()"
                       [disabled]="categoryForm.invalid"
-                      [label]="editingCategoryId() ? 'Save Changes' : 'Add Category'"
+                      [label]="(editingCategoryId() ? 'suppliers.list.saveChanges' : 'itemMasterData.addCategory') | translate"
                     />
                   </div>
                 </form>
@@ -109,7 +111,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
               <p-card>
                 <ng-template #header>
                   <div class="master-data-page__card-header">
-                    <span class="master-data-page__card-title">Categories</span>
+                    <span class="master-data-page__card-title">{{ 'itemMasterData.tabCategories' | translate }}</span>
                     <label class="master-data-page__toggle" for="master-data-show-inactive-categories">
                       <p-checkbox
                         inputId="master-data-show-inactive-categories"
@@ -117,7 +119,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                         (ngModelChange)="toggleShowInactiveCategories()"
                         [binary]="true"
                       />
-                      Show inactive
+                      {{ 'suppliers.list.showInactive' | translate }}
                     </label>
                   </div>
                 </ng-template>
@@ -126,7 +128,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                   <p-inputicon styleClass="pi pi-search" />
                   <input
                     pInputText
-                    placeholder="Search categories..."
+                    [placeholder]="'itemMasterData.searchCategoriesPlaceholder' | translate"
                     [ngModel]="categorySearch()"
                     (ngModelChange)="onCategorySearchChange($event)"
                     [ngModelOptions]="{ standalone: true }"
@@ -136,11 +138,11 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 <p-table [value]="categories()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
                   <ng-template #header>
                     <tr>
-                      <th>Code</th>
-                      <th>Name (EN)</th>
-                      <th>Name (AR)</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'common.code' | translate }}</th>
+                      <th>{{ 'itemMasterData.nameEn' | translate }}</th>
+                      <th>{{ 'itemMasterData.nameAr' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-category>
@@ -149,7 +151,10 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                       <td>{{ category.name }}</td>
                       <td class="master-data-page__arabic gl-rtl-field">{{ category.arabicName || '—' }}</td>
                       <td>
-                        <p-tag [severity]="category.isActive ? 'success' : 'secondary'" [value]="category.isActive ? 'Active' : 'Inactive'" />
+                        <p-tag
+                          [severity]="category.isActive ? 'success' : 'secondary'"
+                          [value]="category.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+                        />
                       </td>
                       <td class="master-data-page__actions-col">
                         @if (permissionService.hasPermission('inventory:item-categories:write')) {
@@ -157,7 +162,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                           <p-button
                             severity="secondary"
                             [text]="true"
-                            [label]="category.isActive ? 'Deactivate' : 'Activate'"
+                            [label]="(category.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
                             (onClick)="toggleCategoryActive(category)"
                           />
                         }
@@ -169,8 +174,8 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                       <td colspan="5">
                         <div class="master-data-page__empty">
                           <span class="inventory-empty__icon"><i class="pi pi-tag" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">No categories yet</p>
-                          <p class="inventory-empty__subtitle">Add your first item category using the 'New Category' button above.</p>
+                          <p class="inventory-empty__title">{{ 'itemMasterData.noCategoriesTitle' | translate }}</p>
+                          <p class="inventory-empty__subtitle">{{ 'itemMasterData.noCategoriesSubtitle' | translate }}</p>
                         </div>
                       </td>
                     </tr>
@@ -182,7 +187,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
             <p-tabpanel value="uom">
               <div class="master-data-page__actions">
                 @if (permissionService.hasPermission('inventory:units-of-measure:write')) {
-                  <p-button icon="pi pi-plus" label="New Unit of Measure" (onClick)="openNewUomDialog()" />
+                  <p-button icon="pi pi-plus" [label]="'itemMasterData.newUom' | translate" (onClick)="openNewUomDialog()" />
                 }
               </div>
 
@@ -191,36 +196,36 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 (onHide)="cancelEditUom()"
                 [modal]="true"
                 [style]="{ width: '28rem' }"
-                [header]="editingUomId() ? 'Edit Unit of Measure' : 'New Unit of Measure'"
+                [header]="(editingUomId() ? 'itemMasterData.editUom' : 'itemMasterData.newUom') | translate"
               >
                 <p class="master-data-page__hint">
-                  Units of measure define how item quantities are counted and stocked.
+                  {{ 'itemMasterData.uomDialogHint' | translate }}
                 </p>
                 <form [formGroup]="uomForm" (ngSubmit)="saveUom()" class="master-data-page__form">
                   @if (!editingUomId()) {
                     <label class="master-data-page__field">
-                      Code <span class="master-data-page__required" aria-hidden="true">*</span>
-                      <input pInputText formControlName="code" placeholder="e.g. BOX" />
+                      {{ 'common.code' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
+                      <input pInputText formControlName="code" [placeholder]="'itemMasterData.uomCodePlaceholder' | translate" />
                     </label>
                   }
                   <label class="master-data-page__field">
-                    Name (English) <span class="master-data-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="name" placeholder="Box" />
+                    {{ 'items.form.nameEnLabel' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="name" [placeholder]="'itemMasterData.uomNamePlaceholder' | translate" />
                   </label>
                   <label class="master-data-page__field">
-                    Name (Arabic)
+                    {{ 'items.form.nameArLabel' | translate }}
                     <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="صندوق" />
                   </label>
 
                   <div class="master-data-page__form-actions">
                     @if (editingUomId()) {
-                      <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="uomDialogVisible.set(false)" />
+                      <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="uomDialogVisible.set(false)" />
                     }
                     <p-button
                       type="submit"
                       [loading]="creatingUom()"
                       [disabled]="uomForm.invalid"
-                      [label]="editingUomId() ? 'Save Changes' : 'Add UOM'"
+                      [label]="(editingUomId() ? 'suppliers.list.saveChanges' : 'itemMasterData.addUom') | translate"
                     />
                   </div>
                 </form>
@@ -229,7 +234,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
               <p-card>
                 <ng-template #header>
                   <div class="master-data-page__card-header">
-                    <span class="master-data-page__card-title">Units of Measure</span>
+                    <span class="master-data-page__card-title">{{ 'itemMasterData.tabUom' | translate }}</span>
                     <label class="master-data-page__toggle" for="master-data-show-inactive-uom">
                       <p-checkbox
                         inputId="master-data-show-inactive-uom"
@@ -237,7 +242,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                         (ngModelChange)="toggleShowInactiveUom()"
                         [binary]="true"
                       />
-                      Show inactive
+                      {{ 'suppliers.list.showInactive' | translate }}
                     </label>
                   </div>
                 </ng-template>
@@ -246,7 +251,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                   <p-inputicon styleClass="pi pi-search" />
                   <input
                     pInputText
-                    placeholder="Search units of measure..."
+                    [placeholder]="'itemMasterData.searchUomPlaceholder' | translate"
                     [ngModel]="uomSearch()"
                     (ngModelChange)="onUomSearchChange($event)"
                     [ngModelOptions]="{ standalone: true }"
@@ -256,11 +261,11 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 <p-table [value]="unitsOfMeasure()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
                   <ng-template #header>
                     <tr>
-                      <th>Code</th>
-                      <th>Name (EN)</th>
-                      <th>Name (AR)</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'common.code' | translate }}</th>
+                      <th>{{ 'itemMasterData.nameEn' | translate }}</th>
+                      <th>{{ 'itemMasterData.nameAr' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-uom>
@@ -269,7 +274,10 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                       <td>{{ uom.name }}</td>
                       <td class="master-data-page__arabic gl-rtl-field">{{ uom.arabicName || '—' }}</td>
                       <td>
-                        <p-tag [severity]="uom.isActive ? 'success' : 'secondary'" [value]="uom.isActive ? 'Active' : 'Inactive'" />
+                        <p-tag
+                          [severity]="uom.isActive ? 'success' : 'secondary'"
+                          [value]="uom.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+                        />
                       </td>
                       <td class="master-data-page__actions-col">
                         @if (permissionService.hasPermission('inventory:units-of-measure:write')) {
@@ -277,7 +285,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                           <p-button
                             severity="secondary"
                             [text]="true"
-                            [label]="uom.isActive ? 'Deactivate' : 'Activate'"
+                            [label]="(uom.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
                             (onClick)="toggleUomActive(uom)"
                           />
                         }
@@ -289,8 +297,8 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                       <td colspan="5">
                         <div class="master-data-page__empty">
                           <span class="inventory-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">No units of measure yet</p>
-                          <p class="inventory-empty__subtitle">Add your first UOM using the 'New Unit of Measure' button above.</p>
+                          <p class="inventory-empty__title">{{ 'itemMasterData.noUomTitle' | translate }}</p>
+                          <p class="inventory-empty__subtitle">{{ 'itemMasterData.noUomSubtitle' | translate }}</p>
                         </div>
                       </td>
                     </tr>
@@ -302,7 +310,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
             <p-tabpanel value="tags">
               <div class="master-data-page__actions">
                 @if (permissionService.hasPermission('inventory:item-tags:write')) {
-                  <p-button icon="pi pi-plus" label="New Tag" (onClick)="openNewTagDialog()" />
+                  <p-button icon="pi pi-plus" [label]="'itemMasterData.newTag' | translate" (onClick)="openNewTagDialog()" />
                 }
               </div>
 
@@ -311,27 +319,26 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 (onHide)="cancelEditTag()"
                 [modal]="true"
                 [style]="{ width: '28rem' }"
-                [header]="editingTagId() ? 'Edit Tag' : 'New Tag'"
+                [header]="(editingTagId() ? 'itemMasterData.editTag' : 'itemMasterData.newTag') | translate"
               >
                 <p class="master-data-page__hint">
-                  Tags are optional, multi-value labels (e.g. "Cold Chain", "High Value") to make items easier
-                  to search and filter -- independent of the mandatory item category.
+                  {{ 'itemMasterData.tagDialogHint' | translate }}
                 </p>
                 <form [formGroup]="tagForm" (ngSubmit)="saveTag()" class="master-data-page__form">
                   <label class="master-data-page__field">
-                    Name <span class="master-data-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="name" placeholder="e.g. Cold Chain" />
+                    {{ 'common.name' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="name" [placeholder]="'itemMasterData.tagNamePlaceholder' | translate" />
                   </label>
 
                   <div class="master-data-page__form-actions">
                     @if (editingTagId()) {
-                      <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="tagDialogVisible.set(false)" />
+                      <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="tagDialogVisible.set(false)" />
                     }
                     <p-button
                       type="submit"
                       [loading]="creatingTag()"
                       [disabled]="tagForm.invalid"
-                      [label]="editingTagId() ? 'Save Changes' : 'Add Tag'"
+                      [label]="(editingTagId() ? 'suppliers.list.saveChanges' : 'itemMasterData.addTag') | translate"
                     />
                   </div>
                 </form>
@@ -340,7 +347,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
               <p-card>
                 <ng-template #header>
                   <div class="master-data-page__card-header">
-                    <span class="master-data-page__card-title">Tags</span>
+                    <span class="master-data-page__card-title">{{ 'itemMasterData.tabTags' | translate }}</span>
                     <label class="master-data-page__toggle" for="master-data-show-inactive-tags">
                       <p-checkbox
                         inputId="master-data-show-inactive-tags"
@@ -348,7 +355,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                         (ngModelChange)="toggleShowInactiveTags()"
                         [binary]="true"
                       />
-                      Show inactive
+                      {{ 'suppliers.list.showInactive' | translate }}
                     </label>
                   </div>
                 </ng-template>
@@ -357,7 +364,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                   <p-inputicon styleClass="pi pi-search" />
                   <input
                     pInputText
-                    placeholder="Search tags..."
+                    [placeholder]="'itemMasterData.searchTagsPlaceholder' | translate"
                     [ngModel]="tagSearch()"
                     (ngModelChange)="onTagSearchChange($event)"
                     [ngModelOptions]="{ standalone: true }"
@@ -367,16 +374,19 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 <p-table [value]="tags()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
                   <ng-template #header>
                     <tr>
-                      <th>Name</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'common.name' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-tag>
                     <tr>
                       <td>{{ tag.name }}</td>
                       <td>
-                        <p-tag [severity]="tag.isActive ? 'success' : 'secondary'" [value]="tag.isActive ? 'Active' : 'Inactive'" />
+                        <p-tag
+                          [severity]="tag.isActive ? 'success' : 'secondary'"
+                          [value]="tag.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+                        />
                       </td>
                       <td class="master-data-page__actions-col">
                         @if (permissionService.hasPermission('inventory:item-tags:write')) {
@@ -384,7 +394,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                           <p-button
                             severity="secondary"
                             [text]="true"
-                            [label]="tag.isActive ? 'Deactivate' : 'Activate'"
+                            [label]="(tag.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
                             (onClick)="toggleTagActive(tag)"
                           />
                         }
@@ -396,8 +406,8 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                       <td colspan="3">
                         <div class="master-data-page__empty">
                           <span class="inventory-empty__icon"><i class="pi pi-tags" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">No tags yet</p>
-                          <p class="inventory-empty__subtitle">Add your first item tag using the 'New Tag' button above.</p>
+                          <p class="inventory-empty__title">{{ 'itemMasterData.noTagsTitle' | translate }}</p>
+                          <p class="inventory-empty__subtitle">{{ 'itemMasterData.noTagsSubtitle' | translate }}</p>
                         </div>
                       </td>
                     </tr>
@@ -417,6 +427,7 @@ export class ItemMasterDataPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly activeTab = signal<MasterDataTab>('categories');
@@ -559,7 +570,7 @@ export class ItemMasterDataPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(editingId ? 'Category updated.' : 'Category created.');
+        this.toastService.success(this.translate.instant(editingId ? 'itemMasterData.categoryUpdatedToast' : 'itemMasterData.categoryCreatedToast'));
         this.categoryForm.reset();
         this.editingCategoryId.set(null);
         this.creatingCategory.set(false);
@@ -567,7 +578,7 @@ export class ItemMasterDataPage {
         this.loadCategories();
       },
       error: () => {
-        this.toastService.error(editingId ? 'Failed to update category.' : 'Failed to create category.');
+        this.toastService.error(this.translate.instant(editingId ? 'itemMasterData.categoryUpdateError' : 'itemMasterData.categoryCreateError'));
         this.creatingCategory.set(false);
       },
     });
@@ -591,7 +602,7 @@ export class ItemMasterDataPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(editingId ? 'Unit of measure updated.' : 'Unit of measure created.');
+        this.toastService.success(this.translate.instant(editingId ? 'itemMasterData.uomUpdatedToast' : 'itemMasterData.uomCreatedToast'));
         this.uomForm.reset();
         this.editingUomId.set(null);
         this.creatingUom.set(false);
@@ -599,7 +610,7 @@ export class ItemMasterDataPage {
         this.loadUnitsOfMeasure();
       },
       error: () => {
-        this.toastService.error(editingId ? 'Failed to update unit of measure.' : 'Failed to create unit of measure.');
+        this.toastService.error(this.translate.instant(editingId ? 'itemMasterData.uomUpdateError' : 'itemMasterData.uomCreateError'));
         this.creatingUom.set(false);
       },
     });
@@ -620,7 +631,7 @@ export class ItemMasterDataPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(editingId ? 'Tag updated.' : 'Tag created.');
+        this.toastService.success(this.translate.instant(editingId ? 'itemMasterData.tagUpdatedToast' : 'itemMasterData.tagCreatedToast'));
         this.tagForm.reset();
         this.editingTagId.set(null);
         this.creatingTag.set(false);
@@ -628,7 +639,7 @@ export class ItemMasterDataPage {
         this.loadTags();
       },
       error: () => {
-        this.toastService.error(editingId ? 'Failed to update tag.' : 'Failed to create tag.');
+        this.toastService.error(this.translate.instant(editingId ? 'itemMasterData.tagUpdateError' : 'itemMasterData.tagCreateError'));
         this.creatingTag.set(false);
       },
     });
@@ -654,9 +665,9 @@ export class ItemMasterDataPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate category',
-        message: `Deactivate "${category.name}"? It will no longer appear when creating or editing items.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('itemMasterData.deactivateCategoryTitle'),
+        message: `${this.translate.instant('suppliers.list.deactivateConfirmMessagePrefix')} "${category.name}"? ${this.translate.instant('itemMasterData.deactivateItemsMessageSuffix')}`,
+        confirmLabel: this.translate.instant('items.form.deactivate'),
         variant: 'danger',
       });
 
@@ -667,10 +678,10 @@ export class ItemMasterDataPage {
 
     this.itemService.setCategoryActive(category.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Category activated.' : 'Category deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'itemMasterData.categoryActivatedToast' : 'itemMasterData.categoryDeactivatedToast'));
         this.loadCategories();
       },
-      error: () => this.toastService.error('Failed to update category status.'),
+      error: () => this.toastService.error(this.translate.instant('itemMasterData.categoryStatusUpdateError')),
     });
   }
 
@@ -679,9 +690,9 @@ export class ItemMasterDataPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate unit of measure',
-        message: `Deactivate "${uom.name}"? It will no longer appear when creating or editing items.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('itemMasterData.deactivateUomTitle'),
+        message: `${this.translate.instant('suppliers.list.deactivateConfirmMessagePrefix')} "${uom.name}"? ${this.translate.instant('itemMasterData.deactivateItemsMessageSuffix')}`,
+        confirmLabel: this.translate.instant('items.form.deactivate'),
         variant: 'danger',
       });
 
@@ -692,10 +703,10 @@ export class ItemMasterDataPage {
 
     this.itemService.setUnitOfMeasureActive(uom.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Unit of measure activated.' : 'Unit of measure deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'itemMasterData.uomActivatedToast' : 'itemMasterData.uomDeactivatedToast'));
         this.loadUnitsOfMeasure();
       },
-      error: () => this.toastService.error('Failed to update unit of measure status.'),
+      error: () => this.toastService.error(this.translate.instant('itemMasterData.uomStatusUpdateError')),
     });
   }
 
@@ -704,9 +715,9 @@ export class ItemMasterDataPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate tag',
-        message: `Deactivate "${tag.name}"? It will no longer appear when tagging items.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('itemMasterData.deactivateTagTitle'),
+        message: `${this.translate.instant('suppliers.list.deactivateConfirmMessagePrefix')} "${tag.name}"? ${this.translate.instant('itemMasterData.deactivateTagMessageSuffix')}`,
+        confirmLabel: this.translate.instant('items.form.deactivate'),
         variant: 'danger',
       });
 
@@ -717,10 +728,10 @@ export class ItemMasterDataPage {
 
     this.itemService.setTagActive(tag.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Tag activated.' : 'Tag deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'itemMasterData.tagActivatedToast' : 'itemMasterData.tagDeactivatedToast'));
         this.loadTags();
       },
-      error: () => this.toastService.error('Failed to update tag status.'),
+      error: () => this.toastService.error(this.translate.instant('itemMasterData.tagStatusUpdateError')),
     });
   }
 

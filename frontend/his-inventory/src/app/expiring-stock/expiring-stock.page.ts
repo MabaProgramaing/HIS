@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -13,13 +14,6 @@ import { ExpiringStockLine, ExpiringStockReport } from '../ledger/ledger.models'
 import { LedgerService } from '../ledger/ledger.service';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
-
-const WITHIN_DAYS_OPTIONS = [
-  { label: 'Next 30 days', value: 30 },
-  { label: 'Next 60 days', value: 60 },
-  { label: 'Next 90 days', value: 90 },
-  { label: 'Next 180 days', value: 180 },
-];
 
 @Component({
   selector: 'his-inventory-expiring-stock-page',
@@ -35,6 +29,7 @@ const WITHIN_DAYS_OPTIONS = [
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -45,10 +40,9 @@ const WITHIN_DAYS_OPTIONS = [
       <div class="expiring-stock">
         <header class="expiring-stock__header">
           <div>
-            <h1>Expiring Stock</h1>
+            <h1>{{ 'expiringStock.title' | translate }}</h1>
             <p class="expiring-stock__subtitle">
-              Lots with a recorded expiry date that fall within the selected window and still carry on-hand
-              stock. Only items with lot or expiry tracking enabled ever appear here.
+              {{ 'expiringStock.subtitle' | translate }}
             </p>
           </div>
         </header>
@@ -57,7 +51,7 @@ const WITHIN_DAYS_OPTIONS = [
           <div class="inventory-kpi-card inventory-kpi-card--danger">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-circle" aria-hidden="true"></i></span>
-              Expiring Lots
+              {{ 'expiringStock.expiringLots' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ report()?.totalRows ?? 0 }}</span>
           </div>
@@ -68,7 +62,7 @@ const WITHIN_DAYS_OPTIONS = [
             <p-inputicon styleClass="pi pi-search" />
             <input
               pInputText
-              placeholder="Search by item, code, or lot number..."
+              [placeholder]="'expiringStock.searchPlaceholder' | translate"
               [ngModel]="search()"
               (ngModelChange)="onSearchChange($event)"
             />
@@ -80,7 +74,7 @@ const WITHIN_DAYS_OPTIONS = [
             optionValue="value"
             [ngModel]="warehouseId()"
             (ngModelChange)="onWarehouseChange($event)"
-            placeholder="All warehouses"
+            [placeholder]="'stockOverview.allWarehouses' | translate"
           />
 
           <p-select
@@ -96,12 +90,12 @@ const WITHIN_DAYS_OPTIONS = [
           <p-table [value]="report()?.lines ?? []" [loading]="loading()" dataKey="lotNumber" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Item</th>
-                <th>Warehouse</th>
-                <th>Lot Number</th>
-                <th>Expiry Date</th>
-                <th>Days Left</th>
-                <th class="expiring-stock__qty-col">On Hand</th>
+                <th>{{ 'common.item' | translate }}</th>
+                <th>{{ 'common.warehouse' | translate }}</th>
+                <th>{{ 'expiringStock.lotNumber' | translate }}</th>
+                <th>{{ 'expiringStock.expiryDate' | translate }}</th>
+                <th>{{ 'expiringStock.daysLeft' | translate }}</th>
+                <th class="expiring-stock__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-line>
@@ -124,10 +118,9 @@ const WITHIN_DAYS_OPTIONS = [
                 <td colspan="6">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">No lots expiring in this window</p>
+                    <p class="inventory-empty__title">{{ 'expiringStock.emptyTitle' | translate }}</p>
                     <p class="inventory-empty__subtitle">
-                      Widen the window or check a different warehouse. Only lots with a recorded expiry date and
-                      positive on-hand stock are ever reported here.
+                      {{ 'expiringStock.emptySubtitle' | translate }}
                     </p>
                   </div>
                 </td>
@@ -144,8 +137,14 @@ export class ExpiringStockPage {
   private readonly ledgerService = inject(LedgerService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly withinDaysOptions = WITHIN_DAYS_OPTIONS;
+  protected readonly withinDaysOptions = [
+    { label: this.translate.instant('expiringStock.next30Days'), value: 30 },
+    { label: this.translate.instant('expiringStock.next60Days'), value: 60 },
+    { label: this.translate.instant('expiringStock.next90Days'), value: 90 },
+    { label: this.translate.instant('expiringStock.next180Days'), value: 180 },
+  ];
 
   protected readonly report = signal<ExpiringStockReport | null>(null);
   protected readonly loading = signal(false);
@@ -153,7 +152,7 @@ export class ExpiringStockPage {
   protected readonly warehouseId = signal<string | null>(null);
   protected readonly withinDays = signal(90);
   protected readonly warehouseOptions = signal<{ label: string; value: string | null }[]>([
-    { label: 'All warehouses', value: null },
+    { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
   ]);
 
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
@@ -161,7 +160,7 @@ export class ExpiringStockPage {
   constructor() {
     this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {
       this.warehouseOptions.set([
-        { label: 'All warehouses', value: null },
+        { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
         ...warehouses.map((w) => ({ label: `${w.code} — ${w.name}`, value: w.id })),
       ]);
     });
@@ -171,10 +170,10 @@ export class ExpiringStockPage {
 
   protected daysLeftLabel(line: ExpiringStockLine): string {
     if (line.daysUntilExpiry < 0) {
-      return `Expired ${Math.abs(line.daysUntilExpiry)}d ago`;
+      return `${this.translate.instant('expiringStock.expiredPrefix')} ${Math.abs(line.daysUntilExpiry)}${this.translate.instant('expiringStock.daysAgoSuffix')}`;
     }
 
-    return `${line.daysUntilExpiry}d left`;
+    return `${line.daysUntilExpiry}${this.translate.instant('expiringStock.daysLeftSuffix')}`;
   }
 
   protected daysLeftSeverity(line: ExpiringStockLine): 'danger' | 'warn' | 'info' {
@@ -214,7 +213,7 @@ export class ExpiringStockPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load expiring stock.');
+        this.toastService.error(this.translate.instant('expiringStock.loadError'));
         this.loading.set(false);
       },
     });

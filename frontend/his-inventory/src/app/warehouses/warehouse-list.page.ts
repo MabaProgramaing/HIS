@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
 import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -34,6 +35,7 @@ import { WarehouseService } from './warehouse.service';
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -44,11 +46,11 @@ import { WarehouseService } from './warehouse.service';
       <div class="warehouse-page">
         <header class="warehouse-page__header">
           <div>
-            <h1>Warehouses</h1>
-            <p class="warehouse-page__subtitle">Manage warehouses and the storage locations within each of them.</p>
+            <h1>{{ 'nav.warehouses' | translate }}</h1>
+            <p class="warehouse-page__subtitle">{{ 'warehouses.list.subtitle' | translate }}</p>
           </div>
           @if (permissionService.hasPermission('inventory:warehouses:write')) {
-            <p-button icon="pi pi-plus" label="New Warehouse" (onClick)="openNewWarehouseDialog()" />
+            <p-button icon="pi pi-plus" [label]="'warehouses.list.newButton' | translate" (onClick)="openNewWarehouseDialog()" />
           }
         </header>
 
@@ -57,16 +59,16 @@ import { WarehouseService } from './warehouse.service';
           (onHide)="cancelEditManager()"
           [modal]="true"
           [style]="{ width: '24rem' }"
-          header="Edit Manager Contact"
+          [header]="'warehouses.list.editManagerContact' | translate"
         >
-          <p class="warehouse-page__hint">Update just the manager's name and contact info -- no need to touch the rest of the warehouse record.</p>
+          <p class="warehouse-page__hint">{{ 'warehouses.list.editManagerHint' | translate }}</p>
           <form [formGroup]="managerForm" (ngSubmit)="saveManager()" class="warehouse-page__form">
             <label class="warehouse-page__field">
-              Manager Name
+              {{ 'warehouses.list.managerName' | translate }}
               <input pInputText formControlName="managerName" />
             </label>
             <label class="warehouse-page__field">
-              Manager Contact
+              {{ 'warehouses.list.managerContact' | translate }}
               <input pInputText formControlName="managerContact" />
             </label>
             <div class="warehouse-page__form-actions">
@@ -74,11 +76,11 @@ import { WarehouseService } from './warehouse.service';
                 type="button"
                 severity="secondary"
                 [text]="true"
-                label="Cancel"
+                [label]="'common.cancel' | translate"
                 [disabled]="savingManager()"
                 (onClick)="managerDialogVisible.set(false)"
               />
-              <p-button type="submit" [loading]="savingManager()" label="Save Changes" />
+              <p-button type="submit" [loading]="savingManager()" [label]="'suppliers.list.saveChanges' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -89,28 +91,28 @@ import { WarehouseService } from './warehouse.service';
           [modal]="true"
           [style]="{ width: '34rem', 'max-height': '90vh' }"
           [contentStyle]="{ 'overflow-y': 'auto' }"
-          [header]="editingWarehouseId() ? 'Edit Warehouse' : 'New Warehouse'"
+          [header]="(editingWarehouseId() ? 'warehouses.list.editWarehouse' : 'warehouses.list.newButton') | translate"
         >
-          <p class="warehouse-page__hint">Warehouses represent physical or logical storage sites used across inventory and purchasing.</p>
+          <p class="warehouse-page__hint">{{ 'warehouses.list.dialogHint' | translate }}</p>
           <form id="warehouse-form" [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()" class="warehouse-page__form">
-            <div class="warehouse-page__section-title">Classification</div>
+            <div class="warehouse-page__section-title">{{ 'warehouses.list.sectionClassification' | translate }}</div>
             <div class="warehouse-page__grid-2">
               @if (!editingWarehouseId()) {
                 <label class="warehouse-page__field">
-                  Code <span class="warehouse-page__required" aria-hidden="true">*</span>
+                  {{ 'common.code' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
                   <input pInputText formControlName="code" />
                 </label>
               }
               <label class="warehouse-page__field">
-                Name <span class="warehouse-page__required" aria-hidden="true">*</span>
+                {{ 'common.name' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <label class="warehouse-page__field">
-                Name (Arabic)
+                {{ 'items.form.nameArLabel' | translate }}
                 <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="اسم المخزن" />
               </label>
               <label class="warehouse-page__field" for="warehouse-type">
-                Type <span class="warehouse-page__required" aria-hidden="true">*</span>
+                {{ 'warehouses.list.type' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="warehouse-type"
                   [options]="warehouseTypeOptions"
@@ -121,42 +123,42 @@ import { WarehouseService } from './warehouse.service';
               </label>
               <label class="warehouse-page__field warehouse-page__field--checkbox" for="warehouse-dept-destination">
                 <p-checkbox formControlName="isDepartmentDestination" [binary]="true" inputId="warehouse-dept-destination" />
-                <span>Suggested department transfer destination</span>
+                <span>{{ 'warehouses.list.departmentDestination' | translate }}</span>
               </label>
             </div>
 
-            <div class="warehouse-page__section-title">Location</div>
+            <div class="warehouse-page__section-title">{{ 'warehouses.list.sectionLocation' | translate }}</div>
             <div class="warehouse-page__grid-2">
               <label class="warehouse-page__field">
-                Address Line 1
+                {{ 'warehouses.list.addressLine1' | translate }}
                 <input pInputText formControlName="addressLine1" />
               </label>
               <label class="warehouse-page__field">
-                Address Line 2
+                {{ 'warehouses.list.addressLine2' | translate }}
                 <input pInputText formControlName="addressLine2" />
               </label>
               <label class="warehouse-page__field">
-                City
+                {{ 'warehouses.list.city' | translate }}
                 <input pInputText formControlName="city" />
               </label>
               <label class="warehouse-page__field">
-                Region
+                {{ 'warehouses.list.region' | translate }}
                 <input pInputText formControlName="region" />
               </label>
             </div>
 
-            <div class="warehouse-page__section-title">Management</div>
+            <div class="warehouse-page__section-title">{{ 'warehouses.list.sectionManagement' | translate }}</div>
             <div class="warehouse-page__grid-2">
               <label class="warehouse-page__field">
-                Manager Name
+                {{ 'warehouses.list.managerName' | translate }}
                 <input pInputText formControlName="managerName" />
               </label>
               <label class="warehouse-page__field">
-                Manager Contact
+                {{ 'warehouses.list.managerContact' | translate }}
                 <input pInputText formControlName="managerContact" />
               </label>
               <label class="warehouse-page__field warehouse-page__field--span-2">
-                Capacity Notes
+                {{ 'warehouses.list.capacityNotes' | translate }}
                 <input pInputText formControlName="capacityNotes" />
               </label>
             </div>
@@ -164,14 +166,14 @@ import { WarehouseService } from './warehouse.service';
           <ng-template #footer>
             <div class="warehouse-page__form-actions">
               @if (editingWarehouseId()) {
-                <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="warehouseDialogVisible.set(false)" />
+                <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="warehouseDialogVisible.set(false)" />
               }
               <p-button
                 type="submit"
                 form="warehouse-form"
                 [loading]="creatingWarehouse()"
                 [disabled]="warehouseForm.invalid"
-                [label]="editingWarehouseId() ? 'Save Changes' : 'Add Warehouse'"
+                [label]="(editingWarehouseId() ? 'suppliers.list.saveChanges' : 'warehouses.list.addWarehouse') | translate"
               />
             </div>
           </ng-template>
@@ -180,7 +182,7 @@ import { WarehouseService } from './warehouse.service';
         <p-card>
             <ng-template #header>
               <div class="warehouse-page__card-header">
-                <span class="warehouse-page__card-title">Warehouses</span>
+                <span class="warehouse-page__card-title">{{ 'nav.warehouses' | translate }}</span>
                 <label class="warehouse-page__toggle" for="warehouse-show-inactive">
                   <p-checkbox
                     inputId="warehouse-show-inactive"
@@ -188,7 +190,7 @@ import { WarehouseService } from './warehouse.service';
                     (ngModelChange)="toggleShowInactiveWarehouses()"
                     [binary]="true"
                   />
-                  Show inactive
+                  {{ 'suppliers.list.showInactive' | translate }}
                 </label>
               </div>
             </ng-template>
@@ -197,7 +199,7 @@ import { WarehouseService } from './warehouse.service';
               <p-inputicon styleClass="pi pi-search" />
               <input
                 pInputText
-                placeholder="Search warehouses..."
+                [placeholder]="'warehouses.list.searchPlaceholder' | translate"
                 [ngModel]="warehouseSearch()"
                 (ngModelChange)="onWarehouseSearchChange($event)"
                 [ngModelOptions]="{ standalone: true }"
@@ -207,8 +209,8 @@ import { WarehouseService } from './warehouse.service';
             @if (warehouses().length === 0) {
               <div class="warehouse-page__empty">
                 <span class="inventory-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
-                <p class="inventory-empty__title">No warehouses yet</p>
-                <p class="inventory-empty__subtitle">Add one using the 'New Warehouse' button above.</p>
+                <p class="inventory-empty__title">{{ 'warehouses.list.emptyTitle' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'warehouses.list.emptySubtitle' | translate }}</p>
               </div>
             } @else {
               <p-table
@@ -221,12 +223,12 @@ import { WarehouseService } from './warehouse.service';
               >
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Type</th>
-                    <th>Manager</th>
-                    <th>Status</th>
-                    <th class="warehouse-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'warehouses.list.type' | translate }}</th>
+                    <th>{{ 'warehouses.list.manager' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="warehouse-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-warehouse>
@@ -241,19 +243,24 @@ import { WarehouseService } from './warehouse.service';
                           severity="secondary"
                           [text]="true"
                           icon="pi pi-pencil"
-                          ariaLabel="Edit manager contact"
+                          [ariaLabel]="'warehouses.list.editManagerContactAriaLabel' | translate"
                           (onClick)="startEditManager(warehouse)"
                         />
                       }
                     </td>
-                    <td><p-tag [severity]="warehouse.isActive ? 'success' : 'secondary'" [value]="warehouse.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td>
+                      <p-tag
+                        [severity]="warehouse.isActive ? 'success' : 'secondary'"
+                        [value]="warehouse.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+                      />
+                    </td>
                     <td class="warehouse-page__actions-col">
                       @if (permissionService.hasPermission('inventory:warehouses:write')) {
                         <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditWarehouse(warehouse)" />
                         <p-button
                           severity="secondary"
                           [text]="true"
-                          [label]="warehouse.isActive ? 'Deactivate' : 'Activate'"
+                          [label]="(warehouse.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
                           (onClick)="toggleWarehouseActive(warehouse)"
                         />
                       }
@@ -267,7 +274,7 @@ import { WarehouseService } from './warehouse.service';
         @if (selectedWarehouse(); as warehouse) {
           <div class="warehouse-page__location-header">
             @if (permissionService.hasPermission('inventory:warehouse-locations:write')) {
-              <p-button icon="pi pi-plus" label="New Location" (onClick)="openNewLocationDialog()" />
+              <p-button icon="pi pi-plus" [label]="'warehouses.list.newLocation' | translate" (onClick)="openNewLocationDialog()" />
             }
           </div>
 
@@ -276,33 +283,33 @@ import { WarehouseService } from './warehouse.service';
             (onHide)="cancelEditLocation()"
             [modal]="true"
             [style]="{ width: '28rem' }"
-            [header]="editingLocationId() ? 'Edit Location' : 'New Location'"
+            [header]="(editingLocationId() ? 'warehouses.list.editLocation' : 'warehouses.list.newLocation') | translate"
           >
-            <p class="warehouse-page__hint">Locations are specific bins, shelves, or areas within this warehouse used for stock placement.</p>
+            <p class="warehouse-page__hint">{{ 'warehouses.list.locationDialogHint' | translate }}</p>
             <form [formGroup]="locationForm" (ngSubmit)="saveLocation(warehouse.id)" class="warehouse-page__form">
               @if (!editingLocationId()) {
                 <label class="warehouse-page__field">
-                  Code <span class="warehouse-page__required" aria-hidden="true">*</span>
+                  {{ 'common.code' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
                   <input pInputText formControlName="code" />
                 </label>
               }
               <label class="warehouse-page__field">
-                Name <span class="warehouse-page__required" aria-hidden="true">*</span>
+                {{ 'common.name' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <label class="warehouse-page__field">
-                Name (Arabic)
+                {{ 'items.form.nameArLabel' | translate }}
                 <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="اسم الموقع" />
               </label>
               <div class="warehouse-page__form-actions">
                 @if (editingLocationId()) {
-                  <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="locationDialogVisible.set(false)" />
+                  <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="locationDialogVisible.set(false)" />
                 }
                 <p-button
                   type="submit"
                   [loading]="creatingLocation()"
                   [disabled]="locationForm.invalid"
-                  [label]="editingLocationId() ? 'Save Changes' : 'Add Location'"
+                  [label]="(editingLocationId() ? 'suppliers.list.saveChanges' : 'warehouses.list.addLocation') | translate"
                 />
               </div>
             </form>
@@ -311,7 +318,7 @@ import { WarehouseService } from './warehouse.service';
           <p-card>
               <ng-template #header>
                 <div class="warehouse-page__card-header">
-                  <span class="warehouse-page__card-title">Locations in {{ warehouse.name }}</span>
+                  <span class="warehouse-page__card-title">{{ 'warehouses.list.locationsIn' | translate }} {{ warehouse.name }}</span>
                   <label class="warehouse-page__toggle" for="warehouse-locations-show-inactive">
                     <p-checkbox
                       inputId="warehouse-locations-show-inactive"
@@ -319,7 +326,7 @@ import { WarehouseService } from './warehouse.service';
                       (ngModelChange)="toggleShowInactiveLocations(warehouse.id)"
                       [binary]="true"
                     />
-                    Show inactive
+                    {{ 'suppliers.list.showInactive' | translate }}
                   </label>
                 </div>
               </ng-template>
@@ -328,7 +335,7 @@ import { WarehouseService } from './warehouse.service';
                 <p-inputicon styleClass="pi pi-search" />
                 <input
                   pInputText
-                  placeholder="Search locations..."
+                  [placeholder]="'warehouses.list.searchLocationsPlaceholder' | translate"
                   [ngModel]="locationSearch()"
                   (ngModelChange)="onLocationSearchChange($event, warehouse.id)"
                   [ngModelOptions]="{ standalone: true }"
@@ -338,8 +345,8 @@ import { WarehouseService } from './warehouse.service';
               @if (locations().length === 0) {
                 <div class="warehouse-page__empty">
                   <span class="inventory-empty__icon"><i class="pi pi-map-marker" aria-hidden="true"></i></span>
-                  <p class="inventory-empty__title">No locations yet</p>
-                  <p class="inventory-empty__subtitle">Add one using the 'New Location' button above.</p>
+                  <p class="inventory-empty__title">{{ 'warehouses.list.noLocationsTitle' | translate }}</p>
+                  <p class="inventory-empty__subtitle">{{ 'warehouses.list.noLocationsSubtitle' | translate }}</p>
                 </div>
               } @else {
                 <ul class="warehouse-page__list">
@@ -348,7 +355,10 @@ import { WarehouseService } from './warehouse.service';
                       <span class="warehouse-page__location-name">
                         <span class="warehouse-page__code">{{ location.code }}</span>
                         <span>{{ location.name }}</span>
-                        <p-tag [severity]="location.isActive ? 'success' : 'secondary'" [value]="location.isActive ? 'Active' : 'Inactive'" />
+                        <p-tag
+                          [severity]="location.isActive ? 'success' : 'secondary'"
+                          [value]="location.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+                        />
                       </span>
                       <span>
                         @if (permissionService.hasPermission('inventory:warehouse-locations:write')) {
@@ -356,7 +366,7 @@ import { WarehouseService } from './warehouse.service';
                           <p-button
                             severity="secondary"
                             [text]="true"
-                            [label]="location.isActive ? 'Deactivate' : 'Activate'"
+                            [label]="(location.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
                             (onClick)="toggleLocationActive(warehouse.id, location)"
                           />
                         }
@@ -377,6 +387,7 @@ export class WarehouseListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly warehouses = signal<Warehouse[]>([]);
@@ -401,8 +412,15 @@ export class WarehouseListPage {
 
   protected readonly warehouseTypeOptions = WAREHOUSE_TYPE_OPTIONS;
 
+  private readonly warehouseTypeLabelKeyByValue: Record<WarehouseType, string> = {
+    MainWarehouse: 'warehouses.list.typeMainWarehouse',
+    DepartmentalStore: 'warehouses.list.typeDepartmentalStore',
+    ColdStorage: 'warehouses.list.typeColdStorage',
+    Quarantine: 'warehouses.list.typeQuarantine',
+  };
+
   protected warehouseTypeLabel(type: WarehouseType): string {
-    return this.warehouseTypeOptions.find((option) => option.value === type)?.label ?? type;
+    return this.translate.instant(this.warehouseTypeLabelKeyByValue[type]);
   }
 
   protected warehouseTypeSeverity(type: WarehouseType) {
@@ -556,7 +574,7 @@ export class WarehouseListPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(editingId ? 'Warehouse updated.' : 'Warehouse created.');
+        this.toastService.success(this.translate.instant(editingId ? 'warehouses.list.updatedToast' : 'warehouses.list.createdToast'));
         this.warehouseForm.reset();
         this.editingWarehouseId.set(null);
         this.creatingWarehouse.set(false);
@@ -564,7 +582,7 @@ export class WarehouseListPage {
         this.loadWarehouses();
       },
       error: () => {
-        this.toastService.error(editingId ? 'Failed to update warehouse.' : 'Failed to create warehouse.');
+        this.toastService.error(this.translate.instant(editingId ? 'warehouses.list.updateError' : 'warehouses.list.createError'));
         this.creatingWarehouse.set(false);
       },
     });
@@ -589,7 +607,7 @@ export class WarehouseListPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(editingId ? 'Location updated.' : 'Location created.');
+        this.toastService.success(this.translate.instant(editingId ? 'warehouses.list.locationUpdatedToast' : 'warehouses.list.locationCreatedToast'));
         this.locationForm.reset();
         this.editingLocationId.set(null);
         this.creatingLocation.set(false);
@@ -597,7 +615,7 @@ export class WarehouseListPage {
         this.loadLocations(warehouseId);
       },
       error: () => {
-        this.toastService.error(editingId ? 'Failed to update location.' : 'Failed to create location.');
+        this.toastService.error(this.translate.instant(editingId ? 'warehouses.list.locationUpdateError' : 'warehouses.list.locationCreateError'));
         this.creatingLocation.set(false);
       },
     });
@@ -628,14 +646,14 @@ export class WarehouseListPage {
 
     this.warehouseService.updateManager(warehouseId, value.managerName || null, value.managerContact || null).subscribe({
       next: () => {
-        this.toastService.success('Manager contact updated.');
+        this.toastService.success(this.translate.instant('warehouses.list.managerUpdatedToast'));
         this.savingManager.set(false);
         this.managerDialogVisible.set(false);
         this.editingManagerWarehouseId = null;
         this.loadWarehouses();
       },
       error: () => {
-        this.toastService.error('Failed to update manager contact.');
+        this.toastService.error(this.translate.instant('warehouses.list.managerUpdateError'));
         this.savingManager.set(false);
       },
     });
@@ -646,9 +664,9 @@ export class WarehouseListPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate warehouse',
-        message: `Deactivate "${warehouse.name}"? It will no longer appear in warehouse pickers.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('warehouses.list.deactivateWarehouseTitle'),
+        message: `${this.translate.instant('suppliers.list.deactivateConfirmMessagePrefix')} "${warehouse.name}"? ${this.translate.instant('warehouses.list.deactivateWarehouseMessageSuffix')}`,
+        confirmLabel: this.translate.instant('items.form.deactivate'),
         variant: 'danger',
       });
 
@@ -659,13 +677,13 @@ export class WarehouseListPage {
 
     this.warehouseService.setActive(warehouse.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Warehouse activated.' : 'Warehouse deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'warehouses.list.activatedToast' : 'warehouses.list.deactivatedToast'));
         if (!nextActive && this.selectedWarehouse()?.id === warehouse.id) {
           this.selectedWarehouse.set(null);
         }
         this.loadWarehouses();
       },
-      error: () => this.toastService.error('Failed to update warehouse status.'),
+      error: () => this.toastService.error(this.translate.instant('warehouses.list.statusUpdateError')),
     });
   }
 
@@ -674,9 +692,9 @@ export class WarehouseListPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate location',
-        message: `Deactivate "${location.name}"? It will no longer appear in location pickers.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('warehouses.list.deactivateLocationTitle'),
+        message: `${this.translate.instant('suppliers.list.deactivateConfirmMessagePrefix')} "${location.name}"? ${this.translate.instant('warehouses.list.deactivateLocationMessageSuffix')}`,
+        confirmLabel: this.translate.instant('items.form.deactivate'),
         variant: 'danger',
       });
 
@@ -687,10 +705,10 @@ export class WarehouseListPage {
 
     this.warehouseService.setLocationActive(warehouseId, location.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Location activated.' : 'Location deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'warehouses.list.locationActivatedToast' : 'warehouses.list.locationDeactivatedToast'));
         this.loadLocations(warehouseId);
       },
-      error: () => this.toastService.error('Failed to update location status.'),
+      error: () => this.toastService.error(this.translate.instant('warehouses.list.locationStatusUpdateError')),
     });
   }
 

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
@@ -41,6 +42,7 @@ import { LedgerService } from '../ledger/ledger.service';
     DatePickerModule,
     InputTextModule,
     SelectModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -51,21 +53,20 @@ import { LedgerService } from '../ledger/ledger.service';
       <div class="issue-stock-form">
         <header class="issue-stock-form__header">
           <div>
-            <h1>Issue Stock</h1>
+            <h1>{{ 'issues.form.title' | translate }}</h1>
             <p class="issue-stock-form__subtitle">
-              Record stock given out to a department or requester. Posts immediately -- there is no
-              approval step.
+              {{ 'issues.form.subtitle' | translate }}
             </p>
           </div>
           <a class="issue-stock-form__back" routerLink="/issues">
             <i class="pi pi-arrow-left" aria-hidden="true"></i>
-            Back to Issues
+            {{ 'issues.form.backToIssues' | translate }}
           </a>
         </header>
 
         <form [formGroup]="form" (ngSubmit)="submit()" class="issue-stock-form__card">
           <label class="issue-stock-form__field" for="issue-item-select">
-            <span class="issue-stock-form__label">Item <span class="issue-stock-form__required" aria-hidden="true">*</span></span>
+            <span class="issue-stock-form__label">{{ 'common.item' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span></span>
             <p-select
               inputId="issue-item-select"
               [formControl]="form.controls.itemId"
@@ -74,7 +75,7 @@ import { LedgerService } from '../ledger/ledger.service';
               optionValue="id"
               filter="true"
               filterBy="code,name"
-              placeholder="Search item by code or name..."
+              [placeholder]="'issues.form.searchItemPlaceholder' | translate"
               (onChange)="onItemOrWarehouseChange()"
             >
               <ng-template #selectedItem let-selected>{{ itemLabel(selected) }}</ng-template>
@@ -84,7 +85,7 @@ import { LedgerService } from '../ledger/ledger.service';
 
           <label class="issue-stock-form__field" for="issue-warehouse-select">
             <span class="issue-stock-form__label">
-              From Warehouse <span class="issue-stock-form__required" aria-hidden="true">*</span>
+              {{ 'issues.form.fromWarehouse' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span>
             </span>
             <p-select
               inputId="issue-warehouse-select"
@@ -94,7 +95,7 @@ import { LedgerService } from '../ledger/ledger.service';
               optionValue="id"
               filter="true"
               filterBy="code,name"
-              placeholder="Select warehouse..."
+              [placeholder]="'cycleCounts.form.warehousePlaceholder' | translate"
               (onChange)="onItemOrWarehouseChange()"
             >
               <ng-template #selectedItem let-selected>{{ warehouseLabel(selected) }}</ng-template>
@@ -105,18 +106,18 @@ import { LedgerService } from '../ledger/ledger.service';
           @if (balance() !== null) {
             <p class="issue-stock-form__balance">
               <i class="pi pi-box" aria-hidden="true"></i>
-              {{ balance() }} currently on hand
+              {{ balance() }} {{ 'issues.form.currentlyOnHand' | translate }}
             </p>
           }
 
           <label class="issue-stock-form__field">
-            <span class="issue-stock-form__label">Quantity <span class="issue-stock-form__required" aria-hidden="true">*</span></span>
+            <span class="issue-stock-form__label">{{ 'common.quantity' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span></span>
             <input pInputText type="number" [formControl]="form.controls.quantity" min="0.0001" step="any" />
           </label>
 
           <label class="issue-stock-form__field" for="issue-department-select">
             <span class="issue-stock-form__label">
-              Department <span class="issue-stock-form__required" aria-hidden="true">*</span>
+              {{ 'issues.form.department' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span>
             </span>
             <p-select
               inputId="issue-department-select"
@@ -126,7 +127,7 @@ import { LedgerService } from '../ledger/ledger.service';
               optionValue="id"
               filter="true"
               filterBy="code,name"
-              placeholder="Select destination department..."
+              [placeholder]="'issues.form.departmentPlaceholder' | translate"
             >
               <ng-template #selectedItem let-selected>{{ warehouseLabel(selected) }}</ng-template>
               <ng-template #item let-option>{{ warehouseLabel(option) }}</ng-template>
@@ -136,39 +137,39 @@ import { LedgerService } from '../ledger/ledger.service';
           @if (showLotField()) {
             <label class="issue-stock-form__field">
               <span class="issue-stock-form__label">
-                Lot Number <span class="issue-stock-form__required" aria-hidden="true">*</span>
+                {{ 'issues.form.lotNumber' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span>
               </span>
-              <input pInputText [formControl]="form.controls.lotNumber" placeholder="Lot number..." />
+              <input pInputText [formControl]="form.controls.lotNumber" [placeholder]="'issues.form.lotNumberPlaceholder' | translate" />
             </label>
           }
 
           @if (showExpiryField()) {
             <label class="issue-stock-form__field" for="issue-expiry-date">
               <span class="issue-stock-form__label">
-                Expiry Date <span class="issue-stock-form__required" aria-hidden="true">*</span>
+                {{ 'issues.form.expiryDate' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span>
               </span>
               <p-datepicker inputId="issue-expiry-date" [formControl]="form.controls.expiryDate" dateFormat="yy-mm-dd" />
             </label>
           }
 
           <label class="issue-stock-form__field">
-            <span class="issue-stock-form__label">Reason</span>
-            <input pInputText [formControl]="form.controls.reasonCode" placeholder="Why this stock is being issued (optional)..." />
+            <span class="issue-stock-form__label">{{ 'issues.form.reason' | translate }}</span>
+            <input pInputText [formControl]="form.controls.reasonCode" [placeholder]="'issues.form.reasonPlaceholder' | translate" />
           </label>
 
           <label class="issue-stock-form__field">
-            <span class="issue-stock-form__label">Notes</span>
+            <span class="issue-stock-form__label">{{ 'cycleCounts.form.notes' | translate }}</span>
             <input
               pInputText
               [formControl]="form.controls.notes"
-              placeholder="Optional notes -- requester name, slip number, etc..."
+              [placeholder]="'issues.form.notesPlaceholder' | translate"
             />
           </label>
 
           <div class="issue-stock-form__actions">
-            <p-button type="button" severity="secondary" [text]="true" label="Cancel" routerLink="/issues" [disabled]="posting()" />
+            <p-button type="button" severity="secondary" [text]="true" [label]="'common.cancel' | translate" routerLink="/issues" [disabled]="posting()" />
             @if (permissionService.hasPermission('inventory:ledger:write')) {
-              <p-button type="submit" label="Issue Stock" icon="pi pi-arrow-up-right" [loading]="posting()" [disabled]="form.invalid" />
+              <p-button type="submit" [label]="'issues.form.issueStock' | translate" icon="pi pi-arrow-up-right" [loading]="posting()" [disabled]="form.invalid" />
             }
           </div>
         </form>
@@ -184,6 +185,7 @@ export class IssueStockFormPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly items = signal<Item[]>([]);
@@ -260,12 +262,12 @@ export class IssueStockFormPage {
     }
 
     if (this.showLotField() && !value.lotNumber.trim()) {
-      this.toastService.error('This item requires a lot number to be recorded.');
+      this.toastService.error(this.translate.instant('issues.form.lotRequiredError'));
       return;
     }
 
     if (this.showExpiryField() && !value.expiryDate) {
-      this.toastService.error('This item requires an expiry date to be recorded.');
+      this.toastService.error(this.translate.instant('issues.form.expiryRequiredError'));
       return;
     }
 
@@ -289,12 +291,12 @@ export class IssueStockFormPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Stock issued.');
+          this.toastService.success(this.translate.instant('issues.form.issuedToast'));
           this.posting.set(false);
           this.router.navigate(['/issues']);
         },
         error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? 'Failed to issue stock.');
+          this.toastService.error(error.error?.detail ?? this.translate.instant('issues.form.issueError'));
           this.posting.set(false);
         },
       });
