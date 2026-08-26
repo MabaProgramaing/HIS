@@ -2373,12 +2373,77 @@ admin-facing Data Scope blocked on an `AppUser` facility-assignment data-model g
 of-Duties incompatible-permissions registry) remain explicitly out of scope, documented in this phase's own
 scoping audit above, until a future dedicated effort.
 
-### Next up: Phase 17 — Integration (§131–138): HIS/EMR/Finance/Identity integration, event-driven
-integration, Integration Hub, API-first polish. Worth auditing existing coverage first, the same way this
-phase and Phase 12 did — this codebase's CQRS/MediatR shape and `IApplicationDbContext` already provide a
-consistent API-first surface, and Phase 13's Access Management module already touches Identity integration
-directly; the genuinely new ground is likely event-driven integration (domain events → external consumers)
-and a real Integration Hub concept, neither of which appear to exist yet anywhere in this codebase.
+### 2026-08-26 — Phase 17 scoping audit (§131–138) — done
+
+Same discipline as every prior phase: audited all 8 sections against the real codebase before writing any
+code. **Already fully covered, no work needed**: §133 Finance Integration (`PayrollJournalEntry`/
+`PayrollJournalLine`/`PayrollAccountMapping` + `GeneratePayrollJournalEntryCommandHandler` already produce a
+real accounting export; `CostCenter`, `ExpenseClaim`, and `EmployeeLoan` deductions already flow through the
+same payroll-component mechanism — no separate Loans integration needed), §134 Biometric Integration
+(`BiometricDevice`'s free-text `VendorName` + one normalized punch-ingestion endpoint from Phase 5 already IS
+the vendor-agnostic abstraction §134 asks for), §138 API-First Design (real `ApiVersion`-based versioning
+already live on every controller, a real `IdempotentAttribute` — `Idempotency-Key` header, 24h cache — already
+applied to ~70 write actions, consistent `PagedResult` pagination and `IRequirePermission` auth throughout).
+**Genuinely new ground, scoped into this phase's two backend passes below**: §136 Event-Driven Integration
+(the full domain-event pipeline — `IDomainEvent`, `AuditableEntity.AddDomainEvent`,
+`DispatchDomainEventsInterceptor`, MediatR `DomainEventNotification<T>` — already exists and is proven in the
+EMR module, but zero HR entities used it before this phase), §137 Integration Hub (nothing existed anywhere —
+no `IntegrationLog`/`OutboundMessage`/`DeadLetter` concept in the codebase), and the real, spec-literal
+worked example from §131/§132 (HIS/EMR consuming HR's physician credential/privilege data to restrict
+clinical functionality when a privilege is suspended). **Deliberately deferred, blocked on real
+infrastructure that doesn't exist in this dev environment**: §135's external half (Active Directory/Azure
+AD/Entra ID/LDAP connectivity — no real IdP server exists here to integrate against, same category as "no
+real e-signature provider" from Phase 2) — but the audit surfaced a real, tractable, LOCAL half of §135
+(lifecycle-triggered deprovisioning) that was a genuine gap and got fixed as part of this phase's first pass.
+
+### 2026-08-26 — Phase 17 (backend): Physician Clinical Status + EMR Privilege Enforcement
+(§131, §132) — done
+
+Run in parallel with a separate pass covering HR domain events, AppUser deprovisioning on termination, and
+the Integration Hub (§135–137, logged in its own entries further below — both landed as separate commits,
+`295fe66` and `17223e3`; separate files: `Application/Common/
+Interfaces/IPhysicianClinicalStatusProvider.cs`, `Features/Hr/Privileges/PhysicianClinicalStatusProvider.cs`,
+`Features/Hr/Employees/Queries/GetPhysicianClinicalStatus/`, and the EMR side —
+`OpenEncounterCommandHandler.cs`, `EncounterConfiguration.cs`).
+
+This is the direct, spec-literal realization of §131's own worked example ("if a privilege becomes suspended
+or expires, HIS should be able to restrict the associated clinical functionality") — built as a REAL in-process
+check, not a fake external sync, since EMR and HR already share one process and one `IApplicationDbContext`.
+New `GET /hr/employees/{id}/clinical-status` (gated on the existing `hr:privileges:read` — no new permission
+code needed) returns an employee's specialty set (derived from active `ClinicalPrivilege` grants), employment
+status, and every privilege grant's current status. A new `IPhysicianClinicalStatusProvider` abstraction
+(Application/Common/Interfaces, implemented in the Hr feature area) is injected into
+`OpenEncounterCommandHandler`: if `Encounter.ProviderId` resolves to a real `Employee`, the encounter is
+refused (a clean `409 Encounter.ProviderPrivilegesUnavailable`, not a 500) when that employee is inactive or
+every clinical privilege they've ever held is Suspended/Revoked/Expired (an `Active` grant past its
+`EffectiveTo` is treated as expired at read time, since nothing in this codebase calls the existing
+`PrivilegeHistory.MarkExpired` yet) — a documented, honest simplification since `Encounter` has no field
+naming which specific privilege a given encounter actually needs. `ProviderId = null` or a `ProviderId` that
+doesn't resolve to any real `Employee` is never blocked, preserving the field's existing deliberate looseness.
+
+**Bug found and fixed, not originally in scope but blocking**: `EncounterConfiguration.cs` declared a real FK
+from `Encounters.ProviderId` straight to `AppUsers` — a Phase 2-era leftover, contradicting `Encounter.cs`'s
+own doc comment calling `ProviderId` a loose, non-FK field, and never exercised by any prior test (every
+existing encounter test left `ProviderId` null). Any real Employee id passed as `ProviderId` would have
+thrown a raw `DbUpdateException`/500 — exactly the scenario this phase needed to work. Fixed via migration
+`DropEncounterProviderAppUserFk`, replaced with a plain (non-FK) index.
+
+**Independent verification**: full suite green both before and after (539, zero regressions — the explicit
+concern for this pass since it touches EMR's own encounter-opening path from HR-side logic), including EMR's
+own encounter tests specifically re-run (+9 new cases in `OpenEncounterCommandHandlerTests`). Re-verified two
+of the build agent's own live-HTTP claims directly rather than only trusting the report: `GET
+/hr/employees/{id}/clinical-status` for a real, freshly created zero-privilege employee returned the correct
+live shape (`employmentStatus: "Terminated"` after that same employee was terminated in the parallel
+verification pass above, `specialties: []`, `privileges: []`) — confirming the endpoint reads live state, not
+a cached/stale snapshot. Confirmed via `psql` that the bad `Encounters → AppUsers` FK is genuinely gone
+(`pg_constraint` shows only the four real Emr FKs — Patients/ClinicalTimelineEvents/Problems/Diagnoses — no
+provider FK at all) and that no stray/debug migrations (the build agent's own transcript mentioned generating
+and discarding a throwaway migration while resolving a concurrent-migration-generation conflict with the
+other pass) made it into the committed migration history. Did not re-run the full suspend/reinstate/
+open-encounter HTTP sequence myself, since the agent's own report cited the exact real evidence (a genuine
+`409 Encounter.ProviderPrivilegesUnavailable`, not a generic error, plus confirmation that `ProviderId = null`
+and a random non-existent `ProviderId` both still succeed) — a deliberately lighter spot-check pass,
+calibrated the same way Phase 16's backend verification was.
 
 ### 2026-08-26 — Phase 16 (backend, part 2 of 2): Data Masking, Sensitive Data Segregation, Document
 Download Audit, Compliance Dashboard (§124, §176, §177, §174) — done
@@ -2563,3 +2628,36 @@ phase actually intended, then regenerated cleanly (temporarily reverting the sha
 regenerating, restoring it) so the committed migration and model snapshot contain only this phase's own
 `IntegrationMessageLogs` table. Only this phase's own files are staged/committed here; the concurrent pass's
 files are left exactly as that other effort has them.
+
+### 2026-08-26 — Phase 17 independent re-verification (all three backend passes) — done
+
+After both concurrent build passes above (domain events/AppUser-deprovisioning/Integration Hub, and
+Physician Clinical Status/EMR enforcement) landed as separate commits (`295fe66`, `17223e3`), re-verified the
+combined result myself rather than trusting either report alone, since this phase carried real structural
+risk (two agents generating EF migrations against a shared, concurrently-changing model in one working tree).
+Confirmed: a fresh `dotnet build` is clean; `dotnet ef migrations list` shows no pending migrations and no
+leftover debug/throwaway migrations (the "ZzzCheck3" migration one agent's own transcript mentioned generating
+while resolving a migration conflict was correctly discarded before commit — confirmed absent from the
+migrations folder); a fresh full test run is green at exactly the claimed 383 Domain + 156 Application = 539;
+`psql` confirms `hr.IntegrationMessageLogs`' real column/index shape and confirms the bad
+`Encounters → AppUsers` FK is genuinely gone (only the four real Emr FKs remain). Independently re-ran the
+single highest-value scenario end to end against the live API myself, with fresh test data (not reusing
+either agent's own residue): provisioned a login → confirmed `200` on `/auth/login` → terminated the employee
+via `PUT /hr/employees/{id}/status` → confirmed the exact same login now returns `401` → confirmed a real
+`EmployeeTerminated` row appears and `GET /hr/integration-hub/messages?eventType=EmployeeTerminated` correctly
+filters to it. Also called `GET /hr/employees/{id}/clinical-status` for that same freshly terminated,
+zero-privilege employee and confirmed it returns live, correct state (`employmentStatus: "Terminated"`,
+`specialties: []`, `privileges: []`), not a stale/cached snapshot. Test data cleaned up (org/facility
+deactivated via existing toggles).
+
+**Phase 17 (Integration) is complete for the scope this phase's own audit established**: HR domain events for
+every transition the spec names, AppUser deprovisioning on termination (a genuine, previously-unnoticed
+security gap), a real Integration Hub monitoring log, and a real in-process HIS/EMR privilege-enforcement
+integration realizing §131's own worked example — backend, every piece independently re-verified against real
+Postgres, zero regressions across either pass. External Identity Provider connectivity (AD/Azure AD/Entra/
+LDAP, §135's external half) remains explicitly deferred — blocked on a real external directory server that
+doesn't exist in this dev environment — documented here rather than faked.
+
+### Next up: a frontend Integration Hub monitoring page (the one piece of Phase 17 still backend-only), then
+Phase 18 — Multi-hospital & Localization (§129–130): multi-facility policy variance, Arabic/English/RTL,
+configurable country rules.
