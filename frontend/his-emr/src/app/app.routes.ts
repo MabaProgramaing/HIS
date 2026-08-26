@@ -10,6 +10,10 @@ export const appRoutes: Route[] = [
       { path: '', pathMatch: 'full', redirectTo: 'patients' },
       { path: 'dashboard', loadComponent: () => import('./dashboard/emr-dashboard.page').then((m) => m.EmrDashboardPage) },
       {
+        path: 'open-encounters',
+        loadComponent: () => import('./encounters/encounter-board.page').then((m) => m.EncounterBoardPage),
+      },
+      {
         path: 'critical-labs',
         loadComponent: () => import('./laboratory-results/critical-labs.page').then((m) => m.CriticalLabsPage),
       },

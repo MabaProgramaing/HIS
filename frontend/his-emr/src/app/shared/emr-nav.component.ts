@@ -11,6 +11,7 @@ export class EmrNavComponent {
   protected readonly items: ModuleNavItem[] = [
     { label: 'Dashboard', icon: 'pi-chart-bar', routerLink: '/dashboard' },
     { label: 'Patients', icon: 'pi-users', routerLink: '/patients' },
+    { label: 'Open Encounters', icon: 'pi-calendar-clock', routerLink: '/open-encounters' },
     { label: 'Critical Labs', icon: 'pi-exclamation-triangle', routerLink: '/critical-labs' },
     { label: 'Pending Referrals', icon: 'pi-share-alt', routerLink: '/pending-referrals' },
     { label: 'Note Templates', icon: 'pi-file-edit', routerLink: '/note-templates' },

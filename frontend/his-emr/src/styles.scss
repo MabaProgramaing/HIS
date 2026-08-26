@@ -612,6 +612,35 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   font-size: var(--gl-font-size-sm);
 }
 
+// --- Open encounters board -------------------------------------------------
+
+.encounter-board {
+  @include layout.page;
+}
+
+.encounter-board__header {
+  @include layout.page-header;
+}
+
+.encounter-board__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.encounter-board__row {
+  @include layout.clickable-row;
+}
+
+.encounter-board__mrn {
+  @include layout.code-cell;
+}
+
+.encounter-board__empty {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
 // --- Pending referrals worklist --------------------------------------------
 
 .pending-referrals {

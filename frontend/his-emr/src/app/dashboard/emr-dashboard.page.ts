@@ -31,10 +31,10 @@ import { EmrDashboard, EncounterTrendPoint, EmrDashboardService } from './emr-da
               <span class="emr-dashboard__stat-hint">Registered and currently active</span>
             </section>
 
-            <section class="emr-dashboard__stat">
+            <section class="emr-dashboard__stat emr-dashboard__stat--link" routerLink="/open-encounters">
               <span class="emr-dashboard__stat-value">{{ d.encountersInProgress }}</span>
               <span class="emr-dashboard__stat-label">Encounters In Progress</span>
-              <span class="emr-dashboard__stat-hint">Open right now across all patients</span>
+              <span class="emr-dashboard__stat-hint">Open the board to see who is in the house</span>
             </section>
 
             <section class="emr-dashboard__stat">

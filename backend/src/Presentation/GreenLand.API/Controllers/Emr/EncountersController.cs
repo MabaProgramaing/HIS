@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Emr.Encounters.Commands.CancelEncounter;
 using GreenLand.Application.Features.Emr.Encounters.Commands.CompleteEncounter;
 using GreenLand.Application.Features.Emr.Encounters.Commands.OpenEncounter;
 using GreenLand.Application.Features.Emr.Encounters.Commands.TransferEncounter;
+using GreenLand.Application.Features.Emr.Encounters.Queries.GetOpenEncounterBoard;
 using GreenLand.Application.Features.Emr.Encounters.Queries.GetEncounterById;
 using GreenLand.Application.Features.Emr.Encounters.Queries.ListEncountersForPatient;
 using GreenLand.Domain.Entities.Emr;
@@ -19,6 +20,13 @@ namespace GreenLand.API.Controllers.Emr;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class EncountersController(ISender sender) : ControllerBase
 {
+    [HttpGet("open-board")]
+    public async Task<IActionResult> GetOpenBoard(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetOpenEncounterBoardQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {

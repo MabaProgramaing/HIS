@@ -1,11 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { Encounter, EncounterDispositionType, OpenEncounterRequest } from './encounter.models';
+import { OpenEncounterBoardItem, Encounter, EncounterDispositionType, OpenEncounterRequest } from './encounter.models';
 
 @Injectable({ providedIn: 'root' })
 export class EncounterService {
   private readonly apiClient = inject(ApiClient);
+
+  getOpenBoard(): Observable<OpenEncounterBoardItem[]> {
+    return this.apiClient.get<OpenEncounterBoardItem[]>('/emr/encounters/open-board');
+  }
 
   listForPatient(patientId: string, afterId: string | null, pageSize = 20): Observable<PaginatedResponse<Encounter>> {
     return this.apiClient.get<PaginatedResponse<Encounter>>(`/emr/encounters/patient/${patientId}`, {
