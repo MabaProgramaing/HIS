@@ -23,6 +23,12 @@ import { AuthService } from '@greenland/his-shared';
           <span class="hr-nav__label">My Approvals</span>
         </a>
       }
+      @if (showEssAccess()) {
+        <a class="hr-nav__link" routerLink="/notifications" routerLinkActive="hr-nav__link--active">
+          <span class="hr-nav__icon" aria-hidden="true">🔔</span>
+          <span class="hr-nav__label">Notifications</span>
+        </a>
+      }
 
       <span class="hr-nav__group-title">Organization</span>
       <a class="hr-nav__link" routerLink="/organizations" routerLinkActive="hr-nav__link--active">
@@ -420,6 +426,10 @@ export class HrNavComponent {
 
   protected readonly showWorkflowAccess = computed(() =>
     (this.authService.currentUser()?.permissions ?? []).includes('hr:workflows:access'),
+  );
+
+  protected readonly showEssAccess = computed(() =>
+    (this.authService.currentUser()?.permissions ?? []).includes('hr:ess:access'),
   );
 
   protected readonly showWorkflowsManage = computed(() =>

@@ -482,6 +482,8 @@ export const appRoutes: Route[] = [
 
       { path: 'my-approvals', loadComponent: () => import('./my-approvals/my-approvals.page').then((m) => m.MyApprovalsPage) },
 
+      { path: 'notifications', loadComponent: () => import('./notifications/notifications.page').then((m) => m.NotificationsPage) },
+
       { path: 'hr-tickets', loadComponent: () => import('./hr-tickets/hr-tickets.page').then((m) => m.HrTicketsPage) },
       {
         path: 'hr-tickets/:id',
