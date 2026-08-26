@@ -583,6 +583,51 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   grid-column: 1 / -1;
 }
 
+// --- EMR dashboard ---------------------------------------------------------
+
+.emr-dashboard {
+  @include layout.page;
+}
+
+.emr-dashboard__header {
+  @include layout.page-header;
+}
+
+.emr-dashboard__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--gl-space-5);
+}
+
+.emr-dashboard__stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-5);
+
+  &--attention {
+    border-inline-start: 4px solid var(--gl-color-danger);
+  }
+}
+
+.emr-dashboard__stat-value {
+  font-size: var(--gl-font-size-2xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.emr-dashboard__stat-label {
+  font-weight: 600;
+}
+
+.emr-dashboard__stat-hint {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
 // --- Note templates admin --------------------------------------------------
 
 .note-templates {
