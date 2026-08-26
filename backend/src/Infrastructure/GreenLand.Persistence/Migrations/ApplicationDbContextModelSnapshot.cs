@@ -3712,6 +3712,58 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("EmploymentContracts", "hr");
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Hr.EndOfServicePolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("DaysPerYear")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("FacilityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacilityId");
+
+                    b.HasIndex("IsDeleted")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("EndOfServicePolicies", "hr");
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Hr.ExpenseClaim", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4201,6 +4253,68 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("OrganizationId");
 
                     b.ToTable("Facilities", "hr");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Hr.FacilityBankAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("BankName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Iban")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacilityId");
+
+                    b.HasIndex("IsDeleted")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("FacilityBankAccounts", "hr");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Hr.FppeEvaluation", b =>
@@ -6458,6 +6572,72 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("Notifications", "hr");
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Hr.NumberingSequence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("FacilityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("NextValue")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Padding")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("SequenceType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacilityId");
+
+                    b.HasIndex("IsDeleted")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("SequenceType", "FacilityId");
+
+                    b.ToTable("NumberingSequences", "hr");
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Hr.OccupationalHealthAssessment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7668,6 +7848,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<string>("DeletedBy")
                         .HasColumnType("text");
 
+                    b.Property<Guid>("FacilityBankAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("GeneratedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -7697,6 +7880,8 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("BatchNumber")
                         .IsUnique();
+
+                    b.HasIndex("FacilityBankAccountId");
 
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
@@ -13759,6 +13944,14 @@ namespace GreenLand.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Hr.EndOfServicePolicy", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Hr.Facility", null)
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Hr.ExpenseClaim", b =>
                 {
                     b.HasOne("GreenLand.Domain.Entities.Hr.CostCenter", null)
@@ -13820,6 +14013,15 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Hr.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Hr.FacilityBankAccount", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Hr.Facility", null)
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -14144,6 +14346,14 @@ namespace GreenLand.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Hr.NumberingSequence", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Hr.Facility", null)
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Hr.OccupationalHealthAssessment", b =>
                 {
                     b.HasOne("GreenLand.Domain.Entities.Hr.Employee", null)
@@ -14344,6 +14554,12 @@ namespace GreenLand.Persistence.Migrations
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Hr.PayrollBankBatch", b =>
                 {
+                    b.HasOne("GreenLand.Domain.Entities.Hr.FacilityBankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("FacilityBankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("GreenLand.Domain.Entities.Hr.PayrollRun", null)
                         .WithMany()
                         .HasForeignKey("PayrollRunId")
@@ -15288,33 +15504,6 @@ namespace GreenLand.Persistence.Migrations
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Shared.AppUser", b =>
                 {
-                    b.OwnsOne("GreenLand.Domain.ValueObjects.ContactInfo", "ContactInfo", b1 =>
-                        {
-                            b1.Property<Guid>("AppUserId")
-                                .HasColumnType("uuid");
-
-                            b1.Property<string>("Email")
-                                .IsRequired()
-                                .HasMaxLength(256)
-                                .HasColumnType("character varying(256)")
-                                .HasColumnName("Email");
-
-                            b1.Property<string>("PhoneNumber")
-                                .HasMaxLength(32)
-                                .HasColumnType("character varying(32)")
-                                .HasColumnName("PhoneNumber");
-
-                            b1.HasKey("AppUserId");
-
-                            b1.HasIndex("Email")
-                                .IsUnique();
-
-                            b1.ToTable("AppUsers", "shared");
-
-                            b1.WithOwner()
-                                .HasForeignKey("AppUserId");
-                        });
-
                     b.OwnsOne("GreenLand.Domain.ValueObjects.PersonName", "Name", b1 =>
                         {
                             b1.Property<Guid>("AppUserId")
@@ -15338,6 +15527,33 @@ namespace GreenLand.Persistence.Migrations
                                 .HasColumnName("MiddleName");
 
                             b1.HasKey("AppUserId");
+
+                            b1.ToTable("AppUsers", "shared");
+
+                            b1.WithOwner()
+                                .HasForeignKey("AppUserId");
+                        });
+
+                    b.OwnsOne("GreenLand.Domain.ValueObjects.ContactInfo", "ContactInfo", b1 =>
+                        {
+                            b1.Property<Guid>("AppUserId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Email")
+                                .IsRequired()
+                                .HasMaxLength(256)
+                                .HasColumnType("character varying(256)")
+                                .HasColumnName("Email");
+
+                            b1.Property<string>("PhoneNumber")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("PhoneNumber");
+
+                            b1.HasKey("AppUserId");
+
+                            b1.HasIndex("Email")
+                                .IsUnique();
 
                             b1.ToTable("AppUsers", "shared");
 

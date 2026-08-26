@@ -1,4 +1,5 @@
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
@@ -212,7 +213,13 @@ public static class IdentitySeeder
         ("hr:workflows:manage", "Configure Generic Workflow Engine definitions, reassign steps, and trigger SLA evaluation."),
         ("hr:workflows:access", "Decide workflow steps assigned to you, delegate your approvals, and view your pending approvals."),
         ("hr:business-rules:manage", "Configure Business Rule Engine definitions."),
-        ("hr:integration-hub:read", "View the Integration Hub message log (event-driven HR integration audit trail, spec §137).")
+        ("hr:integration-hub:read", "View the Integration Hub message log (event-driven HR integration audit trail, spec §137)."),
+        ("hr:facility-bank-accounts:read", "View facility bank accounts (spec §129 multi-hospital bank account variance)."),
+        ("hr:facility-bank-accounts:write", "Create, update, and activate/deactivate facility bank accounts."),
+        ("hr:numbering-sequences:read", "View numbering sequences (spec §129 auto-numbering for employee/requisition/payroll batch numbers)."),
+        ("hr:numbering-sequences:write", "Create, update, and activate/deactivate numbering sequences."),
+        ("hr:end-of-service-policies:read", "View end-of-service policies (spec §130 configurable gratuity days-per-year)."),
+        ("hr:end-of-service-policies:write", "Create, update, and activate/deactivate end-of-service policies.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
@@ -290,7 +297,40 @@ public static class IdentitySeeder
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        await SeedDefaultNumberingSequencesAsync(dbContext, cancellationToken);
+
         await SeedBootstrapAdminAsync(dbContext, passwordHasher, configuration, administrator, logger, cancellationToken);
+    }
+
+    private static readonly (NumberingSequenceType Type, string Prefix, int Padding)[] DefaultNumberingSequences =
+    [
+        (NumberingSequenceType.EmployeeNumber, "EMP-", 5),
+        (NumberingSequenceType.RequisitionNumber, "REQ-", 5),
+        (NumberingSequenceType.PayrollBatchNumber, "BATCH-", 5)
+    ];
+
+    /// <summary>
+    /// Spec §129 "Numbering Sequences" -- a company-wide (FacilityId null) default for each of the three
+    /// numbered fields this phase made optional (Employee/Requisition/PayrollBankBatch), so a fresh dev
+    /// environment doesn't immediately hit "no numbering sequence configured" the first time a caller omits
+    /// the number. Idempotent like every other block in this seeder: only adds what's missing.
+    /// </summary>
+    private static async Task SeedDefaultNumberingSequencesAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var existingTypes = await dbContext.NumberingSequences
+            .Where(s => s.FacilityId == null)
+            .Select(s => s.SequenceType)
+            .ToListAsync(cancellationToken);
+
+        var missing = DefaultNumberingSequences.Where(d => !existingTypes.Contains(d.Type)).ToList();
+
+        if (missing.Count == 0)
+            return;
+
+        foreach (var (type, prefix, padding) in missing)
+            dbContext.NumberingSequences.Add(NumberingSequence.Create(null, type, prefix, padding));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

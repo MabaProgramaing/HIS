@@ -340,5 +340,11 @@ public interface IApplicationDbContext
 
     DbSet<IntegrationMessageLog> IntegrationMessageLogs { get; }
 
+    DbSet<FacilityBankAccount> FacilityBankAccounts { get; }
+
+    DbSet<NumberingSequence> NumberingSequences { get; }
+
+    DbSet<EndOfServicePolicy> EndOfServicePolicies { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

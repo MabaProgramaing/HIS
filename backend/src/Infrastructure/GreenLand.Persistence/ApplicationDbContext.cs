@@ -344,6 +344,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<IntegrationMessageLog> IntegrationMessageLogs => Set<IntegrationMessageLog>();
 
+    public DbSet<FacilityBankAccount> FacilityBankAccounts => Set<FacilityBankAccount>();
+
+    public DbSet<NumberingSequence> NumberingSequences => Set<NumberingSequence>();
+
+    public DbSet<EndOfServicePolicy> EndOfServicePolicies => Set<EndOfServicePolicy>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

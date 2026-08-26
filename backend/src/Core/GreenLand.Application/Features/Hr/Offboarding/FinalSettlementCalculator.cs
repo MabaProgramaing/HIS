@@ -39,24 +39,21 @@ namespace GreenLand.Application.Features.Hr.Offboarding;
 /// this codebase (spec §95's asset tracking never added one), so there is no real number to sum even though
 /// spec §99 asks for one "if legally permissible" -- an honest gap, not a fabricated placeholder.
 ///
-/// End-of-Service Benefit uses <see cref="EndOfServiceDaysPerYear"/> days' pay per completed year of
-/// service, tenure measured from <see cref="Employee.OriginalHireDate"/> to <see cref="OffboardingCase.LastWorkingDate"/>
+/// End-of-Service Benefit uses <see cref="EndOfServicePolicy.DaysPerYear"/> days' pay per completed year of
+/// service (spec §130 "End-of-Service"), resolved from an active <see cref="EndOfServicePolicy"/> for the
+/// employee's facility, falling back to an active company-wide policy (<c>FacilityId == null</c>), falling
+/// back to <see cref="EndOfServiceDaysPerYear"/> (21m, this build's original hardcoded default) only when no
+/// policy exists anywhere -- preserving today's exact behavior for a fresh/unconfigured environment. Tenure
+/// is measured from <see cref="Employee.OriginalHireDate"/> to <see cref="OffboardingCase.LastWorkingDate"/>
 /// minus any <see cref="ServiceBreak"/> days flagged <see cref="ServiceBreak.CountsAgainstEndOfService"/> --
 /// this build's one real, in-scope consumer of that flag (see the entity's own doc-comment on why every
-/// other calculator is deliberately left alone). No EOS policy configuration entity exists anywhere in this
-/// codebase, so this is a simple, transparently-documented default formula (a common regional gratuity
-/// convention: N days' basic pay per completed year), not a configurable rules engine -- matching this
-/// build's "fixed fields, never a DSL" precedent already used for <see cref="EmployeeLoan"/>'s flat-interest
-/// formula.
+/// other calculator is deliberately left alone). Deliberately minimal -- one rate, no tiered brackets by
+/// years of service -- matching this build's "fixed fields, never a DSL" precedent already used for
+/// <see cref="EmployeeLoan"/>'s flat-interest formula.
 /// </summary>
 public static class FinalSettlementCalculator
 {
     public const decimal EndOfServiceDaysPerYear = 21m;
-
-    public const string EndOfServiceNote =
-        "21 days' basic daily pay per completed year of service (from OriginalHireDate, less any ServiceBreak days flagged " +
-        "CountsAgainstEndOfService) -- a common regional end-of-service gratuity convention. No EOS policy configuration " +
-        "entity exists anywhere in this codebase, so this is a documented default formula, not a configurable rules engine.";
 
     public const string AssetLiabilitiesNote =
         "Not tracked: EmployeeAsset (spec §95) has no cost/value field anywhere in this codebase, so there is no real " +
@@ -186,7 +183,31 @@ public static class FinalSettlementCalculator
 
         tenureDays = Math.Max(0, tenureDays);
         var completedYears = tenureDays / 365;
-        var endOfServiceBenefit = Math.Round(completedYears * EndOfServiceDaysPerYear * dailyRate, 2, MidpointRounding.AwayFromZero);
+
+        // Spec §130 "End-of-Service": an active facility-specific policy wins, then an active company-wide
+        // one, then this build's original hardcoded 21m -- preserving today's exact result for anyone with
+        // no policy configured at all.
+        var facilityPolicy = facilityId is not null
+            ? await dbContext.EndOfServicePolicies.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.FacilityId == facilityId && p.IsActive, cancellationToken)
+            : null;
+
+        var companyWidePolicy = facilityPolicy is null
+            ? await dbContext.EndOfServicePolicies.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.FacilityId == null && p.IsActive, cancellationToken)
+            : null;
+
+        var endOfServiceDaysPerYear = facilityPolicy?.DaysPerYear ?? companyWidePolicy?.DaysPerYear ?? EndOfServiceDaysPerYear;
+
+        var endOfServiceNote =
+            $"{endOfServiceDaysPerYear:0.##} days' basic daily pay per completed year of service (from OriginalHireDate, less any " +
+            "ServiceBreak days flagged CountsAgainstEndOfService) -- " + (facilityPolicy is not null
+                ? "from this employee's facility-specific EndOfServicePolicy."
+                : companyWidePolicy is not null
+                    ? "from the active company-wide EndOfServicePolicy."
+                    : "this build's original default (no EndOfServicePolicy configured), a common regional end-of-service gratuity convention.");
+
+        var endOfServiceBenefit = Math.Round(completedYears * endOfServiceDaysPerYear * dailyRate, 2, MidpointRounding.AwayFromZero);
 
         const decimal bonuses = 0m;
         const decimal allowances = 0m;
@@ -209,7 +230,7 @@ public static class FinalSettlementCalculator
             allowances,
             completedYears,
             endOfServiceBenefit,
-            EndOfServiceNote,
+            endOfServiceNote,
             loans,
             deductions,
             null,

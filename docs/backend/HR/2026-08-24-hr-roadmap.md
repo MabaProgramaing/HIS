@@ -2661,3 +2661,98 @@ doesn't exist in this dev environment — documented here rather than faked.
 ### Next up: a frontend Integration Hub monitoring page (the one piece of Phase 17 still backend-only), then
 Phase 18 — Multi-hospital & Localization (§129–130): multi-facility policy variance, Arabic/English/RTL,
 configurable country rules.
+
+### 2026-08-26 — Phase 18 (backend): Multi-hospital & Localization (§129-130) — done
+
+A read-only scoping audit checked all 8 §129 multi-hospital variance points and all ~12 §130 localization
+points against the real codebase. Most were already genuinely covered per-facility (Departments via
+`OrgUnit.FacilityId`, Payroll Policies via `PayrollComponent.FacilityId`, Leave Policies via `LeavePolicy.FacilityId`,
+Holiday Calendars via `PublicHoliday.FacilityId`, Shift Rules via `Shift.FacilityId`, Cost Centers via
+`CostCenter.FacilityId`, Timezone via `Facility.TimeZone`) -- left untouched. Full Arabic UI translation,
+app-level RTL, currency/date-format localization, and a generic Tax/Social-Security/Pension rules engine are
+all explicitly deferred as too large for one pass. This pass closed the three real, tractable gaps the audit
+found:
+
+**§129 "Bank Accounts"**: `PayrollBankBatch.BankName` was a free-text string typed fresh per batch, with no
+persisted record of which bank account a facility actually disburses payroll from (separate from
+`Employee.BankAccountNumber`/`BankName`, the *receiving* employee account, already correctly snapshotted).
+Added `FacilityBankAccount` (`FacilityId`, `BankName`, `AccountNumber`, `Iban?`, `IsActive` -- a facility can
+have more than one, e.g. per currency/purpose) with lean Create/Update/SetActive/List CQRS, matching
+`CostCenter`'s own shape. `GeneratePayrollBankBatchCommand` now takes a required `FacilityBankAccountId`
+instead of a free-text `BankName`: the handler resolves the run's facility, requires an active
+`FacilityBankAccount` belonging to that exact facility, and fails cleanly (`PayrollBankBatch.NoFacility` /
+`InvalidFacilityBankAccount` / `FacilityBankAccountMismatch` / `NoActiveFacilityBankAccount`, all 4xx, never a
+500) when none qualifies. `PayrollBankBatch` gained a live `FacilityBankAccountId` FK alongside its existing
+`BankName`, now populated as a frozen snapshot of the resolved account's name at generation time -- the same
+snapshot-for-history principle as `PayrollBankPaymentLine.BankAccountNumberSnapshot`.
+
+**§129 "Numbering Sequences"**: `EmployeeNumber`, `RequisitionNumber`, and `PayrollBankBatch.BatchNumber` were
+all caller-supplied with no generator anywhere. Added `NumberingSequence` (`FacilityId?` -- null means
+company-wide, matching `PayrollComponent`/`LeavePolicy`'s own nullable-FacilityId convention --
+`SequenceType` enum, `Prefix`, `NextValue`, `Padding`) with a `GenerateNext()` domain method
+(`{Prefix}{NextValue:D{Padding}}`, then increments). Concurrency safety for "two simultaneous callers must
+never collide" relies on this entity's own `RowVersion` optimistic-concurrency token plus each numbered
+column's existing unique index -- the same DB-level guarantee this codebase already leaned on for
+`PayrollBankBatch.BatchNumber`'s own uniqueness check, not a bespoke distributed lock. A shared
+`NumberingSequenceResolver` static helper (facility-specific sequence wins, falling back to company-wide,
+failing cleanly if neither exists) is called from all three handlers. **Critical compatibility**: all three
+fields became optional (`string?`) rather than required-absent -- an explicit value from any existing caller
+is used as-is unchanged, proven by a dedicated backward-compatibility test in each handler's test suite.
+Seeded a default company-wide sequence for all three types (`EMP-`/`REQ-`/`BATCH-`, padding 5) in
+`IdentitySeeder` so a fresh dev environment doesn't immediately hit the "no sequence configured" failure path.
+
+**§130 "End-of-Service"**: `FinalSettlementCalculator.EndOfServiceDaysPerYear` was a hardcoded `21m` constant,
+documented in its own comment as "a common regional convention," not configurable. Added `EndOfServicePolicy`
+(`FacilityId?`, `DaysPerYear`, defaulting to `21m`) with lean Create/Update/SetActive/List CQRS mirroring
+`LeavePolicy`'s shape -- deliberately minimal, no tiered brackets by years of service. `FinalSettlementCalculator.ComputeAsync`
+now resolves an active facility-specific policy first, then an active company-wide one, then falls back to the
+original `21m` only when neither exists -- preserving today's exact result for every already-passing test and
+every unconfigured environment. The returned `EndOfServiceFormulaNote` now states which of the three sources
+was actually used, rather than a fixed string.
+
+New permissions: `hr:facility-bank-accounts:{read,write}`, `hr:numbering-sequences:{read,write}`,
+`hr:end-of-service-policies:{read,write}`.
+
+**Verification**: `dotnet build` clean (0 errors, only 2 pre-existing unrelated NuGet-advisory warnings);
+`dotnet test` clean both before and after -- 383→392 Domain (+9: `NumberingSequenceTests` covering `Create`
+validation and `GenerateNext`'s format/increment/zero-padding behavior), 156→173 Application (+17: `HireEmployeeCommandHandlerTests`
+(no-number-no-sequence failure, company-wide generation+increment across two hires, facility-specific-beats-company-wide,
+explicit-number-preserved-and-sequence-untouched), `CreateRequisitionCommandHandlerTests` (same three shapes),
+`GeneratePayrollBankBatchCommandHandlerTests` (success snapshot, no-facility/unknown-account/facility-mismatch/inactive-account
+all clean 4xx, auto-generated batch number), `FinalSettlementCalculatorTests` (facility-specific policy wins,
+company-wide fallback, no-policy-anywhere falls back to the original 21m, an inactive facility policy is
+correctly skipped over)). Migration `AddHrMultiHospitalLocalization` applied to the real local Postgres;
+`hr.FacilityBankAccounts`/`hr.NumberingSequences`/`hr.EndOfServicePolicies` and `PayrollBankBatches.FacilityBankAccountId`
+confirmed via `psql` with their FKs/indexes (verified zero pre-existing `PayrollBankBatches` rows before adding
+the new NOT NULL FK column, so no backfill risk).
+
+Full real HTTP walkthrough against the running API (fresh org/2-facility/job/position chain): created a
+`FacilityBankAccount` for Facility A, drove a payroll run for Facility A through to `Locked`, generated a bank
+batch referencing that account with no `batchNumber` supplied -- confirmed the batch's `bankName` snapshot
+exactly matched the account's `bankName`, and `batchNumber` auto-generated as `P18BATCH-001` from a
+facility-scoped `PayrollBatchNumber` sequence; then attempted a batch for Facility B's own locked run using
+Facility A's account -- got a clean `400 PayrollBankBatch.FacilityBankAccountMismatch` (not a 500). Created a
+facility-scoped `EmployeeNumber` sequence (`P18EMP-`, padding 4) for Facility A: hired an employee with no
+`employeeNumber` and got `P18EMP-0001`, hired a second and got `P18EMP-0002` (increment confirmed), hired a
+third with an explicit `employeeNumber` and got that exact value back unchanged (backward compatibility
+confirmed). Created an `EndOfServicePolicy` for Facility A at 30 days/year, hired an employee there with a
+controlled 3-year tenure and a 3,100 base salary (daily rate exactly 100.00), and confirmed the final-settlement
+preview's `endOfServiceBenefit` was exactly 9,000.00 (3 × 30 × 100) with a note naming the facility-specific
+policy as the source; ran the identical scenario for an employee in Facility B (no policy configured anywhere)
+and confirmed it fell all the way back to 6,300.00 (3 × 21 × 100, the original hardcoded default), proving the
+fallback preserves pre-existing behavior exactly.
+
+**Test data cleanup**: every organization/facility/job-family/job/org-unit/position/employee/`FacilityBankAccount`/
+`NumberingSequence`/`EndOfServicePolicy` created deactivated via its existing `.../active` toggle, confirmed via
+`psql` (all `IsActive = false`; also caught and deactivated one stray `Organization` row left over from an
+earlier debugging attempt at this same script, before its unique-code suffix was added). The 2 `Locked`
+`PayrollRun`s, their 2 generated `PayrollBankBatch`es, and the 2 `OffboardingCase`s created along the way have
+no delete/deactivate path in this codebase by design (spec §128 "business actions instead of deletion" for
+payroll/offboarding results) -- left in place as honest residue, matching Phase 16/17's own precedent of
+leaving a `Locked`/`Finalized` run and a `Terminated` employee in place. The 3 default company-wide numbering
+sequences seeded by this phase's own `IdentitySeeder` change are real, permanent configuration, not test data,
+and were correctly left active.
+
+**Phase 18 (backend) is complete for the scope this phase's own audit established.** Frontend admin screens
+for the three new entities, and the explicitly-deferred localization/tax-engine work, remain open for a future
+pass.
