@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { DIAGNOSIS_TYPE_OPTIONS, Diagnosis, DiagnosisType } from '../../diagnoses/diagnosis.models';
+import { DiagnosisStatus, DIAGNOSIS_TYPE_OPTIONS, Diagnosis, DiagnosisType } from '../../diagnoses/diagnosis.models';
 import { DiagnosisService } from '../../diagnoses/diagnosis.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
@@ -59,7 +59,7 @@ import { EncounterService } from '../../encounters/encounter.service';
         } @else {
           <p-table [value]="diagnoses()">
             <ng-template #header>
-              <tr><th>Date</th><th>Type</th><th>Code</th><th>Clinical Text</th><th>Status</th></tr>
+              <tr><th>Date</th><th>Type</th><th>Code</th><th>Clinical Text</th><th>Status</th><th>Actions</th></tr>
             </ng-template>
             <ng-template #body let-diagnosis>
               <tr>
@@ -68,6 +68,12 @@ import { EncounterService } from '../../encounters/encounter.service';
                 <td>{{ diagnosis.codeSystem }}:{{ diagnosis.code }}</td>
                 <td>{{ diagnosis.clinicalText }}</td>
                 <td>{{ diagnosis.status }}</td>
+                <td>
+                  @if (diagnosis.status === 'Active') {
+                    <gl-button variant="secondary" (pressed)="updateStatus(diagnosis, 'Resolved')">Resolve</gl-button>
+                    <gl-button variant="ghost" (pressed)="updateStatus(diagnosis, 'RuledOut')">Rule Out</gl-button>
+                  }
+                </td>
               </tr>
             </ng-template>
           </p-table>
@@ -114,6 +120,16 @@ export class DiagnosesTabComponent implements OnInit {
 
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
       this.encounters.set([...page.items]);
+    });
+  }
+
+  protected updateStatus(diagnosis: Diagnosis, status: DiagnosisStatus): void {
+    this.diagnosisService.updateStatus(diagnosis.id, status).subscribe({
+      next: () => {
+        this.toastService.success(status === 'Resolved' ? 'Diagnosis resolved.' : 'Diagnosis ruled out.');
+        this.load(true);
+      },
+      error: () => this.toastService.error('Failed to update the diagnosis status.'),
     });
   }
 
