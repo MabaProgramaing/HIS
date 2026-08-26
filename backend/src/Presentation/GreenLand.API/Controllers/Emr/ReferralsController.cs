@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Emr.Referrals.Commands.CancelReferral;
 using GreenLand.Application.Features.Emr.Referrals.Commands.CompleteReferral;
 using GreenLand.Application.Features.Emr.Referrals.Commands.CreateReferral;
 using GreenLand.Application.Features.Emr.Referrals.Commands.DeclineReferral;
+using GreenLand.Application.Features.Emr.Referrals.Queries.GetPendingReferralWorklist;
 using GreenLand.Application.Features.Emr.Referrals.Queries.ListReferralsForPatient;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
@@ -18,6 +19,13 @@ namespace GreenLand.API.Controllers.Emr;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class ReferralsController(ISender sender) : ControllerBase
 {
+    [HttpGet("pending-worklist")]
+    public async Task<IActionResult> GetPendingWorklist(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPendingReferralWorklistQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(
         Guid patientId, [FromQuery] ReferralStatus? status, [FromQuery] Guid? afterId, [FromQuery] int pageSize, CancellationToken cancellationToken)

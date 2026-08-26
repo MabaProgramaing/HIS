@@ -59,10 +59,10 @@ import { EmrDashboard, EncounterTrendPoint, EmrDashboardService } from './emr-da
               <span class="emr-dashboard__stat-hint">Decision-support alerts awaiting a response</span>
             </section>
 
-            <section class="emr-dashboard__stat">
+            <section class="emr-dashboard__stat emr-dashboard__stat--link" routerLink="/pending-referrals">
               <span class="emr-dashboard__stat-value">{{ d.pendingReferrals }}</span>
               <span class="emr-dashboard__stat-label">Pending Referrals</span>
-              <span class="emr-dashboard__stat-hint">Referred but not yet accepted</span>
+              <span class="emr-dashboard__stat-hint">Open the worklist to decide on them</span>
             </section>
           </div>
         }

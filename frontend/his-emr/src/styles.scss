@@ -612,6 +612,35 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   font-size: var(--gl-font-size-sm);
 }
 
+// --- Pending referrals worklist --------------------------------------------
+
+.pending-referrals {
+  @include layout.page;
+}
+
+.pending-referrals__header {
+  @include layout.page-header;
+}
+
+.pending-referrals__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.pending-referrals__row {
+  @include layout.clickable-row;
+}
+
+.pending-referrals__mrn {
+  @include layout.code-cell;
+}
+
+.pending-referrals__empty {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
 // --- EMR dashboard ---------------------------------------------------------
 
 .emr-dashboard {
