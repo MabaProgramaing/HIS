@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { TabsModule } from 'primeng/tabs';
 import { AppShellLayoutComponent, ButtonComponent, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
@@ -215,7 +215,7 @@ type ChartTab =
           <div class="patient-chart__content no-print">
             @switch (activeTab()) {
               @case ('overview') {
-                <his-emr-overview-tab [patientId]="id" />
+                <his-emr-overview-tab [patientId]="id" (openTab)="openTab($event)" />
               }
               @case ('encounters') {
                 <his-emr-encounters-tab [patientId]="id" />
@@ -307,6 +307,7 @@ export class PatientChartPage {
   private readonly vitalSignsService = inject(VitalSignsService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly patient = signal<Patient | null>(null);
   protected readonly activeTab = signal<ChartTab>('overview');
@@ -349,8 +350,18 @@ export class PatientChartPage {
 
   protected onTabChange(value: string | number | undefined): void {
     if (value !== undefined) {
-      this.activeTab.set(value as ChartTab);
+      this.openTab(value as ChartTab);
     }
+  }
+
+  // Keeps the active tab in the URL so a refresh or shared link lands on the same tab.
+  protected openTab(tab: string): void {
+    if (!this.tabs.some((candidate) => candidate.key === tab)) {
+      return;
+    }
+
+    this.activeTab.set(tab as ChartTab);
+    this.router.navigate([], { relativeTo: this.route, queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected readonly tabs: { key: ChartTab; label: string }[] = [
@@ -387,6 +398,12 @@ export class PatientChartPage {
   constructor() {
     if (this.patientId) {
       this.patientService.getById(this.patientId).subscribe((patient) => this.patient.set(patient));
+    }
+
+    const requestedTab = this.route.snapshot.queryParamMap.get('tab');
+
+    if (requestedTab && this.tabs.some((tab) => tab.key === requestedTab)) {
+      this.activeTab.set(requestedTab as ChartTab);
     }
   }
 }
