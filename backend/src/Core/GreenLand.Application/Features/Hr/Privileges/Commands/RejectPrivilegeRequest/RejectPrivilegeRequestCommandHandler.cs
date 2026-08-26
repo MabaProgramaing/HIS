@@ -24,6 +24,9 @@ public sealed class RejectPrivilegeRequestCommandHandler(IUnitOfWork unitOfWork,
         if (!approverExists)
             return Result.Failure(Error.Validation("PrivilegeRequest.InvalidApprover", "The specified approver does not exist."));
 
+        if (request.ApproverId == privilegeRequest.EmployeeId)
+            return Result.Failure(Error.Forbidden("PrivilegeRequest.CannotApproveOwnRequest", "You cannot reject your own privilege request."));
+
         var stage = privilegeRequest.CurrentApprovalStage.Value;
 
         privilegeRequest.Reject();

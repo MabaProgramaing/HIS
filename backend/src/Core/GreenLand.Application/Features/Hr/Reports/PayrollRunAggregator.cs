@@ -60,6 +60,14 @@ public static class PayrollRunAggregator
         return previous is null ? null : await GetRunTotalsAsync(dbContext, previous.Id, cancellationToken);
     }
 
+    /// <summary>Run-over-run percentage change of <paramref name="current"/> against <paramref name="previous"/>,
+    /// rounded to 1 decimal place; <c>null</c> when there is no usable baseline (no previous run, or a
+    /// previous value of zero would make the percentage meaningless). The one variance formula this build
+    /// has -- shared by the on-demand Payroll Variance report (spec §113) and the active variance gate
+    /// (spec §179) so the two never compute a different number for the same run.</summary>
+    public static decimal? CalculateVariancePercent(decimal current, decimal? previous) =>
+        previous is null or 0 ? null : Math.Round((current - previous.Value) * 100m / previous.Value, 1);
+
     public static async Task<List<PayrollRunTotalsDto>> GetRecentRunTotalsAsync(
         IApplicationDbContext dbContext, Guid? facilityId, int count, CancellationToken cancellationToken)
     {

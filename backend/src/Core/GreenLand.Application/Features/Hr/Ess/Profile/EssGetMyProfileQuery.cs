@@ -19,7 +19,7 @@ public sealed record EssGetMyProfileQuery : IQuery<Result<EmployeeDto>>, IRequir
     public string PermissionCode => "hr:ess:access";
 }
 
-public sealed class EssGetMyProfileQueryHandler(ICurrentEmployeeResolver employeeResolver, IApplicationDbContext dbContext)
+public sealed class EssGetMyProfileQueryHandler(ICurrentEmployeeResolver employeeResolver, IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<EssGetMyProfileQuery, Result<EmployeeDto>>
 {
     public async Task<Result<EmployeeDto>> Handle(EssGetMyProfileQuery request, CancellationToken cancellationToken)
@@ -29,6 +29,6 @@ public sealed class EssGetMyProfileQueryHandler(ICurrentEmployeeResolver employe
         if (employeeResult.IsFailure)
             return Result.Failure<EmployeeDto>(employeeResult.FirstError);
 
-        return await new GetEmployeeByIdQueryHandler(dbContext).Handle(new GetEmployeeByIdQuery(employeeResult.Value.Id), cancellationToken);
+        return await new GetEmployeeByIdQueryHandler(dbContext, currentUser).Handle(new GetEmployeeByIdQuery(employeeResult.Value.Id), cancellationToken);
     }
 }

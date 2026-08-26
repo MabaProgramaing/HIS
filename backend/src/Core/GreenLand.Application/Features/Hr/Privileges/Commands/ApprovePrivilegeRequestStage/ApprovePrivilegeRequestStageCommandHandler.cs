@@ -30,6 +30,9 @@ public sealed class ApprovePrivilegeRequestStageCommandHandler(IUnitOfWork unitO
         if (!approverExists)
             return Result.Failure(Error.Validation("PrivilegeRequest.InvalidApprover", "The specified approver does not exist."));
 
+        if (request.ApproverId == privilegeRequest.EmployeeId)
+            return Result.Failure(Error.Forbidden("PrivilegeRequest.CannotApproveOwnRequest", "You cannot approve your own privilege request."));
+
         var stage = privilegeRequest.CurrentApprovalStage.Value;
         var now = dateTimeProvider.UtcNow;
 

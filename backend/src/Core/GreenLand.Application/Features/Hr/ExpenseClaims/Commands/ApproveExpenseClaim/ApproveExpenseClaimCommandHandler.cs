@@ -22,6 +22,9 @@ public sealed class ApproveExpenseClaimCommandHandler(IUnitOfWork unitOfWork, ID
         if (await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is null)
             return Result.Failure(Error.Validation("ExpenseClaim.InvalidApprover", "The specified approver does not exist."));
 
+        if (request.ApproverId == claim.EmployeeId)
+            return Result.Failure(Error.Forbidden("ExpenseClaim.CannotApproveOwnRequest", "You cannot approve your own expense claim."));
+
         var stage = claim.CurrentStage.Value;
         var now = dateTimeProvider.UtcNow;
 

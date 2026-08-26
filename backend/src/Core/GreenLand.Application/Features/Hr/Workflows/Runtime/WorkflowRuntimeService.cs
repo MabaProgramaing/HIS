@@ -297,9 +297,7 @@ public sealed class WorkflowRuntimeService(IApplicationDbContext dbContext, IUni
         if (instance is null)
             return [];
 
-        var baseApprovers = stepInstance.OverrideApproverEmployeeId is { } overrideId
-            ? [overrideId]
-            : await ResolveSourceApproversAsync(stepDefinition, instance.RequesterEmployeeId, cancellationToken);
+        var baseApprovers = await ResolveApproverPoolAsync(stepInstance, stepDefinition, instance.RequesterEmployeeId, cancellationToken);
 
         if (baseApprovers.Count == 0)
             return [];
@@ -401,9 +399,13 @@ public sealed class WorkflowRuntimeService(IApplicationDbContext dbContext, IUni
     private async Task<bool> IsEligibleApproverAsync(
         WorkflowStepInstance stepInstance, WorkflowStepDefinition stepDefinition, Guid requesterEmployeeId, Guid callerEmployeeId, CancellationToken cancellationToken)
     {
-        var baseApprovers = stepInstance.OverrideApproverEmployeeId is { } overrideId
-            ? [overrideId]
-            : await ResolveSourceApproversAsync(stepDefinition, requesterEmployeeId, cancellationToken);
+        // A requester can never decide their own workflow step (spec §178 maker-checker) -- checked
+        // up front so it also blocks a requester who received the step via delegation from a genuine
+        // approver, not just one who resolved into the base pool directly.
+        if (callerEmployeeId == requesterEmployeeId)
+            return false;
+
+        var baseApprovers = await ResolveApproverPoolAsync(stepInstance, stepDefinition, requesterEmployeeId, cancellationToken);
 
         if (baseApprovers.Count == 0)
             return false;
@@ -416,6 +418,23 @@ public sealed class WorkflowRuntimeService(IApplicationDbContext dbContext, IUni
         return await dbContext.WorkflowDelegations.AsNoTracking()
             .Where(d => d.IsActive && d.DelegateEmployeeId == callerEmployeeId && d.StartDate <= today && d.EndDate >= today)
             .AnyAsync(d => baseApprovers.Contains(d.DelegatorEmployeeId), cancellationToken);
+    }
+
+    /// <summary>Resolves the raw approver pool for a step (override approver, or the configured source
+    /// type) and removes the workflow's own requester from it -- a requester can never end up eligible to
+    /// decide their own step, regardless of which <see cref="WorkflowApproverSourceType"/> would otherwise
+    /// have placed them there (role membership, a manager-hierarchy self-loop, a department-head self-match,
+    /// or a manual override naming them directly).</summary>
+    private async Task<HashSet<Guid>> ResolveApproverPoolAsync(
+        WorkflowStepInstance stepInstance, WorkflowStepDefinition stepDefinition, Guid requesterEmployeeId, CancellationToken cancellationToken)
+    {
+        var approvers = stepInstance.OverrideApproverEmployeeId is { } overrideId
+            ? [overrideId]
+            : await ResolveSourceApproversAsync(stepDefinition, requesterEmployeeId, cancellationToken);
+
+        approvers.Remove(requesterEmployeeId);
+
+        return approvers;
     }
 
     private async Task<HashSet<Guid>> ResolveSourceApproversAsync(WorkflowStepDefinition stepDefinition, Guid requesterEmployeeId, CancellationToken cancellationToken)

@@ -23,6 +23,9 @@ public sealed class RejectLeaveRequestCommandHandler(IUnitOfWork unitOfWork, IDa
         if (await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is null)
             return Result.Failure(Error.Validation("LeaveRequest.InvalidApprover", "The specified approver does not exist."));
 
+        if (request.ApproverId == leaveRequest.EmployeeId)
+            return Result.Failure(Error.Forbidden("LeaveRequest.CannotApproveOwnRequest", "You cannot reject your own leave request."));
+
         var stage = leaveRequest.CurrentStage.Value;
         var now = dateTimeProvider.UtcNow;
         var totalDays = leaveRequest.TotalDays;

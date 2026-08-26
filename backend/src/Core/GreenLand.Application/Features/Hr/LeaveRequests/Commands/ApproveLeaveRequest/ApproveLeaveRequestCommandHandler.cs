@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Hr.Attendance;
 using GreenLand.Application.Features.Hr.LeaveBalances;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.LeaveRequests.Commands.ApproveLeaveRequest;
 
@@ -32,8 +33,23 @@ public sealed class ApproveLeaveRequestCommandHandler(
         if (await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is null)
             return Result.Failure(Error.Validation("LeaveRequest.InvalidApprover", "The specified approver does not exist."));
 
+        if (request.ApproverId == leaveRequest.EmployeeId)
+            return Result.Failure(Error.Forbidden("LeaveRequest.CannotApproveOwnRequest", "You cannot approve your own leave request."));
+
         var stage = leaveRequest.CurrentStage.Value;
         var now = dateTimeProvider.UtcNow;
+
+        // Only the transition that actually reaches Approved needs the payroll-lock check -- an
+        // intermediate stage advance (Manager Review clearing into HR Review) does not yet touch anything
+        // payroll has already paid out.
+        var reachesFinalApproval = stage != LeaveRequestApprovalStage.ManagerReview || !leaveRequest.RequiresHrApproval;
+
+        if (reachesFinalApproval && await IsPayrollPeriodLockedAsync(leaveRequest, cancellationToken))
+        {
+            return Result.Failure(Error.Conflict(
+                "LeaveRequest.PayrollPeriodLocked",
+                "This leave request falls within a payroll period that has already been locked or posted, and can no longer be approved."));
+        }
 
         leaveRequest.AdvanceApproval();
         repository.Update(leaveRequest);
@@ -85,5 +101,24 @@ public sealed class ApproveLeaveRequestCommandHandler(
         }
 
         return Result.Success();
+    }
+
+    /// <summary>Spec §183 financial period locking: an employee's facility (resolved the same way
+    /// <see cref="GreenLand.Application.Features.Hr.PayrollRuns.PayrollCalculationRunner"/> does, via their
+    /// current <see cref="Position"/>) is cross-checked against every <see cref="PayrollRun"/> already
+    /// <see cref="PayrollRunStatus.Locked"/> or <see cref="PayrollRunStatus.Posted"/> whose pay period
+    /// overlaps this request's dates -- a facility-scoped run only blocks its own facility, a company-wide
+    /// run (<c>FacilityId == null</c>) blocks everyone.</summary>
+    private async Task<bool> IsPayrollPeriodLockedAsync(LeaveRequest leaveRequest, CancellationToken cancellationToken)
+    {
+        var employee = await unitOfWork.Repository<Employee>().GetByIdAsync(leaveRequest.EmployeeId, cancellationToken);
+        var position = employee is null ? null : await unitOfWork.Repository<Position>().GetByIdAsync(employee.CurrentPositionId, cancellationToken);
+        var facilityId = position?.FacilityId;
+
+        return await dbContext.PayrollRuns.AsNoTracking().AnyAsync(
+            r => (r.Status == PayrollRunStatus.Locked || r.Status == PayrollRunStatus.Posted)
+                && (r.FacilityId == null || r.FacilityId == facilityId)
+                && r.PayPeriodStart <= leaveRequest.EndDate && r.PayPeriodEnd >= leaveRequest.StartDate,
+            cancellationToken);
     }
 }

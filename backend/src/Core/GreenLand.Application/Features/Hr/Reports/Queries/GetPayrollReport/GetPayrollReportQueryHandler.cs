@@ -132,12 +132,9 @@ public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext
             new("currentNet", "Current Net"), new("previousNet", "Previous Net"), new("netVariancePercent", "Net Variance %")
         };
 
-        static decimal? Pct(decimal current, decimal? previous) =>
-            previous is null or 0 ? null : Math.Round((current - previous.Value) * 100m / previous.Value, 1);
-
         var row = Row(columns, current?.PayrollRunNumber ?? run.PayrollRunNumber, previous?.PayrollRunNumber,
-            current?.GrossEarnings, previous?.GrossEarnings, Pct(current?.GrossEarnings ?? 0, previous?.GrossEarnings),
-            current?.NetPay, previous?.NetPay, Pct(current?.NetPay ?? 0, previous?.NetPay));
+            current?.GrossEarnings, previous?.GrossEarnings, PayrollRunAggregator.CalculateVariancePercent(current?.GrossEarnings ?? 0, previous?.GrossEarnings),
+            current?.NetPay, previous?.NetPay, PayrollRunAggregator.CalculateVariancePercent(current?.NetPay ?? 0, previous?.NetPay));
 
         return Paginate(columns, [row], request.PageNumber, request.PageSize);
     }

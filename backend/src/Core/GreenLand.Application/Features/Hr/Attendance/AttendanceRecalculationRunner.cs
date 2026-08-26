@@ -51,9 +51,16 @@ public static class AttendanceRecalculationRunner
 
         var (windowStartUtc, windowEndUtc) = ComputeWindow(date, shift, timeZone);
 
-        var punches = await dbContext.RawAttendanceTransactions.AsNoTracking()
-            .Where(p => p.EmployeeId == employeeId && p.PunchTimestamp >= windowStartUtc && p.PunchTimestamp < windowEndUtc)
+        // The window-bounds half of this filter runs client-side, over just this one employee's raw
+        // punches -- SQLite (used by this codebase's in-memory integration tests) cannot translate a
+        // DateTimeOffset </> comparison server-side (its TEXT-based storage doesn't order correctly across
+        // differing offsets) and refuses to run one rather than risk a silently wrong answer, the same
+        // provider limitation WorkflowRuntimeService.EvaluateSlaBreachesAsync already works around.
+        var employeePunches = await dbContext.RawAttendanceTransactions.AsNoTracking()
+            .Where(p => p.EmployeeId == employeeId)
             .ToListAsync(cancellationToken);
+
+        var punches = employeePunches.Where(p => p.PunchTimestamp >= windowStartUtc && p.PunchTimestamp < windowEndUtc).ToList();
 
         var isHoliday = await dbContext.PublicHolidays.AsNoTracking()
             .AnyAsync(h => h.IsActive && h.HolidayDate == date && (h.FacilityId == null || h.FacilityId == facility!.Id), cancellationToken);
