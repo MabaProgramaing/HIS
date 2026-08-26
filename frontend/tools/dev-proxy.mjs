@@ -25,11 +25,8 @@ const routes = [
   { prefix: '/pharmacy', target: 'http://localhost:4203', stripPrefix: false },
   { prefix: '/lab', target: 'http://localhost:4204', stripPrefix: false },
   { prefix: '/inventory', target: 'http://localhost:4205', stripPrefix: false },
-  { prefix: '/hr', target: 'http://localhost:4606', stripPrefix: false }, // 4206 -> 4606: see note below
-  { prefix: '/', target: 'http://localhost:4600', stripPrefix: false }, // his-shell -- must stay last (catch-all)
-  // shell/hr moved off the 42xx ports some machines fall into a Windows dynamic port-exclusion
-  // range (netsh int ipv4 show excludedportrange) -- serve both with an explicit --port matching
-  // these targets if that happens (`net stop winnat && net start winnat` as admin also clears it).
+  { prefix: '/hr', target: 'http://localhost:4206', stripPrefix: false },
+  { prefix: '/', target: 'http://localhost:4200', stripPrefix: false }, // his-shell -- must stay last (catch-all)
 ];
 
 const proxy = httpProxy.createProxyServer({ changeOrigin: true, autoRewrite: true });
