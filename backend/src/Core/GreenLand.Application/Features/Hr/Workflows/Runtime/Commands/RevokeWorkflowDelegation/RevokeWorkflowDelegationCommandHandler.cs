@@ -4,7 +4,7 @@ using MediatR;
 
 namespace GreenLand.Application.Features.Hr.Workflows.Runtime.Commands.RevokeWorkflowDelegation;
 
-public sealed class RevokeWorkflowDelegationCommandHandler(ICurrentEmployeeResolver employeeResolver, IWorkflowRuntime workflowRuntime)
+public sealed class RevokeWorkflowDelegationCommandHandler(ICurrentEmployeeResolver employeeResolver, IWorkflowRuntime workflowRuntime, IUnitOfWork unitOfWork)
     : IRequestHandler<RevokeWorkflowDelegationCommand, Result>
 {
     public async Task<Result> Handle(RevokeWorkflowDelegationCommand request, CancellationToken cancellationToken)
@@ -14,6 +14,11 @@ public sealed class RevokeWorkflowDelegationCommandHandler(ICurrentEmployeeResol
         if (employeeResult.IsFailure)
             return Result.Failure(employeeResult.FirstError);
 
-        return await workflowRuntime.RevokeDelegationAsync(request.DelegationId, employeeResult.Value.Id, cancellationToken);
+        var result = await workflowRuntime.RevokeDelegationAsync(request.DelegationId, employeeResult.Value.Id, cancellationToken);
+
+        if (result.IsSuccess)
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return result;
     }
 }

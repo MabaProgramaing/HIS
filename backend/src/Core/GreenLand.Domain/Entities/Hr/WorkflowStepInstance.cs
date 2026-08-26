@@ -64,10 +64,14 @@ public sealed class WorkflowStepInstance : AuditableEntity
         CompletedAt = completedAt;
     }
 
+    /// <summary>Also allowed from <see cref="WorkflowStepStatus.Escalated"/> -- escalation (spec §103) only
+    /// flags that the SLA elapsed, it never removes the step from being decided. Without this, an escalated
+    /// step could never be approved/rejected/reassigned again by anyone, permanently stranding the
+    /// workflow instance -- the opposite of what escalation is meant to achieve.</summary>
     public void MarkApproved(DateTimeOffset completedAt)
     {
-        if (Status != WorkflowStepStatus.Pending)
-            throw new InvalidOperationException("Only a pending step can be approved.");
+        if (Status is not (WorkflowStepStatus.Pending or WorkflowStepStatus.Escalated))
+            throw new InvalidOperationException("Only a pending or escalated step can be approved.");
 
         Status = WorkflowStepStatus.Approved;
         CompletedAt = completedAt;
@@ -75,8 +79,8 @@ public sealed class WorkflowStepInstance : AuditableEntity
 
     public void MarkRejected(DateTimeOffset completedAt)
     {
-        if (Status != WorkflowStepStatus.Pending)
-            throw new InvalidOperationException("Only a pending step can be rejected.");
+        if (Status is not (WorkflowStepStatus.Pending or WorkflowStepStatus.Escalated))
+            throw new InvalidOperationException("Only a pending or escalated step can be rejected.");
 
         Status = WorkflowStepStatus.Rejected;
         CompletedAt = completedAt;
@@ -92,8 +96,8 @@ public sealed class WorkflowStepInstance : AuditableEntity
 
     public void Reassign(Guid newApproverEmployeeId)
     {
-        if (Status != WorkflowStepStatus.Pending)
-            throw new InvalidOperationException("Only a pending step can be reassigned.");
+        if (Status is not (WorkflowStepStatus.Pending or WorkflowStepStatus.Escalated))
+            throw new InvalidOperationException("Only a pending or escalated step can be reassigned.");
 
         if (newApproverEmployeeId == Guid.Empty)
             throw new ArgumentException("A new approver employee is required.", nameof(newApproverEmployeeId));

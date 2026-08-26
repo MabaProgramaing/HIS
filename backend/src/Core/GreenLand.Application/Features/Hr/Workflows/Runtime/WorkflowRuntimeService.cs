@@ -65,7 +65,8 @@ public sealed class WorkflowRuntimeService(IApplicationDbContext dbContext, IUni
             return Result.Failure<WorkflowDecisionOutcome>(Error.Conflict("Workflow.NotRunning", "This workflow instance is not currently awaiting a decision."));
 
         var stepInstance = await dbContext.WorkflowStepInstances
-            .Where(s => s.WorkflowInstanceId == instance.Id && s.WorkflowStepDefinitionId == currentStepDefinitionId && s.Status == WorkflowStepStatus.Pending)
+            .Where(s => s.WorkflowInstanceId == instance.Id && s.WorkflowStepDefinitionId == currentStepDefinitionId
+                && (s.Status == WorkflowStepStatus.Pending || s.Status == WorkflowStepStatus.Escalated))
             .OrderByDescending(s => s.StepOrder)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -153,8 +154,8 @@ public sealed class WorkflowRuntimeService(IApplicationDbContext dbContext, IUni
         if (!await dbContext.Employees.AsNoTracking().AnyAsync(e => e.Id == newApproverEmployeeId, cancellationToken))
             return Result.Failure<Guid>(Error.Validation("Workflow.InvalidApprover", "The specified employee does not exist."));
 
-        if (stepInstance.Status != WorkflowStepStatus.Pending)
-            return Result.Failure<Guid>(Error.Conflict("Workflow.StepNotPending", "Only a pending step can be reassigned."));
+        if (stepInstance.Status is not (WorkflowStepStatus.Pending or WorkflowStepStatus.Escalated))
+            return Result.Failure<Guid>(Error.Conflict("Workflow.StepNotPending", "Only a pending or escalated step can be reassigned."));
 
         // `reason` is accepted for parity with the spec and is visible in the request payload this
         // codebase's LoggingBehavior already records for every command -- there is no dedicated
@@ -204,7 +205,7 @@ public sealed class WorkflowRuntimeService(IApplicationDbContext dbContext, IUni
     {
         var pendingSteps = await (
             from si in dbContext.WorkflowStepInstances.AsNoTracking()
-            where si.Status == WorkflowStepStatus.Pending
+            where si.Status == WorkflowStepStatus.Pending || si.Status == WorkflowStepStatus.Escalated
             join wi in dbContext.WorkflowInstances.AsNoTracking() on si.WorkflowInstanceId equals wi.Id
             join sd in dbContext.WorkflowStepDefinitions.AsNoTracking() on si.WorkflowStepDefinitionId equals sd.Id
             join wd in dbContext.WorkflowDefinitions.AsNoTracking() on wi.WorkflowDefinitionId equals wd.Id

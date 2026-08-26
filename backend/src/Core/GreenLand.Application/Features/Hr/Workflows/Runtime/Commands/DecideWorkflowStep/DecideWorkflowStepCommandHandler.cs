@@ -4,7 +4,7 @@ using MediatR;
 
 namespace GreenLand.Application.Features.Hr.Workflows.Runtime.Commands.DecideWorkflowStep;
 
-public sealed class DecideWorkflowStepCommandHandler(ICurrentEmployeeResolver employeeResolver, IWorkflowRuntime workflowRuntime)
+public sealed class DecideWorkflowStepCommandHandler(ICurrentEmployeeResolver employeeResolver, IWorkflowRuntime workflowRuntime, IUnitOfWork unitOfWork)
     : IRequestHandler<DecideWorkflowStepCommand, Result<WorkflowDecisionOutcome>>
 {
     public async Task<Result<WorkflowDecisionOutcome>> Handle(DecideWorkflowStepCommand request, CancellationToken cancellationToken)
@@ -14,7 +14,12 @@ public sealed class DecideWorkflowStepCommandHandler(ICurrentEmployeeResolver em
         if (employeeResult.IsFailure)
             return Result.Failure<WorkflowDecisionOutcome>(employeeResult.FirstError);
 
-        return await workflowRuntime.DecideAsync(
+        var result = await workflowRuntime.DecideAsync(
             request.WorkflowInstanceId, employeeResult.Value.Id, request.Decision, request.Comments, cancellationToken);
+
+        if (result.IsSuccess)
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return result;
     }
 }

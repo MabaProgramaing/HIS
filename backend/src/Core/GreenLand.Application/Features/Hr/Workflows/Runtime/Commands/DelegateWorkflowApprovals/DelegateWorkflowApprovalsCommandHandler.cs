@@ -4,7 +4,7 @@ using MediatR;
 
 namespace GreenLand.Application.Features.Hr.Workflows.Runtime.Commands.DelegateWorkflowApprovals;
 
-public sealed class DelegateWorkflowApprovalsCommandHandler(ICurrentEmployeeResolver employeeResolver, IWorkflowRuntime workflowRuntime)
+public sealed class DelegateWorkflowApprovalsCommandHandler(ICurrentEmployeeResolver employeeResolver, IWorkflowRuntime workflowRuntime, IUnitOfWork unitOfWork)
     : IRequestHandler<DelegateWorkflowApprovalsCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(DelegateWorkflowApprovalsCommand request, CancellationToken cancellationToken)
@@ -14,7 +14,12 @@ public sealed class DelegateWorkflowApprovalsCommandHandler(ICurrentEmployeeReso
         if (employeeResult.IsFailure)
             return Result.Failure<Guid>(employeeResult.FirstError);
 
-        return await workflowRuntime.DelegateAsync(
+        var result = await workflowRuntime.DelegateAsync(
             employeeResult.Value.Id, request.DelegateEmployeeId, request.StartDate, request.EndDate, request.Reason, cancellationToken);
+
+        if (result.IsSuccess)
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return result;
     }
 }
