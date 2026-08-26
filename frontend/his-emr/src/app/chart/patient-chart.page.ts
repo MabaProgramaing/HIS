@@ -108,7 +108,7 @@ type ChartTab =
         <his-emr-patient-header [patient]="patient()" />
 
         @if (patientId; as id) {
-          <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" [scrollable]="true" class="patient-chart__tabs">
+          <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="patient-chart__tabs">
             <p-tablist>
               @for (tab of tabs; track tab.key) {
                 <p-tab [value]="tab.key">{{ tab.label }}</p-tab>

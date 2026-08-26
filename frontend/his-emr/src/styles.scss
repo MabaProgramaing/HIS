@@ -8,6 +8,14 @@ body {
   padding: 0;
 }
 
+// Wide tables scroll inside their own container so the page itself never
+// scrolls horizontally.
+p-table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 // ---------------------------------------------------------------------------
 // Chart tabs. All 25 tab components share one BEM vocabulary (X-tab,
 // X-tab__form, X-tab__field, ...) but none carries its own stylesheet, so the
@@ -30,6 +38,7 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
       display: flex;
       flex-direction: column;
       gap: var(--gl-space-4);
+      min-width: 0;
       background: var(--gl-color-bg);
       border: 1px solid var(--gl-color-border);
       border-radius: var(--gl-radius);
@@ -321,12 +330,34 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-4);
+  max-width: 100%;
   font-family: var(--gl-font-family);
   color: var(--gl-color-text);
 }
 
 .patient-chart__content {
   min-width: 0;
+}
+
+// The 25 tabs wrap into rows instead of a single horizontally scrolled strip.
+// The default tablist clips overflow for its scroll behavior, which would hide
+// the wrapped rows, so it must be visible here.
+.patient-chart__tabs .p-tablist-content {
+  overflow: visible;
+}
+
+.patient-chart__tabs .p-tablist-tab-list {
+  flex-wrap: wrap;
+}
+
+// The sliding ink bar can't follow a wrapped multi-row list; the active tab
+// carries its own underline instead.
+.patient-chart__tabs .p-tablist-active-bar {
+  display: none;
+}
+
+.patient-chart__tabs .p-tab-active {
+  box-shadow: inset 0 -2px 0 var(--gl-color-primary);
 }
 
 // --- Patient header banner -------------------------------------------------
@@ -481,6 +512,10 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
 
 .note-templates__grid {
   @include layout.sidebar-grid;
+
+  > * {
+    min-width: 0;
+  }
 }
 
 .note-templates__card {
