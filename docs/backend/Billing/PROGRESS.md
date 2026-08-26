@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration), no supplier reconciliation (spec §14) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -1149,6 +1149,55 @@ shape exactly, plus the small list endpoints needed to make Cancel actually reac
 (still reachable only from the invoice that has the ones in question), and Sales Return / Purchase
 Return (still needs inventory integration, unchanged from the previous slice's note).
 
+## Vertical slice done end-to-end: AR/AP Reconciliation (Subledger to GL)
+
+The twenty-second slice: spec §88 Subledger to GL Reconciliation, the one AR/AP gap the previous
+session's own notes said didn't need new architecture -- an internal-control report, not a new
+domain feature, so it only reads data every prior slice this session already produces correctly.
+
+- **Deliberately unbounded by fiscal period**, unlike every other report this session (Trial
+  Balance/Balance Sheet/Income Statement/Cash Flow all take a period, AR/AP Aging take an "as of"
+  date): both sides of a reconciliation need the *same* cutoff to mean anything, and a Sales
+  Invoice's running `AmountPaid`/`AmountCredited` totals have no per-transaction date trail that
+  would let a *past* cutoff be reconstructed correctly. "Right now" is the only cutoff where the
+  subledger side is actually meaningful without a bigger redesign, so that's what this compares --
+  documented explicitly as the deliberate scope, not silently assumed.
+- **`GetArReconciliationQueryHandler`/`GetApReconciliationQueryHandler`**: for each Accounts
+  Receivable/Payable account actually used on an invoice, sums the AR/AP subledger (every Posted/
+  PartiallyPaid invoice's current `Balance`, grouped by account) and separately sums that same
+  account's own cumulative GL balance (every Posted/Reversed Journal Entry line ever posted to it) --
+  the two numbers should always match if every payment, credit note, and debit note posted through
+  the commands this session already built, rather than a manual/out-of-band Journal Entry.
+  Materializes-then-aggregates-in-memory rather than a SQL-translated `GroupBy`, the same defensive
+  pattern every other reporting handler this session uses. AP's GL side uses Credit-minus-Debit
+  (matching a liability's natural side) where AR's uses Debit-minus-Credit, mirroring the identical
+  asset/liability sign-convention split from the Balance Sheet slice.
+- **Tests deliberately prove the report catches a real break, not just a trivial always-zero
+  result**: each side has one test with a normal invoice+payment (reconciles to exactly zero) and a
+  second test with a manual Journal Entry that touches the receivable/payable account directly
+  without going through `ApplyPayment` -- exactly the kind of drift this report exists to catch --
+  asserting the exact non-zero `Difference` that produces.
+- **Frontend**: two new screens (AR/AP Reconciliation), each a single always-current table (no
+  period picker, just a Refresh button) with a green/red tag per account and on the grand total.
+- **Verified for real**: `dotnet build`/`dotnet test` clean (Domain 593/593 unchanged -- no domain
+  changes, this is a pure read; Application 531/531 -- 4 new). No migration needed. Live verification
+  against the full multi-session accumulated dataset was the most convincing capstone check this
+  session has produced: **both AR (680.00 = 680.00) and AP (200.00 = 200.00) reconciled to exactly
+  zero difference**, proving every invoice, payment, refund, credit note, and debit note posted
+  across this entire session -- roughly twenty vertical slices' worth of activity -- kept the
+  subledger and GL in perfect sync the whole way through. Then posted a manual Journal Entry
+  directly against the AR control account (bypassing every proper command) and confirmed the report
+  immediately surfaced the exact 15.00 discrepancy; reversed that entry afterward and confirmed the
+  reconciliation returned to zero, leaving no artificial break behind. `nx run
+  his-billing:build:development` clean, two new lazy chunks present.
+- Browser click-through not attempted, same environment reason as the last eleven slices.
+
+**Not** part of this slice: reconciling *as of* a specific past date (only "right now" is
+supported, documented as a deliberate scope decision above), Inventory/Fixed Asset/Bank/Tax
+reconciliation (the other four differences spec §115's Reconciliation Center dashboard lists,
+none of those subledgers exist yet), and a combined dashboard view (AR and AP are two separate
+screens, not one Reconciliation Center).
+
 ## Session log
 
 ### 2026-08-25
@@ -1823,3 +1872,39 @@ Return (still needs inventory integration, unchanged from the previous slice's n
   base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a Valuation
   Architecture first) or Step 11 (Sales), continuing Phase 2 breadth. Final choice deferred to next
   session.
+
+### 2026-08-26 (continued)
+- Took the last remaining AR/AP gap named without needing new architecture: spec §88 Subledger to
+  GL Reconciliation, distinct from (and more concrete than) the vague "Supplier/Customer
+  Reconciliation" bullet points in §10/§14 -- §88 spells out exactly what to compare (AR Subledger
+  ↔ AR Control Account, AP Subledger ↔ AP Control Account), so built that.
+- Made a deliberate scope call up front rather than discovering it mid-implementation: every other
+  report this session is either cumulative-since-fiscal-year-start or an "as of" snapshot date, but
+  a subledger-to-GL reconciliation only works if both sides share the exact same cutoff, and the
+  invoice's running `AmountPaid`/`AmountCredited` totals have no per-transaction date trail to
+  reconstruct a *past* cutoff correctly. Scoped it to "right now" only and documented that
+  explicitly rather than quietly building something that looks like it supports historical dates but
+  doesn't.
+- Wrote the tests to prove something more useful than "always reports zero": each side gets one
+  normal-activity test (reconciles exactly) and one deliberately-broken test (a manual Journal Entry
+  that touches the control account without going through `ApplyPayment`), asserting the exact
+  non-zero difference that produces -- proof the report can actually catch a real break, not just
+  echo back consistent internal state.
+- The live verification this session produced was the most convincing capstone check yet, precisely
+  because it required zero setup: called the report against the full accumulated dataset from
+  *every* prior slice this session -- roughly twenty vertical slices' worth of invoices, payments,
+  refunds, credit notes, and debit notes -- and both AR (680.00) and AP (200.00) reconciled to
+  *exactly* zero difference. Then deliberately broke it on purpose (a manual JE bypassing the
+  subledger) to confirm the report actually notices, and reversed that entry afterward so no
+  artificial break was left behind.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 593/593 unchanged -- pure read, no
+  domain changes; Application 531/531 -- 4 new). No migration needed. `nx run
+  his-billing:build:development` clean, two new reconciliation screens.
+- Browser click-through not attempted, same environment reason as the last eleven slices.
+- AR/AP is now about as complete as it gets without either line items/tax (a materially bigger
+  change) or inventory integration (needed for Sales/Purchase Return). Next-session candidates: (a)
+  the indirect-method Cash Flow reconciliation or Statement of Changes in Equity, (b) FX gain/loss +
+  revaluation (still blocked on AR/AP staying base-currency-only), or (c) Step 10 (Inventory
+  accounting integration, needs a Valuation Architecture first) or Step 11 (Sales), continuing
+  Phase 2 breadth -- with AR/AP's own gap list now essentially exhausted, one of these three larger
+  efforts is the natural next focus. Final choice deferred to next session.

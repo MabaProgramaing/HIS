@@ -27,6 +27,8 @@ export const appRoutes: Route[] = [
       { path: 'cash-flow-statement', loadComponent: () => import('./reports/cash-flow-statement.page').then((m) => m.CashFlowStatementPage) },
       { path: 'ar-aging', loadComponent: () => import('./reports/ar-aging.page').then((m) => m.ArAgingPage) },
       { path: 'ap-aging', loadComponent: () => import('./reports/ap-aging.page').then((m) => m.ApAgingPage) },
+      { path: 'ar-reconciliation', loadComponent: () => import('./reports/ar-reconciliation.page').then((m) => m.ArReconciliationPage) },
+      { path: 'ap-reconciliation', loadComponent: () => import('./reports/ap-reconciliation.page').then((m) => m.ApReconciliationPage) },
     ],
   },
 ];

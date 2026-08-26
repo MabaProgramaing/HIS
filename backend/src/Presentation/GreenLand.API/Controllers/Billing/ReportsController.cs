@@ -1,6 +1,8 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetApAgingReport;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetApReconciliation;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetArAgingReport;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetArReconciliation;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetBalanceSheet;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetCashFlowStatement;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetIncomeStatement;
@@ -88,6 +90,26 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     public async Task<IActionResult> ApAging([FromQuery] DateOnly? asOfDate, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetApAgingReportQuery(asOfDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Spec §88 Subledger to GL Reconciliation: for each Accounts Receivable account, the
+    /// AR subledger's total (every outstanding Sales Invoice balance) vs. that account's own
+    /// cumulative GL balance, both as of right now.</summary>
+    [HttpGet("ar-reconciliation")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ArReconciliation(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetArReconciliationQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Mirrors <see cref="ArReconciliation"/> for the AP side.</summary>
+    [HttpGet("ap-reconciliation")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ApReconciliation(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetApReconciliationQuery(), cancellationToken);
         return result.ToActionResult(this);
     }
 }
