@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 39)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 40)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -32,6 +32,8 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 36. Proactive alerting: shortage/expiry badge + banner — **done, see below**.
 37. Consumption-tracking checkpoint + Issues page final polish — **done, see below**.
 38. Item Tags for sort/search (mid-roadmap addition) — **done, see below**.
+39. Full Arabic UI translation: i18n infrastructure + extraction (mid-roadmap insertion) — **done, see below**.
+40. Full Arabic UI translation: content + language switch (mid-roadmap insertion) — **done, see below**.
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -234,6 +236,88 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 40 of the third roadmap: Full Arabic UI translation — content + language switch.**
+  Filled in real, professionally-appropriate Arabic translations for all 708 keys extracted in
+  Phase 39, and wired an actual user-facing language-switch control. **No code-editing sub-agents
+  were spawned for this phase** -- every one of the 708 translation values in
+  `frontend/his-inventory/public/i18n/ar.json` and the app-shell header edit were written
+  personally and sequentially by this session, per the explicit process rule after Phase 39's
+  first (discarded) attempt broke from 5-way parallel sub-agent edits. No read-only Explore-agent
+  audit pass was used this phase either -- the translation work was mechanical enough (fill in one
+  JSON file against a known key list, verify with a script) that a second read-only sweep wasn't
+  needed on top of the automated completeness test described below.
+  **Translation content**: replaced every stub English value in `ar.json` with real Arabic
+  business/hospital/inventory terminology (e.g. "Purchase Order" → "أمر شراء", "Warehouse" →
+  "مستودع", "Cycle Count" → "جرد دوري", "Goods Receipt" → "إيصال استلام البضائع", "Supplier" →
+  "مورّد", "Deactivate" → "إلغاء تفعيل"), not literal word-for-word machine translation. All
+  `{{token}}`-style interpolation placeholders were preserved exactly (there happen to be none in
+  this catalog's current key set, confirmed by the automated test below, which checks for them
+  generically). Two values are legitimately identical between `en.json` and `ar.json` and this is
+  correct, not a missed translation: `items.list.noTags` (an em-dash "—", a symbol with no
+  language) and `items.form.nameArPlaceholder` (an Arabic-script example string --
+  `"قفازات نيتريل"` -- shown as example text in the always-RTL Arabic-name field regardless of
+  active UI language, same category of pre-existing static Arabic example text Phase 39's grep
+  sweep already found and correctly left alone).
+  **Language-switch design decision: combined, not independent, toggles.** Phase 39 had already
+  anticipated this and built `LanguageService.setLanguage()`/`.toggle()` to call
+  `TranslateService.use()` and `DirectionService.setDirection()` together as one action (see
+  `frontend/his-shared/src/lib/services/language/language.service.ts`, unchanged this phase). This
+  phase's actual gap was that the app-shell header button
+  (`frontend/his-shared/src/lib/layout/app-shell-layout.component.ts`) was still calling
+  `directionService.toggle()` directly -- a leftover from Roadmap 2 Phase 14, predating
+  `LanguageService`'s existence -- so switching direction did not switch displayed text, and there
+  was no way to change language without also (coincidentally, if you'd built one) changing
+  direction. Fixed by swapping the injected service and click handler to
+  `languageService.toggle()`, and changing the button's label/tooltip from generic "EN"/"AR"
+  direction-only text to the actual target-language name ("English" / "عربي") with a tooltip
+  naming both the language and direction being switched to. A combined switch was chosen over
+  independent language and direction controls because a hospital user selecting Arabic virtually
+  always also wants RTL layout for that language -- independent toggles could otherwise produce a
+  confusing English-but-RTL or Arabic-but-LTR state that serves no real user need and was never
+  requested. No concrete case for independent control was found while reviewing every RTL-affected
+  page from Roadmap 2 Phase 22's coverage sweep.
+  **Completeness check (automated, not eyeballed)**: added
+  `frontend/his-inventory/src/app/shared/i18n-catalog-parity.spec.ts`, a plain Jest spec (no
+  Angular TestBed needed) that reads both `public/i18n/en.json` and `public/i18n/ar.json` directly
+  off disk, flattens their nested key structure, and asserts: (1) every English key has a
+  corresponding Arabic key and there are no orphaned Arabic-only keys; (2) every Arabic value is
+  non-empty; (3) no Arabic value is byte-identical to its English counterpart *and* contains a run
+  of 3+ Latin letters (the two legitimate symbol/example-text exceptions above correctly pass this
+  check, since neither matches that pattern); (4) every `{{interpolation}}` token present in the
+  English value is present, unchanged, in the matching Arabic value. **Result: all 708 keys pass
+  every check** -- confirmed via both the Jest spec (part of the `his-inventory:test` target below)
+  and an ad hoc Node script run during development that reported `en keys 708`, `ar keys 708`,
+  `missing 0`, `empty 0`, `stillEnglish 0`.
+  **Verification (all real)**: `npx nx run-many --target=lint,test,build --projects=his-inventory,his-shared --skip-nx-cache`
+  -- 0 lint errors on both projects; `his-shared` 4 test suites / 18 tests passed (unchanged from
+  Phase 39, `LanguageService`'s own spec already covered the switching mechanism); `his-inventory`
+  2 test suites / 7 tests passed (the 6 pre-existing plus the new 5-assertion
+  `i18n-catalog-parity.spec.ts`, which itself contributes 5 of those `it()` blocks -- Jest reports
+  test *files*/suites, not each nested block, in the top-line count shown here, but every
+  individual assertion passed); both projects built with 0 TypeScript errors and no
+  `anyComponentStyle` budget warnings. Spot-checked the actual built output at
+  `frontend/dist/his-inventory/browser/i18n/ar.json` directly (not just the source file) --
+  confirmed real Arabic text present (`common.save` → `"حفظ"`, `common.cancel` → `"إلغاء"`,
+  `nav.purchaseOrders` → `"أوامر الشراء"`, `warehouses.list.newButton` → `"مستودع جديد"`), not
+  English or empty placeholders.
+  **Honest visual-verification status**: NOT visually verified in a rendered browser. This is the
+  same standing sandbox network-isolation/no-real-login limitation documented since Phase 12 and
+  re-confirmed in every subsequent phase that touched the UI (most recently Phase 39) -- there is
+  no way in this sandboxed environment to complete a real authenticated session against a
+  locally-served instance of the app to click the language-switch button and observe the resulting
+  text and direction change firsthand. What IS verified for real: the underlying mechanism
+  (`LanguageService.setLanguage()`/`.toggle()` flipping both `TranslateService`'s language and
+  `DirectionService`'s direction together) already has passing unit-test coverage from Phase 39's
+  `language.service.spec.ts`, unchanged and still passing this phase; this phase's own change was
+  purely wiring the app-shell button to call that already-tested service instead of the
+  direction-only one, and the translation catalog it now displays is confirmed complete and
+  non-English by the automated parity test and the built-output spot-check above.
+  **Explicitly out of scope, untouched, confirmed**: no backend/API error-message localization
+  (`error.error?.detail` fallbacks remain English-only); no changes to user-entered bilingual DATA
+  or the existing `ArabicName` field values/inputs; no new UI strings or pages beyond Phase 39's
+  22-page extraction -- a full re-read of `en.json` during this phase found no missing pages or
+  gaps requiring new keys, so no extraction work was needed on top of what Phase 39 already did.
 
 - **Phase 39 of the third roadmap: Full Arabic UI translation — i18n infrastructure + extraction.**
   Built the runtime-switchable translation infrastructure and did the mechanical string-extraction

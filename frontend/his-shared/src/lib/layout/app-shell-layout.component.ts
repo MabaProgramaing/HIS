@@ -6,7 +6,7 @@ import { AuthService } from '../auth/auth.service';
 import { ApiConfigService } from '../config/api-config.service';
 import { ToastContainerComponent } from '../ui/toast/toast-container.component';
 import { ConfirmDialogComponent } from '../ui/confirm-dialog/confirm-dialog.component';
-import { DirectionService } from '../services/direction/direction.service';
+import { LanguageService } from '../services/language/language.service';
 
 @Component({
   selector: 'gl-app-shell-layout',
@@ -22,14 +22,14 @@ import { DirectionService } from '../services/direction/direction.service';
         <span class="gl-shell__module">{{ apiConfig.moduleCode | uppercase }}</span>
         <div class="gl-shell__user">
           <p-button
-            [label]="directionService.direction() === 'rtl' ? 'EN' : 'AR'"
+            [label]="languageService.language() === 'ar' ? 'English' : 'عربي'"
             icon="pi pi-language"
             severity="secondary"
             [text]="true"
             size="small"
-            [attr.aria-label]="'Switch language direction'"
-            [pTooltip]="directionService.direction() === 'rtl' ? 'Switch to left-to-right' : 'Switch to right-to-left'"
-            (onClick)="directionService.toggle()"
+            [attr.aria-label]="'Switch language'"
+            [pTooltip]="languageService.language() === 'ar' ? 'Switch to English (LTR)' : 'التبديل إلى العربية (RTL)'"
+            (onClick)="languageService.toggle()"
           />
           @if (authService.currentUser(); as user) {
             <span>{{ user.username }}</span>
@@ -64,7 +64,7 @@ import { DirectionService } from '../services/direction/direction.service';
 export class AppShellLayoutComponent {
   protected readonly authService = inject(AuthService);
   protected readonly apiConfig = inject(ApiConfigService);
-  protected readonly directionService = inject(DirectionService);
+  protected readonly languageService = inject(LanguageService);
 
   protected logout(): void {
     this.authService.logout().subscribe(() => this.authService.redirectToLogin());
