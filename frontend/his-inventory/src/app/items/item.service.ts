@@ -1,17 +1,23 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreateItemRequest, Item, ItemCategory, UnitOfMeasure, UpdateItemRequest } from './item.models';
+import { CreateItemRequest, Item, ItemCategory, ItemTag, UnitOfMeasure, UpdateItemRequest } from './item.models';
 
 @Injectable({ providedIn: 'root' })
 export class ItemService {
   private readonly apiClient = inject(ApiClient);
 
-  list(search: string | null, afterId: string | null, pageSize = 20): Observable<PaginatedResponse<Item>> {
+  list(
+    search: string | null,
+    afterId: string | null,
+    pageSize = 20,
+    tagIds: readonly string[] | null = null,
+  ): Observable<PaginatedResponse<Item>> {
     return this.apiClient.get<PaginatedResponse<Item>>('/inventory/items', {
       search: search ?? undefined,
       afterId: afterId ?? undefined,
       pageSize,
+      tagIds: tagIds && tagIds.length > 0 ? tagIds : undefined,
     });
   }
 
@@ -73,5 +79,32 @@ export class ItemService {
 
   setUnitOfMeasureActive(id: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/inventory/units-of-measure/${id}/active`, { isActive });
+  }
+
+  listTags(includeInactive = false, search: string | null = null): Observable<ItemTag[]> {
+    return this.apiClient.get<ItemTag[]>('/inventory/item-tags', {
+      includeInactive,
+      search: search ?? undefined,
+    });
+  }
+
+  createTag(request: { name: string }, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/inventory/item-tags', request, idempotencyKey);
+  }
+
+  updateTag(id: string, request: { name: string }): Observable<void> {
+    return this.apiClient.put<void>(`/inventory/item-tags/${id}`, { id, ...request });
+  }
+
+  setTagActive(id: string, isActive: boolean): Observable<void> {
+    return this.apiClient.put<void>(`/inventory/item-tags/${id}/active`, { isActive });
+  }
+
+  addItemTag(itemId: string, tagId: string, idempotencyKey: string): Observable<void> {
+    return this.apiClient.post<void>(`/inventory/items/${itemId}/tags/${tagId}`, {}, idempotencyKey);
+  }
+
+  removeItemTag(itemId: string, tagId: string): Observable<void> {
+    return this.apiClient.delete<void>(`/inventory/items/${itemId}/tags/${tagId}`);
   }
 }

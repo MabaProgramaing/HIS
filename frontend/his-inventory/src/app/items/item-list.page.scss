@@ -26,6 +26,20 @@
   }
 }
 
+.item-list__tag-filter {
+  min-width: 14rem;
+}
+
+.item-list__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.item-list__no-tags {
+  color: var(--gl-color-text-muted);
+}
+
 .item-list__card {
   @include page.card;
   overflow: hidden;

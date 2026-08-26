@@ -19,6 +19,9 @@ public sealed class ListItemsQueryHandler(IApplicationDbContext dbContext)
             query = query.Where(i => i.Code.Contains(search) || i.Name.Contains(search));
         }
 
+        if (request.TagIds is { Count: > 0 } tagIds)
+            query = query.Where(i => i.Tags.Any(t => tagIds.Contains(t.Id)));
+
         if (request.AfterId is not null)
         {
             var afterItem = await dbContext.Items.AsNoTracking()

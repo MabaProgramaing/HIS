@@ -2,14 +2,15 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
-import { Observable } from 'rxjs';
+import { forkJoin, Observable, of } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { ItemCategory, UnitOfMeasure } from './item.models';
+import { ItemCategory, ItemTag, UnitOfMeasure } from './item.models';
 import { ItemService } from './item.service';
 
 @Component({
@@ -24,6 +25,7 @@ import { ItemService } from './item.service';
     CardModule,
     CheckboxModule,
     InputTextModule,
+    MultiSelectModule,
     SelectModule,
   ],
   template: `
@@ -108,6 +110,28 @@ import { ItemService } from './item.service';
                   optionLabel="name"
                   optionValue="id"
                   placeholder="Select UOM..."
+                />
+              </label>
+            </div>
+
+            <div class="item-form__section-title">Tags</div>
+            <p class="item-form__section-hint">
+              Optional, multi-value labels (e.g. "Cold Chain", "High Value") to make this item easier to
+              search and filter -- independent of the mandatory category above.
+            </p>
+
+            <div class="item-form__row">
+              <label class="item-form__field" for="item-form-tags">
+                Tags
+                <p-multiselect
+                  inputId="item-form-tags"
+                  formControlName="tagIds"
+                  [options]="tags()"
+                  optionLabel="name"
+                  optionValue="id"
+                  display="chip"
+                  placeholder="No tags"
+                  [filter]="true"
                 />
               </label>
             </div>
@@ -202,12 +226,14 @@ export class ItemFormPage {
 
   protected readonly categories = signal<ItemCategory[]>([]);
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);
+  protected readonly tags = signal<ItemTag[]>([]);
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
   protected readonly isActive = signal(true);
   protected readonly togglingActive = signal(false);
 
   private itemId: string | null = null;
+  private originalTagIds: string[] = [];
 
   protected readonly form = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -221,11 +247,13 @@ export class ItemFormPage {
     expiryTrackingRequired: [false],
     minQuantity: [null as number | null, [Validators.min(0)]],
     unitsPerCarton: [null as number | null, [Validators.min(0.01)]],
+    tagIds: [[] as string[]],
   });
 
   constructor() {
     this.itemService.listCategories().subscribe((categories) => this.categories.set(categories));
     this.itemService.listUnitsOfMeasure().subscribe((uoms) => this.unitsOfMeasure.set(uoms));
+    this.itemService.listTags().subscribe((tags) => this.tags.set(tags));
 
     const id = this.route.snapshot.paramMap.get('id');
 
@@ -235,6 +263,9 @@ export class ItemFormPage {
       this.form.controls.code.disable();
 
       this.itemService.getById(id).subscribe((item) => {
+        const tagIds = item.tags.map((tag) => tag.id);
+        this.originalTagIds = tagIds;
+
         this.form.patchValue({
           code: item.code,
           name: item.name,
@@ -247,6 +278,7 @@ export class ItemFormPage {
           expiryTrackingRequired: item.expiryTrackingRequired,
           minQuantity: item.minQuantity,
           unitsPerCarton: item.unitsPerCarton,
+          tagIds,
         });
         this.isActive.set(item.isActive);
       });
@@ -296,7 +328,7 @@ export class ItemFormPage {
 
     this.saving.set(true);
 
-    const request$: Observable<unknown> = this.isEditMode()
+    const request$: Observable<{ id: string } | void> = this.isEditMode()
       ? this.itemService.update({
           id: this.itemId as string,
           name: value.name,
@@ -328,14 +360,52 @@ export class ItemFormPage {
         );
 
     request$.subscribe({
-      next: () => {
-        this.toastService.success(this.isEditMode() ? 'Item updated.' : 'Item created.');
-        this.router.navigate(['/items']);
+      next: (result) => {
+        const itemId = this.itemId ?? (result as { id: string } | null)?.id ?? null;
+
+        if (!itemId) {
+          this.toastService.success(this.isEditMode() ? 'Item updated.' : 'Item created.');
+          this.router.navigate(['/items']);
+          return;
+        }
+
+        this.applyTagChanges(itemId, value.tagIds).subscribe({
+          next: () => {
+            this.toastService.success(this.isEditMode() ? 'Item updated.' : 'Item created.');
+            this.router.navigate(['/items']);
+          },
+          error: () => {
+            // The item itself saved successfully; only the tag diff failed partway through.
+            this.toastService.error('Item saved, but updating its tags failed. Please retry from the edit screen.');
+            this.router.navigate(['/items']);
+          },
+        });
       },
       error: () => {
         this.toastService.error('Failed to save item.');
         this.saving.set(false);
       },
     });
+  }
+
+  /**
+   * Diffs the selected tag ids against the item's previously-known tags (empty for a new item) and
+   * calls add/remove only for what changed, mirroring the add/update/remove diffing pattern used
+   * for PO line editing elsewhere in this module.
+   */
+  private applyTagChanges(itemId: string, selectedTagIds: string[]): Observable<unknown> {
+    const toAdd = selectedTagIds.filter((id) => !this.originalTagIds.includes(id));
+    const toRemove = this.originalTagIds.filter((id) => !selectedTagIds.includes(id));
+
+    if (toAdd.length === 0 && toRemove.length === 0) {
+      return of(null);
+    }
+
+    const requests = [
+      ...toAdd.map((tagId) => this.itemService.addItemTag(itemId, tagId, crypto.randomUUID())),
+      ...toRemove.map((tagId) => this.itemService.removeItemTag(itemId, tagId)),
+    ];
+
+    return forkJoin(requests);
   }
 }

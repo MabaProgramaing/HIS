@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 37)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 38)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -31,7 +31,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 35. Client-side permission awareness (rollout) — **done, see below**.
 36. Proactive alerting: shortage/expiry badge + banner — **done, see below**.
 37. Consumption-tracking checkpoint + Issues page final polish — **done, see below**.
-38. (not yet started)
+38. Item Tags for sort/search (mid-roadmap addition) — **done, see below**.
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -234,6 +234,100 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 38 of the third roadmap: Item Tags for sort/search.** A mid-roadmap addition requested
+  directly by the user ("add a phase for adding tags for each item, this makes it easier to sort and
+  search") — an optional, multi-value labeling system for items (e.g. "Cold Chain", "High Value",
+  "Controlled Substance"), separate from and additional to the existing mandatory single `CategoryId`
+  classification. Deliberately scoped as a pure labeling/search aid: no tag ever gates or changes any
+  actual inventory behavior, no hierarchical tags, no bulk tag-assignment (consistent with this
+  roadmap's standing bulk-operations-out-of-scope decision).
+  - **Entity shape: `ItemTag` is Name-only, no `Code`.** Read `ItemCategory` as the specified
+    template — it has both `Code` and `Name`, with `Code` used as the stable machine-facing key.
+    A tag has no analogous need for a stable short code: it's a lightweight, purely-descriptive label
+    a user picks from a dropdown, never referenced by code anywhere else in the system. Adding a
+    `Code` field would only add data-entry friction for zero benefit, so `ItemTag` has `Name` (unique,
+    required, trimmed) and `IsActive` only, with the same `Create`/`Update`/`Activate`/`Deactivate`
+    factory pattern as `ItemCategory`.
+  - **Many-to-many: implicit EF skip-navigation, not an explicit join entity.** Searched the codebase
+    for existing many-to-many precedent before picking a style, per the plan's instruction to match
+    it if one exists — found one: `AppUser.Roles` / `Role.Permissions`, both mapped as
+    `HasMany(...).WithMany().UsingEntity(j => j.ToTable(...))` with a plain `List<T>` collection
+    navigation and an idempotent `AssignRole`/`RemoveRole`-style method on the aggregate. `Item.Tags`
+    follows that exact precedent: a private `List<ItemTag> _tags` backing an
+    `IReadOnlyCollection<ItemTag> Tags`, configured via
+    `builder.HasMany(i => i.Tags).WithMany().UsingEntity(j => j.ToTable("ItemTagAssignments", "inventory"))`
+    in `ItemConfiguration`. No new join-entity class was written — the codebase's own established
+    style for this exact kind of relationship is the implicit skip-navigation, so that was matched
+    rather than introducing an inconsistent second style.
+  - **Idempotent re-attach, not an error.** `Item.AddTag(ItemTag tag)` is a no-op if the tag is
+    already attached (`if (_tags.All(t => t.Id != tag.Id)) _tags.Add(tag);`), mirroring
+    `AppUser.AssignRole`'s exact idempotency pattern and its regression-test precedent
+    (`AssignRoleToUserCommandHandlerTests.Handle_AssigningTheSameRoleTwice_IsIdempotentAndDoesNotDuplicateTheJoinRow`).
+    A tag is a forgiving labeling aid, not a workflow gate, so double-attaching from a slow double
+    click or a retried request should never surface as a user-facing error. `RemoveTag(Guid tagId)`
+    is symmetric: removing a tag that isn't attached is also a silent no-op.
+  - **`ListItemsQuery.TagIds` filter uses OR/union semantics.** When one or more tag ids are passed,
+    the query returns items carrying *any* of the selected tags (`i.Tags.Any(t => tagIds.Contains(t.Id))`),
+    not items carrying *all* of them. AND-semantics was considered (per the plan) but rejected: this
+    filter is a search/discovery aid, and the existing `Search` parameter on the same query is already
+    a single loose substring match rather than a strict multi-field match — OR-semantics for the tag
+    filter keeps the whole endpoint's filtering posture ("show me anything that could match") internally
+    consistent, and is the safer default for a feature whose only purpose is making search easier
+    (an AND filter that returns zero results because the user picked two tags that don't co-occur on
+    any item would be a confusing paradox for a "make search easier" feature). This is a plain
+    `WHERE ... IN (...)`-shaped filter via `Any()`/`Contains()` with no grouping or aggregation
+    involved, so the codebase's Npgsql aggregation-materialize-before-grouping rule does not apply
+    here — confirmed by reading `ListItemsQueryHandler`'s current query-building code, which already
+    materializes via `.ToListAsync()` after `Take(pageSize + 1)` exactly as before, tags filter
+    included in the same `IQueryable` chain.
+  - **Backend:** new `Features/Inventory/ItemTags/` folder (`CreateItemTagCommand`,
+    `UpdateItemTagCommand`, `SetItemTagActiveCommand`, `ListItemTagsQuery` + handlers + DTO), each a
+    direct copy-adapt of the equivalent `ItemCategories` file with the `Code` field removed. New
+    `AddItemTagCommand`/`RemoveItemTagCommand` under `Features/Inventory/Items/Commands/`, operating
+    on the `Item` aggregate via a new `ItemByIdSpec(id, includeTags, tracked)` specification (mirrors
+    `AppUserByIdSpec`) so the tag collection is eagerly loaded and change-tracked before calling
+    `AddTag`/`RemoveTag`. `ItemDto` gained a `Tags: IReadOnlyList<ItemTagSummaryDto>` field (id+name
+    pairs), populated by `ItemDtoProjection` via `x.i.Tags.Select(t => new ItemTagSummaryDto(t.Id, t.Name)).ToList()`
+    so the list/detail views get tags in the same round-trip without an N+1. New
+    `ItemTagsController` (list/create/update/set-active, mirroring `ItemCategoriesController`
+    structurally) plus two new endpoints on the existing `ItemsController`:
+    `POST /items/{id}/tags/{tagId}` and `DELETE /items/{id}/tags/{tagId}`. New permission codes
+    `inventory:item-tags:read` / `inventory:item-tags:write`, added to `IdentitySeeder`'s
+    `InventoryPermissions` array next to `inventory:item-categories:*`.
+  - **Migration `AddItemTags`:** creates `inventory.ItemTags` (standard `AuditableEntity` columns,
+    unique index on `Name`) and `inventory.ItemTagAssignments` (composite PK on `(ItemId, TagsId)`,
+    cascade-delete FKs to both `Items` and `ItemTags`, non-unique index on `TagsId`) — read after
+    generation and confirmed sane.
+  - **Frontend:** `item-master-data.page.ts` gained a third "Item Tags" tab, an exact structural copy
+    of the existing "Item Categories" tab (create/edit dialog, search box, show-inactive toggle,
+    activate/deactivate) with the `Code` field removed from the form. `item-form.page.ts` gained a
+    `p-multiselect` tag picker (matching the exact `p-multiselect` usage already established in
+    `cycle-count-form.page.ts` — `display="chip"`, `[filter]="true"`) wired to a new `tagIds` form
+    control; on save, `applyTagChanges()` diffs the selected tag ids against the item's
+    previously-loaded tags (`originalTagIds`, empty for a new item) and fires only the
+    `addItemTag`/`removeItemTag` calls needed for what actually changed, via `forkJoin` — the same
+    diff-and-call-only-what-changed shape as this roadmap's earlier PO-line-editing diffing pattern,
+    adapted here for a flat id-set diff instead of line objects. `item-list.page.ts` gained a
+    `p-multiselect` tag filter in the toolbar (triggers a full reload via the existing `load(true)`
+    path) and a new "Tags" column rendering each item's tags as `.inventory-badge.inventory-badge--info`
+    pills — reusing the existing shared badge class from `inventory-page.scss` (used elsewhere for
+    ledger transaction-type badges) rather than introducing a new visual style, per the plan's explicit
+    instruction. `ApiClient.get()` gained support for array-valued query parameters (appended as
+    repeated `key=value` pairs via `HttpParams.append`) since `tagIds` is the first multi-value GET
+    filter in this client — every existing scalar caller is unaffected (union type, `Array.isArray`
+    branch is additive).
+  - **Verified for real:** `dotnet build GreenLand.slnx -c Release` — 0 warnings, 0 errors.
+    `dotnet test GreenLand.slnx -c Release --no-build` run 3 consecutive times, identical every run:
+    `GreenLand.Domain.Tests` 585/585 passed, `GreenLand.Application.Tests` 583/583 passed (1168 total
+    per run; up from the pre-Phase-38 baseline by the domain tests for `ItemTag`/`Item.AddTag`/
+    `Item.RemoveTag` and the application tests for the new `ItemTags` CRUD handlers,
+    `AddItemTagCommand`/`RemoveItemTagCommand`, and the `ListItemsQuery` tag-filter behavior).
+    `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` — lint clean,
+    Jest tests passed, production build succeeded with no component-style budget warnings (fixed one
+    real compile error surfaced by this: `ApiClient`'s new array-param type needed an explicit cast at
+    the `HttpParams.set`/`.append` call sites since TypeScript couldn't narrow the union across the
+    `Array.isArray` branches on its own).
 
 - **Phase 37 of the third roadmap: Consumption-tracking checkpoint + Issues page final polish.**
   A dedicated re-verification checkpoint for the user's twice-explicitly-called-out requirement —

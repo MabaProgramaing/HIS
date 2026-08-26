@@ -115,4 +115,50 @@ public class ItemTests
         Assert.Throws<ArgumentException>(() =>
             item.Update("Name", item.CategoryId, item.BaseUomId, null, null, false, false, null, null, 0m));
     }
+
+    [Fact]
+    public void AddTag_AttachesTagToItem()
+    {
+        var item = Item.Create("A1", "Name", Guid.NewGuid(), Guid.NewGuid());
+        var tag = ItemTag.Create("Cold Chain");
+
+        item.AddTag(tag);
+
+        Assert.Single(item.Tags);
+        Assert.Contains(item.Tags, t => t.Id == tag.Id);
+    }
+
+    [Fact]
+    public void AddTag_AlreadyAttached_IsIdempotentNoOp()
+    {
+        var item = Item.Create("A1", "Name", Guid.NewGuid(), Guid.NewGuid());
+        var tag = ItemTag.Create("Cold Chain");
+
+        item.AddTag(tag);
+        item.AddTag(tag);
+
+        Assert.Single(item.Tags);
+    }
+
+    [Fact]
+    public void RemoveTag_DetachesTagFromItem()
+    {
+        var item = Item.Create("A1", "Name", Guid.NewGuid(), Guid.NewGuid());
+        var tag = ItemTag.Create("Cold Chain");
+        item.AddTag(tag);
+
+        item.RemoveTag(tag.Id);
+
+        Assert.Empty(item.Tags);
+    }
+
+    [Fact]
+    public void RemoveTag_NotAttached_IsNoOp()
+    {
+        var item = Item.Create("A1", "Name", Guid.NewGuid(), Guid.NewGuid());
+
+        item.RemoveTag(Guid.NewGuid());
+
+        Assert.Empty(item.Tags);
+    }
 }

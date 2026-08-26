@@ -34,6 +34,15 @@ public sealed class Item : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    private readonly List<ItemTag> _tags = [];
+
+    /// <summary>
+    /// Optional, multi-value labels for search/filter (e.g. "Cold Chain", "High Value") -- distinct
+    /// from and independent of the mandatory <see cref="CategoryId"/> classification. Requires Tags
+    /// to be explicitly loaded/included by the caller.
+    /// </summary>
+    public IReadOnlyCollection<ItemTag> Tags => _tags;
+
     private Item()
     {
     }
@@ -128,4 +137,17 @@ public sealed class Item : AuditableEntity
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;
+
+    /// <summary>
+    /// Attaches a tag to this item. Re-attaching an already-attached tag is a no-op rather than an
+    /// error -- a tag is purely a labeling aid, and treating a duplicate attach as a failure would
+    /// be unnecessarily strict for that use case.
+    /// </summary>
+    public void AddTag(ItemTag tag)
+    {
+        if (_tags.All(t => t.Id != tag.Id))
+            _tags.Add(tag);
+    }
+
+    public void RemoveTag(Guid tagId) => _tags.RemoveAll(t => t.Id == tagId);
 }
