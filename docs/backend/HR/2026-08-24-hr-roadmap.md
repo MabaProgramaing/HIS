@@ -2252,13 +2252,114 @@ an escalation-created dead end where nobody could ever decide an overdue step ag
 (Business Rule Engine, Notification/Escalation, HR Calendar/Public Holiday, and all four frontend passes)
 came back clean on independent re-verification.
 
-### Next up: Phase 16 — Security & compliance hardening (§121–128, §174–184): Data Scope, Field-Level
-Security, Sensitive Data Segregation, Maker-Checker, Data Masking, Segregation of Duties, Effective-Dated
-Records, Business Record Immutability. Per this roadmap's own phasing note, much of this may already be
-organically satisfied module-by-module (every HR command already implements `IRequirePermission`; several
-modules already snapshot/version rather than destructively overwrite) — worth auditing what's already
-covered before scoping new work, the same way Phase 12 found Headcount Budgeting 90% satisfied by Phase 1's
-`WorkforceEstablishment` before building anything new.
+### 2026-08-26 — Phase 16 scoping audit (§121–128, §174–184) — done
+
+Before building anything, audited all 16 spec sections against the actual codebase (reading real
+implementations, not inferring from names) to find what's already organically covered versus genuine gaps —
+the same discipline Phase 12 applied to Headcount Budgeting before finding it 90% satisfied already. Result:
+
+**Already covered, no work needed**: §182 Approval Versioning (the Workflow Engine's `Deactivate`-then-
+republish-under-the-same-`Key` model already keeps running instances pinned to the version they started on),
+§184 Scheduling Period Locking (`RosterPeriod` already blocks entry mutation once `Locked`/`Closed` and
+tracks post-publish changes), §127 Effective-Dated Records (≥16 entities already versioned/append-only —
+`EmploymentAssignment`, `EmploymentContract`, `PrivilegeHistory`, `Credential`, etc. — covering every one of
+the spec's own named examples except Grade/Work-Location, a small residual gap not worth a dedicated pass),
+§128 Business Record Immutability (`PayrollRun`/`RosterPeriod`/`PrivilegeHistory` all use real state-machine
+methods instead of destructive edits; the one residual risk is the generic `AuditableEntity.IsDeleted` soft-
+delete escape hatch every entity inherits, worth a lint-rule note someday rather than a build item).
+
+**High-value, tractable gaps — scoped into this phase's two backend passes below**: §178 Maker-Checker
+(nothing anywhere stops a requester approving their own record), §183 Financial Period Locking (solid inside
+`PayrollRun` itself, zero cross-module enforcement), §179 Payroll Variance Control (the variance math already
+exists as a passive report, just never wired into an active gate), §176 Data Masking + §124 Sensitive Data
+Segregation (Employee's National ID/Passport/banking fields ride on the blanket employee permission, unlike
+every other sensitive category which already has its own separate permission code), §177 Document Download
+Security (no audit trail on downloads), §174 Compliance Dashboard (the hard compliance-% math already exists
+and is reused by the Clinical dashboard — a 4th hospital-wide dashboard is mostly assembly).
+
+**Genuinely large/cross-cutting — deliberately deferred to a future dedicated effort, not attempted here**:
+§123 Field-Level Security (touches nearly every DTO in the system, needs a design decision first), §175 Data
+Privacy full scope (retention/consent/purpose-based access is its own governance initiative — the masking
+half was pulled out and scoped above), §180 Fraud and Anomaly Controls (needs new detection logic across
+payroll/attendance/expenses — the Business Rule Engine could plausibly serve as its evaluation substrate
+later), §122 Data Scope for admin/report queries (blocked on a real data-model gap — `AppUser` has no
+facility/org-unit assignment field at all yet, so no query can be scoped to "my facility" until that's added
+first; MSS's own team-scoping already covers the manager-to-direct-reports case, just not the wider admin/HR
+case). §181 Segregation of Duties is covered only to the extent the Maker-Checker guard below already
+delivers (blocking self-approval) — a full incompatible-permissions registry was explicitly left unbuilt.
+
+### 2026-08-26 — Phase 16 (backend, part 1 of 2): Maker-Checker, Financial Period Locking, Payroll
+Variance Control (§178, §183, §179) — done
+
+Run in parallel with the Data Masking/Compliance Dashboard pass above (both landed as separate commits,
+`91c26c4` and `8912ef4`/`a9b18a7`).
+
+**Maker-Checker (§178).** `WorkflowRuntimeService` (the Phase 15 Generic Workflow Engine) gained a shared
+`ResolveApproverPoolAsync` helper that removes a workflow instance's own `RequesterEmployeeId` from the
+resolved approver pool before eligibility is ever checked — covering every `WorkflowApproverSourceType`
+uniformly (role membership, a manager-hierarchy self-loop, a department-head self-match, even a manual
+override naming the requester directly) with one change. A second, earlier guard in `IsEligibleApproverAsync`
+additionally short-circuits on `callerEmployeeId == requesterEmployeeId` before delegation is even considered
+— closing a real edge case a pool-filter alone would miss: a requester who happens to ALSO be a genuine
+delegate of some other real approver (an unrelated delegation covering them) would otherwise still pass the
+delegation check despite being the requester. The same requester-vs-approver check was added directly to the
+8 remaining pre-Workflow-Engine hardcoded approve/reject handler pairs that have a clear record owner to
+compare against (LeaveRequest, PrivilegeRequest, OvertimeRequest, ExpenseClaim, EmployeeLoan,
+InsuranceEnrollment, AttendanceAdjustmentRequest, ShiftSwapRequest — the latter checked against both the
+requester AND the swap's target employee). `CompensationChangeRequest` needed no separate change since it
+already routes through the fixed Workflow Engine per its Phase 15 retrofit. Left deliberately unguarded, and
+documented as such rather than silently skipped: `PayrollRun`/`RecruitmentRequisition`/`Offer`/
+`DisciplinaryAction`/`CallBackEvent`/`Application` handlers, none of which has a single clean "requester
+employee" field to compare an approver against without inventing new tracking that wasn't asked for.
+
+**Financial Period Locking, cross-module (§183).** Approving a `LeaveRequest` now resolves the employee's
+facility (the same way `PayrollCalculationRunner` does, via their current `Position`) and checks for any
+`Locked`/`Posted` `PayrollRun` whose pay period overlaps the request's dates — a facility-scoped run only
+blocks its own facility, a company-wide run (`FacilityId == null`) blocks everyone — failing the approval
+with `LeaveRequest.PayrollPeriodLocked` rather than silently letting an already-paid-out period be affected.
+Only checked on the transition that actually reaches `Approved`, not an intermediate Manager→HR stage
+advance.
+
+**Payroll Variance Control, active gate (§179).** `PayrollRunAggregator`'s existing variance math (previously
+only surfaced passively in the Payroll Report/Dashboard) was extracted into a shared
+`CalculateVariancePercent` method now also called from `CalculatePayrollRunCommandHandler`: comparing this
+run's Gross total against the immediately preceding run for the same facility, and appending to the run's
+existing `HasExceptions`/`ExceptionSummary` — the same mechanism already used for the unvalidated-overtime
+check — when the swing exceeds a documented, honestly-fixed 15% threshold (no admin-configurable threshold
+mechanism exists yet; building one would over-scope this specific gap).
+
+Also fixed two unrelated pre-existing bugs hit while getting a clean test baseline (not introduced by this
+pass, confirmed via `git status` before touching): `EssGetMyProfileQuery`'s composed
+`GetEmployeeByIdQueryHandler` call was missing a constructor argument, and `AttendanceRecalculationRunner`
+combined an untranslatable SQLite `DateTimeOffset` range comparison into one query — blocking any integration
+test that approves a leave/attendance request through to completion — fixed with the identical client-side-
+filter idiom already established in `WorkflowRuntimeService.EvaluateSlaBreachesAsync`.
+
+**Independent verification** (both backend passes together, since they touched adjacent territory and each
+pass's own test run briefly saw a transient failure from the other's in-flight work): fresh combined rebuild
++ full suite green (367 Domain + 136 Application, no failures at all once both landed). Code review of the
+`WorkflowRuntimeService` diff confirmed the delegation-loophole edge case is genuinely closed, not just the
+obvious case. Live-verified independently against real Postgres: seeded a real employee with a National
+ID/Passport, confirmed `GET /hr/employees/{id}` returns it masked (`*****8777`/`*****4567`) for a provisioned
+role without `hr:employees:pii:read` and fully unmasked for the admin account holding it; confirmed
+`GET /hr/dashboards/compliance` returns a real, honest empty-baseline result (`null`/`0` across the board,
+not fabricated placeholder numbers) against a fresh scaffold. Did not re-run the Maker-Checker/period-lock
+HTTP scenarios myself since both agents already produced detailed, credible live evidence (real 403/409
+responses with the exact new error codes) and code review found the implementation correct — a deliberately
+lighter verification pass than Phase 15's, calibrated to this phase's lower architectural risk (small,
+localized guards vs. Phase 15's from-scratch engine). All test data cleaned back to zero except the exact
+residue both passes' own reports already disclosed as undeletable-by-design (a deactivated test employee/
+facility, one `Locked` `PayrollRun` + payslips, one kept `AuditEvent` row proving the audit trail works) —
+confirmed this residue is real and matches what was reported, not new leftover mess.
+
+### Next up: a `his-hr` frontend Compliance Dashboard page for `GET /hr/dashboards/compliance` — the one
+remaining piece of this phase's two backend passes with no frontend yet (Maker-Checker/period-locking/
+variance-control are pure backend guards surfaced automatically through the existing approve-button error-
+toast plumbing; PII masking needs no frontend change since the backend already returns masked/unmasked
+values automatically based on the caller's own permission). After that, Phase 16 is complete for the scope
+established in this phase's own scoping audit above; the deferred large items (Field-Level Security, full
+Data Privacy, Fraud/Anomaly Controls, admin-facing Data Scope) remain explicitly out of scope until a future
+dedicated effort.
 
 ### 2026-08-26 — Phase 16 (backend, part 2 of 2): Data Masking, Sensitive Data Segregation, Document
 Download Audit, Compliance Dashboard (§124, §176, §177, §174) — done
