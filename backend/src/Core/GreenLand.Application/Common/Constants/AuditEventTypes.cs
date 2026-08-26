@@ -32,6 +32,10 @@ public static class AuditEventTypes
     public const string PasskeyDeleted = "auth.passkey.deleted";
     public const string PasskeyLoginSucceeded = "auth.passkey.login_succeeded";
     public const string PasskeyLoginFailed = "auth.passkey.login_failed";
+
+    /// <summary>First HR-business-data-access event type in this catalog -- everything above is
+    /// identity/auth-only. Spec §177 requires logging access to sensitive employee documents.</summary>
+    public const string HrDocumentDownloaded = "hr.document.downloaded";
 }
 
 public static class AuditResults

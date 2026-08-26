@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetClinicalWorkforceDashboard;
+using GreenLand.Application.Features.Hr.Dashboards.Queries.GetComplianceDashboard;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetExecutiveHrDashboard;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetPayrollDashboard;
 using MediatR;
@@ -8,9 +9,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLand.API.Controllers.Hr;
 
-/// <summary>HR Dashboards (spec §116-118) -- Executive HR, Clinical Workforce, and Payroll. Every figure is
-/// computed by reusing an existing report calculator or query handler; see each query handler's own doc
-/// comment for exactly what it reuses.</summary>
+/// <summary>HR Dashboards (spec §116-118, §174) -- Executive HR, Clinical Workforce, Payroll, and Compliance.
+/// Every figure is computed by reusing an existing report calculator or query handler; see each query
+/// handler's own doc comment for exactly what it reuses.</summary>
 [ApiController]
 [Authorize]
 [Route("api/v{version:apiVersion}/hr/dashboards")]
@@ -46,6 +47,13 @@ public sealed class DashboardsController(ISender sender) : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetPayrollDashboardQuery(payrollRunId, trendRunCount == 0 ? 6 : trendRunCount), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("compliance")]
+    public async Task<IActionResult> GetCompliance([FromQuery] Guid? facilityId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetComplianceDashboardQuery(facilityId), cancellationToken);
         return result.ToActionResult(this);
     }
 }

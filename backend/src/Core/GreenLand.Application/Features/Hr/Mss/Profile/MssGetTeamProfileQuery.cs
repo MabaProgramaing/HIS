@@ -18,7 +18,10 @@ public sealed record MssGetTeamProfileQuery : IQuery<Result<List<EmployeeDto>>>,
     public string PermissionCode => "hr:mss:access";
 }
 
-public sealed class MssGetTeamProfileQueryHandler(ICurrentEmployeeResolver employeeResolver, IApplicationDbContext dbContext)
+/// <summary>Masks National ID/Passport Number/Bank Account Number/IBAN (spec §176/§124) for a manager
+/// viewing direct reports unless the manager separately holds <c>hr:employees:pii:read</c> -- <c>hr:mss:access</c>
+/// alone (the baseline every Manager role grants) is not enough to see a report's unmasked PII.</summary>
+public sealed class MssGetTeamProfileQueryHandler(ICurrentEmployeeResolver employeeResolver, IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<MssGetTeamProfileQuery, Result<List<EmployeeDto>>>
 {
     public async Task<Result<List<EmployeeDto>>> Handle(MssGetTeamProfileQuery request, CancellationToken cancellationToken)
@@ -46,8 +49,11 @@ public sealed class MssGetTeamProfileQueryHandler(ICurrentEmployeeResolver emplo
                 e.AddressLine, e.City, e.Country, e.HireDate, e.OriginalHireDate, e.EmployeeType.ToString(),
                 e.EmploymentStatus.ToString(), e.CurrentPositionId, p.Code, j.Name, e.CurrentManagerId,
                 m != null ? (m.Name.MiddleName == null ? m.Name.FirstName + " " + m.Name.LastName : m.Name.FirstName + " " + m.Name.MiddleName + " " + m.Name.LastName) : null,
-                e.Fte, e.IsActive, e.RehireOfEmployeeId, e.CreatedAt))
+                e.Fte, e.IsActive, e.RehireOfEmployeeId, e.CreatedAt, e.BankName, e.BankAccountNumber, e.Iban))
             .ToListAsync(cancellationToken);
+
+        if (!currentUser.HasPermission(EmployeeDto.PiiPermissionCode))
+            items = items.Select(d => d.WithPiiMasked()).ToList();
 
         return Result.Success(items);
     }

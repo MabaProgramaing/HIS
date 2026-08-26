@@ -74,4 +74,66 @@ public static class DashboardMetrics
             total == 0 ? null : Math.Round(completed * 100m / total, 1),
             total == 0 ? null : Math.Round(missing * 100m / total, 1));
     }
+
+    /// <summary>Count of current-version professional-license <see cref="Credential"/> rows expiring within
+    /// <paramref name="daysAhead"/> days -- extracted from the Clinical Workforce Dashboard's own original
+    /// computation (spec §117) so the Compliance Dashboard (spec §174) genuinely reuses it instead of
+    /// re-deriving the same "license expiring soon" query a second time.</summary>
+    public static async Task<int> ComputeLicenseExpirationCountAsync(
+        IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider, Guid? facilityId, int daysAhead, CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.Date);
+        var horizon = today.AddDays(daysAhead);
+
+        var query =
+            from c in dbContext.Credentials.AsNoTracking()
+            where c.IsCurrentVersion && c.Category == CredentialCategory.ProfessionalLicense
+                && (c.Status == CredentialVerificationStatus.Verified || c.Status == CredentialVerificationStatus.Expiring)
+                && c.ExpiryDate != null && c.ExpiryDate >= today && c.ExpiryDate <= horizon
+            select c;
+
+        if (facilityId is not null)
+        {
+            query =
+                from c in query
+                join e in dbContext.Employees.AsNoTracking() on c.EmployeeId equals e.Id
+                join p in dbContext.Positions.AsNoTracking() on e.CurrentPositionId equals p.Id
+                where p.FacilityId == facilityId
+                select c;
+        }
+
+        return await query.CountAsync(cancellationToken);
+    }
+
+    /// <summary>Percent of titer-tested <see cref="VaccinationRecord"/> doses confirming immunity (spec §174's
+    /// Vaccinations bullet) -- the same "status field ratio" shape as <see cref="ComputeCredentialComplianceAsync"/>,
+    /// using <see cref="VaccinationRecord.ImmunityStatus"/> as this entity's analog of
+    /// <see cref="CredentialVerificationStatus"/>. Scoped to doses with a recorded titer result only: most
+    /// administered vaccines (e.g. an annual flu shot) never get a titer test at all, so counting every dose
+    /// in the denominator would misrepresent "no titer needed" doses as "immunity unconfirmed."</summary>
+    public static async Task<decimal?> ComputeVaccinationComplianceAsync(
+        IApplicationDbContext dbContext, Guid? facilityId, CancellationToken cancellationToken)
+    {
+        var query =
+            from v in dbContext.VaccinationRecords.AsNoTracking()
+            where v.TiterResult != null
+            join e in dbContext.Employees.AsNoTracking() on v.EmployeeId equals e.Id
+            where e.IsActive
+            select new { v.ImmunityStatus, e.CurrentPositionId };
+
+        if (facilityId is not null)
+        {
+            query =
+                from x in query
+                join p in dbContext.Positions.AsNoTracking() on x.CurrentPositionId equals p.Id
+                where p.FacilityId == facilityId
+                select x;
+        }
+
+        var statuses = await query.Select(x => x.ImmunityStatus).ToListAsync(cancellationToken);
+        var total = statuses.Count;
+        var immune = statuses.Count(s => s == ImmunityStatus.Immune);
+
+        return total == 0 ? null : Math.Round(immune * 100m / total, 1);
+    }
 }

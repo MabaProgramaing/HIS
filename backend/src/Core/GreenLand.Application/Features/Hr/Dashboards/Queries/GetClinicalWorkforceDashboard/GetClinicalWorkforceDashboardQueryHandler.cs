@@ -13,8 +13,9 @@ namespace GreenLand.Application.Features.Hr.Dashboards.Queries.GetClinicalWorkfo
 /// <see cref="Position"/> rows. Coverage reuses <see cref="StaffingCoverageCalculator"/> -- the "current vs
 /// required across every currently-assessed org unit" computation spec §117 wants. Skill Mix uses Job as the
 /// closest tracked skill proxy (this build's established convention, see
-/// <c>GetWorkforceReportQueryHandler</c>'s own SkillGaps doc comment). Credential/Training Compliance reuse
-/// <see cref="DashboardMetrics"/>. Nurse/Physician Coverage read the Coverage rows whose Job name contains
+/// <c>GetWorkforceReportQueryHandler</c>'s own SkillGaps doc comment). Credential/Training Compliance and
+/// License Expirations all reuse <see cref="DashboardMetrics"/> (also reused by the hospital-wide Compliance
+/// Dashboard, spec §174). Nurse/Physician Coverage read the Coverage rows whose Job name contains
 /// "Nurse"/"Physician" -- there is no structural clinical-role field on <see cref="Job"/> to key off, so a
 /// case-insensitive name match is used, the same "no structural field, match by name text" precedent
 /// <c>GetPayrollReportQueryHandler</c> already established for Tax/Social Security lines. Overtime Risk
@@ -61,7 +62,8 @@ public sealed class GetClinicalWorkforceDashboardQueryHandler(IApplicationDbCont
         var credentials = await DashboardMetrics.ComputeCredentialComplianceAsync(dbContext, request.FacilityId, cancellationToken);
         var training = await DashboardMetrics.ComputeTrainingComplianceAsync(dbContext, dateTimeProvider, null, request.FacilityId, cancellationToken);
 
-        var licenseExpirations = await ComputeLicenseExpirationsAsync(request, cancellationToken);
+        var licenseExpirations = await DashboardMetrics.ComputeLicenseExpirationCountAsync(
+            dbContext, dateTimeProvider, request.FacilityId, LicenseExpiryDaysAhead, cancellationToken);
         var privilegeCompliance = await ComputePrivilegeComplianceAsync(request, cancellationToken);
         var onCallAssignmentCount = await ComputeOnCallAssignmentCountAsync(request, cancellationToken);
         var overtimeRiskFindingCount = await ComputeOvertimeRiskFindingCountAsync(request, cancellationToken);
@@ -101,31 +103,6 @@ public sealed class GetClinicalWorkforceDashboardQueryHandler(IApplicationDbCont
         var current = matching.Sum(r => r.CurrentHeadcount);
         var required = matching.Sum(r => r.RequiredHeadcount);
         return new ClinicalCoverageSummaryDto(current, required, required - current);
-    }
-
-    private async Task<int> ComputeLicenseExpirationsAsync(GetClinicalWorkforceDashboardQuery request, CancellationToken cancellationToken)
-    {
-        var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.Date);
-        var horizon = today.AddDays(LicenseExpiryDaysAhead);
-
-        var query =
-            from c in dbContext.Credentials.AsNoTracking()
-            where c.IsCurrentVersion && c.Category == CredentialCategory.ProfessionalLicense
-                && (c.Status == CredentialVerificationStatus.Verified || c.Status == CredentialVerificationStatus.Expiring)
-                && c.ExpiryDate != null && c.ExpiryDate >= today && c.ExpiryDate <= horizon
-            select c;
-
-        if (request.FacilityId is not null)
-        {
-            query =
-                from c in query
-                join e in dbContext.Employees.AsNoTracking() on c.EmployeeId equals e.Id
-                join p in dbContext.Positions.AsNoTracking() on e.CurrentPositionId equals p.Id
-                where p.FacilityId == request.FacilityId
-                select c;
-        }
-
-        return await query.CountAsync(cancellationToken);
     }
 
     private async Task<decimal?> ComputePrivilegeComplianceAsync(GetClinicalWorkforceDashboardQuery request, CancellationToken cancellationToken)
