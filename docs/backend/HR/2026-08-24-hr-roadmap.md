@@ -2352,14 +2352,33 @@ residue both passes' own reports already disclosed as undeletable-by-design (a d
 facility, one `Locked` `PayrollRun` + payslips, one kept `AuditEvent` row proving the audit trail works) —
 confirmed this residue is real and matches what was reported, not new leftover mess.
 
-### Next up: a `his-hr` frontend Compliance Dashboard page for `GET /hr/dashboards/compliance` — the one
-remaining piece of this phase's two backend passes with no frontend yet (Maker-Checker/period-locking/
-variance-control are pure backend guards surfaced automatically through the existing approve-button error-
-toast plumbing; PII masking needs no frontend change since the backend already returns masked/unmasked
-values automatically based on the caller's own permission). After that, Phase 16 is complete for the scope
-established in this phase's own scoping audit above; the deferred large items (Field-Level Security, full
-Data Privacy, Fraud/Anomaly Controls, admin-facing Data Scope) remain explicitly out of scope until a future
-dedicated effort.
+### 2026-08-26 — Phase 16 (frontend): Compliance Dashboard page — done
+
+`frontend/his-hr/src/app/dashboards/compliance-dashboard.page.ts` — a trimmed-down sibling of the Clinical
+Workforce dashboard page (no filters, matching the backend endpoint taking no required query params): 5
+stat cards (Credential/Training/Vaccination Compliance %, License/Contract Expirations next 90 days). Null
+percent fields render as an em-dash, never coerced to "0%" — an honest "no data yet" distinct from "zero
+compliance." Nav link added next to the other 3 dashboards, unconditionally shown like its siblings (backend
+enforces `hr:dashboards:read`, no client-side gate exists for any of the 4 dashboard links). `nx build`/
+`nx lint` clean; live-verified in a real browser against the real empty-baseline API response (`—`/`—`/`—`/
+`0`/`0`), zero console errors. Read-only page, no test data to clean up.
+
+**Phase 16 (Security & Compliance Hardening) is complete for the scope this phase's own audit established**:
+Maker-Checker, Financial Period Locking, Payroll Variance Control, Data Masking, Sensitive Data Segregation
+(PII fields), Document Download Audit, and a hospital-wide Compliance Dashboard — backend and frontend, every
+piece independently verified against real Postgres. Both backend passes came back clean on independent
+re-verification (no bugs found), unlike Phase 15's very first pass. The deliberately deferred large items
+(Field-Level Security across every DTO, full Data Privacy/retention/consent, Fraud and Anomaly Controls,
+admin-facing Data Scope blocked on an `AppUser` facility-assignment data-model gap, and a full Segregation-
+of-Duties incompatible-permissions registry) remain explicitly out of scope, documented in this phase's own
+scoping audit above, until a future dedicated effort.
+
+### Next up: Phase 17 — Integration (§131–138): HIS/EMR/Finance/Identity integration, event-driven
+integration, Integration Hub, API-first polish. Worth auditing existing coverage first, the same way this
+phase and Phase 12 did — this codebase's CQRS/MediatR shape and `IApplicationDbContext` already provide a
+consistent API-first surface, and Phase 13's Access Management module already touches Identity integration
+directly; the genuinely new ground is likely event-driven integration (domain events → external consumers)
+and a real Integration Hub concept, neither of which appear to exist yet anywhere in this codebase.
 
 ### 2026-08-26 — Phase 16 (backend, part 2 of 2): Data Masking, Sensitive Data Segregation, Document
 Download Audit, Compliance Dashboard (§124, §176, §177, §174) — done
