@@ -19,14 +19,17 @@ const routes = [
   // with a "configured with a public base URL of /x" error. Keeping the prefix also matches how
   // a real path-based Nginx reverse proxy behaves in production (it forwards the full path, it
   // doesn't rewrite it), which is the whole point of this proxy per the file-level comment above.
-  { prefix: '/api', target: 'http://localhost:5080', stripPrefix: false },
+  { prefix: '/api', target: 'http://localhost:5185', stripPrefix: false }, // matches API launchSettings.json's "http" profile
   { prefix: '/emr', target: 'http://localhost:4201', stripPrefix: false },
   { prefix: '/billing', target: 'http://localhost:4202', stripPrefix: false },
   { prefix: '/pharmacy', target: 'http://localhost:4203', stripPrefix: false },
   { prefix: '/lab', target: 'http://localhost:4204', stripPrefix: false },
   { prefix: '/inventory', target: 'http://localhost:4205', stripPrefix: false },
-  { prefix: '/hr', target: 'http://localhost:4206', stripPrefix: false },
-  { prefix: '/', target: 'http://localhost:4200', stripPrefix: false }, // his-shell -- must stay last (catch-all)
+  { prefix: '/hr', target: 'http://localhost:4606', stripPrefix: false }, // 4206 -> 4606: see note below
+  { prefix: '/', target: 'http://localhost:4600', stripPrefix: false }, // his-shell -- must stay last (catch-all)
+  // shell/hr moved off the 42xx ports some machines fall into a Windows dynamic port-exclusion
+  // range (netsh int ipv4 show excludedportrange) -- serve both with an explicit --port matching
+  // these targets if that happens (`net stop winnat && net start winnat` as admin also clears it).
 ];
 
 const proxy = httpProxy.createProxyServer({ changeOrigin: true, autoRewrite: true });

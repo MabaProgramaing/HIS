@@ -3,6 +3,7 @@ import { ApiClient, OffsetPagedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
   Employee,
+  EmployeeCredentialCompliance,
   HireEmployeeRequest,
   RehireEmployeeRequest,
   TransferEmployeeRequest,
@@ -62,5 +63,9 @@ export class EmployeeService {
 
   setActive(id: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/hr/employees/${id}/active`, { isActive });
+  }
+
+  getCredentialCompliance(id: string): Observable<EmployeeCredentialCompliance> {
+    return this.apiClient.get<EmployeeCredentialCompliance>(`/hr/employees/${id}/credential-compliance`);
   }
 }

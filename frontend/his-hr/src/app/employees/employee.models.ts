@@ -176,3 +176,20 @@ export interface TransferEmployeeRequest {
   reason: string | null;
   changeType: number | null;
 }
+
+/** `gapReason` is null when `isCompliant` is true; otherwise "Missing" (never held one) or "Expired" (held one, but it lapsed). */
+export interface CredentialComplianceItem {
+  credentialCategory: string;
+  isCompliant: boolean;
+  gapReason: string | null;
+  heldCredentialExpiryDate: string | null;
+}
+
+/** Surfaces the Business Rule Engine's "Credentialing.RequiredForJob" category (spec §101) -- an empty
+ * `requiredCredentials` list means no rules are configured for this employee's job, a normal/compliant state. */
+export interface EmployeeCredentialCompliance {
+  employeeId: string;
+  employeeName: string;
+  jobCode: string;
+  requiredCredentials: CredentialComplianceItem[];
+}

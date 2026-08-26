@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from '@greenland/his-shared';
 
 @Component({
   selector: 'his-hr-nav',
@@ -16,6 +17,12 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">🧑‍💼</span>
         <span class="hr-nav__label">Manager Self-Service (MSS)</span>
       </a>
+      @if (showWorkflowAccess()) {
+        <a class="hr-nav__link" routerLink="/my-approvals" routerLinkActive="hr-nav__link--active">
+          <span class="hr-nav__icon" aria-hidden="true">✔️</span>
+          <span class="hr-nav__label">My Approvals</span>
+        </a>
+      }
 
       <span class="hr-nav__group-title">Organization</span>
       <a class="hr-nav__link" routerLink="/organizations" routerLinkActive="hr-nav__link--active">
@@ -388,8 +395,38 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <span class="hr-nav__icon" aria-hidden="true">💻</span>
         <span class="hr-nav__label">Employee Assets</span>
       </a>
+
+      @if (showWorkflowsManage() || showBusinessRulesManage()) {
+        <span class="hr-nav__group-title">Automation</span>
+        @if (showWorkflowsManage()) {
+          <a class="hr-nav__link" routerLink="/workflow-definitions" routerLinkActive="hr-nav__link--active">
+            <span class="hr-nav__icon" aria-hidden="true">🔀</span>
+            <span class="hr-nav__label">Workflow Definitions</span>
+          </a>
+        }
+        @if (showBusinessRulesManage()) {
+          <a class="hr-nav__link" routerLink="/business-rules" routerLinkActive="hr-nav__link--active">
+            <span class="hr-nav__icon" aria-hidden="true">🧮</span>
+            <span class="hr-nav__label">Business Rules</span>
+          </a>
+        }
+      }
     </nav>
   `,
   styleUrl: './hr-nav.component.scss',
 })
-export class HrNavComponent {}
+export class HrNavComponent {
+  private readonly authService = inject(AuthService);
+
+  protected readonly showWorkflowAccess = computed(() =>
+    (this.authService.currentUser()?.permissions ?? []).includes('hr:workflows:access'),
+  );
+
+  protected readonly showWorkflowsManage = computed(() =>
+    (this.authService.currentUser()?.permissions ?? []).includes('hr:workflows:manage'),
+  );
+
+  protected readonly showBusinessRulesManage = computed(() =>
+    (this.authService.currentUser()?.permissions ?? []).includes('hr:business-rules:manage'),
+  );
+}
