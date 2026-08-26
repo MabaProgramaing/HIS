@@ -18,6 +18,8 @@ public sealed class GoodsReceipt : AuditableEntity
 
     public string? ReferenceNumber { get; private set; }
 
+    public GoodsReceiptStatus Status { get; private set; } = GoodsReceiptStatus.Posted;
+
     private readonly List<GoodsReceiptLine> _lines = [];
 
     public IReadOnlyCollection<GoodsReceiptLine> Lines => _lines.AsReadOnly();
@@ -43,7 +45,8 @@ public sealed class GoodsReceipt : AuditableEntity
         {
             PurchaseOrderId = purchaseOrderId,
             ReceivedAt = receivedAt,
-            ReferenceNumber = string.IsNullOrWhiteSpace(referenceNumber) ? null : referenceNumber.Trim()
+            ReferenceNumber = string.IsNullOrWhiteSpace(referenceNumber) ? null : referenceNumber.Trim(),
+            Status = GoodsReceiptStatus.Posted
         };
 
         var number = numberFactory(receipt.Id);
@@ -58,4 +61,17 @@ public sealed class GoodsReceipt : AuditableEntity
 
     public void AddLine(Guid purchaseOrderLineId, Guid itemId, decimal quantity, decimal? bonusQuantity = null, decimal? unitCost = null) =>
         _lines.Add(GoodsReceiptLine.Create(purchaseOrderLineId, itemId, quantity, bonusQuantity, unitCost));
+
+    /// <summary>
+    /// Transitions Posted -&gt; Voided. Voiding never edits or deletes this record or its lines --
+    /// the command handler posts a reversing Issue InventoryTransaction per line separately; this
+    /// method only flips the header's status so the receipt can no longer be voided a second time.
+    /// </summary>
+    public void Void()
+    {
+        if (Status != GoodsReceiptStatus.Posted)
+            throw new InvalidOperationException($"Cannot void a goods receipt in {Status} status.");
+
+        Status = GoodsReceiptStatus.Voided;
+    }
 }

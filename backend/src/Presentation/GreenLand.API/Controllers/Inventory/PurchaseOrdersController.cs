@@ -1,9 +1,13 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.AddPurchaseOrderLine;
 using GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.ApprovePurchaseOrder;
 using GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.CancelPurchaseOrder;
 using GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.CreatePurchaseOrder;
+using GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.RemovePurchaseOrderLine;
 using GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.SubmitPurchaseOrder;
+using GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.UpdatePurchaseOrder;
+using GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.UpdatePurchaseOrderLine;
 using GreenLand.Application.Features.Inventory.PurchaseOrders.Queries.GetPurchaseOrderById;
 using GreenLand.Application.Features.Inventory.PurchaseOrders.Queries.ListPurchaseOrders;
 using GreenLand.Domain.Entities.Inventory;
@@ -75,6 +79,75 @@ public sealed class PurchaseOrdersController(ISender sender) : ControllerBase
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetById), new { id = result.Value, version = "1" }, new { id = result.Value })
             : result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Updates the supplier/warehouse header of a Draft purchase order. Fails if the order is not
+    /// currently in Draft status -- a Submitted order represents a point-in-time commitment already
+    /// potentially in the supplier's hands, so changes require cancelling and recreating it instead.
+    /// </summary>
+    [HttpPut("{id:guid}")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Update(Guid id, UpdatePurchaseOrderCommand command, CancellationToken cancellationToken)
+    {
+        if (id != command.Id)
+            return BadRequest();
+
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Adds a new line to a Draft purchase order. Fails if the order is not currently in Draft status.</summary>
+    [HttpPost("{id:guid}/lines")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> AddLine(Guid id, AddPurchaseOrderLineCommand command, CancellationToken cancellationToken)
+    {
+        if (id != command.PurchaseOrderId)
+            return BadRequest();
+
+        var result = await sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetById), new { id, version = "1" }, new { id = result.Value })
+            : result.ToActionResult(this);
+    }
+
+    /// <summary>Updates an existing line on a Draft purchase order. Fails if the order is not currently in Draft status.</summary>
+    [HttpPut("{id:guid}/lines/{lineId:guid}")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> UpdateLine(
+        Guid id, Guid lineId, UpdatePurchaseOrderLineCommand command, CancellationToken cancellationToken)
+    {
+        if (id != command.PurchaseOrderId || lineId != command.LineId)
+            return BadRequest();
+
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Removes a line from a Draft purchase order. Fails if the order is not currently in Draft status.</summary>
+    [HttpDelete("{id:guid}/lines/{lineId:guid}")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> RemoveLine(Guid id, Guid lineId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RemovePurchaseOrderLineCommand(id, lineId), cancellationToken);
+        return result.ToActionResult(this);
     }
 
     /// <summary>Submits a Draft purchase order for approval. Fails if the order is not currently in Draft status.</summary>

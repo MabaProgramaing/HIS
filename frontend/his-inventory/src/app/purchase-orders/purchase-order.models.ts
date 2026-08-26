@@ -58,3 +58,29 @@ export interface CreatePurchaseOrderRequest {
   warehouseId: string;
   lines: CreatePurchaseOrderLineInput[];
 }
+
+export interface UpdatePurchaseOrderRequest {
+  id: string;
+  supplierId: string;
+  warehouseId: string;
+}
+
+/** Exactly one of orderedQuantity / orderedQuantityInCartons must be set, mirroring line creation. */
+export interface PurchaseOrderLineInput {
+  itemId: string;
+  orderedQuantity: number | null;
+  orderedQuantityInCartons: number | null;
+  bonusQuantity: number | null;
+}
+
+export interface AddPurchaseOrderLineRequest extends PurchaseOrderLineInput {
+  purchaseOrderId: string;
+}
+
+export interface UpdatePurchaseOrderLineRequest {
+  purchaseOrderId: string;
+  lineId: string;
+  orderedQuantity: number | null;
+  orderedQuantityInCartons: number | null;
+  bonusQuantity: number | null;
+}

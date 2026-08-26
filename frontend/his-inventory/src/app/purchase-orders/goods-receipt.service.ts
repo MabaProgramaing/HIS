@@ -21,4 +21,8 @@ export class GoodsReceiptService {
   create(request: CreateGoodsReceiptRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/inventory/goods-receipts', request, idempotencyKey);
   }
+
+  void(id: string, idempotencyKey: string): Observable<void> {
+    return this.apiClient.post<void>(`/inventory/goods-receipts/${id}/void`, {}, idempotencyKey);
+  }
 }

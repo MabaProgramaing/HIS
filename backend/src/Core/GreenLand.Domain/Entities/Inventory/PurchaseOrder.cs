@@ -80,6 +80,50 @@ public sealed class PurchaseOrder : AuditableEntity
         _lines.Add(PurchaseOrderLine.Create(itemId, orderedQuantity, bonusQuantity, unitCost));
     }
 
+    /// <summary>
+    /// Updates the header (supplier/warehouse) of a Draft purchase order. Both fields are considered
+    /// fully mutable while the order remains a draft -- nothing downstream (no lines, no receipts)
+    /// has committed against them yet, so there's no consistency risk in changing either.
+    /// </summary>
+    public void UpdateHeader(Guid supplierId, Guid warehouseId)
+    {
+        if (Status != PurchaseOrderStatus.Draft)
+            throw new InvalidOperationException("The purchase order can only be edited while in Draft status.");
+
+        if (supplierId == Guid.Empty)
+            throw new ArgumentException("Supplier is required.", nameof(supplierId));
+
+        if (warehouseId == Guid.Empty)
+            throw new ArgumentException("Warehouse is required.", nameof(warehouseId));
+
+        SupplierId = supplierId;
+        WarehouseId = warehouseId;
+    }
+
+    /// <summary>Updates an existing line's quantity/bonus/cost. Only permitted while the order is Draft.</summary>
+    public void UpdateLine(Guid lineId, decimal orderedQuantity, decimal? bonusQuantity = null, decimal? unitCost = null)
+    {
+        if (Status != PurchaseOrderStatus.Draft)
+            throw new InvalidOperationException("Lines can only be edited while the purchase order is in Draft status.");
+
+        var line = _lines.FirstOrDefault(l => l.Id == lineId)
+            ?? throw new InvalidOperationException($"Line '{lineId}' does not belong to this purchase order.");
+
+        line.Update(orderedQuantity, bonusQuantity, unitCost);
+    }
+
+    /// <summary>Removes an existing line. Only permitted while the order is Draft.</summary>
+    public void RemoveLine(Guid lineId)
+    {
+        if (Status != PurchaseOrderStatus.Draft)
+            throw new InvalidOperationException("Lines can only be removed while the purchase order is in Draft status.");
+
+        var line = _lines.FirstOrDefault(l => l.Id == lineId)
+            ?? throw new InvalidOperationException($"Line '{lineId}' does not belong to this purchase order.");
+
+        _lines.Remove(line);
+    }
+
     public void Submit()
     {
         if (Status != PurchaseOrderStatus.Draft)

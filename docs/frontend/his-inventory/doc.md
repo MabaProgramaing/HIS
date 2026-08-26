@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-25 (Second Roadmap Phase 26 — closeout)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 28)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -14,6 +14,26 @@ restatement of what shipped and what every remaining gap actually is. See "## Se
 Known Gaps (Phase 26 Closeout)" immediately below the phase list for the full, unsoftened list, and
 "## Known Gaps / Blocked" further down for the first roadmap's still-standing items (several of
 which this roadmap's phases re-touched and re-confirmed, noted inline below).
+
+## Third Roadmap (started 2026-08-26)
+
+Following the Second Roadmap's completion, the user approved a further 12-phase plan (Phases 27-38),
+saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with full autonomy
+(no pauses). Phases:
+27. Purchase Order edit-while-Draft + line management — **done, see below**.
+28. Goods Receipt void + Warehouse Transfer void — **done, see below**.
+29. (not yet started)
+30. (not yet started)
+31. (not yet started)
+32. (not yet started)
+33. (not yet started)
+34. (not yet started)
+35. (not yet started)
+36. (not yet started)
+37. (not yet started)
+38. (not yet started)
+
+Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
 ## Second Roadmap (started 2026-08-25): Hospital-Grade Inventory Depth
 
@@ -214,6 +234,172 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 28 of the third roadmap: Goods Receipt void + Warehouse Transfer void.** Until this phase,
+  neither a `GoodsReceipt` nor a `WarehouseTransfer` could be corrected once posted — a store-keeper
+  who received the wrong quantity or moved stock to the wrong warehouse had no recovery path except
+  manual, error-prone compensating entries via the generic Post Transaction form.
+  - **Design decision (approved, documented here): void-and-recreate, not edit-in-place.** Neither
+    document's lines can be edited directly. Voiding posts a reversing ledger entry and flips the
+    document's status to `Voided`; the original document, its lines, and its original ledger
+    transactions are never mutated or deleted (matching the ledger's existing append-only rule — see
+    `InventoryTransaction`'s own doc comment). The corrected version is then re-entered as a brand-new
+    receipt/transfer. This mirrors how `ReverseInventoryTransactionCommand` already corrects a single
+    ledger line and how `PurchaseOrder.Cancel()` ends a PO's lifecycle without deleting it.
+  - **Domain:** added `GoodsReceiptStatus` (`Posted = 1, Voided = 2`) as its own enum file (matching
+    `PurchaseOrderStatus.cs`'s convention) and a `Status` property to `GoodsReceipt`, defaulting to
+    `Posted`. Added `GoodsReceipt.Void()` and `WarehouseTransfer.Void()` domain methods, each
+    throwing `InvalidOperationException` if the document isn't currently in the voidable state — same
+    guard style as `PurchaseOrder.Cancel()`/`Submit()`/`Approve()`. `WarehouseTransferStatus` gained a
+    new `Voided = 2` member (non-breaking append, exactly as that enum's own doc comment anticipated);
+    transfers remain atomic-post-only with no in-transit/receive/reject workflow — void is the only
+    new lifecycle action, not a retrofitted multi-step process.
+  - **Reversal-posting mechanism:** `VoidGoodsReceiptCommandHandler` posts one reversing `Issue`
+    InventoryTransaction per original `GoodsReceiptLine` (undoing exactly the `Receipt` legs
+    `CreateGoodsReceiptCommandHandler` posted), against the warehouse recorded on the receipt's
+    purchase order (a `GoodsReceipt` has no warehouse of its own).
+    `VoidWarehouseTransferCommandHandler` posts the inverse `TransferOut`/`TransferIn` pair per line,
+    swapped relative to the original: a `TransferOut` from the destination back to source, and a
+    `TransferIn` landing back at the source — moving the stock back exactly the way it came. Both
+    reversal transactions carry a `ReasonCode` (`GOODS_RECEIPT_VOID`/`WAREHOUSE_TRANSFER_VOID`) and
+    the original document's `Number` as `ReferenceNumber`, so they're traceable back to the voided
+    document in the ledger view. This does not reuse the existing single-line
+    `ReverseInventoryTransactionCommand` mechanism (`ReversalOfTransactionId`-linked) because a
+    receipt/transfer void must reverse an entire document's worth of lines atomically as one unit,
+    with its own document-level status transition and its own negative-balance guard scoped to the
+    document's items — a materially different shape from reversing one arbitrary ledger row.
+  - **Negative-balance guard:** before either handler mutates anything, it materializes the relevant
+    ledger rows via `.ToListAsync()` and only then groups/sums in memory (the
+    `GetWarehouseShortagesQueryHandler` pattern — Npgsql/SQLite provider translation of a conditional
+    `Sum` inside `GroupBy` is unreliable when pushed server-side). For a goods receipt this checks
+    on-hand balance at the receipt's warehouse per item; for a transfer it checks on-hand balance at
+    the **destination** warehouse per item (since reversing a transfer pulls stock back out of
+    wherever it landed). If reversing would drive any item's balance negative — e.g. some of the
+    received/transferred stock was already issued or transferred onward before the void attempt — the
+    whole command fails with one aggregated `Error.Conflict` listing every affected item, and nothing
+    is written (no partial voids). Both handlers' EF Core writes were checked against the Phase 27
+    "adding a child to an already-tracked aggregate can be misclassified as `Modified`" gotcha; it
+    does not apply here since these handlers create standalone `InventoryTransaction` rows via
+    `unitOfWork.Repository<InventoryTransaction>().AddAsync(...)` (a fresh aggregate root each time),
+    not lines added into an existing tracked collection.
+  - **Permission codes:** both `VoidGoodsReceiptCommand` and `VoidWarehouseTransferCommand` reuse
+    their existing `:write` permission code (`inventory:goods-receipts:write` /
+    `inventory:transfers:write`) rather than minting a new `:void` code. Precedent: Phase 27's
+    `CancelPurchaseOrderCommand` — also a lifecycle-ending action — reuses `inventory:purchase-orders
+    :write` rather than the `:update` code Phase 27 introduced for in-place edits; void is
+    conceptually the same kind of action (end a document's active life) as cancel, not an edit, so it
+    follows that precedent rather than Phase 27's line-editing one. Both commands implement
+    `IAuditableAction` (`EntityName` = `"GoodsReceipt"`/`"WarehouseTransfer"`, `EntityId` = the
+    document's id).
+  - **Controllers:** `POST /inventory/goods-receipts/{id}/void` and
+    `POST /inventory/warehouse-transfers/{id}/void`, both `[Idempotent]`, documented with XML comments
+    and `[ProducesResponseType]` for 200/404/409.
+  - **Migration (`AddGoodsReceiptStatus`):** adds the `GoodsReceipts.Status` column
+    (`character varying(32)`, `NOT NULL`, `HasConversion<string>()` matching `PurchaseOrder`/
+    `WarehouseTransfer`'s own status columns), with `defaultValue: "Posted"` so every pre-existing
+    receipt row backfills as `Posted` rather than an empty string (the EF-generated default was fixed
+    by hand after scaffolding, which defaults new non-nullable string columns to `""`).
+    `WarehouseTransferStatus`'s new `Voided` member needed no migration — the column was already a
+    string-backed enum with room for new values, confirmed via `WarehouseTransferConfiguration.cs`.
+  - **Frontend:** `GoodsReceiptSummary`/`GoodsReceiptDto` gained a `status: 'Posted' | 'Voided'`
+    field; `WarehouseTransferStatus` gained `'Voided'`. `goods-receipt-list.page.ts` gained a Status
+    tag column (danger-styled when Voided) and an actions column with a "Void" button, shown only
+    when `status === 'Posted'`, behind `ConfirmDialogService` with the message "This posts a
+    reversing entry, it does not delete the receipt." — the list page previously had no actions
+    column at all. `warehouse-transfer-list.page.ts` got the equivalent Void button (shown only when
+    `status === 'Completed'`) with the matching transfer-specific confirmation message; its Status tag
+    already existed but was hardcoded to `severity="success"` — now danger-styled when Voided.
+  - **Explicitly out of scope (per plan):** editing receipt/transfer line quantities directly
+    (void-and-recreate is the only correction path); any in-transit/receive/reject workflow for
+    warehouse transfers; Purchase Order changes (Phase 27's territory); print/PDF.
+  - **Testing:** `GoodsReceiptTests.cs` (new file) and `WarehouseTransferTests.cs` (extended) cover
+    `Void()` success-while-postable and rejection when already voided, at the domain level. Two new
+    handler test files (`VoidGoodsReceiptCommandHandlerTests`, `VoidWarehouseTransferCommandHandlerTests`)
+    each cover: void-success (reversing entries post correctly, balance returns to its pre-receipt/
+    pre-transfer value, status flips), void-of-already-voided (rejected,
+    `GoodsReceipt.NotPosted`/`WarehouseTransfer.NotCompleted`), void-blocked-when-would-drive-balance
+    -negative (some of the stock was issued/transferred onward first — `GoodsReceipt
+    .VoidWouldGoNegative`/`WarehouseTransfer.VoidWouldGoNegative`), and void-of-nonexistent-document
+    (`GoodsReceipt.NotFound`/`WarehouseTransfer.NotFound`).
+  - **Verification:** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+    GreenLand.slnx -c Release --no-build` run 3 times consecutively: Domain.Tests 563/563, 563/563,
+    563/563; Application.Tests 544/544, 544/544, 544/544 — all three runs fully green, no flakes.
+    `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache`: lint all
+    files pass, test 2/2 passed, `his-inventory:build:production` succeeds with zero
+    `anyComponentStyle` budget warnings.
+
+- **Phase 27 of the third roadmap: Purchase Order edit-while-Draft + line management.** Until this
+  phase, a `PurchaseOrder` had no way to correct anything after creation short of Cancel-and-recreate
+  — a store-keeper's typo in a Draft order (wrong supplier, wrong quantity, forgot a line) had no fix.
+  - **Domain (`PurchaseOrder.cs`/`PurchaseOrderLine.cs`):** added `UpdateHeader(supplierId,
+    warehouseId)`, `UpdateLine(lineId, orderedQuantity, bonusQuantity?, unitCost?)`, and
+    `RemoveLine(lineId)` mutators, plus an internal `PurchaseOrderLine.Update(...)`. Every mutator
+    throws `InvalidOperationException` if `Status != Draft`, enforced at the domain layer itself (same
+    pattern as the existing `AddLine`/`Submit`/`Approve`/`Cancel` guards) so the invariant can never be
+    bypassed by a future caller, only surfaced as a `Result.Failure` at the application layer.
+  - **Design decision (approved, documented here):** both `SupplierId` and `WarehouseId` are fully
+    editable on a Draft order — nothing downstream (no lines committed, no receipts) has yet depended
+    on either value, so there's no consistency risk in changing them freely while still Draft.
+  - **Application layer — 4 new commands**, each in its own `Commands/{Name}/` folder with a
+    `CommandHandler` + `AbstractValidator`, matching `CancelPurchaseOrderCommandHandler`'s
+    load-check-mutate-save shape: `UpdatePurchaseOrderCommand` (header), `AddPurchaseOrderLineCommand`,
+    `UpdatePurchaseOrderLineCommand`, `RemovePurchaseOrderLineCommand`. All four implement
+    `IRequirePermission` with a new `inventory:purchase-orders:update` permission code (seeded in
+    `IdentitySeeder.cs`, distinct from the existing `inventory:purchase-orders:write` used by
+    create/submit/approve/cancel) and `IAuditableAction` (`EntityName = "PurchaseOrder"`,
+    `EntityId` = the order's id). All four return `Error.Conflict("PurchaseOrder.NotDraft", ...)` when
+    the order isn't currently Draft — a genuine business-rule violation, not a generic exception — and
+    `Error.NotFound` for a missing order/line or `Error.Validation` for a missing/invalid item.
+    `AddPurchaseOrderLineCommand`/`UpdatePurchaseOrderLineCommand` reuse the same
+    quantity-or-cartons-never-both convention as `CreatePurchaseOrderCommand`, converting cartons via
+    the item's `UnitsPerCarton` and rejecting the line if the item has no conversion factor defined.
+  - **EF Core gotcha found and fixed:** adding a new `PurchaseOrderLine` to an already-tracked
+    `PurchaseOrder`'s `Lines` collection (rather than via `AddAsync` on a brand-new aggregate) left the
+    new line's change-tracker entry as `Modified` instead of `Added` — because `PurchaseOrderLine.Id`
+    is a client-assigned `Guid.CreateVersion7()`, not DB-generated, EF's graph-fixup treats an
+    unfamiliar-but-non-default-keyed entity reached only through navigation as `Modified`, which then
+    threw `DbUpdateConcurrencyException` ("expected to affect 1 row(s), but actually affected 0") on
+    save. Fixed in `AddPurchaseOrderLineCommandHandler` by explicitly calling
+    `dbContext.PurchaseOrderLines.Add(newLine)` after `purchaseOrder.AddLine(...)` to force the correct
+    `Added` state. `UpdatePurchaseOrderLineCommandHandler`/`RemovePurchaseOrderLineCommandHandler` were
+    unaffected since they mutate/remove lines already loaded (and thus already tracked as `Unchanged`)
+    via the initial `Include(p => p.Lines)` query.
+  - **Controller (`PurchaseOrdersController.cs`):** `PUT /purchase-orders/{id}` (header),
+    `POST /purchase-orders/{id}/lines` (add), `PUT /purchase-orders/{id}/lines/{lineId}` (update line),
+    `DELETE /purchase-orders/{id}/lines/{lineId}` (remove line) — all `[Idempotent]`, all documented
+    with XML comments and `[ProducesResponseType]` including the new 409 Conflict case.
+  - **Migration:** none needed — no schema change, only new commands/mutators over columns that
+    already existed and already had setters at the EF level since `Create` populates them.
+  - **Frontend (`purchase-order-form.page.ts`):** gained edit mode via a new
+    `/purchase-orders/:id/edit` route (registered before the generic `/purchase-orders/:id` route in
+    `app.routes.ts`). Edit mode loads the order via `GetPurchaseOrderByIdQuery`, populates the header
+    and an editable lines `FormArray` (same add-row/remove-row/per-line carton-toggle UI already used
+    for create), and diffs the lines against their original ids on save to call
+    `addLine`/`updateLine`/`removeLine` per changed row plus one `update` for the header, all via
+    `forkJoin`. **Design decision (documented here):** if the loaded order's status is not Draft, the
+    form renders a read-only warning banner ("Only Draft purchase orders can be edited -- cancel and
+    recreate this order to make changes") instead of the form — chosen over a silent redirect so the
+    user gets an explicit, visible explanation rather than an unexplained bounce back to the detail
+    page. `purchase-order-detail.page.ts`'s action toolbar gained an "Edit" button, visible only when
+    `status === 'Draft'`, linking to the new edit route.
+  - **Testing:** `PurchaseOrderTests.cs` gained 12 new domain-level tests covering
+    `UpdateHeader`/`UpdateLine`/`RemoveLine` success-while-Draft and rejection after Submit/Cancel plus
+    not-found-line cases, independent of any handler. 4 new handler test files (
+    `UpdatePurchaseOrderCommandHandlerTests`, `AddPurchaseOrderLineCommandHandlerTests`,
+    `UpdatePurchaseOrderLineCommandHandlerTests`, `RemovePurchaseOrderLineCommandHandlerTests`) cover
+    happy path, rejection on both Submitted and Cancelled (proving the Draft-only guard is general, not
+    hardcoded to one status), not-found order/line, and invalid/missing item for the two line-input
+    commands.
+  - **Explicitly out of scope (per plan):** editing any non-Draft order (Cancel-and-recreate remains
+    the only path once Submitted); any change to receiving/goods-receipt logic; PO print/PDF; any
+    change to the Submit/Approve/Cancel transition logic itself.
+  - **Verification:** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+    GreenLand.slnx -c Release --no-build` run 3 times: Domain.Tests 556/556, 556/556, 556/556;
+    Application.Tests 536/536, 536/536, 536/536 — all three runs fully green, no flakes.
+    `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache`: lint all
+    files pass, test 2/2 passed, `his-inventory:build:production` succeeds with zero
+    `anyComponentStyle` budget warnings (the edited `purchase-order-form.page.scss` was not touched,
+    keeping it well under the 6kb-per-file limit).
 
 - **Phase 25 of the second roadmap: Frontend Build, Lint & Verification Checkpoint.** No-new-features
   frontend counterpart to Phase 24's backend audit — a fresh `nx lint/test/build` across both

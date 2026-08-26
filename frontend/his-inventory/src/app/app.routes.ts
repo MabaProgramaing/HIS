@@ -74,6 +74,11 @@ export const appRoutes: Route[] = [
           import('./purchase-orders/purchase-order-form.page').then((m) => m.PurchaseOrderFormPage),
       },
       {
+        path: 'purchase-orders/:id/edit',
+        loadComponent: () =>
+          import('./purchase-orders/purchase-order-form.page').then((m) => m.PurchaseOrderFormPage),
+      },
+      {
         path: 'purchase-orders/:id',
         loadComponent: () =>
           import('./purchase-orders/purchase-order-detail.page').then((m) => m.PurchaseOrderDetailPage),

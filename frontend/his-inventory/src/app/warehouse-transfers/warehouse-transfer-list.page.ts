@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -93,6 +93,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                 <th>Reference</th>
                 <th>Status</th>
                 <th>Created</th>
+                <th></th>
               </tr>
             </ng-template>
             <ng-template #body let-transfer>
@@ -101,13 +102,24 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                 <td>{{ transfer.sourceWarehouseName }}</td>
                 <td>{{ transfer.destinationWarehouseName }}</td>
                 <td>{{ transfer.referenceNumber || '—' }}</td>
-                <td><p-tag severity="success" [value]="transfer.status" /></td>
+                <td><p-tag [severity]="transfer.status === 'Voided' ? 'danger' : 'success'" [value]="transfer.status" /></td>
                 <td>{{ transfer.createdAt | date: 'short' }}</td>
+                <td (click)="$event.stopPropagation()">
+                  @if (transfer.status === 'Completed') {
+                    <p-button
+                      severity="danger"
+                      [text]="true"
+                      [loading]="voidingId() === transfer.id"
+                      label="Void"
+                      (onClick)="voidTransfer(transfer)"
+                    />
+                  }
+                </td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="6">
+                <td colspan="7">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">No warehouse transfers found</p>
@@ -140,6 +152,7 @@ export class WarehouseTransferListPage {
   private readonly warehouseTransferService = inject(WarehouseTransferService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly router = inject(Router);
 
   protected readonly transfers = signal<WarehouseTransferSummary[]>([]);
@@ -148,6 +161,7 @@ export class WarehouseTransferListPage {
   protected readonly hasMore = signal(false);
   protected readonly search = signal('');
   protected readonly warehouseId = signal<string | null>(null);
+  protected readonly voidingId = signal<string | null>(null);
 
   protected readonly warehouseOptions = computed(() => this.warehouses());
 
@@ -181,6 +195,33 @@ export class WarehouseTransferListPage {
 
   protected open(transfer: WarehouseTransferSummary): void {
     this.router.navigate(['/warehouse-transfers', transfer.id]);
+  }
+
+  protected async voidTransfer(transfer: WarehouseTransferSummary): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Void warehouse transfer',
+      message: 'This posts a reversing entry, it does not delete the transfer. Continue?',
+      confirmLabel: 'Void Transfer',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.voidingId.set(transfer.id);
+
+    this.warehouseTransferService.void(transfer.id, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Warehouse transfer voided.');
+        this.voidingId.set(null);
+        this.load(true);
+      },
+      error: (error: { error?: { detail?: string } }) => {
+        this.toastService.error(error.error?.detail ?? 'Failed to void warehouse transfer.');
+        this.voidingId.set(null);
+      },
+    });
   }
 
   private load(reset: boolean): void {

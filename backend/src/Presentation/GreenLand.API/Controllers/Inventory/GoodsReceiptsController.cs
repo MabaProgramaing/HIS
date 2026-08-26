@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.CreateGoodsReceipt;
+using GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.VoidGoodsReceipt;
 using GreenLand.Application.Features.Inventory.GoodsReceipts.Queries.GetGoodsReceiptById;
 using GreenLand.Application.Features.Inventory.GoodsReceipts.Queries.ListGoodsReceipts;
 using MediatR;
@@ -68,5 +69,24 @@ public sealed class GoodsReceiptsController(ISender sender) : ControllerBase
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetById), new { id = result.Value, version = "1" }, new { id = result.Value })
             : result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Voids a Posted goods receipt by posting one reversing Issue transaction per line -- undoing
+    /// exactly the Receipt legs that were posted when the receipt was confirmed -- and marking the
+    /// receipt Voided. This does not delete the receipt or edit its lines; use it, then re-enter a
+    /// corrected receipt, when the wrong quantity or item was recorded. Fails if the receipt does
+    /// not exist, is already voided, or reversing it would drive any item's on-hand balance negative
+    /// (e.g. some of the received stock was already issued or transferred elsewhere).
+    /// </summary>
+    [HttpPost("{id:guid}/void")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Void(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new VoidGoodsReceiptCommand(id), cancellationToken);
+        return result.ToActionResult(this);
     }
 }

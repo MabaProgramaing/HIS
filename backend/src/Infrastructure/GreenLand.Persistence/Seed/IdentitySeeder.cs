@@ -249,6 +249,7 @@ public static class IdentitySeeder
         ("inventory:suppliers:write", "Create, update, and retire suppliers."),
         ("inventory:purchase-orders:read", "View purchase orders."),
         ("inventory:purchase-orders:write", "Create, submit, approve, and cancel purchase orders."),
+        ("inventory:purchase-orders:update", "Edit a Draft purchase order's header and lines."),
         ("inventory:goods-receipts:read", "View goods receipts."),
         ("inventory:goods-receipts:write", "Confirm goods receipts against purchase orders."),
         ("inventory:ledger:read", "View stock balances and the inventory transaction ledger."),

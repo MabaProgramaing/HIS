@@ -66,4 +66,17 @@ public sealed class WarehouseTransfer : AuditableEntity
     }
 
     public void AddLine(Guid itemId, decimal quantity) => _lines.Add(WarehouseTransferLine.Create(itemId, quantity));
+
+    /// <summary>
+    /// Transitions Completed -&gt; Voided. Voiding never edits or deletes this record or its lines --
+    /// the command handler posts the inverse TransferOut/TransferIn ledger pair separately; this
+    /// method only flips the header's status so the transfer can no longer be voided a second time.
+    /// </summary>
+    public void Void()
+    {
+        if (Status != WarehouseTransferStatus.Completed)
+            throw new InvalidOperationException($"Cannot void a warehouse transfer in {Status} status.");
+
+        Status = WarehouseTransferStatus.Voided;
+    }
 }

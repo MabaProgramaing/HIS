@@ -67,6 +67,13 @@ import { PurchaseOrderService } from './purchase-order.service';
 
             <div class="purchase-order-detail__actions">
               @if (order.status === 'Draft') {
+                <p-button
+                  severity="secondary"
+                  [outlined]="true"
+                  icon="pi pi-pencil"
+                  label="Edit"
+                  [routerLink]="['/purchase-orders', order.id, 'edit']"
+                />
                 <p-button [loading]="actioning()" label="Submit" (onClick)="submit(order.id)" />
                 <p-button severity="danger" [outlined]="true" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
               }

@@ -1,0 +1,15 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+
+namespace GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.RemovePurchaseOrderLine;
+
+/// <summary>Removes a line from a purchase order that is still in Draft status.</summary>
+public sealed record RemovePurchaseOrderLineCommand(
+    Guid PurchaseOrderId, Guid LineId) : ICommand<Result>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "inventory:purchase-orders:update";
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => PurchaseOrderId.ToString();
+}

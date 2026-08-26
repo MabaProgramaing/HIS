@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.WarehouseTransfers.Commands.CreateWarehouseTransfer;
+using GreenLand.Application.Features.Inventory.WarehouseTransfers.Commands.VoidWarehouseTransfer;
 using GreenLand.Application.Features.Inventory.WarehouseTransfers.Queries.GetWarehouseTransferById;
 using GreenLand.Application.Features.Inventory.WarehouseTransfers.Queries.ListWarehouseTransfers;
 using MediatR;
@@ -70,5 +71,24 @@ public sealed class WarehouseTransfersController(ISender sender) : ControllerBas
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetById), new { id = result.Value, version = "1" }, new { id = result.Value })
             : result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Voids a Completed warehouse transfer by posting the inverse TransferOut/TransferIn ledger
+    /// pair per line -- moving stock back from the destination to the source -- and marking the
+    /// transfer Voided. This does not delete the transfer or edit its lines; use it, then re-enter a
+    /// corrected transfer, when stock was moved to the wrong warehouse. Fails if the transfer does
+    /// not exist, is already voided, or reversing it would drive any item's on-hand balance negative
+    /// at the destination (e.g. some of the transferred stock was already issued elsewhere).
+    /// </summary>
+    [HttpPost("{id:guid}/void")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Void(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new VoidWarehouseTransferCommand(id), cancellationToken);
+        return result.ToActionResult(this);
     }
 }
