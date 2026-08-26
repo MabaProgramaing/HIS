@@ -72,7 +72,13 @@ export class LedgerService {
   }
 
   listIssues(
-    filters: { fromDate?: string | null; toDate?: string | null; warehouseId?: string | null; itemId?: string | null },
+    filters: {
+      fromDate?: string | null;
+      toDate?: string | null;
+      warehouseId?: string | null;
+      itemId?: string | null;
+      destinationWarehouseId?: string | null;
+    },
     afterId: string | null = null,
     pageSize = 20,
   ): Observable<PaginatedResponse<IssueLine>> {
@@ -81,6 +87,7 @@ export class LedgerService {
       toDate: filters.toDate ?? undefined,
       warehouseId: filters.warehouseId ?? undefined,
       itemId: filters.itemId ?? undefined,
+      destinationWarehouseId: filters.destinationWarehouseId ?? undefined,
       afterId: afterId ?? undefined,
       pageSize,
     });

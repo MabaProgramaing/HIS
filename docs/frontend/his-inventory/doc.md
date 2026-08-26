@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 28)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 29)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -22,7 +22,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 (no pauses). Phases:
 27. Purchase Order edit-while-Draft + line management — **done, see below**.
 28. Goods Receipt void + Warehouse Transfer void — **done, see below**.
-29. (not yet started)
+29. Issue Stock structured department destination + lot/expiry capture — **done, see below**.
 30. (not yet started)
 31. (not yet started)
 32. (not yet started)
@@ -234,6 +234,84 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 29 of the third roadmap: Issue Stock structured department destination + lot/expiry
+  capture.** The user explicitly called this out as the most important phase in the third roadmap,
+  framed as "don't forget the page where we record consumed items — how, where, when, by whom."
+  Before this phase that story was genuinely incomplete: item, quantity, source warehouse, timestamp,
+  and executed-by were all captured correctly on the Issues page, but WHERE the stock actually went
+  was unstructured free text (a plain "Issued To" input mapped straight into `ReferenceNumber`) with
+  no way to filter or report on it reliably, and Lot Number/Expiry Date were hardcoded to `null` on
+  submit even though the ledger has fully supported capturing them for other transaction types (e.g.
+  Receipt) since an earlier phase. That gap is now closed: item, quantity, source warehouse,
+  structured destination department, lot/expiry, timestamp, and executed-by are all captured,
+  displayed, and filterable on the Issues page.
+  - **Design decision (approved, documented here): hybrid free-text-plus-structured, not a
+    replacement.** `InventoryTransaction.ReferenceNumber` stays exactly as it was and remains usable
+    as a fallback/notes field. `DestinationWarehouseId` (nullable `Guid`, FK to `Warehouse`) is a new,
+    additional, optional column — not a migration of the old field. This keeps every historical Issue
+    row valid with no backfill required (explicitly out of scope for this phase — old rows keep a
+    null destination and the UI falls back to displaying their free-text reference instead).
+  - **Domain/migration:** added `InventoryTransaction.DestinationWarehouseId` (nullable `Guid`),
+    threaded through `InventoryTransaction.Create(...)`'s existing optional-parameter pattern (same
+    style as `lotNumber`/`expiryDate` from the earlier lot/expiry phase). Migration
+    `AddIssueDestinationWarehouse` adds a single nullable `uuid` column, an index on it, and a
+    `Restrict`-delete FK to `Warehouses` — no data loss, no unrelated schema changes.
+  - **`PostInventoryTransactionCommand`:** gained an optional `DestinationWarehouseId` (`Guid?`)
+    parameter. The handler validates it exists (returns `Error.Validation` /
+    `InventoryTransaction.InvalidDestinationWarehouse` otherwise) when provided, exactly like the
+    existing `WarehouseId`/`LocationId` checks, then persists it onto the new column. Deliberately NOT
+    constrained to `DepartmentalStore`-type warehouses at the backend — that's left as a frontend
+    picker-filtering choice so the command stays flexible (a hospital might reasonably issue to any
+    warehouse in an edge case). No new permission code needed (extending an existing command's
+    optional fields doesn't change what it authorizes) and no change to its existing
+    `IAuditableAction` marker.
+  - **`GetIssuesListQuery`/`GetIssuesListQueryHandler`:** gained a `DestinationWarehouseId` filter
+    parameter and now resolves the destination warehouse's `Code`/`Name` via a `GroupJoin` +
+    `SelectMany` left join (the existing source-warehouse join is an inner join since `WarehouseId` is
+    non-nullable; destination needed a left join since it's optional) — historical rows with no
+    structured destination correctly come back with null destination fields rather than being
+    excluded. Also added `LotNumber`/`ExpiryDate` to `IssueLineDto` (the underlying ledger row already
+    had them; the Issues-specific projection just hadn't selected them before).
+  - **Frontend `issue-stock-form.page.ts`:** replaced the plain "Issued To" text input with a
+    `p-select` "Department" dropdown sourced from `warehouseService.list()` filtered to
+    `type === 'DepartmentalStore'`, bound to the new `destinationWarehouseId` form control (required).
+    Added a secondary, clearly-optional "Notes" text input that now carries the old field's plumbing
+    (still maps to `referenceNumber` on submit) but is framed as a secondary fallback, not the primary
+    "where did it go" answer. Added Lot Number/Expiry Date inputs, conditionally shown via
+    `showLotField`/`showExpiryField` computed signals keyed off the selected item's
+    `lotTrackingRequired`/`expiryTrackingRequired` flags (mirroring `ledger.page.ts`'s own
+    `showLotField`/`showExpiryField` pattern for its Post Transaction dialog, minus the `isInboundType`
+    gate since this page only ever posts `Issue`-type transactions) — client-side validation blocks
+    submit with a toast if a tracked item's lot/expiry is left blank, matching the backend's existing
+    inbound-side enforcement style even though the backend does not hard-require lot/expiry on
+    outbound legs (by design — see `PostInventoryTransactionCommandHandler`'s inbound-only checks).
+  - **Frontend `issues-list.page.ts`:** added a "Department" filter dropdown (same
+    `DepartmentalStore`-filtered warehouse list as the form), a Lot/Expiry results column, and changed
+    the destination column to show the resolved destination warehouse's code/name via a
+    `destinationLabel()` helper that falls back to the row's free-text `referenceNumber` when
+    `destinationWarehouseName` is null — the backward-compatibility path for historical rows.
+  - **Tests (backend, real `SqliteInMemoryFixture`, no mocks):** three new
+    `PostInventoryTransactionCommandHandlerTests` cases (destination persists when provided, stays
+    null when omitted, fails validation for a nonexistent destination id) and two new
+    `GetIssuesListQueryHandlerTests` cases (destination filter + resolved name works; historical row
+    with no structured destination comes back with null destination fields rather than an error or a
+    fabricated fallback value at the DTO layer — the fallback-to-free-text behavior lives in the
+    frontend display layer, not the API contract).
+  - **Verification:** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+    GreenLand.slnx -c Release --no-build` run 3 consecutive times, identical every run:
+    `GreenLand.Domain.Tests` 563/563 passed, `GreenLand.Application.Tests` 549/549 passed (0 failed,
+    0 skipped, all three runs). `npx nx run-many --target=lint,test,build --projects=his-inventory
+    --skip-nx-cache` — lint clean, 2/2 unit tests passed, production build succeeded with no
+    component-style budget warnings. Read back the generated migration file: a single nullable `uuid`
+    column, one index, one `Restrict`-delete FK, nothing else touched.
+  - **Environment note (not a code change):** this session's `frontend/node_modules` had only the
+    Linux native `@nx` platform package installed (`@nx/nx-linux-x64-gnu`/`-musl`) despite running on
+    Windows, so `nx` failed to load at all before any of the above verification could run. Fixed via
+    `npm install --no-save @nx/nx-win32-x64-msvc`, which swapped in the correct platform binary
+    without touching `package.json` or `package-lock.json` (confirmed via `git status --short`
+    showing no changes to either file) — this was a pre-existing local environment gap, not something
+    introduced by this phase's changes.
 
 - **Phase 28 of the third roadmap: Goods Receipt void + Warehouse Transfer void.** Until this phase,
   neither a `GoodsReceipt` nor a `WarehouseTransfer` could be corrected once posted — a store-keeper

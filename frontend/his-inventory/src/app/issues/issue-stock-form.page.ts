@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
@@ -17,8 +18,16 @@ import { LedgerService } from '../ledger/ledger.service';
  * specifically for issuing stock out to a department/requester. Posts through the same
  * PostInventoryTransactionCommand (Type hardcoded to 'Issue') -- there is no separate issue command,
  * since the generic command already carries every field an issue needs. What's different here is the
- * UX: item/warehouse/quantity plus "Issued To" and "Reason" framed for a store-keeper's actual task
- * instead of a generic reason-code form, with the current on-hand balance shown inline before submit.
+ * UX: item/warehouse/quantity plus a structured "Department" destination and "Reason" framed for a
+ * store-keeper's actual task instead of a generic reason-code form, with the current on-hand balance
+ * shown inline before submit.
+ *
+ * "Who consumed what/where/when/by whom": item, quantity, and source warehouse are captured via the
+ * fields above; destination department is captured structurally via destinationWarehouseId (a real FK
+ * to a DepartmentalStore-type warehouse, filterable/reportable -- see issues-list.page.ts), with the
+ * free-text "Notes" field kept as an optional secondary fallback for anything the structured picker
+ * can't express. Lot/expiry are captured when the item requires tracking, so a specific batch's
+ * consumption can be traced the same way receipts already can.
  */
 @Component({
   selector: 'his-inventory-issue-stock-form-page',
@@ -29,6 +38,7 @@ import { LedgerService } from '../ledger/ledger.service';
     ReactiveFormsModule,
     InventoryNavComponent,
     ButtonModule,
+    DatePickerModule,
     InputTextModule,
     SelectModule,
   ],
@@ -104,20 +114,55 @@ import { LedgerService } from '../ledger/ledger.service';
             <input pInputText type="number" [formControl]="form.controls.quantity" min="0.0001" step="any" />
           </label>
 
-          <label class="issue-stock-form__field">
+          <label class="issue-stock-form__field" for="issue-department-select">
             <span class="issue-stock-form__label">
-              Issued To <span class="issue-stock-form__required" aria-hidden="true">*</span>
+              Department <span class="issue-stock-form__required" aria-hidden="true">*</span>
             </span>
-            <input
-              pInputText
-              [formControl]="form.controls.issuedTo"
-              placeholder="Department, ward, or requester name..."
-            />
+            <p-select
+              inputId="issue-department-select"
+              [formControl]="form.controls.destinationWarehouseId"
+              [options]="departmentWarehouses()"
+              optionLabel="code"
+              optionValue="id"
+              filter="true"
+              filterBy="code,name"
+              placeholder="Select destination department..."
+            >
+              <ng-template #selectedItem let-selected>{{ warehouseLabel(selected) }}</ng-template>
+              <ng-template #item let-option>{{ warehouseLabel(option) }}</ng-template>
+            </p-select>
           </label>
+
+          @if (showLotField()) {
+            <label class="issue-stock-form__field">
+              <span class="issue-stock-form__label">
+                Lot Number <span class="issue-stock-form__required" aria-hidden="true">*</span>
+              </span>
+              <input pInputText [formControl]="form.controls.lotNumber" placeholder="Lot number..." />
+            </label>
+          }
+
+          @if (showExpiryField()) {
+            <label class="issue-stock-form__field" for="issue-expiry-date">
+              <span class="issue-stock-form__label">
+                Expiry Date <span class="issue-stock-form__required" aria-hidden="true">*</span>
+              </span>
+              <p-datepicker inputId="issue-expiry-date" [formControl]="form.controls.expiryDate" dateFormat="yy-mm-dd" />
+            </label>
+          }
 
           <label class="issue-stock-form__field">
             <span class="issue-stock-form__label">Reason</span>
             <input pInputText [formControl]="form.controls.reasonCode" placeholder="Why this stock is being issued (optional)..." />
+          </label>
+
+          <label class="issue-stock-form__field">
+            <span class="issue-stock-form__label">Notes</span>
+            <input
+              pInputText
+              [formControl]="form.controls.notes"
+              placeholder="Optional notes -- requester name, slip number, etc..."
+            />
           </label>
 
           <div class="issue-stock-form__actions">
@@ -143,18 +188,28 @@ export class IssueStockFormPage {
   protected readonly balance = signal<number | null>(null);
   protected readonly posting = signal(false);
 
+  protected readonly departmentWarehouses = computed(() =>
+    this.warehouses().filter((warehouse) => warehouse.type === 'DepartmentalStore'),
+  );
+
   protected readonly form = this.formBuilder.nonNullable.group({
     itemId: this.formBuilder.control<string | null>(null, Validators.required),
     warehouseId: this.formBuilder.control<string | null>(null, Validators.required),
     quantity: [0, [Validators.required, Validators.min(0.0001)]],
-    issuedTo: ['', Validators.required],
+    destinationWarehouseId: this.formBuilder.control<string | null>(null, Validators.required),
     reasonCode: [''],
+    notes: [''],
+    lotNumber: [''],
+    expiryDate: this.formBuilder.control<Date | null>(null),
   });
 
   protected readonly selectedItem = computed(() => {
     const itemId = this.form.controls.itemId.value;
     return this.items().find((item) => item.id === itemId) ?? null;
   });
+
+  protected readonly showLotField = computed(() => !!this.selectedItem()?.lotTrackingRequired);
+  protected readonly showExpiryField = computed(() => !!this.selectedItem()?.expiryTrackingRequired);
 
   constructor() {
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
@@ -181,6 +236,13 @@ export class IssueStockFormPage {
     this.ledgerService.getBalance(itemId, warehouseId).subscribe((balance) => this.balance.set(balance.quantityOnHand));
   }
 
+  private toDateOnlyString(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   protected submit(): void {
     if (this.form.invalid) {
       return;
@@ -194,6 +256,16 @@ export class IssueStockFormPage {
       return;
     }
 
+    if (this.showLotField() && !value.lotNumber.trim()) {
+      this.toastService.error('This item requires a lot number to be recorded.');
+      return;
+    }
+
+    if (this.showExpiryField() && !value.expiryDate) {
+      this.toastService.error('This item requires an expiry date to be recorded.');
+      return;
+    }
+
     this.posting.set(true);
 
     this.ledgerService
@@ -204,10 +276,11 @@ export class IssueStockFormPage {
           warehouseId,
           quantity: value.quantity,
           locationId: null,
-          referenceNumber: value.issuedTo,
+          referenceNumber: value.notes || null,
           reasonCode: value.reasonCode || null,
-          lotNumber: null,
-          expiryDate: null,
+          lotNumber: value.lotNumber || null,
+          expiryDate: value.expiryDate ? this.toDateOnlyString(value.expiryDate) : null,
+          destinationWarehouseId: value.destinationWarehouseId,
         },
         crypto.randomUUID(),
       )

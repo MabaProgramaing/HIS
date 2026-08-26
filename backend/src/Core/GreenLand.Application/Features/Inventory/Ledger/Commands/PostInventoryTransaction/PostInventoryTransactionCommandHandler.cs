@@ -47,6 +47,15 @@ public sealed class PostInventoryTransactionCommandHandler(
                 return Result.Failure<Guid>(Error.Validation("InventoryTransaction.InvalidLocation", "The specified location does not belong to the warehouse."));
         }
 
+        if (request.DestinationWarehouseId is not null)
+        {
+            var destinationExists = await dbContext.Warehouses.AsNoTracking()
+                .AnyAsync(w => w.Id == request.DestinationWarehouseId, cancellationToken);
+
+            if (!destinationExists)
+                return Result.Failure<Guid>(Error.Validation("InventoryTransaction.InvalidDestinationWarehouse", "The specified destination warehouse does not exist."));
+        }
+
         if (InventoryTransaction.IsInbound(request.Type))
         {
             if (item.LotTrackingRequired && string.IsNullOrWhiteSpace(request.LotNumber))
@@ -85,7 +94,8 @@ public sealed class PostInventoryTransactionCommandHandler(
             request.ReferenceNumber,
             request.ReasonCode,
             lotNumber: request.LotNumber,
-            expiryDate: request.ExpiryDate);
+            expiryDate: request.ExpiryDate,
+            destinationWarehouseId: request.DestinationWarehouseId);
 
         await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

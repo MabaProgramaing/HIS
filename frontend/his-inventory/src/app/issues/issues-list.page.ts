@@ -79,6 +79,15 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           />
 
           <p-select
+            [options]="departmentOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="destinationWarehouseId()"
+            (ngModelChange)="onDestinationWarehouseChange($event)"
+            placeholder="All departments"
+          />
+
+          <p-select
             [options]="itemOptions()"
             optionLabel="label"
             optionValue="value"
@@ -98,7 +107,8 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                 <th>Item</th>
                 <th>Warehouse</th>
                 <th class="issues-list__qty-col">Quantity</th>
-                <th>Issued To</th>
+                <th>Department</th>
+                <th>Lot / Expiry</th>
                 <th>Reason</th>
                 <th>Executed By</th>
               </tr>
@@ -112,14 +122,24 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                 </td>
                 <td>{{ issue.warehouseCode }} — {{ issue.warehouseName }}</td>
                 <td class="issues-list__qty-col">{{ issue.quantity }}</td>
-                <td>{{ issue.referenceNumber || '—' }}</td>
+                <td>{{ destinationLabel(issue) }}</td>
+                <td>
+                  @if (issue.lotNumber || issue.expiryDate) {
+                    {{ issue.lotNumber || '—' }}
+                    @if (issue.expiryDate) {
+                      (exp. {{ issue.expiryDate | date: 'yyyy-MM-dd' }})
+                    }
+                  } @else {
+                    —
+                  }
+                </td>
                 <td>{{ issue.reasonCode || '—' }}</td>
                 <td>{{ issue.createdBy || '—' }}</td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="7">
+                <td colspan="8">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-arrow-up-right" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">No issues recorded</p>
@@ -155,9 +175,13 @@ export class IssuesListPage {
   protected readonly fromDate = signal<Date | null>(null);
   protected readonly toDate = signal<Date | null>(null);
   protected readonly warehouseId = signal<string | null>(null);
+  protected readonly destinationWarehouseId = signal<string | null>(null);
   protected readonly itemId = signal<string | null>(null);
   protected readonly warehouseOptions = signal<{ label: string; value: string | null }[]>([
     { label: 'All warehouses', value: null },
+  ]);
+  protected readonly departmentOptions = signal<{ label: string; value: string | null }[]>([
+    { label: 'All departments', value: null },
   ]);
   protected readonly itemOptions = signal<{ label: string; value: string | null }[]>([{ label: 'All items', value: null }]);
 
@@ -168,6 +192,12 @@ export class IssuesListPage {
       this.warehouseOptions.set([
         { label: 'All warehouses', value: null },
         ...warehouses.map((w) => ({ label: `${w.code} — ${w.name}`, value: w.id })),
+      ]);
+      this.departmentOptions.set([
+        { label: 'All departments', value: null },
+        ...warehouses
+          .filter((w) => w.type === 'DepartmentalStore')
+          .map((w) => ({ label: `${w.code} — ${w.name}`, value: w.id })),
       ]);
     });
 
@@ -206,9 +236,23 @@ export class IssuesListPage {
     this.load();
   }
 
+  protected onDestinationWarehouseChange(destinationWarehouseId: string | null): void {
+    this.destinationWarehouseId.set(destinationWarehouseId);
+    this.load();
+  }
+
   protected onItemChange(itemId: string | null): void {
     this.itemId.set(itemId);
     this.load();
+  }
+
+  protected destinationLabel(issue: IssueLine): string {
+    if (issue.destinationWarehouseName) {
+      return issue.destinationWarehouseCode
+        ? `${issue.destinationWarehouseCode} — ${issue.destinationWarehouseName}`
+        : issue.destinationWarehouseName;
+    }
+    return issue.referenceNumber || '—';
   }
 
   private currentFilters() {
@@ -217,6 +261,7 @@ export class IssuesListPage {
       toDate: this.toDateOnlyString(this.toDate()),
       warehouseId: this.warehouseId(),
       itemId: this.itemId(),
+      destinationWarehouseId: this.destinationWarehouseId(),
     };
   }
 
