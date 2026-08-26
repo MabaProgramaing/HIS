@@ -2835,3 +2835,115 @@ Committee Management. Worth auditing existing coverage first, the same way every
 `PreEmploymentCheckType.VisaWorkPermit` already exists as an enum value with no real module behind it (a
 concrete pointer to where Work Permits partially exists), and Turnover/Retention Analytics may already be
 substantially computable from data Phases 1/14 (Employee, Offboarding) already capture.
+
+### 2026-08-26 — Phase 19 (backend): Remaining hospital-life features (§190-209) — done
+
+Same audit-first discipline as every prior phase applied to this unusually broad, 20-section phase.
+**Explicitly deferred/skipped**: §191 Travel, §192 Uniform, §193 Badge, §194 Parking, §195 Transport, §196
+Housing, §197 Canteen, §198 Wellbeing -- all spec-optional/conditional ("optionally," "if buses exist," "if
+housing exists") with zero underlying data anywhere in this codebase (no bus routes, uniform sizes, parking
+zones, housing units) to build a real feature against -- inventing one would violate this project's own
+"don't build speculative features nobody asked for" discipline. §202 Retention Management was also skipped
+this pass (a real gap, but a shallow manual-flag version with no predictive signal behind it wasn't judged
+worth the slot this time).
+
+**Built, real and tractable**, across two backend passes run in parallel:
+
+**§190 Work Authorization/Visas.** New `WorkAuthorization` (Visa/WorkPermit/ResidencyPermit types) reuses
+`Credential.Renew`'s exact version/supersede shape -- the prior row's real status (`Renewed`) is preserved,
+never hidden, while the new row becomes the active one. Supporting documents reuse `EmployeeDocument`'s
+existing generic `RelatedEntityType`/`RelatedEntityId` link rather than new file storage. A new
+`WorkAuthorizationExpiryNotificationJob` mirrors `CredentialExpiryNotificationJob`'s exact Hangfire
+registration and 7-day dedup shape.
+
+**§200/§203 Structured Exit Interview + Knowledge Transfer.** `OffboardingCase`'s previous single free-text
+blob became real structured fields (reason for leaving, manager/work-environment/compensation/career
+feedback, rehire-eligibility), and a new `KnowledgeTransferTask` child entity (successor, due date, status)
+replaces the old one-line notes field with a genuine task list -- closing the loop the roadmap flagged at
+Phase 14.
+
+**§201 Turnover Analytics.** Extended `WorkforcePlanningCalculator`'s previously-flat turnover ratio into a
+real breakdown by Facility/OrgUnit/Job/Manager/Employee Type, and mapped the existing `TerminationReason`
+enum into the spec's four buckets (Voluntary/Involuntary/Retirement/Contract Expiration) -- every input was
+data this codebase already captured, nothing new tracked. New `GET /hr/dashboards/turnover-analytics`, kept
+separate from the existing Executive HR dashboard query so its response shape wasn't disturbed. Honestly
+handles the 3 pre-existing terminated employees in this dev DB that predate the `OffboardingCase` invariant
+(no linked case) by bucketing them "Unknown" rather than guessing a reason.
+
+**§209 Compliance Exceptions.** New `ComplianceException` (Requirement/Reason/Approver/Risk/
+CompensatingControl/Start/Expiration, a real `Active -> Expired|Revoked` lifecycle) plus a new daily
+`ComplianceExceptionExpiryJob` (identical Hangfire shape to the credential/contract/work-authorization expiry
+jobs) that automatically flips any `Active` exception past its `ExpirationDate` -- spec's own "exceptions must
+expire automatically" requirement taken literally, not left as a passive report.
+
+**§204 Case Notes Security + §205 Digital Signature gaps (small hardening, not new modules).** New
+`hr:disciplinary:case-notes:read` permission (Administrator/HR only) masks `DisciplinaryCase.Description`/
+`HearingNotes`/`DecisionSummary`/`ClosureNotes` for any caller holding only the baseline `hr:disciplinary:read`
+-- the same `WithXMasked()` transform shape `EmployeeDto.WithPiiMasked()` established in Phase 16 -- and every
+real read of unmasked notes now records a new `hr.disciplinary.case-notes.viewed` audit event via the existing
+`IAuditService`. `DisciplinaryAction` gained an employee-acknowledgement `AcknowledgedBy`/`AcknowledgedAt`
+pair and `GeneratedLetter` gained `SignedBy`/`SignedAt` -- closing the two real gaps in this codebase's already-
+established "signed-by/signed-at metadata, no cryptographic signature" pattern (verified consistent everywhere
+else: Contracts, Offers, Job Description acknowledgements). A genuine employee-facing HR Policy-document module
+was confirmed to not exist anywhere and was NOT built -- no real need was found to justify one.
+
+**§207/§208 Committee Management + Meeting Decisions.** The real, valuable slice: `Committee`/
+`CommitteeMember`/`CommitteeMeeting`/`CommitteeMeetingAttendee`/`CommitteeDecision` upgrade the previously
+fixed-enum `PrivilegeApprovalStage.CredentialsCommittee`/`MedicalExecutiveCommittee` stages (where a single
+`ApproverId` decided "on behalf of" a committee that didn't otherwise exist as data) into genuine governance:
+`CommitteeMeeting.IsQuorumMet(actualAttendeeCount)` answers from real recorded attendance rows, not a
+self-reported flag, and `RecordCommitteeDecisionCommandHandler` refuses outright to record a decision for a
+meeting that hasn't been held or never reached quorum. `PrivilegeApproval` gained a nullable
+`CommitteeDecisionId` so a governance-stage approval can optionally be backed by a real, quorate committee
+decision instead of (or alongside) the existing single-approver record -- deliberately scoped to Privileging
+only this pass; Disciplinary Committee wiring is a natural, separate follow-on now that the substrate exists.
+
+**§199 Employee Surveys.** New `Survey`/`SurveyQuestion`/`SurveyResponse`/`SurveyAnswer` (Engagement/Pulse/
+Exit/TrainingFeedback/EmployeeExperience types, three simple question shapes -- Rating1To5/FreeText/YesNo,
+deliberately not a generic question-type framework). The spec's one real behavioral requirement -- "allow
+anonymity where appropriate" -- is a genuine guard-then-fail check in `SubmitSurveyResponseCommandHandler`:
+attaching an employee id to an anonymous survey's response is rejected outright (`SurveyResponse.
+AnonymityViolation`), not silently stripped, so the guarantee is provably real rather than cosmetic; the
+results endpoint never exposes `individualResponses` for an anonymous survey, aggregates only. A separate ESS
+wrapper (`EssSubmitSurveyResponseCommand`) resolves the real caller identity server-side but only forwards it
+when the survey isn't anonymous. New `hr:surveys:respond` permission kept deliberately separate from the admin
+`hr:surveys:write`, matching the `hr:ess:access` self-service-permission precedent.
+
+New permissions: `hr:work-authorizations:{read,write}`, `hr:committees:{read,write}`,
+`hr:surveys:{read,write,respond}`, `hr:compliance-exceptions:{read,write}`, `hr:disciplinary:case-notes:read`.
+Migration `AddHrWorkAuthorizationsCommitteesAndSurveys` (12 new `hr.*` tables).
+
+**Working alongside a concurrent pass in the same tree (no isolation)**: unlike Phase 16-18's parallel passes,
+which touched disjoint files cleanly, these two passes' shared infrastructure files (`IApplicationDbContext.cs`,
+`ApplicationDbContext.cs`, `DependencyInjection.cs`, `Program.cs`, `IdentitySeeder.cs`) collided directly since
+both needed new DbSets/DI registrations/permission seeds in the same files at the same time. One pass's
+full-file rewrites twice silently clobbered the other's edits there; caught via `git status`/diff review before
+migrating, re-applied. Because `dotnet ef migrations add` diffs the entire compiled model in one pass, the
+resulting single migration and the resulting single commit (`9095318`) necessarily contain BOTH passes' work
+together -- there was no way to cleanly split it after the fact without risky manual surgery on a shared
+migration file, so it was left as one commit rather than force-rewriting history. Worth remembering for any
+future phase this broad: prefer `isolation: 'worktree'` for genuinely parallel backend passes that both touch
+shared DI/DbContext files, not just passes that stay in separate feature folders.
+
+**Independent verification** (both passes together, after the shared-commit landed): fresh `dotnet build` +
+full suite clean -- 430 Domain + 173 Application = 603, matching both passes' own reports exactly. Confirmed
+via `psql` all 12 new tables exist and the migration history has no duplicate/orphaned/debug entries. Code-
+reviewed and confirmed correct: `CommitteeMeeting.IsQuorumMet` and `RecordCommitteeDecisionCommandHandler`'s
+quorum guard, and `ComplianceExceptionExpiryJob`'s real Hangfire expiry logic. Live-re-verified myself end to
+end (not just trusting the reports) the single highest-privacy-stakes claim: created a real anonymous survey,
+confirmed a direct attempt to attach a real employee id to a response is rejected with a real 400
+(`SurveyResponse.AnonymityViolation`), confirmed a properly anonymous submission succeeds, and confirmed the
+results endpoint returns real aggregates (`averageRating: 4`) with `individualResponses: null` and no employee
+name anywhere in the response body. Did not re-run the Work Authorization/Offboarding/Turnover/Compliance-
+Exception/Case-Notes HTTP scenarios myself, given the specific, credible, numeric evidence both passes already
+produced (exact hand-verified percentages, real 409s with named error codes, a real Hangfire-triggered status
+flip) and this pass's lower architectural risk relative to Phase 15's from-scratch engines.
+
+**Phase 19 is complete for the scope this phase's own audit established.** No frontend was built this pass --
+these are largely admin/governance surfaces (Committees, Compliance Exceptions, Work Authorizations) and
+self-service additions (Surveys) that would need their own dedicated frontend pass, left open for later.
+
+### Next up: Phase 19 frontend (Committees admin, Compliance Exceptions admin, Work Authorizations tab on the
+Employee detail page, Employee Surveys ESS/admin screens), then Phase 20 -- Advanced/optional (§160-163: AI
+capabilities, Roster Optimization, Predictive analytics extensions) or Phase 21 -- Non-functional hardening
+(§155-159, §218-235), whichever this session's own next scoping audit finds more tractable first.
