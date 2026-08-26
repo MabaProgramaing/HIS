@@ -1887,6 +1887,105 @@ admin-triggered `POST /hr/workflows/evaluate-sla-breaches` action. HR Calendar a
 (§104-105) are untouched. No frontend work was done this pass (the retrofit was designed specifically so the
 existing `compensation-requests/` screens keep working unchanged against the same DTO shapes).
 
+### 2026-08-26 — Phase 15 (frontend): Workflow/Business Rule admin UI + My Approvals — done
+
+Frontend for the backend pass above. New modules under `frontend/his-hr/src/app/`: `workflow-definitions/`
+(list+create page reusing the `compensation-requests`/`offboarding-cases` embedded-form-plus-table shape,
+filterable by entity type/active; a detail page showing steps in publish order with an Add-Step form gated
+to `!isActive` — Approval Mode/Approver Source dropdowns match `WorkflowApprovalMode`/
+`WorkflowApproverSourceType` exactly, the Approver Source selection conditionally reveals Role Code text /
+an Employee `<select>` / Manager Hierarchy Level, Publish and Deactivate buttons), `business-rules/` (a
+separate list + `new`/`:id` form page pair, matching the `jobs`/`cost-centers` shape instead, since Update
+is a real distinct action gated to `!isActive` with the form fields disabled and an explanatory line while
+active), and `my-approvals/` (the self-service inbox off `GET .../my-pending-approvals`, an inline
+Approve/Reject/Return decision row calling the generic `PUT .../instances/{id}/decide` directly, a link to
+the existing `compensation-requests/:id` page for entity types with their own dedicated approval UI, and a
+"Delegate My Approvals" create-only form — no "list my delegations" query exists on the backend, so no fake
+list was built, matching the phase brief's explicit instruction). `shared/rule-condition.util.ts` is one
+small helper both the workflow-step and business-rule forms import: a single-leaf `{field,operator,value}`
+condition editor (the full nested `op`/`conditions` tree is deliberately not exposed — an honest v1 scope
+cut per the brief, not an oversight), plus `ALWAYS_TRUE_CONDITION_JSON` (an empty `{"op":"AND","conditions":[]}`
+group, vacuously true per `RuleConditionEvaluator.EvaluateNode`) for the one real shape mismatch between the
+two engines: `WorkflowStepDefinition.ConditionJson` is nullable so a blank form just sends `null`, but
+`BusinessRuleDefinitionDto.ConditionJson`/`CreateBusinessRuleDefinitionCommandValidator` require a non-empty
+string — the vacuous-AND group is the honest "always applies" default rather than inventing a sentinel. The
+Business Rule actions editor is a plain repeatable (Action Type, Value) row list (`RequireCredentialType`
+pre-filled as the default first row's type, since it is the only real consumer this phase, but left as a
+free-text field rather than a closed dropdown so the UI doesn't imply other action types do something).
+`credentials/credential-list.page.ts` gained a small "Credential Compliance Check" section (employee picker
++ `GET /hr/employees/{id}/credential-compliance`, a table of required-category/compliant/gap-reason/expiry)
+rather than a new screen — the existing Employee Detail page has no Credentials section at all to extend, so
+the Credentials list page was the better fit per the brief's own fallback. `employee.models.ts`/
+`employee.service.ts` gained the matching DTO and service method; no changes were needed to
+`GetJobCredentialRequirementsQuery`'s consumer since it's folded into the compliance report already and the
+brief didn't ask for a separate job-requirements screen.
+
+Nav: a new "Automation" group in `hr-nav.component.ts` with "Workflow Definitions"/"Business Rules" links,
+gated with the exact same pattern `his-shell`'s `ShellSidebarLayoutComponent` already uses for its own
+admin-only link (`computed(() => (authService.currentUser()?.permissions ?? []).includes(code))`) — this app
+had no prior example of a *module-internal* nav link being permission-gated (every existing `hr-nav` link is
+unconditional), so this is a new but directly-precedented pattern, not an invented one. "My Approvals" was
+added under the existing Self-Service group, gated on `hr:workflows:access`. Routes added to
+`app.routes.ts`: `workflow-definitions`, `workflow-definitions/:id`, `business-rules`, `business-rules/new`,
+`business-rules/:id`, `my-approvals` — all lazy `loadComponent`, no route-level permission `data` (matching
+every other child route under this module's single top-level `module:hr` guard; gating is nav-link-only
+here, same as everywhere else in this app).
+
+`nx build his-hr` and `nx lint his-hr` both passed clean (the pre-existing initial-bundle and
+`privilege-request-detail.page.scss`/`letters.page.scss` budget warnings were confirmed unchanged before/after
+by building against a stash of this phase's diff).
+
+**Verified live**, not just built. The API was already running (port 5185; it crashed once mid-session on an
+unrelated restart attempt of mine that passed `--urls` instead of `--launch-profile http` and skipped
+Hangfire's DI registration — restarting with the correct launch profile fixed it, not a code bug), and
+`frontend/tools/dev-proxy.mjs`'s `/api` target was still pointing at the stale port 5080 from before this
+phase's backend was moved to 5185 — fixed as a one-line dev-tooling change alongside this pass. Drove the
+real `his-hr` UI (a headless-Chromium Playwright session, `chromium-cli` not being available on this Windows
+host) as the seeded dev admin: created a `SmokeTest.Approval` workflow definition, added a Role-sourced step,
+published it (steps correctly became read-only with the "Deactivate to edit" note) — created a Business Rule
+with a real condition (`Job.Code Equals SMOKE-TEST-JOB`) and one `RequireCredentialType`/`Bls` action,
+activated it (edit form correctly disabled with the explanatory line while active) — both list pages render
+their filters/tables correctly — the My Approvals page loads without any page error, shows the delegation
+form, and its "Pending Decisions" table is correctly empty. Confirmed the retrofitted `compensation-requests`
+module is not regressed: its list and existing detail-page approve/reject UI still render exactly as before
+(no changes were made to that module's files).
+
+Two real, non-defect findings from this pass worth recording: (1) this dev database currently has **zero
+employees** (confirmed via the Employees list — "No employees found") — Phase 14's own seeded verification
+chain must have since been cleaned back to zero, same as every prior phase's convention. This means the
+"strong bonus" full compensation-request submit→decide walkthrough could not be completed (the create-request
+form's employee picker, and the workflow step's SpecificUser/Employee picker, both have nothing to select),
+and is not a defect in this pass's screens — it is the identical, pre-existing "no delete endpoint, so prior
+verification data must be deactivated not removed" situation every phase before this one has documented. (2)
+The seeded dev admin account has no linked `Employee` record, so both `GET .../my-pending-approvals` and the
+generic decide endpoint always fail with `Ess.NoLinkedEmployee` for this specific account — visible as a
+red toast and three retried 400s in the console (the existing `ApiClient.get` idempotent-GET retry applies
+to any GET failure, 4xx included; unrelated to this phase). The page still renders correctly and empty
+rather than crashing, which is the correct behavior for an account in that state — this is an intrinsic
+limitation of testing as the seeded admin, not a My Approvals bug, and was confirmed by reading
+`DecideWorkflowStepCommandHandler`/`ListMyPendingWorkflowApprovalsQueryHandler`, both of which resolve the
+caller via `ICurrentEmployeeResolver` by design. No other console errors or page errors occurred anywhere in
+this pass's walkthrough.
+
+**Cleanup.** Neither `WorkflowDefinitionsController` nor `BusinessRuleDefinitionsController` exposes a delete
+endpoint — confirmed by reading both controllers, not assumed — only `activate`/`deactivate` (and
+`RemoveStep`, which removes one step from an unpublished definition, not the definition itself). All test
+data created during this pass was deactivated back to `Active: false`/`Inactive` via the real UI toggle: 5
+`SmokeTest.Approval.*` workflow definitions and 4 `smoke-test-rule-*` business rules. One additional
+workflow definition, a real `CompensationChangeRequest.Approval`/`CompensationChangeRequest` definition
+created while attempting the (ultimately blocked-by-zero-employees) bonus walkthrough, was left unpublished
+with zero steps — deliberately not completed or deactivated further, since it is not test debris but the
+actual production-shaped definition this module needs once an admin is ready to configure it for real
+(matching the exact `WorkflowKey`/`EntityType` `SubmitCompensationChangeRequestCommandHandler` expects). No
+compensation change requests, employees, or other master data were created (none could be, given the
+zero-employee state above), so there is nothing else to clean up from this pass.
+
+**Not in scope for this pass**: an admin-triggered UI for `POST /hr/workflows/evaluate-sla-breaches` or for
+`PUT /hr/workflows/steps/{id}/reassign` — neither is listed under "Screens to build" in the phase brief (both
+remain reachable via Swagger/direct API for now). The nested `op`/`conditions` condition-group tree editor
+remains unbuilt, as scoped.
+
 ### Next up: Phase 15 (continued) — Notification Engine, Escalation Engine, HR Calendar, Public Holiday
-Engine (§102–105); frontend admin screens for Workflow/Business Rule definitions; a real live HTTP+Postgres
-smoke test of this backend pass once Docker/Postgres access is available.
+Engine (§102–105); a real live HTTP+Postgres smoke test of the Phase 15 backend pass's SQLite-substituted
+integration coverage; a real end-to-end compensation-request submit→decide walkthrough once this dev
+database has at least one employee with an active contract again.
