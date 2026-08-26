@@ -4,9 +4,10 @@ namespace GreenLand.Domain.Entities.Billing;
 
 /// <summary>An AR customer account (spec §10). Deliberately new rather than reusing EMR's
 /// <c>Patient</c> -- a customer is a billing/financial party, not a clinical one, and not every
-/// customer is necessarily a patient (e.g. an insurer billed directly). Credit management (spec
-/// §13 -- limit checks, blocking) is not built yet; <see cref="CreditLimit"/> is captured as
-/// master data only for now.</summary>
+/// customer is necessarily a patient (e.g. an insurer billed directly). <see cref="CreditLimit"/> is
+/// enforced when posting a <see cref="SalesInvoice"/> (spec §13 Credit Management) -- a value of
+/// zero means no limit is enforced (most customers created before this existed default to zero),
+/// not "no credit allowed."</summary>
 public sealed class Customer : AuditableEntity
 {
     public string Code { get; private set; } = null!;

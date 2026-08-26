@@ -1,4 +1,6 @@
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetApAgingReport;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetArAgingReport;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetBalanceSheet;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetCashFlowStatement;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetIncomeStatement;
@@ -10,11 +12,13 @@ using Microsoft.AspNetCore.Mvc;
 namespace GreenLand.API.Controllers.Billing;
 
 /// <summary>
-/// Financial Statements (spec §6) -- read-only reports built from the General Ledger. Trial
-/// Balance, Balance Sheet, and Income Statement are all the same underlying cumulative-since-
-/// fiscal-year-start account activity, just filtered/resigned differently; Cash Flow Statement
-/// classifies the same activity by which entries also moved cash. Statement of Changes in Equity,
-/// Retained Earnings, and comparative/period-over-period reports are not built yet.
+/// Financial Statements (spec §6) and Aging (spec §13) -- read-only reports built from the General
+/// Ledger and AR/AP. Trial Balance, Balance Sheet, and Income Statement are all the same underlying
+/// cumulative-since-fiscal-year-start account activity, just filtered/resigned differently; Cash
+/// Flow Statement classifies the same activity by which entries also moved cash. AR/AP Aging are
+/// point-in-time snapshots instead, bucketed by days past each invoice's due date. Statement of
+/// Changes in Equity, Retained Earnings, and comparative/period-over-period reports are not built
+/// yet.
 /// </summary>
 [Authorize]
 [ApiController]
@@ -65,6 +69,25 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     public async Task<IActionResult> CashFlowStatement([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetCashFlowStatementQuery(fiscalPeriodId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Every Posted/PartiallyPaid Sales Invoice's remaining balance, bucketed by days past
+    /// due as of the given date (defaults to today). A snapshot, not tied to a fiscal period.</summary>
+    [HttpGet("ar-aging")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ArAging([FromQuery] DateOnly? asOfDate, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetArAgingReportQuery(asOfDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Mirrors <see cref="ArAging"/> for the AP side.</summary>
+    [HttpGet("ap-aging")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ApAging([FromQuery] DateOnly? asOfDate, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetApAgingReportQuery(asOfDate), cancellationToken);
         return result.ToActionResult(this);
     }
 }

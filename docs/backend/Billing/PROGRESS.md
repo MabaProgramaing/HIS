@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81), no aging/credit-limit enforcement, no supplier credit notes/reconciliation (spec §14) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due) and Customer Credit Limit Enforcement (checked at invoice-post time) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81), no supplier credit notes/reconciliation (spec §14) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -1007,6 +1007,54 @@ Changes in Equity, Retained Earnings, comparative/period-over-period/year-over-y
 Opening Balances (spec §5) / Period-End Closing (§116-119) -- the actual fix for `BeginningCash`
 always being zero, still a separate, larger undertaking shared with the Balance Sheet's own gap.
 
+## Vertical slice done end-to-end: AR/AP Aging Reports + Customer Credit Limit Enforcement
+
+The nineteenth slice: two long-flagged, small gaps closed together rather than one at a time, both
+named explicitly in this file's own roadmap notes for Step 9 (AR/AP) -- "no aging/credit-limit
+enforcement" -- and one of them (`Customer.CreditLimit`) had its own doc comment saying "is captured
+as master data only for now" since the very first AR session.
+
+- **AR/AP Aging**: every Posted/PartiallyPaid Sales/Purchase Invoice's remaining balance, bucketed
+  by days past its due date (`InvoiceDate + PaymentTermsDays`, using the customer's or supplier's
+  own terms) as of a given date -- Current, 1-30, 31-60, 61-90, 90+. Deliberately a *point-in-time
+  snapshot* keyed by a plain date, not a fiscal period, unlike every other report this session --
+  aging is inherently "as of today" (or any chosen date), not "cumulative since fiscal-year start,"
+  so reusing `PeriodToDateActivity` would have been the wrong shape entirely. No new domain
+  modeling needed: `PaymentTermsDays` already existed on both `Customer` and `Supplier` from the
+  first AR/AP sessions, just never used for anything until now.
+- **Customer Credit Limit Enforcement**: `PostSalesInvoiceCommandHandler` now sums a customer's
+  other outstanding (Posted/PartiallyPaid) invoice balances plus the invoice being posted, and
+  rejects if that total would exceed `Customer.CreditLimit` -- checked at Post time, not Create
+  time, since a Draft invoice doesn't extend real credit yet (mirroring how this system already
+  treats Draft as "not yet committed" everywhere else). AP has no equivalent: spec §13 Credit
+  Management is specifically about *extending* credit to customers, and `Supplier` has no
+  `CreditLimit` field to enforce in the first place. Chose zero-means-unlimited as the convention
+  (documented on `Customer.CreditLimit` itself) rather than zero-means-no-credit-at-all, since every
+  customer created before this slice defaults to zero and a stricter reading would have silently
+  frozen every existing customer's invoicing the moment this shipped.
+- **Verified for real**: `dotnet build`/`dotnet test` clean (Domain 576/576 unchanged -- no domain
+  changes; Application 511/511 -- 8 new: 3 credit-limit enforcement tests including a "combined with
+  an already-outstanding invoice" case, 3 AR aging bucket tests, 2 AP aging bucket tests). Hit and
+  fixed a real, unrelated test-fixture bug along the way: an existing invoice-number factory pattern
+  (`id => $"INV-{id:N}"[..8]`) collided across multiple invoices in one test run -- `Guid.CreateVersion7()`'s
+  time-ordering means the first few hex characters are identical for any two GUIDs created within
+  the same multi-week window, so truncating that early was never actually safe once a test created
+  more than one invoice; switched to the untruncated factory already used safely elsewhere. No
+  migration needed for this slice -- both features only read/aggregate data that already existed.
+  Live verification against the real accumulated dataset: AR Aging's total (530) matched the exact
+  sum of Acme Corp's two outstanding invoice balances pulled independently from the Sales Invoices
+  list; created a new low-limit customer, posted one invoice within their limit successfully, then
+  confirmed a second invoice that would combine to exceed it was rejected with the exact expected
+  message. `nx run his-billing:build:development` clean, two new `ar-aging-page`/`ap-aging-page`
+  lazy chunks present.
+- Browser click-through not attempted, same environment reason as the last eight slices.
+
+**Not** part of this slice: AP has no credit-limit concept (by spec design, not an oversight -- see
+above), Overpaid/Refunded aging buckets (this system still only tracks Posted/PartiallyPaid/Paid,
+not a partial-overpayment state), a configurable bucket scheme (the four 30-day buckets are
+hardcoded), and any UI warning shown *before* posting (the rejection only surfaces once Post is
+actually attempted).
+
 ## Session log
 
 ### 2026-08-25
@@ -1575,3 +1623,39 @@ always being zero, still a separate, larger undertaking shared with the Balance 
   base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a Valuation
   Architecture first) or Step 11 (Sales), continuing Phase 2 breadth -- final choice deferred to next
   session.
+
+### 2026-08-26 (continued)
+- All three of last session's own candidates ((a) indirect method/Statement of Changes in Equity,
+  (b) FX gain/loss, (c) Step 10/11) needed more domain modeling than fits in one slice, so looked
+  instead for a smaller, already-flagged gap the same way Refund Engine was found two sessions back
+  -- found two in the very next roadmap line: "no aging/credit-limit enforcement," plus
+  `Customer.CreditLimit`'s own doc comment saying it was "captured as master data only for now"
+  since the very first AR session.
+- Built both together since they're both small and both close the exact same named gap: AR/AP Aging
+  (a point-in-time snapshot bucketed by days past due, deliberately keyed by a plain date rather
+  than reusing `PeriodToDateActivity`'s fiscal-period shape, since aging genuinely isn't a
+  cumulative-since-fiscal-year-start concept) and Customer Credit Limit Enforcement (checked at
+  Sales Invoice Post time, since a Draft invoice doesn't extend real credit yet).
+- Made a deliberate, documented judgment call on an ambiguous point: `CreditLimit == 0` means "no
+  limit enforced," not "no credit allowed" -- every customer created in every prior session defaults
+  to zero, so the stricter reading would have silently frozen all of them the moment this shipped.
+- Caught and fixed a real, unrelated test-fixture bug while writing the credit-limit tests: an
+  existing invoice-number factory pattern (`id => $"INV-{id:N}"[..8]`) collided the moment a test
+  created more than one invoice, because `Guid.CreateVersion7()`'s time-ordering means the first few
+  hex characters are identical for any two GUIDs minted within the same multi-week window --
+  truncating that early was never actually safe, it just never got exercised by a multi-invoice test
+  before. Switched to the untruncated factory already used safely elsewhere in the codebase.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 576/576 unchanged; Application
+  511/511 -- 8 new). No migration needed -- both features only read/aggregate data that already
+  existed. Live verification against the real accumulated dataset: AR Aging's total matched the
+  independently-computed sum of Acme Corp's outstanding invoices exactly; created a fresh low-limit
+  customer, posted one invoice within their limit, then confirmed a second invoice that would combine
+  to exceed it was rejected with the exact expected message. `nx run his-billing:build:development`
+  clean, two new report screens.
+- Browser click-through not attempted, same environment reason as the last eight slices.
+- Next-session candidates: (a) the indirect-method Cash Flow reconciliation or Statement of Changes
+  in Equity (both still need more domain modeling than one slice), (b) FX gain/loss + revaluation
+  (still blocked on AR/AP staying base-currency-only), (c) Step 10 (Inventory accounting integration,
+  needs a Valuation Architecture first) or Step 11 (Sales), or (d) a smaller AR/AP polish item in the
+  same spirit as this session's last two slices -- Supplier Credit Notes/reconciliation (spec §14) is
+  the next such gap explicitly named in the roadmap. Final choice deferred to next session.

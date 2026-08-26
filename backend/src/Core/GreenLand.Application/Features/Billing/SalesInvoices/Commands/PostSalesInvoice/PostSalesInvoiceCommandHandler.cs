@@ -23,6 +23,26 @@ public sealed class PostSalesInvoiceCommandHandler(IApplicationDbContext dbConte
         if (invoice is null)
             return Result.Failure(Error.NotFound("SalesInvoice.NotFound", $"Sales invoice '{request.Id}' was not found."));
 
+        var customer = await dbContext.Customers.AsNoTracking()
+            .FirstAsync(c => c.Id == invoice.CustomerId, cancellationToken);
+
+        if (customer.CreditLimit > 0)
+        {
+            var outstandingBalance = await dbContext.SalesInvoices.AsNoTracking()
+                .Where(i => i.CustomerId == invoice.CustomerId
+                    && i.Id != invoice.Id
+                    && (i.Status == SalesInvoiceStatus.Posted || i.Status == SalesInvoiceStatus.PartiallyPaid))
+                .Select(i => i.Amount - i.AmountPaid)
+                .ToListAsync(cancellationToken);
+
+            var projectedBalance = outstandingBalance.Sum() + invoice.Amount;
+
+            if (projectedBalance > customer.CreditLimit)
+                return Result.Failure(Error.Validation(
+                    "SalesInvoice.CreditLimitExceeded",
+                    $"Posting invoice '{invoice.Number}' would bring {customer.Name}'s outstanding balance to {projectedBalance}, exceeding their credit limit of {customer.CreditLimit}."));
+        }
+
         var baseCurrency = await dbContext.Currencies.AsNoTracking()
             .FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
 

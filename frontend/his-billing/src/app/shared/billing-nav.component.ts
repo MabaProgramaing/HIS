@@ -26,5 +26,7 @@ export class BillingNavComponent {
     { label: 'Balance Sheet', icon: 'pi-book', routerLink: '/balance-sheet' },
     { label: 'Income Statement', icon: 'pi-chart-line', routerLink: '/income-statement' },
     { label: 'Cash Flow Statement', icon: 'pi-wallet', routerLink: '/cash-flow-statement' },
+    { label: 'AR Aging', icon: 'pi-users', routerLink: '/ar-aging' },
+    { label: 'AP Aging', icon: 'pi-truck', routerLink: '/ap-aging' },
   ];
 }
