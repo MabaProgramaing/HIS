@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -10,7 +10,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
+import { GoodsReceipt, GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
 
 @Component({
@@ -21,20 +21,22 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
     FormsModule,
     InventoryNavComponent,
     DatePipe,
+    DecimalPipe,
     ButtonModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     TableModule,
     TagModule,
+    PrintableDocumentComponent,
   ],
   template: `
     <gl-app-shell-layout>
-      <div gl-sidebar-nav>
+      <div gl-sidebar-nav class="no-print">
         <his-inventory-nav />
       </div>
 
-      <div class="goods-receipt-list">
+      <div class="goods-receipt-list no-print">
         <header class="goods-receipt-list__header">
           <div>
             <h1>Goods Receipts</h1>
@@ -78,6 +80,14 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                 <td>{{ receipt.receivedAt | date: 'short' }}</td>
                 <td><p-tag [severity]="receipt.status === 'Voided' ? 'danger' : 'success'" [value]="receipt.status" /></td>
                 <td (click)="$event.stopPropagation()">
+                  <p-button
+                    severity="secondary"
+                    [text]="true"
+                    icon="pi pi-print"
+                    [loading]="printingId() === receipt.id"
+                    label="Print"
+                    (onClick)="printReceipt(receipt)"
+                  />
                   @if (receipt.status === 'Posted') {
                     <p-button
                       severity="danger"
@@ -116,6 +126,54 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
           </div>
         }
       </div>
+
+      @if (printReceiptData(); as receipt) {
+        <div class="print-only">
+          <gl-printable-document title="Goods Receipt {{ receipt.number }}" [subtitle]="receipt.status">
+            <dl class="goods-receipt-list__print-meta">
+              <dt>Purchase Order</dt>
+              <dd>{{ receipt.purchaseOrderNumber }}</dd>
+              <dt>Supplier</dt>
+              <dd>{{ receipt.supplierName }}</dd>
+              <dt>Warehouse</dt>
+              <dd>{{ receipt.warehouseName }}</dd>
+              <dt>Received At</dt>
+              <dd>{{ receipt.receivedAt | date: 'medium' }}</dd>
+              <dt>Reference</dt>
+              <dd>{{ receipt.referenceNumber || '—' }}</dd>
+            </dl>
+
+            <table class="goods-receipt-list__print-table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Received Qty</th>
+                  <th>Bonus</th>
+                  <th>Unit Cost</th>
+                  <th>Lot Number</th>
+                  <th>Expiry Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of receipt.lines; track line.id) {
+                  <tr>
+                    <td>{{ line.itemCode }}</td>
+                    <td>{{ line.quantity }}</td>
+                    <td>{{ line.bonusQuantity ?? '—' }}</td>
+                    <td>{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '—' }}</td>
+                    <td>Not recorded per line</td>
+                    <td>Not recorded per line</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="goods-receipt-list__print-note">
+              Lot number and expiry date are captured on receipt but not currently stored per goods-receipt
+              line for retrieval here -- see doc.md for details.
+            </p>
+          </gl-printable-document>
+        </div>
+      }
     </gl-app-shell-layout>
   `,
   styleUrl: './goods-receipt-list.page.scss',
@@ -131,6 +189,8 @@ export class GoodsReceiptListPage {
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
   protected readonly voidingId = signal<string | null>(null);
+  protected readonly printingId = signal<string | null>(null);
+  protected readonly printReceiptData = signal<GoodsReceipt | null>(null);
 
   private nextCursor: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
@@ -151,6 +211,23 @@ export class GoodsReceiptListPage {
 
   protected open(receipt: GoodsReceiptSummary): void {
     this.router.navigate(['/purchase-orders', receipt.purchaseOrderId]);
+  }
+
+  protected printReceipt(receipt: GoodsReceiptSummary): void {
+    this.printingId.set(receipt.id);
+
+    this.goodsReceiptService.getById(receipt.id).subscribe({
+      next: (fullReceipt) => {
+        this.printReceiptData.set(fullReceipt);
+        this.printingId.set(null);
+        // Wait a tick for the print-only content to render before invoking the browser print dialog.
+        setTimeout(() => window.print(), 0);
+      },
+      error: () => {
+        this.toastService.error('Failed to load goods receipt for printing.');
+        this.printingId.set(null);
+      },
+    });
   }
 
   protected async voidReceipt(receipt: GoodsReceiptSummary): Promise<void> {

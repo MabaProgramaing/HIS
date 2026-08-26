@@ -114,3 +114,32 @@
     width: 100%;
   }
 }
+
+.purchase-order-detail__print-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--gl-space-2) var(--gl-space-4);
+  margin: 0 0 var(--gl-space-4);
+
+  dt {
+    color: #475569;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.purchase-order-detail__print-table {
+  th,
+  td {
+    border: 1px solid #cbd5e1;
+    padding: var(--gl-space-2);
+    text-align: start;
+  }
+
+  tfoot td {
+    font-weight: 700;
+  }
+}

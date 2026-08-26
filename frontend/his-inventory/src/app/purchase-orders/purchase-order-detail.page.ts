@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -26,6 +26,7 @@ import { PurchaseOrderService } from './purchase-order.service';
     RouterLink,
     InventoryNavComponent,
     DatePipe,
+    DecimalPipe,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -33,15 +34,16 @@ import { PurchaseOrderService } from './purchase-order.service';
     InputTextModule,
     TableModule,
     TagModule,
+    PrintableDocumentComponent,
   ],
   template: `
     <gl-app-shell-layout>
-      <div gl-sidebar-nav>
+      <div gl-sidebar-nav class="no-print">
         <his-inventory-nav />
       </div>
 
       @if (order(); as order) {
-        <div class="purchase-order-detail">
+        <div class="purchase-order-detail no-print">
           <p-button
             severity="secondary"
             [text]="true"
@@ -66,6 +68,13 @@ import { PurchaseOrderService } from './purchase-order.service';
             </dl>
 
             <div class="purchase-order-detail__actions">
+              <p-button
+                severity="secondary"
+                [outlined]="true"
+                icon="pi pi-print"
+                label="Print"
+                (onClick)="print()"
+              />
               @if (order.status === 'Draft') {
                 <p-button
                   severity="secondary"
@@ -185,6 +194,48 @@ import { PurchaseOrderService } from './purchase-order.service';
             </p-card>
           }
         </div>
+
+        <div class="print-only">
+          <gl-printable-document title="Purchase Order {{ order.number }}" [subtitle]="order.status">
+            <dl class="purchase-order-detail__print-meta">
+              <dt>Supplier</dt>
+              <dd>{{ order.supplierName }}</dd>
+              <dt>Warehouse</dt>
+              <dd>{{ order.warehouseName }}</dd>
+              <dt>Created</dt>
+              <dd>{{ order.createdAt | date: 'medium' }}</dd>
+            </dl>
+
+            <table class="purchase-order-detail__print-table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Ordered</th>
+                  <th>Bonus</th>
+                  <th>Unit Cost</th>
+                  <th>Line Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of order.lines; track line.id) {
+                  <tr>
+                    <td>{{ line.itemCode }}</td>
+                    <td>{{ line.orderedQuantity }}</td>
+                    <td>{{ line.bonusQuantity ?? '—' }}</td>
+                    <td>{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '—' }}</td>
+                    <td>{{ line.unitCost !== null ? (line.unitCost * line.orderedQuantity | number: '1.2-2') : '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="4">Total</td>
+                  <td>{{ orderTotal() | number: '1.2-2' }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </gl-printable-document>
+        </div>
       } @else {
         <p>Loading...</p>
       }
@@ -237,8 +288,22 @@ export class PurchaseOrderDetailPage {
     }
   }
 
+  protected readonly orderTotal = computed(() => {
+    const order = this.order();
+
+    if (!order) {
+      return 0;
+    }
+
+    return order.lines.reduce((sum, line) => sum + (line.unitCost ?? 0) * line.orderedQuantity, 0);
+  });
+
   protected severity(status: PurchaseOrderStatus): TagSeverity {
     return PURCHASE_ORDER_STATUS_SEVERITY[status];
+  }
+
+  protected print(): void {
+    window.print();
   }
 
   protected canReceive(order: PurchaseOrder): boolean {

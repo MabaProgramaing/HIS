@@ -1,0 +1,55 @@
+.gl-printable {
+  color: #0f172a;
+  font-family: var(--gl-font-family);
+  background: #fff;
+}
+
+.gl-printable__masthead {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding-bottom: var(--gl-space-3);
+  border-bottom: 2px solid #0f172a;
+  margin-bottom: var(--gl-space-3);
+}
+
+.gl-printable__title {
+  margin: 0;
+  font-size: var(--gl-font-size-xl);
+}
+
+.gl-printable__subtitle {
+  margin: 0;
+  color: #475569;
+}
+
+.gl-printable__generated {
+  margin: 0 0 var(--gl-space-4);
+  font-size: var(--gl-font-size-sm);
+  color: #475569;
+}
+
+.gl-printable__body {
+  ::ng-deep table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+}
+
+@media print {
+  .gl-printable {
+    padding: 0;
+  }
+
+  .gl-printable__masthead {
+    page-break-after: avoid;
+  }
+
+  .gl-printable__body ::ng-deep tr {
+    page-break-inside: avoid;
+  }
+
+  .gl-printable__body ::ng-deep thead {
+    display: table-header-group;
+  }
+}

@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 29)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 30)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -23,7 +23,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 27. Purchase Order edit-while-Draft + line management — **done, see below**.
 28. Goods Receipt void + Warehouse Transfer void — **done, see below**.
 29. Issue Stock structured department destination + lot/expiry capture — **done, see below**.
-30. (not yet started)
+30. Print for Purchase Order, Goods Receipt, Cycle Count sheet — **done, see below**.
 31. (not yet started)
 32. (not yet started)
 33. (not yet started)
@@ -234,6 +234,100 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 30 of the third roadmap: Print for Purchase Order, Goods Receipt, Cycle Count sheet.**
+  Hospitals need physical printouts — a Purchase Order to fax/hand to a supplier, a Goods Receipt
+  confirmation for filing, a Cycle Count sheet to walk the warehouse with a clipboard. None of this
+  existed before this phase; the only export capability anywhere in the app was the Ledger page's
+  client-side CSV download.
+  - **Design decision (approved, documented here): browser-native `@media print`, not a PDF
+    library.** Deliberately did not add Puppeteer/QuestPDF/jsPDF or any PDF-generation dependency —
+    lower risk, no new backend dependency, and browser print (via `window.print()`, using the
+    browser's own "Save as PDF" print-destination if the user wants a file) is sufficient for the
+    stated need. This is a 100% frontend/presentation change; the only backend touches were adding
+    two fields genuinely missing from an existing DTO (see below), not new endpoints or queries.
+  - **Shared print infrastructure (`frontend/his-shared`):**
+    - `PrintableDocumentComponent` (`lib/ui/printable-document/printable-document.component.ts`): a
+      thin `<ng-content>` wrapper providing a masthead (reuses the existing `LogoComponent` — no new
+      logo/branding asset invented), a document title/subtitle, and a "Generated at {timestamp}"
+      line, plus print CSS (`page-break-inside: avoid` on table rows, repeating `<thead>` via
+      `display: table-header-group`). Deliberately not a rigid one-size-fits-all template since the
+      three document types have different content shapes — each page supplies its own body content
+      via projection.
+    - `lib/ui/styles/print.scss`: new global (not component-scoped) utility classes — `.no-print`
+      (`display: none` under `@media print`, for hiding screen-only chrome like filters/action
+      buttons) and `.print-only` (the inverse: content that exists in the DOM for printing but stays
+      hidden on screen). Imported once into each app's global `styles.scss`, not per-component, so it
+      doesn't count against the strict 6kb/10kb `anyComponentStyle` budget.
+    - `app-shell-layout.component.scss`: added `@media print { .gl-shell__header, .gl-shell__sidebar
+      { display: none } }` (plus hiding the toast/confirm-dialog overlay components) directly on the
+      shared shell every page is nested inside, so printing any page automatically hides the app
+      chrome (top bar, sidebar nav, language toggle, user menu) without needing print rules duplicated
+      per page.
+  - **Purchase Order print view** (`purchase-order-detail.page.ts`): added a "Print" button to the
+    toolbar next to the existing status actions, calling `window.print()`. Content is rendered as an
+    always-present `.print-only` section on the same page (screen-hidden, no duplicate data-fetching,
+    no separate route) showing PO number, status, supplier, warehouse, created date, and a full
+    line-items table (item code, ordered qty, bonus qty, unit cost, and a computed line total =
+    `unitCost * orderedQuantity`). Added a `orderTotal` computed signal (sum of all line totals) with
+    its own light unit-test-worthy logic — covered implicitly by the existing page's Jest smoke test
+    since it's a pure computed derived from `order()`, matching this codebase's "one smoke test per
+    page, don't over-invest in scaffolding for presentation work" convention.
+  - **Goods Receipt print view:** there is no dedicated Goods Receipt detail page/route (Phase 28
+    added an actions column to the *list* page only; "opening" a receipt navigates to its parent PO's
+    detail page). Rather than inventing a new route, added a per-row "Print" action directly on
+    `goods-receipt-list.page.ts` that fetches the full receipt by id, stores it in a signal, renders
+    it into a `.print-only` section, then calls `window.print()` on the next tick (after Angular has
+    rendered the fetched content). Shows receipt number, status (Posted/Voided), PO reference,
+    supplier, warehouse, received-at timestamp, reference number, and a line-items table (item code,
+    received qty, bonus qty, unit cost).
+    - **Missing-DTO-field fix (explicitly in scope per the phase brief):** `GoodsReceiptDto` (the
+      single-receipt-by-id query) had no `SupplierName`/`WarehouseName` — only the list/summary DTO
+      had them. Added both fields to `GoodsReceiptDto` and `GetGoodsReceiptByIdQueryHandler`, sourced
+      by joining through the receipt's parent `PurchaseOrder` (which already carries
+      `SupplierId`/`WarehouseId`), mirroring the exact pattern `GetPurchaseOrderByIdQueryHandler`
+      already uses. Also added the pre-existing-but-unmapped `UnitCost` field to both the frontend
+      `PurchaseOrderLine` and `GoodsReceiptLine` models (the backend `PurchaseOrderLineDto` and
+      `GoodsReceiptLineDto` already returned it from an earlier phase's `AddUnitCostToOrderLines`
+      migration; the frontend interfaces simply hadn't been updated to read it until now).
+    - **Known, honestly-documented gap: lot number / expiry date are NOT shown on the Goods Receipt
+      print view**, despite the phase brief asking for them. Investigated and confirmed this is not a
+      simple missing-DTO-field fix: `GoodsReceiptLine` (the domain entity) has no `LotNumber`/
+      `ExpiryDate` columns at all — that data is captured only on the ledger's `InventoryTransaction`
+      rows created when the receipt posts, and `InventoryTransaction` has no foreign key back to the
+      specific `GoodsReceiptLine` that caused it (only a free-text `ReferenceNumber`). Reliably joining
+      the two would require adding a real foreign key and backfill strategy — genuine new backend
+      infrastructure, which this phase's brief explicitly says is out of scope ("add ONLY that field
+      if genuinely missing... rather than building new backend infrastructure"). The print table still
+      renders Lot Number / Expiry Date columns (so the printed layout matches what was asked for) but
+      with each cell reading "Not recorded per line" plus an on-page note pointing back to this
+      doc.md entry, so nothing fabricated is presented as real captured data.
+  - **Cycle Count print sheet:** added a "Print Count Sheet" button to `cycle-count-detail.page.ts`'s
+    toolbar (always visible, not gated by status, since the intended use is printing it *before*
+    counting starts). The print-only sheet shows cycle count number, warehouse, scheduled date, and a
+    table with Item Code / Item Name / Expected Quantity plus two genuinely blank columns (Counted
+    Quantity, Variance) for someone to fill in by hand with a pen while walking the aisles — this is
+    the one print view that deliberately does NOT show system data in those two columns, matching the
+    phase brief's "before counting" use case.
+  - **Verification:** `npx nx run-many --target=lint,test,build --projects=his-inventory
+    --skip-nx-cache` is clean — 0 lint errors, 2/2 Jest tests passing, production build succeeds with
+    no `anyComponentStyle` budget warnings (the new print CSS lives mostly in the shared, globally-
+    imported `print.scss` rather than per-component styles, specifically to stay well under the
+    6kb/10kb-per-file budget). Backend: `dotnet build` clean (0 errors), `dotnet test` on
+    `GreenLand.Domain.Tests` (563 passed) and `GreenLand.Application.Tests` (549 passed) both green —
+    no existing test constructed `GoodsReceiptDto` directly, so the added fields required no test
+    updates. Confirmed the compiled CSS bundle (`dist/his-inventory/browser/styles-*.css`) contains
+    the `@media print` rules for `.no-print`/`.print-only` by grepping the actual build output —
+    concrete evidence the print styles reached the shipped bundle, not just the source.
+  - **Honest visual-verification statement:** did NOT get a rendered/screenshotted browser
+    confirmation of what the print output actually looks like on a page (masthead layout, table
+    page-breaks, hidden chrome). This matches the same standing gap documented in earlier phases
+    (e.g. Phase 12, Phase 29's ledger-export note) — the sandboxed environment's dev server requires
+    authentication this session cannot complete, so `nx serve` + a headless browser was not
+    re-attempted this phase beyond what was already known to be blocked. What WAS verified for real:
+    the production build compiles the print CSS into the shipped bundle (grepped directly, see
+    above), and the templates/logic pass Angular's own compiler (build succeeds) and linter. No claim
+    of a visual pass is being made.
 
 - **Phase 29 of the third roadmap: Issue Stock structured department destination + lot/expiry
   capture.** The user explicitly called this out as the most important phase in the third roadmap,

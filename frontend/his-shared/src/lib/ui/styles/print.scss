@@ -1,0 +1,18 @@
+// Print utilities, shared across every app via each app's global styles.scss.
+//
+// `.no-print` hides screen-only chrome (toolbars, filters, action buttons) when printing, without
+// needing bespoke @media print rules duplicated on every page. `.print-only` is the inverse: content
+// that exists in the DOM for printing but stays hidden on screen (see PrintableDocumentComponent).
+.no-print {
+  @media print {
+    display: none !important;
+  }
+}
+
+.print-only {
+  display: none;
+
+  @media print {
+    display: block;
+  }
+}

@@ -29,9 +29,19 @@ public sealed class GetGoodsReceiptByIdQueryHandler(IApplicationDbContext dbCont
         if (goodsReceipt is null)
             return Result.Failure<GoodsReceiptDto>(Error.NotFound("GoodsReceipt.NotFound", $"Goods receipt '{request.Id}' was not found."));
 
-        var purchaseOrderNumber = await dbContext.PurchaseOrders.AsNoTracking()
+        var purchaseOrder = await dbContext.PurchaseOrders.AsNoTracking()
             .Where(p => p.Id == goodsReceipt.PurchaseOrderId)
-            .Select(p => p.Number)
+            .Select(p => new { p.Number, p.SupplierId, p.WarehouseId })
+            .FirstAsync(cancellationToken);
+
+        var supplierName = await dbContext.Suppliers.AsNoTracking()
+            .Where(s => s.Id == purchaseOrder.SupplierId)
+            .Select(s => s.Name)
+            .FirstAsync(cancellationToken);
+
+        var warehouseName = await dbContext.Warehouses.AsNoTracking()
+            .Where(w => w.Id == purchaseOrder.WarehouseId)
+            .Select(w => w.Name)
             .FirstAsync(cancellationToken);
 
         var itemIds = goodsReceipt.Lines.Select(l => l.ItemId).ToList();
@@ -49,7 +59,9 @@ public sealed class GetGoodsReceiptByIdQueryHandler(IApplicationDbContext dbCont
             goodsReceipt.Id,
             goodsReceipt.Number,
             goodsReceipt.PurchaseOrderId,
-            purchaseOrderNumber,
+            purchaseOrder.Number,
+            supplierName,
+            warehouseName,
             goodsReceipt.ReceivedAt,
             goodsReceipt.ReferenceNumber,
             goodsReceipt.Status,

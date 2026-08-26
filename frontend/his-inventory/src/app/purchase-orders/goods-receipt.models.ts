@@ -24,6 +24,7 @@ export interface GoodsReceiptLine {
   itemCode: string;
   quantity: number;
   bonusQuantity: number | null;
+  unitCost: number | null;
 }
 
 export type GoodsReceiptStatus = 'Posted' | 'Voided';
@@ -33,6 +34,8 @@ export interface GoodsReceipt {
   number: string;
   purchaseOrderId: string;
   purchaseOrderNumber: string;
+  supplierName: string;
+  warehouseName: string;
   receivedAt: string;
   referenceNumber: string | null;
   status: GoodsReceiptStatus;

@@ -7,6 +7,8 @@ public sealed record GoodsReceiptDto(
     string Number,
     Guid PurchaseOrderId,
     string PurchaseOrderNumber,
+    string SupplierName,
+    string WarehouseName,
     DateTimeOffset ReceivedAt,
     string? ReferenceNumber,
     GoodsReceiptStatus Status,

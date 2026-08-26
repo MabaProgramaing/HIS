@@ -19,6 +19,7 @@ export interface PurchaseOrderLine {
   orderedQuantity: number;
   receivedQuantity: number;
   bonusQuantity: number | null;
+  unitCost: number | null;
 }
 
 export interface PurchaseOrder {
