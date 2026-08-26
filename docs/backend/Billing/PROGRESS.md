@@ -46,7 +46,7 @@ Confirmed by direct codebase inventory:
 |---|---|---|---|
 | **Phase 1 — Financial Core** | | | |
 | 1 | Domain Model (Financial Core) | §1-3 Accounting Philosophy, GL, JE Lifecycle | **In Progress** |
-| 2 | Accounting Model | §1, §2, §6, §7, §8, §9, §11, §156-158 | **In Progress** — double-entry balance rule, JE lifecycle, and reversal-based correction now run for real through the API, not just domain unit tests; §6 Financial Statements, §7-9 Dimensions/Cost/Profit Centers not started |
+| 2 | Accounting Model | §1, §2, §6, §7, §8, §9, §11, §156-158 | **In Progress** — double-entry balance rule, JE lifecycle, and reversal-based correction now run for real through the API, not just domain unit tests; §6 Financial Statements now has its first report (Trial Balance), the rest (Balance Sheet, P&L, Cash Flow, etc.) still not started; §7-9 Dimensions/Cost/Profit Centers only partly built |
 | 3 | Database Architecture | §93, §150, §219, §220 | **In Progress** — `billing` schema + all 9 tables (6 Step-1 + `ExchangeRates` + `BillingCostCenters` + `ProfitCenters`) migrated (see below) |
 | 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines (was a hard rejection last session); no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
 | 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
@@ -64,7 +64,7 @@ Confirmed by direct codebase inventory:
 | 15 | Assets (Fixed Assets) | §36-38 | Not Started |
 | 16 | Budget | §51-54 | Not Started |
 | **Phase 4 — Analytics + Automation** | | | |
-| 17 | Reporting | §68-77, §196-203 | Not Started |
+| 17 | Reporting | §68-77, §196-203 | **In Progress** — Trial Balance (spec §6, the first Financial Statement), cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones; everything else in §6 (Balance Sheet, Income Statement, Cash Flow, Statement of Changes in Equity) and all of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
 | 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
@@ -768,6 +768,56 @@ attempted, same environment reason as the last three slices.
 Both halves of spec §80's "payment on account" concept (recording an advance, and now applying it)
 are complete.
 
+## Vertical slice done end-to-end: Trial Balance (first Financial Statement)
+
+The fifteenth slice, and the first thing built under Step 17 Reporting / spec §6 Financial
+Statements -- previously 0% started. Deliberately the simplest statement to build first: every
+other one in §6 (Balance Sheet, Income Statement, Cash Flow, Statement of Changes in Equity) is
+really just a filtered/reshaped view of the same underlying account balances a Trial Balance
+already has to compute correctly.
+
+- **Query, not a command**: `GetTrialBalanceQuery(FiscalPeriodId)`, read-only, reuses the existing
+  `billing:journal-entries:read` permission rather than minting a new one -- this is fundamentally
+  a GL report, not a new capability.
+- **Cumulative within the fiscal year, not just the one period's isolated movement**: given a
+  period, the handler pulls every *other* period in the same fiscal year with an end date on or
+  before the given period's, and sums `JournalEntryLine`s across all of them. A real trial balance
+  is always cumulative from year-start -- an isolated single-period activity report would make a
+  balance-sheet account's figure reset to zero every period, which isn't what "balance" means.
+- **`Posted` and `Reversed` entries both count, `Cancelled` doesn't**: a non-obvious correctness
+  point worth spelling out. `JournalEntry.MarkReversed` moves the *original* entry's own status to
+  `Reversed`, not back to some non-posted state -- its lines are still real historical postings;
+  only a *later*, separate reversing entry offsets them. Excluding a Reversed entry's lines while
+  including its reversal's would double-count the correction instead of netting it to zero. A
+  `Cancelled` entry, by contrast, never reached `Posted` in the first place (`Cancel()` only works
+  from Draft/PendingApproval) and correctly contributes nothing.
+- **Materializes then aggregates in memory**, the same reasoning `ListCustomerPaymentsQueryHandler`
+  already documented: the natural query shape here is a `GroupBy` across `JournalEntryLine`s
+  filtered by a join back to `JournalEntry` for the period/status filter -- exactly the kind of
+  shape this project has already been burned by EF mistranslating once. Three simple, separately
+  materialized queries (period ids in range -> qualifying entry ids -> their lines) sidestep that
+  risk entirely; a `Dictionary` group-by happens in plain C# afterward.
+- **Frontend**: a new "Trial Balance" screen (fiscal year + period pickers, no separate submit --
+  loads as soon as a period is picked), a table with Code/Account/Type/Debit/Credit/Balance columns
+  and each account's `NormalBalance` shown next to its balance, and a totals footer row with a
+  Balanced/Out of balance tag driven by comparing the two grand totals client-side.
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 565/565 unchanged -- this slice is
+pure read/reporting, no domain changes; Application 486/486 -- 6 new, including dedicated tests for
+the cumulative-across-periods behavior, the Reversed-entry netting-to-zero behavior, and the
+Cancelled-entry-excluded behavior). No migration -- reads existing tables only. Called against the
+live API and real accumulated data from every slice built this session: **the totals balance
+exactly** (10,420 total debit = 10,420 total credit across 8 accounts with real activity), which is
+a meaningful end-to-end sanity check that every journal entry posted across this entire multi-session
+project remained correctly double-entry balanced the whole way through. `nx run
+his-billing:build:development` clean, new `trial-balance-page` lazy chunk present. Browser
+click-through not attempted, same environment reason as the last four slices.
+
+**Not** part of this slice: Balance Sheet, Income Statement/P&L, Cash Flow Statement, Statement of
+Changes in Equity, Retained Earnings, comparative/period-over-period/year-over-year reports (all
+still spec §6, all still Not Started), General Ledger/Account Ledger/Account Statement drill-down
+views, and any of Step 17's broader Reporting Engine (§68-77) beyond this one statement.
+
 ## Session log
 
 ### 2026-08-25
@@ -1181,3 +1231,35 @@ are complete.
   on AR/AP staying base-currency-only), or (b) Step 10 (Inventory accounting integration, needs a
   Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth -- AR/AP's Payment
   Engine (spec §78-80) is now about as complete as it gets without line items/tax or a Refund Engine.
+
+### 2026-08-26 (continued)
+- User asked directly how much of the 237-section spec is actually done. Answered honestly from
+  this file's own tracker: 0/19 roadmap steps "Done" (9 In Progress, 10 Not Started), 0/26 of the
+  spec's own §235 A-Z Final Deliverables checked off -- roughly 15-20% of the full spec's scope by
+  informed estimate, concentrated in the GL posting engine and a fairly deep AR/AP payments
+  subsystem, with entire areas (Reporting, Sales, Purchasing, Cash/Bank, Tax, Fixed Assets, Budget,
+  most Financial Dimensions, multi-tenancy) still at zero. User asked to continue.
+- Chose Trial Balance (spec §6 Financial Statements, roadmap Step 17 Reporting) -- previously the
+  single most glaring "0%" item still reachable without new domain modeling, since every number it
+  needs (`JournalEntryLine.BaseCurrencyDebitAmount`/`CreditAmount`, `Account.NormalBalance`) already
+  exists (see "Vertical slice: Trial Balance" above for full detail). Deliberately the simplest of
+  §6's dozen statements to build first -- the others are reshapes of the same underlying balances.
+- Worked out and got right on the first attempt two non-obvious correctness points that would have
+  silently produced a wrong report: (1) a trial balance must be cumulative from fiscal-year start,
+  not just the selected period's isolated activity, or a balance-sheet account would misleadingly
+  reset to zero every period; (2) `Reversed` journal entries must be summed *alongside* `Posted`
+  ones, not excluded, since `MarkReversed` only changes the *original* entry's own status -- its
+  lines are still real postings that only a separate, later reversing entry nets to zero.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 565/565 unchanged -- pure
+  read/reporting, no domain changes; Application 486/486 -- 6 new). No migration needed. Called
+  against the live API with real accumulated data from every slice built this session: total debits
+  and total credits matched exactly (10,420 = 10,420) across every account with activity -- a
+  genuine end-to-end sanity check that the entire session's worth of journal entries stayed
+  correctly double-entry balanced throughout. `nx run his-billing:build:development` clean, new
+  Trial Balance screen added to the nav.
+- Browser click-through not attempted, same environment reason as the last four slices.
+- Next-session candidates: (a) more Financial Statements now that Trial Balance's aggregation
+  pattern is proven (Balance Sheet and Income Statement are the natural next two -- both are really
+  just a Trial Balance filtered to a subset of account types), (b) FX gain/loss + revaluation (still
+  blocked on AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting integration,
+  needs a Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.

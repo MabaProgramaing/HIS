@@ -22,5 +22,6 @@ export class BillingNavComponent {
     { label: 'Suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
     { label: 'Purchase Invoices', icon: 'pi-file-import', routerLink: '/purchase-invoices' },
     { label: 'Supplier Payments', icon: 'pi-wallet', routerLink: '/supplier-payments' },
+    { label: 'Trial Balance', icon: 'pi-chart-bar', routerLink: '/trial-balance' },
   ];
 }
