@@ -1,11 +1,13 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CancelPurchaseInvoice;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CancelSupplierDebitNote;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CreatePurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.IssueSupplierDebitNote;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.PostPurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.VoidPurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Queries.ListPurchaseInvoices;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Queries.ListSupplierDebitNotes;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -94,4 +96,28 @@ public sealed class PurchaseInvoicesController(ISender sender) : ControllerBase
     }
 
     public sealed record IssueSupplierDebitNoteRequest(decimal Amount, Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
+
+    /// <summary>Mirrors <see cref="SalesInvoicesController.ListCreditNotes"/> for the AP side.</summary>
+    [HttpGet("{id:guid}/debit-notes")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListDebitNotes(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListSupplierDebitNotesQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Mirrors <see cref="SalesInvoicesController.CancelCreditNote"/> for the AP side.</summary>
+    [HttpPost("debit-notes/{debitNoteId:guid}/cancel")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> CancelDebitNote(Guid debitNoteId, [FromBody] CancelSupplierDebitNoteRequest request, CancellationToken cancellationToken)
+    {
+        var command = new CancelSupplierDebitNoteCommand(debitNoteId, request.FiscalPeriodId, request.EntryDate, request.Description);
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { reversalJournalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record CancelSupplierDebitNoteRequest(Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
 }

@@ -1,10 +1,12 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CancelSalesInvoice;
+using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CancelCustomerCreditNote;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.IssueCustomerCreditNote;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.PostSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.VoidSalesInvoice;
+using GreenLand.Application.Features.Billing.SalesInvoices.Queries.ListCustomerCreditNotes;
 using GreenLand.Application.Features.Billing.SalesInvoices.Queries.ListSalesInvoices;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -96,4 +98,29 @@ public sealed class SalesInvoicesController(ISender sender) : ControllerBase
     }
 
     public sealed record IssueCustomerCreditNoteRequest(decimal Amount, Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
+
+    /// <summary>Lists every Customer Credit Note issued against one invoice.</summary>
+    [HttpGet("{id:guid}/credit-notes")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListCreditNotes(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListCustomerCreditNotesQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Undoes a mistakenly-issued Customer Credit Note: reverses its Journal Entry and
+    /// rolls back the target invoice's <c>AmountCredited</c>.</summary>
+    [HttpPost("credit-notes/{creditNoteId:guid}/cancel")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> CancelCreditNote(Guid creditNoteId, [FromBody] CancelCustomerCreditNoteRequest request, CancellationToken cancellationToken)
+    {
+        var command = new CancelCustomerCreditNoteCommand(creditNoteId, request.FiscalPeriodId, request.EntryDate, request.Description);
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { reversalJournalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record CancelCustomerCreditNoteRequest(Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
 }

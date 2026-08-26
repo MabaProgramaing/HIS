@@ -176,6 +176,25 @@ public sealed class SalesInvoice : AuditableEntity
             throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountPaid} has been paid.");
 
         AmountPaid -= amount;
-        Status = AmountPaid == 0 ? SalesInvoiceStatus.Posted : SalesInvoiceStatus.PartiallyPaid;
+        Status = Balance == Amount ? SalesInvoiceStatus.Posted : SalesInvoiceStatus.PartiallyPaid;
+    }
+
+    /// <summary>The inverse of <see cref="ApplyCreditNote"/>, used when a <see cref="CustomerCreditNote"/>
+    /// is cancelled. Reachable from Paid or PartiallyPaid only -- there is always a credit note to
+    /// undo by construction, since a credit note can only have reached either status by having
+    /// applied at least this same amount already.</summary>
+    public void UndoCreditNote(decimal amount)
+    {
+        if (Status is not (SalesInvoiceStatus.Paid or SalesInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot undo a credit note on an invoice in {Status} status -- it must be Paid or PartiallyPaid.");
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Credit note amount must be greater than zero.");
+
+        if (amount > AmountCredited)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountCredited} has been credited.");
+
+        AmountCredited -= amount;
+        Status = Balance == Amount ? SalesInvoiceStatus.Posted : SalesInvoiceStatus.PartiallyPaid;
     }
 }

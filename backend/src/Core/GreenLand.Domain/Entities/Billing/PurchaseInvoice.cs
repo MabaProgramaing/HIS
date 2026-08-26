@@ -162,6 +162,22 @@ public sealed class PurchaseInvoice : AuditableEntity
             throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountPaid} has been paid.");
 
         AmountPaid -= amount;
-        Status = AmountPaid == 0 ? PurchaseInvoiceStatus.Posted : PurchaseInvoiceStatus.PartiallyPaid;
+        Status = Balance == Amount ? PurchaseInvoiceStatus.Posted : PurchaseInvoiceStatus.PartiallyPaid;
+    }
+
+    /// <summary>Mirrors <see cref="SalesInvoice.UndoCreditNote"/> for the AP side.</summary>
+    public void UndoDebitNote(decimal amount)
+    {
+        if (Status is not (PurchaseInvoiceStatus.Paid or PurchaseInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot undo a debit note on an invoice in {Status} status -- it must be Paid or PartiallyPaid.");
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Debit note amount must be greater than zero.");
+
+        if (amount > AmountCredited)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountCredited} has been credited.");
+
+        AmountCredited -= amount;
+        Status = Balance == Amount ? PurchaseInvoiceStatus.Posted : PurchaseInvoiceStatus.PartiallyPaid;
     }
 }

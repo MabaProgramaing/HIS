@@ -15,7 +15,7 @@ import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { Supplier } from '../suppliers/supplier.models';
 import { SupplierService } from '../suppliers/supplier.service';
-import { PurchaseInvoice, PurchaseInvoiceStatus } from './purchase-invoice.models';
+import { PurchaseInvoice, PurchaseInvoiceStatus, SupplierDebitNote } from './purchase-invoice.models';
 import { PurchaseInvoiceService } from './purchase-invoice.service';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -131,6 +131,35 @@ function today(): string {
                 <p-button type="submit" [loading]="issuingDebitNote()" [disabled]="debitNoteForm.invalid" label="Issue Debit Note" severity="secondary" />
               </div>
             </form>
+
+            @if (selectedInvoiceDebitNotes().length > 0) {
+              <table class="pinv-page__debit-notes">
+                <thead>
+                  <tr>
+                    <th>Number</th>
+                    <th>Date</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (note of selectedInvoiceDebitNotes(); track note.id) {
+                    <tr>
+                      <td>{{ note.number }}</td>
+                      <td>{{ note.debitNoteDate }}</td>
+                      <td>{{ note.amount | number: '1.2-2' }}</td>
+                      <td><p-tag [severity]="note.status === 'Posted' ? 'success' : 'danger'" [value]="note.status" /></td>
+                      <td>
+                        @if (note.status === 'Posted') {
+                          <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancelDebitNote(note)" />
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
           </p-card>
         }
 
@@ -204,6 +233,7 @@ export class PurchaseInvoiceListPage {
   );
 
   protected readonly issuingDebitNote = signal(false);
+  protected readonly selectedInvoiceDebitNotes = signal<SupplierDebitNote[]>([]);
 
   protected readonly debitNoteForm = this.formBuilder.nonNullable.group({
     invoiceId: [null as string | null, Validators.required],
@@ -226,6 +256,17 @@ export class PurchaseInvoiceListPage {
     this.supplierService.list(false).subscribe((suppliers) => this.suppliers.set(suppliers));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+
+    this.debitNoteForm.controls.invoiceId.valueChanges.subscribe((invoiceId) => this.loadDebitNotesFor(invoiceId));
+  }
+
+  private loadDebitNotesFor(invoiceId: string | null): void {
+    if (invoiceId === null) {
+      this.selectedInvoiceDebitNotes.set([]);
+      return;
+    }
+
+    this.purchaseInvoiceService.listDebitNotes(invoiceId).subscribe((notes) => this.selectedInvoiceDebitNotes.set(notes));
   }
 
   protected accountLabel(account: Account | undefined): string {
@@ -379,6 +420,37 @@ export class PurchaseInvoiceListPage {
           this.toastService.error(err?.error?.detail ?? 'Failed to issue debit note.');
           this.issuingDebitNote.set(false);
         },
+      });
+  }
+
+  protected async cancelDebitNote(note: SupplierDebitNote): Promise<void> {
+    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
+
+    if (fiscalPeriodId === null) {
+      this.toastService.error('Select a fiscal period above first.');
+      return;
+    }
+
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Cancel debit note',
+      message: `Cancel "${note.number}"? This reverses its journal entry and rolls back the invoice's credited amount.`,
+      confirmLabel: 'Cancel Debit Note',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.purchaseInvoiceService
+      .cancelDebitNote(note.id, { fiscalPeriodId, entryDate: today(), description: `Reversal of ${note.number}` }, crypto.randomUUID())
+      .subscribe({
+        next: () => {
+          this.toastService.success('Debit note cancelled.');
+          this.loadInvoices();
+          this.loadDebitNotesFor(note.purchaseInvoiceId);
+        },
+        error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to cancel debit note.'),
       });
   }
 

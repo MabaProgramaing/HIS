@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration), no credit/debit note cancellation, no supplier reconciliation (spec §14) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration), no supplier reconciliation (spec §14) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -1103,6 +1103,52 @@ integration), and a dedicated list/ledger view of credit and debit notes on thei
 visible today only through their effect on the invoice's `AmountCredited`/`Balance` and through the
 Journal Entries list).
 
+## Vertical slice done end-to-end: Credit/Debit Note Cancellation
+
+The twenty-first slice: closes the one gap the previous slice explicitly deferred -- cancelling a
+mistakenly-issued Customer Credit Note or Supplier Debit Note, mirroring `CancelCustomerPaymentCommand`'s
+shape exactly, plus the small list endpoints needed to make Cancel actually reachable from the UI.
+
+- **`CustomerCreditNoteStatus`/`SupplierDebitNoteStatus`** (new enums, Posted/Cancelled, mirroring
+  `CustomerPaymentStatus`) and a `Cancel()` domain method on each note entity.
+- **`SalesInvoice.UndoCreditNote`/`PurchaseInvoice.UndoDebitNote`** (new domain methods, mirroring
+  `UndoPayment`): reverse the note's Journal Entry and roll `AmountCredited` back down.
+- **A real bug caught and fixed while writing `UndoCreditNote`**: `UndoPayment`'s existing status
+  logic (`Status = AmountPaid == 0 ? Posted : PartiallyPaid`) silently assumed `AmountPaid` was the
+  *only* thing that could make Balance less than Amount -- true when it was written, but wrong now
+  that `AmountCredited` also reduces Balance independently. A payment cancelled while a credit note
+  is still outstanding on the same invoice would have wrongly reported `Posted` (nothing owed at
+  all) instead of `PartiallyPaid`. Fixed both `UndoPayment` methods to check `Balance == Amount`
+  instead, and added a regression test for exactly this combined scenario on both AR and AP.
+  `ApplyPayment`/`ApplyCreditNote` were already correct (they already compared against `Balance`,
+  not a single field), so only the two `Undo*` methods needed the fix.
+- **`ListCustomerCreditNotesQuery`/`ListSupplierDebitNotesQuery`** (new, per-invoice): the smallest
+  possible read surface needed to make Cancel usable at all without building the full ledger view
+  the previous slice deliberately deferred -- a flat list of one invoice's notes, not a standalone
+  screen.
+- **A subtle migration-safety catch**: the new `Status` column's naive default (`""`) would have
+  been unparseable back into the enum for the two real Customer Credit Note / Supplier Debit Note
+  rows this session's own live verification had already created in the database -- caught before
+  applying, fixed the migration to default existing rows to `"Posted"` (the only status that could
+  have existed before Cancelled was invented), confirmed via `psql` after applying that both
+  pre-existing rows read back correctly.
+- **Verified for real**: `dotnet build`/`dotnet test` clean (Domain 593/593 -- 8 new, including the
+  `UndoPayment` regression tests; Application 527/527 -- 9 new). Migration
+  `AddCreditDebitNoteCancellation` applied to the live Postgres database. Full live round trip on
+  both AR and AP: cancelled the exact same credit note and debit note this session had issued in the
+  previous slice, confirmed the reversal Journal Entry's lines were the exact debit/credit swap of
+  the original, confirmed the invoice's `Balance` returned to its pre-note value, confirmed AR/AP
+  Aging's totals for those accounts returned to *exactly* their pre-note values (530 and 200,
+  matching the numbers from before the previous slice's live verification ever ran), and confirmed a
+  second cancel attempt on the same note is rejected. `nx run his-billing:build:development` clean,
+  both invoice screens' credit/debit-note cards now show the invoice's existing notes with a Cancel
+  button per Posted one.
+- Browser click-through not attempted, same environment reason as the last ten slices.
+
+**Not** part of this slice: a dedicated credit/debit note ledger screen independent of an invoice
+(still reachable only from the invoice that has the ones in question), and Sales Return / Purchase
+Return (still needs inventory integration, unchanged from the previous slice's note).
+
 ## Session log
 
 ### 2026-08-25
@@ -1738,3 +1784,42 @@ Journal Entries list).
   integration, needs a Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
   AR/AP's own gap list is now noticeably short -- credit/debit note cancellation and Sales/Purchase
   Return (needs inventory) are the only two left. Final choice deferred to next session.
+
+### 2026-08-26 (continued)
+- Took the smaller of last session's remaining AR/AP gaps: credit/debit note cancellation, the one
+  thing the previous slice's own "Not part of this slice" note explicitly deferred, since it
+  mirrored an already-proven pattern (`CancelCustomerPaymentCommand`) rather than needing new design.
+- Realized mid-implementation that Cancel is unusable without some way to *see* which notes exist to
+  cancel -- added the smallest possible read surface (`ListCustomerCreditNotesQuery`/
+  `ListSupplierDebitNotesQuery`, a flat per-invoice list) rather than the full ledger view still
+  explicitly out of scope.
+- Found and fixed a real correctness bug while writing `UndoCreditNote`: both invoices'
+  `UndoPayment` used `AmountPaid == 0` to decide whether to report `Posted` or `PartiallyPaid`,
+  correct only because `AmountCredited` didn't exist yet when that code was written. With it now
+  in play, cancelling a payment while a credit note is still outstanding on the same invoice would
+  have wrongly reported the invoice as fully unencumbered. Fixed both `UndoPayment` methods to check
+  `Balance == Amount` instead (matching how `ApplyPayment`/`ApplyCreditNote` already did it
+  correctly), and added a regression test on both AR and AP for exactly this combined scenario.
+- Caught a genuine migration-safety issue before applying: the new `Status` column's naive `""`
+  default would have left the two real credit/debit note rows this session's *own* previous-slice
+  live verification had created in an unparseable state. Fixed the migration to default existing
+  rows to `"Posted"` and confirmed via `psql` after applying that both rows read back correctly --
+  the same class of care as the earlier `AddPaymentRefunds`-era migration fixes this session.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 593/593 -- 8 new; Application
+  527/527 -- 9 new). Migration `AddCreditDebitNoteCancellation` applied to the live Postgres
+  database. The live round trip this time reused the *exact* credit note and debit note the previous
+  session's own live verification had issued: cancelled both, confirmed each reversal Journal Entry
+  was the precise debit/credit swap of the original, and confirmed AR/AP Aging's totals for those
+  two accounts returned to *exactly* their values from before that previous slice's verification ever
+  ran (530 and 200) -- as clean a round-trip proof as this session has produced. `nx run
+  his-billing:build:development` clean, both invoice screens' note cards now list existing notes
+  with a Cancel button.
+- Browser click-through not attempted, same environment reason as the last ten slices.
+- AR/AP's gap list is now down to exactly one item that doesn't need new architecture: supplier
+  reconciliation (spec §14). Everything else remaining -- Sales/Purchase Return, line items/tax,
+  Overpaid/Refunded status -- needs either inventory integration or a materially bigger domain
+  change. Next-session candidates: (a) the indirect-method Cash Flow reconciliation or Statement of
+  Changes in Equity, (b) FX gain/loss + revaluation (still blocked on AR/AP staying
+  base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a Valuation
+  Architecture first) or Step 11 (Sales), continuing Phase 2 breadth. Final choice deferred to next
+  session.

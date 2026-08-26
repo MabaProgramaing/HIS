@@ -264,4 +264,68 @@ public class SalesInvoiceTests
 
         Assert.Throws<InvalidOperationException>(() => invoice.ApplyCreditNote(1m));
     }
+
+    [Fact]
+    public void UndoCreditNote_PartialAmount_TransitionsBackToPartiallyPaid()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+        invoice.ApplyCreditNote(100m);
+
+        invoice.UndoCreditNote(40m);
+
+        Assert.Equal(SalesInvoiceStatus.PartiallyPaid, invoice.Status);
+        Assert.Equal(60m, invoice.AmountCredited);
+        Assert.Equal(40m, invoice.Balance);
+    }
+
+    [Fact]
+    public void UndoCreditNote_EntireCreditOnPartiallyPaidInvoice_TransitionsBackToPosted()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+        invoice.ApplyCreditNote(40m);
+
+        invoice.UndoCreditNote(40m);
+
+        Assert.Equal(SalesInvoiceStatus.Posted, invoice.Status);
+        Assert.Equal(0m, invoice.AmountCredited);
+        Assert.Equal(100m, invoice.Balance);
+    }
+
+    [Fact]
+    public void UndoCreditNote_MoreThanAmountCredited_Throws()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+        invoice.ApplyCreditNote(40m);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => invoice.UndoCreditNote(41m));
+    }
+
+    [Fact]
+    public void UndoCreditNote_FromDraft_Throws()
+    {
+        var invoice = CreateDraft();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.UndoCreditNote(1m));
+    }
+
+    [Fact]
+    public void UndoPayment_WithCreditNoteStillOutstanding_StaysPartiallyPaidNotPosted()
+    {
+        // Regression test: a payment and a credit note both reduce the same Balance, so undoing a
+        // payment must check whether the *whole* balance is back to Amount, not just AmountPaid --
+        // otherwise this would wrongly report Posted while AmountCredited still leaves a real
+        // reduction against the invoice's original amount.
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+        invoice.ApplyPayment(40m);
+        invoice.ApplyCreditNote(30m);
+
+        invoice.UndoPayment(40m);
+
+        Assert.Equal(SalesInvoiceStatus.PartiallyPaid, invoice.Status);
+        Assert.Equal(70m, invoice.Balance);
+    }
 }

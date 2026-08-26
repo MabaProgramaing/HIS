@@ -15,7 +15,7 @@ import { CustomerService } from '../customers/customer.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { SalesInvoice, SalesInvoiceStatus } from './sales-invoice.models';
+import { CustomerCreditNote, SalesInvoice, SalesInvoiceStatus } from './sales-invoice.models';
 import { SalesInvoiceService } from './sales-invoice.service';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -131,6 +131,35 @@ function today(): string {
                 <p-button type="submit" [loading]="issuingCreditNote()" [disabled]="creditNoteForm.invalid" label="Issue Credit Note" severity="secondary" />
               </div>
             </form>
+
+            @if (selectedInvoiceCreditNotes().length > 0) {
+              <table class="inv-page__credit-notes">
+                <thead>
+                  <tr>
+                    <th>Number</th>
+                    <th>Date</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (note of selectedInvoiceCreditNotes(); track note.id) {
+                    <tr>
+                      <td>{{ note.number }}</td>
+                      <td>{{ note.creditNoteDate }}</td>
+                      <td>{{ note.amount | number: '1.2-2' }}</td>
+                      <td><p-tag [severity]="note.status === 'Posted' ? 'success' : 'danger'" [value]="note.status" /></td>
+                      <td>
+                        @if (note.status === 'Posted') {
+                          <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancelCreditNote(note)" />
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
           </p-card>
         }
 
@@ -204,6 +233,7 @@ export class SalesInvoiceListPage {
   );
 
   protected readonly issuingCreditNote = signal(false);
+  protected readonly selectedInvoiceCreditNotes = signal<CustomerCreditNote[]>([]);
 
   protected readonly creditNoteForm = this.formBuilder.nonNullable.group({
     invoiceId: [null as string | null, Validators.required],
@@ -226,6 +256,17 @@ export class SalesInvoiceListPage {
     this.customerService.list(false).subscribe((customers) => this.customers.set(customers));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+
+    this.creditNoteForm.controls.invoiceId.valueChanges.subscribe((invoiceId) => this.loadCreditNotesFor(invoiceId));
+  }
+
+  private loadCreditNotesFor(invoiceId: string | null): void {
+    if (invoiceId === null) {
+      this.selectedInvoiceCreditNotes.set([]);
+      return;
+    }
+
+    this.salesInvoiceService.listCreditNotes(invoiceId).subscribe((notes) => this.selectedInvoiceCreditNotes.set(notes));
   }
 
   protected accountLabel(account: Account | undefined): string {
@@ -379,6 +420,37 @@ export class SalesInvoiceListPage {
           this.toastService.error(err?.error?.detail ?? 'Failed to issue credit note.');
           this.issuingCreditNote.set(false);
         },
+      });
+  }
+
+  protected async cancelCreditNote(note: CustomerCreditNote): Promise<void> {
+    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
+
+    if (fiscalPeriodId === null) {
+      this.toastService.error('Select a fiscal period above first.');
+      return;
+    }
+
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Cancel credit note',
+      message: `Cancel "${note.number}"? This reverses its journal entry and rolls back the invoice's credited amount.`,
+      confirmLabel: 'Cancel Credit Note',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.salesInvoiceService
+      .cancelCreditNote(note.id, { fiscalPeriodId, entryDate: today(), description: `Reversal of ${note.number}` }, crypto.randomUUID())
+      .subscribe({
+        next: () => {
+          this.toastService.success('Credit note cancelled.');
+          this.loadInvoices();
+          this.loadCreditNotesFor(note.salesInvoiceId);
+        },
+        error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to cancel credit note.'),
       });
   }
 

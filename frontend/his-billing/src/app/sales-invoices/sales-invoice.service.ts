@@ -1,7 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreateSalesInvoiceRequest, IssueCustomerCreditNoteRequest, SalesInvoice } from './sales-invoice.models';
+import {
+  CancelCustomerCreditNoteRequest,
+  CreateSalesInvoiceRequest,
+  CustomerCreditNote,
+  IssueCustomerCreditNoteRequest,
+  SalesInvoice,
+} from './sales-invoice.models';
 
 @Injectable({ providedIn: 'root' })
 export class SalesInvoiceService {
@@ -29,5 +35,13 @@ export class SalesInvoiceService {
 
   issueCreditNote(id: string, request: IssueCustomerCreditNoteRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>(`/billing/sales-invoices/${id}/credit-note`, request, idempotencyKey);
+  }
+
+  listCreditNotes(invoiceId: string): Observable<CustomerCreditNote[]> {
+    return this.apiClient.get<CustomerCreditNote[]>(`/billing/sales-invoices/${invoiceId}/credit-notes`);
+  }
+
+  cancelCreditNote(creditNoteId: string, request: CancelCustomerCreditNoteRequest, idempotencyKey: string): Observable<{ reversalJournalEntryId: string }> {
+    return this.apiClient.post<{ reversalJournalEntryId: string }>(`/billing/sales-invoices/credit-notes/${creditNoteId}/cancel`, request, idempotencyKey);
   }
 }

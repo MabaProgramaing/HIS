@@ -68,3 +68,17 @@
   font-variant-numeric: tabular-nums;
   color: var(--gl-color-text-muted);
 }
+
+.pinv-page__debit-notes {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+  margin-top: var(--gl-space-3);
+
+  th,
+  td {
+    padding: var(--gl-space-2);
+    border-bottom: 1px solid var(--gl-color-border);
+    text-align: left;
+  }
+}

@@ -36,3 +36,23 @@ export interface IssueSupplierDebitNoteRequest {
   entryDate: string;
   description: string | null;
 }
+
+export type SupplierDebitNoteStatus = 'Posted' | 'Cancelled';
+
+export interface SupplierDebitNote {
+  id: string;
+  number: string;
+  purchaseInvoiceId: string;
+  supplierId: string;
+  debitNoteDate: string;
+  description: string | null;
+  amount: number;
+  status: SupplierDebitNoteStatus;
+  journalEntryId: string;
+}
+
+export interface CancelSupplierDebitNoteRequest {
+  fiscalPeriodId: string;
+  entryDate: string;
+  description: string | null;
+}

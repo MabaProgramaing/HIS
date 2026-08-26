@@ -23,6 +23,8 @@ public sealed class SupplierDebitNote : AuditableEntity
 
     public Guid JournalEntryId { get; private set; }
 
+    public SupplierDebitNoteStatus Status { get; private set; }
+
     private SupplierDebitNote()
     {
     }
@@ -62,7 +64,8 @@ public sealed class SupplierDebitNote : AuditableEntity
             DebitNoteDate = debitNoteDate,
             Description = description?.Trim(),
             Amount = amount,
-            JournalEntryId = journalEntryId
+            JournalEntryId = journalEntryId,
+            Status = SupplierDebitNoteStatus.Posted
         };
 
         var number = numberFactory(debitNote.Id);
@@ -73,5 +76,14 @@ public sealed class SupplierDebitNote : AuditableEntity
         debitNote.Number = number.Trim();
 
         return debitNote;
+    }
+
+    /// <summary>Mirrors <see cref="CustomerCreditNote.Cancel"/> for the AP side.</summary>
+    public void Cancel()
+    {
+        if (Status != SupplierDebitNoteStatus.Posted)
+            throw new InvalidOperationException($"Cannot cancel a debit note in {Status} status.");
+
+        Status = SupplierDebitNoteStatus.Cancelled;
     }
 }

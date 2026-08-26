@@ -16,6 +16,7 @@ public sealed class SupplierDebitNoteConfiguration : IEntityTypeConfiguration<Su
         builder.Property(n => n.DebitNoteDate).IsRequired();
         builder.Property(n => n.Description).HasMaxLength(1000);
         builder.Property(n => n.Amount).HasPrecision(18, 4).IsRequired();
+        builder.Property(n => n.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
 
         builder.Property(n => n.CreatedAt).IsRequired();
         builder.Property(n => n.RowVersion).IsConcurrencyToken();

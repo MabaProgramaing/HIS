@@ -36,3 +36,23 @@ export interface IssueCustomerCreditNoteRequest {
   entryDate: string;
   description: string | null;
 }
+
+export type CustomerCreditNoteStatus = 'Posted' | 'Cancelled';
+
+export interface CustomerCreditNote {
+  id: string;
+  number: string;
+  salesInvoiceId: string;
+  customerId: string;
+  creditNoteDate: string;
+  description: string | null;
+  amount: number;
+  status: CustomerCreditNoteStatus;
+  journalEntryId: string;
+}
+
+export interface CancelCustomerCreditNoteRequest {
+  fiscalPeriodId: string;
+  entryDate: string;
+  description: string | null;
+}

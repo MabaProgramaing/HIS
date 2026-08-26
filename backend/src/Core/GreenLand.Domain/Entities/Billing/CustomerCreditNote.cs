@@ -7,9 +7,9 @@ namespace GreenLand.Domain.Entities.Billing;
 /// Customer Credit Notes). Recording one is itself the source event, like <see cref="CustomerPayment"/>
 /// -- the application layer builds and posts the Journal Entry (Dr the invoice's own revenue
 /// account, Cr its receivable account) in the same handler that creates this record, and calls
-/// <see cref="SalesInvoice.ApplyCreditNote"/> separately on the target invoice. No cancellation in
-/// this first slice -- mirrors how <see cref="CustomerPayment"/> shipped without <c>Cancel</c>
-/// until a later slice added it.</summary>
+/// <see cref="SalesInvoice.ApplyCreditNote"/> separately on the target invoice. Mirrors
+/// <see cref="CustomerPayment"/>'s <see cref="Cancel"/> too: reverses the original entry and rolls
+/// the invoice's <see cref="SalesInvoice.AmountCredited"/> back via <see cref="SalesInvoice.UndoCreditNote"/>.</summary>
 public sealed class CustomerCreditNote : AuditableEntity
 {
     public string Number { get; private set; } = null!;
@@ -27,6 +27,8 @@ public sealed class CustomerCreditNote : AuditableEntity
     public decimal Amount { get; private set; }
 
     public Guid JournalEntryId { get; private set; }
+
+    public CustomerCreditNoteStatus Status { get; private set; }
 
     private CustomerCreditNote()
     {
@@ -67,7 +69,8 @@ public sealed class CustomerCreditNote : AuditableEntity
             CreditNoteDate = creditNoteDate,
             Description = description?.Trim(),
             Amount = amount,
-            JournalEntryId = journalEntryId
+            JournalEntryId = journalEntryId,
+            Status = CustomerCreditNoteStatus.Posted
         };
 
         var number = numberFactory(creditNote.Id);
@@ -78,5 +81,17 @@ public sealed class CustomerCreditNote : AuditableEntity
         creditNote.Number = number.Trim();
 
         return creditNote;
+    }
+
+    /// <summary>Undoes a mistakenly-issued credit note: the application layer reverses this
+    /// credit note's <see cref="JournalEntry"/> and rolls back the target invoice's
+    /// <see cref="SalesInvoice.AmountCredited"/> separately, then calls this to mark the credit
+    /// note itself as no longer standing.</summary>
+    public void Cancel()
+    {
+        if (Status != CustomerCreditNoteStatus.Posted)
+            throw new InvalidOperationException($"Cannot cancel a credit note in {Status} status.");
+
+        Status = CustomerCreditNoteStatus.Cancelled;
     }
 }

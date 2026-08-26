@@ -216,4 +216,42 @@ public class PurchaseInvoiceTests
 
         Assert.Throws<InvalidOperationException>(() => invoice.ApplyDebitNote(1m));
     }
+
+    [Fact]
+    public void UndoDebitNote_EntireDebitOnPartiallyPaidInvoice_TransitionsBackToPosted()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+        invoice.ApplyDebitNote(40m);
+
+        invoice.UndoDebitNote(40m);
+
+        Assert.Equal(PurchaseInvoiceStatus.Posted, invoice.Status);
+        Assert.Equal(0m, invoice.AmountCredited);
+        Assert.Equal(100m, invoice.Balance);
+    }
+
+    [Fact]
+    public void UndoDebitNote_MoreThanAmountCredited_Throws()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+        invoice.ApplyDebitNote(40m);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => invoice.UndoDebitNote(41m));
+    }
+
+    [Fact]
+    public void UndoPayment_WithDebitNoteStillOutstanding_StaysPartiallyPaidNotPosted()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+        invoice.ApplyPayment(40m);
+        invoice.ApplyDebitNote(30m);
+
+        invoice.UndoPayment(40m);
+
+        Assert.Equal(PurchaseInvoiceStatus.PartiallyPaid, invoice.Status);
+        Assert.Equal(70m, invoice.Balance);
+    }
 }
