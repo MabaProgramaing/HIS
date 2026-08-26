@@ -54,6 +54,22 @@ public sealed class PurchaseOrderLine
         };
     }
 
+    internal void Update(decimal orderedQuantity, decimal? bonusQuantity = null, decimal? unitCost = null)
+    {
+        if (orderedQuantity <= 0)
+            throw new ArgumentOutOfRangeException(nameof(orderedQuantity), "Ordered quantity must be positive.");
+
+        if (bonusQuantity is < 0)
+            throw new ArgumentOutOfRangeException(nameof(bonusQuantity), "Bonus quantity cannot be negative.");
+
+        if (unitCost is < 0)
+            throw new ArgumentOutOfRangeException(nameof(unitCost), "Unit cost cannot be negative.");
+
+        OrderedQuantity = orderedQuantity;
+        BonusQuantity = bonusQuantity;
+        UnitCost = unitCost;
+    }
+
     internal void RecordReceipt(decimal quantity)
     {
         if (quantity <= 0)

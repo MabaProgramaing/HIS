@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { forkJoin, of } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -44,11 +45,17 @@ import { PurchaseOrderService } from './purchase-order.service';
             severity="secondary"
             [text]="true"
             icon="pi pi-arrow-left"
-            label="Back to Purchase Orders"
-            routerLink="/purchase-orders"
+            [label]="isEditMode() ? 'Back to Purchase Order' : 'Back to Purchase Orders'"
+            [routerLink]="isEditMode() ? ['/purchase-orders', editingId()] : ['/purchase-orders']"
           />
-          <h1>New Purchase Order</h1>
-          <p class="purchase-order-form__subtitle">Create a draft order and add lines before submitting it for approval.</p>
+          <h1>{{ isEditMode() ? 'Edit Purchase Order' : 'New Purchase Order' }}</h1>
+          <p class="purchase-order-form__subtitle">
+            @if (isEditMode()) {
+              Edit this Draft order's supplier, warehouse, and lines before submitting it for approval.
+            } @else {
+              Create a draft order and add lines before submitting it for approval.
+            }
+          </p>
         </header>
 
         @if (prefilledFromShortage()) {
@@ -58,118 +65,129 @@ import { PurchaseOrderService } from './purchase-order.service';
           </p-message>
         }
 
-        <p-card>
-          <form [formGroup]="form" (ngSubmit)="save()" class="purchase-order-form__form">
-            <div class="purchase-order-form__section-title">Order Details</div>
-            <p class="purchase-order-form__section-hint">Choose the supplier to order from and the warehouse to receive into.</p>
+        @if (loadedNonDraft()) {
+          <p-message severity="warn" [closable]="false" styleClass="purchase-order-form__prefill-notice">
+            Only Draft purchase orders can be edited -- cancel and recreate this order to make changes.
+          </p-message>
+        } @else {
+          <p-card>
+            <form [formGroup]="form" (ngSubmit)="save()" class="purchase-order-form__form">
+              <div class="purchase-order-form__section-title">Order Details</div>
+              <p class="purchase-order-form__section-hint">Choose the supplier to order from and the warehouse to receive into.</p>
 
-            <div class="purchase-order-form__row">
-              <label class="purchase-order-form__field" for="po-form-supplier">
-                Supplier
-                <p-select
-                  inputId="po-form-supplier"
-                  formControlName="supplierId"
-                  [options]="suppliers()"
-                  optionLabel="name"
-                  optionValue="id"
-                  placeholder="Select supplier..."
-                />
-              </label>
+              <div class="purchase-order-form__row">
+                <label class="purchase-order-form__field" for="po-form-supplier">
+                  Supplier
+                  <p-select
+                    inputId="po-form-supplier"
+                    formControlName="supplierId"
+                    [options]="suppliers()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="Select supplier..."
+                  />
+                </label>
 
-              <label class="purchase-order-form__field" for="po-form-warehouse">
-                Warehouse
-                <p-select
-                  inputId="po-form-warehouse"
-                  formControlName="warehouseId"
-                  [options]="warehouses()"
-                  optionLabel="name"
-                  optionValue="id"
-                  placeholder="Select warehouse..."
-                />
-              </label>
-            </div>
+                <label class="purchase-order-form__field" for="po-form-warehouse">
+                  Warehouse
+                  <p-select
+                    inputId="po-form-warehouse"
+                    formControlName="warehouseId"
+                    [options]="warehouses()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="Select warehouse..."
+                  />
+                </label>
+              </div>
 
-            <div class="purchase-order-form__section-title">Lines</div>
-            <p class="purchase-order-form__section-hint">Add at least one item and the quantity to order.</p>
+              <div class="purchase-order-form__section-title">Lines</div>
+              <p class="purchase-order-form__section-hint">Add at least one item and the quantity to order.</p>
 
-            <div formArrayName="lines" class="purchase-order-form__lines">
-              @for (line of lines.controls; track $index; let i = $index) {
-                <div [formGroupName]="i" class="purchase-order-form__line">
-                  <label class="purchase-order-form__field" [attr.for]="'po-form-line-item-' + i">
-                    Item
-                    <p-select
-                      [inputId]="'po-form-line-item-' + i"
-                      formControlName="itemId"
-                      [options]="items()"
-                      optionLabel="code"
-                      optionValue="id"
-                      placeholder="Select item..."
-                    >
-                      <ng-template #selectedItem let-selected>
-                        {{ itemLabel(selected) }}
-                      </ng-template>
-                      <ng-template #item let-option>
-                        {{ itemLabel(option) }}
-                      </ng-template>
-                    </p-select>
-                  </label>
+              <div formArrayName="lines" class="purchase-order-form__lines">
+                @for (line of lines.controls; track $index; let i = $index) {
+                  <div [formGroupName]="i" class="purchase-order-form__line">
+                    <label class="purchase-order-form__field" [attr.for]="'po-form-line-item-' + i">
+                      Item
+                      <p-select
+                        [inputId]="'po-form-line-item-' + i"
+                        formControlName="itemId"
+                        [options]="items()"
+                        optionLabel="code"
+                        optionValue="id"
+                        placeholder="Select item..."
+                      >
+                        <ng-template #selectedItem let-selected>
+                          {{ itemLabel(selected) }}
+                        </ng-template>
+                        <ng-template #item let-option>
+                          {{ itemLabel(option) }}
+                        </ng-template>
+                      </p-select>
+                    </label>
 
-                  <label class="purchase-order-form__checkbox" [attr.for]="'po-form-line-cartons-' + i">
-                    <p-checkbox [inputId]="'po-form-line-cartons-' + i" formControlName="enterInCartons" [binary]="true" />
-                    Enter by carton
-                  </label>
+                    <label class="purchase-order-form__checkbox" [attr.for]="'po-form-line-cartons-' + i">
+                      <p-checkbox [inputId]="'po-form-line-cartons-' + i" formControlName="enterInCartons" [binary]="true" />
+                      Enter by carton
+                    </label>
 
-                  @if (line.value.enterInCartons) {
-                    <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-ctn-' + i">
-                      Quantity (cartons)
+                    @if (line.value.enterInCartons) {
+                      <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-ctn-' + i">
+                        Quantity (cartons)
+                        <input
+                          [id]="'po-form-line-qty-ctn-' + i"
+                          pInputText
+                          type="number"
+                          formControlName="orderedQuantityInCartons"
+                        />
+                      </label>
+                      @if (!itemHasCartonFactor(i)) {
+                        <span class="purchase-order-form__error">This item has no units-per-carton conversion factor.</span>
+                      }
+                    } @else {
+                      <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-' + i">
+                        Quantity
+                        <input [id]="'po-form-line-qty-' + i" pInputText type="number" formControlName="orderedQuantity" />
+                      </label>
+                    }
+
+                    <label class="purchase-order-form__field" [attr.for]="'po-form-line-bonus-' + i">
+                      Bonus Quantity
                       <input
-                        [id]="'po-form-line-qty-ctn-' + i"
+                        [id]="'po-form-line-bonus-' + i"
                         pInputText
                         type="number"
-                        formControlName="orderedQuantityInCartons"
+                        min="0"
+                        formControlName="bonusQuantity"
+                        placeholder="Optional free stock"
                       />
                     </label>
-                    @if (!itemHasCartonFactor(i)) {
-                      <span class="purchase-order-form__error">This item has no units-per-carton conversion factor.</span>
-                    }
-                  } @else {
-                    <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-' + i">
-                      Quantity
-                      <input [id]="'po-form-line-qty-' + i" pInputText type="number" formControlName="orderedQuantity" />
-                    </label>
-                  }
 
-                  <label class="purchase-order-form__field" [attr.for]="'po-form-line-bonus-' + i">
-                    Bonus Quantity
-                    <input
-                      [id]="'po-form-line-bonus-' + i"
-                      pInputText
-                      type="number"
-                      min="0"
-                      formControlName="bonusQuantity"
-                      placeholder="Optional free stock"
+                    <p-button
+                      severity="secondary"
+                      [text]="true"
+                      icon="pi pi-trash"
+                      label="Remove"
+                      (onClick)="removeLine(i)"
                     />
-                  </label>
+                  </div>
+                }
+              </div>
 
-                  <p-button
-                    severity="secondary"
-                    [text]="true"
-                    icon="pi pi-trash"
-                    label="Remove"
-                    (onClick)="removeLine(i)"
-                  />
-                </div>
-              }
-            </div>
+              <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" label="Add Line" (onClick)="addLine()" />
 
-            <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" label="Add Line" (onClick)="addLine()" />
-
-            <div class="purchase-order-form__actions">
-              <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancel()" />
-              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Create" />
-            </div>
-          </form>
-        </p-card>
+              <div class="purchase-order-form__actions">
+                <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancel()" />
+                <p-button
+                  type="submit"
+                  [loading]="saving()"
+                  [disabled]="form.invalid"
+                  [label]="isEditMode() ? 'Save Changes' : 'Create'"
+                />
+              </div>
+            </form>
+          </p-card>
+        }
       </div>
     </gl-app-shell-layout>
   `,
@@ -190,6 +208,13 @@ export class PurchaseOrderFormPage {
   protected readonly items = signal<Item[]>([]);
   protected readonly saving = signal(false);
   protected readonly prefilledFromShortage = signal(false);
+  protected readonly editingId = signal<string | null>(null);
+  protected readonly loadedNonDraft = signal(false);
+
+  /** Line ids present when the order was loaded, keyed by form-array index, for diffing on save. */
+  private originalLineIds: (string | null)[] = [];
+
+  protected readonly isEditMode = () => this.editingId() !== null;
 
   protected readonly form = this.formBuilder.nonNullable.group({
     supplierId: [null as string | null, Validators.required],
@@ -205,7 +230,15 @@ export class PurchaseOrderFormPage {
     this.supplierService.list().subscribe((suppliers) => this.suppliers.set(suppliers));
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
-    this.applyReorderPrefill();
+
+    const editId = this.route.snapshot.paramMap.get('id');
+
+    if (editId) {
+      this.editingId.set(editId);
+      this.loadForEdit(editId);
+    } else {
+      this.applyReorderPrefill();
+    }
   }
 
   /**
@@ -239,6 +272,44 @@ export class PurchaseOrderFormPage {
     }
   }
 
+  private loadForEdit(id: string): void {
+    this.purchaseOrderService.getById(id).subscribe({
+      next: (order) => {
+        if (order.status !== 'Draft') {
+          this.loadedNonDraft.set(true);
+          return;
+        }
+
+        this.form.patchValue({
+          supplierId: order.supplierId,
+          warehouseId: order.warehouseId,
+        });
+
+        this.lines.clear();
+        this.originalLineIds = [];
+
+        for (const line of order.lines) {
+          this.lines.push(
+            this.createLineGroup({
+              itemId: line.itemId,
+              enterInCartons: false,
+              orderedQuantity: line.orderedQuantity,
+              orderedQuantityInCartons: null,
+              bonusQuantity: line.bonusQuantity,
+            }),
+          );
+          this.originalLineIds.push(line.id);
+        }
+
+        if (this.lines.length === 0) {
+          this.lines.push(this.createLineGroup());
+          this.originalLineIds.push(null);
+        }
+      },
+      error: () => this.toastService.error('Failed to load purchase order.'),
+    });
+  }
+
   protected itemLabel(item: Item | undefined): string {
     return item ? `${item.code} — ${item.name}` : '';
   }
@@ -251,16 +322,22 @@ export class PurchaseOrderFormPage {
 
   protected addLine(): void {
     this.lines.push(this.createLineGroup());
+    this.originalLineIds.push(null);
   }
 
   protected removeLine(index: number): void {
     if (this.lines.length > 1) {
       this.lines.removeAt(index);
+      this.originalLineIds.splice(index, 1);
     }
   }
 
   protected cancel(): void {
-    this.router.navigate(['/purchase-orders']);
+    if (this.isEditMode()) {
+      this.router.navigate(['/purchase-orders', this.editingId()]);
+    } else {
+      this.router.navigate(['/purchase-orders']);
+    }
   }
 
   protected save(): void {
@@ -268,6 +345,14 @@ export class PurchaseOrderFormPage {
       return;
     }
 
+    if (this.isEditMode()) {
+      this.saveEdit();
+    } else {
+      this.saveCreate();
+    }
+  }
+
+  private saveCreate(): void {
     const value = this.form.getRawValue();
 
     if (value.supplierId === null || value.warehouseId === null) {
@@ -304,13 +389,68 @@ export class PurchaseOrderFormPage {
       });
   }
 
-  private createLineGroup() {
+  private saveEdit(): void {
+    const value = this.form.getRawValue();
+    const id = this.editingId();
+
+    if (value.supplierId === null || value.warehouseId === null || id === null) {
+      return;
+    }
+
+    this.saving.set(true);
+
+    const currentLines = value.lines.filter((line) => line.itemId !== null);
+    const removedLineIds = this.originalLineIds.filter(
+      (lineId, index): lineId is string => lineId !== null && index >= currentLines.length,
+    );
+
+    const lineOperations = currentLines.map((line, index) => {
+      const lineInput = {
+        itemId: line.itemId as string,
+        orderedQuantity: line.enterInCartons ? null : line.orderedQuantity,
+        orderedQuantityInCartons: line.enterInCartons ? line.orderedQuantityInCartons : null,
+        bonusQuantity: line.bonusQuantity || null,
+      };
+
+      const originalLineId = this.originalLineIds[index];
+
+      return originalLineId
+        ? this.purchaseOrderService.updateLine({ purchaseOrderId: id, lineId: originalLineId, ...lineInput })
+        : this.purchaseOrderService.addLine({ purchaseOrderId: id, ...lineInput });
+    });
+
+    const removeOperations = removedLineIds.map((lineId) => this.purchaseOrderService.removeLine(id, lineId));
+
+    forkJoin([
+      this.purchaseOrderService.update({ id, supplierId: value.supplierId, warehouseId: value.warehouseId }),
+      ...lineOperations,
+      ...removeOperations,
+      of(null),
+    ]).subscribe({
+      next: () => {
+        this.toastService.success('Purchase order updated.');
+        this.router.navigate(['/purchase-orders', id]);
+      },
+      error: () => {
+        this.toastService.error('Failed to update purchase order.');
+        this.saving.set(false);
+      },
+    });
+  }
+
+  private createLineGroup(initial?: {
+    itemId: string | null;
+    enterInCartons: boolean;
+    orderedQuantity: number | null;
+    orderedQuantityInCartons: number | null;
+    bonusQuantity: number | null;
+  }) {
     return this.formBuilder.nonNullable.group({
-      itemId: [null as string | null, Validators.required],
-      enterInCartons: [false],
-      orderedQuantity: [1 as number | null, [Validators.min(0.0001)]],
-      orderedQuantityInCartons: [null as number | null, [Validators.min(0.0001)]],
-      bonusQuantity: [null as number | null, [Validators.min(0)]],
+      itemId: [initial?.itemId ?? (null as string | null), Validators.required],
+      enterInCartons: [initial?.enterInCartons ?? false],
+      orderedQuantity: [initial?.orderedQuantity ?? (1 as number | null), [Validators.min(0.0001)]],
+      orderedQuantityInCartons: [initial?.orderedQuantityInCartons ?? (null as number | null), [Validators.min(0.0001)]],
+      bonusQuantity: [initial?.bonusQuantity ?? (null as number | null), [Validators.min(0)]],
     });
   }
 }
