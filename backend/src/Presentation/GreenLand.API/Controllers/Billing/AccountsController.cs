@@ -1,8 +1,10 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.Accounts.Commands.CreateAccount;
+using GreenLand.Application.Features.Billing.Accounts.Commands.ReclassifyAccountCashFlow;
 using GreenLand.Application.Features.Billing.Accounts.Commands.SetAccountActive;
 using GreenLand.Application.Features.Billing.Accounts.Queries.ListAccounts;
+using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -55,4 +57,19 @@ public sealed class AccountsController(ISender sender) : ControllerBase
     }
 
     public sealed record SetActiveRequest(bool IsActive);
+
+    /// <summary>Retags an account's Cash Flow Statement classification (spec §6) -- whether it
+    /// represents cash/bank, or which section (Operating/Investing/Financing) its activity belongs
+    /// to when paired with a cash movement.</summary>
+    [HttpPut("{id:guid}/cash-flow-classification")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> ReclassifyCashFlow(Guid id, [FromBody] ReclassifyCashFlowRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ReclassifyAccountCashFlowCommand(id, request.IsCashAccount, request.CashFlowCategory), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record ReclassifyCashFlowRequest(bool IsCashAccount, CashFlowCategory? CashFlowCategory);
 }

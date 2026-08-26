@@ -12,7 +12,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { ACCOUNT_TYPES, Account, AccountType } from './account.models';
+import { ACCOUNT_TYPES, CASH_FLOW_CATEGORIES, Account, AccountType, CashFlowCategory } from './account.models';
 import { AccountService } from './account.service';
 
 @Component({
@@ -78,6 +78,16 @@ import { AccountService } from './account.service';
                 <p-checkbox formControlName="isPostingAccount" [binary]="true" inputId="account-posting" />
                 Posting account (can receive journal lines)
               </label>
+              <label class="account-page__checkbox">
+                <p-checkbox formControlName="isCashAccount" [binary]="true" inputId="account-cash" />
+                Cash / bank account (for the Cash Flow Statement)
+              </label>
+              @if (!accountForm.value.isCashAccount) {
+                <label class="account-page__field">
+                  Cash Flow Category
+                  <p-select formControlName="cashFlowCategory" [options]="cashFlowCategories" [showClear]="true" placeholder="Uncategorized" />
+                </label>
+              }
               <div class="account-page__form-actions">
                 <p-button type="submit" [loading]="creatingAccount()" [disabled]="accountForm.invalid" label="Add Account" />
               </div>
@@ -128,6 +138,7 @@ import { AccountService } from './account.service';
                     <th>Kind</th>
                     <th>Parent</th>
                     <th>Status</th>
+                    <th>Cash Flow</th>
                     <th class="account-page__actions-col">Actions</th>
                   </tr>
                 </ng-template>
@@ -140,6 +151,22 @@ import { AccountService } from './account.service';
                     <td><p-tag [severity]="account.isPostingAccount ? 'info' : 'secondary'" [value]="account.isPostingAccount ? 'Posting' : 'Header'" /></td>
                     <td>{{ parentLabel(account.parentAccountId) }}</td>
                     <td><p-tag [severity]="account.isActive ? 'success' : 'secondary'" [value]="account.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="account-page__cash-flow">
+                      <label class="account-page__cash-flow-checkbox">
+                        <p-checkbox [ngModel]="account.isCashAccount" (ngModelChange)="setAccountCashFlag(account, $event)" [binary]="true" [ngModelOptions]="{ standalone: true }" />
+                        Cash
+                      </label>
+                      @if (!account.isCashAccount) {
+                        <p-select
+                          [ngModel]="account.cashFlowCategory"
+                          (ngModelChange)="setAccountCashFlowCategory(account, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                          [options]="cashFlowCategories"
+                          [showClear]="true"
+                          placeholder="Uncategorized"
+                        />
+                      }
+                    </td>
                     <td class="account-page__actions-col">
                       <p-button
                         severity="secondary"
@@ -166,6 +193,7 @@ export class AccountListPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly accountTypes = ACCOUNT_TYPES;
+  protected readonly cashFlowCategories = CASH_FLOW_CATEGORIES;
 
   protected readonly accounts = signal<Account[]>([]);
   protected readonly creatingAccount = signal(false);
@@ -184,6 +212,8 @@ export class AccountListPage {
     type: [null as AccountType | null, Validators.required],
     parentAccountId: [null as string | null],
     isPostingAccount: [true],
+    isCashAccount: [false],
+    cashFlowCategory: [null as CashFlowCategory | null],
   });
 
   constructor() {
@@ -229,13 +259,15 @@ export class AccountListPage {
           type: value.type as AccountType,
           isPostingAccount: value.isPostingAccount,
           parentAccountId: value.parentAccountId,
+          isCashAccount: value.isCashAccount,
+          cashFlowCategory: value.isCashAccount ? null : value.cashFlowCategory,
         },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success('Account created.');
-          this.accountForm.reset({ isPostingAccount: true, parentAccountId: null });
+          this.accountForm.reset({ isPostingAccount: true, parentAccountId: null, isCashAccount: false, cashFlowCategory: null });
           this.creatingAccount.set(false);
           this.loadAccounts();
         },
@@ -244,6 +276,26 @@ export class AccountListPage {
           this.creatingAccount.set(false);
         },
       });
+  }
+
+  protected setAccountCashFlag(account: Account, isCashAccount: boolean): void {
+    this.accountService.reclassifyCashFlow(account.id, { isCashAccount, cashFlowCategory: isCashAccount ? null : account.cashFlowCategory }).subscribe({
+      next: () => {
+        this.toastService.success('Account reclassified.');
+        this.loadAccounts();
+      },
+      error: () => this.toastService.error('Failed to reclassify account.'),
+    });
+  }
+
+  protected setAccountCashFlowCategory(account: Account, category: CashFlowCategory | null): void {
+    this.accountService.reclassifyCashFlow(account.id, { isCashAccount: false, cashFlowCategory: category }).subscribe({
+      next: () => {
+        this.toastService.success('Account reclassified.');
+        this.loadAccounts();
+      },
+      error: () => this.toastService.error('Failed to reclassify account.'),
+    });
   }
 
   protected async toggleAccountActive(account: Account): Promise<void> {

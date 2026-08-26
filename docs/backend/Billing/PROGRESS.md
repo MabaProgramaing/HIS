@@ -64,7 +64,7 @@ Confirmed by direct codebase inventory:
 | 15 | Assets (Fixed Assets) | §36-38 | Not Started |
 | 16 | Budget | §51-54 | Not Started |
 | **Phase 4 — Analytics + Automation** | | | |
-| 17 | Reporting | §68-77, §196-203 | **In Progress** — Trial Balance, Balance Sheet, and Income Statement (spec §6 Financial Statements), all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; Balance Sheet won't balance (`Assets = Liabilities + Equity`) until Period-End Closing (§116-119) exists to roll Net Income into Equity; Cash Flow Statement, Statement of Changes in Equity, and all of §68-77's broader Reporting Engine not started |
+| 17 | Reporting | §68-77, §196-203 | **In Progress** — all four of spec §6's simplest Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, and Cash Flow Statement (direct method), all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; Balance Sheet won't balance and Cash Flow's `BeginningCash` stays zero until Period-End Closing/Opening Balances (§116-119, §5) exist; Statement of Changes in Equity, Retained Earnings, and all of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
 | 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
@@ -937,6 +937,76 @@ payment *statuses* (spec §79 lists these; this system still only has Posted/Can
 normal allocated payment (as opposed to unapplied advance credit) back to a customer/supplier, and
 any Recurring Transactions (§82) or further Refund Engine automation.
 
+## Vertical slice done end-to-end: Cash Flow Statement
+
+The eighteenth slice: the fourth and last of spec §6's simplest Financial Statements, and the one
+flagged as "notably harder" in the previous session's own notes -- it needs a way to classify
+activity by Operating/Investing/Financing that the existing five-value `AccountType` (Asset/
+Liability/Equity/Revenue/Expense) is too coarse to express on its own, unlike Trial Balance/Balance
+Sheet/Income Statement which all read straight off it.
+
+- **New Account metadata**: `Account.IsCashAccount` (marks a cash/bank account) and
+  `Account.CashFlowCategory` (nullable `Operating`/`Investing`/`Financing`, for a *non-cash*
+  account's activity) -- mutually exclusive by construction (`Account.Create`/`Reclassify` both
+  throw if both are set). Added as optional trailing parameters on `Account.Create` (so new accounts
+  can be tagged at creation, same precedent as `CustomerPayment.Create`'s `unappliedAmount`), plus a
+  new `ReclassifyAccountCashFlowCommand` (mirroring `SetAccountActiveCommand`'s shape) so accounts
+  created in every *prior* session -- including the "Cash" account this whole project's demo data
+  has been posting through since session one -- can be retroactively tagged without recreating them.
+- **Direct-method classification, not indirect**: rather than reconciling Net Income to cash via
+  working-capital adjustments (the indirect method most real-world statements use, which needs
+  Accounts Receivable/Payable *changes* and non-cash add-backs like depreciation this system doesn't
+  model yet), this classifies actual cash-touching Journal Entry lines directly. For any entry that
+  has at least one line on an `IsCashAccount` account, every *other* line's `(Credit - Debit)`
+  contributes exactly the cash-equivalent amount to its own `CashFlowCategory` section --
+  double-entry guarantees this reproduces the true cash movement without needing to pair specific
+  debit/credit lines up, even when an entry has several lines on either side. An entry with no cash
+  line at all (a pure accrual) contributes nothing, and an inter-cash-account transfer (e.g. Cash to
+  Bank) correctly nets to zero and appears in no category, since both its lines are cash accounts.
+  An account nobody has tagged with a category yet still shows up, in an Uncategorized section,
+  rather than being silently dropped and quietly breaking the reconciliation below.
+- **Refactored `PeriodToDateActivity`** into a shared `ResolvePeriodAsync` (fiscal year + period +
+  the cumulative-since-fiscal-year-start posted/reversed entry ids) that `ComputeAsync` now calls
+  internally, plus a new direct consumer in `GetCashFlowStatementQueryHandler` that needs raw
+  per-entry line detail instead of `ComputeAsync`'s per-account totals -- the same "extract once a
+  differently-shaped consumer appears" precedent as last time, not a rewrite of the existing three
+  statements' behavior.
+- **`BeginningCash` is always zero**, the same documented gap as the Balance Sheet's unclosed Net
+  Income: no Opening Balances (spec §5) or period-end closing (§116-119) exist yet, so there's
+  nothing to carry forward from a prior period. Correct for this system's single fiscal year of
+  data; wrong the moment a second one needs a real beginning balance.
+- **Frontend**: a new Cash Flow Statement screen (Operating/Investing/Financing/Uncategorized
+  sections, each with a subtotal, plus a Net Change in Cash / Beginning Cash / Ending Cash
+  reconciliation footer), and the Chart of Accounts screen gained cash-flow classification controls
+  -- an "Is cash account" checkbox and category picker on the New Account form, plus an inline
+  checkbox + picker per row in the accounts table so every account created in a *previous* session
+  can be retagged without a dedicated dialog.
+
+**A genuinely convincing live cross-check, the same pattern as the Balance Sheet/Income Statement
+slice**: tagged the real "Cash" account this whole project's demo data has been posting through
+since session one, tagged a couple of existing accounts (Accounts Payable, Sales Revenue) as
+Operating, created two new accounts (Equipment tagged Investing, Bank Loan tagged Financing) and
+posted one real transaction through each. Called live against the full accumulated multi-session
+dataset: the Cash Flow Statement's `EndingCash` came back as **2320.00**, matching the Balance
+Sheet's own Cash line balance **exactly** -- and the four section subtotals (-350 Operating, -400
+Investing, +800 Financing, +2270 Uncategorized) summed to exactly **2320.00** too, proving the
+classification lost or double-counted nothing across every journal entry ever posted this session,
+not just a hand-built test fixture.
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 576/576 -- 4 new; Application
+503/503 -- 2 new, including a reconciliation assertion mirroring the live cross-check above).
+Migration `AddAccountCashFlowClassification` applied to the live Postgres database. Confirmed via
+live curl: creating an account as both a cash account and categorized is rejected (`Account.Invalid`);
+requesting a non-existent fiscal period is rejected (`CashFlowStatement.PeriodNotFound`). `nx run
+his-billing:build:development` clean, new `cash-flow-statement-page` lazy chunk present, existing
+`account-list-page` chunk grew with the new classification controls.
+
+**Not** part of this slice: the indirect method (Net Income reconciliation via working-capital
+changes and non-cash add-backs like depreciation -- this system has neither yet), Statement of
+Changes in Equity, Retained Earnings, comparative/period-over-period/year-over-year reports, and
+Opening Balances (spec §5) / Period-End Closing (§116-119) -- the actual fix for `BeginningCash`
+always being zero, still a separate, larger undertaking shared with the Balance Sheet's own gap.
+
 ## Session log
 
 ### 2026-08-25
@@ -1458,3 +1528,50 @@ any Recurring Transactions (§82) or further Refund Engine automation.
   AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a
   Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth -- final choice
   deferred to next session.
+
+### 2026-08-26 (continued)
+- Took candidate (a) from directly above: Cash Flow Statement, the last of spec §6's four simplest
+  Financial Statements and the one flagged as "notably harder" in this file's own prior notes --
+  unlike Trial Balance/Balance Sheet/Income Statement, it needs a classification scheme the existing
+  `AccountType` enum can't express on its own.
+- Chose the direct method over the indirect method deliberately: the indirect method needs a Net
+  Income reconciliation via working-capital changes and non-cash add-backs like depreciation, neither
+  of which this system tracks yet, whereas the direct method only needs to know which accounts are
+  cash and which category everything else falls into -- reachable with two new `Account` fields
+  rather than new domain modeling.
+- Added `Account.IsCashAccount`/`Account.CashFlowCategory` (mutually exclusive, enforced in
+  `Account.Create`/new `Reclassify` method) and a `ReclassifyAccountCashFlowCommand` so accounts from
+  *every prior session* -- including the "Cash" account this whole project has posted through since
+  session one -- can be tagged retroactively, not just newly-created ones.
+- Worked out the core classification trick before writing any code, then verified it in a unit test
+  with a deliberately adversarial fixture: for any entry with at least one cash-account line, each
+  *other* line's `(Credit - Debit)` is exactly that account's cash contribution, regardless of how
+  many lines are on either side -- double-entry guarantees it reproduces the true cash movement
+  without pairing specific lines up. Proved a pure accrual (no cash line) contributes nothing and an
+  inter-cash-account transfer (Cash to Bank) nets to zero and appears in no category, both by
+  construction rather than a special-cased check.
+- Refactored `PeriodToDateActivity` again, same precedent as the Balance Sheet/Income Statement
+  slice: extracted `ResolvePeriodAsync` (just the fiscal year/period/entry-id resolution) so the new
+  handler's differently-shaped need (raw per-entry lines, not per-account totals) doesn't duplicate
+  that resolution logic a second time.
+- The live cross-check this time was the most convincing yet, precisely because it ran against the
+  full multi-session accumulated dataset rather than fresh fixture data: tagged the real "Cash"
+  account and two existing accounts (Accounts Payable, Sales Revenue) as Operating, added two new
+  accounts (Equipment/Investing, Bank Loan/Financing) and posted one transaction through each, then
+  called the live API. `EndingCash` came back as exactly `2320.00`, matching the Balance Sheet's own
+  Cash line balance to the cent, and the four section subtotals summed to exactly `2320.00` too --
+  proof the classification logic is correct against every journal entry this entire project has ever
+  posted, not just a hand-built scenario.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 576/576 -- 4 new; Application 503/503
+  -- 2 new). Migration `AddAccountCashFlowClassification` applied to the live Postgres database.
+  Confirmed live that creating an account as both cash and categorized is rejected, and a
+  non-existent fiscal period is rejected. `nx run his-billing:build:development` clean, new
+  `cash-flow-statement-page` screen, Chart of Accounts screen gained inline reclassification
+  controls on both the create form and the existing-accounts table.
+- Browser click-through not attempted, same environment reason as the last seven slices.
+- All four of spec §6's simplest Financial Statements are now done. Next-session candidates: (a) the
+  indirect-method reconciliation or Statement of Changes in Equity (both need more domain modeling
+  than reachable in one slice), (b) FX gain/loss + revaluation (still blocked on AR/AP staying
+  base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a Valuation
+  Architecture first) or Step 11 (Sales), continuing Phase 2 breadth -- final choice deferred to next
+  session.

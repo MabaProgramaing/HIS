@@ -25,5 +25,6 @@ export class BillingNavComponent {
     { label: 'Trial Balance', icon: 'pi-chart-bar', routerLink: '/trial-balance' },
     { label: 'Balance Sheet', icon: 'pi-book', routerLink: '/balance-sheet' },
     { label: 'Income Statement', icon: 'pi-chart-line', routerLink: '/income-statement' },
+    { label: 'Cash Flow Statement', icon: 'pi-wallet', routerLink: '/cash-flow-statement' },
   ];
 }

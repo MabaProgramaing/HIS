@@ -19,10 +19,15 @@ internal static class PeriodToDateActivity
 
     public sealed record Result(FiscalYear FiscalYear, FiscalPeriod Period, IReadOnlyList<AccountTotals> Totals);
 
+    /// <summary>Just the period/entry resolution half of <see cref="ComputeAsync"/>, for a consumer
+    /// (Cash Flow Statement) that needs the same "which entries count as period-to-date activity"
+    /// answer but a different shape of aggregation over their lines than per-account totals.</summary>
+    public sealed record PeriodResolution(FiscalYear FiscalYear, FiscalPeriod Period, IReadOnlyList<Guid> PostedEntryIds);
+
     /// <summary>Null means the fiscal period wasn't found -- callers translate that into their own
     /// error code (e.g. "TrialBalance.PeriodNotFound" vs. "BalanceSheet.PeriodNotFound") since each
     /// query owns its own error vocabulary.</summary>
-    public static async Task<Result?> ComputeAsync(IApplicationDbContext dbContext, Guid fiscalPeriodId, CancellationToken cancellationToken)
+    public static async Task<PeriodResolution?> ResolvePeriodAsync(IApplicationDbContext dbContext, Guid fiscalPeriodId, CancellationToken cancellationToken)
     {
         var targetPeriod = await dbContext.FiscalPeriods.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == fiscalPeriodId, cancellationToken);
@@ -44,8 +49,18 @@ internal static class PeriodToDateActivity
             .Select(e => e.Id)
             .ToListAsync(cancellationToken);
 
+        return new PeriodResolution(fiscalYear, targetPeriod, postedEntryIds);
+    }
+
+    public static async Task<Result?> ComputeAsync(IApplicationDbContext dbContext, Guid fiscalPeriodId, CancellationToken cancellationToken)
+    {
+        var resolution = await ResolvePeriodAsync(dbContext, fiscalPeriodId, cancellationToken);
+
+        if (resolution is null)
+            return null;
+
         var lines = await dbContext.JournalEntryLines.AsNoTracking()
-            .Where(l => postedEntryIds.Contains(l.JournalEntryId))
+            .Where(l => resolution.PostedEntryIds.Contains(l.JournalEntryId))
             .ToListAsync(cancellationToken);
 
         var totals = lines
@@ -53,6 +68,6 @@ internal static class PeriodToDateActivity
             .Select(g => new AccountTotals(g.Key, g.Sum(l => l.BaseCurrencyDebitAmount), g.Sum(l => l.BaseCurrencyCreditAmount)))
             .ToList();
 
-        return new Result(fiscalYear, targetPeriod, totals);
+        return new Result(resolution.FiscalYear, resolution.Period, totals);
     }
 }

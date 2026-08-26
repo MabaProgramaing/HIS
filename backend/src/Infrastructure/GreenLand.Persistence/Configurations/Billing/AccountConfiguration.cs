@@ -17,6 +17,8 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         builder.Property(a => a.Type).IsRequired().HasConversion<string>().HasMaxLength(32);
         builder.Property(a => a.IsPostingAccount).IsRequired();
         builder.Property(a => a.IsActive).IsRequired();
+        builder.Property(a => a.IsCashAccount).IsRequired();
+        builder.Property(a => a.CashFlowCategory).HasConversion<string>().HasMaxLength(32);
 
         builder.Property(a => a.CreatedAt).IsRequired();
         builder.Property(a => a.RowVersion).IsConcurrencyToken();

@@ -24,6 +24,7 @@ export const appRoutes: Route[] = [
       { path: 'trial-balance', loadComponent: () => import('./reports/trial-balance.page').then((m) => m.TrialBalancePage) },
       { path: 'balance-sheet', loadComponent: () => import('./reports/balance-sheet.page').then((m) => m.BalanceSheetPage) },
       { path: 'income-statement', loadComponent: () => import('./reports/income-statement.page').then((m) => m.IncomeStatementPage) },
+      { path: 'cash-flow-statement', loadComponent: () => import('./reports/cash-flow-statement.page').then((m) => m.CashFlowStatementPage) },
     ],
   },
 ];

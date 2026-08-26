@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetBalanceSheet;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetCashFlowStatement;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetIncomeStatement;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetTrialBalance;
 using MediatR;
@@ -11,9 +12,9 @@ namespace GreenLand.API.Controllers.Billing;
 /// <summary>
 /// Financial Statements (spec §6) -- read-only reports built from the General Ledger. Trial
 /// Balance, Balance Sheet, and Income Statement are all the same underlying cumulative-since-
-/// fiscal-year-start account activity, just filtered/resigned differently. Cash Flow Statement,
-/// Statement of Changes in Equity, Retained Earnings, and comparative/period-over-period reports
-/// are not built yet.
+/// fiscal-year-start account activity, just filtered/resigned differently; Cash Flow Statement
+/// classifies the same activity by which entries also moved cash. Statement of Changes in Equity,
+/// Retained Earnings, and comparative/period-over-period reports are not built yet.
 /// </summary>
 [Authorize]
 [ApiController]
@@ -52,6 +53,18 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     public async Task<IActionResult> IncomeStatement([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetIncomeStatementQuery(fiscalPeriodId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Direct-method cash flow, cumulative from fiscal-year start through the given period:
+    /// every non-cash account touched by an entry that also moved cash, classified into Operating/
+    /// Investing/Financing (or Uncategorized).</summary>
+    [HttpGet("cash-flow-statement")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> CashFlowStatement([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetCashFlowStatementQuery(fiscalPeriodId), cancellationToken);
         return result.ToActionResult(this);
     }
 }

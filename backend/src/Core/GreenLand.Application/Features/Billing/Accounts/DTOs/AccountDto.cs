@@ -10,4 +10,6 @@ public sealed record AccountDto(
     NormalBalance NormalBalance,
     bool IsPostingAccount,
     Guid? ParentAccountId,
-    bool IsActive);
+    bool IsActive,
+    bool IsCashAccount,
+    CashFlowCategory? CashFlowCategory);

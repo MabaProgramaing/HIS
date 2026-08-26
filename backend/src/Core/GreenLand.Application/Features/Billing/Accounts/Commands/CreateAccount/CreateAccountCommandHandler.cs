@@ -26,7 +26,18 @@ public sealed class CreateAccountCommandHandler(IUnitOfWork unitOfWork, IApplica
                 return Result.Failure<Guid>(Error.NotFound("Account.ParentNotFound", $"Parent account '{parentId}' was not found."));
         }
 
-        var account = Account.Create(request.Code, request.Name, request.Type, request.IsPostingAccount, request.ParentAccountId);
+        Account account;
+
+        try
+        {
+            account = Account.Create(
+                request.Code, request.Name, request.Type, request.IsPostingAccount, request.ParentAccountId,
+                request.IsCashAccount, request.CashFlowCategory);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure<Guid>(Error.Validation("Account.Invalid", ex.Message));
+        }
 
         await unitOfWork.Repository<Account>().AddAsync(account, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { Account, CreateAccountRequest } from './account.models';
+import { Account, CreateAccountRequest, ReclassifyAccountCashFlowRequest } from './account.models';
 
 @Injectable({ providedIn: 'root' })
 export class AccountService {
@@ -20,5 +20,9 @@ export class AccountService {
 
   setActive(id: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/billing/accounts/${id}/active`, { isActive });
+  }
+
+  reclassifyCashFlow(id: string, request: ReclassifyAccountCashFlowRequest): Observable<void> {
+    return this.apiClient.put<void>(`/billing/accounts/${id}/cash-flow-classification`, request);
   }
 }

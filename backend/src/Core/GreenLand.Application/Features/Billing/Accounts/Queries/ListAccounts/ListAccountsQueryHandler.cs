@@ -28,14 +28,14 @@ public sealed class ListAccountsQueryHandler(IApplicationDbContext dbContext)
         // into the SQL projection below.
         var accounts = await query
             .OrderBy(a => a.Code)
-            .Select(a => new { a.Id, a.Code, a.Name, a.Type, a.IsPostingAccount, a.ParentAccountId, a.IsActive })
+            .Select(a => new { a.Id, a.Code, a.Name, a.Type, a.IsPostingAccount, a.ParentAccountId, a.IsActive, a.IsCashAccount, a.CashFlowCategory })
             .ToListAsync(cancellationToken);
 
         var dtos = accounts
             .Select(a => new AccountDto(
                 a.Id, a.Code, a.Name, a.Type,
                 a.Type is AccountType.Asset or AccountType.Expense ? NormalBalance.Debit : NormalBalance.Credit,
-                a.IsPostingAccount, a.ParentAccountId, a.IsActive))
+                a.IsPostingAccount, a.ParentAccountId, a.IsActive, a.IsCashAccount, a.CashFlowCategory))
             .ToList();
 
         return Result.Success<IReadOnlyList<AccountDto>>(dtos);

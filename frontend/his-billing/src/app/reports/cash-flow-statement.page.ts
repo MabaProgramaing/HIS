@@ -1,0 +1,197 @@
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { CardModule } from 'primeng/card';
+import { SelectModule } from 'primeng/select';
+import { TagModule } from 'primeng/tag';
+import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
+import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { BillingNavComponent } from '../shared/billing-nav.component';
+import { CashFlowStatement } from './cash-flow-statement.models';
+import { CashFlowStatementService } from './cash-flow-statement.service';
+
+@Component({
+  selector: 'his-billing-cash-flow-statement-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TagModule],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-billing-nav />
+      </div>
+
+      <div class="cf-page">
+        <header class="cf-page__header">
+          <div>
+            <h1>Cash Flow Statement</h1>
+            <p class="cf-page__subtitle">Direct method, cumulative from the start of the fiscal year through the selected period (spec §6 Financial Statements). Every Journal Entry that moved cash is classified by its non-cash counterpart's Cash Flow Category (tag accounts from the Chart of Accounts page); anything not yet tagged shows up under Uncategorized rather than being silently dropped. This system has no Opening Balances yet (spec §5), so Beginning Cash is always zero -- correct for a single fiscal year of data.</p>
+          </div>
+        </header>
+
+        <p-card>
+          <div class="cf-page__row">
+            <label class="cf-page__field">
+              Fiscal Year
+              <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+            <label class="cf-page__field">
+              Fiscal Period
+              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+          </div>
+        </p-card>
+
+        @if (loading()) {
+          <p-card>
+            <p class="cf-page__subtitle">Loading...</p>
+          </p-card>
+        } @else if (cashFlowStatement() === null) {
+          <p-card>
+            <div class="cf-page__empty">
+              <span class="billing-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
+              <p class="billing-empty__title">Select a fiscal period</p>
+              <p class="billing-empty__subtitle">Pick a fiscal year and period above to view its cash flow statement.</p>
+            </div>
+          </p-card>
+        } @else {
+          <p-card [header]="cashFlowStatement()!.fiscalYearName + ' -- through ' + cashFlowStatement()!.fiscalPeriodName">
+            <div class="cf-page__section">
+              <h2>Operating Activities</h2>
+              @if (cashFlowStatement()!.operatingActivities.length === 0) {
+                <p class="cf-page__none">No operating cash activity in this period.</p>
+              } @else {
+                <table class="cf-page__table">
+                  <tbody>
+                    @for (line of cashFlowStatement()!.operatingActivities; track line.accountId) {
+                      <tr>
+                        <td class="cf-page__code">{{ line.accountCode }}</td>
+                        <td>{{ line.accountName }}</td>
+                        <td class="cf-page__amount">{{ line.amount | number: '1.2-2' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              }
+              <div class="cf-page__net-row"><span>Net Cash from Operating Activities</span><span class="cf-page__amount">{{ cashFlowStatement()!.netOperatingCashFlow | number: '1.2-2' }}</span></div>
+            </div>
+
+            <div class="cf-page__section">
+              <h2>Investing Activities</h2>
+              @if (cashFlowStatement()!.investingActivities.length === 0) {
+                <p class="cf-page__none">No investing cash activity in this period.</p>
+              } @else {
+                <table class="cf-page__table">
+                  <tbody>
+                    @for (line of cashFlowStatement()!.investingActivities; track line.accountId) {
+                      <tr>
+                        <td class="cf-page__code">{{ line.accountCode }}</td>
+                        <td>{{ line.accountName }}</td>
+                        <td class="cf-page__amount">{{ line.amount | number: '1.2-2' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              }
+              <div class="cf-page__net-row"><span>Net Cash from Investing Activities</span><span class="cf-page__amount">{{ cashFlowStatement()!.netInvestingCashFlow | number: '1.2-2' }}</span></div>
+            </div>
+
+            <div class="cf-page__section">
+              <h2>Financing Activities</h2>
+              @if (cashFlowStatement()!.financingActivities.length === 0) {
+                <p class="cf-page__none">No financing cash activity in this period.</p>
+              } @else {
+                <table class="cf-page__table">
+                  <tbody>
+                    @for (line of cashFlowStatement()!.financingActivities; track line.accountId) {
+                      <tr>
+                        <td class="cf-page__code">{{ line.accountCode }}</td>
+                        <td>{{ line.accountName }}</td>
+                        <td class="cf-page__amount">{{ line.amount | number: '1.2-2' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              }
+              <div class="cf-page__net-row"><span>Net Cash from Financing Activities</span><span class="cf-page__amount">{{ cashFlowStatement()!.netFinancingCashFlow | number: '1.2-2' }}</span></div>
+            </div>
+
+            @if (cashFlowStatement()!.uncategorizedActivities.length > 0) {
+              <div class="cf-page__section">
+                <h2>Uncategorized</h2>
+                <p class="cf-page__none">Cash-touching activity on an account with no Cash Flow Category set yet -- tag it from the Chart of Accounts page.</p>
+                <table class="cf-page__table">
+                  <tbody>
+                    @for (line of cashFlowStatement()!.uncategorizedActivities; track line.accountId) {
+                      <tr>
+                        <td class="cf-page__code">{{ line.accountCode }}</td>
+                        <td>{{ line.accountName }}</td>
+                        <td class="cf-page__amount">{{ line.amount | number: '1.2-2' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+                <div class="cf-page__net-row"><span>Net Uncategorized Cash Flow</span><span class="cf-page__amount">{{ cashFlowStatement()!.netUncategorizedCashFlow | number: '1.2-2' }}</span></div>
+              </div>
+            }
+
+            <div class="cf-page__reconciliation">
+              <div class="cf-page__reconciliation-row"><span>Net Change in Cash</span><span class="cf-page__amount">{{ cashFlowStatement()!.netChangeInCash | number: '1.2-2' }}</span></div>
+              <div class="cf-page__reconciliation-row"><span>Beginning Cash</span><span class="cf-page__amount">{{ cashFlowStatement()!.beginningCash | number: '1.2-2' }}</span></div>
+              <div class="cf-page__reconciliation-row cf-page__reconciliation-row--total"><span>Ending Cash</span><span class="cf-page__amount">{{ cashFlowStatement()!.endingCash | number: '1.2-2' }}</span></div>
+            </div>
+          </p-card>
+        }
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './cash-flow-statement.page.scss',
+})
+export class CashFlowStatementPage {
+  private readonly cashFlowStatementService = inject(CashFlowStatementService);
+  private readonly fiscalYearService = inject(FiscalYearService);
+
+  protected readonly fiscalYears = signal<FiscalYear[]>([]);
+  protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
+  protected readonly selectedFiscalYearId = signal<string | null>(null);
+  protected readonly selectedFiscalPeriodId = signal<string | null>(null);
+  protected readonly cashFlowStatement = signal<CashFlowStatement | null>(null);
+  protected readonly loading = signal(false);
+
+  constructor() {
+    this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+  }
+
+  protected onFiscalYearChange(fiscalYearId: string | null): void {
+    this.selectedFiscalYearId.set(fiscalYearId);
+    this.selectedFiscalPeriodId.set(null);
+    this.cashFlowStatement.set(null);
+
+    if (fiscalYearId) {
+      this.fiscalYearService.listPeriods(fiscalYearId).subscribe((periods) => this.fiscalPeriods.set(periods));
+    } else {
+      this.fiscalPeriods.set([]);
+    }
+  }
+
+  protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
+    this.selectedFiscalPeriodId.set(fiscalPeriodId);
+
+    if (fiscalPeriodId === null) {
+      this.cashFlowStatement.set(null);
+      return;
+    }
+
+    this.loading.set(true);
+    this.cashFlowStatementService.get(fiscalPeriodId).subscribe({
+      next: (cashFlowStatement) => {
+        this.cashFlowStatement.set(cashFlowStatement);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.cashFlowStatement.set(null);
+        this.loading.set(false);
+      },
+    });
+  }
+}
