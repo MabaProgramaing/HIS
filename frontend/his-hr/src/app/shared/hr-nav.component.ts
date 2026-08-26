@@ -73,6 +73,10 @@ import { AuthService } from '@greenland/his-shared';
         <span class="hr-nav__icon" aria-hidden="true">🧑‍⚕️</span>
         <span class="hr-nav__label">Employees</span>
       </a>
+      <a class="hr-nav__link" routerLink="/work-authorizations" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">🛂</span>
+        <span class="hr-nav__label">Work Authorizations</span>
+      </a>
 
       <span class="hr-nav__group-title">Employment Lifecycle</span>
       <a class="hr-nav__link" routerLink="/contracts" routerLinkActive="hr-nav__link--active">
@@ -394,6 +398,10 @@ import { AuthService } from '@greenland/his-shared';
       <a class="hr-nav__link" routerLink="/dashboards/compliance" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🛡️</span>
         <span class="hr-nav__label">Compliance Dashboard</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/compliance-exceptions" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📜</span>
+        <span class="hr-nav__label">Compliance Exceptions</span>
       </a>
       <a class="hr-nav__link" routerLink="/hr-calendar" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📅</span>

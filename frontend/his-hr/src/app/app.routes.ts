@@ -86,6 +86,19 @@ export const appRoutes: Route[] = [
       },
       { path: 'employees/:id', loadComponent: () => import('./employees/employee-detail.page').then((m) => m.EmployeeDetailPage) },
 
+      {
+        path: 'work-authorizations',
+        loadComponent: () => import('./work-authorizations/work-authorization-list.page').then((m) => m.WorkAuthorizationListPage),
+      },
+      {
+        path: 'work-authorizations/new',
+        loadComponent: () => import('./work-authorizations/work-authorization-form.page').then((m) => m.WorkAuthorizationFormPage),
+      },
+      {
+        path: 'work-authorizations/:id',
+        loadComponent: () => import('./work-authorizations/work-authorization-form.page').then((m) => m.WorkAuthorizationFormPage),
+      },
+
       { path: 'contracts', loadComponent: () => import('./contracts/contract-list.page').then((m) => m.ContractListPage) },
       { path: 'contracts/new', loadComponent: () => import('./contracts/contract-form.page').then((m) => m.ContractFormPage) },
       { path: 'contracts/:id', loadComponent: () => import('./contracts/contract-form.page').then((m) => m.ContractFormPage) },
@@ -457,6 +470,11 @@ export const appRoutes: Route[] = [
       {
         path: 'dashboards/compliance',
         loadComponent: () => import('./dashboards/compliance-dashboard.page').then((m) => m.ComplianceDashboardPage),
+      },
+
+      {
+        path: 'compliance-exceptions',
+        loadComponent: () => import('./compliance-exceptions/compliance-exceptions.page').then((m) => m.ComplianceExceptionsPage),
       },
 
       {
