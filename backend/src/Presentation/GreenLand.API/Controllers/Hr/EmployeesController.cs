@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Hr.Credentials.Queries.GetEmployeeCredentialCompliance;
 using GreenLand.Application.Features.Hr.Employees.Commands.HireEmployee;
 using GreenLand.Application.Features.Hr.Employees.Commands.RehireEmployee;
 using GreenLand.Application.Features.Hr.Employees.Commands.SetEmployeeActive;
@@ -126,6 +127,15 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new SetEmployeeActiveCommand(id, request.IsActive), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Real consumer #2 of the Business Rule Engine (spec §101) -- see
+    /// <c>GetEmployeeCredentialComplianceQueryHandler</c>.</summary>
+    [HttpGet("{id:guid}/credential-compliance")]
+    public async Task<IActionResult> GetCredentialCompliance(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetEmployeeCredentialComplianceQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 }

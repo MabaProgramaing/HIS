@@ -3,6 +3,8 @@ using FluentValidation;
 using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Services;
+using GreenLand.Application.Features.Hr.BusinessRules;
+using GreenLand.Application.Features.Hr.Workflows.Runtime;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GreenLand.Application;
@@ -29,6 +31,8 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(assembly);
 
         services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
+        services.AddScoped<IWorkflowRuntime, WorkflowRuntimeService>();
+        services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
 
         return services;
     }

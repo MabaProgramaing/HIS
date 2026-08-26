@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.CompensationManagement.DTOs;
+using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,15 +38,31 @@ public sealed class MssListPendingSalaryReviewsQueryHandler(ICurrentEmployeeReso
         var pageNumber = Math.Max(1, request.PageNumber);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var items = await joined
+        var page = await joined
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var pendingIds = page.Where(x => x.r.Status == CompensationRequestStatus.Pending).Select(x => x.r.Id).ToList();
+
+        // CurrentStage is now derived from each Pending request's running WorkflowInstance current step
+        // name -- the generic engine owns step progression, this module no longer stores its own stage enum.
+        var currentStepNamesByRequestId = pendingIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await (
+                from wi in dbContext.WorkflowInstances.AsNoTracking()
+                where wi.EntityType == "CompensationChangeRequest" && pendingIds.Contains(wi.EntityId) && wi.Status == WorkflowInstanceStatus.Running
+                join sd in dbContext.WorkflowStepDefinitions.AsNoTracking() on wi.CurrentStepDefinitionId equals (Guid?)sd.Id
+                select new { wi.EntityId, StepName = sd.Name })
+                .ToDictionaryAsync(x => x.EntityId, x => x.StepName, cancellationToken);
+
+        var items = page
             .Select(x => new CompensationChangeRequestDto(
                 x.r.Id, x.r.EmployeeId, x.e.Name.FirstName + " " + x.e.Name.LastName, x.r.ChangeType.ToString(),
                 x.r.CurrentSalary, x.r.ProposedSalary, x.r.EffectiveDate, x.r.Justification, x.r.PerformanceScore,
-                x.r.DepartmentBudgetAmount, x.r.Status.ToString(), x.r.CurrentStage == null ? null : x.r.CurrentStage.ToString(),
+                x.r.DepartmentBudgetAmount, x.r.Status.ToString(), currentStepNamesByRequestId.GetValueOrDefault(x.r.Id),
                 x.r.RejectionReason, x.r.CancelledReason, x.r.ResultingContractId, x.r.CreatedAt))
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         return Result.Success(new PagedResult<CompensationChangeRequestDto>(items, totalCount, pageNumber, pageSize));
     }

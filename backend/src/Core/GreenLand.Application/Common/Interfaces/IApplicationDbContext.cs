@@ -234,8 +234,6 @@ public interface IApplicationDbContext
 
     DbSet<CompensationChangeRequest> CompensationChangeRequests { get; }
 
-    DbSet<CompensationChangeRequestApproval> CompensationChangeRequestApprovals { get; }
-
     DbSet<EmployeeDependent> EmployeeDependents { get; }
 
     DbSet<BenefitPlan> BenefitPlans { get; }
@@ -321,6 +319,22 @@ public interface IApplicationDbContext
     DbSet<OffboardingClearance> OffboardingClearances { get; }
 
     DbSet<ServiceBreak> ServiceBreaks { get; }
+
+    DbSet<WorkflowDefinition> WorkflowDefinitions { get; }
+
+    DbSet<WorkflowStepDefinition> WorkflowStepDefinitions { get; }
+
+    DbSet<WorkflowInstance> WorkflowInstances { get; }
+
+    DbSet<WorkflowStepInstance> WorkflowStepInstances { get; }
+
+    DbSet<WorkflowStepDecision> WorkflowStepDecisions { get; }
+
+    DbSet<WorkflowDelegation> WorkflowDelegations { get; }
+
+    DbSet<WorkflowEscalationEvent> WorkflowEscalationEvents { get; }
+
+    DbSet<BusinessRuleDefinition> BusinessRuleDefinitions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

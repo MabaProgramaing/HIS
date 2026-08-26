@@ -238,8 +238,6 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<CompensationChangeRequest> CompensationChangeRequests => Set<CompensationChangeRequest>();
 
-    public DbSet<CompensationChangeRequestApproval> CompensationChangeRequestApprovals => Set<CompensationChangeRequestApproval>();
-
     public DbSet<EmployeeDependent> EmployeeDependents => Set<EmployeeDependent>();
 
     public DbSet<BenefitPlan> BenefitPlans => Set<BenefitPlan>();
@@ -325,6 +323,22 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<OffboardingClearance> OffboardingClearances => Set<OffboardingClearance>();
 
     public DbSet<ServiceBreak> ServiceBreaks => Set<ServiceBreak>();
+
+    public DbSet<WorkflowDefinition> WorkflowDefinitions => Set<WorkflowDefinition>();
+
+    public DbSet<WorkflowStepDefinition> WorkflowStepDefinitions => Set<WorkflowStepDefinition>();
+
+    public DbSet<WorkflowInstance> WorkflowInstances => Set<WorkflowInstance>();
+
+    public DbSet<WorkflowStepInstance> WorkflowStepInstances => Set<WorkflowStepInstance>();
+
+    public DbSet<WorkflowStepDecision> WorkflowStepDecisions => Set<WorkflowStepDecision>();
+
+    public DbSet<WorkflowDelegation> WorkflowDelegations => Set<WorkflowDelegation>();
+
+    public DbSet<WorkflowEscalationEvent> WorkflowEscalationEvents => Set<WorkflowEscalationEvent>();
+
+    public DbSet<BusinessRuleDefinition> BusinessRuleDefinitions => Set<BusinessRuleDefinition>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

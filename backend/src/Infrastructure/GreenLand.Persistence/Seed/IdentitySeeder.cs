@@ -207,7 +207,10 @@ public static class IdentitySeeder
         ("hr:offboarding:read", "View offboarding cases, their clearances, and Final Settlement calculations."),
         ("hr:offboarding:write", "Run the offboarding workflow: acknowledge, review, clearances, Final Settlement, and case closure."),
         ("hr:service-breaks:read", "View an employee's recorded service breaks."),
-        ("hr:service-breaks:write", "Record and close an employee's service breaks.")
+        ("hr:service-breaks:write", "Record and close an employee's service breaks."),
+        ("hr:workflows:manage", "Configure Generic Workflow Engine definitions, reassign steps, and trigger SLA evaluation."),
+        ("hr:workflows:access", "Decide workflow steps assigned to you, delegate your approvals, and view your pending approvals."),
+        ("hr:business-rules:manage", "Configure Business Rule Engine definitions.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
@@ -222,8 +225,8 @@ public static class IdentitySeeder
     /// </summary>
     private static readonly (string Name, string Description, string[] PermissionCodes)[] BaselineRoles =
     [
-        ("Employee", "Baseline self-service access for every employee with a linked account.", ["module:hr", "hr:ess:access"]),
-        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access"])
+        ("Employee", "Baseline self-service access for every employee with a linked account.", ["module:hr", "hr:ess:access", "hr:workflows:access"]),
+        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access", "hr:workflows:access"])
     ];
 
     public static async Task SeedAsync(
