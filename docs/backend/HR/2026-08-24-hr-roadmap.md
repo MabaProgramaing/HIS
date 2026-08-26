@@ -2259,3 +2259,75 @@ organically satisfied module-by-module (every HR command already implements `IRe
 modules already snapshot/version rather than destructively overwrite) — worth auditing what's already
 covered before scoping new work, the same way Phase 12 found Headcount Budgeting 90% satisfied by Phase 1's
 `WorkforceEstablishment` before building anything new.
+
+### 2026-08-26 — Phase 16 (backend, part 2 of 2): Data Masking, Sensitive Data Segregation, Document
+Download Audit, Compliance Dashboard (§124, §176, §177, §174) — done
+
+Run in parallel with a separate pass covering Maker-Checker/Financial-Period-Locking/Payroll-Variance
+(§178–179) in `Workflows`/`LeaveRequests`/`PayrollRuns`; this pass stayed entirely inside
+`Employees`/`Documents`/`Dashboards` to avoid merge conflicts.
+
+**Sensitive Data Segregation + Data Masking (§124, §176).** An audit found `Employee.NationalId`/
+`PassportNumber`/banking fields rode on the same blanket `hr:employees:read`/`write` as every other profile
+field — no separate permission, no masking anywhere in the codebase. New `hr:employees:pii:read` permission
+(one tier covering all four fields, the same granularity `hr:salary-structures:read` already uses for the
+whole compensation summary rather than one code per component) — granted only to `Administrator`, not the
+`Employee`/`Manager` baseline roles. New `SensitiveDataMasker.MaskExceptLast` (`Common/Services/`) masks
+everything but the last 4 characters, matching the spec's own `********1234` example. `EmployeeDto` gained
+`BankName`/`BankAccountNumber`/`Iban` (previously write-only — `UpdateEmployeeBankingInfoCommand` had no
+matching read side at all) plus a `WithPiiMasked()` copy-transform, applied in
+`GetEmployeeByIdQueryHandler`/`ListEmployeesQueryHandler`/`MssGetTeamProfileQueryHandler` (a manager viewing
+a direct report's profile is not automatically PII-authorized either) via `ICurrentUserService.HasPermission`
+after the query already ran — EF Core cannot translate a masking method call into SQL, so the transform is a
+pure in-memory step, not baked into the LINQ projection. `UpdateEmployeeBankingInfoCommand`'s single-
+permission `IRequirePermission` pipeline can't gate on two codes, so `UpdateEmployeeBankingInfoCommandHandler`
+adds an explicit guard-then-fail check for the new permission on top of its existing `hr:employees:write`
+gate.
+
+**Document Download Audit (§177).** `IAuditService` — until now identity/auth-events only — gets its first
+HR-business-data-access consumer: `DownloadEmployeeDocumentQueryHandler` records a new
+`AuditEventTypes.HrDocumentDownloaded` (`hr.document.downloaded`) event after every successful download,
+capturing who, which document/employee, and when, in the exact `RecordAsync(...)` shape every existing
+caller already uses (e.g. `LinkEmployeeUserAccountCommandHandler`).
+
+**Compliance Dashboard (§174).** New `GET /hr/dashboards/compliance`, hospital-wide (no clinical-staff
+scoping, unlike the Clinical Workforce Dashboard), gated on the existing `hr:dashboards:read` permission
+shared by the other three dashboards. Reuses `DashboardMetrics.ComputeCredentialComplianceAsync`/
+`ComputeTrainingComplianceAsync` directly — no figure recomputed from scratch. `ComputeLicenseExpirationCountAsync`
+was extracted out of `GetClinicalWorkforceDashboardQueryHandler`'s own private method into `DashboardMetrics`
+so both dashboards genuinely share one computation instead of two copies of the same query. New
+`ComputeVaccinationComplianceAsync` uses `VaccinationRecord.ImmunityStatus` as this entity's analog of
+`CredentialVerificationStatus` — scoped to titer-tested doses only, since most administered vaccines (e.g. an
+annual flu shot) never get a titer test, so counting every dose in the denominator would misrepresent "no
+titer needed" as "immunity unconfirmed." Contract Expirations reuses the exact same "active contract,
+`EndDate` within N days" condition `ContractExpiryNotificationJob` already established for spec §102. Work
+Permit compliance (also listed in spec §174) is honestly omitted — no Work Permit tracking module exists
+anywhere in this codebase (only a `PreEmploymentCheckType.VisaWorkPermit` enum value, not a real module) to
+compute a real number from.
+
+**Independent verification**: full suite green (367 Domain + 120 Application, +12 new — a masking helper
+test, PII-masking handler tests for both `GetEmployeeById`/`ListEmployees` with and without the new
+permission, and a Compliance Dashboard test with real seeded credential/training/vaccination/contract data
+including a facility-scoping check). One pre-existing failure in `ApproveLeaveRequestPayrollLockTests` (an
+EF LINQ translation error inside `AttendanceRecalculationRunner`, unrelated to this pass) belongs entirely to
+the concurrent Maker-Checker pass's own in-flight `LeaveRequests`/`Attendance` work — confirmed by re-running
+with that area excluded (134/134 green) and by `git status` showing those exact files as someone else's
+uncommitted changes, not this pass's. Live-verified against the real running API + Postgres: hired a real
+employee with a National ID/Passport/banking info, confirmed `GET /hr/employees/{id}` returns it masked
+(`***********5678`, `****4567`, etc.) for a provisioned role holding `hr:employees:read` but not the new
+permission, and fully unmasked for the admin account; confirmed a caller holding `hr:employees:write` but
+not the PII permission gets an explicit 403 (`Missing required permission 'hr:employees:pii:read'`) on
+`PUT .../banking-info` and the banking fields are provably unchanged afterward; uploaded and downloaded a
+real document and confirmed a real new `hr.document.downloaded` `AuditEvent` row via `GET /audit-events`;
+and drove `GET /hr/dashboards/compliance` from an empty baseline (`null`/`0` everywhere) up through a real
+verified-and-expiring credential, a completed mandatory training enrollment, a titer-confirmed vaccination
+dose, and an active soon-expiring contract, watching every figure become a real non-zero/non-null number.
+Test data cleanup: hard-deleted the uploaded document and the two provisioned test roles (after unassigning
+them) via their real delete endpoints; the audit event was deliberately left in place (append-only by design
+— `AuditEvent` is "never updated or soft-deleted" per its own doc comment, and deleting the very row proving
+the audit feature works would defeat the point of verifying it); the test employee, position, org unit, job,
+job family, facility, and organization were deactivated via their existing toggles (no delete endpoint exists
+for any of them); the credential was revoked, the contract suspended, and the training course deactivated so
+none of them keep affecting this shared dev database's hospital-wide compliance numbers going forward (none
+of these transactional HR record types has a delete endpoint by design). Confirmed clean: a final
+`GET /hr/dashboards/compliance` call returned to `null`/`0` across the board.
