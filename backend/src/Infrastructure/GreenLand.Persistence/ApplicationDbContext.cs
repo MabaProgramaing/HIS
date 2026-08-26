@@ -36,6 +36,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
 
+    public DbSet<ItemTag> ItemTags => Set<ItemTag>();
+
     public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
 
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();

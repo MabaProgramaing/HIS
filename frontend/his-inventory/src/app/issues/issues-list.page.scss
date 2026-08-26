@@ -28,6 +28,12 @@
   color: var(--gl-color-text-muted);
 }
 
+.issues-list__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+}
+
 .issues-list__card {
   @include page.card;
   overflow: hidden;

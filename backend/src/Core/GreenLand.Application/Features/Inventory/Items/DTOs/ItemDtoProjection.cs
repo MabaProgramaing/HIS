@@ -31,5 +31,6 @@ public static class ItemDtoProjection
                 x.i.MinQuantity,
                 x.i.UnitsPerCarton,
                 x.i.IsActive,
-                x.i.CreatedAt));
+                x.i.CreatedAt,
+                x.i.Tags.Select(t => new ItemTagSummaryDto(t.Id, t.Name)).ToList()));
 }

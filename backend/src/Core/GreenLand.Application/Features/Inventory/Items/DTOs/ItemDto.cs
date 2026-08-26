@@ -1,5 +1,7 @@
 namespace GreenLand.Application.Features.Inventory.Items.DTOs;
 
+public sealed record ItemTagSummaryDto(Guid Id, string Name);
+
 public sealed record ItemDto(
     Guid Id,
     string Code,
@@ -16,4 +18,5 @@ public sealed record ItemDto(
     decimal? MinQuantity,
     decimal? UnitsPerCarton,
     bool IsActive,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    IReadOnlyList<ItemTagSummaryDto> Tags);

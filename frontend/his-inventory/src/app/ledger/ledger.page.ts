@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -170,15 +170,17 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
           </div>
 
           <div class="ledger-page__toolbar">
-            <p-button icon="pi pi-plus" label="Post Transaction" (onClick)="postDialogVisible.set(true)" />
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              icon="pi pi-history"
-              label="Reverse Entry"
-              [disabled]="!lastReversibleTransactionId()"
-              (onClick)="startReversal(lastReversibleTransactionId()!)"
-            />
+            @if (permissionService.hasPermission('inventory:ledger:write')) {
+              <p-button icon="pi pi-plus" label="Post Transaction" (onClick)="postDialogVisible.set(true)" />
+              <p-button
+                severity="secondary"
+                [outlined]="true"
+                icon="pi pi-history"
+                label="Reverse Entry"
+                [disabled]="!lastReversibleTransactionId()"
+                (onClick)="startReversal(lastReversibleTransactionId()!)"
+              />
+            }
             <p-button
               severity="secondary"
               [outlined]="true"
@@ -216,13 +218,15 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
                   </td>
                   <td style="display: flex; align-items: center; gap: var(--gl-space-2)">
                     <span>{{ row.transaction.referenceNumber || row.transaction.reasonCode || '—' }}</span>
-                    <p-button
-                      severity="secondary"
-                      [text]="true"
-                      icon="pi pi-pencil"
-                      ariaLabel="Correct reference"
-                      (onClick)="startCorrectReference(row.transaction)"
-                    />
+                    @if (permissionService.hasPermission('inventory:ledger:write')) {
+                      <p-button
+                        severity="secondary"
+                        [text]="true"
+                        icon="pi pi-pencil"
+                        ariaLabel="Correct reference"
+                        (onClick)="startCorrectReference(row.transaction)"
+                      />
+                    }
                   </td>
                   <td class="ledger-page__qty-col" [class.ledger-page__qty--out]="direction(row.transaction.type) === 'Outbound'">
                     {{ direction(row.transaction.type) === 'Outbound' ? '-' : '+' }}{{ row.transaction.quantity }}
@@ -244,7 +248,7 @@ const TRANSACTION_LABEL: Record<InventoryTransactionType, string> = {
                         />
                         <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelReversal()" />
                       </div>
-                    } @else {
+                    } @else if (permissionService.hasPermission('inventory:ledger:write')) {
                       <p-button severity="secondary" [text]="true" label="Reverse" (onClick)="startReversal(row.transaction.id)" />
                     }
                   </td>
@@ -402,6 +406,7 @@ export class LedgerPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly transactionTypes = TRANSACTION_TYPES;
 

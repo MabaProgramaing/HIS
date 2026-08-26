@@ -1,6 +1,8 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Inventory.Items.Commands.AddItemTag;
 using GreenLand.Application.Features.Inventory.Items.Commands.CreateItem;
+using GreenLand.Application.Features.Inventory.Items.Commands.RemoveItemTag;
 using GreenLand.Application.Features.Inventory.Items.Commands.SetItemActive;
 using GreenLand.Application.Features.Inventory.Items.Commands.UpdateItem;
 using GreenLand.Application.Features.Inventory.Items.Queries.GetItemByBarcode;
@@ -27,12 +29,16 @@ public sealed class ItemsController(ISender sender) : ControllerBase
     /// <param name="search">Case-insensitive substring match against item code or name.</param>
     /// <param name="afterId">The <c>id</c> of the last item from a previous page, to continue from.</param>
     /// <param name="pageSize">Number of items to return (default 20).</param>
+    /// <param name="tagIds">
+    /// When provided, restricts results to items carrying ANY of these tags (OR semantics).
+    /// </param>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(
-        [FromQuery] string? search, [FromQuery] Guid? afterId, [FromQuery] int pageSize, CancellationToken cancellationToken)
+        [FromQuery] string? search, [FromQuery] Guid? afterId, [FromQuery] int pageSize,
+        [FromQuery] Guid[]? tagIds, CancellationToken cancellationToken)
     {
-        var query = new ListItemsQuery(search, afterId, pageSize == 0 ? 20 : pageSize);
+        var query = new ListItemsQuery(search, afterId, pageSize == 0 ? 20 : pageSize, tagIds);
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }
@@ -101,6 +107,29 @@ public sealed class ItemsController(ISender sender) : ControllerBase
     public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new SetItemActiveCommand(id, request.IsActive), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Attaches a tag to an item. Attaching a tag that is already attached succeeds as a no-op.
+    /// </summary>
+    [HttpPost("{id:guid}/tags/{tagId:guid}")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> AddTag(Guid id, Guid tagId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AddItemTagCommand(id, tagId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Detaches a tag from an item.</summary>
+    [HttpDelete("{id:guid}/tags/{tagId:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> RemoveTag(Guid id, Guid tagId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RemoveItemTagCommand(id, tagId), cancellationToken);
         return result.ToActionResult(this);
     }
 }

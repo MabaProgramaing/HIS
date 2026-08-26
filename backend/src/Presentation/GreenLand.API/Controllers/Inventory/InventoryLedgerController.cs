@@ -54,15 +54,17 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
     /// <param name="toDate">Optional inclusive upper bound on the transaction date.</param>
     /// <param name="afterId">The <c>id</c> of the last issue from a previous page, to continue from.</param>
     /// <param name="pageSize">Number of issues to return (default 20).</param>
+    /// <param name="executedBy">Optional case-sensitive substring match against the posting user's identifier.</param>
     [HttpGet("issues")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ListIssues(
         [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate, [FromQuery] Guid? warehouseId,
         [FromQuery] Guid? itemId, [FromQuery] Guid? destinationWarehouseId, [FromQuery] Guid? afterId,
-        [FromQuery] int pageSize, CancellationToken cancellationToken)
+        [FromQuery] int pageSize, [FromQuery] string? executedBy, CancellationToken cancellationToken)
     {
         var query = new GetIssuesListQuery(
-            fromDate, toDate, warehouseId, itemId, destinationWarehouseId, afterId, pageSize == 0 ? 20 : pageSize);
+            fromDate, toDate, warehouseId, itemId, destinationWarehouseId, afterId, pageSize == 0 ? 20 : pageSize,
+            executedBy);
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }

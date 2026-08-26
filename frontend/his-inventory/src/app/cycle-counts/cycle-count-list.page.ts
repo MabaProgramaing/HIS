@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -60,7 +60,9 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             <h1>Cycle Counts</h1>
             <p class="cycle-count-list__subtitle">Plan and run physical stock counts, and post variances back to the ledger.</p>
           </div>
-          <p-button icon="pi pi-plus" label="New Cycle Count" routerLink="/cycle-counts/new" />
+          @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
+            <p-button icon="pi pi-plus" label="New Cycle Count" routerLink="/cycle-counts/new" />
+          }
         </header>
 
         <div class="inventory-kpi-grid">
@@ -137,7 +139,9 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
                     <span class="inventory-empty__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">No cycle counts found</p>
                     <p class="inventory-empty__subtitle">Plan a physical stock count to see it here.</p>
-                    <p-button icon="pi pi-plus" label="Create Cycle Count" routerLink="/cycle-counts/new" />
+                    @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
+                      <p-button icon="pi pi-plus" label="Create Cycle Count" routerLink="/cycle-counts/new" />
+                    }
                   </div>
                 </td>
               </tr>
@@ -166,6 +170,7 @@ export class CycleCountListPage {
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly statusOptions = STATUS_OPTIONS;
 

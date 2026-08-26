@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -107,7 +107,9 @@ import { CycleCountService } from './cycle-count.service';
 
             <div class="cycle-count-form__actions">
               <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancel()" />
-              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Create Cycle Count" />
+              @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
+                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Create Cycle Count" />
+              }
             </div>
           </form>
         </p-card>
@@ -123,6 +125,7 @@ export class CycleCountFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly items = signal<Item[]>([]);

@@ -78,6 +78,7 @@ export class LedgerService {
       warehouseId?: string | null;
       itemId?: string | null;
       destinationWarehouseId?: string | null;
+      executedBy?: string | null;
     },
     afterId: string | null = null,
     pageSize = 20,
@@ -88,6 +89,7 @@ export class LedgerService {
       warehouseId: filters.warehouseId ?? undefined,
       itemId: filters.itemId ?? undefined,
       destinationWarehouseId: filters.destinationWarehouseId ?? undefined,
+      executedBy: filters.executedBy ?? undefined,
       afterId: afterId ?? undefined,
       pageSize,
     });

@@ -38,6 +38,10 @@ public sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
             .HasForeignKey(i => i.BaseUomId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasMany(i => i.Tags)
+            .WithMany()
+            .UsingEntity(j => j.ToTable("ItemTagAssignments", "inventory"));
+
         builder.HasIndex(i => i.Code).IsUnique();
         // Partial unique index: barcode is optional, and multiple items with no barcode set must
         // not collide against each other (a plain unique index would treat all those NULLs as

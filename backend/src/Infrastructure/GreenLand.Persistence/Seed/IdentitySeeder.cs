@@ -239,6 +239,8 @@ public static class IdentitySeeder
         ("inventory:items:write", "Create, update, and retire inventory items."),
         ("inventory:item-categories:read", "View item categories."),
         ("inventory:item-categories:write", "Create, update, and retire item categories."),
+        ("inventory:item-tags:read", "View item tags."),
+        ("inventory:item-tags:write", "Create, update, retire item tags, and attach/detach them on items."),
         ("inventory:units-of-measure:read", "View units of measure."),
         ("inventory:units-of-measure:write", "Create, update, and retire units of measure."),
         ("inventory:warehouses:read", "View warehouses."),
