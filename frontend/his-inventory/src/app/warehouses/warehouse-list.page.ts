@@ -85,11 +85,12 @@ import { WarehouseService } from './warehouse.service';
           [(visible)]="warehouseDialogVisible"
           (onHide)="cancelEditWarehouse()"
           [modal]="true"
-          [style]="{ width: '34rem' }"
+          [style]="{ width: '34rem', 'max-height': '90vh' }"
+          [contentStyle]="{ 'overflow-y': 'auto' }"
           [header]="editingWarehouseId() ? 'Edit Warehouse' : 'New Warehouse'"
         >
           <p class="warehouse-page__hint">Warehouses represent physical or logical storage sites used across inventory and purchasing.</p>
-          <form [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()" class="warehouse-page__form">
+          <form id="warehouse-form" [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()" class="warehouse-page__form">
             <div class="warehouse-page__section-title">Classification</div>
             <div class="warehouse-page__grid-2">
               @if (!editingWarehouseId()) {
@@ -157,19 +158,21 @@ import { WarehouseService } from './warehouse.service';
                 <input pInputText formControlName="capacityNotes" />
               </label>
             </div>
-
+          </form>
+          <ng-template #footer>
             <div class="warehouse-page__form-actions">
               @if (editingWarehouseId()) {
                 <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="warehouseDialogVisible.set(false)" />
               }
               <p-button
                 type="submit"
+                form="warehouse-form"
                 [loading]="creatingWarehouse()"
                 [disabled]="warehouseForm.invalid"
                 [label]="editingWarehouseId() ? 'Save Changes' : 'Add Warehouse'"
               />
             </div>
-          </form>
+          </ng-template>
         </p-dialog>
 
         <p-card>

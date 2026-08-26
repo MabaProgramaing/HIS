@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 31)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 32)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -25,7 +25,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 29. Issue Stock structured department destination + lot/expiry capture — **done, see below**.
 30. Print for Purchase Order, Goods Receipt, Cycle Count sheet — **done, see below**.
 31. Bilingual (ArabicName) data-layer parity for Warehouse, WarehouseLocation, Supplier — **done, see below**.
-32. (not yet started)
+32. Item list columns (Barcode/ArabicName) + Warehouse dialog scroll fix — **done, see below**.
 33. (not yet started)
 34. (not yet started)
 35. (not yet started)
@@ -234,6 +234,33 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 32 of the third roadmap: Item list columns + Warehouse dialog scroll fix.**
+  - **Part 1 (item list columns)**: `Item.Barcode` and `Item.ArabicName` already existed with real
+    data but were not surfaced on `item-list.page.ts`'s table. The table already has 6 columns
+    (Code, Name, Category, UOM, Status, Actions); adding 2 more full columns would have made it
+    uncomfortably wide, and Arabic text in particular needs its own visual treatment rather than
+    squeezing into a narrow generic column. Chose the **combined secondary-text** approach instead:
+    a small muted line under the item name showing `Barcode: <code>` and/or the Arabic name (styled
+    with the shared `gl-rtl-field` class for correct RTL rendering), separated by a middle dot when
+    both are present, and omitted entirely when neither value exists (no "—" clutter for the common
+    case of items with no barcode). This keeps the table's column count and width unchanged while
+    still surfacing both fields inline where they're contextually relevant to the item's identity.
+  - **Part 2 (warehouse dialog scroll fix)**: the Warehouse create/edit dialog (`warehouse-list.page.ts`)
+    already had its fields grouped into "Classification"/"Location"/"Management" sections from Phase
+    13, so no re-grouping was needed. Added `[style]="{ ..., 'max-height': '90vh' }"` plus
+    `[contentStyle]="{ 'overflow-y': 'auto' }"` (both confirmed as real PrimeNG 22 `Dialog` inputs via
+    `node_modules/primeng/types/primeng-dialog.d.ts`) so only the field content scrolls on short
+    screens. The Save/Cancel actions were moved out of the scrollable `<form>` into PrimeNG's native
+    `#footer` ng-template (rendered outside the dialog's content region, so it never scrolls out of
+    view), with the form given `id="warehouse-form"` and the submit button wired via the standard
+    HTML `form="warehouse-form"` attribute so `(ngSubmit)` still fires correctly from outside the
+    `<form>` element. The WarehouseLocation dialog on the same page was reviewed but left as a plain
+    (non-scrolling) dialog — it has only 3 fields (Code, Name, Arabic Name) and does not risk
+    overflowing even on small screens.
+  - **Verification**: `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache`
+    — lint clean, 2/2 tests passing, production build succeeded with no `anyComponentStyle` budget
+    warnings (styles bundle 16.35 kB total; no single component stylesheet flagged).
 
 - **Phase 31 of the third roadmap: Bilingual (ArabicName) data-layer parity for Warehouse,
   WarehouseLocation, Supplier.** `Item`, `ItemCategory`, and `UnitOfMeasure` have had full bilingual

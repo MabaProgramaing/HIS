@@ -41,6 +41,15 @@
   color: var(--gl-color-text);
 }
 
+.item-list__meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+  margin-top: var(--gl-space-1);
+}
+
 .item-list__empty {
   @include page.empty-state;
 }
