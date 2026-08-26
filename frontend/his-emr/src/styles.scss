@@ -583,6 +583,35 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   grid-column: 1 / -1;
 }
 
+// --- Critical labs worklist ------------------------------------------------
+
+.critical-labs {
+  @include layout.page;
+}
+
+.critical-labs__header {
+  @include layout.page-header;
+}
+
+.critical-labs__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.critical-labs__row {
+  @include layout.clickable-row;
+}
+
+.critical-labs__mrn {
+  @include layout.code-cell;
+}
+
+.critical-labs__empty {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
 // --- EMR dashboard ---------------------------------------------------------
 
 .emr-dashboard {
@@ -610,6 +639,15 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
 
   &--attention {
     border-inline-start: 4px solid var(--gl-color-danger);
+  }
+
+  &--link {
+    cursor: pointer;
+    transition: background-color 0.1s ease;
+
+    &:hover {
+      background: var(--gl-color-surface);
+    }
   }
 }
 

@@ -69,3 +69,16 @@ export const LABORATORY_DOMAIN_OPTIONS: LaboratoryDomain[] = [
   'MolecularDiagnostics',
   'Other',
 ];
+
+export interface CriticalLabWorklistItem {
+  id: string;
+  patientId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  mrn: string;
+  testName: string;
+  numericResult: number | null;
+  textResult: string | null;
+  unit: string | null;
+  resultedAt: string | null;
+}

@@ -3,6 +3,7 @@ using GreenLand.Application.Features.Emr.LaboratoryResults.Commands.AcknowledgeC
 using GreenLand.Application.Features.Emr.LaboratoryResults.Commands.CorrectLaboratoryResult;
 using GreenLand.Application.Features.Emr.LaboratoryResults.Commands.RecordLaboratoryResult;
 using GreenLand.Application.Features.Emr.LaboratoryResults.Commands.VerifyLaboratoryResult;
+using GreenLand.Application.Features.Emr.LaboratoryResults.Queries.GetCriticalLabWorklist;
 using GreenLand.Application.Features.Emr.LaboratoryResults.Queries.ListLaboratoryResultsForOrder;
 using GreenLand.Application.Features.Emr.LaboratoryResults.Queries.ListLaboratoryResultsForPatient;
 using MediatR;
@@ -17,6 +18,13 @@ namespace GreenLand.API.Controllers.Emr;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class LaboratoryResultsController(ISender sender) : ControllerBase
 {
+    [HttpGet("critical-worklist")]
+    public async Task<IActionResult> GetCriticalWorklist(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetCriticalLabWorklistQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(Guid patientId, [FromQuery] Guid? afterId, [FromQuery] int pageSize, CancellationToken cancellationToken)
     {

@@ -43,10 +43,14 @@ import { EmrDashboard, EncounterTrendPoint, EmrDashboardService } from './emr-da
               <span class="emr-dashboard__stat-hint">Started since midnight (UTC)</span>
             </section>
 
-            <section class="emr-dashboard__stat" [class.emr-dashboard__stat--attention]="d.unacknowledgedCriticalLabs > 0">
+            <section
+              class="emr-dashboard__stat emr-dashboard__stat--link"
+              [class.emr-dashboard__stat--attention]="d.unacknowledgedCriticalLabs > 0"
+              routerLink="/critical-labs"
+            >
               <span class="emr-dashboard__stat-value">{{ d.unacknowledgedCriticalLabs }}</span>
               <span class="emr-dashboard__stat-label">Critical Labs Awaiting Acknowledgement</span>
-              <span class="emr-dashboard__stat-hint">Critical results not yet acknowledged</span>
+              <span class="emr-dashboard__stat-hint">Open the worklist to acknowledge them</span>
             </section>
 
             <section class="emr-dashboard__stat" [class.emr-dashboard__stat--attention]="d.activeClinicalAlerts > 0">
