@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { forkJoin, of } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -86,6 +86,9 @@ import { PurchaseOrderService } from './purchase-order.service';
                     optionValue="id"
                     placeholder="Select supplier..."
                   />
+                  @if (isInvalid(form.controls.supplierId)) {
+                    <small class="purchase-order-form__field-error">Supplier is required.</small>
+                  }
                 </label>
 
                 <label class="purchase-order-form__field" for="po-form-warehouse">
@@ -98,6 +101,9 @@ import { PurchaseOrderService } from './purchase-order.service';
                     optionValue="id"
                     placeholder="Select warehouse..."
                   />
+                  @if (isInvalid(form.controls.warehouseId)) {
+                    <small class="purchase-order-form__field-error">Warehouse is required.</small>
+                  }
                 </label>
               </div>
 
@@ -124,6 +130,9 @@ import { PurchaseOrderService } from './purchase-order.service';
                           {{ itemLabel(option) }}
                         </ng-template>
                       </p-select>
+                      @if (isInvalid(line.get('itemId'))) {
+                        <small class="purchase-order-form__field-error">Item is required.</small>
+                      }
                     </label>
 
                     <label class="purchase-order-form__checkbox" [attr.for]="'po-form-line-cartons-' + i">
@@ -140,6 +149,9 @@ import { PurchaseOrderService } from './purchase-order.service';
                           type="number"
                           formControlName="orderedQuantityInCartons"
                         />
+                        @if (isInvalid(line.get('orderedQuantityInCartons'))) {
+                          <small class="purchase-order-form__field-error">Quantity must be greater than 0.</small>
+                        }
                       </label>
                       @if (!itemHasCartonFactor(i)) {
                         <span class="purchase-order-form__error">This item has no units-per-carton conversion factor.</span>
@@ -148,6 +160,9 @@ import { PurchaseOrderService } from './purchase-order.service';
                       <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-' + i">
                         Quantity
                         <input [id]="'po-form-line-qty-' + i" pInputText type="number" formControlName="orderedQuantity" />
+                        @if (isInvalid(line.get('orderedQuantity'))) {
+                          <small class="purchase-order-form__field-error">Quantity must be greater than 0.</small>
+                        }
                       </label>
                     }
 
@@ -161,6 +176,9 @@ import { PurchaseOrderService } from './purchase-order.service';
                         formControlName="bonusQuantity"
                         placeholder="Optional free stock"
                       />
+                      @if (isInvalid(line.get('bonusQuantity'))) {
+                        <small class="purchase-order-form__field-error">Bonus quantity cannot be negative.</small>
+                      }
                     </label>
 
                     <p-button
@@ -308,6 +326,10 @@ export class PurchaseOrderFormPage {
       },
       error: () => this.toastService.error('Failed to load purchase order.'),
     });
+  }
+
+  protected isInvalid(control: AbstractControl | null): boolean {
+    return !!control && control.invalid && (control.dirty || control.touched);
   }
 
   protected itemLabel(item: Item | undefined): string {

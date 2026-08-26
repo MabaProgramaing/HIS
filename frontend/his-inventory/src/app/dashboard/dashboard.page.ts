@@ -177,7 +177,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           <div class="dashboard__chart-card">
             <h2 class="dashboard__chart-title">Top Consumed Items</h2>
             <p class="dashboard__chart-caption">Top 10 items by quantity issued, last 3 months.</p>
-            @if (!chartsLoading() && topConsumedItemsData().length > 0) {
+            @if (!topConsumedItemsLoading() && topConsumedItemsData().length > 0) {
               <div class="dashboard__chart-canvas-wrap">
                 <gl-simple-chart
                   type="bar"
@@ -187,7 +187,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   color="#3b82f6"
                 />
               </div>
-            } @else if (!chartsLoading()) {
+            } @else if (!topConsumedItemsLoading()) {
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-chart-bar" aria-hidden="true"></i></span>
                 <p class="inventory-empty__title">No consumption yet</p>
@@ -199,7 +199,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           <div class="dashboard__chart-card">
             <h2 class="dashboard__chart-title">Consumption Trend</h2>
             <p class="dashboard__chart-caption">Total quantity issued per month, last 12 months.</p>
-            @if (!chartsLoading() && consumptionTrendData().length > 0) {
+            @if (!consumptionTrendLoading() && consumptionTrendData().length > 0) {
               <div class="dashboard__chart-canvas-wrap">
                 <gl-simple-chart
                   type="line"
@@ -209,7 +209,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   color="#059669"
                 />
               </div>
-            } @else if (!chartsLoading()) {
+            } @else if (!consumptionTrendLoading()) {
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
                 <p class="inventory-empty__title">No consumption yet</p>
@@ -221,7 +221,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           <div class="dashboard__chart-card dashboard__chart-card--wide">
             <h2 class="dashboard__chart-title">Stock Movement by Warehouse</h2>
             <p class="dashboard__chart-caption">Total inbound and outbound quantity per warehouse, last 3 months.</p>
-            @if (!chartsLoading() && stockMovementInboundData().length > 0) {
+            @if (!stockMovementLoading() && stockMovementInboundData().length > 0) {
               <div class="dashboard__chart-split">
                 <div>
                   <p class="dashboard__chart-subcaption">Inbound</p>
@@ -248,7 +248,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   </div>
                 </div>
               </div>
-            } @else if (!chartsLoading()) {
+            } @else if (!stockMovementLoading()) {
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-warehouse" aria-hidden="true"></i></span>
                 <p class="inventory-empty__title">No stock movement yet</p>
@@ -292,7 +292,9 @@ export class DashboardPage {
   protected readonly pendingCycleCountCount = signal(0);
   protected readonly posAwaitingApprovalCount = signal(0);
 
-  protected readonly chartsLoading = signal(true);
+  protected readonly topConsumedItemsLoading = signal(true);
+  protected readonly consumptionTrendLoading = signal(true);
+  protected readonly stockMovementLoading = signal(true);
   protected readonly topConsumedItems = signal<TopConsumedItemsReport | null>(null);
   protected readonly consumptionTrend = signal<ConsumptionTrendReport | null>(null);
   protected readonly stockMovement = signal<StockMovementByWarehouseReport | null>(null);
@@ -406,38 +408,32 @@ export class DashboardPage {
   }
 
   protected loadCharts(): void {
-    this.chartsLoading.set(true);
-
-    let remaining = 3;
-    const done = () => {
-      remaining -= 1;
-      if (remaining === 0) {
-        this.chartsLoading.set(false);
-      }
-    };
+    this.topConsumedItemsLoading.set(true);
+    this.consumptionTrendLoading.set(true);
+    this.stockMovementLoading.set(true);
 
     this.dashboardService.getTopConsumedItems(10, 3).subscribe({
       next: (report) => {
         this.topConsumedItems.set(report);
-        done();
+        this.topConsumedItemsLoading.set(false);
       },
-      error: () => done(),
+      error: () => this.topConsumedItemsLoading.set(false),
     });
 
     this.dashboardService.getConsumptionTrend(12).subscribe({
       next: (report) => {
         this.consumptionTrend.set(report);
-        done();
+        this.consumptionTrendLoading.set(false);
       },
-      error: () => done(),
+      error: () => this.consumptionTrendLoading.set(false),
     });
 
     this.dashboardService.getStockMovementByWarehouse(3).subscribe({
       next: (report) => {
         this.stockMovement.set(report);
-        done();
+        this.stockMovementLoading.set(false);
       },
-      error: () => done(),
+      error: () => this.stockMovementLoading.set(false),
     });
   }
 }

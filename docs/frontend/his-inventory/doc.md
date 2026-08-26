@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 32)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 34)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -26,8 +26,8 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 30. Print for Purchase Order, Goods Receipt, Cycle Count sheet — **done, see below**.
 31. Bilingual (ArabicName) data-layer parity for Warehouse, WarehouseLocation, Supplier — **done, see below**.
 32. Item list columns (Barcode/ArabicName) + Warehouse dialog scroll fix — **done, see below**.
-33. (not yet started)
-34. (not yet started)
+33. Purchase Order form validation UX + dashboard chart loading-flag split — **done, see below**.
+34. Client-side permission awareness (foundation) — **done, see below**.
 35. (not yet started)
 36. (not yet started)
 37. (not yet started)
@@ -234,6 +234,99 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 34 of the third roadmap: Client-side permission awareness (foundation).** FOUNDATION ONLY
+  — this phase builds the mechanism only; no button anywhere in the app is gated yet. Phase 35
+  (dispatched separately, next) does the actual button-by-button rollout.
+  - **Backend claim shape found first, no guessing**: `JwtTokenService.GenerateAccessToken`
+    (`backend/src/Infrastructure/GreenLand.Identity/Auth/JwtTokenService.cs`) emits one
+    `Claim(GreenLandClaimTypes.Permission, p)` per permission code — i.e. multiple JWT claims all
+    using the literal claim type string `"permission"` (`GreenLandClaimTypes.Permission`,
+    `backend/.../Constants/GreenLandClaimTypes.cs`), not a single JSON-array/CSV-string claim.
+  - **The frontend mechanism to read this already existed** — found on inspection, not built from
+    scratch: `frontend/his-shared/src/lib/auth/jwt.util.ts`'s `getPermissionsFromToken()` already
+    decodes the JWT payload (base64url + `JSON.parse`, no library dependency) and normalizes the
+    `permission` claim (handles both the array-shape `decodeJwtPayload` type declares and a lone
+    string, defensively) into a `string[]`. `AuthService.toSession()`
+    (`frontend/his-shared/src/lib/auth/auth.service.ts`) already calls it on every login, MFA
+    completion, passkey login, and silent/proactive token refresh, storing the result on
+    `CurrentUser.permissions` (`frontend/his-shared/src/lib/models/current-user.model.ts`), which is
+    exposed as the `AuthService.currentUser` signal. A route-level `permissionGuard`
+    (`frontend/his-shared/src/lib/auth/permission.guard.ts`) already consumed this for whole-page
+    gating. What was missing was a convenient, template-friendly per-button permission check —
+    that's this phase's actual deliverable.
+  - **New `PermissionService`** at
+    `frontend/his-shared/src/lib/services/permission/permission.service.ts`, following the exact
+    `DirectionService` convention (`lib/services/<name>/<name>.service.ts`, `providedIn: 'root'`,
+    signal-based state). Exposes `permissions = computed<ReadonlySet<string>>(...)` derived directly
+    from `AuthService.currentUser().permissions`, and `hasPermission(code: string): boolean`. No
+    token decoding happens in this service itself — it reads the already-decoded set `AuthService`
+    maintains, so there is exactly one place in the codebase that touches the raw JWT.
+  - **Token-refresh strategy**: no separate refresh hook needed. Because `permissions` is a
+    `computed()` over `AuthService.currentUser` (itself a signal reassigned by `applySession()` on
+    every refresh), `PermissionService` re-derives automatically the instant the token changes —
+    no caching-with-manual-invalidation logic was written, and none is needed.
+  - **Pattern chosen: plain method call inside `@if`, not a structural directive.** Surveyed
+    conditional rendering across `his-inventory`/`his-hr` templates (e.g.
+    `audit-log.page.ts`, `issues-list.page.ts`) — every conditional in this codebase is a bare
+    `@if (someSignalOrMethod())` call against a component/service member, never a custom structural
+    directive. Introducing `*glHasPermission` would be inconsistent with the codebase's post-`*ngIf`
+    templates and adds no value modern `@if` doesn't already give for a single boolean check. Phase
+    35's rollout is expected to read `@if (permissionService.hasPermission('inventory:items:write')) { <gl-button>Edit</gl-button> }` directly in templates.
+  - **Exported** from the `his-shared` public barrel (`frontend/his-shared/src/index.ts`), alongside
+    `DirectionService`.
+  - **Testing**: `permission.service.spec.ts` stubs `AuthService` with a plain
+    `{ currentUser: signal(...) }` object (no HttpClient/TestBed auth wiring needed since
+    `PermissionService` only reads the signal) and covers: a user with a known permission set
+    returns `true`/`false` correctly per code; a `null` current user (not logged in) returns
+    `false` for every check without throwing, and `permissions().size === 0`.
+  - **Explicitly not done in this phase**: no button, page, or menu item anywhere in the app was
+    touched — `git status --short` after this phase shows only the new service file, its spec, and
+    the barrel-export line addition. No backend change (the claim already existed and is correct).
+    No structural directive, no role-management UI.
+  - **Verification**: `nx run-many --target=lint,test,build --projects=his-inventory,his-shared
+    --skip-nx-cache` — all green: both projects' lint clean, `his-shared` test suite 3
+    suites/12 tests passing (including the 2 new `PermissionService` tests),
+    `his-inventory` test suite 1 suite/2 tests passing, both projects' production builds succeed
+    with no component-style budget warnings.
+
+- **Phase 33 of the third roadmap: Purchase Order form validation UX + dashboard chart loading-flag split.**
+  - **Part 1 (PO form validation UX)**: `purchase-order-form.page.ts` had zero inline field-level
+    error messages — a required field left blank or an invalid quantity just silently disabled the
+    submit button with no explanation. Searched the whole `his-inventory` app first for an existing
+    inline-validation pattern (`p-error`, `ng-invalid`/`touched`-gated error `<span>`/`<small>`,
+    etc.) and found none anywhere — no other form in this codebase surfaces field errors inline. Built
+    a new pattern following the standard Angular/PrimeNG (v22) convention: a `isInvalid(control)`
+    helper (`control.invalid && (control.dirty || control.touched)`) plus a `<small
+    class="purchase-order-form__field-error">` shown conditionally under the field, styled to match
+    the form's existing `--gl-color-danger` error color (reusing the same token the form's
+    pre-existing carton-factor warning already used). Messages added to: Supplier (required),
+    Warehouse (required), and per line: Item (required), Quantity/Quantity-in-cartons (must be > 0,
+    whichever mode the line is in), and Bonus Quantity (cannot be negative) — this exact set matches
+    the `Validators` actually attached in `createLineGroup()`/the top-level `form` group, no
+    validation rules were invented or changed. Applies uniformly to lines added by Phase 27's
+    edit-mode add/remove-line commands since they reuse the same `createLineGroup()` factory.
+  - **Part 2 (dashboard chart loading-flag split)**: `dashboard.page.ts` had one shared
+    `chartsLoading()` signal gating all 3 chart widgets, so a slow query for one chart kept the other
+    two stuck in a loading state even after their own data had already arrived. Replaced it with three
+    independent signals — `topConsumedItemsLoading()`, `consumptionTrendLoading()`,
+    `stockMovementLoading()` — matching the existing per-chart data-signal naming
+    (`topConsumedItems`/`consumptionTrend`/`stockMovement`). `loadCharts()`'s three `subscribe()`
+    calls each now set their own signal to `false` independently in both `next` and `error` (no more
+    shared `remaining`/`done()` counter), and each chart's template `@if` blocks now check only their
+    own loading signal instead of the shared one. Verified by code inspection: traced each of the 3
+    `dashboardService.get*()` subscriptions end-to-end and confirmed no signal write references
+    another chart's loading state, and confirmed the empty-state `@else if` branch for each chart is
+    still gated on that same chart's own loading signal so it only renders once that chart's own
+    query has actually settled (not when the other two settle). Did not spin up a dev server with an
+    artificial per-endpoint delay for a live run — the wiring is a direct 1:1 mechanical split of
+    already-correct per-chart logic (each chart already had its own data signal and its own
+    subscribe/error handling; only the `remaining`-counter loading flag was shared), so code
+    inspection alone was conclusive here.
+  - Verification: `npx nx run-many --target=lint,test,build --projects=his-inventory
+    --skip-nx-cache` — lint clean, existing test suite passes unchanged (dashboard/PO-form pages have
+    no dedicated spec files to update), production build succeeds with no `anyComponentStyle` budget
+    warnings.
 
 - **Phase 32 of the third roadmap: Item list columns + Warehouse dialog scroll fix.**
   - **Part 1 (item list columns)**: `Item.Barcode` and `Item.ArabicName` already existed with real
