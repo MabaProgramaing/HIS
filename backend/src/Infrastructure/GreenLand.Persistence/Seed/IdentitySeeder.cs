@@ -92,7 +92,8 @@ public static class IdentitySeeder
         ("emr:pregnancy:write", "Create and conclude pregnancy records."),
         ("emr:alerts:read", "View patient clinical decision-support alerts."),
         ("emr:alerts:write", "Acknowledge and override clinical decision-support alerts."),
-        ("emr:patients:break-glass", "Record an explicit, audited emergency break-glass access to a patient record.")
+        ("emr:patients:break-glass", "Record an explicit, audited emergency break-glass access to a patient record."),
+        ("emr:dashboard:read", "View the EMR dashboard's cross-patient operational counts.")
     ];
 
     private static readonly (string Code, string Description)[] HrPermissions =

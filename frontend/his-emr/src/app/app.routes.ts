@@ -8,6 +8,7 @@ export const appRoutes: Route[] = [
     data: { permission: 'module:emr' },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'patients' },
+      { path: 'dashboard', loadComponent: () => import('./dashboard/emr-dashboard.page').then((m) => m.EmrDashboardPage) },
       { path: 'patients', loadComponent: () => import('./patients/patient-list.page').then((m) => m.PatientListPage) },
       { path: 'patients/new', loadComponent: () => import('./patients/patient-form.page').then((m) => m.PatientFormPage) },
       {
