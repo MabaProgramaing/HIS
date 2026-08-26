@@ -123,6 +123,52 @@ public class CustomerPaymentTests
     }
 
     [Fact]
+    public void RefundCredit_WithinRemainingCredit_RecordsRefundWithoutChangingAmountOrUnappliedAmount()
+    {
+        var payment = CreateAdvance();
+        var cashAccountId = Guid.NewGuid();
+
+        payment.RefundCredit(cashAccountId, 120m);
+
+        Assert.Equal(300m, payment.Amount);
+        Assert.Equal(300m, payment.UnappliedAmount);
+        Assert.Equal(180m, payment.RemainingCredit);
+        var refund = Assert.Single(payment.Refunds);
+        Assert.Equal(cashAccountId, refund.CashAccountId);
+        Assert.Equal(120m, refund.Amount);
+        Assert.Equal(payment.Id, refund.CustomerPaymentId);
+    }
+
+    [Fact]
+    public void RefundCredit_ExceedingRemainingCredit_Throws()
+    {
+        var payment = CreateAdvance();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => payment.RefundCredit(Guid.NewGuid(), 301m));
+    }
+
+    [Fact]
+    public void RefundCredit_AfterCreditAlreadyApplied_OnlyAllowsWhatRemains()
+    {
+        var payment = CreateAdvance();
+        payment.ApplyCredit(Guid.NewGuid(), 200m);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => payment.RefundCredit(Guid.NewGuid(), 101m));
+
+        payment.RefundCredit(Guid.NewGuid(), 100m);
+        Assert.Equal(0m, payment.RemainingCredit);
+    }
+
+    [Fact]
+    public void Cancel_PaymentWithRefundIssued_Throws()
+    {
+        var payment = CreateAdvance();
+        payment.RefundCredit(Guid.NewGuid(), 50m);
+
+        Assert.Throws<InvalidOperationException>(() => payment.Cancel());
+    }
+
+    [Fact]
     public void Create_WithEmptyJournalEntryId_Throws()
     {
         Assert.Throws<ArgumentException>(() =>

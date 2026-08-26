@@ -17,7 +17,7 @@ public sealed class ListCustomerPaymentsQueryHandler(IApplicationDbContext dbCon
 {
     public async Task<Result<IReadOnlyList<CustomerPaymentDto>>> Handle(ListCustomerPaymentsQuery request, CancellationToken cancellationToken)
     {
-        var query = dbContext.CustomerPayments.AsNoTracking().Include(p => p.Allocations).Include(p => p.CreditApplications).AsQueryable();
+        var query = dbContext.CustomerPayments.AsNoTracking().Include(p => p.Allocations).Include(p => p.CreditApplications).Include(p => p.Refunds).AsQueryable();
 
         if (request.CustomerId is { } customerId)
             query = query.Where(p => p.CustomerId == customerId);

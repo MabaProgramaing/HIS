@@ -54,7 +54,7 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip -- record an advance with no invoice yet, and later apply its remaining credit against a real invoice (spec §80, §14), each posting its own balanced entry (spec §78 Payment Engine); still no line items/tax, no Overpaid/Refunded status or Refund Engine, no aging/credit-limit enforcement, no supplier credit notes/reconciliation (spec §14) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81), no aging/credit-limit enforcement, no supplier credit notes/reconciliation (spec §14) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
@@ -870,6 +870,73 @@ comparative/period-over-period/year-over-year reports, General Ledger/Account Le
 Statement drill-down views, and Opening Balances (spec §5) / Period-End Closing (§116-119) -- the
 actual fix for the Balance Sheet's documented limitation, still a separate, larger undertaking.
 
+## Vertical slice done end-to-end: Customer/Supplier Advance Refunds (Refund Engine, scoped)
+
+The seventeenth slice: spec §81's Refund Engine, scoped down to the one piece that's reachable
+without new domain modeling -- paying a previously-recorded advance's remaining credit back out as
+cash instead of ever applying it to an invoice. `CustomerPayment.Cancel`'s own doc comment has said
+"Not a refund (spec §81 Refund Engine)" since the Payment Cancellation slice, so this was a planned
+gap, not a new idea. Full-blown Sales Return / Purchase Return (also listed in §81) are out of scope
+-- they need an actual returns workflow against posted invoices, a materially bigger feature.
+
+- **`CustomerPaymentRefund`/`SupplierPaymentRefund`** (new child entities, mirroring
+  `CustomerPaymentCreditApplication`'s shape): record which cash account the money went out through
+  and how much. Deliberately a THIRD sibling collection alongside `Allocations` and
+  `CreditApplications`, not a variant of either -- an application draws credit down into a
+  receivable/payable, a refund draws it down out of the business as cash, and (like the
+  Allocations/CreditApplications split before it) each posts its own independent Journal Entry that
+  `Cancel` doesn't know how to unwind, so `Cancel` now also rejects once any `Refunds` exist.
+- **`RemainingCredit`** extended to `UnappliedAmount - CreditApplications.Sum - Refunds.Sum`, so a
+  payment's available credit correctly reflects both ways it can be drawn down.
+- **`RefundCustomerCreditCommand`/`RefundSupplierCreditCommand`**: mirror `ApplyCustomerCredit`/
+  `ApplySupplierCredit` exactly, swapping "settle an invoice" for "pay cash out." AR posts Dr the
+  advance account, Cr the caller-chosen cash account (reversing the advance's own Dr Cash/Cr Advance
+  entry); AP posts the opposite (Dr Cash, Cr the advance account) -- same debit/credit mirroring
+  convention as every AR/AP pair before it. Reused the existing `billing:customer-payments:write` /
+  `billing:supplier-payments:write` permissions, no new permission needed. Hit the same EF Core
+  Added-vs-Modified gotcha the Apply Credit slice hit and documented (adding a child to an
+  already-persisted aggregate needs an explicit `dbContext.CustomerPaymentRefunds.Add(...)` /
+  `SupplierPaymentRefunds.Add(...)` call to avoid a spurious concurrency exception) -- this time
+  recognized immediately from memory rather than re-diagnosed from scratch.
+- **A real bug caught by live curl verification, not by the test suite**: after building the domain
+  and command-handler side correctly (confirmed working via a fresh advance/refund/over-refund/
+  cancel-rejected round trip against the live API), the *list* endpoint's `remainingCredit` field
+  still showed the pre-refund amount. Root cause: `ListCustomerPaymentsQueryHandler`/
+  `ListSupplierPaymentsQueryHandler` `.Include()` the `Allocations` and `CreditApplications`
+  navigations for the exact same reason -- `RemainingCredit` is computed by reading the entity's own
+  private backing fields, and an EF query that doesn't `Include` a collection silently loads it as
+  empty rather than erroring, so the computed property quietly returns a wrong, too-high number
+  instead of failing loudly. Neither list handler's test suite had *any* `RemainingCredit` assertion
+  before this slice, meaning the identical gap already existed for `CreditApplications` and had
+  never been caught. Fixed by adding `.Include(p => p.Refunds)` to both list handlers, and added a
+  regression test to each list handler's test file (an advance with a refund issued, asserting the
+  DTO's `RemainingCredit` nets it out) precisely so this class of "list handler doesn't Include a
+  collection a computed property depends on" bug gets caught by `dotnet test` next time, not by a
+  live curl call.
+- **Verified for real**: `dotnet build`/`dotnet test` clean (Domain 572/572 -- 7 new; Application
+  501/501 -- 11 new: 4 AR refund-handler tests, 3 AP refund-handler tests, 2 cancel-blocked-by-
+  refund tests, 2 list-handler regression tests for the bug above). Migration `AddPaymentRefunds`
+  applied against the live Postgres database (`CustomerPaymentRefunds`/`SupplierPaymentRefunds`
+  tables confirmed present via `psql`). Full live round trip against the running API on both AR and
+  AP: recorded a real advance, refunded part of its credit, confirmed the posted Journal Entry's
+  debit/credit lines matched the expected direction exactly, confirmed the list endpoint's
+  `remainingCredit` reflected the refund (300 = 500 - 200 on AR; 150 = 300 - 150 on AP) after the fix
+  above, confirmed over-refunding the remainder is rejected, and confirmed cancelling an advance
+  after a refund was issued against it is now rejected (`CustomerPayment.HasRefunds` /
+  `SupplierPayment.HasRefunds`). `nx run his-billing:build:development` clean, both payment screens
+  gained a "Refund Credit" card alongside "Apply Existing Credit," and the advance card's stale "not
+  supported yet" copy (predating the Apply Credit slice) was corrected while in the area.
+- Browser click-through not attempted, same environment reason as the last six slices. Test data
+  from the live verification (one AR advance/refund pair, one AP advance/refund pair) was left in
+  place rather than deleted -- consistent with every prior slice's live-verification data this
+  session, these are real, correctly-posted ledger entries with no delete path (only `Cancel`, which
+  is now correctly rejected for these specific records), not disposable scratch rows.
+
+**Not** part of this slice: Sales Return, Purchase Return, Overpaid/Refunded/Partially Refunded
+payment *statuses* (spec §79 lists these; this system still only has Posted/Cancelled), refunding a
+normal allocated payment (as opposed to unapplied advance credit) back to a customer/supplier, and
+any Recurring Transactions (§82) or further Refund Engine automation.
+
 ## Session log
 
 ### 2026-08-25
@@ -1349,3 +1416,45 @@ actual fix for the Balance Sheet's documented limitation, still a separate, larg
   (b) FX gain/loss + revaluation (still blocked on AR/AP staying base-currency-only), or (c) Step 10
   (Inventory accounting integration, needs a Valuation Architecture first) or Step 11 (Sales),
   continuing Phase 2 breadth -- final choice deferred to next session.
+
+### 2026-08-26 (continued)
+- Took candidate (b) from directly above only in the sense of continuing AR/AP breadth, but chose
+  Refund Engine (spec §81) over FX gain/loss and Step 10/11 -- `CustomerPayment.Cancel`'s own doc
+  comment had said "Not a refund (spec §81 Refund Engine)" since the Payment Cancellation slice
+  several sessions back, marking this as a known, deliberately-deferred gap rather than a new idea,
+  and it was reachable without new domain modeling (same shape as the already-proven Apply Credit
+  slice, just paying cash out instead of settling an invoice).
+- Scoped down to exactly the reachable piece: refunding an advance's *unapplied credit* back to cash.
+  Left out Sales Return/Purchase Return (also under spec §81) since those need an actual returns
+  workflow against posted invoices with line items -- a materially bigger feature, not a small
+  extension of what already exists.
+- Added `CustomerPaymentRefund`/`SupplierPaymentRefund` as a third sibling collection alongside
+  `Allocations` and `CreditApplications` (not a variant of either), for the same reason those two are
+  already kept separate: each posts its own independent Journal Entry that `Cancel` doesn't know how
+  to reverse, so `Cancel` now also rejects once refunds exist.
+- Hit the exact same EF Core Added-vs-Modified gotcha the Apply Credit slice hit and documented
+  (adding a child to an already-persisted aggregate needs an explicit `dbContext.<Set>.Add(...)` call)
+  -- recognized and fixed immediately this time from the earlier slice's own code comment, rather
+  than re-diagnosed from a `DbUpdateConcurrencyException` from scratch. The documentation paid off.
+- Caught a real, live bug via curl verification that the test suite had never caught: after building
+  everything correctly, the *list* endpoint's `remainingCredit` field didn't reflect a refund just
+  issued. Root cause -- `ListCustomerPaymentsQueryHandler`/`ListSupplierPaymentsQueryHandler` never
+  `.Include()`d the `Refunds` navigation, so the entity's computed `RemainingCredit` property read an
+  empty collection and silently returned a wrong, too-high number instead of erroring. Neither list
+  handler had ever had a `RemainingCredit` assertion, meaning the identical gap already existed for
+  `CreditApplications` from the previous slice and had gone undetected this whole time. Fixed both
+  `.Include()` calls and added a regression test to each list handler specifically targeting this
+  class of bug, so it can't silently recur for a fourth credit-drawdown mechanism later.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 572/572 -- 7 new; Application 501/501
+  -- 11 new). Migration `AddPaymentRefunds` applied to the live Postgres database, confirmed via
+  `psql`. Full live round trip on both AR and AP against the running API: advance recorded, partial
+  refund posted with the correct debit/credit direction on each side, list endpoint's
+  `remainingCredit` verified correct after the fix above, over-refund rejected, and cancelling an
+  advance with a refund already issued against it rejected. `nx run his-billing:build:development`
+  clean, both payment screens gained a "Refund Credit" card.
+- Browser click-through not attempted, same environment reason as the last six slices.
+- Next-session candidates: (a) Cash Flow Statement (spec §6, the one Financial Statement still
+  meaningfully harder than a Trial Balance filter), (b) FX gain/loss + revaluation (still blocked on
+  AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a
+  Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth -- final choice
+  deferred to next session.

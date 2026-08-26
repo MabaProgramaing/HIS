@@ -7,6 +7,7 @@ import {
   CustomerPayment,
   RecordCustomerAdvanceRequest,
   RecordCustomerPaymentRequest,
+  RefundCustomerCreditRequest,
 } from './customer-payment.models';
 
 @Injectable({ providedIn: 'root' })
@@ -31,5 +32,9 @@ export class CustomerPaymentService {
 
   applyCredit(id: string, request: ApplyCustomerCreditRequest, idempotencyKey: string): Observable<{ journalEntryId: string }> {
     return this.apiClient.post<{ journalEntryId: string }>(`/billing/customer-payments/${id}/apply-credit`, request, idempotencyKey);
+  }
+
+  refundCredit(id: string, request: RefundCustomerCreditRequest, idempotencyKey: string): Observable<{ journalEntryId: string }> {
+    return this.apiClient.post<{ journalEntryId: string }>(`/billing/customer-payments/${id}/refund-credit`, request, idempotencyKey);
   }
 }

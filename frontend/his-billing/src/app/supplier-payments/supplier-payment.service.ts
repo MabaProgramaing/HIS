@@ -6,6 +6,7 @@ import {
   CancelSupplierPaymentRequest,
   RecordSupplierAdvanceRequest,
   RecordSupplierPaymentRequest,
+  RefundSupplierCreditRequest,
   SupplierPayment,
 } from './supplier-payment.models';
 
@@ -31,5 +32,9 @@ export class SupplierPaymentService {
 
   applyCredit(id: string, request: ApplySupplierCreditRequest, idempotencyKey: string): Observable<{ journalEntryId: string }> {
     return this.apiClient.post<{ journalEntryId: string }>(`/billing/supplier-payments/${id}/apply-credit`, request, idempotencyKey);
+  }
+
+  refundCredit(id: string, request: RefundSupplierCreditRequest, idempotencyKey: string): Observable<{ journalEntryId: string }> {
+    return this.apiClient.post<{ journalEntryId: string }>(`/billing/supplier-payments/${id}/refund-credit`, request, idempotencyKey);
   }
 }

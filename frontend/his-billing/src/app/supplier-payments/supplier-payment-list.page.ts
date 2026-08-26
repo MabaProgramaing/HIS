@@ -144,7 +144,7 @@ interface AllocationRow {
 
         @if (selectedSupplierId() !== null) {
           <p-card header="Record an Advance (On Account)">
-            <p class="spay-page__subtitle">A deposit or prepayment to this supplier with no invoice to apply it to yet -- posts Dr the account below, Cr Cash. Uses the supplier/period/cash account selected above. Applying this later against a future invoice is not supported yet; it only records the advance and shows it as "On Account" in the payment history below.</p>
+            <p class="spay-page__subtitle">A deposit or prepayment to this supplier with no invoice to apply it to yet -- posts Dr the account below, Cr Cash. Uses the supplier/period/cash account selected above. Its remaining credit can later be applied to an invoice or refunded back as cash, below.</p>
             <form [formGroup]="advanceForm" (ngSubmit)="saveAdvance()" class="spay-page__form">
               <div class="spay-page__row">
                 <label class="spay-page__field">
@@ -195,6 +195,36 @@ interface AllocationRow {
               <div class="spay-page__form-actions">
                 <span></span>
                 <p-button type="submit" [loading]="applyingCredit()" [disabled]="creditForm.invalid" label="Apply Credit" severity="secondary" />
+              </div>
+            </form>
+          </p-card>
+
+          <p-card header="Refund Credit">
+            <p class="spay-page__subtitle">Pay this supplier's remaining "on account" credit back out as cash instead of ever applying it to an invoice. Posts its own Journal Entry (Dr the cash account below, Cr the advance's account) -- the advance's own original entry is untouched.</p>
+            <form [formGroup]="refundForm" (ngSubmit)="saveRefund()" class="spay-page__form">
+              <div class="spay-page__row">
+                <label class="spay-page__field">
+                  Source Advance <span class="spay-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="sourcePaymentId" [options]="creditPayments()" optionLabel="number" optionValue="id" placeholder="Select advance...">
+                    <ng-template #selectedItem let-selected>{{ creditPaymentLabel(selected) }}</ng-template>
+                    <ng-template #item let-option>{{ creditPaymentLabel(option) }}</ng-template>
+                  </p-select>
+                </label>
+                <label class="spay-page__field">
+                  Cash / Bank Account <span class="spay-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                    <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                    <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                  </p-select>
+                </label>
+                <label class="spay-page__field">
+                  Amount <span class="spay-page__required" aria-hidden="true">*</span>
+                  <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
+                </label>
+              </div>
+              <div class="spay-page__form-actions">
+                <span></span>
+                <p-button type="submit" [loading]="refundingCredit()" [disabled]="refundForm.invalid" label="Refund Credit" severity="secondary" />
               </div>
             </form>
           </p-card>
@@ -299,6 +329,14 @@ export class SupplierPaymentListPage {
   protected readonly creditForm = this.formBuilder.nonNullable.group({
     sourcePaymentId: [null as string | null, Validators.required],
     purchaseInvoiceId: [null as string | null, Validators.required],
+    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+  });
+
+  protected readonly refundingCredit = signal(false);
+
+  protected readonly refundForm = this.formBuilder.nonNullable.group({
+    sourcePaymentId: [null as string | null, Validators.required],
+    cashAccountId: [null as string | null, Validators.required],
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
   });
 
@@ -510,6 +548,41 @@ export class SupplierPaymentListPage {
         error: (err) => {
           this.toastService.error(err?.error?.detail ?? 'Failed to apply credit.');
           this.applyingCredit.set(false);
+        },
+      });
+  }
+
+  protected saveRefund(): void {
+    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
+
+    if (this.refundForm.invalid || fiscalPeriodId === null) {
+      return;
+    }
+
+    const value = this.refundForm.getRawValue();
+
+    if (value.sourcePaymentId === null || value.cashAccountId === null || value.amount === null) {
+      return;
+    }
+
+    this.refundingCredit.set(true);
+
+    this.supplierPaymentService
+      .refundCredit(
+        value.sourcePaymentId,
+        { amount: value.amount, cashAccountId: value.cashAccountId, fiscalPeriodId, entryDate: today(), description: null },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Credit refunded.');
+          this.refundForm.reset({ sourcePaymentId: null, cashAccountId: null, amount: null });
+          this.refundingCredit.set(false);
+          this.loadPayments();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to refund credit.');
+          this.refundingCredit.set(false);
         },
       });
   }

@@ -2,6 +2,7 @@ using GreenLand.Application.Features.Billing.CustomerPayments.Commands.ApplyCust
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.CancelCustomerPayment;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerAdvance;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerPayment;
+using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RefundCustomerCredit;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Billing;
 using Microsoft.EntityFrameworkCore;
@@ -188,6 +189,27 @@ public class CancelCustomerPaymentCommandHandlerTests : IDisposable
 
         Assert.True(result.IsFailure);
         Assert.Equal("CustomerPayment.HasCreditApplications", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_AdvanceWithRefundAlreadyIssued_Fails()
+    {
+        var recordResult = await new RecordCustomerAdvanceCommandHandler(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider())
+            .Handle(new RecordCustomerAdvanceCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 10), _cashAccountId, _advanceAccountId, 300m, "Deposit"), CancellationToken.None);
+        Assert.True(recordResult.IsSuccess);
+        var advancePaymentId = recordResult.Value;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var refundResult = await new RefundCustomerCreditCommandHandler(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider())
+            .Handle(new RefundCustomerCreditCommand(advancePaymentId, 100m, _cashAccountId, _fiscalPeriodId, new DateOnly(2026, 1, 20), null), CancellationToken.None);
+        Assert.True(refundResult.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateCancelHandler().Handle(
+            new CancelCustomerPaymentCommand(advancePaymentId, _fiscalPeriodId, new DateOnly(2026, 1, 25), null), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("CustomerPayment.HasRefunds", result.FirstError.Code);
     }
 
     public void Dispose() => _fixture.Dispose();

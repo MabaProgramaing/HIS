@@ -42,8 +42,13 @@ public sealed class SupplierPayment : AuditableEntity
     /// <summary>Mirrors <see cref="CustomerPayment.CreditApplications"/> for the AP side.</summary>
     public IReadOnlyCollection<SupplierPaymentCreditApplication> CreditApplications => _creditApplications.AsReadOnly();
 
+    private readonly List<SupplierPaymentRefund> _refunds = [];
+
+    /// <summary>Mirrors <see cref="CustomerPayment.Refunds"/> for the AP side.</summary>
+    public IReadOnlyCollection<SupplierPaymentRefund> Refunds => _refunds.AsReadOnly();
+
     /// <summary>Mirrors <see cref="CustomerPayment.RemainingCredit"/> for the AP side.</summary>
-    public decimal RemainingCredit => UnappliedAmount - _creditApplications.Sum(a => a.Amount);
+    public decimal RemainingCredit => UnappliedAmount - _creditApplications.Sum(a => a.Amount) - _refunds.Sum(r => r.Amount);
 
     private SupplierPayment()
     {
@@ -126,6 +131,17 @@ public sealed class SupplierPayment : AuditableEntity
         _creditApplications.Add(application);
     }
 
+    /// <summary>Mirrors <see cref="CustomerPayment.RefundCredit"/> for the AP side.</summary>
+    public void RefundCredit(Guid cashAccountId, decimal amount)
+    {
+        if (amount > RemainingCredit)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot refund {amount} -- only {RemainingCredit} of credit remains on this payment.");
+
+        var refund = SupplierPaymentRefund.Create(cashAccountId, amount);
+        refund.AssignToPayment(Id);
+        _refunds.Add(refund);
+    }
+
     /// <summary>Mirrors <see cref="CustomerPayment.Cancel"/> for the AP side.</summary>
     public void Cancel()
     {
@@ -134,6 +150,9 @@ public sealed class SupplierPayment : AuditableEntity
 
         if (_creditApplications.Count > 0)
             throw new InvalidOperationException("Cannot cancel a payment that already has credit applied against an invoice.");
+
+        if (_refunds.Count > 0)
+            throw new InvalidOperationException("Cannot cancel a payment that already has a refund issued against it.");
 
         Status = SupplierPaymentStatus.Cancelled;
     }

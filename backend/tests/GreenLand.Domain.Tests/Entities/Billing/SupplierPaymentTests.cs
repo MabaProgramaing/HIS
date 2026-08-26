@@ -88,6 +88,38 @@ public class SupplierPaymentTests
     }
 
     [Fact]
+    public void RefundCredit_WithinRemainingCredit_RecordsRefund()
+    {
+        var payment = CreateAdvance();
+        var cashAccountId = Guid.NewGuid();
+
+        payment.RefundCredit(cashAccountId, 80m);
+
+        Assert.Equal(120m, payment.RemainingCredit);
+        var refund = Assert.Single(payment.Refunds);
+        Assert.Equal(cashAccountId, refund.CashAccountId);
+        Assert.Equal(80m, refund.Amount);
+        Assert.Equal(payment.Id, refund.SupplierPaymentId);
+    }
+
+    [Fact]
+    public void RefundCredit_ExceedingRemainingCredit_Throws()
+    {
+        var payment = CreateAdvance();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => payment.RefundCredit(Guid.NewGuid(), 201m));
+    }
+
+    [Fact]
+    public void Cancel_PaymentWithRefundIssued_Throws()
+    {
+        var payment = CreateAdvance();
+        payment.RefundCredit(Guid.NewGuid(), 50m);
+
+        Assert.Throws<InvalidOperationException>(() => payment.Cancel());
+    }
+
+    [Fact]
     public void Create_WithEmptyJournalEntryId_Throws()
     {
         Assert.Throws<ArgumentException>(() =>

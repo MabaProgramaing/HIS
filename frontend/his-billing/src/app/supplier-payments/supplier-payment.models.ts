@@ -59,3 +59,11 @@ export interface ApplySupplierCreditRequest {
   entryDate: string;
   description: string | null;
 }
+
+export interface RefundSupplierCreditRequest {
+  amount: number;
+  cashAccountId: string;
+  fiscalPeriodId: string;
+  entryDate: string;
+  description: string | null;
+}

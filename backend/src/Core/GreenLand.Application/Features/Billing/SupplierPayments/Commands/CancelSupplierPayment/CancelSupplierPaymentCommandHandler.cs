@@ -15,6 +15,7 @@ public sealed class CancelSupplierPaymentCommandHandler(IApplicationDbContext db
         var payment = await dbContext.SupplierPayments
             .Include(p => p.Allocations)
             .Include(p => p.CreditApplications)
+            .Include(p => p.Refunds)
             .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
 
         if (payment is null)
@@ -26,6 +27,10 @@ public sealed class CancelSupplierPaymentCommandHandler(IApplicationDbContext db
         if (payment.CreditApplications.Count > 0)
             return Result.Failure<Guid>(Error.Validation(
                 "SupplierPayment.HasCreditApplications", $"Cannot cancel payment '{payment.Number}' -- {payment.CreditApplications.Count} credit application(s) have already drawn against it."));
+
+        if (payment.Refunds.Count > 0)
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierPayment.HasRefunds", $"Cannot cancel payment '{payment.Number}' -- {payment.Refunds.Count} refund(s) have already been issued against it."));
 
         var originalEntry = await dbContext.JournalEntries
             .Include(e => e.Lines)

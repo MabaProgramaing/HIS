@@ -385,11 +385,15 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<CustomerPaymentCreditApplication> CustomerPaymentCreditApplications => Set<CustomerPaymentCreditApplication>();
 
+    public DbSet<CustomerPaymentRefund> CustomerPaymentRefunds => Set<CustomerPaymentRefund>();
+
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
 
     public DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations => Set<SupplierPaymentAllocation>();
 
     public DbSet<SupplierPaymentCreditApplication> SupplierPaymentCreditApplications => Set<SupplierPaymentCreditApplication>();
+
+    public DbSet<SupplierPaymentRefund> SupplierPaymentRefunds => Set<SupplierPaymentRefund>();
 
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 

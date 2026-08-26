@@ -60,5 +60,42 @@ public class ListCustomerPaymentsQueryHandlerTests : IDisposable
         Assert.Contains(dto.Allocations, a => a.SalesInvoiceNumber == invoiceB.Number && a.Amount == 200m);
     }
 
+    [Fact]
+    public async Task Handle_AdvanceWithRefundIssued_ReflectsRemainingCreditNetOfRefund()
+    {
+        var customer = Customer.Create("CUST1", "Acme Corp", null, 5000m, 30);
+        var cash = Account.Create("1010", "Cash", AccountType.Asset, isPostingAccount: true);
+        var advanceAccount = Account.Create("2200", "Customer Advances", AccountType.Liability, isPostingAccount: true);
+        var fiscalYear = FiscalYear.Create("FY2026", "Fiscal Year 2026", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31));
+        var fiscalPeriod = FiscalPeriod.Create(fiscalYear.Id, "January", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
+
+        var journalEntry = JournalEntry.Create(id => $"JE-{id:N}", fiscalPeriod.Id, new DateOnly(2026, 1, 10), null);
+        journalEntry.AddLine(JournalEntryLine.Create(cash.Id, 500m, 0m, "USD", 1m, 500m, 0m));
+        journalEntry.AddLine(JournalEntryLine.Create(advanceAccount.Id, 0m, 500m, "USD", 1m, 0m, 500m));
+        journalEntry.SubmitForApproval();
+        journalEntry.Approve();
+        journalEntry.Post(DateTimeOffset.UtcNow);
+
+        var payment = CustomerPayment.Create(
+            id => $"RCPT-{id:N}", customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 10), cash.Id, journalEntry.Id,
+            unappliedAmount: 500m, advanceAccountId: advanceAccount.Id);
+        payment.RefundCredit(cash.Id, 200m);
+
+        _fixture.DbContext.Customers.Add(customer);
+        _fixture.DbContext.Accounts.AddRange(cash, advanceAccount);
+        _fixture.DbContext.FiscalYears.Add(fiscalYear);
+        _fixture.DbContext.FiscalPeriods.Add(fiscalPeriod);
+        _fixture.DbContext.JournalEntries.Add(journalEntry);
+        _fixture.DbContext.CustomerPayments.Add(payment);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(new ListCustomerPaymentsQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var dto = Assert.Single(result.Value);
+        Assert.Equal(300m, dto.RemainingCredit);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

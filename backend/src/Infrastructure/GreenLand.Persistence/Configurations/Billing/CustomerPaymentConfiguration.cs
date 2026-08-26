@@ -46,5 +46,14 @@ public sealed class CustomerPaymentConfiguration : IEntityTypeConfiguration<Cust
         builder.Navigation(p => p.CreditApplications)
             .HasField("_creditApplications")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.HasMany(p => p.Refunds)
+            .WithOne()
+            .HasForeignKey(r => r.CustomerPaymentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Navigation(p => p.Refunds)
+            .HasField("_refunds")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

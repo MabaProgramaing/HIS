@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Billing.CustomerPayments.Commands.ApplyCust
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.CancelCustomerPayment;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerAdvance;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerPayment;
+using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RefundCustomerCredit;
 using GreenLand.Application.Features.Billing.CustomerPayments.Queries.ListCustomerPayments;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -94,4 +95,22 @@ public sealed class CustomerPaymentsController(ISender sender) : ControllerBase
     }
 
     public sealed record ApplyCustomerCreditRequest(Guid SalesInvoiceId, decimal Amount, Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
+
+    /// <summary>Pays a previously-recorded advance's remaining credit back out as cash instead of
+    /// ever applying it to an invoice (spec §81 Refund Engine). Posts its own Journal Entry (Dr the
+    /// advance's account, Cr the caller-chosen cash account); the advance's own original entry is
+    /// untouched.</summary>
+    [HttpPost("{id:guid}/refund-credit")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> RefundCredit(Guid id, [FromBody] RefundCustomerCreditRequest request, CancellationToken cancellationToken)
+    {
+        var command = new RefundCustomerCreditCommand(id, request.Amount, request.CashAccountId, request.FiscalPeriodId, request.EntryDate, request.Description);
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record RefundCustomerCreditRequest(decimal Amount, Guid CashAccountId, Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
 }
