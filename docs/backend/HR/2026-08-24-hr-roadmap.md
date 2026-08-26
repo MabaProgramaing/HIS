@@ -2138,13 +2138,93 @@ hygiene, 5 leftover `SmokeTest.Approval.*` `WorkflowDefinition` rows the precedi
 deactivate (it had no delete endpoint to call and no direct DB access); this pass verified they had zero
 `WorkflowInstances` against them before removing them via direct SQL.
 
-**Not in scope for this pass**: HR Calendar and Public Holiday Engine (§104-105) — the remaining item of the
-originally-flagged "Phase 15 (continued)" work, left for a future pass. No frontend work was done (a
-Notifications inbox screen/bell icon for `his-hr` is genuinely new UI, not a retrofit of anything existing,
-and out of scope for a backend-only pass).
+**Escalation Engine (§103).** `IWorkflowRuntime` gained `GetEligibleApproverEmployeeIdsAsync` (exposes the
+existing private approver-resolution logic rather than duplicating it) and `GetEmployeeIdsInRoleAsync` (also
+de-duplicating the Role-source resolution `WorkflowRuntimeService` already had internally). New static
+`WorkflowEscalationNotifier.NotifyEscalatedStepsAsync` (the same "plain reusable class" shape as
+`LeaveLedgerPoster`) is called by both the pre-existing admin-triggered `EvaluateSlaBreachesCommandHandler`
+and a new `WorkflowEscalationNotificationJob` Hangfire recurring job (every 15 minutes) — deliberately the
+same method from both call sites, so the manual trigger never silently sends fewer notifications than the
+automatic one. It notifies every currently-eligible approver for the escalated step, plus every employee
+holding the `Administrator` role (this codebase has no configurable per-workflow escalation chain, so the
+honest, simple interpretation of spec §103's "→ Higher Authority" terminus is every Administrator-role
+holder, the same kind of documented best-effort choice `WorkflowRuntimeService`'s `DepartmentHead`
+resolution already makes for itself).
 
-### Next up: Phase 15 (continued) — HR Calendar, Public Holiday Engine (§104-105); a `his-hr` frontend
-Notifications inbox screen (bell icon + unread badge, `GET /hr/notifications/my`/`PUT .../read`) once that
-frontend pass comes around; a real end-to-end compensation-request submit→decide walkthrough (still blocked
-on this dev database being reset to zero employees after every verification pass, per every phase's
-documented convention).
+Self-service surface: new `NotificationsController` — `GET /hr/notifications/my` (paginated, newest-first,
+returns an `unreadCount`), `PUT /hr/notifications/{id}/read` — gated on `hr:ess:access` (every linked
+employee already holds this baseline permission per Phase 13), not a new permission code.
+
+**Independent verification** (this pass's own agent had real Docker/Postgres access and ran a live smoke
+test itself; verified again independently afterward): full suite green (367 Domain + 116 Application, +18
+new tests). Live re-verification found the three daily scan jobs' actual query logic had never been
+exercised against a truly running Hangfire scheduler (only unit-tested) — closed that gap by installing
+Playwright's Chromium (already present in `frontend/node_modules`) to drive the real `/hangfire/recurring`
+dashboard UI and click "Trigger now" on `hr-credential-expiry-notifications` against a real `Verified`
+credential expiring in 15 days: confirmed both an `InApp` and an `Email` `Notification` row were created
+with the correct subject/body. Separately drove a full fresh compensation-change-request → backdated SLA →
+`evaluate-sla-breaches` scenario with a real `Administrator`-role-linked employee, confirming both the
+eligible HR approver AND the Administrator-linked employee received a `WorkflowStepEscalated` notification
+on both channels, and confirmed `GET /hr/notifications/my` / mark-as-read work end to end for a real
+provisioned employee login. Zero bugs found this pass — a clean result, unlike the previous Workflow Engine
+pass's three real bugs. All test data (2 organizations, 5 employees, 2 app users, 1 workflow definition, 1
+credential, all notifications) deleted back to zero via FK-ordered SQL.
+
+### 2026-08-26 — Phase 15 (frontend, continued): self-service Notifications inbox — done
+
+`frontend/his-hr/src/app/notifications/` (models/service/page) — a list page mirroring `my-approvals`'
+shape: unread count summary, unread rows shown bold with a dot indicator, click-row-or-button to mark read
+(updates local state, no refetch), Previous/Next pagination shown only when `totalPages > 1`. Nav link
+("Notifications", gated on `hr:ess:access`) added next to "My Approvals" in `hr-nav.component.ts`; no
+unread-count nav badge was added since no such badge pattern exists anywhere else in this codebase to reuse
+(confirmed by checking `hr-nav.component.scss` and the shared lib) and building one from scratch was out of
+scope for this small task.
+
+Verified live in a real browser (Playwright): the `admin` account (no linked Employee) correctly sees the
+same graceful "not yet linked" message `ess`/`my-approvals` already show for `Ess.NoLinkedEmployee`, no
+crash, no stray toast. Beyond the required check, also drove a full real click-through: seeded an employee,
+approved a real leave request through the live API (genuinely firing `NotifyAsync`), provisioned a login for
+that employee, and confirmed in a real browser session that the inbox showed "1 unread", marking it read
+flipped it to "All caught up" with the change persisted in Postgres (`IsRead`/`ReadAt` set). `nx build`/
+`nx lint` both clean. All seeded test data (2 employees, org/facility/org-unit/job chain, leave
+type/policy/request/approval, 1 app user, both Notification rows) hard-deleted back to zero — nothing here
+needed only-deactivate treatment since every table touched has real delete capability.
+
+### 2026-08-26 — Phase 15 (backend, final part): HR Calendar + Replacement Holiday type (§104–105) — done
+
+**Public Holiday Engine gap.** `HolidayType` gained `Replacement = 6` (spec §105's "Replacement Holidays" —
+the day off granted in lieu of a holiday landing on a weekend). This was the entire gap: `HolidayType` is
+stored as a string-converted column and both `CreatePublicHolidayCommand`/`UpdatePublicHolidayCommand`
+already accepted the enum generically, so no migration and no other code change was needed. "Allow different
+calendars between facilities" (the rest of §105) was already satisfied by `PublicHoliday.FacilityId` being
+nullable, per that entity's own pre-existing doc comment.
+
+**HR Calendar (§104).** New `Features/Hr/Calendar/` — `GetHrCalendarEventsQuery(From, To, FacilityId?,
+Categories?)` returns a flat, date-sorted list of `HrCalendarEventDto` (`Date`, `EndDate?`, `Category`,
+`Title`, `ReferenceEntityType`, `ReferenceEntityId`, `FacilityId?`) computed live from 9 independent EF
+queries over the real source tables this codebase already has — `PublicHoliday`, `PayrollRun`,
+`RosterPeriod` (Published-or-later only), `TrainingSession` (non-Cancelled), `Interview` (non-Cancelled),
+`EmploymentContract` (Active, `EndDate` set), `Credential` (current-version, Verified/Expiring), 
+`PerformanceReviewCycle`, `ProbationRecord` (still-open statuses) — composed and sorted in C#, never a
+hand-written SQL UNION and never a new stored calendar/event table duplicating what those 9 tables already
+hold, the same live-computed-aggregation principle `WorkforcePlanningCalculator`/`WorkforceCostingCalculator`
+already established in Phase 12. Spec §104's "important HR events" bullet is honestly not a 10th category —
+there is no real, distinct data source for it anywhere in this codebase; the other 8 categories already are
+this system's actual structured "important HR events." Gated on the existing `hr:dashboards:read`
+permission (reused from Phase 12's Dashboards module) rather than a new permission code. New
+`HrCalendarController` — `GET /hr/calendar/events`.
+
+**Independent verification**: this pass's own agent left all its work uncommitted after verifying it live
+(a process gap — the standing convention every other Phase 15 pass followed is to commit+push once verified,
+and this pass's brief should have said so explicitly but didn't); committed and pushed on its behalf as
+`b8735bb` after independently re-verifying: full suite green (367 Domain + 120 Application, +4 new), fresh
+rebuild, and a fresh live HTTP check (not just re-trusting the agent's own report) covering a facility-scoped
+holiday appearing in-window, disappearing under an unrelated category filter, disappearing outside its date
+range, and — critically — NOT appearing when queried against a *different* facility (proving the facility
+scoping is real, not accidental). All test data deleted back to zero.
+
+### Next up: nothing outstanding for Phase 15 backend. A `his-hr` frontend view for `GET /hr/calendar/events`
+(§104) is the one remaining piece, in progress as of this entry. Once that lands, Phase 15 (Cross-Cutting
+Engines: Generic Workflow Engine, Business Rule Engine, Notification Engine, Escalation Engine, HR Calendar,
+Public Holiday Engine — spec §100–105) is complete end to end, backend and frontend, every piece
+independently live-verified against real Postgres rather than trusted from a single self-report.
