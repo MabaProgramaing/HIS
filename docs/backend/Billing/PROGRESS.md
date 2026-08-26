@@ -58,7 +58,7 @@ Confirmed by direct codebase inventory:
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
-| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) now matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula, catching a real outstanding/in-transit item live; no Petty Cash, Cheques, Treasury/Cash Forecasting, one-to-many matching, or Bank Statement Import (§29, §32-33, §35) yet |
+| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) now a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; no Cheques, Treasury/Cash Forecasting, one-to-many bank matching, or Bank Statement Import (§32-33, §35) yet |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | Not Started |
 | 15 | Assets (Fixed Assets) | §36-38 | Not Started |
@@ -1348,6 +1348,53 @@ guided workflow (the unmatched-transactions list and nonzero Difference already 
 information, just not with a dedicated "add the missing fee" shortcut), and Bank Statement Import
 (§35, CSV/OFX/bank API -- lines are entered one at a time by hand in this slice).
 
+## Vertical slice done end-to-end: Petty Cash (Fund / Expense / Replenish / Settle)
+
+The twenty-sixth slice, and Cash/Bank's own next self-contained follow-up (spec §29) -- a simpler
+piece than Bank Reconciliation in one respect (no matching workflow needed) but the first slice
+this session where the *timing* of GL posting is the interesting design decision, not the posting
+itself.
+
+- **An imprest fund, modeled the way one actually works**: `Fund`/`Replenishment`/`Settlement` post
+  a Journal Entry immediately (same shape as `BankAccount`'s Deposit/Withdrawal); `Expense`
+  deliberately posts nothing -- it's a voucher against the float that only reaches the GL once a
+  `Replenishment` reimburses it, `ExpenseAccountId` recording which GL expense account it'll be
+  charged to at that point. `PettyCashFund`/`PettyCashTransaction` otherwise mirror
+  `BankAccount`/`BankTransaction`'s subledger-over-a-GL-account shape exactly, right down to the
+  balance being derived (never stored) by summing the ledger.
+- **Replenish groups outstanding vouchers by expense account** -- one Journal Entry line per
+  distinct account (summed across however many vouchers used it), Cr the source account for the
+  total, then marks every reimbursed voucher with the resulting transaction's id
+  (`ReplenishmentTransactionId`, the same link-field shape `BankStatementLine.MatchedBankTransactionId`
+  already established). Replenishing with nothing outstanding is rejected rather than silently
+  posting a zero-amount entry.
+- **Settle requires every voucher already reimbursed** -- closing a fund with vouchers still
+  outstanding would leave them permanently unrecorded in the GL, so it's rejected with a count of
+  what's still owed rather than silently writing them off. Returns whatever cash remains to a
+  caller-chosen account and deactivates the fund; a fund settled at exactly zero balance (nothing
+  to return) skips posting an entry entirely rather than trying to post a zero-amount one.
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 635/635 (16 new), Application 576/576 (11 new) including a full-cycle integration test
+  that walks Fund -> two Expenses -> Replenish -> a third Expense -> a blocked Settle -> a second
+  Replenish -> a final Settle through the real handlers, asserting the derived balance and the exact
+  Journal Entry lines at each step (not just the end state). Migration `AddPettyCash` applied to the
+  live database (two brand-new tables). `nx run his-billing:build:development` clean, new
+  `petty-cash-page` lazy chunk. Live end-to-end against the running API: a fresh fund funded with
+  $500, two vouchers ($30 Office Supplies, $45 Travel) left unposted, replenished (confirmed the
+  Journal Entry carries exactly two expense-account debit lines totaling 75 and one bank credit
+  line), a third $20 voucher confirmed to block Settlement until reimbursed, then a final Replenish
+  and Settle bringing the fund's own balance to exactly $0.00 and the fund to `Inactive` --
+  cross-checked against the Trial Balance, which still balanced exactly (22,315.00 = 22,315.00)
+  with the Petty Cash account itself netting to $0.00 and the brand-new Travel Expense account
+  showing exactly $45.00.
+- Browser click-through not attempted, same environment reason as the last fifteen slices.
+
+**Not** part of this slice: Cash Boxes/Cashier Sessions (§30, a separate concept from an imprest
+fund), Custodian as a real Employee/AppUser link (`CustodianName` is free text, matching
+`BankAccount.BankName`'s own precedent), and enforcing `ImprestAmount` at Fund/Replenish time
+(informational only -- the caller decides how much to actually fund or replenish, the same
+"simplest correct" choice this session made for `Customer.CreditLimit`).
+
 ## Session log
 
 ### 2026-08-25
@@ -2142,5 +2189,33 @@ information, just not with a dedicated "add the missing fee" shortcut), and Bank
 - Cash/Bank's own next candidates: Petty Cash (§29, a simpler self-contained fund/custodian/
   replenishment cycle, no reconciliation-style matching needed), one-to-many/many-to-one matching on
   top of this slice's foundation, Cheques (§33), or returning to Step 10 (Inventory) once that
+  module's ownership/coordination question is resolved with the team. Final choice deferred to next
+  session.
+
+### 2026-08-26 (continued)
+- Took Petty Cash (§29) from Cash/Bank's own next-candidates list -- a simpler, self-contained
+  fund/custodian/replenishment cycle needing no reconciliation-style matching, unlike Bank
+  Reconciliation's own follow-ups (one-to-many matching, Cheques) which build on top of it instead
+  of standing alone.
+  Modeled it as a real imprest system rather than posting every expense immediately: an Expense
+  voucher reduces the fund's derived balance right away (the cash really did leave the box) but
+  posts nothing to the GL until a Replenishment reimburses it, grouped by expense account -- the
+  same deferred-posting shape a real petty cash box works under in practice, and the one genuinely
+  new design decision this slice needed (everything else reused `BankAccount`/`BankTransaction`'s
+  established subledger-over-a-GL-account shape directly).
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 635/635 -- 16 new; Application
+  576/576 -- 11 new, including one integration test that walks the entire Fund/Expense/Replenish/
+  Expense/blocked-Settle/Replenish/Settle cycle through the real handlers and checks the exact
+  Journal Entry lines at each step). Migration `AddPettyCash` applied to the live database. `nx run
+  his-billing:build:development` clean, new `petty-cash-page` lazy chunk. Live end-to-end against
+  the running API: funded a fresh fund with $500, recorded two vouchers against two different
+  expense accounts, replenished (confirmed the resulting Journal Entry groups them into exactly two
+  debit lines), a third voucher correctly blocked Settlement until reimbursed, then a final
+  Replenish and Settle brought the fund to exactly $0.00 and `Inactive` -- cross-checked against a
+  still-balancing Trial Balance.
+- Browser click-through not attempted, same environment reason as the last fifteen slices.
+- Cash/Bank's own remaining candidates: one-to-many/many-to-one bank matching (builds on the
+  existing Bank Reconciliation foundation), Cheques (§33, its own lifecycle -- Issued/Deposited/
+  Cleared/Bounced), Treasury/Cash Forecasting (§32), or returning to Step 10 (Inventory) once that
   module's ownership/coordination question is resolved with the team. Final choice deferred to next
   session.

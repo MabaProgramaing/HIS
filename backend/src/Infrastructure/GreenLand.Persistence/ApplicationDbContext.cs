@@ -407,6 +407,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
 
+    public DbSet<PettyCashFund> PettyCashFunds => Set<PettyCashFund>();
+
+    public DbSet<PettyCashTransaction> PettyCashTransactions => Set<PettyCashTransaction>();
+
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 
     public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();

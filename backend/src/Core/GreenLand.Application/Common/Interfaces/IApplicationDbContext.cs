@@ -410,6 +410,10 @@ public interface IApplicationDbContext
 
     DbSet<BankStatementLine> BankStatementLines { get; }
 
+    DbSet<PettyCashFund> PettyCashFunds { get; }
+
+    DbSet<PettyCashTransaction> PettyCashTransactions { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }

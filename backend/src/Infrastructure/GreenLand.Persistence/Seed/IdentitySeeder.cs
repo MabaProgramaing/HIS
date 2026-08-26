@@ -299,7 +299,9 @@ public static class IdentitySeeder
         ("billing:bank-transactions:read", "View bank account transaction history."),
         ("billing:bank-transactions:write", "Record a bank Deposit, Withdrawal, or Transfer -- posts its own journal entry immediately, since recording one is itself the source financial event."),
         ("billing:bank-reconciliations:read", "View bank reconciliation sessions, their statement lines, and the computed book/adjusted-bank balances."),
-        ("billing:bank-reconciliations:write", "Start a reconciliation session, add statement lines, match/unmatch them against bank transactions, and mark a session complete.")
+        ("billing:bank-reconciliations:write", "Start a reconciliation session, add statement lines, match/unmatch them against bank transactions, and mark a session complete."),
+        ("billing:petty-cash:read", "View petty cash funds, their transaction history, and derived balance."),
+        ("billing:petty-cash:write", "Create petty cash funds, fund/replenish/settle them, and record expense vouchers against them.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
