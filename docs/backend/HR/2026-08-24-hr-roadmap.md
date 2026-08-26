@@ -2223,8 +2223,39 @@ holiday appearing in-window, disappearing under an unrelated category filter, di
 range, and — critically — NOT appearing when queried against a *different* facility (proving the facility
 scoping is real, not accidental). All test data deleted back to zero.
 
-### Next up: nothing outstanding for Phase 15 backend. A `his-hr` frontend view for `GET /hr/calendar/events`
-(§104) is the one remaining piece, in progress as of this entry. Once that lands, Phase 15 (Cross-Cutting
-Engines: Generic Workflow Engine, Business Rule Engine, Notification Engine, Escalation Engine, HR Calendar,
-Public Holiday Engine — spec §100–105) is complete end to end, backend and frontend, every piece
-independently live-verified against real Postgres rather than trusted from a single self-report.
+### 2026-08-26 — Phase 15 (frontend, final part): HR Calendar view — done
+
+`frontend/his-hr/src/app/hr-calendar/` — a filterable list view (date range, facility, the 9 category
+checkboxes) over `GET /hr/calendar/events`, deliberately not a calendar-grid widget (disproportionate to a
+read-only aggregation endpoint with no create/edit surface). Deep-links only wired for the 5 categories that
+have a real existing detail route in this app (`EmploymentContract`→`/contracts/:id`,
+`Credential`→`/credentials/:id`, `RosterPeriod`→`/roster-periods/:id`, `ProbationRecord`→`/probation/:id`,
+`PayrollRun`→`/payroll-runs/:id`); the other 4 (`PublicHoliday`, `Training`, `Interview`,
+`PerformanceReviewCycle`) render as plain text since no `:id` route exists for them. `ApiClient.get` (shared
+library, `his-shared`) gained `readonly string[]` query-param support (appended as repeated keys, e.g.
+`categories=A&categories=B`) — the first endpoint in this app needing a multi-value querystring param;
+backward compatible (existing scalar-value callers unaffected).
+
+**Independent verification**: `nx build`/`nx lint` clean on `his-hr`, `his-shared`, AND `his-shell` (the
+shared-library change's other real consumer, checked given its blast radius extends beyond `his-hr`). Code
+review of the `ApiClient` diff and the new page/service confirmed correct query construction and no
+`err?.error?.title` misuse. This pass's own agent already drove a full live browser click-through (seeded a
+real public holiday, confirmed it appears/disappears under category filtering, cleaned up via deactivation
+since `PublicHolidaysController` has no delete endpoint) and committed+pushed correctly this time.
+
+**Phase 15 (Cross-Cutting Engines: Generic Workflow Engine, Business Rule Engine, Notification Engine,
+Escalation Engine, HR Calendar, Public Holiday Engine — spec §100–105) is now complete end to end**, backend
+and frontend, every piece independently live-verified against real Postgres rather than trusted from a
+single self-report. Real bugs were found and fixed only in the very first pass (Workflow Engine): a
+client-generated-key INSERT-vs-UPDATE EF bug, five handlers silently never persisting their own writes, and
+an escalation-created dead end where nobody could ever decide an overdue step again. Every subsequent pass
+(Business Rule Engine, Notification/Escalation, HR Calendar/Public Holiday, and all four frontend passes)
+came back clean on independent re-verification.
+
+### Next up: Phase 16 — Security & compliance hardening (§121–128, §174–184): Data Scope, Field-Level
+Security, Sensitive Data Segregation, Maker-Checker, Data Masking, Segregation of Duties, Effective-Dated
+Records, Business Record Immutability. Per this roadmap's own phasing note, much of this may already be
+organically satisfied module-by-module (every HR command already implements `IRequirePermission`; several
+modules already snapshot/version rather than destructively overwrite) — worth auditing what's already
+covered before scoping new work, the same way Phase 12 found Headcount Budgeting 90% satisfied by Phase 1's
+`WorkforceEstablishment` before building anything new.
