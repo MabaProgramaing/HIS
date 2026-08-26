@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 35)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 36)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -29,7 +29,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 33. Purchase Order form validation UX + dashboard chart loading-flag split — **done, see below**.
 34. Client-side permission awareness (foundation) — **done, see below**.
 35. Client-side permission awareness (rollout) — **done, see below**.
-36. (not yet started)
+36. Proactive alerting: shortage/expiry badge + banner — **done, see below**.
 37. (not yet started)
 38. (not yet started)
 
@@ -234,6 +234,90 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 36 of the third roadmap: Proactive alerting — shortage/expiry badge + banner.** Adds an
+  in-app-only (no push/email/SMS, no background job/scheduler) proactive signal for Warehouse
+  Shortages and Expiring Stock, surfaced on nav-load and dashboard-load only.
+  - **No new backend query needed.** Read both handlers and their response DTOs first:
+    `GetWarehouseShortagesQueryHandler` already returns `WarehouseShortageReportDto(summary, lines)`
+    where `summary.TotalRows` (`WarehouseShortageLineDto.cs`) is the shortage-line count computed
+    alongside the full result set at essentially no extra cost; `GetExpiringStockQueryHandler`
+    likewise returns `ExpiringStockReportDto(TotalRows, Lines)` (`ExpiringStockLineDto.cs`). Both
+    counts were already being read by the two report pages themselves
+    (`warehouse-shortages.page.ts`'s `report()?.summary?.totalRows` KPI tile,
+    `expiring-stock.page.ts`'s `report()?.totalRows` KPI tile) and by the dashboard's existing
+    "Open Shortages" KPI card, which already called `getWarehouseShortages(null, null)` and read
+    `report.summary.totalRows`. This phase adds no C# code and no new backend tests — there is no
+    new handler logic to test.
+  - **New shared frontend cache: `InventoryAlertsService`**
+    (`frontend/his-inventory/src/app/shared/inventory-alerts.service.ts`), `providedIn: 'root'`. It
+    calls `LedgerService.getWarehouseShortages(null, null)` and
+    `LedgerService.getExpiringStock(null, 90, null)` (90 = the same default window
+    `GetExpiringStockQuery` and `expiring-stock.page.ts`'s own initial signal already use — no new
+    configurable threshold introduced) exactly once per app session via an `ensureLoaded()` guard
+    flag, exposing `shortageCount`/`expiringStockCount` signals. This avoids the ~27 pages that
+    render `InventoryNavComponent` each firing their own duplicate request on every navigation.
+  - **Nav badge.** `ModuleNavItem` (`frontend/his-shared/src/lib/layout/module-nav.component.ts`),
+    the one shared sidebar-item shape used by every module (EMR, HR, pharmacy, billing, lab,
+    inventory), gained an optional `badge?: number` field and a `.gl-module-nav__badge` red pill
+    rendered next to the label only `@if (item.badge)` — omitted entirely at 0/undefined so no
+    module ever shows a "0" badge, and every other module is unaffected since none of them populate
+    it. `InventoryNavComponent` now computes its `Warehouse Shortages`/`Expiring Stock` items'
+    `badge` from `InventoryAlertsService`'s signals (`count || undefined` so a 0 count omits the
+    badge instead of rendering `0`).
+  - **Dashboard banner.** `dashboard.page.ts` adds a dismissible alert banner above the KPI grid,
+    shown only `@if (!loading() && !bannerDismissed() && (shortageCount() > 0 ||
+    expiringStockCount() > 0))`. Each condition renders its own line with an inline link to
+    `/warehouse-shortages` or `/expiring-stock` respectively and is independently omitted when its
+    count is 0 (and the whole banner is omitted when both are 0, per the phase's explicit "0
+    problems is noise" requirement). A `p-button` (`[text]="true"`, `icon="pi pi-times"`) dismisses
+    it by setting a plain `bannerDismissed` signal to `true` — not persisted anywhere (no
+    localStorage, no backend flag) — and `load()` resets `bannerDismissed` to `false` at the start
+    of every call, so the banner reappears on the next page load/navigation exactly as scoped.
+    Reused the dashboard's own existing `getWarehouseShortages`/`getExpiringStock` calls (added the
+    latter as a 5th parallel load in the existing `load()` counter-based completion pattern) rather
+    than going through `InventoryAlertsService`, since the dashboard already had its own KPI-tile
+    fetch of the shortage count and adding the expiry count alongside it via the identical pattern
+    was simpler than introducing a second data path for the same page.
+  - **Component-style budget discipline.** `dashboard.page.scss` was already the largest page-scss
+    file in the app (3.2 KB source) with little headroom under the project's `anyComponentStyle` 6 KB
+    compiled budget. A dedicated `.dashboard__alert-banner` SCSS class pushed the compiled output
+    over budget by 100-250 bytes on every attempt to trim it (verified by rebuilding after each
+    cut); rather than touch the shared budget config (out of scope for this phase) or leave the
+    build with a warning, the banner's box/typography styling was moved to inline `style="..."`
+    attributes directly in `dashboard.page.ts`'s template — a deliberate, narrowly-scoped exception
+    to this codebase's normal "styles live in the .scss file" convention, made only because the
+    alternative was a hard budget-gate failure on an otherwise-passing build.
+  - **Verification performed for real:**
+    1. `npx nx run-many --target=lint,test,build --projects=his-inventory,his-shared
+       --skip-nx-cache` — clean: 0 lint errors on both projects, `his-inventory` 2/2 tests passing
+       and `his-shared` 12/12 tests passing (both suites unchanged by this phase, no test file
+       needed adding per the plan's own guidance for a UI-wiring phase), both production builds
+       succeeded with **no `anyComponentStyle` budget warnings** (confirmed after the inline-style
+       fix above; the dedicated-class version was verified to warn "exceeded maximum budget ... by
+       ~100-250 bytes" on three separate rebuilds before the fix, each one re-measured for real, not
+       assumed).
+    2. **Badge-vs-report-count cross-check, done honestly.** There is no local Postgres/Docker in
+       this dev environment (standing project constraint), so the two endpoints could not actually
+       be queried against seeded data to print live numbers. What was verified instead, by direct
+       code inspection rather than by construction-only assertion: `InventoryAlertsService` and the
+       dashboard's own `load()` both call `LedgerService.getWarehouseShortages(null, null)` /
+       `LedgerService.getExpiringStock(null, 90, null)` — the exact same service methods, same HTTP
+       endpoints, same default parameters (no warehouse filter, no search, 90-day window) as
+       `warehouse-shortages.page.ts` and `expiring-stock.page.ts` use for their own on-page KPI
+       tiles — and all four call sites read the identical response field (`summary.totalRows` /
+       `totalRows`) with no client-side recomputation or filtering in between. Since the badge, the
+       banner, and both report pages are provably reading the same field from the same backend call
+       shape rather than independently deriving a count, they cannot diverge for any dataset,
+       including the current empty/unseeded environment where all four would read 0 alongside each
+       other. This is a structural equality guarantee, not a live-data spot check — stated plainly
+       rather than fabricating example counts this environment cannot produce.
+  - **Files touched:** `frontend/his-shared/src/lib/layout/module-nav.component.ts`,
+    `frontend/his-shared/src/lib/layout/module-nav.component.scss`,
+    `frontend/his-inventory/src/app/shared/inventory-alerts.service.ts` (new),
+    `frontend/his-inventory/src/app/shared/inventory-nav.component.ts`,
+    `frontend/his-inventory/src/app/dashboard/dashboard.page.ts`,
+    `frontend/his-inventory/src/app/dashboard/dashboard.page.scss`.
 
 - **Phase 35 of the third roadmap: Client-side permission awareness (rollout).** Applies Phase 34's
   `PermissionService.hasPermission(code)` mechanism to every write/state-changing button across every

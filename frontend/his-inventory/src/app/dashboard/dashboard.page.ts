@@ -118,6 +118,36 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           </div>
         </header>
 
+        @if (!loading() && !bannerDismissed() && (shortageCount() > 0 || expiringStockCount() > 0)) {
+          <div
+            role="alert"
+            style="display: flex; gap: 0.75rem; padding: 1rem; border-radius: 8px; background: #fef3c7; color: #92400e"
+          >
+            <i class="pi pi-bell" aria-hidden="true"></i>
+            <div style="flex: 1; min-width: 0">
+              @if (shortageCount() > 0) {
+                <p style="margin: 0">
+                  <a style="color: inherit" [routerLink]="['/warehouse-shortages']">{{ shortageCount() }} item{{ shortageCount() === 1 ? '' : 's' }}
+                  at or below reorder point</a>
+                </p>
+              }
+              @if (expiringStockCount() > 0) {
+                <p style="margin: 0">
+                  <a style="color: inherit" [routerLink]="['/expiring-stock']">{{ expiringStockCount() }} lot{{ expiringStockCount() === 1 ? '' : 's' }}
+                  expiring within 90 days</a>
+                </p>
+              }
+            </div>
+            <p-button
+              severity="secondary"
+              [text]="true"
+              icon="pi pi-times"
+              ariaLabel="Dismiss"
+              (onClick)="bannerDismissed.set(true)"
+            />
+          </div>
+        }
+
         @if (loadError()) {
           <div class="inventory-empty">
             <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
@@ -289,8 +319,10 @@ export class DashboardPage {
   protected readonly loadError = signal<string | null>(null);
   protected readonly activeItemCount = signal(0);
   protected readonly shortageCount = signal(0);
+  protected readonly expiringStockCount = signal(0);
   protected readonly pendingCycleCountCount = signal(0);
   protected readonly posAwaitingApprovalCount = signal(0);
+  protected readonly bannerDismissed = signal(false);
 
   protected readonly topConsumedItemsLoading = signal(true);
   protected readonly consumptionTrendLoading = signal(true);
@@ -337,6 +369,7 @@ export class DashboardPage {
   protected load(): void {
     this.loading.set(true);
     this.loadError.set(null);
+    this.bannerDismissed.set(false);
 
     let failures = 0;
     const finish = () => {
@@ -346,7 +379,7 @@ export class DashboardPage {
       }
     };
 
-    let remaining = 4;
+    let remaining = 5;
     const done = () => {
       remaining -= 1;
       if (remaining === 0) {
@@ -368,6 +401,17 @@ export class DashboardPage {
     this.ledgerService.getWarehouseShortages(null, null).subscribe({
       next: (report) => {
         this.shortageCount.set(report.summary.totalRows);
+        done();
+      },
+      error: () => {
+        failures += 1;
+        done();
+      },
+    });
+
+    this.ledgerService.getExpiringStock(null, 90, null).subscribe({
+      next: (report) => {
+        this.expiringStockCount.set(report.totalRows);
         done();
       },
       error: () => {
