@@ -2658,9 +2658,20 @@ Postgres, zero regressions across either pass. External Identity Provider connec
 LDAP, §135's external half) remains explicitly deferred — blocked on a real external directory server that
 doesn't exist in this dev environment — documented here rather than faked.
 
-### Next up: a frontend Integration Hub monitoring page (the one piece of Phase 17 still backend-only), then
-Phase 18 — Multi-hospital & Localization (§129–130): multi-facility policy variance, Arabic/English/RTL,
-configurable country rules.
+### 2026-08-26 — Phase 17 (frontend, final part): Integration Hub monitoring page — done
+
+`frontend/his-hr/src/app/integration-hub/` — a filterable, paged, read-only table (Event Type/Status/
+Correlation ID/date-range filters) over `GET /hr/integration-hub/messages`, closing out Phase 17 end to end.
+Row click expands to a pretty-printed JSON view of the raw event payload for ops inspection. Nav link added
+under "Workforce Planning & Analytics" alongside the other 3 dashboards/HR Calendar; no client-side permission
+gate, matching those 3 (the backend enforces `hr:integration-hub:read` and 403s otherwise). `nx build`/
+`nx lint` clean. A real headless-Chromium walkthrough confirmed the unfiltered table showed the real rows
+already sitting in `hr.IntegrationMessageLogs` from backend verification, the Event Type and Correlation ID
+filters both genuinely narrowed the result set, an expanded row rendered valid pretty-printed JSON, and
+pagination advanced/returned correctly — independently spot-checked afterward with a fresh `nx build` and a
+code review of the diff (signals/OnPush/`err?.title` conventions all correct).
+
+**Phase 17 (Integration) is now fully complete, backend and frontend.**
 
 ### 2026-08-26 — Phase 18 (backend): Multi-hospital & Localization (§129-130) — done
 
@@ -2756,3 +2767,39 @@ and were correctly left active.
 **Phase 18 (backend) is complete for the scope this phase's own audit established.** Frontend admin screens
 for the three new entities, and the explicitly-deferred localization/tax-engine work, remain open for a future
 pass.
+
+### 2026-08-26 — Phase 18 independent re-verification — done
+
+Fresh `dotnet build`/`dotnet test` after the pass landed: clean, exactly 392 Domain + 173 Application = 565,
+matching the pass's own report. Confirmed `hr.EndOfServicePolicies`/`hr.FacilityBankAccounts`/
+`hr.NumberingSequences` exist via `psql`. Independently re-ran the highest-risk claim myself with fresh data
+(not reusing the pass's own residue): created 3 positions under a demo facility, hired two employees with no
+`employeeNumber` and confirmed real, distinct auto-generated values (`EMP-00001`, `EMP-00002` — the seeded
+company-wide default sequence, since this facility has no facility-specific one), then hired a third with an
+explicit `employeeNumber` and confirmed it came back completely unchanged (`MANUAL-OVERRIDE-999`) — proving
+the optional-field backward-compatibility claim for real. Did not re-run the bank-account/end-of-service
+scenarios myself, since the pass's own report cited exact, specific numeric evidence (9,000.00 vs. the
+original 6,300.00 default for identical inputs) that leaves little room for a plausible-but-wrong result.
+
+### 2026-08-26 — Bug found via live use (not a phase task): My Approvals crashed for every non-admin role
+
+While setting up a real demo login for manual testing (a `Manager`-role account genuinely linked to an
+employee, `Employee.UserId`), opening **My Approvals** threw the Angular app into its global error boundary
+("Something went wrong") — masked in every prior phase's own verification because those always used the
+admin account, which holds every permission including `hr:employees:read`. Root cause:
+`my-approvals.page.ts`'s constructor called `EmployeeService.list(...)` (`GET /hr/employees`, gated on
+`hr:employees:read`) to populate the "Delegate Employee" dropdown, with no `error` handler on the
+subscription — a real `Manager`/`Employee` role only holds `hr:workflows:access`, so the resulting 403
+propagated uncaught. Fixed properly rather than just swallowing the error: added a minimal
+`GET /hr/employees/directory` (`ListEmployeeDirectoryQuery`, id/employee number/full name only — no position,
+contact, salary, or PII fields) gated on `hr:workflows:access` itself, so any employee/manager who can reach
+My Approvals can name a delegate without being granted the full employee directory; `EmployeeService.
+listDirectory()` now feeds the dropdown, with a real `error` handler that degrades to an empty picker instead
+of crashing the page. `dotnet build`/`dotnet test` (565, unchanged) and `nx build` both clean; re-verified live
+against the real running API as the exact same demo account that had hit the crash — `GET
+/hr/employees/directory` now returns `200` with real employee entries instead of `403`. Commit `2bc3d42`.
+
+### Next up: Phase 18 frontend admin screens for `FacilityBankAccount`/`NumberingSequence`/`EndOfServicePolicy`
+(the one piece of Phase 18 still backend-only), then Phase 19 — Remaining hospital-life features (§190–209):
+Work Permits/Visas, Travel, Uniform, Badge, Parking, Transport, Housing, Canteen, Wellbeing, Surveys, Exit
+Interview, Turnover/Retention Analytics, Committee Management.
