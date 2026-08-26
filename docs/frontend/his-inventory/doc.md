@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 34)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 38)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -28,10 +28,10 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 32. Item list columns (Barcode/ArabicName) + Warehouse dialog scroll fix — **done, see below**.
 33. Purchase Order form validation UX + dashboard chart loading-flag split — **done, see below**.
 34. Client-side permission awareness (foundation) — **done, see below**.
-35. (not yet started)
-36. (not yet started)
-37. (not yet started)
-38. (not yet started)
+35. Client-side permission awareness (rollout) — **done, see below**.
+36. Proactive alerting: shortage/expiry badge + banner — **done, see below**.
+37. Consumption-tracking checkpoint + Issues page final polish — **done, see below**.
+38. Item Tags for sort/search (mid-roadmap addition) — **done, see below**.
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -234,6 +234,350 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 38 of the third roadmap: Item Tags for sort/search.** A mid-roadmap addition requested
+  directly by the user ("add a phase for adding tags for each item, this makes it easier to sort and
+  search") — an optional, multi-value labeling system for items (e.g. "Cold Chain", "High Value",
+  "Controlled Substance"), separate from and additional to the existing mandatory single `CategoryId`
+  classification. Deliberately scoped as a pure labeling/search aid: no tag ever gates or changes any
+  actual inventory behavior, no hierarchical tags, no bulk tag-assignment (consistent with this
+  roadmap's standing bulk-operations-out-of-scope decision).
+  - **Entity shape: `ItemTag` is Name-only, no `Code`.** Read `ItemCategory` as the specified
+    template — it has both `Code` and `Name`, with `Code` used as the stable machine-facing key.
+    A tag has no analogous need for a stable short code: it's a lightweight, purely-descriptive label
+    a user picks from a dropdown, never referenced by code anywhere else in the system. Adding a
+    `Code` field would only add data-entry friction for zero benefit, so `ItemTag` has `Name` (unique,
+    required, trimmed) and `IsActive` only, with the same `Create`/`Update`/`Activate`/`Deactivate`
+    factory pattern as `ItemCategory`.
+  - **Many-to-many: implicit EF skip-navigation, not an explicit join entity.** Searched the codebase
+    for existing many-to-many precedent before picking a style, per the plan's instruction to match
+    it if one exists — found one: `AppUser.Roles` / `Role.Permissions`, both mapped as
+    `HasMany(...).WithMany().UsingEntity(j => j.ToTable(...))` with a plain `List<T>` collection
+    navigation and an idempotent `AssignRole`/`RemoveRole`-style method on the aggregate. `Item.Tags`
+    follows that exact precedent: a private `List<ItemTag> _tags` backing an
+    `IReadOnlyCollection<ItemTag> Tags`, configured via
+    `builder.HasMany(i => i.Tags).WithMany().UsingEntity(j => j.ToTable("ItemTagAssignments", "inventory"))`
+    in `ItemConfiguration`. No new join-entity class was written — the codebase's own established
+    style for this exact kind of relationship is the implicit skip-navigation, so that was matched
+    rather than introducing an inconsistent second style.
+  - **Idempotent re-attach, not an error.** `Item.AddTag(ItemTag tag)` is a no-op if the tag is
+    already attached (`if (_tags.All(t => t.Id != tag.Id)) _tags.Add(tag);`), mirroring
+    `AppUser.AssignRole`'s exact idempotency pattern and its regression-test precedent
+    (`AssignRoleToUserCommandHandlerTests.Handle_AssigningTheSameRoleTwice_IsIdempotentAndDoesNotDuplicateTheJoinRow`).
+    A tag is a forgiving labeling aid, not a workflow gate, so double-attaching from a slow double
+    click or a retried request should never surface as a user-facing error. `RemoveTag(Guid tagId)`
+    is symmetric: removing a tag that isn't attached is also a silent no-op.
+  - **`ListItemsQuery.TagIds` filter uses OR/union semantics.** When one or more tag ids are passed,
+    the query returns items carrying *any* of the selected tags (`i.Tags.Any(t => tagIds.Contains(t.Id))`),
+    not items carrying *all* of them. AND-semantics was considered (per the plan) but rejected: this
+    filter is a search/discovery aid, and the existing `Search` parameter on the same query is already
+    a single loose substring match rather than a strict multi-field match — OR-semantics for the tag
+    filter keeps the whole endpoint's filtering posture ("show me anything that could match") internally
+    consistent, and is the safer default for a feature whose only purpose is making search easier
+    (an AND filter that returns zero results because the user picked two tags that don't co-occur on
+    any item would be a confusing paradox for a "make search easier" feature). This is a plain
+    `WHERE ... IN (...)`-shaped filter via `Any()`/`Contains()` with no grouping or aggregation
+    involved, so the codebase's Npgsql aggregation-materialize-before-grouping rule does not apply
+    here — confirmed by reading `ListItemsQueryHandler`'s current query-building code, which already
+    materializes via `.ToListAsync()` after `Take(pageSize + 1)` exactly as before, tags filter
+    included in the same `IQueryable` chain.
+  - **Backend:** new `Features/Inventory/ItemTags/` folder (`CreateItemTagCommand`,
+    `UpdateItemTagCommand`, `SetItemTagActiveCommand`, `ListItemTagsQuery` + handlers + DTO), each a
+    direct copy-adapt of the equivalent `ItemCategories` file with the `Code` field removed. New
+    `AddItemTagCommand`/`RemoveItemTagCommand` under `Features/Inventory/Items/Commands/`, operating
+    on the `Item` aggregate via a new `ItemByIdSpec(id, includeTags, tracked)` specification (mirrors
+    `AppUserByIdSpec`) so the tag collection is eagerly loaded and change-tracked before calling
+    `AddTag`/`RemoveTag`. `ItemDto` gained a `Tags: IReadOnlyList<ItemTagSummaryDto>` field (id+name
+    pairs), populated by `ItemDtoProjection` via `x.i.Tags.Select(t => new ItemTagSummaryDto(t.Id, t.Name)).ToList()`
+    so the list/detail views get tags in the same round-trip without an N+1. New
+    `ItemTagsController` (list/create/update/set-active, mirroring `ItemCategoriesController`
+    structurally) plus two new endpoints on the existing `ItemsController`:
+    `POST /items/{id}/tags/{tagId}` and `DELETE /items/{id}/tags/{tagId}`. New permission codes
+    `inventory:item-tags:read` / `inventory:item-tags:write`, added to `IdentitySeeder`'s
+    `InventoryPermissions` array next to `inventory:item-categories:*`.
+  - **Migration `AddItemTags`:** creates `inventory.ItemTags` (standard `AuditableEntity` columns,
+    unique index on `Name`) and `inventory.ItemTagAssignments` (composite PK on `(ItemId, TagsId)`,
+    cascade-delete FKs to both `Items` and `ItemTags`, non-unique index on `TagsId`) — read after
+    generation and confirmed sane.
+  - **Frontend:** `item-master-data.page.ts` gained a third "Item Tags" tab, an exact structural copy
+    of the existing "Item Categories" tab (create/edit dialog, search box, show-inactive toggle,
+    activate/deactivate) with the `Code` field removed from the form. `item-form.page.ts` gained a
+    `p-multiselect` tag picker (matching the exact `p-multiselect` usage already established in
+    `cycle-count-form.page.ts` — `display="chip"`, `[filter]="true"`) wired to a new `tagIds` form
+    control; on save, `applyTagChanges()` diffs the selected tag ids against the item's
+    previously-loaded tags (`originalTagIds`, empty for a new item) and fires only the
+    `addItemTag`/`removeItemTag` calls needed for what actually changed, via `forkJoin` — the same
+    diff-and-call-only-what-changed shape as this roadmap's earlier PO-line-editing diffing pattern,
+    adapted here for a flat id-set diff instead of line objects. `item-list.page.ts` gained a
+    `p-multiselect` tag filter in the toolbar (triggers a full reload via the existing `load(true)`
+    path) and a new "Tags" column rendering each item's tags as `.inventory-badge.inventory-badge--info`
+    pills — reusing the existing shared badge class from `inventory-page.scss` (used elsewhere for
+    ledger transaction-type badges) rather than introducing a new visual style, per the plan's explicit
+    instruction. `ApiClient.get()` gained support for array-valued query parameters (appended as
+    repeated `key=value` pairs via `HttpParams.append`) since `tagIds` is the first multi-value GET
+    filter in this client — every existing scalar caller is unaffected (union type, `Array.isArray`
+    branch is additive).
+  - **Verified for real:** `dotnet build GreenLand.slnx -c Release` — 0 warnings, 0 errors.
+    `dotnet test GreenLand.slnx -c Release --no-build` run 3 consecutive times, identical every run:
+    `GreenLand.Domain.Tests` 585/585 passed, `GreenLand.Application.Tests` 583/583 passed (1168 total
+    per run; up from the pre-Phase-38 baseline by the domain tests for `ItemTag`/`Item.AddTag`/
+    `Item.RemoveTag` and the application tests for the new `ItemTags` CRUD handlers,
+    `AddItemTagCommand`/`RemoveItemTagCommand`, and the `ListItemsQuery` tag-filter behavior).
+    `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` — lint clean,
+    Jest tests passed, production build succeeded with no component-style budget warnings (fixed one
+    real compile error surfaced by this: `ApiClient`'s new array-param type needed an explicit cast at
+    the `HttpParams.set`/`.append` call sites since TypeScript couldn't narrow the union across the
+    `Array.isArray` branches on its own).
+
+- **Phase 37 of the third roadmap: Consumption-tracking checkpoint + Issues page final polish.**
+  A dedicated re-verification checkpoint for the user's twice-explicitly-called-out requirement —
+  "who consumed what/where/when/by whom" — scoped to `issues-list.page.ts` and its backing query
+  (`GetIssuesListQueryHandler`). Every one of the 7 required fields was checked against the actual
+  current code (not against what earlier phases' doc entries claimed), itemized here honestly:
+  1. **Item** — already correct. Visible as code + name (`issue.itemCode`/`issue.itemName`
+     columns) and filterable via the searchable item `p-select` (`itemId` filter, wired since an
+     earlier phase).
+  2. **Quantity** — already correct. Visible in its own right-aligned column. (No filter needed or
+     requested for a numeric quantity column; out of scope per the plan.)
+  3. **Warehouse-of-origin** — already correct. Visible as `issue.warehouseCode` /
+     `issue.warehouseName` (the source warehouse the stock was issued from) and filterable via the
+     `warehouseId` `p-select` (distinct from the destination-department filter).
+  4. **Structured destination department** — already correct (built in Phase 29). Visible via
+     `destinationLabel(issue)`, resolved server-side to `DestinationWarehouseName`/
+     `DestinationWarehouseCode` by `GetIssuesListQueryHandler`'s `GroupJoin` against `Warehouses`,
+     and filterable via the `destinationWarehouseId` `p-select` (`departmentOptions`, restricted to
+     `type === 'DepartmentalStore'`).
+  5. **Lot / Expiry** — already correct as visibility-only, matching Phase 29's original design (its
+     doc entry never claimed a filter, only a column) — confirmed by re-reading
+     `GetIssuesListQuery`/`GetIssuesListQueryHandler`, neither of which has a lot/expiry filter
+     parameter. Visible in its own "Lot / Expiry" column (`issue.lotNumber` + formatted
+     `issue.expiryDate`). No filter added — out of scope per the plan, which only called out
+     filter-by-user as the expected residual gap.
+  6. **Timestamp** — already correct. Visible via `issue.createdAt | date: 'medium'` and filterable
+     by date range via the existing `fromDate`/`toDate` `p-datepicker` pair, which
+     `GetIssuesListQueryHandler` applies as an inclusive `DateOnly` range against `CreatedAt`
+     (materialized-then-filtered, matching the SQLite-provider workaround already documented inline
+     in that handler).
+  7. **Executed-by (who)** — **gap found and fixed.** The column already existed
+     (`issue.createdBy`), but there was no way to filter the Issues list by who posted the issue —
+     exactly the residual gap the plan predicted. Fixed end-to-end:
+     - `GetIssuesListQuery` gained an optional `string? ExecutedBy` parameter.
+     - `GetIssuesListQueryHandler` filters with
+       `t.CreatedBy != null && t.CreatedBy.Contains(request.ExecutedBy)` when non-blank — a
+       case-sensitive substring match against the free-text `CreatedBy` string stamped by
+       `AuditableEntitySaveChangesInterceptor` (there is no separate user-id foreign key on
+       `InventoryTransaction` to join against, so substring match against the stored identifier is
+       the only filter shape available without a schema change, which is out of scope for this
+       checkpoint).
+     - `InventoryLedgerController.ListIssues` accepts `[FromQuery] string? executedBy` and passes it
+       through.
+     - `LedgerService.listIssues()` and `issues-list.page.ts` gained an `executedBy` filter field —
+       a plain `pInputText` text box ("Executed By" / "Search by user...") placed in the existing
+       filter bar alongside the date/warehouse/department/item filters, using the same
+       signal-plus-`(ngModelChange)`-triggers-`load()` convention as every other filter on this
+       page (trimmed to `null` when blank so an empty string never gets sent as a filter).
+     - New backend test `Handle_FiltersByExecutedBy` in `GetIssuesListQueryHandlerTests.cs`: posts
+       an issue, stamps its `CreatedBy` to `"alice"`, confirms filtering by `"alice"` returns
+       exactly that row and filtering by `"bob"` returns an empty result.
+  - **CSV export.** Added an "Export CSV" `p-button` (`pi pi-download`,
+    secondary/outlined, disabled when the currently-loaded page has 0 rows) to a new toolbar row on
+    `issues-list.page.ts`, placed directly under the filter bar, matching `ledger.page.ts`'s
+    "Export Ledger" button's icon/severity/outlined/disabled-when-empty convention exactly.
+    `exportIssuesCsv()` copies-and-adapts (rather than extracting a shared utility)
+    `LedgerPage.exportLedgerCsv()`'s exact blob-construction/escaping/filename pattern — same
+    `escapeCell` regex-based CSV-quoting, same `Blob`/`URL.createObjectURL`/anchor-click/
+    `revokeObjectURL` sequence. A shared utility was considered but rejected as unnecessary
+    complexity for just two call sites with slightly different column sets and filename schemes;
+    a straight copy keeps each page's export logic readable in place. Exports every currently
+    loaded/filtered row (client-side only, no new backend endpoint, consistent with the Ledger
+    page's own documented rationale) with columns: Date & Time (ISO 8601), Item Code, Item Name,
+    Source Warehouse, Quantity, Destination Department (via the same `destinationLabel()` helper
+    the table already uses), Lot Number, Expiry Date (`yyyy-MM-dd`), Reason, Executed By.
+  - **Verification.** Backend: `dotnet build GreenLand.slnx -c Release` — 0 errors (only
+    pre-existing, unrelated `Program.cs` API-versioning analyzer warnings). `dotnet test
+    GreenLand.slnx -c Release --no-build --filter
+    FullyQualifiedName~GetIssuesListQueryHandlerTests` run 3 consecutive times: **9/9 passed** every
+    run (8 pre-existing + 1 new). Frontend: `npx nx run-many --target=lint,test,build
+    --projects=his-inventory --skip-nx-cache` — lint clean, 2/2 unit tests passed, production build
+    succeeded with no component-style budget warnings.
+
+- **Phase 36 of the third roadmap: Proactive alerting — shortage/expiry badge + banner.** Adds an
+  in-app-only (no push/email/SMS, no background job/scheduler) proactive signal for Warehouse
+  Shortages and Expiring Stock, surfaced on nav-load and dashboard-load only.
+  - **No new backend query needed.** Read both handlers and their response DTOs first:
+    `GetWarehouseShortagesQueryHandler` already returns `WarehouseShortageReportDto(summary, lines)`
+    where `summary.TotalRows` (`WarehouseShortageLineDto.cs`) is the shortage-line count computed
+    alongside the full result set at essentially no extra cost; `GetExpiringStockQueryHandler`
+    likewise returns `ExpiringStockReportDto(TotalRows, Lines)` (`ExpiringStockLineDto.cs`). Both
+    counts were already being read by the two report pages themselves
+    (`warehouse-shortages.page.ts`'s `report()?.summary?.totalRows` KPI tile,
+    `expiring-stock.page.ts`'s `report()?.totalRows` KPI tile) and by the dashboard's existing
+    "Open Shortages" KPI card, which already called `getWarehouseShortages(null, null)` and read
+    `report.summary.totalRows`. This phase adds no C# code and no new backend tests — there is no
+    new handler logic to test.
+  - **New shared frontend cache: `InventoryAlertsService`**
+    (`frontend/his-inventory/src/app/shared/inventory-alerts.service.ts`), `providedIn: 'root'`. It
+    calls `LedgerService.getWarehouseShortages(null, null)` and
+    `LedgerService.getExpiringStock(null, 90, null)` (90 = the same default window
+    `GetExpiringStockQuery` and `expiring-stock.page.ts`'s own initial signal already use — no new
+    configurable threshold introduced) exactly once per app session via an `ensureLoaded()` guard
+    flag, exposing `shortageCount`/`expiringStockCount` signals. This avoids the ~27 pages that
+    render `InventoryNavComponent` each firing their own duplicate request on every navigation.
+  - **Nav badge.** `ModuleNavItem` (`frontend/his-shared/src/lib/layout/module-nav.component.ts`),
+    the one shared sidebar-item shape used by every module (EMR, HR, pharmacy, billing, lab,
+    inventory), gained an optional `badge?: number` field and a `.gl-module-nav__badge` red pill
+    rendered next to the label only `@if (item.badge)` — omitted entirely at 0/undefined so no
+    module ever shows a "0" badge, and every other module is unaffected since none of them populate
+    it. `InventoryNavComponent` now computes its `Warehouse Shortages`/`Expiring Stock` items'
+    `badge` from `InventoryAlertsService`'s signals (`count || undefined` so a 0 count omits the
+    badge instead of rendering `0`).
+  - **Dashboard banner.** `dashboard.page.ts` adds a dismissible alert banner above the KPI grid,
+    shown only `@if (!loading() && !bannerDismissed() && (shortageCount() > 0 ||
+    expiringStockCount() > 0))`. Each condition renders its own line with an inline link to
+    `/warehouse-shortages` or `/expiring-stock` respectively and is independently omitted when its
+    count is 0 (and the whole banner is omitted when both are 0, per the phase's explicit "0
+    problems is noise" requirement). A `p-button` (`[text]="true"`, `icon="pi pi-times"`) dismisses
+    it by setting a plain `bannerDismissed` signal to `true` — not persisted anywhere (no
+    localStorage, no backend flag) — and `load()` resets `bannerDismissed` to `false` at the start
+    of every call, so the banner reappears on the next page load/navigation exactly as scoped.
+    Reused the dashboard's own existing `getWarehouseShortages`/`getExpiringStock` calls (added the
+    latter as a 5th parallel load in the existing `load()` counter-based completion pattern) rather
+    than going through `InventoryAlertsService`, since the dashboard already had its own KPI-tile
+    fetch of the shortage count and adding the expiry count alongside it via the identical pattern
+    was simpler than introducing a second data path for the same page.
+  - **Component-style budget discipline.** `dashboard.page.scss` was already the largest page-scss
+    file in the app (3.2 KB source) with little headroom under the project's `anyComponentStyle` 6 KB
+    compiled budget. A dedicated `.dashboard__alert-banner` SCSS class pushed the compiled output
+    over budget by 100-250 bytes on every attempt to trim it (verified by rebuilding after each
+    cut); rather than touch the shared budget config (out of scope for this phase) or leave the
+    build with a warning, the banner's box/typography styling was moved to inline `style="..."`
+    attributes directly in `dashboard.page.ts`'s template — a deliberate, narrowly-scoped exception
+    to this codebase's normal "styles live in the .scss file" convention, made only because the
+    alternative was a hard budget-gate failure on an otherwise-passing build.
+  - **Verification performed for real:**
+    1. `npx nx run-many --target=lint,test,build --projects=his-inventory,his-shared
+       --skip-nx-cache` — clean: 0 lint errors on both projects, `his-inventory` 2/2 tests passing
+       and `his-shared` 12/12 tests passing (both suites unchanged by this phase, no test file
+       needed adding per the plan's own guidance for a UI-wiring phase), both production builds
+       succeeded with **no `anyComponentStyle` budget warnings** (confirmed after the inline-style
+       fix above; the dedicated-class version was verified to warn "exceeded maximum budget ... by
+       ~100-250 bytes" on three separate rebuilds before the fix, each one re-measured for real, not
+       assumed).
+    2. **Badge-vs-report-count cross-check, done honestly.** There is no local Postgres/Docker in
+       this dev environment (standing project constraint), so the two endpoints could not actually
+       be queried against seeded data to print live numbers. What was verified instead, by direct
+       code inspection rather than by construction-only assertion: `InventoryAlertsService` and the
+       dashboard's own `load()` both call `LedgerService.getWarehouseShortages(null, null)` /
+       `LedgerService.getExpiringStock(null, 90, null)` — the exact same service methods, same HTTP
+       endpoints, same default parameters (no warehouse filter, no search, 90-day window) as
+       `warehouse-shortages.page.ts` and `expiring-stock.page.ts` use for their own on-page KPI
+       tiles — and all four call sites read the identical response field (`summary.totalRows` /
+       `totalRows`) with no client-side recomputation or filtering in between. Since the badge, the
+       banner, and both report pages are provably reading the same field from the same backend call
+       shape rather than independently deriving a count, they cannot diverge for any dataset,
+       including the current empty/unseeded environment where all four would read 0 alongside each
+       other. This is a structural equality guarantee, not a live-data spot check — stated plainly
+       rather than fabricating example counts this environment cannot produce.
+  - **Files touched:** `frontend/his-shared/src/lib/layout/module-nav.component.ts`,
+    `frontend/his-shared/src/lib/layout/module-nav.component.scss`,
+    `frontend/his-inventory/src/app/shared/inventory-alerts.service.ts` (new),
+    `frontend/his-inventory/src/app/shared/inventory-nav.component.ts`,
+    `frontend/his-inventory/src/app/dashboard/dashboard.page.ts`,
+    `frontend/his-inventory/src/app/dashboard/dashboard.page.scss`.
+
+- **Phase 35 of the third roadmap: Client-side permission awareness (rollout).** Applies Phase 34's
+  `PermissionService.hasPermission(code)` mechanism to every write/state-changing button across every
+  inventory list, detail, and form page. Backend enforcement (`IRequirePermission` +
+  `AuthorizationBehavior`) was already correct and unchanged by this phase — this closes the UX gap
+  where a user without a permission saw a fully-enabled button and only learned it would fail after
+  clicking it and getting a server error.
+  - **Permission-code map built from source, not guessed.** Every `PermissionCode =>` literal was
+    read directly from each `*Command.cs` file under
+    `backend/src/Core/GreenLand.Application/Features/Inventory/**/Commands/**`. Full mapping (UI
+    action → page/component → permission code):
+
+    | Permission code | UI action(s) | Page/component |
+    |---|---|---|
+    | `inventory:items:write` | New Item, Edit Item, Save, Deactivate/Activate | `items/item-list.page.ts`, `items/item-form.page.ts` |
+    | `inventory:item-categories:write` | New/Edit/Deactivate Category | `item-master-data/item-master-data.page.ts` (Categories tab) |
+    | `inventory:units-of-measure:write` | New/Edit/Deactivate UOM | `item-master-data/item-master-data.page.ts` (UOM tab) |
+    | `inventory:warehouses:write` | New/Edit Warehouse, Edit Manager Contact, Deactivate/Activate | `warehouses/warehouse-list.page.ts` |
+    | `inventory:warehouse-locations:write` | New/Edit Location, Deactivate/Activate | `warehouses/warehouse-list.page.ts` (Locations panel) |
+    | `inventory:suppliers:write` | New/Edit Supplier, Deactivate/Activate | `suppliers/supplier-list.page.ts` |
+    | `inventory:purchase-orders:write` | New PO, Submit, Approve, Cancel | `purchase-orders/purchase-order-list.page.ts`, `purchase-order-detail.page.ts`, `purchase-order-form.page.ts` (create mode) |
+    | `inventory:purchase-orders:update` | Edit PO (Draft only), Add/Update/Remove Line | `purchase-orders/purchase-order-detail.page.ts` (Edit link), `purchase-order-form.page.ts` (edit mode) |
+    | `inventory:goods-receipts:write` | Confirm Receipt (on a PO), Void Receipt | `purchase-orders/purchase-order-detail.page.ts` (Receive Goods form), `goods-receipts/goods-receipt-list.page.ts` |
+    | `inventory:transfers:write` | New Transfer, Add/Remove Line, Post Transfer, Void | `warehouse-transfers/warehouse-transfer-list.page.ts`, `warehouse-transfer-form.page.ts` |
+    | `inventory:cycle-counts:write` | New Cycle Count, Start, Save Counts, Complete, Cancel | `cycle-counts/cycle-count-list.page.ts`, `cycle-count-form.page.ts`, `cycle-count-detail.page.ts` |
+    | `inventory:ledger:write` | Issue Stock, Post Transaction, Reverse Entry, Correct Reference | `issues/issue-stock-form.page.ts`, `issues/issues-list.page.ts` (New button), `ledger/ledger.page.ts` |
+
+    (`inventory:ledger:write` is the same `PostInventoryTransactionCommand`/
+    `ReverseInventoryTransactionCommand`/`CorrectTransactionReferenceCommand` permission reused for
+    Issue Stock, per Phase 29's finding that Issue posts through the generic ledger command with
+    `Type: 'Issue'` — there is no separate issue-specific permission to gate on.)
+
+  - **Hide, not disable-with-tooltip — chosen for consistency with the codebase's existing `@if`
+    idiom and to avoid a confusing "visible but permanently unusable" button for a permission the
+    user will never have.** Applied uniformly: every gated element is wrapped in
+    `@if (permissionService.hasPermission('...')) { <p-button ... /> }`, matching Phase 34's own
+    documented template convention. No exceptions were made across the ~35 gates added.
+  - **Read-only navigation was deliberately left ungated**, per the phase's explicit scope: "Adjust
+    Stock" (item list → ledger deep-link), "Scorecard" (supplier list), "View Movement Analysis"
+    (item form), Print buttons (PO detail, goods receipt list, cycle count detail), "Export Ledger"
+    (client-side CSV from already-loaded rows), and "Set Reorder Points" / "Reorder" (warehouse
+    shortages → items/PO-form navigation) all remain unconditionally visible — these only ever read
+    data or navigate; the destination page/action enforces its own write gate if applicable.
+  - **Defense-in-depth on standalone form pages.** `purchase-order-form.page.ts`,
+    `warehouse-transfer-form.page.ts`, `cycle-count-form.page.ts`, and `item-form.page.ts` also gate
+    their own Add Line/Remove Line/Save/Submit buttons (not just the entry-point New/Edit button on
+    the list page), so a user who reaches the form via direct URL navigation (bookmark, browser
+    back/forward, typed URL) still can't submit a write they lack permission for through the UI —
+    consistent with "the server remains the source of truth" from Phase 34's own doc-comment, this is
+    UX-only defense, not the actual security boundary.
+  - **Verification performed for real:**
+    1. `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` —
+       clean: 0 lint errors, 2/2 existing tests passing (unchanged, no page had a pre-existing spec
+       file besides `app.spec.ts`), production build succeeded with no new component-style budget
+       warnings across all 17 files touched.
+    2. **Functional gating check, done honestly (not a full manual QA pass with a real
+       reduced-permission user — there is no local Postgres/Docker in this environment to create
+       one).** Two real checks were performed instead of just trusting the template diff: (a)
+       temporarily replaced `warehouse-list.page.ts`'s injected `PermissionService` with a stub
+       object missing the `PermissionService` type import — this made the TypeScript build fail with
+       `TS6133: 'PermissionService' is declared but its value is never read`, proving the type import
+       (and therefore the injected instance the templates call) is not dead code; that edit was fully
+       reverted afterward, confirmed via `git status`/`git diff` showing the file back to its
+       committed-and-intended state before final build. (b) Ran the real production build and
+       grepped the emitted JS chunks in `dist/his-inventory/browser/*.js` for
+       `hasPermission("inventory:...")` call sites — confirmed all 12 permission-code strings above
+       are compiled in, each inside the chunk matching its owning page (e.g.
+       `chunk-byqucYC0.js` — the warehouse-list page chunk — contains both
+       `hasPermission("inventory:warehouses:write")` and
+       `hasPermission("inventory:warehouse-locations:write")`; the PO-detail chunk contains both
+       `inventory:purchase-orders:write` and `inventory:goods-receipts:write` for its Receive Goods
+       gate). This confirms the `@if` guards are real, non-dead, correctly-scoped code reaching the
+       compiled bundle — Angular's `@if` control-flow syntax (already used pervasively elsewhere in
+       this codebase, including Phase 34's own doc-comment example) skips DOM creation entirely when
+       the guard evaluates false, so a false `hasPermission()` genuinely removes the element rather
+       than merely hiding it via CSS. Rendering a live component with a mocked `PermissionService`
+       via Angular `TestBed` was attempted but abandoned: this codebase has zero prior page-level
+       component specs to follow as a pattern (only `app.spec.ts` exists, and pages depend on
+       `AppShellLayoutComponent` → `AuthService` → several further providers with no existing test
+       double), and building that scaffolding from scratch was judged out of scope for a
+       template-wiring phase per the plan's own testing-requirements note.
+    3. Double-checked no read-only navigation was accidentally gated: grepped every gated file's
+       diff for `routerLink`s wrapped in the new `@if` blocks and confirmed every wrapped one
+       corresponds to a write action (New/Edit/Create/Add Line), while genuinely read-only links
+       (View Movement Analysis, Scorecard, Adjust Stock, Reorder) were left untouched.
+  - **Files touched:** `frontend/his-inventory/src/app/{items/item-list.page.ts,
+    items/item-form.page.ts, item-master-data/item-master-data.page.ts,
+    warehouses/warehouse-list.page.ts, suppliers/supplier-list.page.ts,
+    purchase-orders/purchase-order-list.page.ts, purchase-orders/purchase-order-detail.page.ts,
+    purchase-orders/purchase-order-form.page.ts, goods-receipts/goods-receipt-list.page.ts,
+    warehouse-transfers/warehouse-transfer-list.page.ts,
+    warehouse-transfers/warehouse-transfer-form.page.ts, cycle-counts/cycle-count-list.page.ts,
+    cycle-counts/cycle-count-form.page.ts, cycle-counts/cycle-count-detail.page.ts,
+    issues/issues-list.page.ts, issues/issue-stock-form.page.ts, ledger/ledger.page.ts}`.
 
 - **Phase 34 of the third roadmap: Client-side permission awareness (foundation).** FOUNDATION ONLY
   — this phase builds the mechanism only; no button anywhere in the app is gated yet. Phase 35

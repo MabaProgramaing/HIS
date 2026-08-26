@@ -32,6 +32,8 @@ public interface IApplicationDbContext
 
     DbSet<ItemCategory> ItemCategories { get; }
 
+    DbSet<ItemTag> ItemTags { get; }
+
     DbSet<UnitOfMeasure> UnitsOfMeasure { get; }
 
     DbSet<Warehouse> Warehouses { get; }

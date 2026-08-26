@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -46,7 +46,9 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             <h1>Warehouse Transfers</h1>
             <p class="warehouse-transfer-list__subtitle">Move stock between warehouses. Transfers post immediately.</p>
           </div>
-          <p-button icon="pi pi-plus" label="New Transfer" routerLink="/warehouse-transfers/new" />
+          @if (permissionService.hasPermission('inventory:transfers:write')) {
+            <p-button icon="pi pi-plus" label="New Transfer" routerLink="/warehouse-transfers/new" />
+          }
         </header>
 
         <div class="inventory-kpi-grid">
@@ -105,7 +107,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                 <td><p-tag [severity]="transfer.status === 'Voided' ? 'danger' : 'success'" [value]="transfer.status" /></td>
                 <td>{{ transfer.createdAt | date: 'short' }}</td>
                 <td (click)="$event.stopPropagation()">
-                  @if (transfer.status === 'Completed') {
+                  @if (transfer.status === 'Completed' && permissionService.hasPermission('inventory:transfers:write')) {
                     <p-button
                       severity="danger"
                       [text]="true"
@@ -124,7 +126,9 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                     <span class="inventory-empty__icon"><i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">No warehouse transfers found</p>
                     <p class="inventory-empty__subtitle">Move stock between warehouses to see transfers here.</p>
-                    <p-button icon="pi pi-plus" label="Create Transfer" routerLink="/warehouse-transfers/new" />
+                    @if (permissionService.hasPermission('inventory:transfers:write')) {
+                      <p-button icon="pi pi-plus" label="Create Transfer" routerLink="/warehouse-transfers/new" />
+                    }
                   </div>
                 </td>
               </tr>
@@ -154,6 +158,7 @@ export class WarehouseTransferListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly router = inject(Router);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly transfers = signal<WarehouseTransferSummary[]>([]);
   protected readonly warehouses = signal<Warehouse[]>([]);

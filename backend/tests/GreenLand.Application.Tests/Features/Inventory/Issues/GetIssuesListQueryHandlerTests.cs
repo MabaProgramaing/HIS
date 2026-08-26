@@ -191,5 +191,29 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.Null(result.Value.Items[0].DestinationWarehouseName);
     }
 
+    [Fact]
+    public async Task Handle_FiltersByExecutedBy()
+    {
+        await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
+        await PostTransactionAsync(InventoryTransactionType.Issue, _itemId, _warehouseId, 10m);
+
+        var issue = _fixture.DbContext.InventoryTransactions.Single(t => t.Type == InventoryTransactionType.Issue);
+        issue.CreatedBy = "alice";
+        _fixture.DbContext.SaveChanges();
+
+        var matching = await CreateHandler().Handle(
+            new GetIssuesListQuery(null, null, null, null, null, null, ExecutedBy: "alice"), CancellationToken.None);
+
+        Assert.True(matching.IsSuccess);
+        Assert.Single(matching.Value.Items);
+        Assert.Equal("alice", matching.Value.Items[0].CreatedBy);
+
+        var noMatch = await CreateHandler().Handle(
+            new GetIssuesListQuery(null, null, null, null, null, null, ExecutedBy: "bob"), CancellationToken.None);
+
+        Assert.True(noMatch.IsSuccess);
+        Assert.Empty(noMatch.Value.Items);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

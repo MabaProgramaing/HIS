@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
@@ -167,7 +167,9 @@ import { LedgerService } from '../ledger/ledger.service';
 
           <div class="issue-stock-form__actions">
             <p-button type="button" severity="secondary" [text]="true" label="Cancel" routerLink="/issues" [disabled]="posting()" />
-            <p-button type="submit" label="Issue Stock" icon="pi pi-arrow-up-right" [loading]="posting()" [disabled]="form.invalid" />
+            @if (permissionService.hasPermission('inventory:ledger:write')) {
+              <p-button type="submit" label="Issue Stock" icon="pi pi-arrow-up-right" [loading]="posting()" [disabled]="form.invalid" />
+            }
           </div>
         </form>
       </div>
@@ -182,6 +184,7 @@ export class IssueStockFormPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly items = signal<Item[]>([]);
   protected readonly warehouses = signal<Warehouse[]>([]);

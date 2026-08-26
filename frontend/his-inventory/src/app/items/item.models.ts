@@ -1,3 +1,8 @@
+export interface ItemTagSummary {
+  id: string;
+  name: string;
+}
+
 export interface Item {
   id: string;
   code: string;
@@ -15,6 +20,7 @@ export interface Item {
   unitsPerCarton: number | null;
   isActive: boolean;
   createdAt: string;
+  tags: ItemTagSummary[];
 }
 
 export interface ItemCategory {
@@ -30,6 +36,12 @@ export interface UnitOfMeasure {
   code: string;
   name: string;
   arabicName: string | null;
+  isActive: boolean;
+}
+
+export interface ItemTag {
+  id: string;
+  name: string;
   isActive: boolean;
 }
 

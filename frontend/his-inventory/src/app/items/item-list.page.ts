@@ -1,15 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { Item } from './item.models';
+import { Item, ItemTag } from './item.models';
 import { ItemService } from './item.service';
 
 @Component({
@@ -24,6 +25,7 @@ import { ItemService } from './item.service';
     InputTextModule,
     IconFieldModule,
     InputIconModule,
+    MultiSelectModule,
     TableModule,
     TagModule,
   ],
@@ -39,7 +41,9 @@ import { ItemService } from './item.service';
             <h1>Items</h1>
             <p class="item-list__subtitle">Manage the item master used across warehouses and purchase orders.</p>
           </div>
-          <p-button icon="pi pi-plus" label="New Item" routerLink="/items/new" />
+          @if (permissionService.hasPermission('inventory:items:write')) {
+            <p-button icon="pi pi-plus" label="New Item" routerLink="/items/new" />
+          }
         </header>
 
         <div class="item-list__toolbar">
@@ -53,6 +57,18 @@ import { ItemService } from './item.service';
               (ngModelChange)="onSearchChange($event)"
             />
           </p-iconfield>
+
+          <p-multiselect
+            class="item-list__tag-filter"
+            [options]="tags()"
+            optionLabel="name"
+            optionValue="id"
+            display="chip"
+            placeholder="Filter by tag"
+            [filter]="true"
+            [ngModel]="selectedTagIds()"
+            (ngModelChange)="onTagFilterChange($event)"
+          />
         </div>
 
         <div class="item-list__card">
@@ -69,6 +85,7 @@ import { ItemService } from './item.service';
                 <th>Name</th>
                 <th>Category</th>
                 <th>UOM</th>
+                <th>Tags</th>
                 <th>Status</th>
                 <th></th>
               </tr>
@@ -95,6 +112,17 @@ import { ItemService } from './item.service';
                 <td>{{ item.categoryName }}</td>
                 <td>{{ item.baseUomCode }}</td>
                 <td>
+                  @if (item.tags.length > 0) {
+                    <div class="item-list__tags">
+                      @for (tag of item.tags; track tag.id) {
+                        <span class="inventory-badge inventory-badge--info">{{ tag.name }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <span class="item-list__no-tags">—</span>
+                  }
+                </td>
+                <td>
                   <p-tag [severity]="item.isActive ? 'success' : 'secondary'" [value]="item.isActive ? 'Active' : 'Inactive'" />
                 </td>
                 <td>
@@ -111,7 +139,7 @@ import { ItemService } from './item.service';
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="6">
+                <td colspan="7">
                   <div class="item-list__empty">
                     <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">No items found</p>
@@ -143,9 +171,12 @@ export class ItemListPage {
   private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly items = signal<Item[]>([]);
+  protected readonly tags = signal<ItemTag[]>([]);
   protected readonly search = signal('');
+  protected readonly selectedTagIds = signal<string[]>([]);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
 
@@ -153,6 +184,7 @@ export class ItemListPage {
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    this.itemService.listTags().subscribe((tags) => this.tags.set(tags));
     this.load(true);
   }
 
@@ -160,6 +192,11 @@ export class ItemListPage {
     this.search.set(value);
     clearTimeout(this.searchDebounce);
     this.searchDebounce = setTimeout(() => this.load(true), 300);
+  }
+
+  protected onTagFilterChange(tagIds: string[]): void {
+    this.selectedTagIds.set(tagIds);
+    this.load(true);
   }
 
   protected loadMore(): void {
@@ -183,7 +220,7 @@ export class ItemListPage {
 
     this.loading.set(true);
 
-    this.itemService.list(this.search() || null, this.nextCursor).subscribe({
+    this.itemService.list(this.search() || null, this.nextCursor, 20, this.selectedTagIds()).subscribe({
       next: (page) => {
         this.items.update((current) => [...current, ...page.items]);
         this.nextCursor = page.nextCursor;

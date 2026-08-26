@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -47,7 +47,9 @@ import { SupplierService } from './supplier.service';
             <h1>Suppliers</h1>
             <p class="supplier-page__subtitle">Manage supplier records used on purchase orders.</p>
           </div>
-          <p-button icon="pi pi-plus" label="New Supplier" (onClick)="openNewSupplierDialog()" />
+          @if (permissionService.hasPermission('inventory:suppliers:write')) {
+            <p-button icon="pi pi-plus" label="New Supplier" (onClick)="openNewSupplierDialog()" />
+          }
         </header>
 
         <p-dialog
@@ -151,13 +153,15 @@ import { SupplierService } from './supplier.service';
                       label="Scorecard"
                       [routerLink]="['/suppliers', supplier.id, 'scorecard']"
                     />
-                    <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditSupplier(supplier)" />
-                    <p-button
-                      severity="secondary"
-                      [text]="true"
-                      [label]="supplier.isActive ? 'Deactivate' : 'Activate'"
-                      (onClick)="toggleActive(supplier)"
-                    />
+                    @if (permissionService.hasPermission('inventory:suppliers:write')) {
+                      <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditSupplier(supplier)" />
+                      <p-button
+                        severity="secondary"
+                        [text]="true"
+                        [label]="supplier.isActive ? 'Deactivate' : 'Activate'"
+                        (onClick)="toggleActive(supplier)"
+                      />
+                    }
                   </td>
                 </tr>
               </ng-template>
@@ -184,6 +188,7 @@ export class SupplierListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly creating = signal(false);

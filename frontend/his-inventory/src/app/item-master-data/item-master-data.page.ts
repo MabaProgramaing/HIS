@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -13,10 +13,10 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { ItemCategory, UnitOfMeasure } from '../items/item.models';
+import { ItemCategory, ItemTag, UnitOfMeasure } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 
-type MasterDataTab = 'categories' | 'uom';
+type MasterDataTab = 'categories' | 'uom' | 'tags';
 
 @Component({
   selector: 'his-inventory-item-master-data-page',
@@ -47,7 +47,7 @@ type MasterDataTab = 'categories' | 'uom';
         <header class="master-data-page__header">
           <div>
             <h1>Item Master Data</h1>
-            <p class="master-data-page__subtitle">Manage the categories and units of measure used by the item catalog.</p>
+            <p class="master-data-page__subtitle">Manage the categories, units of measure, and tags used by the item catalog.</p>
           </div>
         </header>
 
@@ -55,12 +55,15 @@ type MasterDataTab = 'categories' | 'uom';
           <p-tablist>
             <p-tab value="categories">Item Categories</p-tab>
             <p-tab value="uom">Units of Measure</p-tab>
+            <p-tab value="tags">Item Tags</p-tab>
           </p-tablist>
 
           <p-tabpanels>
             <p-tabpanel value="categories">
               <div class="master-data-page__actions">
-                <p-button icon="pi pi-plus" label="New Category" (onClick)="openNewCategoryDialog()" />
+                @if (permissionService.hasPermission('inventory:item-categories:write')) {
+                  <p-button icon="pi pi-plus" label="New Category" (onClick)="openNewCategoryDialog()" />
+                }
               </div>
 
               <p-dialog
@@ -149,13 +152,15 @@ type MasterDataTab = 'categories' | 'uom';
                         <p-tag [severity]="category.isActive ? 'success' : 'secondary'" [value]="category.isActive ? 'Active' : 'Inactive'" />
                       </td>
                       <td class="master-data-page__actions-col">
-                        <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditCategory(category)" />
-                        <p-button
-                          severity="secondary"
-                          [text]="true"
-                          [label]="category.isActive ? 'Deactivate' : 'Activate'"
-                          (onClick)="toggleCategoryActive(category)"
-                        />
+                        @if (permissionService.hasPermission('inventory:item-categories:write')) {
+                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditCategory(category)" />
+                          <p-button
+                            severity="secondary"
+                            [text]="true"
+                            [label]="category.isActive ? 'Deactivate' : 'Activate'"
+                            (onClick)="toggleCategoryActive(category)"
+                          />
+                        }
                       </td>
                     </tr>
                   </ng-template>
@@ -176,7 +181,9 @@ type MasterDataTab = 'categories' | 'uom';
 
             <p-tabpanel value="uom">
               <div class="master-data-page__actions">
-                <p-button icon="pi pi-plus" label="New Unit of Measure" (onClick)="openNewUomDialog()" />
+                @if (permissionService.hasPermission('inventory:units-of-measure:write')) {
+                  <p-button icon="pi pi-plus" label="New Unit of Measure" (onClick)="openNewUomDialog()" />
+                }
               </div>
 
               <p-dialog
@@ -265,13 +272,15 @@ type MasterDataTab = 'categories' | 'uom';
                         <p-tag [severity]="uom.isActive ? 'success' : 'secondary'" [value]="uom.isActive ? 'Active' : 'Inactive'" />
                       </td>
                       <td class="master-data-page__actions-col">
-                        <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditUom(uom)" />
-                        <p-button
-                          severity="secondary"
-                          [text]="true"
-                          [label]="uom.isActive ? 'Deactivate' : 'Activate'"
-                          (onClick)="toggleUomActive(uom)"
-                        />
+                        @if (permissionService.hasPermission('inventory:units-of-measure:write')) {
+                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditUom(uom)" />
+                          <p-button
+                            severity="secondary"
+                            [text]="true"
+                            [label]="uom.isActive ? 'Deactivate' : 'Activate'"
+                            (onClick)="toggleUomActive(uom)"
+                          />
+                        }
                       </td>
                     </tr>
                   </ng-template>
@@ -282,6 +291,113 @@ type MasterDataTab = 'categories' | 'uom';
                           <span class="inventory-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
                           <p class="inventory-empty__title">No units of measure yet</p>
                           <p class="inventory-empty__subtitle">Add your first UOM using the 'New Unit of Measure' button above.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              </p-card>
+            </p-tabpanel>
+
+            <p-tabpanel value="tags">
+              <div class="master-data-page__actions">
+                @if (permissionService.hasPermission('inventory:item-tags:write')) {
+                  <p-button icon="pi pi-plus" label="New Tag" (onClick)="openNewTagDialog()" />
+                }
+              </div>
+
+              <p-dialog
+                [(visible)]="tagDialogVisible"
+                (onHide)="cancelEditTag()"
+                [modal]="true"
+                [style]="{ width: '28rem' }"
+                [header]="editingTagId() ? 'Edit Tag' : 'New Tag'"
+              >
+                <p class="master-data-page__hint">
+                  Tags are optional, multi-value labels (e.g. "Cold Chain", "High Value") to make items easier
+                  to search and filter -- independent of the mandatory item category.
+                </p>
+                <form [formGroup]="tagForm" (ngSubmit)="saveTag()" class="master-data-page__form">
+                  <label class="master-data-page__field">
+                    Name <span class="master-data-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="name" placeholder="e.g. Cold Chain" />
+                  </label>
+
+                  <div class="master-data-page__form-actions">
+                    @if (editingTagId()) {
+                      <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="tagDialogVisible.set(false)" />
+                    }
+                    <p-button
+                      type="submit"
+                      [loading]="creatingTag()"
+                      [disabled]="tagForm.invalid"
+                      [label]="editingTagId() ? 'Save Changes' : 'Add Tag'"
+                    />
+                  </div>
+                </form>
+              </p-dialog>
+
+              <p-card>
+                <ng-template #header>
+                  <div class="master-data-page__card-header">
+                    <span class="master-data-page__card-title">Tags</span>
+                    <label class="master-data-page__toggle" for="master-data-show-inactive-tags">
+                      <p-checkbox
+                        inputId="master-data-show-inactive-tags"
+                        [ngModel]="showInactiveTags()"
+                        (ngModelChange)="toggleShowInactiveTags()"
+                        [binary]="true"
+                      />
+                      Show inactive
+                    </label>
+                  </div>
+                </ng-template>
+
+                <p-iconfield class="master-data-page__search">
+                  <p-inputicon styleClass="pi pi-search" />
+                  <input
+                    pInputText
+                    placeholder="Search tags..."
+                    [ngModel]="tagSearch()"
+                    (ngModelChange)="onTagSearchChange($event)"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                </p-iconfield>
+
+                <p-table [value]="tags()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
+                  <ng-template #header>
+                    <tr>
+                      <th>Name</th>
+                      <th>Status</th>
+                      <th class="master-data-page__actions-col">Actions</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-tag>
+                    <tr>
+                      <td>{{ tag.name }}</td>
+                      <td>
+                        <p-tag [severity]="tag.isActive ? 'success' : 'secondary'" [value]="tag.isActive ? 'Active' : 'Inactive'" />
+                      </td>
+                      <td class="master-data-page__actions-col">
+                        @if (permissionService.hasPermission('inventory:item-tags:write')) {
+                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditTag(tag)" />
+                          <p-button
+                            severity="secondary"
+                            [text]="true"
+                            [label]="tag.isActive ? 'Deactivate' : 'Activate'"
+                            (onClick)="toggleTagActive(tag)"
+                          />
+                        }
+                      </td>
+                    </tr>
+                  </ng-template>
+                  <ng-template #emptymessage>
+                    <tr>
+                      <td colspan="3">
+                        <div class="master-data-page__empty">
+                          <span class="inventory-empty__icon"><i class="pi pi-tags" aria-hidden="true"></i></span>
+                          <p class="inventory-empty__title">No tags yet</p>
+                          <p class="inventory-empty__subtitle">Add your first item tag using the 'New Tag' button above.</p>
                         </div>
                       </td>
                     </tr>
@@ -301,24 +417,32 @@ export class ItemMasterDataPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly activeTab = signal<MasterDataTab>('categories');
 
   protected readonly categories = signal<ItemCategory[]>([]);
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);
+  protected readonly tags = signal<ItemTag[]>([]);
   protected readonly creatingCategory = signal(false);
   protected readonly creatingUom = signal(false);
+  protected readonly creatingTag = signal(false);
   protected readonly showInactiveCategories = signal(false);
   protected readonly showInactiveUom = signal(false);
+  protected readonly showInactiveTags = signal(false);
   protected readonly categorySearch = signal('');
   protected readonly uomSearch = signal('');
+  protected readonly tagSearch = signal('');
   protected readonly editingCategoryId = signal<string | null>(null);
   protected readonly editingUomId = signal<string | null>(null);
+  protected readonly editingTagId = signal<string | null>(null);
   protected readonly categoryDialogVisible = signal(false);
   protected readonly uomDialogVisible = signal(false);
+  protected readonly tagDialogVisible = signal(false);
 
   private readonly categorySearchChanged = new Subject<string>();
   private readonly uomSearchChanged = new Subject<string>();
+  private readonly tagSearchChanged = new Subject<string>();
 
   protected readonly categoryForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -332,9 +456,14 @@ export class ItemMasterDataPage {
     arabicName: [''],
   });
 
+  protected readonly tagForm = this.formBuilder.nonNullable.group({
+    name: ['', Validators.required],
+  });
+
   constructor() {
     this.loadCategories();
     this.loadUnitsOfMeasure();
+    this.loadTags();
 
     this.categorySearchChanged.pipe(debounceTime(300)).subscribe((search) => {
       this.categorySearch.set(search);
@@ -345,6 +474,11 @@ export class ItemMasterDataPage {
       this.uomSearch.set(search);
       this.loadUnitsOfMeasure();
     });
+
+    this.tagSearchChanged.pipe(debounceTime(300)).subscribe((search) => {
+      this.tagSearch.set(search);
+      this.loadTags();
+    });
   }
 
   protected onCategorySearchChange(search: string): void {
@@ -353,6 +487,10 @@ export class ItemMasterDataPage {
 
   protected onUomSearchChange(search: string): void {
     this.uomSearchChanged.next(search);
+  }
+
+  protected onTagSearchChange(search: string): void {
+    this.tagSearchChanged.next(search);
   }
 
   protected openNewCategoryDialog(): void {
@@ -385,6 +523,22 @@ export class ItemMasterDataPage {
   protected cancelEditUom(): void {
     this.editingUomId.set(null);
     this.uomForm.reset();
+  }
+
+  protected openNewTagDialog(): void {
+    this.cancelEditTag();
+    this.tagDialogVisible.set(true);
+  }
+
+  protected startEditTag(tag: ItemTag): void {
+    this.editingTagId.set(tag.id);
+    this.tagForm.patchValue({ name: tag.name });
+    this.tagDialogVisible.set(true);
+  }
+
+  protected cancelEditTag(): void {
+    this.editingTagId.set(null);
+    this.tagForm.reset();
   }
 
   protected saveCategory(): void {
@@ -451,6 +605,35 @@ export class ItemMasterDataPage {
     });
   }
 
+  protected saveTag(): void {
+    if (this.tagForm.invalid) {
+      return;
+    }
+
+    const value = this.tagForm.getRawValue();
+    const editingId = this.editingTagId();
+    this.creatingTag.set(true);
+
+    const request$: Observable<unknown> = editingId
+      ? this.itemService.updateTag(editingId, { name: value.name })
+      : this.itemService.createTag({ name: value.name }, crypto.randomUUID());
+
+    request$.subscribe({
+      next: () => {
+        this.toastService.success(editingId ? 'Tag updated.' : 'Tag created.');
+        this.tagForm.reset();
+        this.editingTagId.set(null);
+        this.creatingTag.set(false);
+        this.tagDialogVisible.set(false);
+        this.loadTags();
+      },
+      error: () => {
+        this.toastService.error(editingId ? 'Failed to update tag.' : 'Failed to create tag.');
+        this.creatingTag.set(false);
+      },
+    });
+  }
+
   protected toggleShowInactiveCategories(): void {
     this.showInactiveCategories.update((value) => !value);
     this.loadCategories();
@@ -459,6 +642,11 @@ export class ItemMasterDataPage {
   protected toggleShowInactiveUom(): void {
     this.showInactiveUom.update((value) => !value);
     this.loadUnitsOfMeasure();
+  }
+
+  protected toggleShowInactiveTags(): void {
+    this.showInactiveTags.update((value) => !value);
+    this.loadTags();
   }
 
   protected async toggleCategoryActive(category: ItemCategory): Promise<void> {
@@ -511,6 +699,31 @@ export class ItemMasterDataPage {
     });
   }
 
+  protected async toggleTagActive(tag: ItemTag): Promise<void> {
+    const nextActive = !tag.isActive;
+
+    if (!nextActive) {
+      const confirmed = await this.confirmDialogService.confirm({
+        title: 'Deactivate tag',
+        message: `Deactivate "${tag.name}"? It will no longer appear when tagging items.`,
+        confirmLabel: 'Deactivate',
+        variant: 'danger',
+      });
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    this.itemService.setTagActive(tag.id, nextActive).subscribe({
+      next: () => {
+        this.toastService.success(nextActive ? 'Tag activated.' : 'Tag deactivated.');
+        this.loadTags();
+      },
+      error: () => this.toastService.error('Failed to update tag status.'),
+    });
+  }
+
   private loadCategories(): void {
     this.itemService
       .listCategories(this.showInactiveCategories(), this.categorySearch() || null)
@@ -521,5 +734,11 @@ export class ItemMasterDataPage {
     this.itemService
       .listUnitsOfMeasure(this.showInactiveUom(), this.uomSearch() || null)
       .subscribe((uoms) => this.unitsOfMeasure.set(uoms));
+  }
+
+  private loadTags(): void {
+    this.itemService
+      .listTags(this.showInactiveTags(), this.tagSearch() || null)
+      .subscribe((tags) => this.tags.set(tags));
   }
 }

@@ -1,14 +1,23 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
+import { InventoryAlertsService } from './inventory-alerts.service';
 
+/**
+ * Phase 36: Warehouse Shortages and Expiring Stock carry a live count badge sourced from
+ * InventoryAlertsService (itself backed by the existing on-demand reports' cheap totalRows fields --
+ * no new backend endpoint). The service fetches once per app session; this component just reads its
+ * signals, so navigating between the ~27 pages that render this nav does not re-fetch each time.
+ */
 @Component({
   selector: 'his-inventory-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModuleNavComponent],
-  template: `<gl-module-nav [items]="items" />`,
+  template: `<gl-module-nav [items]="items()" />`,
 })
 export class InventoryNavComponent {
-  protected readonly items: ModuleNavItem[] = [
+  private readonly alertsService = inject(InventoryAlertsService);
+
+  private readonly staticItems: ModuleNavItem[] = [
     { label: 'Dashboard', icon: 'pi-home', routerLink: '/dashboard' },
     { label: 'Items', icon: 'pi-box', routerLink: '/items' },
     { label: 'Categories & UOM', icon: 'pi-tags', routerLink: '/item-master-data' },
@@ -26,4 +35,20 @@ export class InventoryNavComponent {
     { label: 'Ledger', icon: 'pi-book', routerLink: '/ledger' },
     { label: 'Activity Log', icon: 'pi-history', routerLink: '/audit-log' },
   ];
+
+  protected readonly items = computed<ModuleNavItem[]>(() =>
+    this.staticItems.map((item) => {
+      if (item.routerLink === '/warehouse-shortages') {
+        return { ...item, badge: this.alertsService.shortageCount() || undefined };
+      }
+      if (item.routerLink === '/expiring-stock') {
+        return { ...item, badge: this.alertsService.expiringStockCount() || undefined };
+      }
+      return item;
+    }),
+  );
+
+  constructor() {
+    this.alertsService.ensureLoaded();
+  }
 }
