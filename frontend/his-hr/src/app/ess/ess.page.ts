@@ -27,7 +27,6 @@ import { PerformanceReview } from '../performance-reviews/performance-reviews.mo
 import { GeneratedLetter } from '../letters/letter.models';
 import { HrTicket, TICKET_CATEGORIES, TICKET_PRIORITIES } from '../hr-tickets/hr-tickets.models';
 import { Survey, SurveyDetail } from '../surveys/survey.models';
-import { SurveyService } from '../surveys/survey.service';
 import { EssService } from './ess.service';
 
 type EssTab =
@@ -1036,7 +1035,6 @@ const TICKET_STATUS_OPTIONS = [
 })
 export class EssPage {
   private readonly essService = inject(EssService);
-  private readonly surveyService = inject(SurveyService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
 
@@ -1680,18 +1678,15 @@ export class EssPage {
 
   // ---- My Surveys ----
 
-  /** Fetches the survey's full question list for the response form. There's no dedicated ESS
-   * "get one survey's questions" endpoint (only the active-surveys list and the response-submit
-   * command) -- this best-effort call reuses the admin `GET /hr/surveys/{id}` the same way the Roster
-   * tab's colleague picker best-effort reuses the admin employee list, degrading gracefully rather
-   * than crashing if the logged-in account doesn't hold the admin `hr:surveys:read` permission. */
+  /** Fetches the survey's full question list for the response form via the ESS-scoped endpoint
+   * (gated on hr:ess:access, not the admin hr:surveys:read), so any employee can actually respond. */
   protected selectSurvey(survey: Survey): void {
     this.selectedSurvey.set(null);
     this.surveyDetailUnavailable.set(false);
     this.surveyAnswerValues = {};
     this.loadingSurveyDetail.set(true);
 
-    this.surveyService.getById(survey.id).subscribe({
+    this.essService.getSurveyById(survey.id).subscribe({
       next: (detail) => {
         this.selectedSurvey.set(detail);
         this.loadingSurveyDetail.set(false);

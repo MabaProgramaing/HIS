@@ -364,6 +364,13 @@ public sealed class EssController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    [HttpGet("surveys/{surveyId:guid}")]
+    public async Task<IActionResult> GetSurveyById(Guid surveyId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new EssGetSurveyByIdQuery(surveyId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpPost("surveys/{surveyId:guid}/responses")]
     public async Task<IActionResult> SubmitSurveyResponse(Guid surveyId, [FromBody] SubmitSurveyResponseRequest request, CancellationToken cancellationToken)
     {

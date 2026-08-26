@@ -24,7 +24,7 @@ import { GeneratedLetter } from '../letters/letter.models';
 import { HrTicket } from '../hr-tickets/hr-tickets.models';
 import { LeaveType } from '../leave-config/leave-config.models';
 import { CostCenter } from '../cost-centers/cost-center.models';
-import { Survey } from '../surveys/survey.models';
+import { Survey, SurveyDetail } from '../surveys/survey.models';
 import {
   AddMyExpenseClaimLineRequest,
   CreateMyExpenseClaimRequest,
@@ -271,6 +271,12 @@ export class EssService {
 
   listActiveSurveys(pageNumber = 1, pageSize = 20): Observable<OffsetPagedResponse<Survey>> {
     return this.apiClient.get<OffsetPagedResponse<Survey>>('/hr/ess/surveys', { pageNumber, pageSize });
+  }
+
+  /** A baseline employee's own view of one survey's questions -- gated on hr:ess:access, not the admin
+   * hr:surveys:read `SurveyService.getById` needs, so any employee can actually render a response form. */
+  getSurveyById(surveyId: string): Observable<SurveyDetail> {
+    return this.apiClient.get<SurveyDetail>(`/hr/ess/surveys/${surveyId}`);
   }
 
   submitSurveyResponse(surveyId: string, request: SubmitMySurveyResponseRequest): Observable<string> {
