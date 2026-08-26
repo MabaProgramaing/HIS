@@ -64,7 +64,7 @@ Confirmed by direct codebase inventory:
 | 15 | Assets (Fixed Assets) | §36-38 | Not Started |
 | 16 | Budget | §51-54 | Not Started |
 | **Phase 4 — Analytics + Automation** | | | |
-| 17 | Reporting | §68-77, §196-203 | **In Progress** — all four of spec §6's simplest Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, and Cash Flow Statement (direct method), all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; Balance Sheet won't balance and Cash Flow's `BeginningCash` stays zero until Period-End Closing/Opening Balances (§116-119, §5) exist; Statement of Changes in Equity, Retained Earnings, and all of §68-77's broader Reporting Engine not started |
+| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet won't balance, Cash Flow's `BeginningCash` stays zero, and Statement of Changes in Equity shows Net Income as explicitly unclosed until Period-End Closing/Opening Balances (§116-119, §5) exist; Retained Earnings and all of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
 | 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
@@ -1198,6 +1198,44 @@ reconciliation (the other four differences spec §115's Reconciliation Center da
 none of those subledgers exist yet), and a combined dashboard view (AR and AP are two separate
 screens, not one Reconciliation Center).
 
+## Vertical slice done end-to-end: Statement of Changes in Equity
+
+The twenty-third slice: with AR/AP's own gap list essentially exhausted, picked up spec §6's
+Statement of Changes in Equity -- reachable the same way Cash Flow Statement was, by extending the
+existing `PeriodToDateActivity`-based reporting family rather than needing FX or inventory work.
+
+- **Deliberately separates `EquityAccounts` (each Equity account's own cumulative GL activity,
+  cumulative-since-fiscal-year-start like Balance Sheet/Income Statement) from `NetIncomeForPeriod`**,
+  rather than folding Net Income into an Equity account the way a real close would: this system has
+  no period-end closing process yet (spec §116-119) to actually perform that transfer, the exact
+  same documented gap the Balance Sheet's own "Unclosed Net Income" tag already carries. Rather than
+  silently ignoring the gap, this statement makes it explicit with two totals side by side --
+  `TotalEndingEquity` (what the raw Equity accounts show today, identical to the Balance Sheet's own
+  Equity section) and `ImpliedEndingEquityIfClosed` (what it would become if Net Income were
+  actually closed into Equity, i.e. `TotalEndingEquity + NetIncomeForPeriod`).
+  `BeginningBalance` is always zero per account, the same Opening-Balances gap (spec §5) as every
+  other statement.
+- Deliberately did **not** try to generalize the `BuildSection`-shaped helper duplicated across
+  `GetBalanceSheetQueryHandler`/`GetIncomeStatementQueryHandler` into a shared abstraction for this
+  third, differently-shaped consumer -- the actual computation is a five-line LINQ `Where`/`Select`/
+  `Sum`, and forcing a shared generic method across three different DTO shapes would be more
+  machinery than the problem needs.
+- **Verified for real**: `dotnet build`/`dotnet test` clean (Domain 593/593 unchanged -- pure read;
+  Application 533/533 -- 2 new). No migration needed. Live verification tied together three
+  Financial Statements and the fundamental accounting equation in one pass: created a real Equity
+  account (this system had none anywhere in its multi-session demo data until now) and posted an
+  owner-contribution entry, then confirmed `TotalEndingEquity` (800.00) matched the Balance Sheet's
+  own `TotalEquity` exactly, and that `Assets (4560.00) = Liabilities (1610.00) + Equity (800.00) +
+  Unclosed Net Income (2150.00)` held exactly -- proof this new statement, the Balance Sheet, and
+  the Income Statement all agree with each other and with double-entry itself. `nx run
+  his-billing:build:development` clean, new `statement-of-changes-in-equity-page` lazy chunk
+  present.
+- Browser click-through not attempted, same environment reason as the last twelve slices.
+
+**Not** part of this slice: Retained Earnings as its own tracked account/statement (spec §6 lists it
+separately; without period-end closing there's nothing to retain yet), and any actual closing
+entries -- this statement explains the unclosed-Net-Income gap, it doesn't fix it.
+
 ## Session log
 
 ### 2026-08-25
@@ -1908,3 +1946,35 @@ screens, not one Reconciliation Center).
   accounting integration, needs a Valuation Architecture first) or Step 11 (Sales), continuing
   Phase 2 breadth -- with AR/AP's own gap list now essentially exhausted, one of these three larger
   efforts is the natural next focus. Final choice deferred to next session.
+
+### 2026-08-26 (continued)
+- Took candidate (a) from directly above, the Statement of Changes in Equity half specifically (not
+  the indirect-method Cash Flow reconciliation, which needs working-capital deltas and non-cash
+  add-backs this system still doesn't track) -- reachable the exact same way Cash Flow Statement
+  was two sessions ago: extend the existing `PeriodToDateActivity` reporting family rather than
+  needing FX or inventory work.
+- Made the same deliberate choice the Balance Sheet slice made rather than silently hiding it: Net
+  Income is shown as its own explicit field, separate from the Equity accounts themselves, with two
+  totals side by side -- what Equity shows today (`TotalEndingEquity`, matching the Balance Sheet's
+  own Equity section exactly) and what it would be if actually closed (`ImpliedEndingEquityIfClosed`).
+  Considered generalizing the `BuildSection`-shaped helper already duplicated between
+  `GetBalanceSheetQueryHandler` and `GetIncomeStatementQueryHandler` for this third consumer, but the
+  actual computation is five lines of LINQ -- forcing a shared generic method across three different
+  DTO shapes would be more machinery than the problem needs, so left it inline a third time instead.
+- The live verification tied together three separate Financial Statements at once, the most
+  interconnected proof this session has produced: this system had *no* Equity account anywhere in
+  its entire multi-session demo data until this slice, so created one and posted a real owner
+  contribution, then confirmed the new statement's `TotalEndingEquity` matched the Balance Sheet's
+  own `TotalEquity` exactly, and that `Assets = Liabilities + Equity + Unclosed Net Income` held to
+  the cent (4560.00 = 1610.00 + 800.00 + 2150.00) -- all three statements and the accounting
+  equation itself, all agreeing.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 593/593 unchanged -- pure read;
+  Application 533/533 -- 2 new). No migration needed. `nx run his-billing:build:development` clean,
+  new report screen.
+- Browser click-through not attempted, same environment reason as the last twelve slices.
+- Spec §6's simplest, closing-independent Financial Statements are now essentially done (five of
+  them). Next-session candidates: (a) the indirect-method Cash Flow reconciliation (needs
+  working-capital deltas and non-cash add-backs like depreciation, still not tracked), (b) FX
+  gain/loss + revaluation (still blocked on AR/AP staying base-currency-only), or (c) Step 10
+  (Inventory accounting integration, needs a Valuation Architecture first) or Step 11 (Sales),
+  continuing Phase 2 breadth. Final choice deferred to next session.

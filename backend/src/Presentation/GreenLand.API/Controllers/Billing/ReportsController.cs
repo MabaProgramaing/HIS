@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Billing.Reports.Queries.GetArReconciliation
 using GreenLand.Application.Features.Billing.Reports.Queries.GetBalanceSheet;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetCashFlowStatement;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetIncomeStatement;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetStatementOfChangesInEquity;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetTrialBalance;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -110,6 +111,17 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     public async Task<IActionResult> ApReconciliation(CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetApReconciliationQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Each Equity account's own cumulative GL activity for the period, plus Net Income
+    /// shown separately since this system has no period-end closing to move it into Equity yet.</summary>
+    [HttpGet("statement-of-changes-in-equity")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> StatementOfChangesInEquity([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetStatementOfChangesInEquityQuery(fiscalPeriodId), cancellationToken);
         return result.ToActionResult(this);
     }
 }
