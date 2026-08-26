@@ -1,4 +1,4 @@
-export type WarehouseTransferStatus = 'Completed';
+export type WarehouseTransferStatus = 'Completed' | 'Voided';
 
 export interface WarehouseTransferLine {
   id: string;

@@ -26,4 +26,8 @@ export class WarehouseTransferService {
   create(request: CreateWarehouseTransferRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/inventory/warehouse-transfers', request, idempotencyKey);
   }
+
+  void(id: string, idempotencyKey: string): Observable<void> {
+    return this.apiClient.post<void>(`/inventory/warehouse-transfers/${id}/void`, {}, idempotencyKey);
+  }
 }

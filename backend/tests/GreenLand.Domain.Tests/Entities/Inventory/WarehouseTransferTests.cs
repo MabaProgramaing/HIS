@@ -113,4 +113,23 @@ public class WarehouseTransferTests
 
         Assert.Throws<ArgumentException>(() => transfer.AddLine(Guid.Empty, 5m));
     }
+
+    [Fact]
+    public void Void_WhenCompleted_TransitionsToVoided()
+    {
+        var transfer = CreateTransfer();
+
+        transfer.Void();
+
+        Assert.Equal(WarehouseTransferStatus.Voided, transfer.Status);
+    }
+
+    [Fact]
+    public void Void_WhenAlreadyVoided_Throws()
+    {
+        var transfer = CreateTransfer();
+        transfer.Void();
+
+        Assert.Throws<InvalidOperationException>(() => transfer.Void());
+    }
 }

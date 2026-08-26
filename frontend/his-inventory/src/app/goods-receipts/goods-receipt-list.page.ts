@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
@@ -25,6 +26,7 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
     InputIconModule,
     InputTextModule,
     TableModule,
+    TagModule,
   ],
   template: `
     <gl-app-shell-layout>
@@ -62,6 +64,8 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                 <th>Warehouse</th>
                 <th>Reference</th>
                 <th>Received</th>
+                <th>Status</th>
+                <th></th>
               </tr>
             </ng-template>
             <ng-template #body let-receipt>
@@ -72,11 +76,23 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                 <td>{{ receipt.warehouseName }}</td>
                 <td>{{ receipt.referenceNumber || '—' }}</td>
                 <td>{{ receipt.receivedAt | date: 'short' }}</td>
+                <td><p-tag [severity]="receipt.status === 'Voided' ? 'danger' : 'success'" [value]="receipt.status" /></td>
+                <td (click)="$event.stopPropagation()">
+                  @if (receipt.status === 'Posted') {
+                    <p-button
+                      severity="danger"
+                      [text]="true"
+                      [loading]="voidingId() === receipt.id"
+                      label="Void"
+                      (onClick)="voidReceipt(receipt)"
+                    />
+                  }
+                </td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="6">
+                <td colspan="8">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">No goods receipts found</p>
@@ -107,12 +123,14 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
 export class GoodsReceiptListPage {
   private readonly goodsReceiptService = inject(GoodsReceiptService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly router = inject(Router);
 
   protected readonly receipts = signal<GoodsReceiptSummary[]>([]);
   protected readonly search = signal('');
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly voidingId = signal<string | null>(null);
 
   private nextCursor: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
@@ -133,6 +151,33 @@ export class GoodsReceiptListPage {
 
   protected open(receipt: GoodsReceiptSummary): void {
     this.router.navigate(['/purchase-orders', receipt.purchaseOrderId]);
+  }
+
+  protected async voidReceipt(receipt: GoodsReceiptSummary): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Void goods receipt',
+      message: 'This posts a reversing entry, it does not delete the receipt. Continue?',
+      confirmLabel: 'Void Receipt',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.voidingId.set(receipt.id);
+
+    this.goodsReceiptService.void(receipt.id, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Goods receipt voided.');
+        this.voidingId.set(null);
+        this.load(true);
+      },
+      error: (error: { error?: { detail?: string } }) => {
+        this.toastService.error(error.error?.detail ?? 'Failed to void goods receipt.');
+        this.voidingId.set(null);
+      },
+    });
   }
 
   private load(reset: boolean): void {

@@ -1,3 +1,5 @@
+using GreenLand.Domain.Entities.Inventory;
+
 namespace GreenLand.Application.Features.Inventory.GoodsReceipts.DTOs;
 
 public sealed record GoodsReceiptSummaryDto(
@@ -8,4 +10,5 @@ public sealed record GoodsReceiptSummaryDto(
     string SupplierName,
     string WarehouseName,
     DateTimeOffset ReceivedAt,
-    string? ReferenceNumber);
+    string? ReferenceNumber,
+    GoodsReceiptStatus Status);
