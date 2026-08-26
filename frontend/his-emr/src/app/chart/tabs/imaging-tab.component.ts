@@ -5,7 +5,14 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { CheckboxModule } from 'primeng/checkbox';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { IMAGING_MODALITY_OPTIONS, ImagingModality, ImagingStudy, LATERALITY_OPTIONS, Laterality } from '../../imaging-studies/imaging-study.models';
+import {
+  IMAGING_MODALITY_OPTIONS,
+  ImagingModality,
+  ImagingStudy,
+  ImagingStudyStatus,
+  LATERALITY_OPTIONS,
+  Laterality,
+} from '../../imaging-studies/imaging-study.models';
 import { ImagingStudyService } from '../../imaging-studies/imaging-study.service';
 
 @Component({
@@ -67,8 +74,20 @@ import { ImagingStudyService } from '../../imaging-studies/imaging-study.service
                 <td>{{ study.indication }}</td>
                 <td>{{ study.status }}{{ study.isExternal ? ' — External (' + study.sourceFacility + ')' : '' }}</td>
                 <td>
+                  @switch (study.status) {
+                    @case ('Ordered') {
+                      <gl-button variant="secondary" (pressed)="changeStatus(study, 'Scheduled')">Schedule</gl-button>
+                    }
+                    @case ('Scheduled') {
+                      <gl-button variant="secondary" (pressed)="changeStatus(study, 'InProgress')">Start</gl-button>
+                    }
+                    @case ('InProgress') {
+                      <gl-button variant="secondary" (pressed)="changeStatus(study, 'Completed')">Complete</gl-button>
+                    }
+                  }
                   @if (study.status !== 'Reported' && study.status !== 'Cancelled') {
                     <gl-button variant="secondary" (pressed)="openReportForm(study)">Record Report</gl-button>
+                    <gl-button variant="ghost" (pressed)="changeStatus(study, 'Cancelled')">Cancel</gl-button>
                   }
                 </td>
               </tr>
@@ -139,6 +158,16 @@ export class ImagingTabComponent implements OnInit {
 
   protected loadMore(): void {
     this.load(false);
+  }
+
+  protected changeStatus(study: ImagingStudy, targetStatus: ImagingStudyStatus): void {
+    this.studyService.changeStatus(study.id, targetStatus).subscribe({
+      next: () => {
+        this.toastService.success(targetStatus === 'Cancelled' ? 'Study cancelled.' : `Study marked ${targetStatus}.`);
+        this.load(true);
+      },
+      error: () => this.toastService.error('Failed to update the study status.'),
+    });
   }
 
   protected order(): void {
