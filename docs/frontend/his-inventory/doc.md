@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 34)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 35)_
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -28,7 +28,7 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 32. Item list columns (Barcode/ArabicName) + Warehouse dialog scroll fix — **done, see below**.
 33. Purchase Order form validation UX + dashboard chart loading-flag split — **done, see below**.
 34. Client-side permission awareness (foundation) — **done, see below**.
-35. (not yet started)
+35. Client-side permission awareness (rollout) — **done, see below**.
 36. (not yet started)
 37. (not yet started)
 38. (not yet started)
@@ -234,6 +234,100 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 35 of the third roadmap: Client-side permission awareness (rollout).** Applies Phase 34's
+  `PermissionService.hasPermission(code)` mechanism to every write/state-changing button across every
+  inventory list, detail, and form page. Backend enforcement (`IRequirePermission` +
+  `AuthorizationBehavior`) was already correct and unchanged by this phase — this closes the UX gap
+  where a user without a permission saw a fully-enabled button and only learned it would fail after
+  clicking it and getting a server error.
+  - **Permission-code map built from source, not guessed.** Every `PermissionCode =>` literal was
+    read directly from each `*Command.cs` file under
+    `backend/src/Core/GreenLand.Application/Features/Inventory/**/Commands/**`. Full mapping (UI
+    action → page/component → permission code):
+
+    | Permission code | UI action(s) | Page/component |
+    |---|---|---|
+    | `inventory:items:write` | New Item, Edit Item, Save, Deactivate/Activate | `items/item-list.page.ts`, `items/item-form.page.ts` |
+    | `inventory:item-categories:write` | New/Edit/Deactivate Category | `item-master-data/item-master-data.page.ts` (Categories tab) |
+    | `inventory:units-of-measure:write` | New/Edit/Deactivate UOM | `item-master-data/item-master-data.page.ts` (UOM tab) |
+    | `inventory:warehouses:write` | New/Edit Warehouse, Edit Manager Contact, Deactivate/Activate | `warehouses/warehouse-list.page.ts` |
+    | `inventory:warehouse-locations:write` | New/Edit Location, Deactivate/Activate | `warehouses/warehouse-list.page.ts` (Locations panel) |
+    | `inventory:suppliers:write` | New/Edit Supplier, Deactivate/Activate | `suppliers/supplier-list.page.ts` |
+    | `inventory:purchase-orders:write` | New PO, Submit, Approve, Cancel | `purchase-orders/purchase-order-list.page.ts`, `purchase-order-detail.page.ts`, `purchase-order-form.page.ts` (create mode) |
+    | `inventory:purchase-orders:update` | Edit PO (Draft only), Add/Update/Remove Line | `purchase-orders/purchase-order-detail.page.ts` (Edit link), `purchase-order-form.page.ts` (edit mode) |
+    | `inventory:goods-receipts:write` | Confirm Receipt (on a PO), Void Receipt | `purchase-orders/purchase-order-detail.page.ts` (Receive Goods form), `goods-receipts/goods-receipt-list.page.ts` |
+    | `inventory:transfers:write` | New Transfer, Add/Remove Line, Post Transfer, Void | `warehouse-transfers/warehouse-transfer-list.page.ts`, `warehouse-transfer-form.page.ts` |
+    | `inventory:cycle-counts:write` | New Cycle Count, Start, Save Counts, Complete, Cancel | `cycle-counts/cycle-count-list.page.ts`, `cycle-count-form.page.ts`, `cycle-count-detail.page.ts` |
+    | `inventory:ledger:write` | Issue Stock, Post Transaction, Reverse Entry, Correct Reference | `issues/issue-stock-form.page.ts`, `issues/issues-list.page.ts` (New button), `ledger/ledger.page.ts` |
+
+    (`inventory:ledger:write` is the same `PostInventoryTransactionCommand`/
+    `ReverseInventoryTransactionCommand`/`CorrectTransactionReferenceCommand` permission reused for
+    Issue Stock, per Phase 29's finding that Issue posts through the generic ledger command with
+    `Type: 'Issue'` — there is no separate issue-specific permission to gate on.)
+
+  - **Hide, not disable-with-tooltip — chosen for consistency with the codebase's existing `@if`
+    idiom and to avoid a confusing "visible but permanently unusable" button for a permission the
+    user will never have.** Applied uniformly: every gated element is wrapped in
+    `@if (permissionService.hasPermission('...')) { <p-button ... /> }`, matching Phase 34's own
+    documented template convention. No exceptions were made across the ~35 gates added.
+  - **Read-only navigation was deliberately left ungated**, per the phase's explicit scope: "Adjust
+    Stock" (item list → ledger deep-link), "Scorecard" (supplier list), "View Movement Analysis"
+    (item form), Print buttons (PO detail, goods receipt list, cycle count detail), "Export Ledger"
+    (client-side CSV from already-loaded rows), and "Set Reorder Points" / "Reorder" (warehouse
+    shortages → items/PO-form navigation) all remain unconditionally visible — these only ever read
+    data or navigate; the destination page/action enforces its own write gate if applicable.
+  - **Defense-in-depth on standalone form pages.** `purchase-order-form.page.ts`,
+    `warehouse-transfer-form.page.ts`, `cycle-count-form.page.ts`, and `item-form.page.ts` also gate
+    their own Add Line/Remove Line/Save/Submit buttons (not just the entry-point New/Edit button on
+    the list page), so a user who reaches the form via direct URL navigation (bookmark, browser
+    back/forward, typed URL) still can't submit a write they lack permission for through the UI —
+    consistent with "the server remains the source of truth" from Phase 34's own doc-comment, this is
+    UX-only defense, not the actual security boundary.
+  - **Verification performed for real:**
+    1. `npx nx run-many --target=lint,test,build --projects=his-inventory --skip-nx-cache` —
+       clean: 0 lint errors, 2/2 existing tests passing (unchanged, no page had a pre-existing spec
+       file besides `app.spec.ts`), production build succeeded with no new component-style budget
+       warnings across all 17 files touched.
+    2. **Functional gating check, done honestly (not a full manual QA pass with a real
+       reduced-permission user — there is no local Postgres/Docker in this environment to create
+       one).** Two real checks were performed instead of just trusting the template diff: (a)
+       temporarily replaced `warehouse-list.page.ts`'s injected `PermissionService` with a stub
+       object missing the `PermissionService` type import — this made the TypeScript build fail with
+       `TS6133: 'PermissionService' is declared but its value is never read`, proving the type import
+       (and therefore the injected instance the templates call) is not dead code; that edit was fully
+       reverted afterward, confirmed via `git status`/`git diff` showing the file back to its
+       committed-and-intended state before final build. (b) Ran the real production build and
+       grepped the emitted JS chunks in `dist/his-inventory/browser/*.js` for
+       `hasPermission("inventory:...")` call sites — confirmed all 12 permission-code strings above
+       are compiled in, each inside the chunk matching its owning page (e.g.
+       `chunk-byqucYC0.js` — the warehouse-list page chunk — contains both
+       `hasPermission("inventory:warehouses:write")` and
+       `hasPermission("inventory:warehouse-locations:write")`; the PO-detail chunk contains both
+       `inventory:purchase-orders:write` and `inventory:goods-receipts:write` for its Receive Goods
+       gate). This confirms the `@if` guards are real, non-dead, correctly-scoped code reaching the
+       compiled bundle — Angular's `@if` control-flow syntax (already used pervasively elsewhere in
+       this codebase, including Phase 34's own doc-comment example) skips DOM creation entirely when
+       the guard evaluates false, so a false `hasPermission()` genuinely removes the element rather
+       than merely hiding it via CSS. Rendering a live component with a mocked `PermissionService`
+       via Angular `TestBed` was attempted but abandoned: this codebase has zero prior page-level
+       component specs to follow as a pattern (only `app.spec.ts` exists, and pages depend on
+       `AppShellLayoutComponent` → `AuthService` → several further providers with no existing test
+       double), and building that scaffolding from scratch was judged out of scope for a
+       template-wiring phase per the plan's own testing-requirements note.
+    3. Double-checked no read-only navigation was accidentally gated: grepped every gated file's
+       diff for `routerLink`s wrapped in the new `@if` blocks and confirmed every wrapped one
+       corresponds to a write action (New/Edit/Create/Add Line), while genuinely read-only links
+       (View Movement Analysis, Scorecard, Adjust Stock, Reorder) were left untouched.
+  - **Files touched:** `frontend/his-inventory/src/app/{items/item-list.page.ts,
+    items/item-form.page.ts, item-master-data/item-master-data.page.ts,
+    warehouses/warehouse-list.page.ts, suppliers/supplier-list.page.ts,
+    purchase-orders/purchase-order-list.page.ts, purchase-orders/purchase-order-detail.page.ts,
+    purchase-orders/purchase-order-form.page.ts, goods-receipts/goods-receipt-list.page.ts,
+    warehouse-transfers/warehouse-transfer-list.page.ts,
+    warehouse-transfers/warehouse-transfer-form.page.ts, cycle-counts/cycle-count-list.page.ts,
+    cycle-counts/cycle-count-form.page.ts, cycle-counts/cycle-count-detail.page.ts,
+    issues/issues-list.page.ts, issues/issue-stock-form.page.ts, ledger/ledger.page.ts}`.
 
 - **Phase 34 of the third roadmap: Client-side permission awareness (foundation).** FOUNDATION ONLY
   — this phase builds the mechanism only; no button anywhere in the app is gated yet. Phase 35

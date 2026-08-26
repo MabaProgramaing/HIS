@@ -2,7 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  PermissionService,
+  PrintableDocumentComponent,
+  ToastService,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -76,21 +82,28 @@ import { PurchaseOrderService } from './purchase-order.service';
                 (onClick)="print()"
               />
               @if (order.status === 'Draft') {
-                <p-button
-                  severity="secondary"
-                  [outlined]="true"
-                  icon="pi pi-pencil"
-                  label="Edit"
-                  [routerLink]="['/purchase-orders', order.id, 'edit']"
-                />
-                <p-button [loading]="actioning()" label="Submit" (onClick)="submit(order.id)" />
-                <p-button severity="danger" [outlined]="true" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
+                @if (permissionService.hasPermission('inventory:purchase-orders:update')) {
+                  <p-button
+                    severity="secondary"
+                    [outlined]="true"
+                    icon="pi pi-pencil"
+                    label="Edit"
+                    [routerLink]="['/purchase-orders', order.id, 'edit']"
+                  />
+                }
+                @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
+                  <p-button [loading]="actioning()" label="Submit" (onClick)="submit(order.id)" />
+                  <p-button severity="danger" [outlined]="true" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
+                }
               }
-              @if (order.status === 'Submitted') {
+              @if (order.status === 'Submitted' && permissionService.hasPermission('inventory:purchase-orders:write')) {
                 <p-button [loading]="actioning()" label="Approve" (onClick)="approve(order.id)" />
                 <p-button severity="danger" [outlined]="true" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
               }
-              @if (order.status === 'Approved' || order.status === 'PartiallyReceived') {
+              @if (
+                (order.status === 'Approved' || order.status === 'PartiallyReceived') &&
+                permissionService.hasPermission('inventory:purchase-orders:write')
+              ) {
                 <p-button severity="danger" [outlined]="true" [loading]="actioning()" label="Cancel" (onClick)="cancel(order.id)" />
               }
             </div>
@@ -121,7 +134,7 @@ import { PurchaseOrderService } from './purchase-order.service';
             </p-table>
           </div>
 
-          @if (canReceive(order)) {
+          @if (canReceive(order) && permissionService.hasPermission('inventory:goods-receipts:write')) {
             <p-card header="Receive Goods">
               <p class="purchase-order-detail__section-hint">
                 Enter received quantities for the remaining lines. Leave a line at zero to skip it.
@@ -251,6 +264,7 @@ export class PurchaseOrderDetailPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly order = signal<PurchaseOrder | null>(null);
   protected readonly items = signal<Item[]>([]);

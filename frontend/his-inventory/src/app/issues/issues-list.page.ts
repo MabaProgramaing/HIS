@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { SelectModule } from 'primeng/select';
@@ -43,7 +43,9 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               Stock issued out to departments and requesters, drawn from the inventory ledger.
             </p>
           </div>
-          <p-button icon="pi pi-arrow-up-right" label="Issue Stock" routerLink="/issues/new" />
+          @if (permissionService.hasPermission('inventory:ledger:write')) {
+            <p-button icon="pi pi-arrow-up-right" label="Issue Stock" routerLink="/issues/new" />
+          }
         </header>
 
         <div class="issues-list__filters">
@@ -168,6 +170,7 @@ export class IssuesListPage {
   private readonly itemService = inject(ItemService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly issues = signal<IssueLine[]>([]);
   protected readonly loading = signal(false);

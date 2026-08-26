@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -54,7 +54,9 @@ const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
             <h1>Purchase Orders</h1>
             <p class="purchase-order-list__subtitle">Track purchase orders from draft through receipt.</p>
           </div>
-          <p-button icon="pi pi-plus" label="New Purchase Order" routerLink="/purchase-orders/new" />
+          @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
+            <p-button icon="pi pi-plus" label="New Purchase Order" routerLink="/purchase-orders/new" />
+          }
         </header>
 
         <div class="inventory-kpi-grid">
@@ -138,7 +140,9 @@ const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
                     <span class="inventory-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">No purchase orders found</p>
                     <p class="inventory-empty__subtitle">Create your first PO to start tracking inventory.</p>
-                    <p-button icon="pi pi-plus" label="Create Purchase Order" routerLink="/purchase-orders/new" />
+                    @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
+                      <p-button icon="pi pi-plus" label="Create Purchase Order" routerLink="/purchase-orders/new" />
+                    }
                   </div>
                 </td>
               </tr>
@@ -166,6 +170,7 @@ export class PurchaseOrderListPage {
   private readonly purchaseOrderService = inject(PurchaseOrderService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly statusOptions = STATUS_OPTIONS;
 

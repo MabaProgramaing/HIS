@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -145,22 +145,28 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                     <input [id]="'xfr-form-line-qty-' + i" pInputText type="number" formControlName="quantity" />
                   </label>
 
-                  <p-button
-                    severity="secondary"
-                    [text]="true"
-                    icon="pi pi-trash"
-                    label="Remove"
-                    (onClick)="removeLine(i)"
-                  />
+                  @if (permissionService.hasPermission('inventory:transfers:write')) {
+                    <p-button
+                      severity="secondary"
+                      [text]="true"
+                      icon="pi pi-trash"
+                      label="Remove"
+                      (onClick)="removeLine(i)"
+                    />
+                  }
                 </div>
               }
             </div>
 
-            <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" label="Add Line" (onClick)="addLine()" />
+            @if (permissionService.hasPermission('inventory:transfers:write')) {
+              <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" label="Add Line" (onClick)="addLine()" />
+            }
 
             <div class="warehouse-transfer-form__actions">
               <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancel()" />
-              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Post Transfer" />
+              @if (permissionService.hasPermission('inventory:transfers:write')) {
+                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Post Transfer" />
+              }
             </div>
           </form>
         </p-card>
@@ -176,6 +182,7 @@ export class WarehouseTransferFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly items = signal<Item[]>([]);

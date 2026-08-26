@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -47,7 +47,9 @@ import { WarehouseService } from './warehouse.service';
             <h1>Warehouses</h1>
             <p class="warehouse-page__subtitle">Manage warehouses and the storage locations within each of them.</p>
           </div>
-          <p-button icon="pi pi-plus" label="New Warehouse" (onClick)="openNewWarehouseDialog()" />
+          @if (permissionService.hasPermission('inventory:warehouses:write')) {
+            <p-button icon="pi pi-plus" label="New Warehouse" (onClick)="openNewWarehouseDialog()" />
+          }
         </header>
 
         <p-dialog
@@ -234,23 +236,27 @@ import { WarehouseService } from './warehouse.service';
                     <td><p-tag [severity]="warehouseTypeSeverity(warehouse.type)" [value]="warehouseTypeLabel(warehouse.type)" /></td>
                     <td style="display: flex; align-items: center; gap: var(--gl-space-2)">
                       <span>{{ warehouse.managerName || '—' }}{{ warehouse.managerContact ? ' (' + warehouse.managerContact + ')' : '' }}</span>
-                      <p-button
-                        severity="secondary"
-                        [text]="true"
-                        icon="pi pi-pencil"
-                        ariaLabel="Edit manager contact"
-                        (onClick)="startEditManager(warehouse)"
-                      />
+                      @if (permissionService.hasPermission('inventory:warehouses:write')) {
+                        <p-button
+                          severity="secondary"
+                          [text]="true"
+                          icon="pi pi-pencil"
+                          ariaLabel="Edit manager contact"
+                          (onClick)="startEditManager(warehouse)"
+                        />
+                      }
                     </td>
                     <td><p-tag [severity]="warehouse.isActive ? 'success' : 'secondary'" [value]="warehouse.isActive ? 'Active' : 'Inactive'" /></td>
                     <td class="warehouse-page__actions-col">
-                      <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditWarehouse(warehouse)" />
-                      <p-button
-                        severity="secondary"
-                        [text]="true"
-                        [label]="warehouse.isActive ? 'Deactivate' : 'Activate'"
-                        (onClick)="toggleWarehouseActive(warehouse)"
-                      />
+                      @if (permissionService.hasPermission('inventory:warehouses:write')) {
+                        <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditWarehouse(warehouse)" />
+                        <p-button
+                          severity="secondary"
+                          [text]="true"
+                          [label]="warehouse.isActive ? 'Deactivate' : 'Activate'"
+                          (onClick)="toggleWarehouseActive(warehouse)"
+                        />
+                      }
                     </td>
                   </tr>
                 </ng-template>
@@ -260,7 +266,9 @@ import { WarehouseService } from './warehouse.service';
 
         @if (selectedWarehouse(); as warehouse) {
           <div class="warehouse-page__location-header">
-            <p-button icon="pi pi-plus" label="New Location" (onClick)="openNewLocationDialog()" />
+            @if (permissionService.hasPermission('inventory:warehouse-locations:write')) {
+              <p-button icon="pi pi-plus" label="New Location" (onClick)="openNewLocationDialog()" />
+            }
           </div>
 
           <p-dialog
@@ -343,13 +351,15 @@ import { WarehouseService } from './warehouse.service';
                         <p-tag [severity]="location.isActive ? 'success' : 'secondary'" [value]="location.isActive ? 'Active' : 'Inactive'" />
                       </span>
                       <span>
-                        <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditLocation(location)" />
-                        <p-button
-                          severity="secondary"
-                          [text]="true"
-                          [label]="location.isActive ? 'Deactivate' : 'Activate'"
-                          (onClick)="toggleLocationActive(warehouse.id, location)"
-                        />
+                        @if (permissionService.hasPermission('inventory:warehouse-locations:write')) {
+                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditLocation(location)" />
+                          <p-button
+                            severity="secondary"
+                            [text]="true"
+                            [label]="location.isActive ? 'Deactivate' : 'Activate'"
+                            (onClick)="toggleLocationActive(warehouse.id, location)"
+                          />
+                        }
                       </span>
                     </li>
                   }
@@ -367,6 +377,7 @@ export class WarehouseListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly locations = signal<WarehouseLocation[]>([]);

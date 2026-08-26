@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { forkJoin, of } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -181,27 +181,33 @@ import { PurchaseOrderService } from './purchase-order.service';
                       }
                     </label>
 
-                    <p-button
-                      severity="secondary"
-                      [text]="true"
-                      icon="pi pi-trash"
-                      label="Remove"
-                      (onClick)="removeLine(i)"
-                    />
+                    @if (canWrite()) {
+                      <p-button
+                        severity="secondary"
+                        [text]="true"
+                        icon="pi pi-trash"
+                        label="Remove"
+                        (onClick)="removeLine(i)"
+                      />
+                    }
                   </div>
                 }
               </div>
 
-              <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" label="Add Line" (onClick)="addLine()" />
+              @if (canWrite()) {
+                <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" label="Add Line" (onClick)="addLine()" />
+              }
 
               <div class="purchase-order-form__actions">
                 <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancel()" />
-                <p-button
-                  type="submit"
-                  [loading]="saving()"
-                  [disabled]="form.invalid"
-                  [label]="isEditMode() ? 'Save Changes' : 'Create'"
-                />
+                @if (canWrite()) {
+                  <p-button
+                    type="submit"
+                    [loading]="saving()"
+                    [disabled]="form.invalid"
+                    [label]="isEditMode() ? 'Save Changes' : 'Create'"
+                  />
+                }
               </div>
             </form>
           </p-card>
@@ -220,6 +226,12 @@ export class PurchaseOrderFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly permissionService = inject(PermissionService);
+
+  protected readonly canWrite = (): boolean =>
+    this.isEditMode()
+      ? this.permissionService.hasPermission('inventory:purchase-orders:update')
+      : this.permissionService.hasPermission('inventory:purchase-orders:write');
 
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly warehouses = signal<Warehouse[]>([]);

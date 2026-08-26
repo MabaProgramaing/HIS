@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -60,7 +60,9 @@ type MasterDataTab = 'categories' | 'uom';
           <p-tabpanels>
             <p-tabpanel value="categories">
               <div class="master-data-page__actions">
-                <p-button icon="pi pi-plus" label="New Category" (onClick)="openNewCategoryDialog()" />
+                @if (permissionService.hasPermission('inventory:item-categories:write')) {
+                  <p-button icon="pi pi-plus" label="New Category" (onClick)="openNewCategoryDialog()" />
+                }
               </div>
 
               <p-dialog
@@ -149,13 +151,15 @@ type MasterDataTab = 'categories' | 'uom';
                         <p-tag [severity]="category.isActive ? 'success' : 'secondary'" [value]="category.isActive ? 'Active' : 'Inactive'" />
                       </td>
                       <td class="master-data-page__actions-col">
-                        <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditCategory(category)" />
-                        <p-button
-                          severity="secondary"
-                          [text]="true"
-                          [label]="category.isActive ? 'Deactivate' : 'Activate'"
-                          (onClick)="toggleCategoryActive(category)"
-                        />
+                        @if (permissionService.hasPermission('inventory:item-categories:write')) {
+                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditCategory(category)" />
+                          <p-button
+                            severity="secondary"
+                            [text]="true"
+                            [label]="category.isActive ? 'Deactivate' : 'Activate'"
+                            (onClick)="toggleCategoryActive(category)"
+                          />
+                        }
                       </td>
                     </tr>
                   </ng-template>
@@ -176,7 +180,9 @@ type MasterDataTab = 'categories' | 'uom';
 
             <p-tabpanel value="uom">
               <div class="master-data-page__actions">
-                <p-button icon="pi pi-plus" label="New Unit of Measure" (onClick)="openNewUomDialog()" />
+                @if (permissionService.hasPermission('inventory:units-of-measure:write')) {
+                  <p-button icon="pi pi-plus" label="New Unit of Measure" (onClick)="openNewUomDialog()" />
+                }
               </div>
 
               <p-dialog
@@ -265,13 +271,15 @@ type MasterDataTab = 'categories' | 'uom';
                         <p-tag [severity]="uom.isActive ? 'success' : 'secondary'" [value]="uom.isActive ? 'Active' : 'Inactive'" />
                       </td>
                       <td class="master-data-page__actions-col">
-                        <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditUom(uom)" />
-                        <p-button
-                          severity="secondary"
-                          [text]="true"
-                          [label]="uom.isActive ? 'Deactivate' : 'Activate'"
-                          (onClick)="toggleUomActive(uom)"
-                        />
+                        @if (permissionService.hasPermission('inventory:units-of-measure:write')) {
+                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditUom(uom)" />
+                          <p-button
+                            severity="secondary"
+                            [text]="true"
+                            [label]="uom.isActive ? 'Deactivate' : 'Activate'"
+                            (onClick)="toggleUomActive(uom)"
+                          />
+                        }
                       </td>
                     </tr>
                   </ng-template>
@@ -301,6 +309,7 @@ export class ItemMasterDataPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly activeTab = signal<MasterDataTab>('categories');
 

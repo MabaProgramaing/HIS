@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -172,7 +172,7 @@ import { ItemService } from './item.service';
                 />
               }
               <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="cancel()" />
-              @if (isEditMode()) {
+              @if (isEditMode() && permissionService.hasPermission('inventory:items:write')) {
                 <p-button
                   severity="danger"
                   [outlined]="true"
@@ -181,7 +181,9 @@ import { ItemService } from './item.service';
                   (onClick)="toggleActive()"
                 />
               }
-              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Save" />
+              @if (permissionService.hasPermission('inventory:items:write')) {
+                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Save" />
+              }
             </div>
           </form>
         </p-card>
@@ -196,6 +198,7 @@ export class ItemFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly categories = signal<ItemCategory[]>([]);
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);

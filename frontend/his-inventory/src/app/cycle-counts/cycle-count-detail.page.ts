@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
@@ -74,11 +74,11 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
                 label="Print Count Sheet"
                 (onClick)="print()"
               />
-              @if (cycleCount.status === 'Planned') {
+              @if (cycleCount.status === 'Planned' && permissionService.hasPermission('inventory:cycle-counts:write')) {
                 <p-button icon="pi pi-play" label="Start Count" [loading]="actionInFlight()" (onClick)="start()" />
                 <p-button severity="danger" [outlined]="true" icon="pi pi-times" label="Cancel" [loading]="actionInFlight()" (onClick)="cancel()" />
               }
-              @if (cycleCount.status === 'InProgress') {
+              @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
                 <p-button
                   icon="pi pi-save"
                   label="Save Counts"
@@ -120,7 +120,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
                   <td>{{ line.itemCode }} — {{ line.itemName }}</td>
                   <td>{{ line.expectedQuantity }}</td>
                   <td>
-                    @if (cycleCount.status === 'InProgress') {
+                    @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
                       <input
                         pInputText
                         type="number"
@@ -196,6 +196,7 @@ export class CycleCountDetailPage {
   private readonly cycleCountService = inject(CycleCountService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly cycleCount = signal<CycleCount | null>(null);
   protected readonly loadError = signal<string | null>(null);

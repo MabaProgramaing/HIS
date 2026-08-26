@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -39,7 +39,9 @@ import { ItemService } from './item.service';
             <h1>Items</h1>
             <p class="item-list__subtitle">Manage the item master used across warehouses and purchase orders.</p>
           </div>
-          <p-button icon="pi pi-plus" label="New Item" routerLink="/items/new" />
+          @if (permissionService.hasPermission('inventory:items:write')) {
+            <p-button icon="pi pi-plus" label="New Item" routerLink="/items/new" />
+          }
         </header>
 
         <div class="item-list__toolbar">
@@ -143,6 +145,7 @@ export class ItemListPage {
   private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly items = signal<Item[]>([]);
   protected readonly search = signal('');

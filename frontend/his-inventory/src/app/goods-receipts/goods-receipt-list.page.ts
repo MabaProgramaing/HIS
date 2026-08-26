@@ -2,7 +2,13 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AppShellLayoutComponent, ConfirmDialogService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  PermissionService,
+  PrintableDocumentComponent,
+  ToastService,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -88,7 +94,7 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                     label="Print"
                     (onClick)="printReceipt(receipt)"
                   />
-                  @if (receipt.status === 'Posted') {
+                  @if (receipt.status === 'Posted' && permissionService.hasPermission('inventory:goods-receipts:write')) {
                     <p-button
                       severity="danger"
                       [text]="true"
@@ -183,6 +189,7 @@ export class GoodsReceiptListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly router = inject(Router);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly receipts = signal<GoodsReceiptSummary[]>([]);
   protected readonly search = signal('');
