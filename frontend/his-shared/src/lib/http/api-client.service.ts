@@ -6,13 +6,24 @@ import { ApiConfigService } from '../config/api-config.service';
 const IDEMPOTENT_GET_RETRY_COUNT = 2;
 const IDEMPOTENT_GET_RETRY_BASE_DELAY_MS = 300;
 
-function toHttpParams(params?: Record<string, string | number | boolean | undefined>): HttpParams {
+type ApiParamValue = string | number | boolean | readonly string[] | undefined;
+
+function toHttpParams(params?: Record<string, ApiParamValue>): HttpParams {
   let httpParams = new HttpParams();
 
   for (const [key, value] of Object.entries(params ?? {})) {
-    if (value !== undefined) {
-      httpParams = httpParams.set(key, value);
+    if (value === undefined) {
+      continue;
     }
+
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        httpParams = httpParams.append(key, item);
+      }
+      continue;
+    }
+
+    httpParams = httpParams.set(key, value as string | number | boolean);
   }
 
   return httpParams;
@@ -27,7 +38,7 @@ export class ApiClient {
   private readonly http = inject(HttpClient);
   private readonly apiConfig = inject(ApiConfigService);
 
-  get<T>(path: string, params?: Record<string, string | number | boolean | undefined>): Observable<T> {
+  get<T>(path: string, params?: Record<string, ApiParamValue>): Observable<T> {
     return this.http.get<T>(this.url(path), { params: toHttpParams(params), withCredentials: true }).pipe(
       retry({
         count: IDEMPOTENT_GET_RETRY_COUNT,

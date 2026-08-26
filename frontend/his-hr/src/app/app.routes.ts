@@ -450,6 +450,11 @@ export const appRoutes: Route[] = [
       },
 
       {
+        path: 'hr-calendar',
+        loadComponent: () => import('./hr-calendar/hr-calendar.page').then((m) => m.HrCalendarPage),
+      },
+
+      {
         path: 'predictive-analytics',
         loadComponent: () => import('./predictive-analytics/predictive-analytics.page').then((m) => m.PredictiveAnalyticsPage),
       },

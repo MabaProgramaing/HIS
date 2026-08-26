@@ -1,0 +1,13 @@
+.hr-calendar-page__categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-4);
+}
+
+.hr-calendar-page__row--linked {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}
