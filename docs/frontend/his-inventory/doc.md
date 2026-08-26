@@ -1,6 +1,11 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 40)_
+_Last updated: 2026-08-26 (Third Roadmap Phase 41 closeout)_
+
+**Third Roadmap: COMPLETE (2026-08-26).** All 15 phases (27-41) of the third roadmap have shipped,
+verified, and been pushed to `7mza`. See "## Third Roadmap Known Gaps (Phase 41 Closeout)"
+immediately below the phase list for the full, unsoftened list, and "## Known Gaps / Blocked"
+further down for the first two roadmaps' still-standing items.
 
 **12-Phase Roadmap: COMPLETE (2026-08-25).** All 12 phases of the professional/enterprise-parity
 plan (see "## 12-Phase Roadmap" below) have shipped, verified, and been pushed to `7mza`. See the
@@ -17,9 +22,11 @@ which this roadmap's phases re-touched and re-confirmed, noted inline below).
 
 ## Third Roadmap (started 2026-08-26)
 
-Following the Second Roadmap's completion, the user approved a further 12-phase plan (Phases 27-38),
-saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with full autonomy
-(no pauses). Phases:
+Following the Second Roadmap's completion, the user approved a further plan (originally 12 phases,
+27-38), saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with full
+autonomy (no pauses). Two mid-roadmap additions (Item Tags, and full Arabic UI translation split
+across two phases) grew the plan to 15 phases (27-41) — see the "Third Roadmap Known Gaps (Phase 41
+Closeout)" section below for why each was added. Phases:
 27. Purchase Order edit-while-Draft + line management — **done, see below**.
 28. Goods Receipt void + Warehouse Transfer void — **done, see below**.
 29. Issue Stock structured department destination + lot/expiry capture — **done, see below**.
@@ -34,8 +41,126 @@ saved at `C:\Users\hamza\.claude\plans\mutable-hopping-fiddle.md`, approved with
 38. Item Tags for sort/search (mid-roadmap addition) — **done, see below**.
 39. Full Arabic UI translation: i18n infrastructure + extraction (mid-roadmap insertion) — **done, see below**.
 40. Full Arabic UI translation: content + language switch (mid-roadmap insertion) — **done, see below**.
+41. Full regression, migration read-back, and roadmap closeout — **done, see below**.
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
+
+## Third Roadmap Known Gaps (Phase 41 Closeout)
+
+**What this roadmap actually delivered, across 15 phases (27-41):** Purchase Order edit-while-Draft
+with header/line management, so a typo no longer forces cancel-and-recreate (Phase 27); Goods
+Receipt void and Warehouse Transfer void, both using a reversing-ledger-entry correction model
+rather than editing a posted record in place (Phase 28); Issue Stock's structured department
+destination picker plus lot/expiry capture, kept hybrid with an optional free-text field rather than
+a fully enforced structured-only path (Phase 29); browser-native print stylesheets for Purchase
+Order, Goods Receipt, and Cycle Count sheet (Phase 30); bilingual `ArabicName` data-layer parity for
+Warehouse, WarehouseLocation, and Supplier (Phase 31); Item list Barcode/ArabicName columns plus a
+Warehouse dialog scroll fix (Phase 32); Purchase Order form validation UX and a dashboard
+loading-flag split so one slow chart no longer blocks the whole dashboard's loading state (Phase
+33); client-side permission awareness, built as a foundation service (Phase 34) then rolled out to
+gate write actions across inventory pages (Phase 35); proactive shortage/expiry alerting via a nav
+badge and dashboard banner (Phase 36); a dedicated consumption-tracking checkpoint that verified the
+Issues report page end-to-end and added an executed-by filter plus CSV export (Phase 37); Item Tags,
+a lightweight flat/unhierarchical multi-value label for sort/search on items (Phase 38); and full
+Arabic UI translation, split into infrastructure-plus-extraction (Phase 39) followed by real
+translation content and a combined language/RTL switch (Phase 40). **Two mid-roadmap additions**:
+Item Tags (Phase 38) and the full Arabic translation work (Phases 39-40) were not part of the
+original 12-phase plan — both were added by explicit user request after the roadmap was already
+underway, growing it from 12 to 15 phases. This entry (Phase 41) is the roadmap's own no-new-features
+regression/closeout checkpoint, mirroring Second Roadmap Phase 26's role.
+
+Every claim below was cross-checked against real command output and real git history during this
+closeout, not copied forward from an earlier phase's self-report:
+
+- **Git history**: `git log --oneline 0c61ecc..903042c` (Second Roadmap Phase 13's commit through
+  Third Roadmap Phase 38's commit) shows the phases in strict ascending order with one commit per
+  phase and no gaps or duplicates: `9770c7b`=27, `d193140`=28, `5372829`=29, `0d77d55`=30,
+  `3c45038`=31, `02b8033`=32 (folded together with 33's validation/loading-flag work in the same
+  commit), `1215db5`=34, `058e9d7`=35, `2d65369`=36, `7a19e5b`=37, `903042c`=38, `3d0944e`=39,
+  `58a6891`=40. This closeout (Phase 41) is the roadmap's final commit.
+- **Backend, re-verified fresh this phase**: `dotnet build GreenLand.slnx -c Release` — 0 warnings,
+  0 errors (no new warnings of any kind, including none of the historical `AV00xx`/`CS0108`/`CS1573`
+  categories, which simply did not fire in this build). `dotnet test GreenLand.slnx -c Release
+  --no-build` run 3 consecutive times because this roadmap's Phase 28 (void/reversal aggregation)
+  and Phase 38 (tag-filter joins) both touch aggregation/join logic in scope for the plan's flakiness
+  concern:
+
+  | Run | Domain.Tests | Application.Tests |
+  |---|---|---|
+  | 1 | 585 passed, 0 failed, 585 total | 586 passed, 0 failed, 586 total |
+  | 2 | 585 passed, 0 failed, 585 total | 586 passed, 0 failed, 586 total |
+  | 3 | 585 passed, 0 failed, 585 total | 586 passed, 0 failed, 586 total |
+
+  All 3 runs byte-identical — no flakiness reproduced (the historical `Guid.CreateVersion7()`
+  sub-millisecond ordering concern named in the plan did not manifest).
+- **Migration read-back**: every migration generated across Phases 27-38 was read end to end —
+  `20260826003934_AddGoodsReceiptStatus` (Phase 28, adds a `Status` column with a `Posted` default,
+  clean `Up`/`Down` pair), `20260826084208_AddIssueDestinationWarehouse` (Phase 29, adds a nullable
+  `DestinationWarehouseId` FK with `Restrict` delete behavior — the lot/expiry columns themselves
+  predate this roadmap, from `AddLotExpiryTracking` on 2026-08-24), `20260826091050_AddArabicNameToWarehouseLocationSupplier`
+  (Phase 31, adds three independent nullable `ArabicName` columns), and `20260826103335_AddItemTags`
+  (Phase 38, creates `ItemTags` and a many-to-many `ItemTagAssignments` join table with cascade
+  deletes on the join only). Phases 27, 30, 32, 33, 34, 35, 36, 37, 39, and 40 needed no schema
+  changes, matching what each phase's own scope implied. All four migrations are purely additive
+  (no drops, renames, or destructive column changes to existing data) and chain cleanly in sequence.
+  `dotnet ef migrations list` (using the project's `Release` configuration — `Debug` output was
+  stale and briefly appeared to be missing the last migration during this checkpoint's own
+  investigation, resolved by targeting the correct configuration, no repository files changed as a
+  result) confirms all 4 migrations plus every prior migration in one unbroken chain ending at
+  `AddItemTags`, and `dotnet ef migrations has-pending-model-changes` confirms the model snapshot has
+  zero drift from the live model. **Re-confirmed with today's actual date (2026-08-26): none of
+  these migrations have ever been applied to a live database** — this dev environment still has no
+  local Postgres or Docker available, unchanged from every prior roadmap's identical note.
+- **Frontend**: `npx nx run-many --target=lint,test,build --projects=his-inventory,his-shared
+  --skip-nx-cache` — 0 lint errors on both projects; `his-shared` 4 test suites / 18 tests passed;
+  `his-inventory` 2 test suites / 7 tests passed; both projects built with 0 TypeScript errors and no
+  `anyComponentStyle` budget warnings.
+- **i18n completeness**: `i18n-catalog-parity.spec.ts` (added Phase 40) re-run and still green —
+  all 708 keys have a matching non-empty, non-English-leftover Arabic value with interpolation
+  tokens preserved.
+- **Item Tags translation-coverage spot-check (the roadmap's highest phase-ordering risk)**: Item
+  Tags (Phase 38) shipped before the i18n extraction pass (Phase 39), so it was possible the
+  extraction phase's page list missed it since it was newer than most named pages. Read
+  `item-master-data.page.ts`'s Tags tab directly — every user-facing string (tab label, dialog
+  titles/hints, form placeholder, empty-state title/subtitle, toast messages, active/inactive badge)
+  uses `| translate` or `translate.instant()` against real `itemMasterData.*` keys, with no hardcoded
+  English left in the template. Spot-checked the actual key values: `tabTags` → "وسوم الأصناف",
+  `newTag` → "وسم جديد", `editTag` → "تعديل الوسم", `noTagsTitle` → "لا توجد وسوم بعد", and
+  `tagDialogHint` → a full real Arabic sentence, not a placeholder. **Confirmed: Item Tags did get
+  full translation coverage; this was not a missed gap.**
+- **Bugs found and fixed this phase**: none. The only anomaly encountered was the `dotnet ef`
+  configuration mismatch described above, which was a local tooling/investigation artifact (running
+  the CLI against the default `Debug` build output instead of `Release`), not a defect in any
+  committed file — no source or migration file was changed to resolve it.
+
+**Known Gaps (restated from the plan's own closeout description):**
+- No real PDF library — print views remain browser-native print stylesheets, not server-generated
+  or client-generated PDFs.
+- Hard delete intentionally never added — the `IsActive`/soft-deactivate pattern is deliberate and
+  audit-appropriate across every entity this roadmap touched, not a gap to close.
+- Bulk-operations/CSV-import were not built this roadmap, including bulk tag-assignment for Item
+  Tags — tags are assigned one item at a time.
+- Department destination for Issue Stock is hybrid/optional, not enforced — the free-text
+  destination field remains available alongside the structured department-warehouse picker, so a
+  user can bypass the structured path entirely.
+- Backend/API error messages remain English-only — Phase 41's (this phase's) own verification
+  reconfirms Phase 40's translation was frontend-static-string-only; there is no backend
+  localization of validation or exception messages.
+- Tags are a flat, unhierarchical vocabulary — no parent/child tag relationships or categories of
+  tags exist.
+
+**What a human with real deployment access should verify** (mirroring Second Roadmap Phase 26's
+equivalent section):
+1. Log in, click the language-switch control in the app-shell header, and confirm both the
+   displayed text changes to Arabic AND the layout flips to RTL together (not independently).
+2. Create a Purchase Order, leave it in Draft, edit its header and add/remove a line, and confirm
+   the changes save without needing to cancel and recreate the order.
+3. Void a posted Goods Receipt and confirm a reversing ledger entry posts, restoring the prior
+   stock balance rather than editing the original receipt in place.
+4. Post an Issue with a structured department destination and a lot number, then open the Issues
+   report and confirm both the destination and the lot number display correctly on that row.
+5. Print a Cycle Count sheet from the browser's print dialog and confirm it renders as a clean,
+   readable document (not a raw dump of the on-screen table with app-shell chrome included).
 
 ## Second Roadmap (started 2026-08-25): Hospital-Grade Inventory Depth
 
@@ -236,6 +361,36 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 41 of the third roadmap: Full regression, migration read-back, and roadmap closeout.**
+  No new features — a checkpoint/audit phase, matching Second Roadmap Phase 26's role. **No
+  code-editing sub-agents were spawned for this phase**, per the explicit process rule following
+  Phase 39's discarded 5-way-parallel-sub-agent incident; every verification command and every
+  migration/source file read was performed personally and sequentially by this session, and no
+  read-only Explore-agent audit pass was used either since the checkpoint's own commands (build,
+  test, lint, migration read-back, translation spot-checks) already gave direct, first-hand evidence
+  without needing a separate search pass. See "## Third Roadmap Known Gaps (Phase 41 Closeout)"
+  above for the full closeout summary — what shipped across all 15 phases, the complete Known Gaps
+  list, and the human manual-verification checklist. Summary of this phase's own verification:
+  clean `dotnet build -c Release` (0 warnings, 0 errors); `dotnet test -c Release --no-build` run 3
+  consecutive times, byte-identical each time (Domain.Tests 585/585/585 passed, Application.Tests
+  586/586/586 passed); all 4 migrations generated this roadmap (`AddGoodsReceiptStatus`,
+  `AddIssueDestinationWarehouse`, `AddArabicNameToWarehouseLocationSupplier`, `AddItemTags`) read
+  back and confirmed additive/structurally sound, with `dotnet ef migrations has-pending-model-changes`
+  confirming zero drift between the model snapshot and the live model — re-confirmed with today's
+  date (2026-08-26) that none have ever touched a live database, since this dev environment still
+  has no local Postgres/Docker; `nx run-many lint,test,build --projects=his-inventory,his-shared`
+  clean on both projects; the Phase 40 i18n-catalog-parity test still green across all 708 keys; and
+  a direct spot-check of `item-master-data.page.ts`'s Item Tags tab confirmed Phase 39's extraction
+  pass did in fact cover it fully (real Arabic values for every tab/dialog/toast string), closing out
+  the roadmap's highest phase-ordering risk. One investigation dead-end worth recording: this
+  session's own first attempt to read back the migrations via `dotnet ef migrations list` used the
+  default `Debug` configuration, whose stale build output made `AddItemTags` appear to be missing
+  from the migration history entirely; re-running against `--configuration Release` (matching every
+  other command in this phase and the project's own convention) resolved it immediately with no
+  source or migration file changes required — logged here so a future phase doesn't waste time
+  re-diagnosing the same tooling artifact. **No bugs found requiring a code fix** — `git status
+  --short` after all investigation was confirmed clean before this doc update and the final commit.
 
 - **Phase 40 of the third roadmap: Full Arabic UI translation — content + language switch.**
   Filled in real, professionally-appropriate Arabic translations for all 708 keys extracted in
