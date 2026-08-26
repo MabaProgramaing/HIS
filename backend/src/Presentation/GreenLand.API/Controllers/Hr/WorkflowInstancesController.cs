@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Workflows.Runtime.Commands.DecideWorkflowStep;
 using GreenLand.Application.Features.Hr.Workflows.Runtime.Commands.DelegateWorkflowApprovals;
 using GreenLand.Application.Features.Hr.Workflows.Runtime.Commands.EvaluateSlaBreaches;
@@ -42,6 +43,7 @@ public sealed class WorkflowInstancesController(ISender sender) : ControllerBase
     }
 
     [HttpPost("delegations")]
+    [Idempotent]
     public async Task<IActionResult> Delegate([FromBody] DelegateRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(
