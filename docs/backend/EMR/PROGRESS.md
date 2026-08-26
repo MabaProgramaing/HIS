@@ -440,6 +440,43 @@ that worktree still exists (`git worktree list` from the repo root) and reuse it
 the shared repo root, that caused real disruption once already. Commit each small batch of new
 files immediately regardless of which checkout you're in.
 
+## Session Summary (2026-08-26) — EMR Visual System, New Screens, Dashboard
+
+Autonomous session on `main` (feature/emr had already been merged). Two workstreams:
+
+**1. The module had zero stylesheets.** All ~30 EMR components referenced BEM classes with no CSS
+anywhere — every page rendered as bare browser defaults. Built the module stylesheet
+(`his-emr/src/styles.scss`) on the shared layout/forms mixins: one SCSS `@each` loop generates the
+shared shapes (card sections, responsive grid entry forms, fields, empty states, lists, inline
+sub-form panels) for all chart tabs, with per-tab overrides for the overview card grid, timeline,
+body-map SVG states, and clinical-notes structured fieldset. Patient header became a proper
+context banner; patient list/form got grid + p-tag treatment. Chart tabs wrap into rows instead of
+horizontal scrolling (tablist clip overridden, ink bar swapped for an underline) and wide tables
+scroll inside their own container — the page never scrolls horizontally.
+
+**2. New screens/features, each verified (build+lint+test) and deployed:**
+- **Note Templates admin page** (+ EMR menu entry) — the create/publishVersion endpoints had no UI.
+- **Vitals Trends** section charting any metric over time via the shared `gl-simple-chart`.
+- **Print Summary** on the chart (forkJoin of allergies/problems/meds/latest vitals →
+  `gl-printable-document`, chart chrome marked `no-print`).
+- **Confidentiality classification** select on the patient edit form (classify endpoint had no UI);
+  break-glass swapped its native `prompt()` for an inline audited-reason form.
+- **Imaging status workflow** (Schedule/Start/Complete/Cancel) over the unused status endpoint.
+- **FHIR Export tab** surfacing the five Phase 18 read-only R4 mappings with copy/download.
+- **Tab deep-linking** (`?tab=`) and overview cards' View-all jump.
+- **EMR Dashboard screen + backend**: `GET /emr/dashboard` (counts: active patients, encounters
+  in-progress/today, unacknowledged critical labs, active alerts, pending referrals) and
+  `GET /emr/dashboard/encounter-trend` (per-day zero-filled buckets), permission
+  `emr:dashboard:read` added to the seeder catalog (auto-granted to Administrator on startup).
+  Three handler tests; the trend test seeds same-instant encounters so day-bucketing can't go
+  flaky near midnight. Date filtering is done in memory per the known SQLite fixture gap.
+
+Overview tab now also surfaces allergies / active medications / latest vitals — the spec comment
+that had them "intentionally omitted until their phases land" is satisfied since those phases
+landed.
+
+---
+
 ## Session Summary (2026-08-23, continued) — Phase 5 Backend
 
 Same session, continued after Phase 4 was fully done. Wrote
