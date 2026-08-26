@@ -1,14 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, SimpleChartComponent, SimpleChartDatum, SkeletonComponent, ToastService } from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
-import { EmrDashboard, EmrDashboardService } from './emr-dashboard.service';
+import { EmrDashboard, EncounterTrendPoint, EmrDashboardService } from './emr-dashboard.service';
 
 /** Cross-patient operational counts: today's workload plus the open safety follow-ups. */
 @Component({
   selector: 'his-emr-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, SkeletonComponent, RouterLink, EmrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, SimpleChartComponent, SkeletonComponent, RouterLink, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -62,6 +62,19 @@ import { EmrDashboard, EmrDashboardService } from './emr-dashboard.service';
             </section>
           </div>
         }
+
+        <section class="emr-dashboard__trend">
+          <h2 class="emr-dashboard__trend-title">Encounters — last 14 days</h2>
+          @if (loadingTrend()) {
+            <gl-skeleton />
+          } @else if (trendData().length === 0) {
+            <p class="emr-dashboard__empty">No encounters in this period.</p>
+          } @else {
+            <div class="emr-dashboard__chart">
+              <gl-simple-chart type="line" [data]="trendData()" label="Encounters" ariaLabel="Encounters per day trend chart" />
+            </div>
+          }
+        </section>
       </div>
     </gl-app-shell-layout>
   `,
@@ -72,6 +85,12 @@ export class EmrDashboardPage {
 
   protected readonly dashboard = signal<EmrDashboard | null>(null);
   protected readonly loading = signal(true);
+  protected readonly trendPoints = signal<EncounterTrendPoint[]>([]);
+  protected readonly loadingTrend = signal(true);
+
+  protected readonly trendData = computed<SimpleChartDatum[]>(() =>
+    this.trendPoints().map((point) => ({ label: point.date.slice(5), value: point.count })),
+  );
 
   constructor() {
     this.dashboardService.get().subscribe({
@@ -82,6 +101,16 @@ export class EmrDashboardPage {
       error: () => {
         this.toastService.error('Failed to load the EMR dashboard.');
         this.loading.set(false);
+      },
+    });
+
+    this.dashboardService.getEncounterTrend().subscribe({
+      next: (trend) => {
+        this.trendPoints.set(trend.points);
+        this.loadingTrend.set(false);
+      },
+      error: () => {
+        this.loadingTrend.set(false);
       },
     });
   }
