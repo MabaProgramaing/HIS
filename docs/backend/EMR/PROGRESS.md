@@ -482,7 +482,12 @@ permissions: **Critical Labs** (`GET /emr/lab-results/critical-worklist` — una
 critical results) and **Pending Referrals** (`GET /emr/referrals/pending-worklist`). Rows
 deep-link to the owning chart tab (`?tab=labResults` / `?tab=referrals`) where
 acknowledge/accept/decline live, and the corresponding dashboard stat cards now link to the
-worklists — the dashboard's safety counts became actionable instead of informational.
+worklists — the dashboard's safety counts became actionable instead of informational. A third
+board completed the trio: **Open Encounters** (`GET /emr/encounters/open-board` — who is in the
+house right now, longest-open first, `emr:encounters:read`), linked from the
+encounters-in-progress card. Same session also caught and fixed a lockfile desync (ngx-translate
+deps added to package.json without regenerating package-lock.json) that broke Jest module
+resolution locally and would have failed the server-side Docker `npm ci`.
 
 ---
 
