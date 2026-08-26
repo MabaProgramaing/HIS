@@ -11,6 +11,8 @@ using GreenLand.Application.Features.Hr.Ess.Loans;
 using GreenLand.Application.Features.Hr.Ess.Lookups;
 using GreenLand.Application.Features.Hr.Ess.Overtime;
 using GreenLand.Application.Features.Hr.Ess.Payslips;
+using GreenLand.Application.Features.Hr.Ess.Preferences;
+using GreenLand.Application.Features.Hr.EmployeePreferences.DTOs;
 using GreenLand.Application.Features.Hr.Ess.Performance;
 using GreenLand.Application.Features.Hr.Ess.Profile;
 using GreenLand.Application.Features.Hr.Ess.Roster;
@@ -52,6 +54,28 @@ public sealed class EssController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetProfile(CancellationToken cancellationToken)
     {
         var result = await sender.Send(new EssGetMyProfileQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    // ---- Scheduling Preferences (spec §162) ----
+
+    public sealed record SubmitPreferencesRequest(
+        List<Guid> PreferredShiftIds, List<UnavailabilityPeriodDto> UnavailablePeriods, List<DayOfWeek> PreferredDaysOff, Guid? PreferredOrgUnitId);
+
+    [HttpGet("preferences")]
+    public async Task<IActionResult> GetMyPreferences(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new EssGetMyPreferencesQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("preferences")]
+    public async Task<IActionResult> SubmitMyPreferences([FromBody] SubmitPreferencesRequest request, CancellationToken cancellationToken)
+    {
+        var command = new EssSubmitMyPreferencesCommand(
+            request.PreferredShiftIds, request.UnavailablePeriods, request.PreferredDaysOff, request.PreferredOrgUnitId);
+
+        var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);
     }
 

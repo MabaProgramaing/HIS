@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetClinicalWorkforceDashboard;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetComplianceDashboard;
+using GreenLand.Application.Features.Hr.Dashboards.Queries.GetDataQualityDashboard;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetExecutiveHrDashboard;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetPayrollDashboard;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetTurnoverAnalytics;
@@ -66,6 +67,13 @@ public sealed class DashboardsController(ISender sender) : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetTurnoverAnalyticsQuery(periodStart, periodEnd, facilityId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("data-quality")]
+    public async Task<IActionResult> GetDataQuality([FromQuery] Guid? facilityId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetDataQualityDashboardQuery(facilityId), cancellationToken);
         return result.ToActionResult(this);
     }
 }

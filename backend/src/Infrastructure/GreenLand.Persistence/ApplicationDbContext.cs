@@ -374,6 +374,20 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<SurveyAnswer> SurveyAnswers => Set<SurveyAnswer>();
 
+    public DbSet<EmployeePreference> EmployeePreferences => Set<EmployeePreference>();
+
+    public DbSet<EmployeePreferredShift> EmployeePreferredShifts => Set<EmployeePreferredShift>();
+
+    public DbSet<EmployeeUnavailablePeriod> EmployeeUnavailablePeriods => Set<EmployeeUnavailablePeriod>();
+
+    public DbSet<EmployeePreferredDayOff> EmployeePreferredDaysOff => Set<EmployeePreferredDayOff>();
+
+    public DbSet<StaffingPool> StaffingPools => Set<StaffingPool>();
+
+    public DbSet<StaffingPoolMember> StaffingPoolMembers => Set<StaffingPoolMember>();
+
+    public DbSet<StaffingPoolEligibleDepartment> StaffingPoolEligibleDepartments => Set<StaffingPoolEligibleDepartment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

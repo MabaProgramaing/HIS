@@ -194,6 +194,8 @@ public static class IdentitySeeder
         ("hr:workplace-safety:write", "Manage workplace safety incidents through investigation, corrective/preventive actions, and closure."),
         ("hr:staffing:read", "View workload-based staffing standards, workload assessments, and computed required staffing."),
         ("hr:staffing:write", "Manage workload-based staffing standards and record workload assessments."),
+        ("hr:staffing-pools:read", "View staffing/float pools, their members, eligible departments, and department eligibility results (spec §163)."),
+        ("hr:staffing-pools:write", "Manage staffing/float pools, their members, and their eligible departments."),
         ("hr:workforce-planning:read", "View the workforce planning summary (headcount, FTE, vacancies, turnover, absence, overtime, retirement risk, labor cost)."),
         ("hr:workforce-costing:read", "View the workforce costing report (salary, overtime, allowance, insurance, employer contribution, benefit, and training cost)."),
         ("hr:reports:read", "View standard HR reports (employee, workforce, credentialing, attendance, roster, leave, payroll, performance, training) and export them."),

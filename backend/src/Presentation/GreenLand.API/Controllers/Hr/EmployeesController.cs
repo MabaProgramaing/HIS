@@ -9,6 +9,7 @@ using GreenLand.Application.Features.Hr.Employees.Commands.TransferEmployee;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeeBankingInfo;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeeContactInfo;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeePersonalInfo;
+using GreenLand.Application.Features.Hr.Employees.Queries.GetEmployee360Timeline;
 using GreenLand.Application.Features.Hr.Employees.Queries.GetEmployeeById;
 using GreenLand.Application.Features.Hr.Employees.Queries.GetPhysicianClinicalStatus;
 using GreenLand.Application.Features.Hr.Employees.Queries.ListEmployeeDirectory;
@@ -155,6 +156,15 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetClinicalStatus(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetPhysicianClinicalStatusQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Employee 360 Timeline (spec §231) -- see <c>GetEmployee360TimelineQueryHandler</c>.</summary>
+    [HttpGet("{id:guid}/timeline")]
+    public async Task<IActionResult> GetTimeline(
+        Guid id, [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetEmployee360TimelineQuery(id, fromDate, toDate), cancellationToken);
         return result.ToActionResult(this);
     }
 }

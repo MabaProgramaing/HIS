@@ -370,5 +370,19 @@ public interface IApplicationDbContext
 
     DbSet<SurveyAnswer> SurveyAnswers { get; }
 
+    DbSet<EmployeePreference> EmployeePreferences { get; }
+
+    DbSet<EmployeePreferredShift> EmployeePreferredShifts { get; }
+
+    DbSet<EmployeeUnavailablePeriod> EmployeeUnavailablePeriods { get; }
+
+    DbSet<EmployeePreferredDayOff> EmployeePreferredDaysOff { get; }
+
+    DbSet<StaffingPool> StaffingPools { get; }
+
+    DbSet<StaffingPoolMember> StaffingPoolMembers { get; }
+
+    DbSet<StaffingPoolEligibleDepartment> StaffingPoolEligibleDepartments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
