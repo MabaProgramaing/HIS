@@ -399,6 +399,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<SupplierPaymentRefund> SupplierPaymentRefunds => Set<SupplierPaymentRefund>();
 
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+
+    public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 
     public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();

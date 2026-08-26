@@ -21,6 +21,7 @@ export const appRoutes: Route[] = [
       { path: 'purchase-invoices', loadComponent: () => import('./purchase-invoices/purchase-invoice-list.page').then((m) => m.PurchaseInvoiceListPage) },
       { path: 'customer-payments', loadComponent: () => import('./customer-payments/customer-payment-list.page').then((m) => m.CustomerPaymentListPage) },
       { path: 'supplier-payments', loadComponent: () => import('./supplier-payments/supplier-payment-list.page').then((m) => m.SupplierPaymentListPage) },
+      { path: 'bank-accounts', loadComponent: () => import('./bank-accounts/bank-account-list.page').then((m) => m.BankAccountListPage) },
       { path: 'trial-balance', loadComponent: () => import('./reports/trial-balance.page').then((m) => m.TrialBalancePage) },
       { path: 'balance-sheet', loadComponent: () => import('./reports/balance-sheet.page').then((m) => m.BalanceSheetPage) },
       { path: 'income-statement', loadComponent: () => import('./reports/income-statement.page').then((m) => m.IncomeStatementPage) },

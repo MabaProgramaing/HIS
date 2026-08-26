@@ -58,7 +58,7 @@ Confirmed by direct codebase inventory:
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
-| 13 | Cash / Bank | §28-35, §180-183 | Not Started |
+| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31 Cash/Bank Management); no Petty Cash, Cheques, Treasury/Cash Forecasting, or Bank Statement Import/Reconciliation (§29, §32-35) yet |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | Not Started |
 | 15 | Assets (Fixed Assets) | §36-38 | Not Started |
@@ -1236,6 +1236,66 @@ existing `PeriodToDateActivity`-based reporting family rather than needing FX or
 separately; without period-end closing there's nothing to retain yet), and any actual closing
 entries -- this statement explains the unclosed-Net-Income gap, it doesn't fix it.
 
+## Vertical slice done end-to-end: Bank Accounts (Deposits / Withdrawals / Transfers)
+
+The twenty-fourth slice, and the first to leave AR/AP's own family of reports: with the roadmap's
+Phase 2 Inventory accounting-integration step (§22-27) needing invasive changes to a different,
+actively-developed module's core ledger entity (`InventoryTransaction`, owned by a separate branch's
+recent correctness/security pass per `docs/backend/2026-08-25-refactor-and-branch-merges.md`) rather
+than a Billing-only change, picked up Cash/Bank (spec §28-35) instead -- squarely inside Billing's
+own domain, next in the Phase 2 sequence, and with zero prior Cash/Bank code to conflict with.
+Scoped to a first, well-bounded piece: Bank Accounts and the three transaction types that touch the
+GL directly (Deposit/Withdrawal/Transfer), not the full §28-35 surface.
+
+- **`BankAccount` is a subledger master entity linked to a GL `Account`**, the same shape Customer/
+  Supplier already use above AR/AP -- the application layer enforces the linked account is an
+  active, posting, `IsCashAccount`-flagged account (and not already claimed by another bank account)
+  at creation time, the same division of responsibility `Account`'s own posting-account check
+  follows.
+- **`BankTransaction` is an immutable per-account ledger row, not a mutable balance** -- a bank
+  account's running balance is whatever its linked GL `Account` shows in the Trial Balance,
+  consistent with this session's "derive, don't store" precedent (`StockBalance`'s own doc comment
+  in Inventory). `BankTransaction` exists purely as an audit/display trail (number, type, amount,
+  counterparty account, the Journal Entry it belongs to), the same role `CustomerPayment` plays
+  alongside its own auto-posted Journal Entry.
+- **A Transfer posts one Journal Entry but two `BankTransaction` rows** (`TransferOut` on the source,
+  `TransferIn` on the destination), both pointing at the same `JournalEntryId` -- so each bank
+  account's own transaction history reads correctly in isolation without needing to know it was part
+  of a transfer. Deposit/Withdrawal's other side is an arbitrary caller-chosen GL account (offset
+  account); Transfer's other side is always another bank account's own GL account -- enforced by
+  looking up both `BankAccount`s rather than accepting a raw account id for the destination.
+  Deliberately re-added a same-account guard directly in the handler (not just the FluentValidation
+  rule) after realizing the handler-level test would otherwise pass without one -- the same
+  belt-and-suspenders shape `RecordCustomerAdvanceCommandHandler`'s own `SameAccount` check already
+  follows.
+- **No cancellation yet** for any of the three transaction types (unlike Customer/Supplier Payments'
+  `Cancel`) -- recording one is itself the source financial event the same way a payment is, and
+  Cancel is a natural, cheap follow-up once a real need for it shows up here; noted directly in
+  `BankTransaction`'s own doc comment rather than silently omitted.
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 605/605 (12 new), Application 548/548 (15 new), covering the domain invariants plus each
+  handler's success path (balanced JE, correct DTOs) and failure paths (inactive/missing accounts,
+  non-cash GL account, GL account already claimed, closed fiscal period, same-account transfer).
+  Migration `AddBankAccounts` applied to the live database (two brand-new tables, no existing-row
+  default-value concern); `dotnet ef migrations has-pending-model-changes` confirms the model and
+  database agree. `nx run his-billing:build:development` clean, new `bank-account-list-page` lazy
+  chunk present. Live end-to-end against the running API: created a second cash-flagged GL account
+  (`1020` Bank -- Payroll) and two `BankAccount`s over it and the existing `1010` Cash account,
+  posted a $5,000 deposit (offset Sales Revenue), a $200 withdrawal (offset Office Supplies
+  Expense), and a $1,000 transfer between the two bank accounts, then confirmed each side's
+  transaction history shows the correct type/counterparty/shared journal entry id and that the
+  Trial Balance still balances (20,070.00 = 20,070.00) with `1010`/`1020` reflecting exactly the
+  expected net movement.
+- Browser click-through not attempted, same environment reason as the last thirteen slices; left the
+  demo bank accounts/transactions in place as real, working example data (consistent with every
+  prior slice's live-verification postings still visible in this session's Trial Balance today),
+  rather than an unreachable rollback.
+
+**Not** part of this slice: Petty Cash (§29), Cash Boxes/Cashier Sessions/Cash Reconciliation (§30),
+IBAN/SWIFT validation beyond free-text fields, Treasury/Cash Position/Forecasting (§32), Cheques
+(§33), and Bank Reconciliation / Bank Statement Import (§34-35) -- each is its own follow-up slice on
+top of the `BankAccount` foundation this one lays down.
+
 ## Session log
 
 ### 2026-08-25
@@ -1978,3 +2038,30 @@ entries -- this statement explains the unclosed-Net-Income gap, it doesn't fix i
   gain/loss + revaluation (still blocked on AR/AP staying base-currency-only), or (c) Step 10
   (Inventory accounting integration, needs a Valuation Architecture first) or Step 11 (Sales),
   continuing Phase 2 breadth. Final choice deferred to next session.
+
+### 2026-08-26 (continued)
+- Took candidate (c) from directly above -- but re-scoped away from Inventory specifically after
+  checking `docs/backend/2026-08-25-refactor-and-branch-merges.md`: Inventory is an actively-owned
+  module another branch (`7mza`) just finished a dedicated correctness/security pass on, and
+  Inventory accounting integration (spec §22-27) needs an invasive change to its core
+  `InventoryTransaction` ledger entity plus its widely-used posting command signature (22 existing
+  test call sites) -- a cross-module change with real collision risk for someone else's in-flight
+  work, the same coordination concern this repo's own notes already raised about not touching HR's
+  107-component frontend uninvited. Picked up Step 13 Cash/Bank (§28-35) instead: next in the Phase
+  2 sequence, entirely inside Billing's own domain, and starting from zero existing code.
+- Modeled `BankAccount` as a subledger sitting above a GL `Account`, the exact shape Customer/
+  Supplier already established for AR/AP -- reused rather than reinvented. Scoped the slice to
+  Deposits/Withdrawals/Transfers (the three transaction types that touch the GL directly) and left
+  Petty Cash, Cheques, Treasury, and Bank Reconciliation/Statement Import as documented follow-ups;
+  see the vertical-slice section above for the full detail and verification.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 605/605 -- 12 new; Application
+  548/548 -- 15 new). Migration `AddBankAccounts` applied to the live database. `nx run
+  his-billing:build:development` clean, new `bank-account-list-page` lazy chunk. Live end-to-end
+  against the running API: two bank accounts, a deposit, a withdrawal, and a transfer between them,
+  each posting a correctly-balanced Journal Entry, with the Trial Balance still balancing afterward.
+- Browser click-through not attempted, same environment reason as the last thirteen slices.
+- Cash/Bank's own next candidates: Bank Reconciliation (§34, matching a bank statement against these
+  transactions -- the highest-value follow-up now that the ledger exists), Petty Cash (§29, a
+  simpler self-contained fund/custodian/replenishment cycle), or returning to Step 10 (Inventory)
+  once that module's own ownership/coordination question is resolved with the team. Final choice
+  deferred to next session.

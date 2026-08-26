@@ -402,6 +402,10 @@ public interface IApplicationDbContext
 
     DbSet<SupplierPaymentRefund> SupplierPaymentRefunds { get; }
 
+    DbSet<BankAccount> BankAccounts { get; }
+
+    DbSet<BankTransaction> BankTransactions { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }
