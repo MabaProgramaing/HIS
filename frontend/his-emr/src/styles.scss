@@ -141,6 +141,23 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
     margin-top: var(--gl-space-2);
   }
 
+  // Shared table cell shapes across every redesigned chart table.
+  .#{$t}-tab__actions-col {
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .#{$t}-tab__code {
+    font-variant-numeric: tabular-nums;
+    color: var(--gl-color-text-muted);
+    white-space: nowrap;
+  }
+
+  .#{$t}-tab__name,
+  .#{$t}-tab__description {
+    font-weight: 600;
+  }
+
   .#{$t}-tab__detail-meta {
     margin: 0;
     color: var(--gl-color-text-muted);
@@ -165,18 +182,29 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
 
 // --- Tab-specific overrides ------------------------------------------------
 
-// Overview is a dashboard: summary cards in a responsive grid.
+// Overview (patient summary): safety strip first, then a dense card grid.
 .overview-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.overview-tab__safety {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--gl-space-4);
   align-items: start;
 }
 
-.overview-tab__card-header {
-  @include layout.card-header;
+.overview-tab__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: start;
 }
 
-.overview-tab__view-all {
+.overview-tab__view-all,
+.overview-tab__link {
   appearance: none;
   border: none;
   background: none;
@@ -185,10 +213,116 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   font-size: var(--gl-font-size-sm);
   color: var(--gl-color-primary);
   cursor: pointer;
+  text-align: start;
 
   &:hover {
     text-decoration: underline;
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.overview-tab__primary {
+  font-weight: 600;
+}
+
+.overview-tab__allergen {
+  font-weight: 700;
+}
+
+.overview-tab__allergy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.overview-tab__result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--gl-space-2);
+}
+
+.overview-tab__result-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.overview-tab__result--critical .overview-tab__result-value {
+  color: var(--gl-color-danger);
+}
+
+.overview-tab__result--abnormal .overview-tab__result-value {
+  color: var(--gl-color-warning);
+}
+
+// Compact vitals strip -- one glance, all measurements.
+.overview-tab__vitals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+  gap: var(--gl-space-2);
+}
+
+.overview-tab__vital {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: var(--gl-space-2);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.overview-tab__vital--abnormal {
+  border-color: color-mix(in srgb, var(--gl-color-warning) 55%, transparent);
+  background: color-mix(in srgb, var(--gl-color-warning) 10%, var(--gl-color-surface));
+}
+
+.overview-tab__vital-label {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.overview-tab__vital-value {
+  font-size: var(--gl-font-size-base);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-tab__facts {
+  display: grid;
+  gap: var(--gl-space-1);
+  margin: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: minmax(8rem, max-content) 1fr;
+    gap: var(--gl-space-3);
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+// Right-aligned row-action column shared by the redesigned chart tables.
+.allergies-tab__actions-col {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.allergies-tab__allergen {
+  font-weight: 700;
 }
 
 // Anatomical map: body map beside the findings/annotation detail.
@@ -267,6 +401,14 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   font-weight: 400;
 }
 
+.clinical-notes-tab__filters,
+.clinical-notes-tab__detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
 .clinical-notes-tab__note-text {
   margin: 0;
   white-space: pre-wrap;
@@ -313,6 +455,58 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
 
 .vitals-tab__trend-metric {
   max-width: 20rem;
+  margin: 0;
+}
+
+// Latest vitals: one compact tile per measurement, abnormal ones outlined.
+.vitals-tab__latest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--gl-space-2);
+}
+
+.vitals-tab__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.vitals-tab__metric--abnormal {
+  border-color: color-mix(in srgb, var(--gl-color-warning) 55%, transparent);
+  background: color-mix(in srgb, var(--gl-color-warning) 10%, var(--gl-color-surface));
+}
+
+.vitals-tab__metric-label {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.vitals-tab__metric-value {
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vitals-tab__flags {
+  margin: var(--gl-space-3) 0 0;
+  color: var(--gl-color-warning);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.vitals-tab__gap-notice,
+.medications-tab__gap-notice,
+.diagnoses-tab__gap-notice {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
 }
 
 .fhir-export-tab__json {
@@ -325,6 +519,82 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   overflow-x: auto;
   max-height: 32rem;
   overflow-y: auto;
+}
+
+// Radiology: the selected study's report panel.
+.imaging-tab__row--selected > td {
+  background: color-mix(in srgb, var(--gl-color-primary) 8%, transparent);
+}
+
+.imaging-tab__report-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+}
+
+.imaging-tab__image-link {
+  color: var(--gl-color-primary);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.imaging-tab__report-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--gl-space-2) var(--gl-space-5);
+  margin: 0 0 var(--gl-space-4);
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.imaging-tab__report-text {
+  margin: 0 0 var(--gl-space-3);
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.lab-results-tab__chart {
+  height: 18rem;
+}
+
+.lab-results-tab__filters {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.orders-tab__gap-notice {
+  margin: 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+}
+
+.lab-results-tab__gap-notice {
+  margin: 0 0 var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
 }
 
 .vitals-tab__chart {
@@ -400,108 +670,216 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   }
 }
 
-// The 25 tabs wrap into rows instead of a single horizontally scrolled strip.
-// The default tablist clips overflow for its scroll behavior, which would hide
-// the wrapped rows, so it must be visible here.
-.patient-chart__tabs .p-tablist-content {
-  overflow: visible;
-}
+// --- Patient banner + chart navigation ------------------------------------
+// The banner and both navigation rows stay pinned while the clinical content
+// scrolls, so patient identity is never scrolled off screen (spec §7, §85).
 
-.patient-chart__tabs .p-tablist-tab-list {
-  flex-wrap: wrap;
-}
-
-// The sliding ink bar can't follow a wrapped multi-row list; the active tab
-// carries its own underline instead.
-.patient-chart__tabs .p-tablist-active-bar {
-  display: none;
-}
-
-.patient-chart__tabs .p-tab-active {
-  box-shadow: inset 0 -2px 0 var(--gl-color-primary);
-}
-
-// --- Patient header banner -------------------------------------------------
-
-.patient-header {
+.patient-chart__sticky {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gl-space-4) var(--gl-space-6);
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding-bottom: var(--gl-space-2);
+  background: var(--gl-color-surface);
+}
+
+.patient-banner {
+  display: grid;
+  grid-template-columns: minmax(14rem, auto) 1fr auto;
+  align-items: start;
+  gap: var(--gl-space-4);
   background: var(--gl-color-bg);
   border: 1px solid var(--gl-color-border);
   border-inline-start: 4px solid var(--gl-color-primary);
   border-radius: var(--gl-radius);
-  padding: var(--gl-space-4) var(--gl-space-5);
+  padding: var(--gl-space-3) var(--gl-space-4);
   font-family: var(--gl-font-family);
   color: var(--gl-color-text);
+
+  @media (max-width: 1100px) {
+    grid-template-columns: 1fr;
+  }
 }
 
-.patient-header__identity {
+.patient-banner--deceased {
+  border-inline-start-color: var(--gl-color-danger);
+}
+
+.patient-banner__identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 0;
+}
+
+.patient-banner__name-row {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: var(--gl-space-3);
-
-  h1 {
-    margin: 0;
-    font-size: var(--gl-font-size-xl);
-  }
 }
 
-.patient-header__mrn {
+.patient-banner__name {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.patient-banner__name-ar {
   color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-base);
+}
+
+.patient-banner__ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1) var(--gl-space-3);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
   font-variant-numeric: tabular-nums;
 }
 
-.patient-header__inactive-badge,
-.patient-header__confidentiality-badge {
-  align-self: center;
-  padding: 0 var(--gl-space-2);
-  border-radius: var(--gl-radius-full);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  line-height: 1.6;
+.patient-banner__mrn,
+.patient-banner__blood {
+  font-weight: 700;
+  color: var(--gl-color-text);
 }
 
-.patient-header__inactive-badge {
-  background: color-mix(in srgb, var(--gl-color-danger) 12%, transparent);
-  color: var(--gl-color-danger);
-}
-
-.patient-header__confidentiality-badge {
-  background: color-mix(in srgb, var(--gl-color-warning) 20%, transparent);
-}
-
-.patient-header__facts {
+.patient-banner__flags {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--gl-space-2) var(--gl-space-5);
-  margin: 0;
+  gap: var(--gl-space-2);
 
-  > div {
-    display: flex;
-    align-items: baseline;
-    gap: var(--gl-space-2);
-  }
-
-  dt {
-    color: var(--gl-color-text-muted);
-    font-size: var(--gl-font-size-sm);
-  }
-
-  dd {
-    margin: 0;
-    font-weight: 600;
+  &:empty {
+    display: none;
   }
 }
 
-.patient-header__break-glass {
+// The clinical context strip: one chip per question the clinician asks on sight.
+.patient-banner__context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+  align-items: stretch;
+  min-width: 0;
+}
+
+.patient-banner__chip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  align-items: flex-start;
+  text-align: start;
+  appearance: none;
+  font-family: inherit;
+  min-width: 9rem;
+  max-width: 22rem;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--gl-color-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 1px;
+  }
+}
+
+span.patient-banner__chip {
+  cursor: default;
+
+  &:hover {
+    border-color: var(--gl-color-border);
+  }
+}
+
+.patient-banner__chip-label {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+}
+
+.patient-banner__chip-value {
+  font-size: var(--gl-font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.patient-banner__chip-meta {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.patient-banner__chip--admitted {
+  border-inline-start: 3px solid var(--gl-color-primary);
+}
+
+.patient-banner__chip--encounter {
+  border-inline-start: 3px solid #1d4ed8;
+}
+
+.patient-banner__chip--warning {
+  border-inline-start: 3px solid var(--gl-color-warning);
+  background: color-mix(in srgb, var(--gl-color-warning) 10%, var(--gl-color-surface));
+}
+
+.patient-banner__chip--critical {
+  border-inline-start: 3px solid var(--gl-color-danger);
+  background: color-mix(in srgb, var(--gl-color-danger) 10%, var(--gl-color-surface));
+
+  .patient-banner__chip-label {
+    color: var(--gl-color-danger);
+  }
+}
+
+.patient-banner__chip--muted {
+  color: var(--gl-color-text-muted);
+}
+
+.patient-banner__loading {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.patient-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  white-space: nowrap;
+}
+
+.patient-banner__link {
+  color: var(--gl-color-primary);
+  font-size: var(--gl-font-size-sm);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.patient-banner__break-glass {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: var(--gl-space-4);
-  margin-top: var(--gl-space-3);
   padding: var(--gl-space-4);
   background: color-mix(in srgb, var(--gl-color-warning) 12%, transparent);
   border: 1px solid var(--gl-color-border);
@@ -514,42 +892,189 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   }
 }
 
-.patient-header__break-glass-actions {
+.patient-banner__break-glass-warning {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+}
+
+.patient-banner__break-glass-actions {
   display: flex;
   gap: var(--gl-space-3);
 }
 
-.patient-header__edit {
-  margin-inline-start: auto;
-  color: var(--gl-color-primary);
+// Group bar (primary) + section strip (secondary).
+.chart-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-4);
+  border-bottom: 1px solid var(--gl-color-border);
+}
+
+.chart-nav__groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.chart-nav__group {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  font-family: inherit;
   font-size: var(--gl-font-size-sm);
-  text-decoration: none;
+  font-weight: 600;
+  color: var(--gl-color-text-muted);
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
 
   &:hover {
-    text-decoration: underline;
+    color: var(--gl-color-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: -2px;
   }
 }
 
-// --- Patient list ----------------------------------------------------------
+.chart-nav__group--active {
+  color: var(--gl-color-primary);
+  border-bottom-color: var(--gl-color-primary);
+}
 
-.patient-list {
+.chart-nav__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.chart-nav__tab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: none;
+  border-radius: var(--gl-radius-full);
+  padding: var(--gl-space-1) var(--gl-space-3);
+  font-family: inherit;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-bg);
+    color: var(--gl-color-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 1px;
+  }
+}
+
+.chart-nav__tab--active {
+  background: var(--gl-color-bg);
+  border-color: var(--gl-color-border);
+  color: var(--gl-color-text);
+  font-weight: 700;
+}
+
+// --- Patient search --------------------------------------------------------
+
+.patient-search {
   @include layout.page;
-
-  > gl-input {
-    max-width: 28rem;
-  }
+  gap: var(--gl-space-4);
 }
 
-.patient-list__header {
+.patient-search__header {
   @include layout.page-header;
 }
 
-.patient-list__row {
-  @include layout.clickable-row;
+.patient-search__query {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  max-width: 42rem;
 }
 
-.patient-list__mrn {
+.patient-search__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+
+  kbd {
+    font-family: inherit;
+    font-weight: 700;
+    border: 1px solid var(--gl-color-border);
+    border-radius: var(--gl-radius);
+    padding: 0 var(--gl-space-1);
+  }
+}
+
+.patient-search__duplicate-warning {
+  margin: 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  border: 1px solid color-mix(in srgb, var(--gl-color-warning) 45%, transparent);
+  background: color-mix(in srgb, var(--gl-color-warning) 12%, transparent);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.patient-search__row {
+  @include layout.clickable-row;
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: -2px;
+  }
+}
+
+.patient-search__mrn {
   @include layout.code-cell;
+}
+
+.patient-search__name {
+  font-weight: 600;
+}
+
+.patient-search__name-ar {
+  display: block;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.patient-search__duplicate-flag {
+  display: block;
+  color: var(--gl-color-warning);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.patient-search__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.patient-search__admitted {
+  font-weight: 600;
+  color: var(--gl-color-primary);
+}
+
+.patient-search__outpatient,
+.patient-search__loading {
+  color: var(--gl-color-text-muted);
+}
+
+.patient-search__loading,
+.patient-search__empty {
+  padding: var(--gl-space-4);
+}
+
+.patient-search__actions-col {
+  @include layout.actions-col;
 }
 
 // --- Patient form ----------------------------------------------------------
@@ -712,37 +1237,55 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
 
 .emr-dashboard__stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--gl-space-5);
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--gl-space-3);
 }
 
+// Compact metric tile -- a number the size of the worklist behind it, not a hero card.
 .emr-dashboard__stat {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-1);
+  gap: 0.1rem;
+  align-items: flex-start;
+  text-align: start;
+  appearance: none;
+  font-family: inherit;
+  color: var(--gl-color-text);
   background: var(--gl-color-bg);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius);
-  padding: var(--gl-space-5);
+  padding: var(--gl-space-3) var(--gl-space-4);
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--gl-color-surface);
+    border-color: var(--gl-color-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
 
   &--attention {
     border-inline-start: 4px solid var(--gl-color-danger);
-  }
 
-  &--link {
-    cursor: pointer;
-    transition: background-color 0.1s ease;
-
-    &:hover {
-      background: var(--gl-color-surface);
+    .emr-dashboard__stat-value {
+      color: var(--gl-color-danger);
     }
   }
 }
 
 .emr-dashboard__stat-value {
-  font-size: var(--gl-font-size-2xl);
+  font-size: var(--gl-font-size-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .emr-dashboard__stat-label {
@@ -1084,4 +1627,970 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
 
 .triage-tab__row--critical > td {
   background: color-mix(in srgb, var(--gl-color-danger) 12%, transparent);
+}
+
+// ===========================================================================
+// EMR clinical design system (Master EMR Spec §4, §71-§73, §82)
+//
+// One vocabulary shared by every EMR screen: section chrome, status/severity
+// badges, dense clinical tables and empty states. Screens compose these -- they
+// do not restyle them locally.
+// ===========================================================================
+
+.gl-section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+}
+
+.gl-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3) var(--gl-space-4);
+  border-bottom: 1px solid var(--gl-color-border);
+  background: var(--gl-color-surface);
+  border-start-start-radius: var(--gl-radius);
+  border-start-end-radius: var(--gl-radius);
+
+  h2 {
+    margin: 0;
+    font-size: var(--gl-font-size-base);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+}
+
+.gl-section__heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gl-space-2);
+  min-width: 0;
+}
+
+.gl-section__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  padding: 0 var(--gl-space-1);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-border);
+  color: var(--gl-color-text);
+  font-size: var(--gl-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.gl-section__subtitle {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gl-section__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-shrink: 0;
+}
+
+.gl-section__body {
+  padding: var(--gl-space-4);
+  min-width: 0;
+}
+
+.gl-section--flush .gl-section__body {
+  padding: 0;
+}
+
+// --- Status / severity badges ---------------------------------------------
+
+.gl-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  padding: 0.1rem var(--gl-space-2);
+  border-radius: var(--gl-radius-full);
+  border: 1px solid transparent;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.gl-status__glyph {
+  font-size: 0.7em;
+  line-height: 1;
+}
+
+.gl-status--neutral {
+  background: var(--gl-color-surface);
+  border-color: var(--gl-color-border);
+  color: var(--gl-color-text-muted);
+}
+
+.gl-status--info {
+  background: color-mix(in srgb, #1d4ed8 12%, transparent);
+  border-color: color-mix(in srgb, #1d4ed8 35%, transparent);
+  color: #1d4ed8;
+}
+
+.gl-status--active {
+  background: color-mix(in srgb, var(--gl-color-primary) 12%, transparent);
+  border-color: color-mix(in srgb, var(--gl-color-primary) 40%, transparent);
+  color: var(--gl-color-primary);
+}
+
+.gl-status--success {
+  background: color-mix(in srgb, var(--gl-color-success) 12%, transparent);
+  border-color: color-mix(in srgb, var(--gl-color-success) 35%, transparent);
+  color: var(--gl-color-success);
+}
+
+.gl-status--warning {
+  background: color-mix(in srgb, var(--gl-color-warning) 14%, transparent);
+  border-color: color-mix(in srgb, var(--gl-color-warning) 40%, transparent);
+  color: var(--gl-color-warning);
+}
+
+.gl-status--danger {
+  background: color-mix(in srgb, var(--gl-color-danger) 12%, transparent);
+  border-color: color-mix(in srgb, var(--gl-color-danger) 40%, transparent);
+  color: var(--gl-color-danger);
+}
+
+[data-theme='dark'] {
+  .gl-status--info {
+    color: #93c5fd;
+  }
+
+  .gl-status--success {
+    color: #86efac;
+  }
+
+  .gl-status--warning {
+    color: #fcd34d;
+  }
+
+  .gl-status--danger {
+    color: #fca5a5;
+  }
+
+  .gl-status--active {
+    color: #5eead4;
+  }
+}
+
+// --- Empty states ----------------------------------------------------------
+
+.gl-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-5) 0;
+  color: var(--gl-color-text-muted);
+}
+
+.gl-empty__message {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text);
+}
+
+.gl-empty__hint {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+}
+
+.gl-empty__action {
+  appearance: none;
+  border: 1px solid var(--gl-color-border);
+  background: var(--gl-color-bg);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-1) var(--gl-space-3);
+  font-family: inherit;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-primary);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+// --- Dense clinical tables -------------------------------------------------
+// Hospital workstations show many rows at once; the default PrimeNG padding
+// wastes roughly a third of the visible rows (spec §5).
+
+.gl-dense p-table table,
+p-table.gl-dense table {
+  font-size: var(--gl-font-size-sm);
+}
+
+.gl-dense th,
+.gl-dense td {
+  padding: var(--gl-space-2) var(--gl-space-3) !important;
+}
+
+.gl-dense thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--gl-color-surface);
+  white-space: nowrap;
+}
+
+.gl-numeric {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+// A row whose underlying record needs clinical attention.
+.gl-row--critical > td {
+  background: color-mix(in srgb, var(--gl-color-danger) 8%, transparent);
+}
+
+.gl-row--warning > td {
+  background: color-mix(in srgb, var(--gl-color-warning) 8%, transparent);
+}
+
+.gl-row--inactive > td {
+  color: var(--gl-color-text-muted);
+}
+
+
+// --- Cross-patient clinical worklists --------------------------------------
+
+.worklist {
+  @include layout.page;
+  gap: var(--gl-space-4);
+}
+
+.worklist__header {
+  @include layout.page-header;
+}
+
+.worklist__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  max-width: 70ch;
+}
+
+.worklist__row {
+  @include layout.clickable-row;
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: -2px;
+  }
+}
+
+.worklist__code {
+  @include layout.code-cell;
+  white-space: nowrap;
+}
+
+.worklist__strong {
+  font-weight: 600;
+}
+
+.worklist__muted {
+  color: var(--gl-color-text-muted);
+}
+
+.worklist__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.worklist__loading,
+.worklist__empty {
+  padding: var(--gl-space-4);
+  color: var(--gl-color-text-muted);
+}
+
+
+// --- eMAR grid (spec §34) --------------------------------------------------
+
+.mar-tab__day-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+.mar-tab__date-input {
+  font-family: inherit;
+}
+
+.mar-tab__grid-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.mar-tab__grid {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    border: 1px solid var(--gl-color-border);
+    padding: var(--gl-space-2);
+    text-align: center;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background: var(--gl-color-surface);
+    white-space: nowrap;
+  }
+}
+
+.mar-tab__grid-medication {
+  text-align: start !important;
+  min-width: 14rem;
+  display: table-cell;
+
+  .mar-tab__name {
+    display: block;
+    font-weight: 700;
+  }
+
+  .mar-tab__meta {
+    display: block;
+  }
+}
+
+.mar-tab__grid-time {
+  font-variant-numeric: tabular-nums;
+  min-width: 4rem;
+}
+
+.mar-tab__grid-cell {
+  padding: var(--gl-space-1) !important;
+}
+
+.mar-tab__dose {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--gl-radius-full);
+  width: 1.9rem;
+  height: 1.9rem;
+  font-family: inherit;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 1px;
+  }
+}
+
+.mar-tab__dose--due {
+  background: color-mix(in srgb, #1d4ed8 15%, transparent);
+  border-color: color-mix(in srgb, #1d4ed8 40%, transparent);
+  color: #1d4ed8;
+}
+
+.mar-tab__dose--late {
+  background: color-mix(in srgb, var(--gl-color-danger) 15%, transparent);
+  border-color: color-mix(in srgb, var(--gl-color-danger) 45%, transparent);
+  color: var(--gl-color-danger);
+}
+
+.mar-tab__dose--given {
+  background: color-mix(in srgb, var(--gl-color-success) 15%, transparent);
+  border-color: color-mix(in srgb, var(--gl-color-success) 40%, transparent);
+  color: var(--gl-color-success);
+}
+
+.mar-tab__dose--not-given {
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  border-color: color-mix(in srgb, var(--gl-color-warning) 45%, transparent);
+  color: var(--gl-color-warning);
+}
+
+.mar-tab__legend {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  margin: var(--gl-space-3) 0 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+
+  .mar-tab__dose {
+    cursor: default;
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+}
+
+.mar-tab__detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--gl-space-2) var(--gl-space-5);
+  margin: 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.mar-tab__gap-notice {
+  margin: 0 0 var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+}
+
+
+// --- Clinical timeline (spec §11) ------------------------------------------
+
+.timeline-tab__filters {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+.timeline-tab__summary-button {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+  color: var(--gl-color-text);
+
+  &:hover .timeline-tab__summary {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.timeline-tab__category {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.timeline-tab__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  align-items: flex-start;
+  margin-top: var(--gl-space-2);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.timeline-tab__detail-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--gl-space-2) var(--gl-space-4);
+  margin: 0;
+  width: 100%;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-size: var(--gl-font-size-sm);
+    font-weight: 600;
+    word-break: break-word;
+  }
+}
+
+
+// --- Encounters (spec §15) -------------------------------------------------
+
+.encounters-tab__current {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-inline-start: 3px solid var(--gl-color-primary);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.encounters-tab__current-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.encounters-tab__detail,
+.admissions-tab__detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--gl-space-2) var(--gl-space-4);
+  margin: 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+
+// --- Admission / transfer / discharge readiness (spec §44-§47) -------------
+
+.admissions-tab__transfer-from {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+}
+
+.admissions-tab__gap-notice {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+}
+
+.admissions-tab__readiness {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: var(--gl-space-2);
+    flex-wrap: wrap;
+  }
+}
+
+.admissions-tab__readiness-glyph {
+  color: var(--gl-color-success);
+  font-size: 0.8em;
+}
+
+.admissions-tab__readiness-label {
+  font-weight: 600;
+}
+
+.admissions-tab__readiness--blocked {
+  .admissions-tab__readiness-glyph {
+    color: var(--gl-color-warning);
+  }
+
+  .admissions-tab__readiness-label {
+    color: var(--gl-color-warning);
+  }
+}
+
+
+// --- Emergency triage (spec §50) -------------------------------------------
+// Acuity drives who is seen first, so it is the loudest element on the screen.
+
+$acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
+
+.triage-tab__current {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gl-space-4);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+  flex-wrap: wrap;
+}
+
+.triage-tab__acuity-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 6rem;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  color: #ffffff;
+  background: var(--gl-color-text-muted);
+}
+
+@each $level, $color in $acuity-colors {
+  .triage-tab__current--acuity-#{$level} .triage-tab__acuity-badge {
+    background: $color;
+  }
+
+  .triage-tab__acuity-option--#{$level} .triage-tab__acuity-number {
+    color: $color;
+  }
+
+  .triage-tab__acuity-option--#{$level}.triage-tab__acuity-option--selected {
+    border-color: $color;
+    background: color-mix(in srgb, $color 12%, transparent);
+  }
+}
+
+.triage-tab__acuity-number {
+  font-size: var(--gl-font-size-2xl);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.triage-tab__acuity-label {
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  text-align: center;
+}
+
+.triage-tab__acuity-picker {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-3);
+  margin: 0;
+
+  legend {
+    font-weight: 700;
+    font-size: var(--gl-font-size-sm);
+    padding: 0 var(--gl-space-2);
+  }
+}
+
+.triage-tab__acuity-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gl-space-1);
+  min-width: 6rem;
+  padding: var(--gl-space-2);
+  appearance: none;
+  font-family: inherit;
+  border: 2px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-bg);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 1px;
+  }
+}
+
+.triage-tab__acuity-cell {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.triage-tab__detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--gl-space-2) var(--gl-space-4);
+  margin: 0;
+  flex: 1;
+  min-width: 16rem;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.triage-tab__gap-notice {
+  grid-column: 1 / -1;
+  margin: var(--gl-space-3) 0 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+}
+
+
+// --- Fluid balance (spec §35) ----------------------------------------------
+
+.intake-output-tab__day-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+.intake-output-tab__balance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--gl-space-3);
+  margin-bottom: var(--gl-space-4);
+}
+
+.intake-output-tab__balance-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.intake-output-tab__balance-metric--net {
+  border-inline-start: 4px solid var(--gl-color-border);
+}
+
+.intake-output-tab__balance-metric--positive {
+  border-inline-start-color: #1d4ed8;
+
+  .intake-output-tab__balance-value {
+    color: #1d4ed8;
+  }
+}
+
+.intake-output-tab__balance-metric--negative {
+  border-inline-start-color: var(--gl-color-warning);
+
+  .intake-output-tab__balance-value {
+    color: var(--gl-color-warning);
+  }
+}
+
+.intake-output-tab__balance-label {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.intake-output-tab__balance-value {
+  font-size: var(--gl-font-size-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.intake-output-tab__gap-notice {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+}
+
+
+// --- Care plans (spec §36) -------------------------------------------------
+
+.care-plans-tab__plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-inline-start: 3px solid var(--gl-color-primary);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+
+  + .care-plans-tab__plan {
+    margin-top: var(--gl-space-3);
+  }
+}
+
+.care-plans-tab__plan-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.care-plans-tab__plan-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--gl-space-2) var(--gl-space-4);
+  margin: 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+
+// --- Consultations (spec §31) ----------------------------------------------
+
+.consultations-tab__answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+
+  + .consultations-tab__answer {
+    margin-top: var(--gl-space-3);
+  }
+}
+
+.consultations-tab__answer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.consultations-tab__question {
+  margin: 0;
+  font-style: italic;
+}
+
+.consultations-tab__answer-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  margin: 0;
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+}
+
+.consultations-tab__gap-notice,
+.referrals-tab__gap-notice {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+}
+
+
+// --- Discharge summary editor (spec §48-§49) -------------------------------
+
+.discharge-tab__editor-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.discharge-tab__editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.discharge-tab__fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-4);
+  margin: 0;
+
+  legend {
+    font-weight: 700;
+    font-size: var(--gl-font-size-sm);
+    padding: 0 var(--gl-space-2);
+  }
+}
+
+.discharge-tab__gap-notice {
+  margin: 0 0 var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.documents-tab__filters {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
 }

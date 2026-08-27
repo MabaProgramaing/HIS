@@ -1,25 +1,35 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { WoundAssessment } from '../../wound-assessments/wound-assessment.models';
 import { WoundAssessmentService } from '../../wound-assessments/wound-assessment.service';
 import { LATERALITY_OPTIONS, Laterality } from '../../imaging-studies/imaging-study.models';
 
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 @Component({
   selector: 'his-emr-wound-assessments-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, ClinicalLookupComponent],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="wound-assessments-tab">
-      <section class="wound-assessments-tab__form">
+      <his-emr-section heading="Wound assessments" [count]="loading() ? null : assessments().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Record assessment' }}
+          </gl-button>
+        }
+
+        @if (formOpen()) {
+        <div class="wound-assessments-tab__form-wrapper">
         <h2>Record Wound Assessment</h2>
         <form [formGroup]="form" (ngSubmit)="record()">
           <gl-input label="Location" formControlName="location" />
@@ -75,35 +85,58 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 
           <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Assessment</gl-button>
         </form>
-      </section>
+        </div>
+        }
 
-      <section>
-        <h2>Wound Assessments</h2>
-        @if (loading()) {
-          <p>Loading...</p>
+        @if (loading() && assessments().length === 0) {
+          <p class="wound-assessments-tab__meta">Loading wound assessments…</p>
         } @else if (assessments().length === 0) {
-          <p class="wound-assessments-tab__empty">No wound assessments recorded.</p>
+          <his-emr-empty
+            message="No wound assessments recorded."
+            hint="Serial measurements are what show whether a wound is healing — record site, type, stage and size each time."
+            [actionLabel]="canWrite() && !formOpen() ? 'Record assessment' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="assessments()">
+          <p-table [value]="assessments()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Location</th><th>Type</th><th>Stage</th><th>Size (L×W×D cm)</th><th>Pain</th></tr>
+              <tr>
+                <th>Date</th>
+                <th>Site</th>
+                <th>Type</th>
+                <th>Stage</th>
+                <th>Size L×W×D (cm)</th>
+                <th>Appearance</th>
+                <th>Exudate</th>
+                <th>Surrounding skin</th>
+                <th>Treatment</th>
+                <th>Dressing</th>
+                <th>Pain</th>
+              </tr>
             </ng-template>
             <ng-template #body let-assessment>
               <tr>
                 <td>{{ assessment.assessedAt | slice: 0 : 10 }}</td>
-                <td>{{ assessment.location }} ({{ assessment.laterality }})</td>
+                <td class="wound-assessments-tab__name">{{ assessment.location }} ({{ assessment.laterality }})</td>
                 <td>{{ assessment.woundType }}</td>
                 <td>{{ assessment.stage ?? '—' }}</td>
-                <td>{{ assessment.lengthCm ?? '—' }}×{{ assessment.widthCm ?? '—' }}×{{ assessment.depthCm ?? '—' }}</td>
-                <td>{{ assessment.pain ?? '—' }}</td>
+                <td class="gl-numeric">
+                  {{ assessment.lengthCm ?? '—' }}×{{ assessment.widthCm ?? '—' }}×{{ assessment.depthCm ?? '—' }}
+                </td>
+                <td>{{ assessment.appearance ?? '—' }}</td>
+                <td>{{ assessment.exudate ?? '—' }}</td>
+                <td>{{ assessment.surroundingSkin ?? '—' }}</td>
+                <td>{{ assessment.treatment ?? '—' }}</td>
+                <td>{{ assessment.dressing ?? '—' }}</td>
+                <td class="gl-numeric">{{ assessment.pain ?? '—' }}</td>
               </tr>
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older assessments</gl-button>
           }
         }
-      </section>
+      </his-emr-section>
     </div>
   `,
 })
@@ -112,10 +145,13 @@ export class WoundAssessmentsTabComponent implements OnInit {
 
   private readonly assessmentService = inject(WoundAssessmentService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly assessments = signal<WoundAssessment[]>([]);
   protected readonly loading = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:wound-assessments:write'));
   protected readonly recording = signal(false);
   protected readonly hasMore = signal(false);
 

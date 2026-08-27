@@ -7,18 +7,19 @@ import { MedicalHistory, SOCIAL_HISTORY_CATEGORY_OPTIONS, SocialHistoryCategory 
 import { MedicalHistoryService } from '../../medical-history/medical-history.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 @Component({
   selector: 'his-emr-medical-history-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, ClinicalLookupComponent],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="medical-history-tab">
-      <section>
-        <h2>Past Medical History</h2>
+      <his-emr-section heading="Past Medical History" [count]="history()?.pastMedicalHistory?.length ?? null">
         @if (history(); as h) {
           @if (h.pastMedicalHistory.length === 0) {
-            <p class="medical-history-tab__empty">None recorded.</p>
+            <his-emr-empty message="No past medical history recorded." />
           } @else {
             <ul class="medical-history-tab__list">
               @for (entry of h.pastMedicalHistory; track entry.id) {
@@ -41,13 +42,12 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
             Add
           </gl-button>
         </form>
-      </section>
+      </his-emr-section>
 
-      <section>
-        <h2>Family History</h2>
+      <his-emr-section heading="Family History" [count]="history()?.familyHistory?.length ?? null">
         @if (history(); as h) {
           @if (h.familyHistory.length === 0) {
-            <p class="medical-history-tab__empty">None recorded.</p>
+            <his-emr-empty message="No family history recorded." />
           } @else {
             <ul class="medical-history-tab__list">
               @for (entry of h.familyHistory; track entry.id) {
@@ -69,13 +69,12 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
           }
           <gl-button [loading]="addingFamily()" [disabled]="!canAddFamily()" (pressed)="addFamily()">Add</gl-button>
         </form>
-      </section>
+      </his-emr-section>
 
-      <section>
-        <h2>Social History</h2>
+      <his-emr-section heading="Social History" [count]="history()?.socialHistory?.length ?? null">
         @if (history(); as h) {
           @if (h.socialHistory.length === 0) {
-            <p class="medical-history-tab__empty">None recorded.</p>
+            <his-emr-empty message="No social history recorded." />
           } @else {
             <ul class="medical-history-tab__list">
               @for (entry of h.socialHistory; track entry.id) {
@@ -92,7 +91,7 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
           <gl-input label="Detail" formControlName="detail" />
           <gl-button [loading]="addingSocial()" [disabled]="socialForm.invalid" (pressed)="addSocial()">Add</gl-button>
         </form>
-      </section>
+      </his-emr-section>
     </div>
   `,
 })

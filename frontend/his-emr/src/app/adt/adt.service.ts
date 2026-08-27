@@ -1,11 +1,25 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { Admission, AdmissionSource, AdmissionTransfer, AdmissionType, AvailableBed, BedInfo, Room, Ward } from './adt.models';
+import {
+  Admission,
+  AdmissionSource,
+  AdmissionTransfer,
+  AdmissionType,
+  AvailableBed,
+  BedInfo,
+  InpatientCensusItem,
+  Room,
+  Ward,
+} from './adt.models';
 
 @Injectable({ providedIn: 'root' })
 export class AdtService {
   private readonly apiClient = inject(ApiClient);
+
+  getCensus(wardId: string | null): Observable<InpatientCensusItem[]> {
+    return this.apiClient.get<InpatientCensusItem[]>('/emr/adt/census', { wardId: wardId ?? undefined });
+  }
 
   listWards(includeInactive = false): Observable<Ward[]> {
     return this.apiClient.get<Ward[]>('/emr/adt/wards', { includeInactive });

@@ -1,11 +1,20 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { Consultation, ConsultationStatus, RequestConsultationRequest } from './consultation.models';
+import {
+  Consultation,
+  ConsultationStatus,
+  PendingConsultationWorklistItem,
+  RequestConsultationRequest,
+} from './consultation.models';
 
 @Injectable({ providedIn: 'root' })
 export class ConsultationService {
   private readonly apiClient = inject(ApiClient);
+
+  getPendingWorklist(): Observable<PendingConsultationWorklistItem[]> {
+    return this.apiClient.get<PendingConsultationWorklistItem[]>('/emr/consultations/pending-worklist');
+  }
 
   listForPatient(
     patientId: string,

@@ -43,7 +43,17 @@ public sealed class ListVitalSignsForPatientQueryHandler(IApplicationDbContext d
         var pageItems = hasMore ? readings.Take(pageSize).ToList() : readings;
         var nextCursor = hasMore ? pageItems[^1].Id : (Guid?)null;
 
-        var dtos = pageItems.Select(VitalSignsDtoMapper.ToDto).ToList();
+        // Vitals name their recorder (spec §19) -- resolved per page, not joined, so the entity
+        // read above stays a plain query the DTO mapper can compute BMI and flags from.
+        var recorderIds = pageItems.Select(v => v.RecordedBy).Distinct().ToList();
+
+        var recorderNames = await dbContext.AppUsers.AsNoTracking()
+            .Where(u => recorderIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => $"{u.Name.FirstName} {u.Name.LastName}".Trim(), cancellationToken);
+
+        var dtos = pageItems
+            .Select(v => VitalSignsDtoMapper.ToDto(v) with { RecordedByName = recorderNames.GetValueOrDefault(v.RecordedBy) })
+            .ToList();
 
         return Result.Success(new CursorPagedResult<VitalSignsDto>(dtos, nextCursor));
     }

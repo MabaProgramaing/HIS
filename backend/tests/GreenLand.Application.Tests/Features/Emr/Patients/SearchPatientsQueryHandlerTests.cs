@@ -1,6 +1,7 @@
 using GreenLand.Application.Features.Emr.Patients.Queries.SearchPatients;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.ValueObjects;
 
 namespace GreenLand.Application.Tests.Features.Emr.Patients;
@@ -52,6 +53,52 @@ public class SearchPatientsQueryHandlerTests : IDisposable
         Assert.Equal(2, result.Value.Items.Count);
         Assert.True(result.Value.HasMore);
         Assert.NotNull(result.Value.NextCursor);
+    }
+
+    [Fact]
+    public async Task Handle_MatchesOnDateOfBirth()
+    {
+        var handler = new SearchPatientsQueryHandler(_fixture.DbContext);
+
+        var result = await handler.Handle(new SearchPatientsQuery("1988-01-01", null), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var patient = Assert.Single(result.Value.Items);
+        Assert.Equal("Salim", patient.LastName);
+    }
+
+    [Fact]
+    public async Task Handle_ReturnsCurrentAdmissionAndLastEncounter()
+    {
+        var patient = _fixture.DbContext.Patients.Single(p => p.Name.LastName == "Salim");
+        var provider = AppUser.Create("dr.rana", "hash", PersonName.Create("Rana", "Nasser"), ContactInfo.Create("rana@example.com"));
+        var ward = Ward.Create("W1", "Medical Ward");
+        var room = Room.Create(ward.Id, "R12");
+        var bed = Bed.Create(room.Id, "B3");
+        _fixture.DbContext.AppUsers.Add(provider);
+        _fixture.DbContext.Wards.Add(ward);
+        _fixture.DbContext.Rooms.Add(room);
+        _fixture.DbContext.Beds.Add(bed);
+        _fixture.DbContext.Admissions.Add(Admission.Create(
+            patient.Id, AdmissionType.Emergency, AdmissionSource.EmergencyDepartment, provider.Id, ward.Id, room.Id, bed.Id,
+            DateTimeOffset.UtcNow.AddDays(-1)));
+        _fixture.DbContext.Encounters.Add(Encounter.Create(
+            patient.Id, EncounterType.Inpatient, "Chest pain", "Main Hospital", DateTimeOffset.UtcNow.AddDays(-1)));
+        _fixture.DbContext.Encounters.Add(Encounter.Create(
+            patient.Id, EncounterType.Outpatient, "Old visit", "Main Hospital", DateTimeOffset.UtcNow.AddDays(-400)));
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var handler = new SearchPatientsQueryHandler(_fixture.DbContext);
+
+        var result = await handler.Handle(new SearchPatientsQuery("Salim", null), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var hit = Assert.Single(result.Value.Items);
+        Assert.True(hit.HasActiveAdmission);
+        Assert.Equal("Medical Ward", hit.CurrentWardName);
+        Assert.Equal("B3", hit.CurrentBedCode);
+        Assert.Equal("Inpatient", hit.LastEncounterType);
     }
 
     public void Dispose() => _fixture.Dispose();

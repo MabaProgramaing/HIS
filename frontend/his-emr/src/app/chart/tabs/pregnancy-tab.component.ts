@@ -1,20 +1,31 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { PREGNANCY_CONCLUDE_STATUS_OPTIONS, PregnancyRecord, PregnancyStatus } from '../../pregnancy-records/pregnancy-record.models';
 import { PregnancyRecordService } from '../../pregnancy-records/pregnancy-record.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 @Component({
   selector: 'his-emr-pregnancy-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, InputNumberModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, InputNumberModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="pregnancy-tab">
-      <section class="pregnancy-tab__form">
+      <his-emr-section heading="Current pregnancy" [count]="loading() ? null : activeRecords().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Record pregnancy' }}
+          </gl-button>
+        }
+
+        @if (formOpen()) {
+        <div class="pregnancy-tab__form-wrapper">
         <h2>Record Pregnancy</h2>
         <form [formGroup]="form" (ngSubmit)="create()">
           <label class="pregnancy-tab__field">
@@ -41,27 +52,34 @@ import { PregnancyRecordService } from '../../pregnancy-records/pregnancy-record
 
           <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Record Pregnancy</gl-button>
         </form>
-      </section>
+        </div>
+        }
 
-      <section>
-        <h2>Pregnancy Records</h2>
         @if (loading()) {
-          <p>Loading...</p>
-        } @else if (records().length === 0) {
-          <p class="pregnancy-tab__empty">No pregnancy records.</p>
+          <p class="pregnancy-tab__meta">Loading pregnancy records…</p>
+        } @else if (activeRecords().length === 0) {
+          <his-emr-empty
+            message="No current pregnancy recorded."
+            [actionLabel]="canWrite() && !formOpen() ? 'Record pregnancy' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="records()">
+          <p-table [value]="activeRecords()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>EDD</th><th>Gravidity/Parity</th><th>Status</th><th>Outcome</th><th>Actions</th></tr>
+              <tr>
+                <th>Estimated due date</th>
+                <th>Gravidity / Parity</th>
+                <th>Status</th>
+                <th class="pregnancy-tab__actions-col">Actions</th>
+              </tr>
             </ng-template>
             <ng-template #body let-record>
               <tr>
-                <td>{{ record.estimatedDueDate }}</td>
-                <td>G{{ record.gravidity }}P{{ record.parity }}</td>
-                <td>{{ record.status }}</td>
-                <td>{{ record.outcome ?? '—' }}</td>
-                <td>
-                  @if (record.status === 'Active') {
+                <td class="pregnancy-tab__name">{{ record.estimatedDueDate }}</td>
+                <td>G{{ record.gravidity }} P{{ record.parity }}</td>
+                <td><his-emr-status-badge [value]="record.status" /></td>
+                <td class="pregnancy-tab__actions-col">
+                  @if (canWrite()) {
                     <gl-button variant="secondary" (pressed)="openConcludeForm(record)">Conclude</gl-button>
                   }
                 </td>
@@ -69,12 +87,34 @@ import { PregnancyRecordService } from '../../pregnancy-records/pregnancy-record
             </ng-template>
           </p-table>
         }
-      </section>
+      </his-emr-section>
+
+      @if (pastRecords().length > 0) {
+        <his-emr-section heading="Obstetric history" [count]="pastRecords().length">
+          <p-table [value]="pastRecords()" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>Estimated due date</th>
+                <th>Gravidity / Parity</th>
+                <th>Status</th>
+                <th>Outcome</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-record>
+              <tr class="gl-row--inactive">
+                <td>{{ record.estimatedDueDate }}</td>
+                <td>G{{ record.gravidity }} P{{ record.parity }}</td>
+                <td><his-emr-status-badge [value]="record.status" /></td>
+                <td>{{ record.outcome ?? '—' }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </his-emr-section>
+      }
 
       @if (concludingRecord(); as record) {
-        <section class="pregnancy-tab__inline-form">
-          <h3>Conclude Pregnancy — EDD {{ record.estimatedDueDate }}</h3>
-          <form [formGroup]="concludeForm" (ngSubmit)="submitConclude(record.id)">
+        <his-emr-section [heading]="'Conclude pregnancy — EDD ' + record.estimatedDueDate">
+          <form class="pregnancy-tab__inline-form" [formGroup]="concludeForm" (ngSubmit)="submitConclude(record.id)">
             <label class="pregnancy-tab__field" for="pregnancy-tab-conclude-status">
               Status
               <p-select inputId="pregnancy-tab-conclude-status" formControlName="status" [options]="concludeStatusOptions" />
@@ -92,7 +132,7 @@ import { PregnancyRecordService } from '../../pregnancy-records/pregnancy-record
             </gl-button>
             <gl-button variant="secondary" (pressed)="concludingRecord.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
     </div>
   `,
@@ -102,10 +142,16 @@ export class PregnancyTabComponent implements OnInit {
 
   private readonly pregnancyService = inject(PregnancyRecordService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly records = signal<PregnancyRecord[]>([]);
   protected readonly loading = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:pregnancy:write'));
+
+  protected readonly activeRecords = computed(() => this.records().filter((record) => record.status === 'Active'));
+  protected readonly pastRecords = computed(() => this.records().filter((record) => record.status !== 'Active'));
   protected readonly creating = signal(false);
   protected readonly concludingRecord = signal<PregnancyRecord | null>(null);
   protected readonly concluding = signal(false);

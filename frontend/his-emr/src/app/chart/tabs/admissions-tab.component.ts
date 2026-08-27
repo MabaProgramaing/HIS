@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, ConfirmDialogService, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   ADMISSION_SOURCE_OPTIONS,
   ADMISSION_TYPE_OPTIONS,
@@ -16,37 +16,86 @@ import {
   DISCHARGE_DISPOSITION_OPTIONS,
 } from '../../adt/adt.models';
 import { AdtService } from '../../adt/adt.service';
+import { ClinicalOrderService } from '../../clinical-orders/clinical-order.service';
+import { ConsultationService } from '../../consultations/consultation.service';
+import { LaboratoryResultService } from '../../laboratory-results/laboratory-result.service';
+import { ClinicalNoteService } from '../../clinical-notes/clinical-note.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { lengthOfStayDays } from '../patient-chart-context.models';
 
+interface ReadinessItem {
+  label: string;
+  outstanding: number;
+  detail: string;
+}
+
+/**
+ * Screens 38, 40 and 41 -- admission, transfer and discharge planning. The stay is one workflow,
+ * so it is one screen: where the patient is now, where they are moving to, and what still has to
+ * happen before they can leave.
+ *
+ * Discharge readiness is computed from what is actually outstanding on this chart -- open orders,
+ * unanswered consultations, unacknowledged critical results, unsigned notes -- rather than being a
+ * checklist the user ticks by hand (spec §47).
+ */
 @Component({
   selector: 'his-emr-admissions-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent],
+  imports: [
+    InputTextModule,
+    ReactiveFormsModule,
+    ButtonComponent,
+    InputComponent,
+    SlicePipe,
+    SelectModule,
+    TableModule,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <div class="admissions-tab">
       @if (activeAdmission(); as admission) {
-        <section class="admissions-tab__active">
-          <h2>Active Admission</h2>
-          <p>
-            <strong>{{ admission.wardNameEn }}</strong> — Room {{ admission.roomCode }} / Bed {{ admission.bedCode }}
-            · {{ admission.admissionType }} ({{ admission.source }}) · since {{ admission.admittedAt | slice: 0 : 16 }}
-          </p>
-          @if (admission.admittingDiagnosisText) {
-            <p>Admitting diagnosis: {{ admission.admittingDiagnosisText }}</p>
+        <his-emr-section
+          heading="Current admission"
+          [subtitle]="'day ' + (lengthOfStayDays(admission.admittedAt) + 1) + ' of stay'"
+        >
+          @if (canWrite()) {
+            <div section-actions class="admissions-tab__actions">
+              <gl-button variant="secondary" (pressed)="toggleTransferForm()">Transfer</gl-button>
+              <gl-button variant="secondary" (pressed)="togglePlanForm()">Plan discharge</gl-button>
+              <gl-button variant="secondary" (pressed)="toggleDischargeForm()">Discharge</gl-button>
+              <gl-button variant="danger" (pressed)="toggleCancelForm()">Cancel admission</gl-button>
+            </div>
           }
 
-          <div class="admissions-tab__actions">
-            <gl-button variant="secondary" (pressed)="toggleTransferForm()">Transfer</gl-button>
-            <gl-button variant="secondary" (pressed)="toggleDischargeForm()">Discharge</gl-button>
-            <gl-button variant="danger" (pressed)="toggleCancelForm()">Cancel Admission</gl-button>
-          </div>
+          <dl class="admissions-tab__detail">
+            <div><dt>Location</dt><dd>{{ admission.wardNameEn }} · Room {{ admission.roomCode }} · Bed {{ admission.bedCode }}</dd></div>
+            <div><dt>Admitted</dt><dd>{{ admission.admittedAt | slice: 0 : 16 }}</dd></div>
+            <div><dt>Type</dt><dd>{{ admission.admissionType }} ({{ admission.source }})</dd></div>
+            <div>
+              <dt>Admitting diagnosis</dt>
+              <dd>{{ admission.admittingDiagnosisText || 'Not recorded' }}</dd>
+            </div>
+            <div>
+              <dt>Planned discharge</dt>
+              <dd>{{ admission.plannedDischargeAt ? (admission.plannedDischargeAt | slice: 0 : 10) : 'Not planned' }}</dd>
+            </div>
+            <div><dt>Status</dt><dd><his-emr-status-badge [value]="admission.status" /></dd></div>
+          </dl>
 
           @if (showTransferForm()) {
-            <form [formGroup]="transferForm" (ngSubmit)="submitTransfer(admission.id)" class="admissions-tab__form">
-              <h3>Transfer</h3>
+            <form class="admissions-tab__inline-form" [formGroup]="transferForm" (ngSubmit)="submitTransfer(admission.id)">
+              <p class="admissions-tab__transfer-from">
+                From <strong>{{ admission.wardNameEn }} · {{ admission.roomCode }} · {{ admission.bedCode }}</strong> to:
+              </p>
               <label class="admissions-tab__field" for="admissions-tab-to-bed">
-                Target Bed
+                Destination bed
                 <p-select
                   inputId="admissions-tab-to-bed"
                   formControlName="toBedId"
@@ -56,39 +105,95 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
                   placeholder="Select an available bed..."
                 />
               </label>
-              <his-emr-clinical-lookup [source]="transferReasonSource" label="Transfer Reason"
-                [item]="transferReasonItem()" (itemChange)="transferReasonItem.set($event)" />
+              <his-emr-clinical-lookup
+                [source]="transferReasonSource"
+                label="Transfer reason"
+                [item]="transferReasonItem()"
+                (itemChange)="transferReasonItem.set($event)"
+              />
               @if (!transferReasonItem()) {
                 <gl-input label="Reason (other — free text)" formControlName="reason" />
               }
-              <gl-button [loading]="acting()" [disabled]="!transferForm.value.toBedId" (pressed)="submitTransfer(admission.id)">Submit Transfer</gl-button>
+              @if (outstandingSummary(); as summary) {
+                <p class="admissions-tab__gap-notice">Outstanding during transfer: {{ summary }}</p>
+              }
+              <gl-button [loading]="acting()" [disabled]="!transferForm.value.toBedId" (pressed)="submitTransfer(admission.id)">
+                Transfer patient
+              </gl-button>
+              <gl-button variant="secondary" (pressed)="showTransferForm.set(false)">Cancel</gl-button>
+            </form>
+          }
+
+          @if (showPlanForm()) {
+            <form class="admissions-tab__inline-form" [formGroup]="planForm" (ngSubmit)="submitPlan(admission.id)">
+              <label class="admissions-tab__field">
+                Expected discharge date
+                <input pInputText type="date" formControlName="plannedDischargeAt" />
+              </label>
+              <gl-button [loading]="acting()" [disabled]="planForm.invalid" (pressed)="submitPlan(admission.id)">
+                Save expected date
+              </gl-button>
+              <gl-button variant="secondary" (pressed)="showPlanForm.set(false)">Cancel</gl-button>
             </form>
           }
 
           @if (showDischargeForm()) {
-            <form [formGroup]="dischargeForm" (ngSubmit)="submitDischarge(admission.id)" class="admissions-tab__form">
-              <h3>Discharge</h3>
+            <form class="admissions-tab__inline-form" [formGroup]="dischargeForm" (ngSubmit)="submitDischarge(admission.id)">
               <label class="admissions-tab__field" for="admissions-tab-disposition">
                 Disposition
                 <p-select inputId="admissions-tab-disposition" formControlName="disposition" [options]="dispositionOptions" />
               </label>
-              <gl-button [loading]="acting()" (pressed)="submitDischarge(admission.id)">Discharge Patient</gl-button>
+              @if (blockingItems().length > 0) {
+                <p class="admissions-tab__gap-notice">
+                  Not ready: {{ outstandingSummary() }}. Discharging now leaves these outstanding.
+                </p>
+              }
+              <gl-button [loading]="acting()" (pressed)="submitDischarge(admission.id)">Discharge patient</gl-button>
+              <gl-button variant="secondary" (pressed)="showDischargeForm.set(false)">Cancel</gl-button>
             </form>
           }
 
           @if (showCancelForm()) {
-            <form [formGroup]="cancelForm" (ngSubmit)="submitCancel(admission.id)" class="admissions-tab__form">
-              <h3>Cancel Admission</h3>
+            <form class="admissions-tab__inline-form" [formGroup]="cancelForm" (ngSubmit)="submitCancel(admission.id)">
               <gl-input label="Reason" formControlName="reason" />
-              <gl-button [loading]="acting()" [disabled]="cancelForm.invalid" variant="danger" (pressed)="submitCancel(admission.id)">Cancel Admission</gl-button>
+              <gl-button
+                variant="danger"
+                [loading]="acting()"
+                [disabled]="cancelForm.invalid"
+                (pressed)="submitCancel(admission.id)"
+              >
+                Cancel admission
+              </gl-button>
+              <gl-button variant="secondary" (pressed)="showCancelForm.set(false)">Keep admission</gl-button>
             </form>
           }
+        </his-emr-section>
 
-          @if (transfers().length > 0) {
-            <h3>Movement History</h3>
-            <p-table [value]="transfers()">
+        <his-emr-section heading="Discharge readiness" [subtitle]="readinessSubtitle()">
+          @if (loadingReadiness()) {
+            <p class="admissions-tab__meta">Checking what is outstanding…</p>
+          } @else {
+            <ul class="admissions-tab__readiness">
+              @for (item of readiness(); track item.label) {
+                <li [class.admissions-tab__readiness--blocked]="item.outstanding > 0">
+                  <span class="admissions-tab__readiness-glyph" aria-hidden="true">{{ item.outstanding > 0 ? '▲' : '✓' }}</span>
+                  <span class="admissions-tab__readiness-label">{{ item.label }}</span>
+                  <span class="admissions-tab__meta">{{ item.detail }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </his-emr-section>
+
+        @if (transfers().length > 0) {
+          <his-emr-section heading="Movement history" [count]="transfers().length">
+            <p-table [value]="transfers()" styleClass="gl-dense">
               <ng-template #header>
-                <tr><th>When</th><th>Type</th><th>Reason</th></tr>
+                <tr>
+                  <th>When</th>
+                  <th>Type</th>
+                  <th>Reason</th>
+                </tr>
               </ng-template>
               <ng-template #body let-transfer>
                 <tr>
@@ -98,68 +203,82 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
                 </tr>
               </ng-template>
             </p-table>
-          }
-        </section>
+          </his-emr-section>
+        }
       } @else {
-        <section class="admissions-tab__form">
-          <h2>Admit Patient</h2>
-          <form [formGroup]="admitForm" (ngSubmit)="admit()">
-            <label class="admissions-tab__field" for="admissions-tab-type">
-              Admission Type
-              <p-select inputId="admissions-tab-type" formControlName="admissionType" [options]="typeOptions" />
-            </label>
+        <his-emr-section heading="Admit patient">
+          @if (!canWrite()) {
+            <his-emr-empty message="This patient is not currently admitted." />
+          } @else {
+            <form class="admissions-tab__inline-form" [formGroup]="admitForm" (ngSubmit)="admit()">
+              <label class="admissions-tab__field" for="admissions-tab-type">
+                Admission type
+                <p-select inputId="admissions-tab-type" formControlName="admissionType" [options]="typeOptions" />
+              </label>
 
-            <label class="admissions-tab__field" for="admissions-tab-source">
-              Source
-              <p-select inputId="admissions-tab-source" formControlName="source" [options]="sourceOptions" />
-            </label>
+              <label class="admissions-tab__field" for="admissions-tab-source">
+                Source
+                <p-select inputId="admissions-tab-source" formControlName="source" [options]="sourceOptions" />
+              </label>
 
-            <label class="admissions-tab__field" for="admissions-tab-bed">
-              Bed
-              <p-select
-                inputId="admissions-tab-bed"
-                formControlName="bedId"
-                [options]="bedOptions()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select an available bed..."
+              <label class="admissions-tab__field" for="admissions-tab-bed">
+                Bed
+                <p-select
+                  inputId="admissions-tab-bed"
+                  formControlName="bedId"
+                  [options]="bedOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select an available bed..."
+                />
+              </label>
+
+              <his-emr-clinical-lookup
+                [source]="diagnosisSource"
+                label="Admitting diagnosis"
+                [item]="diagnosisItem()"
+                (itemChange)="diagnosisItem.set($event)"
               />
-            </label>
+              @if (!diagnosisItem()) {
+                <gl-input label="Admitting diagnosis (other — free text)" formControlName="admittingDiagnosisText" />
+              }
 
-            <his-emr-clinical-lookup [source]="diagnosisSource" label="Admitting Diagnosis"
-              [item]="diagnosisItem()" (itemChange)="diagnosisItem.set($event)" />
-            @if (!diagnosisItem()) {
-              <gl-input label="Admitting Diagnosis (other — free text)" formControlName="admittingDiagnosisText" />
-            }
-
-            <gl-button [loading]="acting()" [disabled]="admitForm.invalid" (pressed)="admit()">Admit</gl-button>
-          </form>
-        </section>
+              <gl-button [loading]="acting()" [disabled]="admitForm.invalid" (pressed)="admit()">Admit</gl-button>
+            </form>
+          }
+        </his-emr-section>
       }
 
-      <section>
-        <h2>Admission History</h2>
+      <his-emr-section heading="Admission history" [count]="pastAdmissions().length">
         @if (loading()) {
-          <p>Loading...</p>
-        } @else if (admissions().length === 0) {
-          <p class="admissions-tab__empty">No admissions recorded.</p>
+          <p class="admissions-tab__meta">Loading admissions…</p>
+        } @else if (pastAdmissions().length === 0) {
+          <his-emr-empty message="No previous admissions recorded." />
         } @else {
-          <p-table [value]="admissions()">
+          <p-table [value]="pastAdmissions()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Admitted</th><th>Type</th><th>Location</th><th>Status</th><th>Discharged</th></tr>
+              <tr>
+                <th>Admitted</th>
+                <th>Type</th>
+                <th>Location</th>
+                <th>Discharged</th>
+                <th>Disposition</th>
+                <th>Status</th>
+              </tr>
             </ng-template>
             <ng-template #body let-admission>
-              <tr>
+              <tr class="gl-row--inactive">
                 <td>{{ admission.admittedAt | slice: 0 : 10 }}</td>
                 <td>{{ admission.admissionType }}</td>
                 <td>{{ admission.wardNameEn }} / {{ admission.roomCode }} / {{ admission.bedCode }}</td>
-                <td>{{ admission.status }}{{ admission.dischargeDisposition ? ' — ' + admission.dischargeDisposition : '' }}</td>
                 <td>{{ admission.dischargedAt ? (admission.dischargedAt | slice: 0 : 10) : '—' }}</td>
+                <td>{{ admission.dischargeDisposition || '—' }}</td>
+                <td><his-emr-status-badge [value]="admission.status" /></td>
               </tr>
             </ng-template>
           </p-table>
         }
-      </section>
+      </his-emr-section>
     </div>
   `,
 })
@@ -167,17 +286,34 @@ export class AdmissionsTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
 
   private readonly adtService = inject(AdtService);
+  private readonly orderService = inject(ClinicalOrderService);
+  private readonly consultationService = inject(ConsultationService);
+  private readonly laboratoryResultService = inject(LaboratoryResultService);
+  private readonly clinicalNoteService = inject(ClinicalNoteService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly admissions = signal<Admission[]>([]);
   protected readonly transfers = signal<AdmissionTransfer[]>([]);
   protected readonly availableBeds = signal<AvailableBed[]>([]);
   protected readonly loading = signal(false);
+  protected readonly loadingReadiness = signal(false);
   protected readonly acting = signal(false);
   protected readonly showTransferForm = signal(false);
   protected readonly showDischargeForm = signal(false);
   protected readonly showCancelForm = signal(false);
+  protected readonly showPlanForm = signal(false);
+
+  protected readonly openOrderCount = signal(0);
+  protected readonly pendingConsultationCount = signal(0);
+  protected readonly unacknowledgedCriticalCount = signal(0);
+  protected readonly unsignedNoteCount = signal(0);
+
+  protected readonly lengthOfStayDays = lengthOfStayDays;
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:adt:write'));
 
   protected readonly typeOptions = ADMISSION_TYPE_OPTIONS;
   protected readonly sourceOptions = ADMISSION_SOURCE_OPTIONS;
@@ -189,6 +325,47 @@ export class AdmissionsTabComponent implements OnInit {
   protected readonly transferReasonItem = signal<ClinicalLookupItem | null>(null);
 
   protected readonly activeAdmission = computed(() => this.admissions().find((a) => a.status === 'Active') ?? null);
+  protected readonly pastAdmissions = computed(() => this.admissions().filter((a) => a.status !== 'Active'));
+
+  protected readonly readiness = computed<ReadinessItem[]>(() => [
+    {
+      label: 'Orders resolved',
+      outstanding: this.openOrderCount(),
+      detail: this.openOrderCount() === 0 ? 'No orders in flight' : `${this.openOrderCount()} still in flight`,
+    },
+    {
+      label: 'Consultations answered',
+      outstanding: this.pendingConsultationCount(),
+      detail:
+        this.pendingConsultationCount() === 0
+          ? 'No consultation awaiting an answer'
+          : `${this.pendingConsultationCount()} awaiting an answer`,
+    },
+    {
+      label: 'Critical results acknowledged',
+      outstanding: this.unacknowledgedCriticalCount(),
+      detail:
+        this.unacknowledgedCriticalCount() === 0
+          ? 'Nothing outstanding'
+          : `${this.unacknowledgedCriticalCount()} awaiting acknowledgement`,
+    },
+    {
+      label: 'Documentation signed',
+      outstanding: this.unsignedNoteCount(),
+      detail: this.unsignedNoteCount() === 0 ? 'All notes signed' : `${this.unsignedNoteCount()} unsigned`,
+    },
+  ]);
+
+  protected readonly blockingItems = computed(() => this.readiness().filter((item) => item.outstanding > 0));
+
+  protected readonly readinessSubtitle = computed(() =>
+    this.blockingItems().length === 0 ? 'ready to discharge' : `${this.blockingItems().length} item(s) outstanding`,
+  );
+
+  protected readonly outstandingSummary = computed(() => {
+    const blocking = this.blockingItems();
+    return blocking.length === 0 ? null : blocking.map((item) => item.detail.toLowerCase()).join('; ');
+  });
 
   protected readonly bedOptions = computed(() =>
     this.availableBeds().map((bed) => ({
@@ -213,6 +390,10 @@ export class AdmissionsTabComponent implements OnInit {
     disposition: ['Home', Validators.required],
   });
 
+  protected readonly planForm = this.formBuilder.nonNullable.group({
+    plannedDischargeAt: ['', Validators.required],
+  });
+
   protected readonly cancelForm = this.formBuilder.nonNullable.group({
     reason: ['', Validators.required],
   });
@@ -225,19 +406,30 @@ export class AdmissionsTabComponent implements OnInit {
     this.showTransferForm.update((v) => !v);
     this.showDischargeForm.set(false);
     this.showCancelForm.set(false);
+    this.showPlanForm.set(false);
     this.loadBeds();
+  }
+
+  protected togglePlanForm(): void {
+    this.planForm.reset({ plannedDischargeAt: this.activeAdmission()?.plannedDischargeAt?.slice(0, 10) ?? '' });
+    this.showPlanForm.update((v) => !v);
+    this.showTransferForm.set(false);
+    this.showDischargeForm.set(false);
+    this.showCancelForm.set(false);
   }
 
   protected toggleDischargeForm(): void {
     this.showDischargeForm.update((v) => !v);
     this.showTransferForm.set(false);
     this.showCancelForm.set(false);
+    this.showPlanForm.set(false);
   }
 
   protected toggleCancelForm(): void {
     this.showCancelForm.update((v) => !v);
     this.showTransferForm.set(false);
     this.showDischargeForm.set(false);
+    this.showPlanForm.set(false);
   }
 
   protected admit(): void {
@@ -260,18 +452,23 @@ export class AdmissionsTabComponent implements OnInit {
         source: value.source,
         bedId: value.bedId,
         admittingDiagnosisId: this.diagnosisItem()?.id ?? null,
-        admittingDiagnosisText: this.diagnosisItem() ? null : (value.admittingDiagnosisText || null),
+        admittingDiagnosisText: this.diagnosisItem() ? null : value.admittingDiagnosisText || null,
       })
       .subscribe({
         next: () => {
           this.toastService.success('Patient admitted.');
           this.diagnosisItem.set(null);
-          this.admitForm.reset({ admissionType: 'Emergency', source: 'EmergencyDepartment', bedId: null, admittingDiagnosisText: '' });
+          this.admitForm.reset({
+            admissionType: 'Emergency',
+            source: 'EmergencyDepartment',
+            bedId: null,
+            admittingDiagnosisText: '',
+          });
           this.acting.set(false);
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to admit patient.');
+          this.toastService.error('Failed to admit the patient. Nothing was saved — the bed may have been taken.');
           this.acting.set(false);
         },
       });
@@ -292,7 +489,7 @@ export class AdmissionsTabComponent implements OnInit {
       .transfer(admissionId, {
         toBedId: value.toBedId,
         reasonItemId: reasonItem?.id ?? null,
-        reason: reasonItem ? null : (value.reason || null),
+        reason: reasonItem ? null : value.reason || null,
       })
       .subscribe({
         next: () => {
@@ -304,27 +501,62 @@ export class AdmissionsTabComponent implements OnInit {
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to transfer patient.');
+          this.toastService.error('Failed to transfer the patient. Nothing was saved — the destination bed may have been taken.');
           this.acting.set(false);
         },
       });
   }
 
-  protected submitDischarge(admissionId: string): void {
+  protected submitPlan(admissionId: string): void {
+    if (this.planForm.invalid) {
+      return;
+    }
+
     this.acting.set(true);
 
-    this.adtService.discharge(admissionId, this.dischargeForm.getRawValue().disposition).subscribe({
+    this.adtService.planDischarge(admissionId, `${this.planForm.getRawValue().plannedDischargeAt}T00:00:00Z`).subscribe({
       next: () => {
-        this.toastService.success('Patient discharged.');
-        this.showDischargeForm.set(false);
+        this.toastService.success('Expected discharge date saved.');
+        this.showPlanForm.set(false);
         this.acting.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to discharge patient.');
+        this.toastService.error('Failed to save the expected discharge date. No change was saved.');
         this.acting.set(false);
       },
     });
+  }
+
+  protected submitDischarge(admissionId: string): void {
+    const blocking = this.blockingItems();
+    const message =
+      blocking.length === 0
+        ? 'The bed will be released and the admission closed.'
+        : `Still outstanding: ${this.outstandingSummary()}. The bed will be released and the admission closed.`;
+
+    this.confirmDialogService
+      .confirm({ title: 'Discharge this patient?', message, confirmLabel: 'Discharge' })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.acting.set(true);
+
+        this.adtService.discharge(admissionId, this.dischargeForm.getRawValue().disposition).subscribe({
+          next: () => {
+            this.toastService.success('Patient discharged.');
+            this.showDischargeForm.set(false);
+            this.acting.set(false);
+            this.load();
+          },
+          error: () => {
+            this.toastService.error('Failed to discharge the patient. No change was saved.');
+            this.acting.set(false);
+          },
+        });
+      });
   }
 
   protected submitCancel(admissionId: string): void {
@@ -342,7 +574,7 @@ export class AdmissionsTabComponent implements OnInit {
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to cancel admission.');
+        this.toastService.error('Failed to cancel the admission. No change was saved.');
         this.acting.set(false);
       },
     });
@@ -350,6 +582,40 @@ export class AdmissionsTabComponent implements OnInit {
 
   private loadBeds(): void {
     this.adtService.listAvailableBeds().subscribe((beds) => this.availableBeds.set(beds));
+  }
+
+  private loadReadiness(): void {
+    this.loadingReadiness.set(true);
+
+    this.orderService.listForPatient(this.patientId, null, 50).subscribe({
+      next: (page) => {
+        this.openOrderCount.set(page.items.filter((order) => OPEN_ORDER_STATUSES.has(order.status)).length);
+        this.loadingReadiness.set(false);
+      },
+      error: () => this.loadingReadiness.set(false),
+    });
+
+    this.consultationService.listForPatient(this.patientId, null, 50).subscribe({
+      next: (page) =>
+        this.pendingConsultationCount.set(
+          page.items.filter((consultation) => consultation.status === 'Requested' || consultation.status === 'Accepted').length,
+        ),
+      error: () => this.pendingConsultationCount.set(0),
+    });
+
+    this.laboratoryResultService.listForPatient(this.patientId, null, 50).subscribe({
+      next: (page) =>
+        this.unacknowledgedCriticalCount.set(
+          page.items.filter((result) => result.criticalFlag && !result.criticalAcknowledgedAt).length,
+        ),
+      error: () => this.unacknowledgedCriticalCount.set(0),
+    });
+
+    this.clinicalNoteService.listForPatient(this.patientId, null, 50).subscribe({
+      next: (page) =>
+        this.unsignedNoteCount.set(page.items.filter((note) => note.status === 'Draft' || note.status === 'Completed').length),
+      error: () => this.unsignedNoteCount.set(0),
+    });
   }
 
   private load(): void {
@@ -361,9 +627,12 @@ export class AdmissionsTabComponent implements OnInit {
         this.loading.set(false);
 
         const active = admissions.find((a) => a.status === 'Active');
+
         if (active) {
           this.adtService.listTransfers(active.id).subscribe((transfers) => this.transfers.set(transfers));
+          this.loadReadiness();
         } else {
+          this.transfers.set([]);
           this.loadBeds();
         }
       },
@@ -374,3 +643,5 @@ export class AdmissionsTabComponent implements OnInit {
     });
   }
 }
+
+const OPEN_ORDER_STATUSES = new Set(['Draft', 'Placed', 'Accepted', 'Scheduled', 'InProgress']);

@@ -1,0 +1,404 @@
+# EMR UI/UX Redesign — Screen Completion Report
+
+Screen-by-screen record of the enterprise EMR UI/UX redesign, following the master prompt's
+required per-screen report format (§93). Section numbers in parentheses refer to the master
+prompt.
+
+Branch: `feature/emr-ux-redesign`.
+
+---
+
+## Foundation — EMR clinical design system (§4, §71, §72, §73)
+
+**Purpose.** One visual and behavioural language for every EMR screen, so the same clinical
+concept never looks different in two places.
+
+**Users.** All EMR users.
+
+**Changes.**
+- `shared/clinical-status.ts` — a single status → tone map covering every status word the EMR's
+  various enums produce (Draft, Placed, Ordered, Accepted, InProgress, Signed, Amended, Cancelled,
+  Discontinued, Critical, …), plus a severity ladder (informational / warning / high / critical)
+  used by allergy, alert, priority and acuity values.
+- `shared/status-badge.component.ts` — the only way a status or severity renders. Each tone
+  carries a glyph as well as a colour, so status survives greyscale printing and colour-vision
+  deficiency (§82).
+- `shared/section-card.component.ts` — titled panel with a count and a right-aligned actions slot;
+  replaces the ad-hoc `<section><h2>` blocks every tab used to hand-roll.
+- `shared/empty-state.component.ts` — states what is clinically absent and offers the action that
+  fills it.
+- `shared/worklist-page.component.ts` — the shared shape of every cross-patient worklist.
+- `styles.scss` — `gl-dense` tables with sticky headers, `gl-row--critical/warning/inactive` row
+  emphasis, `gl-numeric` tabular figures.
+
+**Removed UX problems.** Status rendered as raw enum text; colour as the only status signal;
+per-tab section chrome drift; blank tables as empty states; default table padding wasting roughly
+a third of the visible rows on a workstation.
+
+**Verification.** PASS — build, lint, unit tests.
+
+---
+
+## Chart shell and patient banner (§7, §9, §33, §85, §89)
+
+**Purpose.** Never lose track of which patient is open, what is happening to them, and what is
+outstanding — from any screen in the chart.
+
+**Users.** All clinical users.
+
+**Changes.**
+- New backend endpoint `GET /emr/patients/{id}/chart-context` returns the open encounter, the
+  current admission with ward/room/bed/attending/length of stay, active allergies, active alert
+  counts, unacknowledged critical results, and isolation/acuity from the latest triage.
+- The banner is pinned to the top of the chart and shows identity (name, Arabic name, MRN, age,
+  sex, DOB, blood type, deceased/inactive/VIP/confidentiality flags) on the first row and live
+  clinical context as clickable chips on the second: admission and bed, open encounter, allergies
+  with worst severity, active alerts, isolation precautions, high triage acuity, and critical
+  results awaiting acknowledgement. Each chip opens the tab that owns it.
+- 35 flat tabs regrouped into 9 clinical groups (Summary, Encounters & Stay, Clinical, Notes &
+  Documents, Orders & Results, Medications, Nursing, Procedures, Coordination) behind a two-level
+  navigation, with the active tab still in the URL (`?tab=`) for deep links (§91).
+- Tabs and module navigation entries the signed-in user has no read permission for are removed,
+  not shown and refused (§33/§80).
+
+**Structured data improvements.** None needed — this screen reads.
+
+**API changes.** `GetPatientChartContextQuery` (+3 handler tests, +1 for isolation/acuity).
+
+**Security.** Break-glass access is unchanged and still records a reason on the audit trail; the
+warning text now states what classification is being overridden.
+
+**Verification.** PASS.
+
+---
+
+## Screen 01 — Clinical dashboard (§12)
+
+**Purpose.** Show the user what needs doing, grouped by urgency, with every number opening the
+list behind it.
+
+**Users.** Physicians, nurses, clinical leads.
+
+**Changes.** Three groups — *Needs attention now* (unacknowledged critical results, active alerts,
+overdue medications, medications due within the hour), *Outstanding clinical work* (unsigned
+notes, pending consultations, pending referrals, draft discharge summaries), *Department today*
+(current inpatients, encounters in progress, encounters today, active patients). Every tile is a
+button that opens a real worklist; tiles the user has no permission for are hidden, so a nurse and
+a physician see different dashboards from the same code. Oversized hero cards replaced with
+compact metric tiles (§5).
+
+**API changes.** `EmrDashboardDto` extended with 6 counts (current inpatients, pending
+consultations, unsigned notes, draft discharge summaries, medications due, medications overdue).
+
+**Verification.** PASS.
+
+---
+
+## Screen 02 — Patient search (§13)
+
+**Changes.** Search now matches MRN, national ID, passport, phone (primary and secondary), either
+name spelling, Arabic name, and a date of birth. Results carry age/sex/DOB, phone, status flags,
+current inpatient location and last encounter, so the right patient can be picked without opening
+a chart. Rows sharing a name and date of birth are flagged as possible duplicates before
+selection. Row actions are role-aware (open chart / create encounter / admission). Enter searches
+immediately; rows are keyboard-activatable.
+
+**API changes.** `SearchPatientsQuery` now returns `PatientSearchResultDto` with admission and
+last-encounter context (+2 handler tests).
+
+**Verification.** PASS.
+
+---
+
+## Screen 04 — Patient summary (§12, §98)
+
+**Changes.** Rebuilt from a grid of generic cards into a clinical overview that answers "what is
+happening with this patient right now": a safety strip (allergies with severity; critical alerts
+and unacknowledged critical results) above admission, active problems, active medications, a
+compact vitals tile row with abnormal highlighting, recent labs with critical/abnormal emphasis,
+recent imaging, active orders, recent notes and upcoming follow-up. Each section loads
+independently with its own skeleton, and the allergy/alert/admission panels reuse the banner's
+already-fetched context instead of issuing their own requests (§74, §89).
+
+**Verification.** PASS.
+
+---
+
+## Screen 05 — Clinical timeline (§11)
+
+**Changes.** Server-side filtering by clinical category and date range (new `eventTypePrefix`
+filter on the timeline query), machine event names (`emr.medication.prescribed`) mapped to the
+categories clinicians think in, events expandable in place, and each expanded event offering the
+chart tab that owns it.
+
+**API changes.** `GetPatientTimelineQuery.EventTypePrefix`.
+
+**Verification.** PASS.
+
+---
+
+## Screen 06 — Encounters (§15)
+
+**Changes.** The open encounter gets its own panel with full context (started, facility,
+department, provider, location, chief complaint) and its actions; everything else is a dense
+history table naming department, provider and disposition.
+
+**API changes.** `EncounterDto.ProviderName` resolved per page.
+
+**Verification.** PASS.
+
+---
+
+## Screen 07 — Problems (§16) · Screen 08 — Diagnoses (§17)
+
+**Changes.** Both split into what is being treated now and what has been closed. Problems gained
+the full status vocabulary (resolve / remission / inactivate / recurrence / reactivate) and a code
+column. Diagnoses stay tied to their encounter, default to the open encounter when recording, and
+show the encounter on every row.
+
+**Structured data.** Both continue to require a catalog pick with a documented free-text fallback.
+
+**Verification.** PASS.
+
+---
+
+## Screen 09 — Allergies (§20)
+
+**Changes.** Active allergies lead with severity and criticality emphasis and severe rows
+highlighted; resolved and inactive entries are demoted behind a toggle. Verify and
+entered-in-error actions replace a generic delete — nothing on this screen deletes (§78). The
+empty state states that an empty list is not the same as "no known allergies". Recording is behind
+an action. A change here refreshes the banner.
+
+**Verification.** PASS.
+
+---
+
+## Screens 10–11 — Medications and prescribing (§19)
+
+**Changes.** Active medications lead with setting, strength, dose, route, frequency, start/end and
+prescriber. Held drugs are a separate panel because held is not stopped. History is collapsed.
+Prescribing warns about a duplicate while the order is being written rather than after it is
+filed. Discontinuation always records a reason.
+
+**API changes.** `MedicationOrderDto.PrescriberName` resolved per page.
+
+**Verification.** PASS.
+
+---
+
+## Screen 12 — Vital signs (§21)
+
+**Changes.** Latest set as a tile row with abnormal flags, a trend chart, and the history table
+naming the recorder. Entry preselects the open encounter and is laid out as one keyboard pass down
+a numeric grid.
+
+**API changes.** `VitalSignsDto.RecordedByName`.
+
+**Verification.** PASS.
+
+---
+
+## Screens 13–14 — Clinical notes and the note editor (§22, §77, §78)
+
+**Changes.** Drafts and completed-but-unsigned notes are lifted into their own queue at the top.
+Type and status filters. Save draft / Complete / Sign are three visibly different actions, and
+signing asks for confirmation stating that the note becomes permanent and can afterwards only be
+changed by addendum or correction. Closing the editor with unsaved text asks before discarding
+(§76). Signed notes cannot be edited — that was already enforced and is now also stated on screen.
+
+**Verification.** PASS.
+
+---
+
+## Screens 15–16 — Order entry and active orders (§21)
+
+**Changes.** Orders are composed into a basket and reviewed together before anything is placed —
+a panel of bloods is one submission, not five forms — with priority and indication visible for a
+last look. Active orders lead with Stat/Urgent row emphasis; history is collapsed and any past
+order can be repeated into the basket, which is "recent orders" from real data.
+
+**Missing backend capability.** Order sets and per-clinician favourites (§23) have no domain
+representation; the screen offers neither rather than faking them.
+
+**Verification.** PASS.
+
+---
+
+## Screens 18–19 — Laboratory and lab trends (§25)
+
+**Changes.** Unacknowledged critical results are lifted out of the list into their own panel with
+the acknowledge action, because a critical potassium on row nine is a safety failure. The result
+table carries unit and reference range beside every value, with critical/abnormal row emphasis.
+Any test with two or more numeric results can be plotted without leaving the tab.
+
+**Verification.** PASS.
+
+---
+
+## Screens 20–21 — Radiology and the report viewer (§26)
+
+**Changes.** Performed-but-unreported studies get their own worklist, because "done" and "read"
+are different clinical states. Selecting a study opens its report — indication, findings,
+impression, status — with a prominent image link where a PACS reference exists.
+
+**Verification.** PASS.
+
+---
+
+## Screen 22 — Procedures (§28)
+
+**Changes.** Catalog-driven procedure entry behind an action; the list shows location, indication,
+outcome badge and complications, with complicated procedures flagged.
+
+**Verification.** PASS.
+
+---
+
+## Screen 28 — eMAR (§34)
+
+**Changes.** Rebuilt as a real drug chart: rows are medications, columns are administration times,
+cells are doses, one day at a time with previous/next day controls. Cells are colour- and
+glyph-coded due / late / given / not given. A dose is never marked given in one click — the cell
+opens the dose and giving it is confirmed against drug, dose, route, scheduled time and the
+patient's name and MRN (§85). Not giving a dose always records a reason.
+
+**Verification.** PASS.
+
+---
+
+## Screen 29 — Intake / output (§35)
+
+**Changes.** The net balance leads, for one day at a time, with a three-shift breakdown
+(night/day/evening) computed from when each entry was recorded. The record list below is the audit
+of how those totals were reached.
+
+**Verification.** PASS.
+
+---
+
+## Screen 30 — Nursing care plans (§36)
+
+**Changes.** Each active plan is shown as problem → goal → target → intervention → progress with
+its responsible team, rather than compressed into a table row. Closed plans are a separate,
+demoted table.
+
+**Verification.** PASS.
+
+---
+
+## Screens 38 / 40 / 41 — Admission, transfer, discharge planning (§44, §46, §47)
+
+**Changes.** One screen for the stay: current admission with location, type, admitting diagnosis,
+planned discharge and length of stay; transfer showing current location → destination bed with a
+reason; expected-discharge planning; and a **discharge readiness checklist computed from what is
+actually outstanding on the chart** — open orders, unanswered consultations, unacknowledged
+critical results, unsigned notes. Discharging asks for confirmation and names what is still
+outstanding rather than silently proceeding.
+
+**Verification.** PASS.
+
+---
+
+## Screen 39 — Ward board / inpatient census (§45)
+
+**Changes.** New screen. Every occupied bed with patient, age/sex, admitting diagnosis, attending,
+admission date, length of stay, expected discharge and per-patient safety flags (critical alerts,
+unacknowledged critical results, allergies, VIP). Ward-filterable; a row opens the chart.
+
+**API changes.** New `GET /emr/adt/census` (+1 handler test).
+
+**Verification.** PASS.
+
+---
+
+## Screens 42–43 — Discharge and the discharge summary (§48, §49)
+
+**Changes.** The editor is grouped into the sections a discharge summary actually has (admission,
+diagnoses, hospital course, significant findings, condition and medication at discharge, patient
+instructions) instead of sixteen fields in a column. Empty mandatory sections are named before
+finalising, and finalising is confirmed because it closes the record to editing.
+
+**Missing backend capability.** The domain has Draft and Final only; no separate review state was
+invented (§94).
+
+**Verification.** PASS.
+
+---
+
+## Screen 44 — Emergency triage (§50)
+
+**Changes.** Acuity is picked from five large colour-coded buttons rather than a dropdown, the
+current triage panel makes the acuity unmistakable, and history flags levels 1–3. Isolation
+requirement and reason are captured and now surface on the patient banner.
+
+**Verification.** PASS.
+
+---
+
+## Screen 51 — Clinical alerts (§57, §72)
+
+**Changes.** Critical alerts are separated from informational and warning ones; resolved alerts are
+collapsed. Overriding an alert always records a reason.
+
+**Verification.** PASS.
+
+---
+
+## Screen 52 — Clinical worklists (§58)
+
+**Changes.** One reusable worklist shell plus five cross-patient worklists — critical results
+(existing), unsigned notes, pending consultations, draft discharge summaries, and medications
+due/overdue. Each row carries patient identity and deep-links into the chart tab where the work is
+actually done. Rows are keyboard-activatable and flagged by age or urgency.
+
+**API changes.** `GetUnsignedNoteWorklistQuery`, `GetPendingConsultationWorklistQuery`,
+`GetDraftDischargeSummaryWorklistQuery`, `GetDueMedicationWorklistQuery` (+2 handler tests
+alongside the census test).
+
+**Verification.** PASS.
+
+---
+
+## Remaining chart areas
+
+Consents (§56), devices and implants (§40), immunizations (§43), documents (§41), pathology (§42),
+referrals (§32), consultations (§31), follow-ups, assessments, medication reconciliation, medical
+history, wound assessments (§39), pregnancy (§55), the body map (§38) and FHIR export were moved
+onto the same design system — section chrome with counts, recording behind an action, status
+badges, dense tables, informative empty states, permission-gated actions — and each gained the
+split its clinical meaning needs (in place vs removed devices, doses now due, consents in force vs
+withdrawn, open vs answered consultations and referrals, and so on).
+
+---
+
+## Cross-cutting verification
+
+- **Build.** `nx build his-emr` clean. The initial-bundle budget warning (761 kB against a 500 kB
+  warning / 1 MB error threshold) pre-dates this work and remains a warning.
+- **Lint.** `nx lint his-emr` clean.
+- **Tests.** `nx test his-emr` green; backend `GreenLand.Application.Tests` EMR suite green
+  (252 tests, 9 added by this work).
+- **RTL / Arabic (§83).** All new CSS uses logical properties (`border-inline-start`,
+  `margin-inline-start`, `text-align: start/end`); no physical left/right rules were added. Arabic
+  patient names render RTL via the existing `gl-rtl-field` class.
+- **Responsive (§81).** Layouts use `auto-fit`/`auto-fill` grids and wrapping flex rather than
+  fixed columns; wide tables scroll inside their own container so the page never scrolls
+  horizontally; the eMAR grid has its own horizontal scroll container.
+- **Accessibility (§82).** Status and severity carry a glyph as well as a colour; interactive rows
+  and tiles are real buttons or focusable rows with visible focus rings; the search box is a form
+  so Enter submits natively.
+
+## Documented backend gaps (§94)
+
+Nothing on these screens is faked. Where the UI would have needed data the domain does not hold,
+the screen says so instead:
+
+1. **Order sets and clinician favourites** (§23) — no domain model; CPOE offers a basket and
+   repeat-past-order instead.
+2. **Discharge summary review state** (§49) — the domain has Draft → Final only.
+3. **Surgery / operative and anaesthesia workspaces** (§29, §30) — no domain model yet; carried
+   over from the deferred list in the structured-data phase.
+4. **Provider names on some clinical records** — added for encounters, admissions, medication
+   orders, vitals, notes and consultations; other record types still expose only the provider id
+   and therefore do not show a provider column.

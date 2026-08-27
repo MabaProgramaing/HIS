@@ -50,6 +50,7 @@ public sealed class ListEncountersForPatientQueryHandler(IApplicationDbContext d
                 e.Facility,
                 e.Department,
                 e.ProviderId,
+                null,
                 e.Location,
                 e.Disposition == null ? null : e.Disposition.ToString(),
                 e.DispositionNotes,
@@ -58,6 +59,20 @@ public sealed class ListEncountersForPatientQueryHandler(IApplicationDbContext d
 
         var hasMore = encounters.Count > pageSize;
         var pageItems = hasMore ? encounters.Take(pageSize).ToList() : encounters;
+
+        // Each encounter names its provider (spec §16); resolved per page rather than joined so the
+        // projection above stays a single translatable Select.
+        var providerIds = pageItems.Where(e => e.ProviderId != null).Select(e => e.ProviderId!.Value).Distinct().ToList();
+
+        var providerNames = providerIds.Count == 0
+            ? []
+            : await dbContext.AppUsers.AsNoTracking()
+                .Where(u => providerIds.Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id, u => $"{u.Name.FirstName} {u.Name.LastName}".Trim(), cancellationToken);
+
+        pageItems = pageItems
+            .Select(e => e.ProviderId is Guid id && providerNames.TryGetValue(id, out var name) ? e with { ProviderName = name } : e)
+            .ToList();
         var nextCursor = hasMore ? pageItems[^1].Id : (Guid?)null;
 
         return Result.Success(new CursorPagedResult<EncounterDto>(pageItems, nextCursor));
