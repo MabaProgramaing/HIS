@@ -136,6 +136,10 @@ try
 
     builder.Services.AddHangfireServer();
 
+    builder.Services.AddHostedService<GreenLand.API.Services.WorkflowTimerHostedService>();
+
+    builder.Services.AddHostedService<GreenLand.API.Services.WorkflowEmailHostedService>();
+
     builder.Services.AddOpenTelemetry()
         .ConfigureResource(resource => resource.AddService("GreenLand.API"))
         .WithTracing(tracing => tracing
@@ -180,6 +184,8 @@ try
             scope.ServiceProvider.GetRequiredService<ILogger<Program>>());
 
         await AnatomicalStructureSeeder.SeedAsync(dbContext);
+
+        await WorkflowDefinitionSeeder.SeedAsync(dbContext);
 
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.

@@ -22,7 +22,24 @@ public static class IdentitySeeder
         ("module:hr", "Open the HR module."),
         ("module:inventory", "Open the Inventory module."),
         ("module:lab", "Open the Lab module."),
-        ("module:pharmacy", "Open the Pharmacy module.")
+        ("module:pharmacy", "Open the Pharmacy module."),
+        ("module:workflow", "Open the Workflow module.")
+    ];
+
+    private static readonly (string Code, string Description)[] WorkflowPermissions =
+    [
+        ("workflow:definitions:read", "View workflow definitions, versions and validation results."),
+        ("workflow:definitions:manage", "Create workflow definitions and edit draft versions."),
+        ("workflow:definitions:publish", "Publish or deprecate workflow definition versions."),
+        ("workflow:instances:read", "View workflow instances, their steps, tasks and timeline."),
+        ("workflow:instances:start", "Start workflow instances for published definitions."),
+        ("workflow:instances:cancel", "Administratively cancel a running workflow instance."),
+        ("workflow:tasks:read", "View own workflow tasks and approvals in the unified inbox."),
+        ("workflow:tasks:act", "Decide approvals and complete human tasks assigned to you."),
+        ("workflow:tasks:reassign", "Reassign open workflow tasks to another user."),
+        ("workflow:delegations:manage", "Create and revoke own workflow delegations."),
+        ("workflow:notifications:read", "View and mark own in-app workflow notifications."),
+        ("workflow:templates:manage", "Manage and publish notification templates.")
     ];
 
     private static readonly (string Code, string Description)[] AdminPermissions =
@@ -282,7 +299,7 @@ public static class IdentitySeeder
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
         var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
-            .Concat(AuditLogPermissions);
+            .Concat(AuditLogPermissions).Concat(WorkflowPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))

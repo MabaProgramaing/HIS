@@ -2,6 +2,7 @@ using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
+using GreenLand.Domain.Entities.Workflow;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Common.Interfaces;
@@ -369,6 +370,36 @@ public interface IApplicationDbContext
     DbSet<ExposureFollowUpTest> ExposureFollowUpTests { get; }
 
     DbSet<SafetyIncident> SafetyIncidents { get; }
+
+    DbSet<WorkflowDefinition> WorkflowDefinitions { get; }
+
+    DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }
+
+    DbSet<WorkflowInstance> WorkflowInstances { get; }
+
+    DbSet<WorkflowStepInstance> WorkflowStepInstances { get; }
+
+    DbSet<WorkflowTask> WorkflowTasks { get; }
+
+    DbSet<WorkflowApprovalDecision> WorkflowApprovalDecisions { get; }
+
+    DbSet<WorkflowAuditEvent> WorkflowAuditEvents { get; }
+
+    DbSet<WorkflowNotification> WorkflowNotifications { get; }
+
+    DbSet<WorkflowTimer> WorkflowTimers { get; }
+
+    DbSet<WorkflowTaskComment> WorkflowTaskComments { get; }
+
+    DbSet<WorkflowDelegation> WorkflowDelegations { get; }
+
+    DbSet<WorkflowNotificationTemplate> WorkflowNotificationTemplates { get; }
+
+    DbSet<WorkflowNotificationTemplateVersion> WorkflowNotificationTemplateVersions { get; }
+
+    DbSet<WorkflowNotificationDelivery> WorkflowNotificationDeliveries { get; }
+
+    DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -69,6 +69,7 @@ export interface Employee {
   fte: number;
   isActive: boolean;
   createdAt: string;
+  appUserId: string | null;
 }
 
 export interface HireEmployeeRequest {

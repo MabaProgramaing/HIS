@@ -58,4 +58,13 @@ export class EmployeeService {
   setActive(id: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/hr/employees/${id}/active`, { isActive });
   }
+
+  linkAppUser(id: string, appUserId: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/hr/employees/${id}/app-user`, { appUserId });
+  }
+
+  /** The workflow platform's minimal active-user directory, reused here for the account-link picker. */
+  listAssignableUsers(): Observable<{ id: string; username: string }[]> {
+    return this.apiClient.get<{ id: string; username: string }[]>('/workflow/delegations/assignable-users');
+  }
 }

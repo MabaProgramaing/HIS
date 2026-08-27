@@ -12,6 +12,7 @@
     "dev:serve:lab": "http-server dist/his-lab/browser -p 4204 --proxy http://localhost:4204?",
     "dev:serve:inventory": "http-server dist/his-inventory/browser -p 4205 --proxy http://localhost:4205?",
     "dev:serve:hr": "http-server dist/his-hr/browser -p 4206 --proxy http://localhost:4206?",
+    "dev:serve:workflow": "http-server dist/his-workflow/browser -p 4207 --proxy http://localhost:4207?",
     "e2e:sso": "node tools/sso-e2e.mjs"
   },
   "private": true,

@@ -63,6 +63,9 @@ public sealed class Employee : AuditableEntity
 
     public Guid? CurrentManagerId { get; private set; }
 
+    /// <summary>The employee's AppUser login identity, when they have one. See <see cref="LinkAppUser"/>.</summary>
+    public Guid? AppUserId { get; private set; }
+
     public decimal Fte { get; private set; }
 
     public bool IsActive { get; private set; }
@@ -206,6 +209,13 @@ public sealed class Employee : AuditableEntity
     }
 
     public void ChangeStatus(EmploymentStatus status) => EmploymentStatus = status;
+
+    /// <summary>
+    /// Links this employee to their login identity. Optional by design — not every HR record has a
+    /// system account — but organizational workflow routing (e.g. direct-manager approvals) can only
+    /// reach managers whose employee records carry this link.
+    /// </summary>
+    public void LinkAppUser(Guid? appUserId) => AppUserId = appUserId;
 
     public void Activate() => IsActive = true;
 

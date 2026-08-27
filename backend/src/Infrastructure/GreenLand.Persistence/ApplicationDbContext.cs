@@ -5,6 +5,7 @@ using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
+using GreenLand.Domain.Entities.Workflow;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Persistence;
@@ -373,6 +374,36 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<ExposureFollowUpTest> ExposureFollowUpTests => Set<ExposureFollowUpTest>();
 
     public DbSet<SafetyIncident> SafetyIncidents => Set<SafetyIncident>();
+
+    public DbSet<WorkflowDefinition> WorkflowDefinitions => Set<WorkflowDefinition>();
+
+    public DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions => Set<WorkflowDefinitionVersion>();
+
+    public DbSet<WorkflowInstance> WorkflowInstances => Set<WorkflowInstance>();
+
+    public DbSet<WorkflowStepInstance> WorkflowStepInstances => Set<WorkflowStepInstance>();
+
+    public DbSet<WorkflowTask> WorkflowTasks => Set<WorkflowTask>();
+
+    public DbSet<WorkflowApprovalDecision> WorkflowApprovalDecisions => Set<WorkflowApprovalDecision>();
+
+    public DbSet<WorkflowAuditEvent> WorkflowAuditEvents => Set<WorkflowAuditEvent>();
+
+    public DbSet<WorkflowNotification> WorkflowNotifications => Set<WorkflowNotification>();
+
+    public DbSet<WorkflowTimer> WorkflowTimers => Set<WorkflowTimer>();
+
+    public DbSet<WorkflowTaskComment> WorkflowTaskComments => Set<WorkflowTaskComment>();
+
+    public DbSet<WorkflowDelegation> WorkflowDelegations => Set<WorkflowDelegation>();
+
+    public DbSet<WorkflowNotificationTemplate> WorkflowNotificationTemplates => Set<WorkflowNotificationTemplate>();
+
+    public DbSet<WorkflowNotificationTemplateVersion> WorkflowNotificationTemplateVersions => Set<WorkflowNotificationTemplateVersion>();
+
+    public DbSet<WorkflowNotificationDelivery> WorkflowNotificationDeliveries => Set<WorkflowNotificationDelivery>();
+
+    public DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences => Set<WorkflowNotificationPreference>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

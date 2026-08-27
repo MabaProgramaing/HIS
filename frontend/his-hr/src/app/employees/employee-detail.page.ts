@@ -111,6 +111,33 @@ import { EmployeeService } from './employee.service';
           </section>
 
           <section class="employee-detail__card">
+            <h2 class="employee-detail__card-title">System Account</h2>
+
+            <p class="employee-detail__subtitle">
+              Linking a login account enables workflow routing for this employee — direct-manager
+              approvals reach the manager only through this link.
+            </p>
+            <div class="employee-detail__status-row">
+              <label class="employee-detail__field" for="emp-appUser">
+                Linked user
+                <p-select
+                inputId="emp-appUser"
+                [ngModel]="appUserId()"
+                (ngModelChange)="appUserId.set($event)"
+                [options]="userOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [filter]="true"
+                [showClear]="true"
+                placeholder="No linked account"
+                fluid
+              />
+            </label>
+              <gl-button [loading]="savingAppUser()" (pressed)="saveAppUser()">Save Account Link</gl-button>
+            </div>
+          </section>
+
+          <section class="employee-detail__card">
             <h2 class="employee-detail__card-title">Transfer</h2>
 
             <div [formGroup]="transferForm" class="employee-detail__form">
@@ -243,6 +270,9 @@ export class EmployeeDetailPage {
   );
   protected readonly managers = signal<Employee[]>([]);
   protected readonly selectedStatus = signal(1);
+  protected readonly userOptions = signal<{ label: string; value: string }[]>([]);
+  protected readonly appUserId = signal<string | null>(null);
+  protected readonly savingAppUser = signal(false);
 
   protected readonly savingPersonal = signal(false);
   protected readonly savingContact = signal(false);
@@ -292,6 +322,10 @@ export class EmployeeDetailPage {
 
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.managers.set([...page.items]));
+    this.employeeService.listAssignableUsers().subscribe({
+      next: (users) => this.userOptions.set(users.map((u) => ({ label: u.username, value: u.id }))),
+      error: () => undefined,
+    });
 
     this.transferForm.controls.facilityId.valueChanges.subscribe((facilityId) => this.onTransferFacilityChange(facilityId));
     this.transferForm.controls.orgUnitId.valueChanges.subscribe((orgUnitId) => this.onTransferOrgUnitChange(orgUnitId));
@@ -299,10 +333,26 @@ export class EmployeeDetailPage {
     this.loadEmployee();
   }
 
+  protected saveAppUser(): void {
+    this.savingAppUser.set(true);
+    this.employeeService.linkAppUser(this.employeeId, this.appUserId()).subscribe({
+      next: () => {
+        this.toastService.success('Account link saved.');
+        this.savingAppUser.set(false);
+        this.loadEmployee();
+      },
+      error: () => {
+        this.toastService.error('Failed to save the account link — the user may already be linked to another employee.');
+        this.savingAppUser.set(false);
+      },
+    });
+  }
+
   private loadEmployee(): void {
     this.employeeService.getById(this.employeeId).subscribe((employee) => {
       this.employee.set(employee);
       this.selectedStatus.set(this.employmentStatuses.find((s) => s.name === employee.employmentStatus)?.value ?? 1);
+      this.appUserId.set(employee.appUserId);
 
       this.personalForm.patchValue({
         firstName: employee.firstName,
