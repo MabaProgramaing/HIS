@@ -301,7 +301,9 @@ public static class IdentitySeeder
         ("billing:bank-reconciliations:read", "View bank reconciliation sessions, their statement lines, and the computed book/adjusted-bank balances."),
         ("billing:bank-reconciliations:write", "Start a reconciliation session, add statement lines, match/unmatch them against bank transactions, and mark a session complete."),
         ("billing:petty-cash:read", "View petty cash funds, their transaction history, and derived balance."),
-        ("billing:petty-cash:write", "Create petty cash funds, fund/replenish/settle them, and record expense vouchers against them.")
+        ("billing:petty-cash:write", "Create petty cash funds, fund/replenish/settle them, and record expense vouchers against them."),
+        ("billing:cheques:read", "View incoming and outgoing cheques."),
+        ("billing:cheques:write", "Issue outgoing cheques, record/deposit incoming cheques, and clear/bounce/cancel them.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

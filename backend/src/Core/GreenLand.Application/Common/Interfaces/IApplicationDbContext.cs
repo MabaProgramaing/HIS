@@ -414,6 +414,8 @@ public interface IApplicationDbContext
 
     DbSet<PettyCashTransaction> PettyCashTransactions { get; }
 
+    DbSet<Cheque> Cheques { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }

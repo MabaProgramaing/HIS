@@ -58,7 +58,7 @@ Confirmed by direct codebase inventory:
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | Not Started |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
-| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) now a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; no Cheques, Treasury/Cash Forecasting, one-to-many bank matching, or Bank Statement Import (§32-33, §35) yet |
+| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; no Treasury/Cash Forecasting, one-to-many bank matching, or Bank Statement Import (§32, §35) yet |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | Not Started |
 | 15 | Assets (Fixed Assets) | §36-38 | Not Started |
@@ -1395,6 +1395,58 @@ fund), Custodian as a real Employee/AppUser link (`CustodianName` is free text, 
 (informational only -- the caller decides how much to actually fund or replenish, the same
 "simplest correct" choice this session made for `Customer.CreditLimit`).
 
+## Vertical slice done end-to-end: Cheques (Incoming / Outgoing, full lifecycle)
+
+The twenty-seventh slice, and Cash/Bank's own next self-contained follow-up (spec §33) -- its own
+lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) rather than a workflow layered on Bank
+Reconciliation or Petty Cash, but the third slice in a row where *when* something posts to the GL
+is the real design decision, not the posting mechanics themselves.
+
+- **One `Cheque` entity, one shared `ChequeStatus` enum, two different meanings for the same first
+  state** -- `Recorded` means "already posted" for an Outgoing cheque (writing and handing one over
+  is itself the payment event, mirroring `BankTransaction`'s Withdrawal) but "not yet posted" for an
+  Incoming one (mirroring `PettyCashTransaction`'s Expense) until it's explicitly `Deposit`ed. Rather
+  than two parallel entities or two parallel status enums for what's otherwise the same lifecycle
+  shape, `JournalEntryId`'s presence (or absence) is the single source of truth for whether a given
+  cheque has reached the GL yet -- `Clear`/`Bounce` both check it directly rather than branching on
+  `Direction`.
+- **`Bounce` reverses whatever the original Journal Entry posted** (debit/credit swapped), the same
+  `JournalEntry.CreateReversal` + `MarkReversed` pair `CancelCustomerPaymentCommandHandler` already
+  established -- reused directly rather than re-derived. `Cancel` is the one method that has to
+  branch: if `JournalEntryId` is set
+  (an Outgoing cheque, always) a reversal is required; if it's null (an Incoming cheque cancelled
+  before ever being deposited) one must *not* be supplied, since there's nothing to reverse. One
+  method, one runtime check, rather than two separate `CancelPosted`/`CancelUnposted` methods.
+- **`JournalEntryId`/`ReversalJournalEntryId` are plain columns, not FK relationships** -- two
+  separate soft references to the same target type with no navigation property, the same choice
+  `JournalEntry`'s own `ReversedByJournalEntryId`/`ReversalOfJournalEntryId` already made; declaring
+  both as `HasOne<JournalEntry>()` risked an unnecessary EF Core ambiguity for zero real benefit over
+  the existing precedent.
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 655/655 (20 new), Application 586/586 (10 new) covering both directions' full lifecycle
+  through the real handlers (Issue/Clear, Issue/Bounce, Issue/Cancel, Record/Deposit/Clear,
+  Record/Cancel-before-deposit, Record/Deposit/Bounce) plus the cross-direction guard failures
+  (depositing an Outgoing cheque, bouncing a never-posted Incoming one, cancelling a posted cheque
+  without reversal details, duplicate cheque numbers on one bank account). Hit and fixed a
+  test-only EF identity-map conflict along the way: reusing one `DbContext` across several
+  sequential handler calls in the same test (no HTTP-request boundary to give each a fresh context,
+  unlike production) left an entity tracked from an earlier `Add`/verification read, which a later
+  handler's `AsNoTracking` reload-then-`Update` then collided with -- fixed by clearing the change
+  tracker between steps, a test-fixture-only concern with no production implication. Migration
+  `AddCheques` applied to the live database (one brand-new table). `nx run
+  his-billing:build:development` clean, new `cheque-page` lazy chunk. Live end-to-end against the
+  running API: issued a $350 outgoing cheque (confirmed it posted immediately, Dr Accounts Payable /
+  Cr Bank) and recorded a $600 incoming cheque (confirmed zero Journal Entries existed for it yet),
+  then deposited the incoming one (Dr Bank / Cr Sales Revenue) and bounced the outgoing one
+  (confirmed the reversal entry and that the original was marked Reversed) -- the Trial Balance
+  still balanced exactly (23,615.00 = 23,615.00) afterward.
+- Browser click-through not attempted, same environment reason as the last sixteen slices.
+
+**Not** part of this slice: one-to-many/many-to-one Bank Reconciliation matching against cheques
+specifically (a cheque's own `BankTransaction` counterpart doesn't exist yet -- Cheques and Bank
+Transactions are still two separate ledgers), Cheque Books/numbering ranges, and post-dated cheque
+reminders/scheduling (`DueDate` is captured and stored but nothing acts on it yet).
+
 ## Session log
 
 ### 2026-08-25
@@ -2219,3 +2271,32 @@ fund), Custodian as a real Employee/AppUser link (`CustodianName` is free text, 
   Cleared/Bounced), Treasury/Cash Forecasting (§32), or returning to Step 10 (Inventory) once that
   module's ownership/coordination question is resolved with the team. Final choice deferred to next
   session.
+
+### 2026-08-27
+- Took Cheques (§33) from Cash/Bank's own next-candidates list -- a self-contained lifecycle of its
+  own (Recorded/Deposited/Cleared/Bounced/Cancelled) rather than a workflow layered on top of Bank
+  Reconciliation or Petty Cash's existing foundations.
+  Reused the third instance of this session's now-familiar "post immediately vs. defer until the
+  real event" pattern: an Outgoing cheque posts at issuance (like a Bank Withdrawal); an Incoming
+  one stays unposted until actually Deposited (like a Petty Cash Expense). Modeled both directions
+  as one entity with one shared status enum rather than two parallel state machines --
+  `JournalEntryId`'s presence is the single source of truth for whether a cheque has reached the GL
+  yet, letting `Clear`/`Bounce` share logic across directions and `Cancel` branch on one runtime
+  check instead of needing two separate methods.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 655/655 -- 20 new; Application
+  586/586 -- 10 new, covering both directions' full lifecycle through the real handlers). Along the
+  way, hit and fixed a test-only EF identity-map conflict from reusing one `DbContext` across
+  several sequential handler calls with no HTTP-request boundary to give each its own context --
+  fixed by clearing the change tracker between steps in the test, no production implication.
+  Migration `AddCheques` applied to the live database. `nx run his-billing:build:development` clean,
+  new `cheque-page` lazy chunk. Live end-to-end against the running API: issued an outgoing cheque
+  (confirmed immediate posting), recorded an incoming one (confirmed zero GL impact until
+  deposited), then deposited it and bounced the outgoing one -- confirmed the reversal entry and
+  that the Trial Balance still balanced exactly afterward (23,615.00 = 23,615.00).
+- Browser click-through not attempted, same environment reason as the last sixteen slices.
+- Cash/Bank's own remaining candidates: Treasury/Cash Forecasting (§32), one-to-many/many-to-one
+  bank matching (a Bank Reconciliation follow-up), Bank Statement Import (§35), or returning to
+  Step 10 (Inventory) once that module's ownership/coordination question is resolved with the team.
+  With Bank Accounts, Bank Reconciliation, Petty Cash, and Cheques all now built, Cash/Bank's core
+  surface is reasonably complete -- the remaining items are each smaller, more specialized
+  follow-ups rather than foundational gaps. Final choice deferred to next session.
