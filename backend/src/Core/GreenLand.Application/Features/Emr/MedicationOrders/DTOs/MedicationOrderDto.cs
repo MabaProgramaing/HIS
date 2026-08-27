@@ -17,6 +17,7 @@ public sealed record MedicationOrderDto(
     DateOnly? EndDate,
     string? Indication,
     Guid PrescriberId,
+    string? PrescriberName,
     string Status,
     string Source,
     string? Instructions,

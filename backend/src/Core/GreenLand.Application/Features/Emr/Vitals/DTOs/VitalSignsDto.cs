@@ -20,4 +20,5 @@ public sealed record VitalSignsDto(
     string? Notes,
     Guid RecordedBy,
     IReadOnlyList<string> AbnormalFlags,
-    Guid? ConsciousnessLevelItemId = null);
+    Guid? ConsciousnessLevelItemId = null,
+    string? RecordedByName = null);

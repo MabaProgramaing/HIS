@@ -58,6 +58,7 @@ const TONE_BY_STATUS: Record<string, ClinicalTone> = {
   granted: 'success',
   reconciled: 'success',
   resulted: 'success',
+  reported: 'success',
   acknowledged: 'success',
 
   // Needs a human decision.

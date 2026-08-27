@@ -141,6 +141,23 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
     margin-top: var(--gl-space-2);
   }
 
+  // Shared table cell shapes across every redesigned chart table.
+  .#{$t}-tab__actions-col {
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .#{$t}-tab__code {
+    font-variant-numeric: tabular-nums;
+    color: var(--gl-color-text-muted);
+    white-space: nowrap;
+  }
+
+  .#{$t}-tab__name,
+  .#{$t}-tab__description {
+    font-weight: 600;
+  }
+
   .#{$t}-tab__detail-meta {
     margin: 0;
     color: var(--gl-color-text-muted);
@@ -430,6 +447,58 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
 
 .vitals-tab__trend-metric {
   max-width: 20rem;
+  margin: 0;
+}
+
+// Latest vitals: one compact tile per measurement, abnormal ones outlined.
+.vitals-tab__latest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--gl-space-2);
+}
+
+.vitals-tab__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.vitals-tab__metric--abnormal {
+  border-color: color-mix(in srgb, var(--gl-color-warning) 55%, transparent);
+  background: color-mix(in srgb, var(--gl-color-warning) 10%, var(--gl-color-surface));
+}
+
+.vitals-tab__metric-label {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.vitals-tab__metric-value {
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vitals-tab__flags {
+  margin: var(--gl-space-3) 0 0;
+  color: var(--gl-color-warning);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.vitals-tab__gap-notice,
+.medications-tab__gap-notice,
+.diagnoses-tab__gap-notice {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
 }
 
 .fhir-export-tab__json {
@@ -442,6 +511,74 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   overflow-x: auto;
   max-height: 32rem;
   overflow-y: auto;
+}
+
+// Radiology: the selected study's report panel.
+.imaging-tab__row--selected > td {
+  background: color-mix(in srgb, var(--gl-color-primary) 8%, transparent);
+}
+
+.imaging-tab__report-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+}
+
+.imaging-tab__image-link {
+  color: var(--gl-color-primary);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.imaging-tab__report-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--gl-space-2) var(--gl-space-5);
+  margin: 0 0 var(--gl-space-4);
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.imaging-tab__report-text {
+  margin: 0 0 var(--gl-space-3);
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.lab-results-tab__chart {
+  height: 18rem;
+}
+
+.lab-results-tab__filters {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.lab-results-tab__gap-notice {
+  margin: 0 0 var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
 }
 
 .vitals-tab__chart {

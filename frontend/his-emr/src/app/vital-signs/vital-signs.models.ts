@@ -17,6 +17,7 @@ export interface VitalSigns {
   consciousnessScore: string | null;
   notes: string | null;
   recordedBy: string;
+  recordedByName: string | null;
   abnormalFlags: string[];
 }
 
