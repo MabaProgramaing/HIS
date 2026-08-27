@@ -71,7 +71,14 @@ Legend: ✅ done in this task · ☑ already existed and compliant · 🔧 exist
 - **P5 — Platform & safety seams**: domain events §81, workflow-platform seams §90 (record
   correction, co-sign), notifications §91 via shared platform, audit expansion §75, duplicate
   patient detection §3.
-- **P6 — Finalize**: full build+lint+test, merge to main, single deploy, production verification.
+- **P6 — Finalize** ✅ (2026-08-27): 1385 backend tests + 9 frontend projects build/lint green,
+  merged to main (7a18dc7c) and verified on production (pages 200, admin login, bilingual
+  reference lookups, ADT/MAR/triage/duplicate endpoints live). Deploy incidents fixed on the way:
+  the 7mza PostMergeModelReconciliation migration repeated 38 already-applied schema ops from a
+  stale auto-merged snapshot and crash-looped the prod migrator (bb84047d + 94a275b7, validated
+  by applying the full chain from zero on local PostgreSQL 17); available-beds query 500 fixed in
+  c2d405a8. Deploy pipeline rebuilt for speed: Docker build-cache retention + docs paths-ignore +
+  CI verify job removed — a source-only deploy now takes ~4 minutes end to end (was ~33).
 
 ## Section status (§1–107)
 
