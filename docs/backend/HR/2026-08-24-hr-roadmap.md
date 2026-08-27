@@ -3272,3 +3272,23 @@ OCR + Credential Data Extraction (same file-reading pattern, applied to `Employe
 the two decisions already made with the user: a real Policy Document repository before any Policy
 Assistant/Chatbot, and an honest "current-state risk indicators" narrative (not a real forecast) for Workforce
 Forecasting.
+
+### 2026-08-27 — AI current-state workforce risk summary (spec §160 Workforce Forecasting), fourth AI feature
+
+Ships the "current-state risk indicators, not a forecast" decision made with the user earlier today.
+`GenerateWorkforceRiskNarrativeQuery` composes `GetPredictiveAnalyticsSummaryQueryHandler` directly (same
+rule-based turnover risk / credential renewal / training gap / understaffing / payroll anomaly figures the
+dashboard already shows, nothing new computed) and narrates them. Both the system prompt and the UI label say
+"current-state snapshot, not a forecast" explicitly — the whole point of this feature is to be honest about
+what the data can and cannot support, not to imply a capability that doesn't exist. Turnover risk discusses
+named employees (real risk scores against real names), so the system prompt is explicit that any individual
+may only be framed as warranting a retention conversation, never a punitive decision.
+
+Verified live in a real browser against the real OpenAI API: correctly named the actual highest-turnover-risk
+employee and org unit from real data, correctly reported zero risk for genuinely stable staff, and used only
+retention-conversation framing, no punitive language. 632 backend tests green, `nx build`/`nx lint` clean.
+
+Four of the buildable §160 items now done. Remaining: CV Parsing + Candidate Skill Extraction + Candidate
+Matching, Document OCR + Credential Data Extraction (both need a new file-reading pattern not yet built), then
+the Policy Document repository + grounded Policy Assistant/Chatbot (the largest remaining piece, by design —
+confirmed with the user this needs real content to ground answers in before it can exist at all).
