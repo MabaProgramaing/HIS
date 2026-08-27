@@ -17,5 +17,6 @@ export class EmrNavComponent {
     { label: 'Pending Referrals', icon: 'pi-share-alt', routerLink: '/pending-referrals' },
     { label: 'Note Templates', icon: 'pi-file-edit', routerLink: '/note-templates' },
     { label: 'Reference Data', icon: 'pi-database', routerLink: '/reference-data' },
+    { label: 'Wards & Beds', icon: 'pi-building', routerLink: '/adt-structure' },
   ];
 }

@@ -8,11 +8,14 @@ import { InputTextModule } from 'primeng/inputtext';
 import { BIOLOGICAL_SEX_OPTIONS, BLOOD_TYPE_OPTIONS, BiologicalSex, BloodType, PATIENT_CONFIDENTIALITY_LEVEL_OPTIONS, PatientConfidentialityLevel } from './patient.models';
 import { PatientService } from './patient.service';
 import { EmrNavComponent } from '../shared/emr-nav.component';
+import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
+import { DuplicateCandidate } from './patient.models';
 
 @Component({
   selector: 'his-emr-patient-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, EmrNavComponent, SelectModule],
+  imports: [InputTextModule, AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, EmrNavComponent, SelectModule, ClinicalLookupComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -70,6 +73,75 @@ import { EmrNavComponent } from '../shared/emr-nav.component';
             <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
           </div>
         </form>
+
+        @if (isEditMode()) {
+          <form [formGroup]="extendedForm" (ngSubmit)="saveExtended()" class="patient-form__extended">
+            <h2>Extended Identification &amp; Demographics</h2>
+
+            <gl-input label="Arabic Name (full)" formControlName="arabicName" />
+            <gl-input label="Passport Number" formControlName="passportNumber" />
+            <gl-input label="External Identifiers (system:value; ...)" formControlName="externalIdentifiers" />
+
+            <his-emr-clinical-lookup [source]="maritalStatusSource" label="Marital Status"
+              [item]="maritalStatusItem()" (itemChange)="maritalStatusItem.set($event)" />
+            <his-emr-clinical-lookup [source]="nationalitySource" label="Nationality"
+              [item]="nationalityItem()" (itemChange)="nationalityItem.set($event)" />
+            <his-emr-clinical-lookup [source]="languageSource" label="Preferred Language"
+              [item]="languageItem()" (itemChange)="languageItem.set($event)" />
+            <his-emr-clinical-lookup [source]="occupationSource" label="Occupation"
+              [item]="occupationItem()" (itemChange)="occupationItem.set($event)" />
+            <his-emr-clinical-lookup [source]="citySource" label="City (catalog)"
+              [item]="cityItem()" (itemChange)="cityItem.set($event)" />
+
+            <gl-input label="Secondary Phone" formControlName="secondaryPhoneNumber" />
+            <gl-input label="Country" formControlName="country" />
+
+            <h3>Emergency Contact</h3>
+            <gl-input label="Name" formControlName="emergencyContactName" />
+            <his-emr-clinical-lookup [source]="relationshipSource" label="Relationship"
+              [item]="emergencyRelationItem()" (itemChange)="emergencyRelationItem.set($event)" />
+            <gl-input label="Phone" formControlName="emergencyContactPhone" />
+
+            <h3>Guardian (minors / dependents)</h3>
+            <gl-input label="Name" formControlName="guardianName" />
+            <his-emr-clinical-lookup [source]="relationshipSource" label="Relationship"
+              [item]="guardianRelationItem()" (itemChange)="guardianRelationItem.set($event)" />
+            <gl-input label="Phone" formControlName="guardianPhone" />
+            <gl-input label="Authorization Info" formControlName="guardianAuthorizationInfo" />
+
+            <div class="patient-form__actions">
+              <gl-button [loading]="savingExtended()" (pressed)="saveExtended()">Save Extended Demographics</gl-button>
+            </div>
+          </form>
+
+          <section class="patient-form__status">
+            <h2>Patient Status</h2>
+            <div class="patient-form__actions">
+              <gl-button variant="secondary" (pressed)="toggleVip()">{{ isVip() ? 'Remove VIP flag' : 'Mark as VIP' }}</gl-button>
+              @if (!isDeceased()) {
+                <gl-button variant="danger" (pressed)="markDeceased()">Mark Deceased</gl-button>
+              } @else {
+                <p>Deceased{{ deceasedAt() ? ' — ' + deceasedAt()!.slice(0, 10) : '' }}</p>
+              }
+            </div>
+          </section>
+
+          <section class="patient-form__duplicates">
+            <h2>Possible Duplicates</h2>
+            @if (duplicates().length === 0) {
+              <p>No duplicate candidates detected.</p>
+            } @else {
+              <ul>
+                @for (candidate of duplicates(); track candidate.patientId) {
+                  <li>
+                    {{ candidate.fullName }} ({{ candidate.mrn }}) — DOB {{ candidate.dateOfBirth }} ·
+                    score {{ candidate.score }} · matched on {{ candidate.matchedOn.join(', ') }}
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
       </div>
     </gl-app-shell-layout>
   `,
@@ -82,7 +154,26 @@ export class PatientFormPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly saving = signal(false);
+  protected readonly savingExtended = signal(false);
   protected readonly isEditMode = signal(false);
+  protected readonly duplicates = signal<DuplicateCandidate[]>([]);
+  protected readonly isVip = signal(false);
+  protected readonly isDeceased = signal(false);
+  protected readonly deceasedAt = signal<string | null>(null);
+
+  protected readonly maritalStatusSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'marital-status' };
+  protected readonly nationalitySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'nationality' };
+  protected readonly languageSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'language' };
+  protected readonly occupationSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'occupation' };
+  protected readonly citySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'city' };
+  protected readonly relationshipSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'relationship' };
+  protected readonly maritalStatusItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly nationalityItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly languageItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly occupationItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly cityItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly emergencyRelationItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly guardianRelationItem = signal<ClinicalLookupItem | null>(null);
 
   protected readonly biologicalSexOptions = BIOLOGICAL_SEX_OPTIONS;
   protected readonly bloodTypeOptions = BLOOD_TYPE_OPTIONS;
@@ -105,6 +196,19 @@ export class PatientFormPage {
     addressLine: [''],
     city: [''],
     nationalId: [''],
+  });
+
+  protected readonly extendedForm = this.formBuilder.nonNullable.group({
+    arabicName: [''],
+    passportNumber: [''],
+    externalIdentifiers: [''],
+    secondaryPhoneNumber: [''],
+    country: [''],
+    emergencyContactName: [''],
+    emergencyContactPhone: [''],
+    guardianName: [''],
+    guardianPhone: [''],
+    guardianAuthorizationInfo: [''],
   });
 
   constructor() {
@@ -132,8 +236,113 @@ export class PatientFormPage {
         });
         this.confidentialityLevel.set(patient.confidentialityLevel);
         this.originalConfidentialityLevel = patient.confidentialityLevel;
+
+        this.extendedForm.patchValue({
+          arabicName: patient.arabicName ?? '',
+          passportNumber: patient.passportNumber ?? '',
+          externalIdentifiers: patient.externalIdentifiers ?? '',
+          secondaryPhoneNumber: patient.secondaryPhoneNumber ?? '',
+          country: patient.country ?? '',
+          emergencyContactName: patient.emergencyContactName ?? '',
+          emergencyContactPhone: patient.emergencyContactPhone ?? '',
+          guardianName: patient.guardianName ?? '',
+          guardianPhone: patient.guardianPhone ?? '',
+          guardianAuthorizationInfo: patient.guardianAuthorizationInfo ?? '',
+        });
+        this.isVip.set(patient.isVip);
+        this.isDeceased.set(patient.isDeceased);
+        this.deceasedAt.set(patient.deceasedAt);
+        this.presetLookup(this.maritalStatusItem, patient.maritalStatusItemId, patient.maritalStatus);
+        this.presetLookup(this.nationalityItem, patient.nationalityItemId, patient.nationality);
+        this.presetLookup(this.languageItem, patient.preferredLanguageItemId, patient.preferredLanguage);
+        this.presetLookup(this.occupationItem, patient.occupationItemId, patient.occupation);
+        this.presetLookup(this.cityItem, patient.cityItemId, patient.city);
+        this.presetLookup(this.emergencyRelationItem, patient.emergencyContactRelationItemId, patient.emergencyContactRelation);
+        this.presetLookup(this.guardianRelationItem, patient.guardianRelationItemId, patient.guardianRelation);
       });
+
+      this.patientService.findDuplicateCandidates(id).subscribe((candidates) => this.duplicates.set(candidates));
     }
+  }
+
+  /** Shows an already-stored coded value in its lookup without re-querying the server. */
+  private presetLookup(
+    target: { set(value: ClinicalLookupItem | null): void }, itemId: string | null, name: string | null): void {
+    target.set(itemId ? { id: itemId, code: '', nameEn: name ?? '', nameAr: null, detail: null } : null);
+  }
+
+  protected saveExtended(): void {
+    if (!this.patientId) {
+      return;
+    }
+
+    const value = this.extendedForm.getRawValue();
+    this.savingExtended.set(true);
+
+    this.patientService
+      .updateExtendedDemographics({
+        patientId: this.patientId,
+        passportNumber: value.passportNumber || null,
+        externalIdentifiers: value.externalIdentifiers || null,
+        arabicName: value.arabicName || null,
+        maritalStatusItemId: this.maritalStatusItem()?.id ?? null,
+        nationalityItemId: this.nationalityItem()?.id ?? null,
+        preferredLanguageItemId: this.languageItem()?.id ?? null,
+        occupationItemId: this.occupationItem()?.id ?? null,
+        cityItemId: this.cityItem()?.id ?? null,
+        secondaryPhoneNumber: value.secondaryPhoneNumber || null,
+        country: value.country || null,
+        emergencyContactName: value.emergencyContactName || null,
+        emergencyContactRelationItemId: this.emergencyRelationItem()?.id ?? null,
+        emergencyContactRelation: null,
+        emergencyContactPhone: value.emergencyContactPhone || null,
+        guardianName: value.guardianName || null,
+        guardianRelationItemId: this.guardianRelationItem()?.id ?? null,
+        guardianRelation: null,
+        guardianPhone: value.guardianPhone || null,
+        guardianAuthorizationInfo: value.guardianAuthorizationInfo || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Extended demographics saved.');
+          this.savingExtended.set(false);
+        },
+        error: () => {
+          this.toastService.error('Failed to save extended demographics.');
+          this.savingExtended.set(false);
+        },
+      });
+  }
+
+  protected toggleVip(): void {
+    if (!this.patientId) {
+      return;
+    }
+
+    const next = !this.isVip();
+
+    this.patientService.setVip(this.patientId, next).subscribe({
+      next: () => {
+        this.isVip.set(next);
+        this.toastService.success(next ? 'Patient marked as VIP.' : 'VIP flag removed.');
+      },
+      error: () => this.toastService.error('Failed to update the VIP flag.'),
+    });
+  }
+
+  protected markDeceased(): void {
+    if (!this.patientId) {
+      return;
+    }
+
+    this.patientService.markDeceased(this.patientId, new Date().toISOString()).subscribe({
+      next: () => {
+        this.isDeceased.set(true);
+        this.deceasedAt.set(new Date().toISOString());
+        this.toastService.success('Patient marked deceased.');
+      },
+      error: () => this.toastService.error('Failed to mark the patient deceased.'),
+    });
   }
 
   protected cancel(): void {

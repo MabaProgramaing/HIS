@@ -42,6 +42,15 @@ import { DocumentsTabComponent } from './tabs/documents-tab.component';
 import { PregnancyTabComponent } from './tabs/pregnancy-tab.component';
 import { AlertsTabComponent } from './tabs/alerts-tab.component';
 import { FhirExportTabComponent } from './tabs/fhir-export-tab.component';
+import { AdmissionsTabComponent } from './tabs/admissions-tab.component';
+import { MarTabComponent } from './tabs/mar-tab.component';
+import { ProceduresTabComponent } from './tabs/procedures-tab.component';
+import { ImmunizationsTabComponent } from './tabs/immunizations-tab.component';
+import { DevicesTabComponent } from './tabs/devices-tab.component';
+import { ConsentsTabComponent } from './tabs/consents-tab.component';
+import { FollowUpsTabComponent } from './tabs/follow-ups-tab.component';
+import { DischargeTabComponent } from './tabs/discharge-tab.component';
+import { TriageTabComponent } from './tabs/triage-tab.component';
 
 type ChartTab =
   | 'overview'
@@ -69,6 +78,15 @@ type ChartTab =
   | 'documents'
   | 'pregnancy'
   | 'alerts'
+  | 'admissions'
+  | 'mar'
+  | 'procedures'
+  | 'immunizations'
+  | 'devices'
+  | 'consents'
+  | 'followUps'
+  | 'discharge'
+  | 'triage'
   | 'fhirExport';
 
 /**
@@ -113,6 +131,15 @@ type ChartTab =
     PregnancyTabComponent,
     AlertsTabComponent,
     FhirExportTabComponent,
+    AdmissionsTabComponent,
+    MarTabComponent,
+    ProceduresTabComponent,
+    ImmunizationsTabComponent,
+    DevicesTabComponent,
+    ConsentsTabComponent,
+    FollowUpsTabComponent,
+    DischargeTabComponent,
+    TriageTabComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -289,6 +316,33 @@ type ChartTab =
               @case ('alerts') {
                 <his-emr-alerts-tab [patientId]="id" />
               }
+              @case ('admissions') {
+                <his-emr-admissions-tab [patientId]="id" />
+              }
+              @case ('mar') {
+                <his-emr-mar-tab [patientId]="id" />
+              }
+              @case ('procedures') {
+                <his-emr-procedures-tab [patientId]="id" />
+              }
+              @case ('immunizations') {
+                <his-emr-immunizations-tab [patientId]="id" />
+              }
+              @case ('devices') {
+                <his-emr-devices-tab [patientId]="id" />
+              }
+              @case ('consents') {
+                <his-emr-consents-tab [patientId]="id" />
+              }
+              @case ('followUps') {
+                <his-emr-follow-ups-tab [patientId]="id" />
+              }
+              @case ('discharge') {
+                <his-emr-discharge-tab [patientId]="id" />
+              }
+              @case ('triage') {
+                <his-emr-triage-tab [patientId]="id" />
+              }
               @case ('fhirExport') {
                 <his-emr-fhir-export-tab [patientId]="id" />
               }
@@ -367,6 +421,8 @@ export class PatientChartPage {
   protected readonly tabs: { key: ChartTab; label: string }[] = [
     { key: 'overview', label: 'Overview' },
     { key: 'encounters', label: 'Encounters' },
+    { key: 'triage', label: 'Triage' },
+    { key: 'admissions', label: 'Admissions' },
     { key: 'problems', label: 'Problems' },
     { key: 'diagnoses', label: 'Diagnoses' },
     { key: 'allergies', label: 'Allergies' },
@@ -378,14 +434,21 @@ export class PatientChartPage {
     { key: 'pathology', label: 'Pathology' },
     { key: 'medications', label: 'Medications' },
     { key: 'medicationReconciliation', label: 'Med. Reconciliation' },
+    { key: 'mar', label: 'MAR' },
     { key: 'carePlans', label: 'Care Plans' },
     { key: 'intakeOutput', label: 'Intake/Output' },
     { key: 'woundAssessments', label: 'Wound Assessments' },
+    { key: 'procedures', label: 'Procedures' },
+    { key: 'immunizations', label: 'Immunizations' },
+    { key: 'devices', label: 'Devices' },
+    { key: 'consents', label: 'Consents' },
     { key: 'referrals', label: 'Referrals' },
     { key: 'consultations', label: 'Consultations' },
     { key: 'documents', label: 'Documents' },
     { key: 'pregnancy', label: 'Pregnancy' },
     { key: 'alerts', label: 'Alerts' },
+    { key: 'followUps', label: 'Follow-Ups' },
+    { key: 'discharge', label: 'Discharge' },
     { key: 'clinicalNotes', label: 'Clinical Notes' },
     { key: 'anatomicalMap', label: 'Anatomical Map' },
     { key: 'history', label: 'Medical History' },
