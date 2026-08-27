@@ -72,5 +72,25 @@ Shipped the module-agnostic core in one vertical slice:
   fixture cannot translate those comparisons) — engine delegation lookup and delegation-overlap
   checks do this; the inbox `overdueOnly` filter stays SQL-side deliberately (paging, PG-only path).
 
-Next phases: P4 notification templates/channels, P5 `his-workflow` frontend app, P6 HR leave
-onboarding.
+## 2026-08-27 — Phase 5 (pulled ahead of P4): `his-workflow` frontend app
+
+Reordered deliberately: the unified inbox is the platform's visible value, while the email channel
+(P4) is dark until SMTP is configured in production — so the app ships first.
+
+- **New Nx app `frontend/his-workflow`** served at `/workflow/` (dev port 4207), guarded by
+  `module:workflow`. Pages: **My Inbox** (filterable task table, overdue highlighting), **Task
+  detail** (meta + SLA, approve/reject [comment mandatory]/complete/claim, comment thread),
+  **Instances** list + **Instance detail** (tasks, human-readable timeline from the audit trail,
+  admin cancel gated by `workflow:instances:cancel`), **Definitions** admin (create draft with a
+  starter graph, JSON steps editor, validate, publish — buttons gated per permission),
+  **Delegations** (create/revoke with a user picker), **Notifications** center (unread filter,
+  mark-read on open, deep links to task/instance).
+- **Registration**: Dockerfile COPY, nginx `/workflow/` location, dev-proxy route, `dev:serve`
+  script, shell moduleUrls + launcher tile, `ModuleCode` union + workflow icon in his-shared.
+- **New backend endpoints for the app**: `GET workflow/tasks/{id}` (assignee-only task view) and
+  `GET workflow/delegations/assignable-users` (minimal id+username directory so non-admins can
+  pick delegates — full user admin stays behind `admin:users:*`).
+- Build, lint and tests green across his-workflow / his-shared / his-shell / his-emr; backend
+  suite still green (601 + 622).
+
+Next phases: P4 notification templates + email channel + preferences, P6 HR leave onboarding.

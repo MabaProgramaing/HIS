@@ -17,5 +17,6 @@ COPY --from=build /src/dist/his-pharmacy/browser /usr/share/nginx/html/pharmacy
 COPY --from=build /src/dist/his-lab/browser /usr/share/nginx/html/lab
 COPY --from=build /src/dist/his-inventory/browser /usr/share/nginx/html/inventory
 COPY --from=build /src/dist/his-hr/browser /usr/share/nginx/html/hr
+COPY --from=build /src/dist/his-workflow/browser /usr/share/nginx/html/workflow
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80

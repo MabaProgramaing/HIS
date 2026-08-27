@@ -10,6 +10,7 @@ const MODULE_INFO: Record<string, { label: string; description: string }> = {
   lab: { label: 'Laboratory', description: 'Test orders, samples, and lab results.' },
   inventory: { label: 'Inventory', description: 'Warehouses, purchase orders, and stock levels.' },
   hr: { label: 'Human Resources', description: 'Staff records, attendance, and payroll.' },
+  workflow: { label: 'Workflow', description: 'Approvals, tasks, delegations, and notifications.' },
 };
 
 @Component({

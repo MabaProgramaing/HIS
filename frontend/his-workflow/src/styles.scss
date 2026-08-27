@@ -1,0 +1,353 @@
+@use '../../his-shared/src/lib/ui/styles/tokens.scss';
+@use '../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../../his-shared/src/lib/ui/styles/forms.scss' as forms;
+@use '../../his-shared/src/lib/ui/styles/print.scss';
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+// Wide tables scroll inside their own container so the page itself never
+// scrolls horizontally.
+p-table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+// Shared shapes for every his-workflow page block.
+@mixin wf-page {
+  @include layout.page;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@mixin wf-header {
+  @include layout.page-header;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+@mixin wf-filters {
+  @include layout.filters-row;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+}
+
+@mixin wf-filter-label {
+  @include forms.field-label;
+}
+
+@mixin wf-empty {
+  @include layout.empty-state;
+}
+
+@mixin wf-pager {
+  @include layout.pager;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+@mixin wf-section-title {
+  @include layout.card-title;
+}
+
+@each $page in (task-inbox, instance-list, definition-list, delegations, notifications) {
+  .#{$page} {
+    @include wf-page;
+
+    &__header {
+      @include wf-header;
+    }
+
+    &__filters,
+    &__filter {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    &__filters {
+      @include wf-filters;
+    }
+
+    &__filter {
+      flex-direction: column;
+    }
+
+    &__filter-label,
+    &__field-label,
+    &__steps-label > span {
+      @include wf-filter-label;
+    }
+
+    &__checkbox {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    &__row {
+      @include layout.clickable-row;
+    }
+
+    &__module,
+    &__code {
+      @include layout.code-cell;
+    }
+
+    &__empty {
+      @include wf-empty;
+    }
+
+    &__pager {
+      @include wf-pager;
+    }
+
+    &__overdue {
+      color: var(--gl-color-danger, #b91c1c);
+      font-weight: 600;
+    }
+  }
+}
+
+.task-inbox__checkbox {
+  align-self: end;
+  padding-bottom: 0.4rem;
+}
+
+.definition-list__create,
+.delegations__create {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border: 1px solid var(--gl-color-border, #e2e8f0);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.definition-list__create-grid,
+.delegations__create-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.definition-list__create-actions,
+.delegations__create-actions,
+.definition-detail__editor-actions,
+.instance-detail__cancel-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.definition-list__steps-input,
+.definition-detail__steps-input {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+}
+
+.delegations__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.delegations__actions {
+  @include layout.actions-col;
+}
+
+// Detail pages.
+.task-detail,
+.instance-detail,
+.definition-detail {
+  @include wf-page;
+
+  &__header {
+    @include wf-header;
+    justify-content: flex-start;
+  }
+
+  &__section-title {
+    @include wf-section-title;
+  }
+
+  &__empty {
+    @include wf-empty;
+  }
+}
+
+.task-detail__meta,
+.instance-detail__meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  border: 1px solid var(--gl-color-border, #e2e8f0);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.task-detail__meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.task-detail__meta-label,
+.instance-detail__meta-label {
+  @include forms.field-label;
+  display: block;
+}
+
+.task-detail__actions,
+.task-detail__comments,
+.instance-detail__section,
+.definition-detail__editor,
+.definition-detail__versions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.task-detail__comment-input,
+.task-detail__add-comment textarea {
+  width: 100%;
+}
+
+.task-detail__buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.task-detail__comment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.task-detail__comment {
+  border: 1px solid var(--gl-color-border, #e2e8f0);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.8rem;
+
+  p {
+    margin: 0.25rem 0 0;
+  }
+}
+
+.task-detail__comment-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.85rem;
+  color: var(--gl-color-text-muted, #64748b);
+}
+
+.task-detail__add-comment {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-end;
+
+  textarea {
+    align-self: stretch;
+  }
+}
+
+.instance-detail__timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-inline-start: 2px solid var(--gl-color-border, #e2e8f0);
+}
+
+.instance-detail__timeline-entry {
+  display: flex;
+  gap: 1rem;
+  padding-inline-start: 1rem;
+  align-items: baseline;
+
+  p {
+    margin: 0.15rem 0 0;
+    color: var(--gl-color-text-muted, #64748b);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.instance-detail__timeline-time {
+  flex: 0 0 9rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--gl-color-text-muted, #64748b);
+}
+
+.definition-detail__code {
+  @include layout.code-cell;
+}
+
+.definition-detail__errors {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  color: var(--gl-color-danger, #b91c1c);
+}
+
+.definition-detail__valid {
+  color: var(--gl-color-success, #15803d);
+  margin: 0;
+}
+
+// Notifications list.
+.notifications__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.notifications__item {
+  border: 1px solid var(--gl-color-border, #e2e8f0);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+
+  &--unread {
+    border-inline-start: 4px solid var(--gl-color-primary, #2563eb);
+    background: var(--gl-color-surface-alt, #f8fafc);
+  }
+}
+
+.notifications__item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.notifications__body {
+  margin: 0.35rem 0;
+}
+
+.notifications__time {
+  font-size: 0.8rem;
+  color: var(--gl-color-text-muted, #64748b);
+}

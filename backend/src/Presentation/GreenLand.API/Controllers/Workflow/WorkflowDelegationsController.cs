@@ -2,6 +2,7 @@ using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Workflow.Delegations.Commands.CreateWorkflowDelegation;
 using GreenLand.Application.Features.Workflow.Delegations.Commands.RevokeWorkflowDelegation;
 using GreenLand.Application.Features.Workflow.Delegations.Queries.ListMyWorkflowDelegations;
+using GreenLand.Application.Features.Workflow.Delegations.Queries.ListWorkflowAssignableUsers;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,13 @@ public sealed class WorkflowDelegationsController(ISender sender) : ControllerBa
     public async Task<IActionResult> ListMine(CancellationToken cancellationToken)
     {
         var result = await sender.Send(new ListMyWorkflowDelegationsQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("assignable-users")]
+    public async Task<IActionResult> ListAssignableUsers(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListWorkflowAssignableUsersQuery(), cancellationToken);
         return result.ToActionResult(this);
     }
 

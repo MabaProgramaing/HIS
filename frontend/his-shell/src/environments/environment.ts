@@ -14,5 +14,6 @@ export const environment: ShellEnvironment = {
     lab: 'https://his.greenland.com/lab',
     inventory: 'https://his.greenland.com/inventory',
     hr: 'https://his.greenland.com/hr',
+    workflow: 'https://his.greenland.com/workflow',
   },
 };

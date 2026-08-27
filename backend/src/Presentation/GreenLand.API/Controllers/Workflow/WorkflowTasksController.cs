@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Workflow.Tasks.Commands.ClaimWorkflowTask;
 using GreenLand.Application.Features.Workflow.Tasks.Commands.CompleteWorkflowTask;
 using GreenLand.Application.Features.Workflow.Tasks.Commands.DecideWorkflowTask;
 using GreenLand.Application.Features.Workflow.Tasks.Commands.ReassignWorkflowTask;
+using GreenLand.Application.Features.Workflow.Tasks.Queries.GetMyWorkflowTask;
 using GreenLand.Application.Features.Workflow.Tasks.Queries.ListMyWorkflowTasks;
 using GreenLand.Application.Features.Workflow.Tasks.Queries.ListWorkflowTaskComments;
 using GreenLand.Domain.Entities.Workflow;
@@ -34,6 +35,13 @@ public sealed class WorkflowTasksController(ISender sender) : ControllerBase
             pageNumber == 0 ? 1 : pageNumber,
             pageSize == 0 ? 25 : pageSize);
         var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetMyWorkflowTaskQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 

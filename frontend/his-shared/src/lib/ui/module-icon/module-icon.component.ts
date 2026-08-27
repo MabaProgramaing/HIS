@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-export type ModuleCode = 'emr' | 'billing' | 'pharmacy' | 'lab' | 'inventory' | 'hr' | 'shell';
+export type ModuleCode = 'emr' | 'billing' | 'pharmacy' | 'lab' | 'inventory' | 'hr' | 'workflow' | 'shell';
 
 const MODULE_COLORS: Record<ModuleCode, string> = {
   emr: '#2563eb',
@@ -9,6 +9,7 @@ const MODULE_COLORS: Record<ModuleCode, string> = {
   lab: '#0e7490',
   inventory: '#c2410c',
   hr: '#be185d',
+  workflow: '#4f46e5',
   shell: '#0f766e',
 };
 
@@ -108,6 +109,20 @@ const MODULE_COLORS: Record<ModuleCode, string> = {
             />
             <circle cx="15.6" cy="8.2" r="2" fill="none" stroke="currentColor" stroke-width="1.5" />
             <path d="M14.3 13.5c2.1.2 3.9 1.7 3.9 4.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          }
+          @case ('workflow') {
+            <rect x="9.75" y="3.5" width="4.5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <rect x="3.5" y="16.5" width="4.5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <rect x="16" y="16.5" width="4.5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path
+              d="M12 7.5v3.2M12 10.7H5.75v5.8M12 10.7h6.25v5.8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path d="m10.6 13.2 1.4 1.4 2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
           }
           @default {
             <path
