@@ -419,6 +419,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Salesperson> Salespeople => Set<Salesperson>();
 
+    public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
+
+    public DbSet<DepreciationEntry> DepreciationEntries => Set<DepreciationEntry>();
+
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 
     public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();

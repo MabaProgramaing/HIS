@@ -307,7 +307,9 @@ public static class IdentitySeeder
         ("billing:price-lists:read", "View price lists, their pricing tiers, and resolve an item's applicable price."),
         ("billing:price-lists:write", "Create price lists, activate/deactivate them, and add pricing tiers."),
         ("billing:salespeople:read", "View salespeople and their revenue/commission performance."),
-        ("billing:salespeople:write", "Create salespeople, activate/deactivate them, and assign them to sales invoices.")
+        ("billing:salespeople:write", "Create salespeople, activate/deactivate them, and assign them to sales invoices."),
+        ("billing:fixed-assets:read", "View fixed assets and their depreciation ledger."),
+        ("billing:fixed-assets:write", "Register fixed assets, run periodic depreciation, and dispose of assets.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

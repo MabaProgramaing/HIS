@@ -1,0 +1,14 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+
+namespace GreenLand.Application.Features.Billing.FixedAssets.Commands.RunDepreciation;
+
+/// <summary>Posts one period's straight-line depreciation for an asset (spec §38) -- Dr Depreciation
+/// Expense, Cr Accumulated Depreciation. The amount is clamped to whatever's left above the asset's
+/// residual value, so the final run of an asset's useful life never depreciates past it even if
+/// <c>UsefulLifeMonths</c> doesn't divide the depreciable base evenly.</summary>
+public sealed record RunDepreciationCommand(Guid FixedAssetId, Guid FiscalPeriodId, DateOnly PeriodEndDate)
+    : ICommand<Result<Guid>>, IRequirePermission
+{
+    public string PermissionCode => "billing:fixed-assets:write";
+}

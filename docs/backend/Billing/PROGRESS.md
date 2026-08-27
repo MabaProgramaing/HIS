@@ -61,7 +61,7 @@ Confirmed by direct codebase inventory:
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; no Treasury/Cash Forecasting, one-to-many bank matching, or Bank Statement Import (§32, §35) yet |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | Not Started |
-| 15 | Assets (Fixed Assets) | §36-38 | Not Started |
+| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely (Write-Off only; Sale/Revaluation/Impairment/Transfer/Split/Merge not built) |
 | 16 | Budget | §51-54 | Not Started |
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet won't balance, Cash Flow's `BeginningCash` stays zero, and Statement of Changes in Equity shows Net Income as explicitly unclosed until Period-End Closing/Opening Balances (§116-119, §5) exist; Retained Earnings and all of §68-77's broader Reporting Engine not started |
@@ -1542,6 +1542,79 @@ write integration (attribution is a pure Billing-side tag on a `SalesInvoice`).
 lists both; this slice is one flat rate per salesperson), Sales Targets/Target Achievement, and
 Gross Profit by Salesperson (needs Inventory Valuation, noted above).
 
+## Vertical slice done end-to-end: Fixed Assets (Depreciation)
+
+The thirtieth slice, and a fresh module pivot rather than a Sales/Cash-Bank follow-up -- chosen
+specifically because it has zero dependency on Inventory or on invoice line items (unlike the rest
+of Sales/Purchasing), continuing this session's running strategy of avoiding any change that would
+touch Inventory's own write path while it's owned by another actively-developed branch.
+
+- **Registering an asset posts no Journal Entry** -- the Fixed Asset Register only tracks an asset
+  for depreciation purposes; its acquisition is assumed already recorded elsewhere (a Purchase
+  Invoice or manual entry), the same reasoning an incoming `Cheque` stays unposted until actually
+  deposited. The first real GL event is a depreciation run.
+- **`MonthlyDepreciationAmount`, `AccumulatedDepreciation`, and `NetBookValue` are all derived, never
+  stored** -- `MonthlyDepreciationAmount` is a computed property on `FixedAsset`
+  (`(AcquisitionCost - ResidualValue) / UsefulLifeMonths`, rounded to 4 decimals);
+  `AccumulatedDepreciation`/`NetBookValue` are derived by summing the asset's own immutable
+  `DepreciationEntry` ledger, the same "derive, don't store" rule this session's other
+  subledger balances already follow.
+- **Straight-line only, deliberately** -- `DepreciationMethod` contains only `StraightLine`; spec
+  §38 also lists Declining Balance, Double Declining Balance, and Units of Production, left out
+  rather than added as enum values with no working calculation behind them.
+- **Depreciation amount is clamped to the residual value** -- `RunDepreciationCommandHandler` posts
+  `Math.Min(asset.MonthlyDepreciationAmount, remainingDepreciable)`, so the final run of an asset's
+  useful life never depreciates past its residual value even when `UsefulLifeMonths` doesn't divide
+  the depreciable base evenly. A DB-level unique index on `(FixedAssetId, PeriodEndDate)` backstops
+  the same-period-twice case at the database level, mirroring `BankStatementLine`'s unique filtered
+  index from the Bank Reconciliation slice.
+- **Dispose is a Write-Off only** (spec §37's simplest disposal) -- posts Dr Accumulated
+  Depreciation (if any), Dr a caller-chosen Loss on Disposal account for the remaining net book
+  value (if any), Cr the asset's own cost account for the full original cost; either debit line is
+  omitted if it would be zero. Sale/Revaluation/Impairment/Transfer/Split/Merge (the rest of §37)
+  are not built.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  703/703 (19 new: `FixedAssetTests` covering every `Create` validation path, the
+  `MonthlyDepreciationAmount` calculation with and without a residual value, and the
+  Active→Disposed transition plus re-dispose-throws; `DepreciationEntryTests` covering its own
+  `Create` validation), Application 614/614 (3 new: a full lifecycle test walking Create → nine
+  monthly depreciation runs on an 11000/2000-residual/9-month asset (proving the exact 1000/month
+  arithmetic, the same-period-twice rejection, the final run's clamp down to the 2000 residual
+  instead of overshooting, and the post-fully-depreciated rejection) → Dispose (asserting the exact
+  9000/2000/11000 JE amounts) → blocked re-dispose and blocked post-dispose depreciation; plus
+  duplicate-code-conflict and inactive-account-rejection tests). Hit the same EF Core
+  already-tracked-entity conflict this session hadn't hit before in quite this shape -- reusing one
+  `SqliteInMemoryFixture`'s `DbContext` across a whole lifecycle test left the `FixedAsset` instance
+  from `Create` tracked, so `DisposeFixedAssetCommandHandler`'s later `AsNoTracking` re-fetch-then-
+  `Update` collided with it; fixed the same way `ChequeLifecycleTests` already does, with a
+  `ChangeTracker.Clear()` right after the creating call. Migration `AddFixedAssets` (two brand-new
+  tables, `FixedAssets` and `DepreciationEntries`) applied to the live database;
+  `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:production`
+  clean, new `fixed-asset-list-page` lazy chunk. Live end-to-end against the running API: created
+  three new GL accounts (Accumulated Depreciation - Equipment, Depreciation Expense, Loss on
+  Disposal of Assets) alongside the existing `1500 Equipment` account, registered a real asset
+  (5000 cost, 500 residual, 3-month life -- 1500/month), ran depreciation for two real fiscal
+  periods (confirmed `accumulatedDepreciation: 3000` / `netBookValue: 2000` via the list endpoint),
+  disposed it (confirmed the Disposed status, a blocked re-dispose, and a blocked post-dispose
+  depreciation run), and cross-checked the Trial Balance before and after disposal -- balanced at
+  27615/27615 mid-cycle and 32615/32615 after disposal, with Accumulated Depreciation net to exactly
+  zero and Loss on Disposal showing exactly the 2000 net book value written off. Confirmed the same
+  data rendering correctly in the actual browser at `localhost:8090/billing/fixed-assets` after
+  logging in as `admin` -- the disposed `FA-LIVE-1` row showing the identical 5,000/1,500/3,000/2,000
+  figures the API returned.
+- While investigating a real user-reported bug this same session ("white screen" on
+  `localhost:8090/billing`), found port 4202 was serving a stale static build via `http-server`
+  with no `/billing/` base-path awareness (every asset 404'd internally and silently fell back to
+  serving `index.html`, which the browser then rejected as an invalid JS module). Fixed by stopping
+  that process and starting the real `nx run his-billing:serve` Angular dev server instead --
+  confirmed fixed both via `curl` (correct `text/javascript` content type) and, this slice, by
+  loading the new Fixed Assets page in a real browser session without incident.
+
+**Not** part of this slice: Declining/Double-Declining Balance and Units of Production depreciation
+methods, Asset Sale/Revaluation/Impairment/Transfer/Split/Merge disposal types (only Write-Off),
+and Asset Categories/Depreciation Schedules as their own entities (spec §36 mentions both; this
+slice tracks everything directly on `FixedAsset` since nothing yet needs the extra indirection).
+
 ## Session log
 
 ### 2026-08-25
@@ -2459,3 +2532,29 @@ Gross Profit by Salesperson (needs Inventory Valuation, noted above).
   candidates, Purchasing's own price-list-shaped or commission-shaped analogs if the spec has one,
   or returning to Step 10 (Inventory) once ownership is resolved with the team. Final choice
   deferred to next session.
+
+### 2026-08-27 (continued)
+- Pivoted to a brand-new module rather than another Sales/Cash-Bank follow-up: Fixed Assets
+  (§36-38), chosen specifically because it has zero dependency on Inventory or on invoice line
+  items, continuing this session's running strategy of avoiding any change to Inventory's own write
+  path while another branch owns it.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets"
+  above): `FixedAsset`/`DepreciationEntry` domain entities, EF configuration, Create/RunDepreciation/
+  Dispose commands, List/ListDepreciationEntries queries, `FixedAssetsController`, two new
+  permissions, domain + Application test coverage, the `AddFixedAssets` migration, and a new
+  `fixed-asset-list.page` frontend screen wired into routing and the Billing nav.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 703/703 -- 19 new; Application
+  614/614 -- 3 new, including a full lifecycle test proving the exact depreciation arithmetic
+  across nine monthly runs -- with the final run's clamp to the residual value -- through to
+  disposal). Migration applied to the live database, confirmed clean via
+  `has-pending-model-changes`. `nx run his-billing:build:production` clean. Live end-to-end against
+  the running API: created the three GL accounts the feature needs, registered a real asset, ran two
+  real depreciation periods, disposed it, and cross-checked the Trial Balance stayed balanced both
+  mid-cycle and after disposal -- then confirmed the identical figures rendering correctly in a real
+  browser session at `localhost:8090/billing/fixed-assets` after logging in as `admin`, which also
+  incidentally re-confirmed the dev-server bug fixed earlier this session holds (no white screen).
+- Next: no specific slice chosen yet -- candidates remain Sales's own follow-ups (Sales Team/
+  Territory, Commission Rules, Sales Targets), Cash/Bank's smaller remaining pieces (Treasury/
+  Forecasting, one-to-many bank matching, Bank Statement Import), Purchasing (still Not Started, no
+  price-list/commission analog built yet), Fixed Assets' own flagged follow-ups (Sale/Revaluation/
+  Impairment disposal types), or Step 10 (Inventory) once ownership is resolved with the team.

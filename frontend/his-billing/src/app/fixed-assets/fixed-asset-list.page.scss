@@ -1,0 +1,85 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.fa-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.fa-page__header {
+  @include page.page-header;
+}
+
+.fa-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.fa-page__empty {
+  @include page.empty-state;
+}
+
+.fa-page__form {
+  @include layout.form-stack;
+}
+
+.fa-page__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gl-space-3);
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fa-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input,
+  p-select {
+    width: 100%;
+  }
+}
+
+.fa-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.fa-page__form-actions {
+  @include layout.form-actions;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.fa-page__toolbar {
+  margin-bottom: var(--gl-space-3);
+}
+
+.fa-page__toolbar-field {
+  max-width: 420px;
+}
+
+.fa-page__code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.fa-page__amount-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fa-page__actions {
+  white-space: nowrap;
+}

@@ -422,6 +422,10 @@ public interface IApplicationDbContext
 
     DbSet<Salesperson> Salespeople { get; }
 
+    DbSet<FixedAsset> FixedAssets { get; }
+
+    DbSet<DepreciationEntry> DepreciationEntries { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }
