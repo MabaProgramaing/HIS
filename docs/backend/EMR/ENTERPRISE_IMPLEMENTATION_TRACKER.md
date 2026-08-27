@@ -33,13 +33,20 @@ Legend: ✅ done in this task · ☑ already existed and compliant · 🔧 exist
 
 ## Phases
 
-- **P1 — Reference data foundation** ⏳: entities + configs + migration + seeders (starter
-  clinical content incl. common ICD-style diagnoses, routes, frequencies, units, allergens,
-  reactions, specialties, reason-code families) + lookup/search APIs + admin CRUD APIs +
-  ClinicalLookupComponent + Reference Data admin screens.
-- **P2 — Retrofit existing clinical records to structured entry**: allergies, diagnoses,
-  medications/prescriptions, lab orders, radiology/imaging, procedures, encounters, referrals —
-  FK + snapshot columns, forms switched to lookups, "Structured + Notes" pattern everywhere.
+- **P1 — Reference data foundation** ✅ (commits ae08eb38 backend, 551ed708 frontend): 7
+  reference entities + configs + migration + idempotent bilingual seeder (24 catalogs, 45 ICD-10
+  diagnoses, 35 medications, 37 LOINC lab tests, 21 radiology studies, 25 procedures) +
+  lookup/search APIs + admin CRUD APIs + ClinicalLookupComponent + Reference Data admin screens.
+- **P2 — Retrofit existing clinical records to structured entry** ✅ (commits 251ce136 backend,
+  9b346cc9 frontend): 16 entities carry authoritative reference ids + text snapshots with
+  either-reference-or-text validation (allergy, medication order, lab result, clinical order
+  incl. orderable + coded cancel reason, imaging study, diagnosis/problem/past-medical/family
+  history via ClinicalCode resolution, referral, consultation, wound, assessment, I/O, vitals
+  consciousness, alert override); migration AddClinicalReferenceLinks; every chart form uses
+  ClinicalLookupComponent with "Structured + Other" fallback; all 7 window.prompt() sites
+  replaced by inline coded-reason forms; dose/duration numeric. 1257 backend tests green.
+  🅳 care-plan "target" stays free text — it is a descriptive goal (e.g. "HbA1c < 7%"), drives
+  no logic, and the CarePlan entity has no numeric target model.
 - **P3 — Missing clinical domains (spec coverage)**: problem list §16, ADT §8, chief
   complaint/HPI §9–10, histories §11–14, immunizations §48, devices/implants §51, wounds §53,
   consents §55, documents metadata §54, MAR §32, intake/output §25, care plans §60, order

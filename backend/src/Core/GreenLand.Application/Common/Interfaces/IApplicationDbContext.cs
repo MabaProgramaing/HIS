@@ -417,5 +417,31 @@ public interface IApplicationDbContext
 
     DbSet<RadiologyStudyDefinition> RadiologyStudyDefinitions { get; }
 
+    DbSet<Ward> Wards { get; }
+
+    DbSet<Room> Rooms { get; }
+
+    DbSet<Bed> Beds { get; }
+
+    DbSet<Admission> Admissions { get; }
+
+    DbSet<AdmissionTransfer> AdmissionTransfers { get; }
+
+    DbSet<MedicationAdministration> MedicationAdministrations { get; }
+
+    DbSet<ProcedureRecord> ProcedureRecords { get; }
+
+    DbSet<Immunization> Immunizations { get; }
+
+    DbSet<PatientDevice> PatientDevices { get; }
+
+    DbSet<PatientConsent> PatientConsents { get; }
+
+    DbSet<FollowUp> FollowUps { get; }
+
+    DbSet<DischargeSummary> DischargeSummaries { get; }
+
+    DbSet<TriageAssessment> TriageAssessments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
