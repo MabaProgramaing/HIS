@@ -22,6 +22,9 @@ public sealed class GetPatientTimelineQueryHandler(IApplicationDbContext dbConte
         if (!string.IsNullOrWhiteSpace(request.EventType))
             query = query.Where(e => e.EventType == request.EventType);
 
+        if (!string.IsNullOrWhiteSpace(request.EventTypePrefix))
+            query = query.Where(e => e.EventType.StartsWith(request.EventTypePrefix));
+
         if (request.AfterId is not null)
         {
             var afterEvent = await dbContext.ClinicalTimelineEvents.AsNoTracking()

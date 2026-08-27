@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   MEDICATION_FORWARD_STATUS_OPTIONS,
   MEDICATION_ROUTE_OPTIONS,
@@ -19,139 +19,272 @@ import { ClinicalLookupComponent } from '../../clinical-reference/clinical-looku
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
+/**
+ * Screens 10 and 11 -- the medication list and prescribing. What the patient is on right now is
+ * the whole point of this screen, so it leads and is separated by setting (inpatient / outpatient
+ * / home); held drugs are called out separately because "held" is not "stopped"; everything that
+ * has ended is history (spec §19, §79).
+ *
+ * Prescribing opens on demand and shows the active list beside it, so a duplicate is visible while
+ * it is being written rather than after it is filed. Every clinical value -- drug, dose unit,
+ * frequency, indication, discontinuation reason -- comes from the catalog, with a documented free
+ * text fallback (structured-data policy).
+ */
 @Component({
   selector: 'his-emr-medications-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent],
+  imports: [
+    InputTextModule,
+    ReactiveFormsModule,
+    ButtonComponent,
+    InputComponent,
+    SlicePipe,
+    SelectModule,
+    TableModule,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <div class="medications-tab">
-      <section>
-        <h2>Active Medications</h2>
-        <p class="medications-tab__hint">Review the active list below before prescribing to avoid duplicates.</p>
-        @if (activeMedications().length === 0) {
-          <p class="medications-tab__empty">No active medications.</p>
-        } @else {
-          <ul class="medications-tab__active-list">
-            @for (medication of activeMedications(); track medication.id) {
-              <li>{{ medication.medicationName }} — {{ medication.dose }}, {{ medication.route }}, {{ medication.frequency }}</li>
-            }
-          </ul>
+      <his-emr-section
+        heading="Active medications"
+        [count]="activeMedications().length"
+        subtitle="Check this list before prescribing"
+      >
+        @if (canPrescribeMedication()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Prescribe' }}
+          </gl-button>
         }
-      </section>
 
-      <section class="medications-tab__form">
-        <h2>Prescribe Medication</h2>
-        @if (encounters().length === 0) {
-          <p class="medications-tab__empty">Open an encounter first before prescribing.</p>
-        } @else {
-          <form [formGroup]="form" (ngSubmit)="prescribe()">
-            <label class="medications-tab__field" for="medications-tab-encounter">
-              Encounter
-              <p-select
-                inputId="medications-tab-encounter"
-                formControlName="encounterId"
-                [options]="encounterOptions()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select encounter..."
+        @if (formOpen()) {
+          @if (encounters().length === 0) {
+            <p class="medications-tab__gap-notice">
+              A prescription belongs to an encounter. Open an encounter for this patient before prescribing.
+            </p>
+          } @else {
+            <form class="medications-tab__inline-form" [formGroup]="form" (ngSubmit)="prescribe()">
+              <label class="medications-tab__field" for="medications-tab-encounter">
+                Encounter
+                <p-select
+                  inputId="medications-tab-encounter"
+                  formControlName="encounterId"
+                  [options]="encounterOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select encounter..."
+                />
+              </label>
+
+              <his-emr-clinical-lookup
+                [source]="medicationSource"
+                label="Medication"
+                [required]="true"
+                [item]="medicationItem()"
+                (itemChange)="medicationItem.set($event)"
               />
-            </label>
+              @if (!medicationItem()) {
+                <gl-input label="Medication Name (other — not in formulary)" formControlName="medicationName" />
+                <gl-input label="Generic Name" formControlName="genericName" />
+                <gl-input label="Strength" formControlName="strength" />
+              }
 
-            <his-emr-clinical-lookup [source]="medicationSource" label="Medication" [required]="true"
-              [item]="medicationItem()" (itemChange)="medicationItem.set($event)" />
-            @if (!medicationItem()) {
-              <gl-input label="Medication Name (other — not in formulary)" formControlName="medicationName" />
-              <gl-input label="Generic Name" formControlName="genericName" />
-              <gl-input label="Strength" formControlName="strength" />
-            }
+              @if (duplicateWarning(); as warning) {
+                <p class="medications-tab__gap-notice">{{ warning }}</p>
+              }
 
-            <label class="medications-tab__field">
-              Dose Value
-              <input pInputText type="number" min="0" step="any" formControlName="doseValue" />
-            </label>
-            <his-emr-clinical-lookup [source]="doseUnitSource" label="Dose Unit"
-              [item]="doseUnitItem()" (itemChange)="doseUnitItem.set($event)" />
-            @if (!doseUnitItem()) {
-              <gl-input label="Dose (other — free text)" formControlName="dose" />
-            }
+              <label class="medications-tab__field">
+                Dose Value
+                <input pInputText type="number" min="0" step="any" formControlName="doseValue" />
+              </label>
+              <his-emr-clinical-lookup
+                [source]="doseUnitSource"
+                label="Dose Unit"
+                [item]="doseUnitItem()"
+                (itemChange)="doseUnitItem.set($event)"
+              />
+              @if (!doseUnitItem()) {
+                <gl-input label="Dose (other — free text)" formControlName="dose" />
+              }
 
-            <label class="medications-tab__field" for="medications-tab-route">
-              Route
-              <p-select inputId="medications-tab-route" formControlName="route" [options]="routeOptions" />
-            </label>
+              <label class="medications-tab__field" for="medications-tab-route">
+                Route
+                <p-select inputId="medications-tab-route" formControlName="route" [options]="routeOptions" />
+              </label>
 
-            <his-emr-clinical-lookup [source]="frequencySource" label="Frequency" [required]="true"
-              [item]="frequencyItem()" (itemChange)="frequencyItem.set($event)" />
-            @if (!frequencyItem()) {
-              <gl-input label="Frequency (other — free text)" formControlName="frequency" />
-            }
+              <his-emr-clinical-lookup
+                [source]="frequencySource"
+                label="Frequency"
+                [required]="true"
+                [item]="frequencyItem()"
+                (itemChange)="frequencyItem.set($event)"
+              />
+              @if (!frequencyItem()) {
+                <gl-input label="Frequency (other — free text)" formControlName="frequency" />
+              }
 
-            <label class="medications-tab__field">
-              Duration (days)
-              <input pInputText type="number" min="1" step="1" formControlName="durationDays" />
-            </label>
+              <label class="medications-tab__field">
+                Duration (days)
+                <input pInputText type="number" min="1" step="1" formControlName="durationDays" />
+              </label>
 
-            <label class="medications-tab__field">
-              Start Date
-              <input pInputText type="date" formControlName="startDate" />
-            </label>
+              <label class="medications-tab__field">
+                Start Date
+                <input pInputText type="date" formControlName="startDate" />
+              </label>
 
-            <label class="medications-tab__field" for="medications-tab-source">
-              Setting
-              <p-select inputId="medications-tab-source" formControlName="source" [options]="sourceOptions" />
-            </label>
+              <label class="medications-tab__field" for="medications-tab-source">
+                Setting
+                <p-select inputId="medications-tab-source" formControlName="source" [options]="sourceOptions" />
+              </label>
 
-            <his-emr-clinical-lookup [source]="diagnosisSource" label="Indication (diagnosis)"
-              [item]="indicationItem()" (itemChange)="indicationItem.set($event)" />
-            @if (!indicationItem()) {
-              <gl-input label="Indication (other — free text)" formControlName="indication" />
-            }
-            <gl-input label="Instructions" formControlName="instructions" />
+              <his-emr-clinical-lookup
+                [source]="diagnosisSource"
+                label="Indication (diagnosis)"
+                [item]="indicationItem()"
+                (itemChange)="indicationItem.set($event)"
+              />
+              @if (!indicationItem()) {
+                <gl-input label="Indication (other — free text)" formControlName="indication" />
+              }
+              <gl-input label="Instructions" formControlName="instructions" />
 
-            <gl-button [loading]="prescribing()" [disabled]="!canPrescribe()" (pressed)="prescribe()">Prescribe</gl-button>
-          </form>
+              <gl-button [loading]="prescribing()" [disabled]="!canPrescribe()" (pressed)="prescribe()">Prescribe</gl-button>
+            </form>
+          }
         }
-      </section>
 
-      <section>
-        <h2>Medication History</h2>
-        @if (loading()) {
-          <p>Loading...</p>
-        } @else if (medications().length === 0) {
-          <p class="medications-tab__empty">No medications recorded.</p>
+        @if (activeMedications().length === 0) {
+          <his-emr-empty
+            message="No active medications."
+            hint="An empty list means nothing is prescribed here — it does not confirm the patient takes nothing at home."
+            [actionLabel]="canPrescribeMedication() && !formOpen() ? 'Prescribe' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="medications()">
+          <p-table [value]="activeMedications()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Start</th><th>Medication</th><th>Dose</th><th>Route</th><th>Frequency</th><th>Status</th><th>Actions</th></tr>
+              <tr>
+                <th>Medication</th>
+                <th>Strength</th>
+                <th>Dose</th>
+                <th>Route</th>
+                <th>Frequency</th>
+                <th>Setting</th>
+                <th>Start</th>
+                <th>End</th>
+                <th>Prescriber</th>
+                <th class="medications-tab__actions-col">Actions</th>
+              </tr>
             </ng-template>
             <ng-template #body let-medication>
               <tr>
-                <td>{{ medication.startDate | slice: 0 : 10 }}</td>
-                <td>{{ medication.medicationName }}</td>
+                <td class="medications-tab__name">{{ medication.medicationName }}</td>
+                <td>{{ medication.strength || '—' }}</td>
                 <td>{{ medication.dose }}</td>
                 <td>{{ medication.route }}</td>
                 <td>{{ medication.frequency }}</td>
-                <td>{{ medication.status }}</td>
-                <td>
-                  @if (medication.status === 'Active' || medication.status === 'OnHold') {
-                    <gl-button variant="secondary" (pressed)="openAdvanceForm(medication)">Advance</gl-button>
+                <td>{{ medication.source }}</td>
+                <td>{{ medication.startDate | slice: 0 : 10 }}</td>
+                <td>{{ medication.endDate ? (medication.endDate | slice: 0 : 10) : '—' }}</td>
+                <td>{{ medication.prescriberName || '—' }}</td>
+                <td class="medications-tab__actions-col">
+                  @if (canPrescribeMedication()) {
+                    <gl-button variant="secondary" (pressed)="hold(medication)">Hold</gl-button>
+                    <gl-button variant="secondary" (pressed)="openAdvanceForm(medication)">Change status</gl-button>
                     <gl-button variant="danger" (pressed)="openDiscontinueForm(medication)">Discontinue</gl-button>
                   }
                 </td>
               </tr>
             </ng-template>
           </p-table>
-          @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+        }
+      </his-emr-section>
+
+      @if (heldMedications().length > 0) {
+        <his-emr-section heading="On hold" [count]="heldMedications().length">
+          <p-table [value]="heldMedications()" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>Medication</th>
+                <th>Dose</th>
+                <th>Route</th>
+                <th>Frequency</th>
+                <th>Status</th>
+                <th class="medications-tab__actions-col">Actions</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-medication>
+              <tr class="gl-row--warning">
+                <td class="medications-tab__name">{{ medication.medicationName }}</td>
+                <td>{{ medication.dose }}</td>
+                <td>{{ medication.route }}</td>
+                <td>{{ medication.frequency }}</td>
+                <td><his-emr-status-badge [value]="medication.status" /></td>
+                <td class="medications-tab__actions-col">
+                  @if (canPrescribeMedication()) {
+                    <gl-button variant="secondary" (pressed)="resume(medication)">Resume</gl-button>
+                    <gl-button variant="danger" (pressed)="openDiscontinueForm(medication)">Discontinue</gl-button>
+                  }
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </his-emr-section>
+      }
+
+      <his-emr-section heading="Medication history" [count]="historicalMedications().length">
+        <gl-button section-actions variant="secondary" (pressed)="showHistory.set(!showHistory())">
+          {{ showHistory() ? 'Hide' : 'Show' }}
+        </gl-button>
+        @if (showHistory()) {
+          @if (loading() && medications().length === 0) {
+            <p class="medications-tab__meta">Loading medication history…</p>
+          } @else if (historicalMedications().length === 0) {
+            <his-emr-empty message="No completed, cancelled or discontinued medications." />
+          } @else {
+            <p-table [value]="historicalMedications()" styleClass="gl-dense">
+              <ng-template #header>
+                <tr>
+                  <th>Medication</th>
+                  <th>Dose</th>
+                  <th>Route</th>
+                  <th>Frequency</th>
+                  <th>Start</th>
+                  <th>End</th>
+                  <th>Status</th>
+                  <th>Reason</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-medication>
+                <tr class="gl-row--inactive">
+                  <td>{{ medication.medicationName }}</td>
+                  <td>{{ medication.dose }}</td>
+                  <td>{{ medication.route }}</td>
+                  <td>{{ medication.frequency }}</td>
+                  <td>{{ medication.startDate | slice: 0 : 10 }}</td>
+                  <td>{{ medication.endDate ? (medication.endDate | slice: 0 : 10) : '—' }}</td>
+                  <td><his-emr-status-badge [value]="medication.status" /></td>
+                  <td>{{ medication.discontinuationReason || '—' }}</td>
+                </tr>
+              </ng-template>
+            </p-table>
+            @if (hasMore()) {
+              <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older medications</gl-button>
+            }
           }
         }
-      </section>
+      </his-emr-section>
 
       @if (advancingOrder(); as medication) {
-        <section class="medications-tab__inline-form">
-          <h3>Advance Status</h3>
-          <form [formGroup]="advanceForm" (ngSubmit)="submitAdvance(medication.id)">
+        <his-emr-section [heading]="'Change status — ' + medication.medicationName">
+          <form class="medications-tab__inline-form" [formGroup]="advanceForm" (ngSubmit)="submitAdvance(medication.id)">
             <label class="medications-tab__field" for="medications-tab-target-status">
               Target Status
               <p-select inputId="medications-tab-target-status" formControlName="targetStatus" [options]="forwardStatusOptions" />
@@ -159,22 +292,33 @@ import { EncounterService } from '../../encounters/encounter.service';
             <gl-button [loading]="transitioning()" (pressed)="submitAdvance(medication.id)">Submit</gl-button>
             <gl-button variant="secondary" (pressed)="advancingOrder.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
 
       @if (discontinuingOrder(); as medication) {
-        <section class="medications-tab__inline-form">
-          <h3>Discontinue Medication</h3>
-          <form [formGroup]="discontinueForm" (ngSubmit)="submitDiscontinue(medication.id)">
-            <his-emr-clinical-lookup [source]="discontinueReasonSource" label="Reason" [required]="true"
-              [item]="discontinueReasonItem()" (itemChange)="discontinueReasonItem.set($event)" />
+        <his-emr-section [heading]="'Discontinue — ' + medication.medicationName">
+          <form class="medications-tab__inline-form" [formGroup]="discontinueForm" (ngSubmit)="submitDiscontinue(medication.id)">
+            <his-emr-clinical-lookup
+              [source]="discontinueReasonSource"
+              label="Reason"
+              [required]="true"
+              [item]="discontinueReasonItem()"
+              (itemChange)="discontinueReasonItem.set($event)"
+            />
             @if (!discontinueReasonItem()) {
               <gl-input label="Reason (other — free text)" formControlName="reason" />
             }
-            <gl-button [loading]="transitioning()" [disabled]="!canDiscontinue()" (pressed)="submitDiscontinue(medication.id)">Submit</gl-button>
+            <gl-button
+              variant="danger"
+              [loading]="transitioning()"
+              [disabled]="!canDiscontinue()"
+              (pressed)="submitDiscontinue(medication.id)"
+            >
+              Discontinue
+            </gl-button>
             <gl-button variant="secondary" (pressed)="discontinuingOrder.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
     </div>
   `,
@@ -185,6 +329,7 @@ export class MedicationsTabComponent implements OnInit {
   private readonly medicationService = inject(MedicationOrderService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly medications = signal<MedicationOrder[]>([]);
@@ -194,9 +339,39 @@ export class MedicationsTabComponent implements OnInit {
   protected readonly prescribing = signal(false);
   protected readonly transitioning = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly showHistory = signal(false);
 
   protected readonly advancingOrder = signal<MedicationOrder | null>(null);
   protected readonly discontinuingOrder = signal<MedicationOrder | null>(null);
+
+  protected readonly canPrescribeMedication = computed(() => this.permissionService.hasPermission('emr:medications:write'));
+
+  protected readonly heldMedications = computed(() =>
+    this.medications().filter((medication) => medication.status === 'OnHold'),
+  );
+
+  protected readonly historicalMedications = computed(() =>
+    this.medications().filter((medication) => HISTORICAL_STATUSES.has(medication.status)),
+  );
+
+  /** Warns while prescribing, not after filing, when the drug is already on the active list. */
+  protected readonly duplicateWarning = computed(() => {
+    const name = (this.medicationItem()?.nameEn ?? this.form.getRawValue().medicationName).trim().toLowerCase();
+
+    if (name.length === 0) {
+      return null;
+    }
+
+    const existing = this.activeMedications().find(
+      (medication) =>
+        medication.medicationName.toLowerCase() === name || (medication.genericName ?? '').toLowerCase() === name,
+    );
+
+    return existing
+      ? `${existing.medicationName} is already active (${existing.dose}, ${existing.frequency}). Confirm this is not a duplicate.`
+      : null;
+  });
 
   protected readonly routeOptions = MEDICATION_ROUTE_OPTIONS;
 
@@ -214,7 +389,10 @@ export class MedicationsTabComponent implements OnInit {
   protected readonly forwardStatusOptions = MEDICATION_FORWARD_STATUS_OPTIONS;
 
   protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+    this.encounters().map((encounter) => ({
+      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+      value: encounter.id,
+    })),
   );
 
   private nextCursor: string | null = null;
@@ -252,7 +430,14 @@ export class MedicationsTabComponent implements OnInit {
     this.loadActive();
 
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
-      this.encounters.set([...page.items]);
+      const encounters = [...page.items];
+      this.encounters.set(encounters);
+
+      const openEncounter = encounters.find((encounter) => encounter.status === 'InProgress');
+
+      if (openEncounter && !this.form.getRawValue().encounterId) {
+        this.form.patchValue({ encounterId: openEncounter.id });
+      }
     });
   }
 
@@ -318,7 +503,7 @@ export class MedicationsTabComponent implements OnInit {
           this.frequencyItem.set(null);
           this.indicationItem.set(null);
           this.form.reset({
-            encounterId: null,
+            encounterId: value.encounterId,
             medicationName: '',
             genericName: '',
             strength: '',
@@ -328,19 +513,28 @@ export class MedicationsTabComponent implements OnInit {
             frequency: '',
             durationDays: null,
             startDate: new Date().toISOString().slice(0, 10),
-            source: 'Outpatient',
+            source: value.source,
             indication: '',
             instructions: '',
           });
           this.prescribing.set(false);
+          this.formOpen.set(false);
           this.load(true);
           this.loadActive();
         },
         error: () => {
-          this.toastService.error('Failed to prescribe medication.');
+          this.toastService.error('Failed to prescribe. Nothing was saved — review the order and try again.');
           this.prescribing.set(false);
         },
       });
+  }
+
+  protected hold(medication: MedicationOrder): void {
+    this.transition(medication.id, 'OnHold', 'Medication held.');
+  }
+
+  protected resume(medication: MedicationOrder): void {
+    this.transition(medication.id, 'Active', 'Medication resumed.');
   }
 
   protected openAdvanceForm(medication: MedicationOrder): void {
@@ -354,21 +548,7 @@ export class MedicationsTabComponent implements OnInit {
       return;
     }
 
-    this.transitioning.set(true);
-
-    this.medicationService.advanceStatus(id, this.advanceForm.getRawValue().targetStatus).subscribe({
-      next: () => {
-        this.toastService.success('Medication status updated.');
-        this.transitioning.set(false);
-        this.advancingOrder.set(null);
-        this.load(true);
-        this.loadActive();
-      },
-      error: () => {
-        this.toastService.error('Failed to update medication status.');
-        this.transitioning.set(false);
-      },
-    });
+    this.transition(id, this.advanceForm.getRawValue().targetStatus, 'Medication status updated.');
   }
 
   protected openDiscontinueForm(medication: MedicationOrder): void {
@@ -393,14 +573,35 @@ export class MedicationsTabComponent implements OnInit {
         this.toastService.success('Medication discontinued.');
         this.transitioning.set(false);
         this.discontinuingOrder.set(null);
-        this.load(true);
-        this.loadActive();
+        this.refresh();
       },
       error: () => {
-        this.toastService.error('Failed to discontinue medication.');
+        this.toastService.error('Failed to discontinue the medication. No change was saved.');
         this.transitioning.set(false);
       },
     });
+  }
+
+  private transition(id: string, targetStatus: MedicationOrderStatus, successMessage: string): void {
+    this.transitioning.set(true);
+
+    this.medicationService.advanceStatus(id, targetStatus).subscribe({
+      next: () => {
+        this.toastService.success(successMessage);
+        this.transitioning.set(false);
+        this.advancingOrder.set(null);
+        this.refresh();
+      },
+      error: () => {
+        this.toastService.error('Failed to update the medication status. No change was saved.');
+        this.transitioning.set(false);
+      },
+    });
+  }
+
+  private refresh(): void {
+    this.load(true);
+    this.loadActive();
   }
 
   private loadActive(): void {
@@ -431,3 +632,5 @@ export class MedicationsTabComponent implements OnInit {
     });
   }
 }
+
+const HISTORICAL_STATUSES = new Set<MedicationOrderStatus>(['Completed', 'Discontinued', 'Cancelled']);

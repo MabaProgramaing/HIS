@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Emr.DischargeSummaries.Commands;
 using GreenLand.Application.Features.Emr.DischargeSummaries.Queries;
+using GreenLand.Application.Features.Emr.DischargeSummaries.Queries.GetDraftDischargeSummaryWorklist;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -33,6 +34,13 @@ public sealed class DischargeSummariesController(ISender sender) : ControllerBas
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
         => (await sender.Send(new GetDischargeSummaryQuery(id), cancellationToken)).ToActionResult(this);
+
+    [HttpGet("draft-worklist")]
+    public async Task<IActionResult> GetDraftWorklist(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetDraftDischargeSummaryWorklistQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
 
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(Guid patientId, CancellationToken cancellationToken)

@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, output, signal } from '@angular/core';
+import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, ConfirmDialogService, InputComponent, ToastService } from '@greenland/his-shared';
 import {
   ALLERGY_CATEGORY_OPTIONS,
   ALLERGY_CRITICALITY_OPTIONS,
@@ -13,106 +14,202 @@ import {
   AllergyCategory,
   AllergyCriticality,
   AllergySeverity,
+  AllergyStatus,
   AllergyVerificationStatus,
 } from '../../allergies/allergy.models';
 import { AllergyService } from '../../allergies/allergy.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { severityTone } from '../../shared/clinical-status';
 
+/**
+ * Screen 09 -- allergies. Active reactions are the safety-critical half of this screen, so they
+ * lead and carry severity emphasis; inactive and resolved entries stay available but visually
+ * demoted (spec §20, §79). Recording is a deliberate action rather than a permanently open form,
+ * and nothing here deletes: an allergy is resolved, inactivated or marked entered-in-error so the
+ * clinical record keeps its history (spec §78).
+ */
 @Component({
   selector: 'his-emr-allergies-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent],
+  imports: [
+    InputTextModule,
+    ReactiveFormsModule,
+    SlicePipe,
+    ButtonComponent,
+    InputComponent,
+    SelectModule,
+    TableModule,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <div class="allergies-tab">
-      <section class="allergies-tab__form">
-        <h2>Record Allergy</h2>
-        <form [formGroup]="form" (ngSubmit)="record()">
-          <label class="allergies-tab__field" for="allergies-tab-category">
-            Category
-            <p-select inputId="allergies-tab-category" formControlName="category" [options]="categoryOptions" />
-          </label>
+      <his-emr-section heading="Active allergies" [count]="loading() ? null : activeAllergies().length">
+        <gl-button section-actions variant="secondary" (pressed)="toggleForm()">
+          {{ formOpen() ? 'Cancel' : 'Record allergy' }}
+        </gl-button>
 
-          <his-emr-clinical-lookup [source]="allergenSource" label="Allergen" [required]="true"
-            [item]="allergenItem()" (itemChange)="allergenItem.set($event)" />
-          @if (!allergenItem()) {
-            <gl-input label="Allergen (other — not in catalog)" formControlName="allergen" />
-          }
-          <his-emr-clinical-lookup [source]="reactionSource" label="Reaction"
-            [item]="reactionItem()" (itemChange)="reactionItem.set($event)" />
-          @if (!reactionItem()) {
-            <gl-input label="Reaction (other — not in catalog)" formControlName="reactionDescription" />
-          }
+        @if (formOpen()) {
+          <form class="allergies-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
+            <label class="allergies-tab__field" for="allergies-tab-category">
+              Category
+              <p-select inputId="allergies-tab-category" formControlName="category" [options]="categoryOptions" />
+            </label>
 
-          <label class="allergies-tab__field" for="allergies-tab-severity">
-            Severity
-            <p-select inputId="allergies-tab-severity" formControlName="severity" [options]="severityOptions" />
-          </label>
+            <his-emr-clinical-lookup
+              [source]="allergenSource"
+              label="Allergen"
+              [required]="true"
+              [item]="allergenItem()"
+              (itemChange)="allergenItem.set($event)"
+            />
+            @if (!allergenItem()) {
+              <gl-input label="Allergen (other — not in catalog)" formControlName="allergen" />
+            }
 
-          <label class="allergies-tab__field" for="allergies-tab-criticality">
-            Criticality
-            <p-select inputId="allergies-tab-criticality" formControlName="criticality" [options]="criticalityOptions" />
-          </label>
+            <his-emr-clinical-lookup
+              [source]="reactionSource"
+              label="Reaction"
+              [item]="reactionItem()"
+              (itemChange)="reactionItem.set($event)"
+            />
+            @if (!reactionItem()) {
+              <gl-input label="Reaction (other — not in catalog)" formControlName="reactionDescription" />
+            }
 
-          <label class="allergies-tab__field" for="allergies-tab-verification">
-            Verification
-            <p-select inputId="allergies-tab-verification" formControlName="verificationStatus" [options]="verificationOptions" />
-          </label>
+            <label class="allergies-tab__field" for="allergies-tab-severity">
+              Severity
+              <p-select inputId="allergies-tab-severity" formControlName="severity" [options]="severityOptions" />
+            </label>
 
-          <label class="allergies-tab__field">
-            Onset Date
-            <input pInputText type="date" formControlName="onsetDate" />
-          </label>
+            <label class="allergies-tab__field" for="allergies-tab-criticality">
+              Criticality
+              <p-select inputId="allergies-tab-criticality" formControlName="criticality" [options]="criticalityOptions" />
+            </label>
 
-          <gl-input label="Notes" formControlName="notes" />
-          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Allergy</gl-button>
-        </form>
-      </section>
+            <label class="allergies-tab__field" for="allergies-tab-verification">
+              Verification
+              <p-select inputId="allergies-tab-verification" formControlName="verificationStatus" [options]="verificationOptions" />
+            </label>
 
-      <section>
-        <h2>Allergies</h2>
+            <label class="allergies-tab__field">
+              Onset Date
+              <input pInputText type="date" formControlName="onsetDate" />
+            </label>
+
+            <gl-input label="Notes" formControlName="notes" />
+            <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Allergy</gl-button>
+          </form>
+        }
+
         @if (loading()) {
-          <p>Loading...</p>
-        } @else if (allergies().length === 0) {
-          <p class="allergies-tab__empty">No allergies recorded.</p>
+          <p class="allergies-tab__meta">Loading allergies…</p>
+        } @else if (activeAllergies().length === 0) {
+          <his-emr-empty
+            message="No active allergies recorded for this patient."
+            hint="An empty allergy list is not the same as “no known allergies” — confirm with the patient and record what they react to."
+            [actionLabel]="formOpen() ? null : 'Record allergy'"
+            (action)="toggleForm()"
+          />
         } @else {
-          <p-table [value]="allergies()">
+          <p-table [value]="activeAllergies()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Allergen</th><th>Category</th><th>Reaction</th><th>Severity</th><th>Criticality</th><th>Status</th><th>Actions</th></tr>
+              <tr>
+                <th>Allergen</th>
+                <th>Category</th>
+                <th>Reaction</th>
+                <th>Severity</th>
+                <th>Criticality</th>
+                <th>Verification</th>
+                <th>Recorded</th>
+                <th class="allergies-tab__actions-col">Actions</th>
+              </tr>
             </ng-template>
             <ng-template #body let-allergy>
-              <tr [class.allergies-tab__row--critical]="allergy.criticality === 'High'">
-                <td>{{ allergy.allergen }}</td>
+              <tr [class.gl-row--critical]="isSevere(allergy)">
+                <td class="allergies-tab__allergen">{{ allergy.allergen }}</td>
                 <td>{{ allergy.category }}</td>
                 <td>{{ allergy.reactionDescription }}</td>
-                <td>{{ allergy.severity }}</td>
-                <td>{{ allergy.criticality }}</td>
-                <td>{{ allergy.status }}</td>
-                <td>
-                  @if (allergy.status === 'Active') {
-                    <gl-button variant="secondary" (pressed)="resolve(allergy)">Resolve</gl-button>
-                  } @else if (allergy.status === 'Resolved') {
-                    <gl-button variant="secondary" (pressed)="reactivate(allergy)">Reactivate</gl-button>
+                <td><his-emr-status-badge [value]="allergy.severity" kind="severity" /></td>
+                <td><his-emr-status-badge [value]="allergy.criticality" kind="severity" /></td>
+                <td><his-emr-status-badge [value]="allergy.verificationStatus" /></td>
+                <td>{{ allergy.recordedAt | slice: 0 : 10 }}</td>
+                <td class="allergies-tab__actions-col">
+                  @if (allergy.verificationStatus === 'Unconfirmed') {
+                    <gl-button variant="secondary" (pressed)="verify(allergy)">Verify</gl-button>
                   }
+                  <gl-button variant="secondary" (pressed)="resolve(allergy)">Resolve</gl-button>
+                  <gl-button variant="secondary" (pressed)="markEnteredInError(allergy)">Entered in error</gl-button>
                 </td>
               </tr>
             </ng-template>
           </p-table>
         }
-      </section>
+      </his-emr-section>
+
+      @if (pastAllergies().length > 0) {
+        <his-emr-section heading="Resolved / inactive" [count]="pastAllergies().length">
+          <gl-button section-actions variant="secondary" (pressed)="showPast.set(!showPast())">
+            {{ showPast() ? 'Hide' : 'Show' }}
+          </gl-button>
+          @if (showPast()) {
+            <p-table [value]="pastAllergies()" styleClass="gl-dense">
+              <ng-template #header>
+                <tr>
+                  <th>Allergen</th>
+                  <th>Reaction</th>
+                  <th>Severity</th>
+                  <th>Status</th>
+                  <th>Verification</th>
+                  <th>Recorded</th>
+                  <th class="allergies-tab__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-allergy>
+                <tr class="gl-row--inactive">
+                  <td>{{ allergy.allergen }}</td>
+                  <td>{{ allergy.reactionDescription }}</td>
+                  <td><his-emr-status-badge [value]="allergy.severity" kind="severity" /></td>
+                  <td><his-emr-status-badge [value]="allergy.status" /></td>
+                  <td><his-emr-status-badge [value]="allergy.verificationStatus" /></td>
+                  <td>{{ allergy.recordedAt | slice: 0 : 10 }}</td>
+                  <td class="allergies-tab__actions-col">
+                    <gl-button variant="secondary" (pressed)="reactivate(allergy)">Reactivate</gl-button>
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </his-emr-section>
+      }
     </div>
   `,
 })
 export class AllergiesTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
 
+  /** Lets the chart refresh the banner when the allergy list changes (spec §7). */
+  readonly allergiesChanged = output<void>();
+
   private readonly allergyService = inject(AllergyService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly allergies = signal<Allergy[]>([]);
   protected readonly loading = signal(false);
   protected readonly recording = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly showPast = signal(false);
+
+  protected readonly activeAllergies = computed(() => this.allergies().filter((allergy) => allergy.status === 'Active'));
+  protected readonly pastAllergies = computed(() => this.allergies().filter((allergy) => allergy.status !== 'Active'));
 
   protected readonly categoryOptions = ALLERGY_CATEGORY_OPTIONS;
   protected readonly severityOptions = ALLERGY_SEVERITY_OPTIONS;
@@ -137,6 +234,14 @@ export class AllergiesTabComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  protected isSevere(allergy: Allergy): boolean {
+    return severityTone(allergy.severity) === 'danger' || allergy.criticality === 'High';
+  }
+
+  protected toggleForm(): void {
+    this.formOpen.set(!this.formOpen());
   }
 
   protected canRecord(): boolean {
@@ -184,32 +289,77 @@ export class AllergiesTabComponent implements OnInit {
             notes: '',
           });
           this.recording.set(false);
+          this.formOpen.set(false);
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to record allergy.');
+          this.toastService.error('Failed to record allergy. The allergy was not saved — check the details and try again.');
           this.recording.set(false);
         },
       });
   }
 
+  protected verify(allergy: Allergy): void {
+    this.allergyService
+      .updateClinicalDetails(allergy.id, {
+        reactionDescription: allergy.reactionDescription,
+        severity: allergy.severity,
+        criticality: allergy.criticality,
+        verificationStatus: 'Confirmed',
+        notes: allergy.notes,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Allergy verified.');
+          this.load();
+        },
+        error: () => this.toastService.error('Failed to verify the allergy. No change was saved.'),
+      });
+  }
+
+  protected markEnteredInError(allergy: Allergy): void {
+    this.confirmDialogService
+      .confirm({
+        title: 'Mark allergy as entered in error',
+        message: `“${allergy.allergen}” will be inactivated and flagged as entered in error. The record stays on the chart history.`,
+        confirmLabel: 'Mark entered in error',
+        variant: 'danger',
+      })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.allergyService
+          .updateClinicalDetails(allergy.id, {
+            reactionDescription: allergy.reactionDescription,
+            severity: allergy.severity,
+            criticality: allergy.criticality,
+            verificationStatus: 'EnteredInError',
+            notes: allergy.notes,
+          })
+          .subscribe({
+            next: () => this.changeStatus(allergy, 'Inactive', 'Allergy marked as entered in error.'),
+            error: () => this.toastService.error('Failed to update the allergy. No change was saved.'),
+          });
+      });
+  }
+
   protected resolve(allergy: Allergy): void {
-    this.allergyService.changeStatus(allergy.id, 'Resolved').subscribe({
-      next: () => {
-        this.toastService.success('Allergy marked resolved.');
-        this.load();
-      },
-      error: () => this.toastService.error('Failed to update allergy status.'),
-    });
+    this.changeStatus(allergy, 'Resolved', 'Allergy marked resolved.');
   }
 
   protected reactivate(allergy: Allergy): void {
-    this.allergyService.changeStatus(allergy.id, 'Active').subscribe({
+    this.changeStatus(allergy, 'Active', 'Allergy reactivated.');
+  }
+
+  private changeStatus(allergy: Allergy, status: AllergyStatus, successMessage: string): void {
+    this.allergyService.changeStatus(allergy.id, status).subscribe({
       next: () => {
-        this.toastService.success('Allergy reactivated.');
+        this.toastService.success(successMessage);
         this.load();
       },
-      error: () => this.toastService.error('Failed to update allergy status.'),
+      error: () => this.toastService.error('Failed to update the allergy status. No change was saved.'),
     });
   }
 
@@ -220,6 +370,7 @@ export class AllergiesTabComponent implements OnInit {
       next: (allergies) => {
         this.allergies.set(allergies);
         this.loading.set(false);
+        this.allergiesChanged.emit();
       },
       error: () => {
         this.toastService.error('Failed to load allergies.');

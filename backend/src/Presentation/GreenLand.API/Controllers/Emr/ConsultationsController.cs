@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Emr.Consultations.Commands.DeclineConsultat
 using GreenLand.Application.Features.Emr.Consultations.Commands.RequestConsultation;
 using GreenLand.Application.Features.Emr.Consultations.Queries.ListConsultationsForPatient;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Application.Features.Emr.Consultations.Queries.GetPendingConsultationWorklist;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,13 @@ namespace GreenLand.API.Controllers.Emr;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class ConsultationsController(ISender sender) : ControllerBase
 {
+    [HttpGet("pending-worklist")]
+    public async Task<IActionResult> GetPendingWorklist(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPendingConsultationWorklistQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(
         Guid patientId, [FromQuery] ConsultationStatus? status, [FromQuery] Guid? afterId, [FromQuery] int pageSize, CancellationToken cancellationToken)

@@ -11,6 +11,7 @@ using GreenLand.Application.Features.Emr.ClinicalNotes.Queries.GetClinicalNoteBy
 using GreenLand.Application.Features.Emr.ClinicalNotes.Queries.ListClinicalNotesForEncounter;
 using GreenLand.Application.Features.Emr.ClinicalNotes.Queries.ListClinicalNotesForPatient;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Application.Features.Emr.ClinicalNotes.Queries.GetUnsignedNoteWorklist;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,6 +28,13 @@ public sealed class ClinicalNotesController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetClinicalNoteByIdQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("unsigned-worklist")]
+    public async Task<IActionResult> GetUnsignedWorklist(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetUnsignedNoteWorklistQuery(), cancellationToken);
         return result.ToActionResult(this);
     }
 

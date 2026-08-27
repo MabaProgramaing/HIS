@@ -26,6 +26,7 @@ public sealed class GetEncounterByIdQueryHandler(IApplicationDbContext dbContext
                 e.Facility,
                 e.Department,
                 e.ProviderId,
+                null,
                 e.Location,
                 e.Disposition == null ? null : e.Disposition.ToString(),
                 e.DispositionNotes,

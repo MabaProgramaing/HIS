@@ -1,23 +1,32 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { PROCEDURE_OUTCOME_OPTIONS, ProcedureOutcome, ProcedureRecord, ProcedureService } from '../../procedures/procedure.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 @Component({
   selector: 'his-emr-procedures-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="procedures-tab">
-      <section class="procedures-tab__form">
-        <h2>Record Procedure</h2>
-        <form [formGroup]="form" (ngSubmit)="record()">
+      <his-emr-section heading="Procedures" [count]="loading() ? null : procedures().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Record procedure' }}
+          </gl-button>
+        }
+
+        @if (formOpen()) {
+        <form class="procedures-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
           <his-emr-clinical-lookup [source]="procedureSource" label="Procedure" [required]="true"
             [item]="procedureItem()" (itemChange)="procedureItem.set($event)" />
           @if (!procedureItem()) {
@@ -50,31 +59,48 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 
           <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Procedure</gl-button>
         </form>
-      </section>
+        }
 
-      <section>
-        <h2>Procedures</h2>
         @if (loading()) {
-          <p>Loading...</p>
+          <p class="procedures-tab__meta">Loading procedures…</p>
         } @else if (procedures().length === 0) {
-          <p class="procedures-tab__empty">No procedures recorded.</p>
+          <his-emr-empty
+            message="No procedures recorded."
+            hint="Bedside and diagnostic procedures belong here; operative procedures are documented with their surgery."
+            [actionLabel]="canWrite() && !formOpen() ? 'Record procedure' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="procedures()">
+          <p-table [value]="procedures()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Procedure</th><th>Indication</th><th>Outcome</th><th>Complications</th></tr>
+              <tr>
+                <th>Date</th>
+                <th>Procedure</th>
+                <th>Location</th>
+                <th>Indication</th>
+                <th>Outcome</th>
+                <th>Complications</th>
+              </tr>
             </ng-template>
             <ng-template #body let-procedure>
-              <tr>
+              <tr [class.gl-row--warning]="procedure.complications">
                 <td>{{ procedure.performedAt | slice: 0 : 10 }}</td>
-                <td>{{ procedure.procedureName }}</td>
+                <td class="procedures-tab__name">{{ procedure.procedureName }}</td>
+                <td>{{ procedure.location ?? '—' }}</td>
                 <td>{{ procedure.indication ?? '—' }}</td>
-                <td>{{ procedure.outcome ?? '—' }}</td>
+                <td>
+                  @if (procedure.outcome) {
+                    <his-emr-status-badge [value]="procedure.outcome" />
+                  } @else {
+                    —
+                  }
+                </td>
                 <td>{{ procedure.complications ?? '—' }}</td>
               </tr>
             </ng-template>
           </p-table>
         }
-      </section>
+      </his-emr-section>
     </div>
   `,
 })
@@ -83,10 +109,13 @@ export class ProceduresTabComponent implements OnInit {
 
   private readonly procedureService = inject(ProcedureService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly procedures = signal<ProcedureRecord[]>([]);
   protected readonly loading = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:procedures:write'));
   protected readonly recording = signal(false);
 
   protected readonly outcomeOptions = PROCEDURE_OUTCOME_OPTIONS;

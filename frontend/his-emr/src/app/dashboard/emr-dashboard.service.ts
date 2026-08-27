@@ -18,6 +18,12 @@ export interface EmrDashboard {
   unacknowledgedCriticalLabs: number;
   activeClinicalAlerts: number;
   pendingReferrals: number;
+  currentInpatients: number;
+  pendingConsultations: number;
+  unsignedNotes: number;
+  draftDischargeSummaries: number;
+  medicationsDue: number;
+  medicationsOverdue: number;
 }
 
 @Injectable({ providedIn: 'root' })

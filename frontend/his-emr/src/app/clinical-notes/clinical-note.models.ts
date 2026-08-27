@@ -95,3 +95,18 @@ export const CLINICAL_NOTE_TYPE_OPTIONS: ClinicalNoteType[] = [
   'AdmissionNote',
   'SpecialistNote',
 ];
+
+/** A note written but not yet signed, on the cross-patient documentation worklist (spec §58). */
+export interface UnsignedNoteWorklistItem {
+  id: string;
+  patientId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  mrn: string;
+  noteType: ClinicalNoteType;
+  title: string;
+  status: ClinicalNoteStatus;
+  authorId: string;
+  authorName: string | null;
+  authoredAt: string;
+}

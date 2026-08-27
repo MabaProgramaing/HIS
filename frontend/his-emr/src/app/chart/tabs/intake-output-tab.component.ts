@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   INTAKE_CATEGORY_OPTIONS,
   IntakeOutputRecord,
@@ -16,104 +16,191 @@ import {
 import { IntakeOutputRecordService } from '../../intake-output-records/intake-output-record.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
-
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
+interface ShiftTotals {
+  label: string;
+  intakeMl: number;
+  outputMl: number;
+  netMl: number;
+}
+
+/** Standard three-shift hospital day; records are bucketed by the hour they were recorded. */
+const SHIFTS: { label: string; startHour: number; endHour: number }[] = [
+  { label: 'Night (23:00–07:00)', startHour: 23, endHour: 7 },
+  { label: 'Day (07:00–15:00)', startHour: 7, endHour: 15 },
+  { label: 'Evening (15:00–23:00)', startHour: 15, endHour: 23 },
+];
+
+function localDate(value: string): string {
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Screen 29 -- fluid balance. The number that matters is the net balance, so it leads, for one day
+ * at a time and broken down by shift, which is how a balance chart is actually read at handover
+ * (spec §35). The record list below is the audit of how those totals were reached.
+ */
 @Component({
   selector: 'his-emr-intake-output-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, ClinicalLookupComponent],
+  imports: [
+    InputTextModule,
+    ReactiveFormsModule,
+    FormsModule,
+    ButtonComponent,
+    InputComponent,
+    SlicePipe,
+    SelectModule,
+    TableModule,
+    InputNumberModule,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <div class="intake-output-tab">
-      <section class="intake-output-tab__form">
-        <h2>Record Intake/Output</h2>
-        @if (encounters().length === 0) {
-          <p class="intake-output-tab__empty">Open an encounter first before recording intake/output.</p>
-        } @else {
-          <form [formGroup]="form" (ngSubmit)="record()">
-            <label class="intake-output-tab__field" for="io-tab-encounter">
-              Encounter
-              <p-select
-                inputId="io-tab-encounter"
-                formControlName="encounterId"
-                [options]="encounterOptions()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select encounter..."
-              />
-            </label>
+      <his-emr-section heading="Fluid balance" [subtitle]="selectedDateLabel()">
+        <div section-actions class="intake-output-tab__day-controls">
+          <gl-button variant="secondary" (pressed)="shiftDay(-1)">Previous day</gl-button>
+          <input pInputText type="date" [ngModel]="selectedDate()" (ngModelChange)="onDateChange($event)" />
+          <gl-button variant="secondary" (pressed)="shiftDay(1)">Next day</gl-button>
+          @if (canWrite()) {
+            <gl-button variant="secondary" (pressed)="formOpen.set(!formOpen())">
+              {{ formOpen() ? 'Cancel' : 'Record' }}
+            </gl-button>
+          }
+        </div>
 
-            <label class="intake-output-tab__field" for="io-tab-type">
-              Type
-              <p-select inputId="io-tab-type" formControlName="type" [options]="typeOptions" (onChange)="onTypeChange()" />
-            </label>
-
-            <his-emr-clinical-lookup [source]="categorySource" label="Category (catalog)"
-              [item]="categoryItem()" (itemChange)="categoryItem.set($event)" />
-            @if (!categoryItem()) {
-              <label class="intake-output-tab__field" for="io-tab-category">
-                Category (other)
-                <p-select inputId="io-tab-category" formControlName="category" [options]="categoryOptions()" />
+        @if (formOpen()) {
+          @if (encounters().length === 0) {
+            <p class="intake-output-tab__gap-notice">
+              Fluid balance is recorded against an encounter. Open an encounter for this patient first.
+            </p>
+          } @else {
+            <form class="intake-output-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
+              <label class="intake-output-tab__field" for="io-tab-encounter">
+                Encounter
+                <p-select
+                  inputId="io-tab-encounter"
+                  formControlName="encounterId"
+                  [options]="encounterOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select encounter..."
+                />
               </label>
-            }
 
-            <label class="intake-output-tab__field" for="io-tab-amount">
-              Amount (mL)
-              <p-inputnumber inputId="io-tab-amount" formControlName="amountMl" [min]="0" />
-            </label>
+              <label class="intake-output-tab__field" for="io-tab-type">
+                Type
+                <p-select inputId="io-tab-type" formControlName="type" [options]="typeOptions" (onChange)="onTypeChange()" />
+              </label>
 
-            <gl-input label="Notes" formControlName="notes" />
+              <his-emr-clinical-lookup
+                [source]="categorySource"
+                label="Category (catalog)"
+                [item]="categoryItem()"
+                (itemChange)="categoryItem.set($event)"
+              />
+              @if (!categoryItem()) {
+                <label class="intake-output-tab__field" for="io-tab-category">
+                  Category (other)
+                  <p-select inputId="io-tab-category" formControlName="category" [options]="categoryOptions()" />
+                </label>
+              }
 
-            <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record</gl-button>
-          </form>
+              <label class="intake-output-tab__field" for="io-tab-amount">
+                Amount (mL)
+                <p-inputnumber inputId="io-tab-amount" formControlName="amountMl" [min]="0" />
+              </label>
+
+              <gl-input label="Notes" formControlName="notes" />
+
+              <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record</gl-button>
+            </form>
+          }
         }
-      </section>
 
-      <section class="intake-output-tab__totals">
-        <h2>Totals</h2>
-        <form [formGroup]="totalsForm" (ngSubmit)="loadTotals()">
-          <label class="intake-output-tab__field">
-            From
-            <input pInputText type="date" formControlName="from" />
-          </label>
-          <label class="intake-output-tab__field">
-            To
-            <input pInputText type="date" formControlName="to" />
-          </label>
-          <gl-button [loading]="loadingTotals()" (pressed)="loadTotals()">Calculate</gl-button>
-        </form>
-        @if (totals(); as t) {
-          <p>Intake: {{ t.totalIntakeMl }} mL — Output: {{ t.totalOutputMl }} mL — Net: {{ t.netBalanceMl }} mL</p>
-        }
-      </section>
+        <div class="intake-output-tab__balance">
+          <div class="intake-output-tab__balance-metric">
+            <span class="intake-output-tab__balance-label">Intake</span>
+            <span class="intake-output-tab__balance-value">{{ dayTotals().intakeMl }} mL</span>
+          </div>
+          <div class="intake-output-tab__balance-metric">
+            <span class="intake-output-tab__balance-label">Output</span>
+            <span class="intake-output-tab__balance-value">{{ dayTotals().outputMl }} mL</span>
+          </div>
+          <div
+            class="intake-output-tab__balance-metric intake-output-tab__balance-metric--net"
+            [class.intake-output-tab__balance-metric--positive]="dayTotals().netMl > 0"
+            [class.intake-output-tab__balance-metric--negative]="dayTotals().netMl < 0"
+          >
+            <span class="intake-output-tab__balance-label">Net balance</span>
+            <span class="intake-output-tab__balance-value">
+              {{ dayTotals().netMl > 0 ? '+' : '' }}{{ dayTotals().netMl }} mL
+            </span>
+          </div>
+        </div>
 
-      <section>
-        <h2>Records</h2>
-        @if (loading()) {
-          <p>Loading...</p>
-        } @else if (records().length === 0) {
-          <p class="intake-output-tab__empty">No intake/output records.</p>
+        <p-table [value]="shiftTotals()" styleClass="gl-dense">
+          <ng-template #header>
+            <tr>
+              <th>Shift</th>
+              <th>Intake (mL)</th>
+              <th>Output (mL)</th>
+              <th>Net (mL)</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-shift>
+            <tr>
+              <td>{{ shift.label }}</td>
+              <td class="gl-numeric">{{ shift.intakeMl }}</td>
+              <td class="gl-numeric">{{ shift.outputMl }}</td>
+              <td class="gl-numeric">{{ shift.netMl > 0 ? '+' : '' }}{{ shift.netMl }}</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </his-emr-section>
+
+      <his-emr-section heading="Records for this day" [count]="dayRecords().length">
+        @if (loading() && records().length === 0) {
+          <p class="intake-output-tab__meta">Loading fluid balance records…</p>
+        } @else if (dayRecords().length === 0) {
+          <his-emr-empty
+            message="No intake or output recorded for this day."
+            [actionLabel]="canWrite() && !formOpen() ? 'Record' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="records()">
+          <p-table [value]="dayRecords()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Type</th><th>Category</th><th>Amount (mL)</th><th>Notes</th></tr>
+              <tr>
+                <th>Time</th>
+                <th>Type</th>
+                <th>Category</th>
+                <th>Amount (mL)</th>
+                <th>Notes</th>
+              </tr>
             </ng-template>
             <ng-template #body let-record>
               <tr>
-                <td>{{ record.recordedAt | slice: 0 : 16 }}</td>
+                <td>{{ record.recordedAt | slice: 11 : 16 }}</td>
                 <td>{{ record.type }}</td>
                 <td>{{ record.category }}</td>
-                <td>{{ record.amountMl }}</td>
+                <td class="gl-numeric">{{ record.amountMl }}</td>
                 <td>{{ record.notes ?? '—' }}</td>
               </tr>
             </ng-template>
           </p-table>
-          @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
-          }
         }
-      </section>
+        @if (hasMore()) {
+          <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older records</gl-button>
+        }
+      </his-emr-section>
     </div>
   `,
 })
@@ -123,20 +210,54 @@ export class IntakeOutputTabComponent implements OnInit {
   private readonly recordService = inject(IntakeOutputRecordService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly records = signal<IntakeOutputRecord[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
   protected readonly loading = signal(false);
   protected readonly recording = signal(false);
-  protected readonly loadingTotals = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly selectedDate = signal(new Date().toISOString().slice(0, 10));
   protected readonly totals = signal<IntakeOutputTotals | null>(null);
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:intake-output:write'));
 
   protected readonly typeOptions: IntakeOutputType[] = ['Intake', 'Output'];
 
+  protected readonly selectedDateLabel = computed(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return this.selectedDate() === today ? `${this.selectedDate()} (today)` : this.selectedDate();
+  });
+
+  protected readonly dayRecords = computed(() =>
+    this.records()
+      .filter((record) => localDate(record.recordedAt) === this.selectedDate())
+      .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt)),
+  );
+
+  protected readonly dayTotals = computed<ShiftTotals>(() => this.sum(this.dayRecords(), 'Day total'));
+
+  protected readonly shiftTotals = computed<ShiftTotals[]>(() =>
+    SHIFTS.map((shift) =>
+      this.sum(
+        this.dayRecords().filter((record) => {
+          const hour = new Date(record.recordedAt).getHours();
+          return shift.startHour < shift.endHour
+            ? hour >= shift.startHour && hour < shift.endHour
+            : hour >= shift.startHour || hour < shift.endHour;
+        }),
+        shift.label,
+      ),
+    ),
+  );
+
   protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+    this.encounters().map((encounter) => ({
+      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+      value: encounter.id,
+    })),
   );
 
   protected readonly categoryOptions = signal<string[]>(INTAKE_CATEGORY_OPTIONS);
@@ -153,17 +274,29 @@ export class IntakeOutputTabComponent implements OnInit {
     notes: [''],
   });
 
-  protected readonly totalsForm = this.formBuilder.nonNullable.group({
-    from: [new Date().toISOString().slice(0, 10)],
-    to: [new Date().toISOString().slice(0, 10)],
-  });
-
   ngOnInit(): void {
     this.load(true);
 
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
-      this.encounters.set([...page.items]);
+      const encounters = [...page.items];
+      this.encounters.set(encounters);
+
+      const openEncounter = encounters.find((encounter) => encounter.status === 'InProgress');
+
+      if (openEncounter && !this.form.getRawValue().encounterId) {
+        this.form.patchValue({ encounterId: openEncounter.id });
+      }
     });
+  }
+
+  protected shiftDay(days: number): void {
+    const date = new Date(`${this.selectedDate()}T00:00:00`);
+    date.setDate(date.getDate() + days);
+    this.selectedDate.set(date.toISOString().slice(0, 10));
+  }
+
+  protected onDateChange(value: string): void {
+    this.selectedDate.set(value);
   }
 
   protected loadMore(): void {
@@ -204,40 +337,21 @@ export class IntakeOutputTabComponent implements OnInit {
         next: () => {
           this.toastService.success('Intake/output recorded.');
           this.categoryItem.set(null);
-          this.form.reset({ encounterId: null, type: 'Intake', category: 'Oral', amountMl: 0, notes: '' });
-          this.categoryOptions.set(INTAKE_CATEGORY_OPTIONS);
+          this.form.reset({ encounterId: value.encounterId, type: value.type, category: value.category, amountMl: 0, notes: '' });
           this.recording.set(false);
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to record intake/output.');
+          this.toastService.error('Failed to record intake/output. Nothing was saved.');
           this.recording.set(false);
         },
       });
   }
 
-  protected loadTotals(): void {
-    const value = this.totalsForm.getRawValue();
-
-    if (!value.from || !value.to) {
-      return;
-    }
-
-    this.loadingTotals.set(true);
-
-    const from = new Date(`${value.from}T00:00:00Z`).toISOString();
-    const to = new Date(`${value.to}T23:59:59Z`).toISOString();
-
-    this.recordService.getTotals(this.patientId, from, to).subscribe({
-      next: (totals) => {
-        this.totals.set(totals);
-        this.loadingTotals.set(false);
-      },
-      error: () => {
-        this.toastService.error('Failed to calculate totals.');
-        this.loadingTotals.set(false);
-      },
-    });
+  private sum(records: IntakeOutputRecord[], label: string): ShiftTotals {
+    const intakeMl = records.filter((record) => record.type === 'Intake').reduce((total, record) => total + record.amountMl, 0);
+    const outputMl = records.filter((record) => record.type === 'Output').reduce((total, record) => total + record.amountMl, 0);
+    return { label, intakeMl, outputMl, netMl: intakeMl - outputMl };
   }
 
   private load(reset: boolean): void {

@@ -1,14 +1,47 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, SimpleChartComponent, SimpleChartDatum, SkeletonComponent, ToastService } from '@greenland/his-shared';
+import { Router, RouterLink } from '@angular/router';
+import {
+  AppShellLayoutComponent,
+  ButtonComponent,
+  PermissionService,
+  SimpleChartComponent,
+  SimpleChartDatum,
+  SkeletonComponent,
+  ToastService,
+} from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
+import { SectionCardComponent } from '../shared/section-card.component';
 import { EmrDashboard, EncounterTrendPoint, EmrDashboardService } from './emr-dashboard.service';
 
-/** Cross-patient operational counts: today's workload plus the open safety follow-ups. */
+interface DashboardMetric {
+  label: string;
+  hint: string;
+  value: number;
+  route: string | null;
+  permission: string;
+  attention: boolean;
+}
+
+/**
+ * Screen 01 -- the clinical dashboard. Every tile is the size of a worklist the user can open, and
+ * tiles the user has no permission to act on are not shown at all, so a nurse and a physician each
+ * see the work that is actually theirs (spec §12, §33).
+ *
+ * Grouped into what needs a clinical decision now (safety), what is outstanding (documentation and
+ * requests), and what the department looks like today.
+ */
 @Component({
   selector: 'his-emr-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, SimpleChartComponent, SkeletonComponent, RouterLink, EmrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    SimpleChartComponent,
+    SkeletonComponent,
+    RouterLink,
+    EmrNavComponent,
+    SectionCardComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -17,62 +50,72 @@ import { EmrDashboard, EncounterTrendPoint, EmrDashboardService } from './emr-da
 
       <div class="emr-dashboard">
         <header class="emr-dashboard__header">
-          <h1>EMR Dashboard</h1>
-          <gl-button routerLink="/patients">Open Patients</gl-button>
+          <h1>Clinical Dashboard</h1>
+          <gl-button routerLink="/patients">Patient search</gl-button>
         </header>
 
         @if (loading()) {
           <gl-skeleton />
-        } @else if (dashboard(); as d) {
-          <div class="emr-dashboard__stats">
-            <section class="emr-dashboard__stat">
-              <span class="emr-dashboard__stat-value">{{ d.totalActivePatients }}</span>
-              <span class="emr-dashboard__stat-label">Active Patients</span>
-              <span class="emr-dashboard__stat-hint">Registered and currently active</span>
-            </section>
+        } @else if (dashboard()) {
+          @if (needsAttention().length > 0) {
+            <his-emr-section heading="Needs attention now">
+              <div class="emr-dashboard__stats">
+                @for (metric of needsAttention(); track metric.label) {
+                  <button
+                    type="button"
+                    class="emr-dashboard__stat"
+                    [class.emr-dashboard__stat--attention]="metric.attention"
+                    [disabled]="!metric.route"
+                    (click)="open(metric)"
+                  >
+                    <span class="emr-dashboard__stat-value">{{ metric.value }}</span>
+                    <span class="emr-dashboard__stat-label">{{ metric.label }}</span>
+                    <span class="emr-dashboard__stat-hint">{{ metric.hint }}</span>
+                  </button>
+                }
+              </div>
+            </his-emr-section>
+          }
 
-            <section class="emr-dashboard__stat emr-dashboard__stat--link" routerLink="/open-encounters">
-              <span class="emr-dashboard__stat-value">{{ d.encountersInProgress }}</span>
-              <span class="emr-dashboard__stat-label">Encounters In Progress</span>
-              <span class="emr-dashboard__stat-hint">Open the board to see who is in the house</span>
-            </section>
+          @if (outstandingWork().length > 0) {
+            <his-emr-section heading="Outstanding clinical work">
+              <div class="emr-dashboard__stats">
+                @for (metric of outstandingWork(); track metric.label) {
+                  <button
+                    type="button"
+                    class="emr-dashboard__stat"
+                    [class.emr-dashboard__stat--attention]="metric.attention"
+                    [disabled]="!metric.route"
+                    (click)="open(metric)"
+                  >
+                    <span class="emr-dashboard__stat-value">{{ metric.value }}</span>
+                    <span class="emr-dashboard__stat-label">{{ metric.label }}</span>
+                    <span class="emr-dashboard__stat-hint">{{ metric.hint }}</span>
+                  </button>
+                }
+              </div>
+            </his-emr-section>
+          }
 
-            <section class="emr-dashboard__stat">
-              <span class="emr-dashboard__stat-value">{{ d.encountersStartedToday }}</span>
-              <span class="emr-dashboard__stat-label">Encounters Today</span>
-              <span class="emr-dashboard__stat-hint">Started since midnight (UTC)</span>
-            </section>
-
-            <section
-              class="emr-dashboard__stat emr-dashboard__stat--link"
-              [class.emr-dashboard__stat--attention]="d.unacknowledgedCriticalLabs > 0"
-              routerLink="/critical-labs"
-            >
-              <span class="emr-dashboard__stat-value">{{ d.unacknowledgedCriticalLabs }}</span>
-              <span class="emr-dashboard__stat-label">Critical Labs Awaiting Acknowledgement</span>
-              <span class="emr-dashboard__stat-hint">Open the worklist to acknowledge them</span>
-            </section>
-
-            <section
-              class="emr-dashboard__stat emr-dashboard__stat--link"
-              [class.emr-dashboard__stat--attention]="d.activeClinicalAlerts > 0"
-              routerLink="/active-alerts"
-            >
-              <span class="emr-dashboard__stat-value">{{ d.activeClinicalAlerts }}</span>
-              <span class="emr-dashboard__stat-label">Active Clinical Alerts</span>
-              <span class="emr-dashboard__stat-hint">Open the worklist to respond to them</span>
-            </section>
-
-            <section class="emr-dashboard__stat emr-dashboard__stat--link" routerLink="/pending-referrals">
-              <span class="emr-dashboard__stat-value">{{ d.pendingReferrals }}</span>
-              <span class="emr-dashboard__stat-label">Pending Referrals</span>
-              <span class="emr-dashboard__stat-hint">Open the worklist to decide on them</span>
-            </section>
-          </div>
+          <his-emr-section heading="Department today">
+            <div class="emr-dashboard__stats">
+              @for (metric of departmentToday(); track metric.label) {
+                <button
+                  type="button"
+                  class="emr-dashboard__stat"
+                  [disabled]="!metric.route"
+                  (click)="open(metric)"
+                >
+                  <span class="emr-dashboard__stat-value">{{ metric.value }}</span>
+                  <span class="emr-dashboard__stat-label">{{ metric.label }}</span>
+                  <span class="emr-dashboard__stat-hint">{{ metric.hint }}</span>
+                </button>
+              }
+            </div>
+          </his-emr-section>
         }
 
-        <section class="emr-dashboard__trend">
-          <h2 class="emr-dashboard__trend-title">Encounters — last 14 days</h2>
+        <his-emr-section heading="Encounters — last 14 days">
           @if (loadingTrend()) {
             <gl-skeleton />
           } @else if (trendData().length === 0) {
@@ -82,14 +125,16 @@ import { EmrDashboard, EncounterTrendPoint, EmrDashboardService } from './emr-da
               <gl-simple-chart type="line" [data]="trendData()" label="Encounters" ariaLabel="Encounters per day trend chart" />
             </div>
           }
-        </section>
+        </his-emr-section>
       </div>
     </gl-app-shell-layout>
   `,
 })
 export class EmrDashboardPage {
   private readonly dashboardService = inject(EmrDashboardService);
+  private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
 
   protected readonly dashboard = signal<EmrDashboard | null>(null);
   protected readonly loading = signal(true);
@@ -100,6 +145,117 @@ export class EmrDashboardPage {
     this.trendPoints().map((point) => ({ label: point.date.slice(5), value: point.count })),
   );
 
+  protected readonly needsAttention = computed(() =>
+    this.visible([
+      {
+        label: 'Critical results awaiting acknowledgement',
+        hint: 'Open the worklist to acknowledge them',
+        value: this.dashboard()?.unacknowledgedCriticalLabs ?? 0,
+        route: '/critical-labs',
+        permission: 'emr:lab-results:read',
+        attention: (this.dashboard()?.unacknowledgedCriticalLabs ?? 0) > 0,
+      },
+      {
+        label: 'Active clinical alerts',
+        hint: 'Open the worklist to respond to them',
+        value: this.dashboard()?.activeClinicalAlerts ?? 0,
+        route: '/active-alerts',
+        permission: 'emr:alerts:read',
+        attention: (this.dashboard()?.activeClinicalAlerts ?? 0) > 0,
+      },
+      {
+        label: 'Medications overdue',
+        hint: 'Doses past their scheduled time',
+        value: this.dashboard()?.medicationsOverdue ?? 0,
+        route: '/medications-due',
+        permission: 'emr:mar:read',
+        attention: (this.dashboard()?.medicationsOverdue ?? 0) > 0,
+      },
+      {
+        label: 'Medications due within the hour',
+        hint: 'The next medication round',
+        value: this.dashboard()?.medicationsDue ?? 0,
+        route: '/medications-due',
+        permission: 'emr:mar:read',
+        attention: false,
+      },
+    ]),
+  );
+
+  protected readonly outstandingWork = computed(() =>
+    this.visible([
+      {
+        label: 'Unsigned notes',
+        hint: 'Documentation written but not signed',
+        value: this.dashboard()?.unsignedNotes ?? 0,
+        route: '/unsigned-notes',
+        permission: 'emr:clinical-notes:read',
+        attention: false,
+      },
+      {
+        label: 'Pending consultations',
+        hint: 'Clinical questions awaiting an answer',
+        value: this.dashboard()?.pendingConsultations ?? 0,
+        route: '/pending-consultations',
+        permission: 'emr:consultations:read',
+        attention: false,
+      },
+      {
+        label: 'Pending referrals',
+        hint: 'Open the worklist to decide on them',
+        value: this.dashboard()?.pendingReferrals ?? 0,
+        route: '/pending-referrals',
+        permission: 'emr:referrals:read',
+        attention: false,
+      },
+      {
+        label: 'Draft discharge summaries',
+        hint: 'Started but never finalised',
+        value: this.dashboard()?.draftDischargeSummaries ?? 0,
+        route: '/draft-discharge-summaries',
+        permission: 'emr:discharge:read',
+        attention: false,
+      },
+    ]),
+  );
+
+  protected readonly departmentToday = computed(() =>
+    this.visible([
+      {
+        label: 'Current inpatients',
+        hint: 'Open the ward board',
+        value: this.dashboard()?.currentInpatients ?? 0,
+        route: '/ward-board',
+        permission: 'emr:adt:read',
+        attention: false,
+      },
+      {
+        label: 'Encounters in progress',
+        hint: 'Open the board to see who is in the house',
+        value: this.dashboard()?.encountersInProgress ?? 0,
+        route: '/open-encounters',
+        permission: 'emr:encounters:read',
+        attention: false,
+      },
+      {
+        label: 'Encounters started today',
+        hint: 'Since midnight (UTC)',
+        value: this.dashboard()?.encountersStartedToday ?? 0,
+        route: '/open-encounters',
+        permission: 'emr:encounters:read',
+        attention: false,
+      },
+      {
+        label: 'Active patients',
+        hint: 'Registered and currently active',
+        value: this.dashboard()?.totalActivePatients ?? 0,
+        route: '/patients',
+        permission: 'emr:patients:read',
+        attention: false,
+      },
+    ]),
+  );
+
   constructor() {
     this.dashboardService.get().subscribe({
       next: (dashboard) => {
@@ -107,7 +263,7 @@ export class EmrDashboardPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the EMR dashboard.');
+        this.toastService.error('Failed to load the clinical dashboard.');
         this.loading.set(false);
       },
     });
@@ -121,5 +277,15 @@ export class EmrDashboardPage {
         this.loadingTrend.set(false);
       },
     });
+  }
+
+  protected open(metric: DashboardMetric): void {
+    if (metric.route) {
+      this.router.navigate([metric.route]);
+    }
+  }
+
+  private visible(metrics: DashboardMetric[]): DashboardMetric[] {
+    return metrics.filter((metric) => this.permissionService.hasPermission(metric.permission));
   }
 }

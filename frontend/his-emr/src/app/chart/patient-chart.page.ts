@@ -1,9 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { TabsModule } from 'primeng/tabs';
-import { AppShellLayoutComponent, ButtonComponent, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ButtonComponent,
+  PermissionService,
+  PrintableDocumentComponent,
+  ToastService,
+} from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { calculateAge, fullName, Patient } from '../patients/patient.models';
 import { PatientService } from '../patients/patient.service';
@@ -16,6 +21,8 @@ import { MedicationOrderService } from '../medication-orders/medication-order.se
 import { VitalSigns } from '../vital-signs/vital-signs.models';
 import { VitalSignsService } from '../vital-signs/vital-signs.service';
 import { PatientHeaderComponent } from './patient-header.component';
+import { PatientChartContext } from './patient-chart-context.models';
+import { CHART_GROUPS, ChartTab, groupForTab, isChartTab } from './chart-navigation';
 import { OverviewTabComponent } from './tabs/overview-tab.component';
 import { EncountersTabComponent } from './tabs/encounters-tab.component';
 import { ProblemsTabComponent } from './tabs/problems-tab.component';
@@ -52,47 +59,10 @@ import { FollowUpsTabComponent } from './tabs/follow-ups-tab.component';
 import { DischargeTabComponent } from './tabs/discharge-tab.component';
 import { TriageTabComponent } from './tabs/triage-tab.component';
 
-type ChartTab =
-  | 'overview'
-  | 'timeline'
-  | 'encounters'
-  | 'problems'
-  | 'diagnoses'
-  | 'history'
-  | 'anatomicalMap'
-  | 'clinicalNotes'
-  | 'allergies'
-  | 'vitals'
-  | 'assessments'
-  | 'orders'
-  | 'labResults'
-  | 'imaging'
-  | 'pathology'
-  | 'medications'
-  | 'medicationReconciliation'
-  | 'carePlans'
-  | 'intakeOutput'
-  | 'woundAssessments'
-  | 'referrals'
-  | 'consultations'
-  | 'documents'
-  | 'pregnancy'
-  | 'alerts'
-  | 'admissions'
-  | 'mar'
-  | 'procedures'
-  | 'immunizations'
-  | 'devices'
-  | 'consents'
-  | 'followUps'
-  | 'discharge'
-  | 'triage'
-  | 'fhirExport';
-
 /**
- * The Patient Clinical Chart -- the clinician's main workspace (Master EMR Spec §6). Each tab
- * loads its own data lazily on first activation rather than the chart loading everything up
- * front (spec §8/§98 -- do not query the entire patient history in one request).
+ * The patient chart -- the clinician's workspace. The banner and its clinical context load first
+ * and stay pinned; each clinical area loads its own data only once its tab is opened, so opening a
+ * chart never pulls the patient's whole lifetime record (Master EMR Spec §8, §89).
  */
 @Component({
   selector: 'his-emr-patient-chart-page',
@@ -102,7 +72,6 @@ type ChartTab =
     ButtonComponent,
     PrintableDocumentComponent,
     SlicePipe,
-    TabsModule,
     EmrNavComponent,
     PatientHeaderComponent,
     OverviewTabComponent,
@@ -148,12 +117,45 @@ type ChartTab =
       </div>
 
       <div class="patient-chart">
-        <div class="no-print">
-          <his-emr-patient-header [patient]="patient()" />
-        </div>
+        <div class="patient-chart__sticky no-print">
+          <his-emr-patient-header
+            [patient]="patient()"
+            [context]="chartContext()"
+            [loadingContext]="loadingContext()"
+            (openTab)="openTab($event)"
+          />
 
-        <div class="patient-chart__toolbar no-print">
-          <gl-button variant="secondary" [loading]="preparingSummary()" (pressed)="printSummary()">Print Summary</gl-button>
+          <nav class="chart-nav" aria-label="Chart areas">
+            <div class="chart-nav__groups" role="tablist">
+              @for (group of groups(); track group.key) {
+                <button
+                  type="button"
+                  role="tab"
+                  class="chart-nav__group"
+                  [class.chart-nav__group--active]="group.key === activeGroup()"
+                  [attr.aria-selected]="group.key === activeGroup()"
+                  (click)="openGroup(group.key)"
+                >
+                  {{ group.label }}
+                </button>
+              }
+            </div>
+            <gl-button variant="secondary" [loading]="preparingSummary()" (pressed)="printSummary()">Print Summary</gl-button>
+          </nav>
+
+          <nav class="chart-nav__tabs" aria-label="Chart sections">
+            @for (tab of visibleTabs(); track tab.key) {
+              <button
+                type="button"
+                class="chart-nav__tab"
+                [class.chart-nav__tab--active]="tab.key === activeTab()"
+                [attr.aria-current]="tab.key === activeTab() ? 'page' : null"
+                (click)="openTab(tab.key)"
+              >
+                {{ tab.label }}
+              </button>
+            }
+          </nav>
         </div>
 
         @if (patient(); as p) {
@@ -231,18 +233,10 @@ type ChartTab =
         }
 
         @if (patientId; as id) {
-          <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="patient-chart__tabs no-print">
-            <p-tablist>
-              @for (tab of tabs; track tab.key) {
-                <p-tab [value]="tab.key">{{ tab.label }}</p-tab>
-              }
-            </p-tablist>
-          </p-tabs>
-
           <div class="patient-chart__content no-print">
             @switch (activeTab()) {
               @case ('overview') {
-                <his-emr-overview-tab [patientId]="id" (openTab)="openTab($event)" />
+                <his-emr-overview-tab [patientId]="id" [context]="chartContext()" (openTab)="openTab($event)" />
               }
               @case ('encounters') {
                 <his-emr-encounters-tab [patientId]="id" />
@@ -257,7 +251,7 @@ type ChartTab =
                 <his-emr-medical-history-tab [patientId]="id" />
               }
               @case ('timeline') {
-                <his-emr-timeline-tab [patientId]="id" />
+                <his-emr-timeline-tab [patientId]="id" (openTab)="openTab($event)" />
               }
               @case ('anatomicalMap') {
                 <his-emr-anatomical-map-tab [patientId]="id" />
@@ -266,7 +260,7 @@ type ChartTab =
                 <his-emr-clinical-notes-tab [patientId]="id" />
               }
               @case ('allergies') {
-                <his-emr-allergies-tab [patientId]="id" />
+                <his-emr-allergies-tab [patientId]="id" (allergiesChanged)="reloadContext()" />
               }
               @case ('vitals') {
                 <his-emr-vitals-tab [patientId]="id" />
@@ -320,7 +314,7 @@ type ChartTab =
                 <his-emr-admissions-tab [patientId]="id" />
               }
               @case ('mar') {
-                <his-emr-mar-tab [patientId]="id" />
+                <his-emr-mar-tab [patientId]="id" [patientLabel]="patientLabel()" />
               }
               @case ('procedures') {
                 <his-emr-procedures-tab [patientId]="id" />
@@ -362,9 +356,13 @@ export class PatientChartPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly permissionService = inject(PermissionService);
 
   protected readonly patient = signal<Patient | null>(null);
+  protected readonly chartContext = signal<PatientChartContext | null>(null);
+  protected readonly loadingContext = signal(true);
   protected readonly activeTab = signal<ChartTab>('overview');
+  protected readonly activeGroup = signal<string>('summary');
   protected readonly preparingSummary = signal(false);
   protected readonly summaryAllergies = signal<Allergy[]>([]);
   protected readonly summaryProblems = signal<Problem[]>([]);
@@ -373,6 +371,88 @@ export class PatientChartPage {
 
   protected readonly fullName = fullName;
   protected readonly calculateAge = calculateAge;
+
+  /** Clinical areas the signed-in user cannot read are removed, not merely disabled (spec §33). */
+  protected readonly groups = computed(() =>
+    CHART_GROUPS.map((group) => ({
+      ...group,
+      tabs: group.tabs.filter((tab) => this.permissionService.hasPermission(tab.permission)),
+    })).filter((group) => group.tabs.length > 0),
+  );
+
+  protected readonly patientLabel = computed(() => {
+    const patient = this.patient();
+    return patient ? `${fullName(patient)} (MRN ${patient.mrn})` : 'this patient';
+  });
+
+  protected readonly visibleTabs = computed(
+    () => this.groups().find((group) => group.key === this.activeGroup())?.tabs ?? [],
+  );
+
+  protected readonly patientId = this.route.snapshot.paramMap.get('id');
+
+  constructor() {
+    if (this.patientId) {
+      this.patientService.getById(this.patientId).subscribe((patient) => this.patient.set(patient));
+      this.reloadContext();
+    }
+
+    const requestedTab = this.route.snapshot.queryParamMap.get('tab');
+    const visible = this.groups();
+
+    if (isChartTab(requestedTab) && visible.some((group) => group.tabs.some((tab) => tab.key === requestedTab))) {
+      this.activeTab.set(requestedTab);
+      this.activeGroup.set(groupForTab(requestedTab));
+    } else if (visible.length > 0 && !visible.some((group) => group.tabs.some((tab) => tab.key === 'overview'))) {
+      this.activeTab.set(visible[0].tabs[0].key);
+      this.activeGroup.set(visible[0].key);
+    }
+  }
+
+  protected reloadContext(): void {
+    if (!this.patientId) {
+      return;
+    }
+
+    this.loadingContext.set(true);
+
+    this.patientService.getChartContext(this.patientId).subscribe({
+      next: (context) => {
+        this.chartContext.set(context);
+        this.loadingContext.set(false);
+      },
+      error: () => {
+        this.chartContext.set(null);
+        this.loadingContext.set(false);
+      },
+    });
+  }
+
+  /** Selecting a group opens its first tab, so the group bar is never a dead end. */
+  protected openGroup(groupKey: string): void {
+    const group = this.groups().find((candidate) => candidate.key === groupKey);
+
+    if (!group) {
+      return;
+    }
+
+    this.activeGroup.set(groupKey);
+
+    if (!group.tabs.some((tab) => tab.key === this.activeTab())) {
+      this.openTab(group.tabs[0].key);
+    }
+  }
+
+  // Keeps the active tab in the URL so a refresh or a shared link lands on the same section.
+  protected openTab(tab: string): void {
+    if (!isChartTab(tab) || !this.groups().some((group) => group.tabs.some((candidate) => candidate.key === tab))) {
+      return;
+    }
+
+    this.activeTab.set(tab);
+    this.activeGroup.set(groupForTab(tab));
+    this.router.navigate([], { relativeTo: this.route, queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
 
   protected printSummary(): void {
     if (!this.patientId) {
@@ -400,73 +480,5 @@ export class PatientChartPage {
         this.preparingSummary.set(false);
       },
     });
-  }
-
-  protected onTabChange(value: string | number | undefined): void {
-    if (value !== undefined) {
-      this.openTab(value as ChartTab);
-    }
-  }
-
-  // Keeps the active tab in the URL so a refresh or shared link lands on the same tab.
-  protected openTab(tab: string): void {
-    if (!this.tabs.some((candidate) => candidate.key === tab)) {
-      return;
-    }
-
-    this.activeTab.set(tab as ChartTab);
-    this.router.navigate([], { relativeTo: this.route, queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
-  }
-
-  protected readonly tabs: { key: ChartTab; label: string }[] = [
-    { key: 'overview', label: 'Overview' },
-    { key: 'encounters', label: 'Encounters' },
-    { key: 'triage', label: 'Triage' },
-    { key: 'admissions', label: 'Admissions' },
-    { key: 'problems', label: 'Problems' },
-    { key: 'diagnoses', label: 'Diagnoses' },
-    { key: 'allergies', label: 'Allergies' },
-    { key: 'vitals', label: 'Vitals' },
-    { key: 'assessments', label: 'Assessments' },
-    { key: 'orders', label: 'Orders' },
-    { key: 'labResults', label: 'Lab Results' },
-    { key: 'imaging', label: 'Imaging' },
-    { key: 'pathology', label: 'Pathology' },
-    { key: 'medications', label: 'Medications' },
-    { key: 'medicationReconciliation', label: 'Med. Reconciliation' },
-    { key: 'mar', label: 'MAR' },
-    { key: 'carePlans', label: 'Care Plans' },
-    { key: 'intakeOutput', label: 'Intake/Output' },
-    { key: 'woundAssessments', label: 'Wound Assessments' },
-    { key: 'procedures', label: 'Procedures' },
-    { key: 'immunizations', label: 'Immunizations' },
-    { key: 'devices', label: 'Devices' },
-    { key: 'consents', label: 'Consents' },
-    { key: 'referrals', label: 'Referrals' },
-    { key: 'consultations', label: 'Consultations' },
-    { key: 'documents', label: 'Documents' },
-    { key: 'pregnancy', label: 'Pregnancy' },
-    { key: 'alerts', label: 'Alerts' },
-    { key: 'followUps', label: 'Follow-Ups' },
-    { key: 'discharge', label: 'Discharge' },
-    { key: 'clinicalNotes', label: 'Clinical Notes' },
-    { key: 'anatomicalMap', label: 'Anatomical Map' },
-    { key: 'history', label: 'Medical History' },
-    { key: 'timeline', label: 'Timeline' },
-    { key: 'fhirExport', label: 'FHIR Export' },
-  ];
-
-  protected readonly patientId = this.route.snapshot.paramMap.get('id');
-
-  constructor() {
-    if (this.patientId) {
-      this.patientService.getById(this.patientId).subscribe((patient) => this.patient.set(patient));
-    }
-
-    const requestedTab = this.route.snapshot.queryParamMap.get('tab');
-
-    if (requestedTab && this.tabs.some((tab) => tab.key === requestedTab)) {
-      this.activeTab.set(requestedTab as ChartTab);
-    }
   }
 }

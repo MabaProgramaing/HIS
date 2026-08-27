@@ -3,7 +3,8 @@ import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { forkJoin } from 'rxjs';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   ClinicalOrder,
   ORDER_FORWARD_STATUS_OPTIONS,
@@ -12,81 +13,95 @@ import {
   OrderPriority,
   OrderStatus,
   OrderType,
+  PlaceClinicalOrderRequest,
 } from '../../clinical-orders/clinical-order.models';
 import { ClinicalOrderService } from '../../clinical-orders/clinical-order.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
+interface BasketEntry {
+  key: string;
+  orderType: OrderType;
+  priority: OrderPriority;
+  orderableName: string;
+  clinicalIndication: string;
+  instructions: string | null;
+  request: PlaceClinicalOrderRequest;
+}
+
+/**
+ * Screens 15 and 16 -- order entry and the active order list. Orders are composed into a basket
+ * and reviewed together before anything is placed, which is how a clinician actually orders (a
+ * panel of bloods, not one form submission per tube) and gives a last look at priority and
+ * indication before the orders leave the chart (spec §21).
+ *
+ * What is in flight leads; finished and cancelled orders are history. Any past order can be
+ * repeated into the basket, which covers "recent orders" from real data.
+ *
+ * Missing backend capability: order sets and per-clinician favourites (spec §23) have no domain
+ * representation yet, so this screen offers neither rather than faking them.
+ */
 @Component({
   selector: 'his-emr-orders-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent],
+  imports: [
+    ReactiveFormsModule,
+    ButtonComponent,
+    InputComponent,
+    SlicePipe,
+    SelectModule,
+    TableModule,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <div class="orders-tab">
-      <section class="orders-tab__form">
-        <h2>Place Order</h2>
-        @if (encounters().length === 0) {
-          <p class="orders-tab__empty">Open an encounter first before placing an order.</p>
-        } @else {
-          <form [formGroup]="form" (ngSubmit)="place()">
-            <label class="orders-tab__field" for="orders-tab-encounter">
-              Encounter
-              <p-select
-                inputId="orders-tab-encounter"
-                formControlName="encounterId"
-                [options]="encounterOptions()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select encounter..."
-              />
-            </label>
-
-            <label class="orders-tab__field" for="orders-tab-type">
-              Order Type
-              <p-select inputId="orders-tab-type" formControlName="orderType" [options]="orderTypeOptions" />
-            </label>
-
-            @if (orderableSource(); as source) {
-              <his-emr-clinical-lookup [source]="source" label="Orderable Item" [required]="true"
-                [item]="orderableItem()" (itemChange)="orderableItem.set($event)" />
-            }
-
-            <label class="orders-tab__field" for="orders-tab-priority">
-              Priority
-              <p-select inputId="orders-tab-priority" formControlName="priority" [options]="priorityOptions" />
-            </label>
-
-            <gl-input label="Clinical Indication" formControlName="clinicalIndication" />
-            <gl-input label="Instructions" formControlName="instructions" />
-
-            <gl-button [loading]="placing()" [disabled]="!canPlace()" (pressed)="place()">Place Order</gl-button>
-          </form>
+      <his-emr-section heading="Active orders" [count]="loading() ? null : activeOrders().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Close order entry' : 'New order' }}
+          </gl-button>
         }
-      </section>
 
-      <section>
-        <h2>Orders</h2>
-        @if (loading()) {
-          <p>Loading...</p>
-        } @else if (orders().length === 0) {
-          <p class="orders-tab__empty">No orders placed.</p>
+        @if (loading() && orders().length === 0) {
+          <p class="orders-tab__meta">Loading orders…</p>
+        } @else if (activeOrders().length === 0) {
+          <his-emr-empty
+            message="No orders are currently in flight."
+            hint="Placed, accepted, scheduled and in-progress orders appear here until they are completed or cancelled."
+            [actionLabel]="canWrite() && !formOpen() ? 'New order' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="orders()">
+          <p-table [value]="activeOrders()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Type</th><th>Item</th><th>Priority</th><th>Indication</th><th>Status</th><th>Actions</th></tr>
+              <tr>
+                <th>Order</th>
+                <th>Category</th>
+                <th>Priority</th>
+                <th>Indication</th>
+                <th>Ordered</th>
+                <th>Status</th>
+                <th class="orders-tab__actions-col">Actions</th>
+              </tr>
             </ng-template>
             <ng-template #body let-order>
-              <tr>
-                <td>{{ order.orderedAt | slice: 0 : 10 }}</td>
+              <tr [class.gl-row--critical]="order.priority === 'Stat'" [class.gl-row--warning]="order.priority === 'Urgent'">
+                <td class="orders-tab__name">{{ order.orderableName || order.clinicalIndication }}</td>
                 <td>{{ order.orderType }}</td>
-                <td>{{ order.orderableName ?? '—' }}</td>
-                <td>{{ order.priority }}</td>
+                <td><his-emr-status-badge [value]="order.priority" kind="severity" /></td>
                 <td>{{ order.clinicalIndication }}</td>
-                <td>{{ order.status }}</td>
-                <td>
-                  @if (isActionable(order.status)) {
+                <td>{{ order.orderedAt | slice: 0 : 16 }}</td>
+                <td><his-emr-status-badge [value]="order.status" /></td>
+                <td class="orders-tab__actions-col">
+                  @if (canWrite()) {
                     <gl-button variant="secondary" (pressed)="openAdvanceForm(order)">Advance</gl-button>
                     <gl-button variant="danger" (pressed)="openCancelForm(order)">Cancel</gl-button>
                   }
@@ -94,16 +109,135 @@ import { EncounterService } from '../../encounters/encounter.service';
               </tr>
             </ng-template>
           </p-table>
-          @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+        }
+      </his-emr-section>
+
+      @if (formOpen()) {
+        <his-emr-section heading="Order entry">
+          @if (encounters().length === 0) {
+            <p class="orders-tab__gap-notice">
+              An order belongs to an encounter. Open an encounter for this patient before ordering.
+            </p>
+          } @else {
+            <form class="orders-tab__inline-form" [formGroup]="form" (ngSubmit)="addToBasket()">
+              <label class="orders-tab__field" for="orders-tab-encounter">
+                Encounter
+                <p-select
+                  inputId="orders-tab-encounter"
+                  formControlName="encounterId"
+                  [options]="encounterOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select encounter..."
+                />
+              </label>
+
+              <label class="orders-tab__field" for="orders-tab-type">
+                Order Type
+                <p-select inputId="orders-tab-type" formControlName="orderType" [options]="orderTypeOptions" />
+              </label>
+
+              @if (orderableSource(); as source) {
+                <his-emr-clinical-lookup
+                  [source]="source"
+                  label="Orderable Item"
+                  [required]="true"
+                  [item]="orderableItem()"
+                  (itemChange)="orderableItem.set($event)"
+                />
+              }
+
+              <label class="orders-tab__field" for="orders-tab-priority">
+                Priority
+                <p-select inputId="orders-tab-priority" formControlName="priority" [options]="priorityOptions" />
+              </label>
+
+              <gl-input label="Clinical Indication" formControlName="clinicalIndication" />
+              <gl-input label="Instructions" formControlName="instructions" />
+
+              <gl-button [disabled]="!canAddToBasket()" (pressed)="addToBasket()">Add to basket</gl-button>
+            </form>
+          }
+        </his-emr-section>
+      }
+
+      @if (basket().length > 0) {
+        <his-emr-section heading="Order basket" [count]="basket().length" subtitle="Nothing is placed until you submit">
+          <gl-button section-actions variant="secondary" (pressed)="basket.set([])">Clear</gl-button>
+          <p-table [value]="basket()" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>Order</th>
+                <th>Category</th>
+                <th>Priority</th>
+                <th>Indication</th>
+                <th class="orders-tab__actions-col"></th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-entry>
+              <tr>
+                <td class="orders-tab__name">{{ entry.orderableName }}</td>
+                <td>{{ entry.orderType }}</td>
+                <td><his-emr-status-badge [value]="entry.priority" kind="severity" /></td>
+                <td>{{ entry.clinicalIndication }}</td>
+                <td class="orders-tab__actions-col">
+                  <gl-button variant="secondary" (pressed)="removeFromBasket(entry.key)">Remove</gl-button>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+          <div class="orders-tab__actions">
+            <gl-button [loading]="placing()" (pressed)="submitBasket()">
+              Submit {{ basket().length }} order{{ basket().length === 1 ? '' : 's' }}
+            </gl-button>
+          </div>
+        </his-emr-section>
+      }
+
+      <his-emr-section heading="Order history" [count]="historicalOrders().length">
+        <gl-button section-actions variant="secondary" (pressed)="showHistory.set(!showHistory())">
+          {{ showHistory() ? 'Hide' : 'Show' }}
+        </gl-button>
+        @if (showHistory()) {
+          @if (historicalOrders().length === 0) {
+            <his-emr-empty message="No completed or cancelled orders." />
+          } @else {
+            <p-table [value]="historicalOrders()" styleClass="gl-dense">
+              <ng-template #header>
+                <tr>
+                  <th>Order</th>
+                  <th>Category</th>
+                  <th>Ordered</th>
+                  <th>Status</th>
+                  <th>Reason</th>
+                  <th class="orders-tab__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-order>
+                <tr class="gl-row--inactive">
+                  <td>{{ order.orderableName || order.clinicalIndication }}</td>
+                  <td>{{ order.orderType }}</td>
+                  <td>{{ order.orderedAt | slice: 0 : 10 }}</td>
+                  <td><his-emr-status-badge [value]="order.status" /></td>
+                  <td>{{ order.cancellationReason || '—' }}</td>
+                  <td class="orders-tab__actions-col">
+                    @if (canWrite()) {
+                      <gl-button variant="secondary" (pressed)="repeat(order)">Repeat</gl-button>
+                    }
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+            @if (hasMore()) {
+              <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older orders</gl-button>
+            }
           }
         }
-      </section>
+      </his-emr-section>
 
       @if (advancingOrder(); as order) {
-        <section class="orders-tab__inline-form">
-          <h3>Advance Order Status</h3>
-          <form [formGroup]="advanceForm" (ngSubmit)="submitAdvance(order.id)">
+        <his-emr-section [heading]="'Advance — ' + (order.orderableName || order.clinicalIndication)">
+          <form class="orders-tab__inline-form" [formGroup]="advanceForm" (ngSubmit)="submitAdvance(order.id)">
             <label class="orders-tab__field" for="orders-tab-target-status">
               Target Status
               <p-select inputId="orders-tab-target-status" formControlName="targetStatus" [options]="forwardStatusOptions" />
@@ -111,22 +245,28 @@ import { EncounterService } from '../../encounters/encounter.service';
             <gl-button [loading]="transitioning()" (pressed)="submitAdvance(order.id)">Submit</gl-button>
             <gl-button variant="secondary" (pressed)="advancingOrder.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
 
       @if (cancellingOrder(); as order) {
-        <section class="orders-tab__inline-form">
-          <h3>Cancel Order</h3>
-          <form [formGroup]="cancelForm" (ngSubmit)="submitCancel(order.id)">
-            <his-emr-clinical-lookup [source]="cancelReasonSource" label="Reason" [required]="true"
-              [item]="cancelReasonItem()" (itemChange)="cancelReasonItem.set($event)" />
+        <his-emr-section [heading]="'Cancel — ' + (order.orderableName || order.clinicalIndication)">
+          <form class="orders-tab__inline-form" [formGroup]="cancelForm" (ngSubmit)="submitCancel(order.id)">
+            <his-emr-clinical-lookup
+              [source]="cancelReasonSource"
+              label="Reason"
+              [required]="true"
+              [item]="cancelReasonItem()"
+              (itemChange)="cancelReasonItem.set($event)"
+            />
             @if (!cancelReasonItem()) {
               <gl-input label="Reason (other — free text)" formControlName="reason" />
             }
-            <gl-button [loading]="transitioning()" [disabled]="!canCancel()" (pressed)="submitCancel(order.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="cancellingOrder.set(null)">Cancel</gl-button>
+            <gl-button variant="danger" [loading]="transitioning()" [disabled]="!canCancel()" (pressed)="submitCancel(order.id)">
+              Cancel order
+            </gl-button>
+            <gl-button variant="secondary" (pressed)="cancellingOrder.set(null)">Keep order</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
     </div>
   `,
@@ -137,17 +277,26 @@ export class OrdersTabComponent implements OnInit {
   private readonly orderService = inject(ClinicalOrderService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly orders = signal<ClinicalOrder[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
+  protected readonly basket = signal<BasketEntry[]>([]);
   protected readonly loading = signal(false);
   protected readonly placing = signal(false);
   protected readonly transitioning = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly showHistory = signal(false);
 
   protected readonly advancingOrder = signal<ClinicalOrder | null>(null);
   protected readonly cancellingOrder = signal<ClinicalOrder | null>(null);
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:orders:write'));
+
+  protected readonly activeOrders = computed(() => this.orders().filter((order) => OPEN_STATUSES.has(order.status)));
+  protected readonly historicalOrders = computed(() => this.orders().filter((order) => !OPEN_STATUSES.has(order.status)));
 
   protected readonly orderTypeOptions = ORDER_TYPE_OPTIONS;
 
@@ -169,14 +318,19 @@ export class OrdersTabComponent implements OnInit {
         return null;
     }
   });
+
   protected readonly priorityOptions = ORDER_PRIORITY_OPTIONS;
   protected readonly forwardStatusOptions = ORDER_FORWARD_STATUS_OPTIONS;
 
   protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+    this.encounters().map((encounter) => ({
+      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+      value: encounter.id,
+    })),
   );
 
   private nextCursor: string | null = null;
+  private basketSequence = 0;
 
   protected readonly form = this.formBuilder.nonNullable.group({
     encounterId: [null as string | null, Validators.required],
@@ -198,7 +352,14 @@ export class OrdersTabComponent implements OnInit {
     this.load(true);
 
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
-      this.encounters.set([...page.items]);
+      const encounters = [...page.items];
+      this.encounters.set(encounters);
+
+      const openEncounter = encounters.find((encounter) => encounter.status === 'InProgress');
+
+      if (openEncounter && !this.form.getRawValue().encounterId) {
+        this.form.patchValue({ encounterId: openEncounter.id });
+      }
     });
 
     this.form.controls.orderType.valueChanges.subscribe((orderType) => {
@@ -211,11 +372,7 @@ export class OrdersTabComponent implements OnInit {
     this.load(false);
   }
 
-  protected isActionable(status: OrderStatus): boolean {
-    return status !== 'Completed' && status !== 'Resulted' && status !== 'Cancelled' && status !== 'Discontinued';
-  }
-
-  protected canPlace(): boolean {
+  protected canAddToBasket(): boolean {
     // An orderable catalog pick is required whenever the order type has a catalog (policy §12).
     const orderableOk = this.orderableSource() === null || this.orderableItem() !== null;
     return this.form.valid && orderableOk;
@@ -225,46 +382,114 @@ export class OrdersTabComponent implements OnInit {
     return this.cancelReasonItem() !== null || this.cancelForm.getRawValue().reason.trim().length > 0;
   }
 
-  protected place(): void {
-    if (!this.canPlace()) {
+  protected addToBasket(): void {
+    if (!this.canAddToBasket()) {
       return;
     }
 
     const value = this.form.getRawValue();
+    const encounterId = value.encounterId;
 
-    if (!value.encounterId) {
+    if (!encounterId) {
+      return;
+    }
+
+    const orderable = this.orderableItem();
+
+    this.basket.update((current) => [
+      ...current,
+      {
+        key: `basket-${this.basketSequence++}`,
+        orderType: value.orderType,
+        priority: value.priority,
+        orderableName: orderable?.nameEn ?? value.clinicalIndication,
+        clinicalIndication: value.clinicalIndication,
+        instructions: value.instructions || null,
+        request: {
+          patientId: this.patientId,
+          encounterId,
+          orderType: value.orderType,
+          priority: value.priority,
+          clinicalIndication: value.clinicalIndication,
+          requestedAt: null,
+          instructions: value.instructions || null,
+          relatedDiagnosisId: null,
+          labTestDefinitionId: value.orderType === 'Laboratory' ? (orderable?.id ?? null) : null,
+          radiologyStudyDefinitionId: value.orderType === 'Imaging' ? (orderable?.id ?? null) : null,
+          procedureDefinitionId: value.orderType === 'Procedure' ? (orderable?.id ?? null) : null,
+        },
+      },
+    ]);
+
+    this.orderableItem.set(null);
+    this.form.patchValue({ clinicalIndication: '', instructions: '' });
+  }
+
+  protected removeFromBasket(key: string): void {
+    this.basket.update((current) => current.filter((entry) => entry.key !== key));
+  }
+
+  protected submitBasket(): void {
+    const entries = this.basket();
+
+    if (entries.length === 0) {
       return;
     }
 
     this.placing.set(true);
 
-    this.orderService
-      .place({
-        patientId: this.patientId,
-        encounterId: value.encounterId,
-        orderType: value.orderType,
-        priority: value.priority,
-        clinicalIndication: value.clinicalIndication,
-        requestedAt: null,
-        instructions: value.instructions || null,
-        relatedDiagnosisId: null,
-        labTestDefinitionId: value.orderType === 'Laboratory' ? (this.orderableItem()?.id ?? null) : null,
-        radiologyStudyDefinitionId: value.orderType === 'Imaging' ? (this.orderableItem()?.id ?? null) : null,
-        procedureDefinitionId: value.orderType === 'Procedure' ? (this.orderableItem()?.id ?? null) : null,
-      })
-      .subscribe({
-        next: () => {
-          this.toastService.success('Order placed.');
-          this.orderableItem.set(null);
-          this.form.reset({ encounterId: null, orderType: 'Laboratory', priority: 'Routine', clinicalIndication: '', instructions: '' });
-          this.placing.set(false);
-          this.load(true);
+    forkJoin(entries.map((entry) => this.orderService.place(entry.request))).subscribe({
+      next: () => {
+        this.toastService.success(`${entries.length} order${entries.length === 1 ? '' : 's'} placed.`);
+        this.basket.set([]);
+        this.placing.set(false);
+        this.formOpen.set(false);
+        this.load(true);
+      },
+      error: () => {
+        this.toastService.error(
+          'Failed to place the orders. Some may have been placed — check the active order list before retrying.',
+        );
+        this.placing.set(false);
+        this.load(true);
+      },
+    });
+  }
+
+  /** Puts a previous order back in the basket so repeat ordering does not mean retyping it. */
+  protected repeat(order: ClinicalOrder): void {
+    const encounterId = this.form.getRawValue().encounterId;
+
+    if (!encounterId) {
+      this.toastService.error('Select an encounter in order entry before repeating an order.');
+      this.formOpen.set(true);
+      return;
+    }
+
+    this.basket.update((current) => [
+      ...current,
+      {
+        key: `basket-${this.basketSequence++}`,
+        orderType: order.orderType,
+        priority: order.priority,
+        orderableName: order.orderableName ?? order.clinicalIndication,
+        clinicalIndication: order.clinicalIndication,
+        instructions: order.instructions,
+        request: {
+          patientId: this.patientId,
+          encounterId,
+          orderType: order.orderType,
+          priority: order.priority,
+          clinicalIndication: order.clinicalIndication,
+          requestedAt: null,
+          instructions: order.instructions,
+          relatedDiagnosisId: null,
+          labTestDefinitionId: order.labTestDefinitionId,
+          radiologyStudyDefinitionId: order.radiologyStudyDefinitionId,
+          procedureDefinitionId: order.procedureDefinitionId,
         },
-        error: () => {
-          this.toastService.error('Failed to place order.');
-          this.placing.set(false);
-        },
-      });
+      },
+    ]);
   }
 
   protected openAdvanceForm(order: ClinicalOrder): void {
@@ -288,7 +513,7 @@ export class OrdersTabComponent implements OnInit {
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to update order status.');
+        this.toastService.error('Failed to update the order status. No change was saved.');
         this.transitioning.set(false);
       },
     });
@@ -319,7 +544,7 @@ export class OrdersTabComponent implements OnInit {
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to cancel order.');
+        this.toastService.error('Failed to cancel the order. No change was saved.');
         this.transitioning.set(false);
       },
     });
@@ -347,3 +572,5 @@ export class OrdersTabComponent implements OnInit {
     });
   }
 }
+
+const OPEN_STATUSES = new Set<OrderStatus>(['Draft', 'Placed', 'Accepted', 'Scheduled', 'InProgress']);

@@ -1,133 +1,264 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { CheckboxModule } from 'primeng/checkbox';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  ButtonComponent,
+  InputComponent,
+  PermissionService,
+  SimpleChartComponent,
+  SimpleChartDatum,
+  ToastService,
+} from '@greenland/his-shared';
 import { LABORATORY_DOMAIN_OPTIONS, LaboratoryDomain, LaboratoryResult } from '../../laboratory-results/laboratory-result.models';
 import { LaboratoryResultService } from '../../laboratory-results/laboratory-result.service';
 import { ClinicalOrder } from '../../clinical-orders/clinical-order.models';
 import { ClinicalOrderService } from '../../clinical-orders/clinical-order.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
+/**
+ * Screens 18 and 19 -- laboratory results and their trend. Critical results that nobody has
+ * acknowledged are lifted out of the list into their own panel, because a critical potassium
+ * buried on row nine of a table is a patient-safety failure (spec §25, §57). The result table
+ * carries the reference range beside the value, and any test with repeated numeric results can be
+ * plotted without leaving the tab.
+ */
 @Component({
   selector: 'his-emr-lab-results-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, CheckboxModule, ClinicalLookupComponent],
+  imports: [
+    ReactiveFormsModule,
+    FormsModule,
+    ButtonComponent,
+    InputComponent,
+    SimpleChartComponent,
+    SlicePipe,
+    SelectModule,
+    TableModule,
+    InputNumberModule,
+    CheckboxModule,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <div class="lab-results-tab">
-      <section class="lab-results-tab__form">
-        <h2>Record Laboratory Result</h2>
-        @if (laboratoryOrders().length === 0) {
-          <p class="lab-results-tab__empty">Place a Laboratory order first (see the Orders tab).</p>
-        } @else {
-          <form [formGroup]="form" (ngSubmit)="record()">
-            <label class="lab-results-tab__field" for="lab-results-tab-order">
-              Order
-              <p-select
-                inputId="lab-results-tab-order"
-                formControlName="clinicalOrderId"
-                [options]="orderOptions()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select order..."
-              />
-            </label>
-
-            <label class="lab-results-tab__field" for="lab-results-tab-domain">
-              Domain
-              <p-select inputId="lab-results-tab-domain" formControlName="domain" [options]="domainOptions" />
-            </label>
-
-            <his-emr-clinical-lookup [source]="labTestSource" label="Test" [required]="true"
-              [item]="labTestItem()" (itemChange)="onLabTestChange($event)" />
-            @if (!labTestItem()) {
-              <gl-input label="Test Name (other — not in catalog)" formControlName="testName" />
-            }
-            <gl-input label="Panel" formControlName="panel" />
-
-            <label class="lab-results-tab__field" for="lab-results-tab-numeric">
-              Numeric Result
-              <p-inputnumber inputId="lab-results-tab-numeric" formControlName="numericResult" [minFractionDigits]="0" [maxFractionDigits]="4" />
-            </label>
-
-            <gl-input label="Text Result (if not numeric)" formControlName="textResult" />
-            <gl-input label="Unit" formControlName="unit" />
-            <gl-input label="Reference Range" formControlName="referenceRange" />
-
-            <label class="lab-results-tab__field lab-results-tab__field--inline" for="lab-results-tab-abnormal">
-              <p-checkbox inputId="lab-results-tab-abnormal" formControlName="abnormalFlag" [binary]="true" />
-              Abnormal
-            </label>
-
-            <label class="lab-results-tab__field lab-results-tab__field--inline" for="lab-results-tab-critical">
-              <p-checkbox inputId="lab-results-tab-critical" formControlName="criticalFlag" [binary]="true" />
-              Critical
-            </label>
-
-            <gl-input label="Interpretation" formControlName="interpretation" />
-            <gl-input label="Performing Laboratory" formControlName="performingLaboratory" />
-
-            <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Result</gl-button>
-          </form>
-        }
-      </section>
-
-      <section>
-        <h2>Laboratory Results</h2>
-        @if (loading()) {
-          <p>Loading...</p>
-        } @else if (results().length === 0) {
-          <p class="lab-results-tab__empty">No laboratory results recorded.</p>
-        } @else {
-          <p-table [value]="results()">
+      @if (unacknowledgedCritical().length > 0) {
+        <his-emr-section heading="Critical results awaiting acknowledgement" [count]="unacknowledgedCritical().length">
+          <p-table [value]="unacknowledgedCritical()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Test</th><th>Result</th><th>Flags</th><th>Status</th><th>Actions</th></tr>
+              <tr>
+                <th>Test</th>
+                <th>Result</th>
+                <th>Reference range</th>
+                <th>Resulted</th>
+                <th class="lab-results-tab__actions-col">Actions</th>
+              </tr>
             </ng-template>
             <ng-template #body let-result>
-              <tr [class.lab-results-tab__row--critical]="result.criticalFlag" [class.lab-results-tab__row--abnormal]="result.abnormalFlag">
-                <td>{{ result.resultedAt ? (result.resultedAt | slice: 0 : 10) : '—' }}</td>
-                <td>{{ result.testName }}</td>
-                <td>{{ result.numericResult ?? result.textResult ?? '—' }} {{ result.unit }}</td>
-                <td>
-                  @if (result.criticalFlag) {
-                    <span>CRITICAL</span>
-                  }
-                  @if (result.abnormalFlag) {
-                    <span>Abnormal</span>
+              <tr class="gl-row--critical">
+                <td class="lab-results-tab__name">{{ result.testName }}</td>
+                <td class="gl-numeric">{{ resultValue(result) }} {{ result.unit }}</td>
+                <td>{{ result.referenceRange || '—' }}</td>
+                <td>{{ result.resultedAt ? (result.resultedAt | slice: 0 : 16) : '—' }}</td>
+                <td class="lab-results-tab__actions-col">
+                  @if (canWrite()) {
+                    <gl-button variant="danger" (pressed)="acknowledgeCritical(result)">Acknowledge</gl-button>
                   }
                 </td>
-                <td>{{ result.status }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </his-emr-section>
+      }
+
+      <his-emr-section heading="Results" [count]="loading() ? null : filteredResults().length">
+        <div section-actions class="lab-results-tab__filters">
+          <p-select
+            [ngModel]="testFilter()"
+            (ngModelChange)="testFilter.set($event)"
+            [options]="testFilterOptions()"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="All tests"
+          />
+          @if (canWrite()) {
+            <gl-button variant="secondary" (pressed)="formOpen.set(!formOpen())">
+              {{ formOpen() ? 'Cancel' : 'Record result' }}
+            </gl-button>
+          }
+        </div>
+
+        @if (formOpen()) {
+          @if (laboratoryOrders().length === 0) {
+            <p class="lab-results-tab__gap-notice">
+              A result belongs to a laboratory order. Place the order on the Orders tab first.
+            </p>
+          } @else {
+            <form class="lab-results-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
+              <label class="lab-results-tab__field" for="lab-results-tab-order">
+                Order
+                <p-select
+                  inputId="lab-results-tab-order"
+                  formControlName="clinicalOrderId"
+                  [options]="orderOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select order..."
+                />
+              </label>
+
+              <label class="lab-results-tab__field" for="lab-results-tab-domain">
+                Domain
+                <p-select inputId="lab-results-tab-domain" formControlName="domain" [options]="domainOptions" />
+              </label>
+
+              <his-emr-clinical-lookup
+                [source]="labTestSource"
+                label="Test"
+                [required]="true"
+                [item]="labTestItem()"
+                (itemChange)="labTestItem.set($event)"
+              />
+              @if (!labTestItem()) {
+                <gl-input label="Test Name (other — not in catalog)" formControlName="testName" />
+              }
+              <gl-input label="Panel" formControlName="panel" />
+
+              <label class="lab-results-tab__field" for="lab-results-tab-numeric">
+                Numeric Result
+                <p-inputnumber
+                  inputId="lab-results-tab-numeric"
+                  formControlName="numericResult"
+                  [minFractionDigits]="0"
+                  [maxFractionDigits]="4"
+                />
+              </label>
+
+              <gl-input label="Text Result (if not numeric)" formControlName="textResult" />
+              <gl-input label="Unit" formControlName="unit" />
+              <gl-input label="Reference Range" formControlName="referenceRange" />
+
+              <label class="lab-results-tab__field lab-results-tab__field--inline" for="lab-results-tab-abnormal">
+                <p-checkbox inputId="lab-results-tab-abnormal" formControlName="abnormalFlag" [binary]="true" />
+                Abnormal
+              </label>
+
+              <label class="lab-results-tab__field lab-results-tab__field--inline" for="lab-results-tab-critical">
+                <p-checkbox inputId="lab-results-tab-critical" formControlName="criticalFlag" [binary]="true" />
+                Critical
+              </label>
+
+              <gl-input label="Interpretation" formControlName="interpretation" />
+              <gl-input label="Performing Laboratory" formControlName="performingLaboratory" />
+
+              <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Result</gl-button>
+            </form>
+          }
+        }
+
+        @if (loading() && results().length === 0) {
+          <p class="lab-results-tab__meta">Loading results…</p>
+        } @else if (filteredResults().length === 0) {
+          <his-emr-empty
+            [message]="testFilter() ? 'No results for the selected test.' : 'No laboratory results recorded.'"
+            hint="Results appear here once the laboratory reports against an order."
+          />
+        } @else {
+          <p-table [value]="filteredResults()" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>Test</th>
+                <th>Result</th>
+                <th>Unit</th>
+                <th>Reference range</th>
+                <th>Flag</th>
+                <th>Resulted</th>
+                <th>Status</th>
+                <th class="lab-results-tab__actions-col">Actions</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-result>
+              <tr [class.gl-row--critical]="result.criticalFlag" [class.gl-row--warning]="result.abnormalFlag && !result.criticalFlag">
+                <td class="lab-results-tab__name">{{ result.testName }}</td>
+                <td class="gl-numeric">{{ resultValue(result) }}</td>
+                <td>{{ result.unit || '—' }}</td>
+                <td>{{ result.referenceRange || '—' }}</td>
                 <td>
-                  @if (result.status === 'Preliminary') {
-                    <gl-button variant="secondary" (pressed)="verify(result)">Verify</gl-button>
+                  @if (result.criticalFlag) {
+                    <his-emr-status-badge value="Critical" />
+                  } @else if (result.abnormalFlag) {
+                    <his-emr-status-badge value="Abnormal" />
+                  } @else {
+                    <his-emr-status-badge value="Normal" />
                   }
-                  @if (result.status === 'Final') {
-                    <gl-button variant="secondary" (pressed)="openCorrectForm(result)">Correct</gl-button>
-                  }
-                  @if (result.criticalFlag && !result.criticalAcknowledgedAt) {
-                    <gl-button variant="danger" (pressed)="acknowledgeCritical(result)">Acknowledge Critical</gl-button>
+                </td>
+                <td>{{ result.resultedAt ? (result.resultedAt | slice: 0 : 16) : '—' }}</td>
+                <td><his-emr-status-badge [value]="result.status" /></td>
+                <td class="lab-results-tab__actions-col">
+                  <gl-button variant="secondary" (pressed)="trendTest.set(result.testName)">Trend</gl-button>
+                  @if (canWrite()) {
+                    @if (result.status === 'Preliminary') {
+                      <gl-button variant="secondary" (pressed)="verify(result)">Verify</gl-button>
+                    }
+                    @if (result.status === 'Final') {
+                      <gl-button variant="secondary" (pressed)="openCorrectForm(result)">Correct</gl-button>
+                    }
+                    @if (result.criticalFlag && !result.criticalAcknowledgedAt) {
+                      <gl-button variant="danger" (pressed)="acknowledgeCritical(result)">Acknowledge</gl-button>
+                    }
                   }
                 </td>
               </tr>
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older results</gl-button>
           }
         }
-      </section>
+      </his-emr-section>
+
+      <his-emr-section heading="Trend" [subtitle]="trendSubtitle()">
+        <p-select
+          section-actions
+          [ngModel]="trendTest()"
+          (ngModelChange)="trendTest.set($event)"
+          [options]="trendTestOptions()"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="Select a test"
+        />
+        @if (trendData().length < 2) {
+          <his-emr-empty
+            message="Select a test with at least two numeric results to plot its trend."
+            hint="Creatinine, haemoglobin, glucose and potassium are the usual ones to follow."
+          />
+        } @else {
+          <div class="lab-results-tab__chart">
+            <gl-simple-chart type="line" [data]="trendData()" [label]="trendTest() ?? ''" ariaLabel="Laboratory result trend chart" />
+          </div>
+        }
+      </his-emr-section>
 
       @if (correctingResult(); as result) {
-        <section class="lab-results-tab__inline-form">
-          <h3>Correct Result — {{ result.testName }}</h3>
-          <form [formGroup]="correctForm" (ngSubmit)="submitCorrect(result.id)">
+        <his-emr-section [heading]="'Correct result — ' + result.testName">
+          <form class="lab-results-tab__inline-form" [formGroup]="correctForm" (ngSubmit)="submitCorrect(result.id)">
             <label class="lab-results-tab__field" for="lab-results-tab-correct-numeric">
               Numeric Result
-              <p-inputnumber inputId="lab-results-tab-correct-numeric" formControlName="numericResult" [minFractionDigits]="0" [maxFractionDigits]="4" />
+              <p-inputnumber
+                inputId="lab-results-tab-correct-numeric"
+                formControlName="numericResult"
+                [minFractionDigits]="0"
+                [maxFractionDigits]="4"
+              />
             </label>
 
             <gl-input label="Text Result (if not numeric)" formControlName="textResult" />
@@ -145,10 +276,12 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
             <gl-input label="Interpretation" formControlName="interpretation" />
             <gl-input label="Comments" formControlName="comments" />
 
-            <gl-button [loading]="correcting()" [disabled]="correctForm.invalid" (pressed)="submitCorrect(result.id)">Submit Correction</gl-button>
+            <gl-button [loading]="correcting()" [disabled]="correctForm.invalid" (pressed)="submitCorrect(result.id)">
+              Submit Correction
+            </gl-button>
             <gl-button variant="secondary" (pressed)="correctingResult.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
     </div>
   `,
@@ -159,6 +292,7 @@ export class LabResultsTabComponent implements OnInit {
   private readonly resultService = inject(LaboratoryResultService);
   private readonly orderService = inject(ClinicalOrderService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly results = signal<LaboratoryResult[]>([]);
@@ -168,6 +302,59 @@ export class LabResultsTabComponent implements OnInit {
   protected readonly hasMore = signal(false);
   protected readonly correctingResult = signal<LaboratoryResult | null>(null);
   protected readonly correcting = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly testFilter = signal<string | null>(null);
+  protected readonly trendTest = signal<string | null>(null);
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:lab-results:write'));
+
+  protected readonly unacknowledgedCritical = computed(() =>
+    this.results().filter((result) => result.criticalFlag && !result.criticalAcknowledgedAt),
+  );
+
+  protected readonly filteredResults = computed(() => {
+    const test = this.testFilter();
+    return test ? this.results().filter((result) => result.testName === test) : this.results();
+  });
+
+  private readonly distinctTests = computed(() => [...new Set(this.results().map((result) => result.testName))].sort());
+
+  protected readonly testFilterOptions = computed(() => [
+    { label: 'All tests', value: null },
+    ...this.distinctTests().map((test) => ({ label: test, value: test })),
+  ]);
+
+  protected readonly trendTestOptions = computed(() =>
+    this.distinctTests().map((test) => ({ label: test, value: test })),
+  );
+
+  protected readonly trendSubtitle = computed(() => {
+    const test = this.trendTest();
+
+    if (!test) {
+      return null;
+    }
+
+    const reference = this.results().find((result) => result.testName === test && result.referenceRange);
+    return reference?.referenceRange ? `reference ${reference.referenceRange}` : null;
+  });
+
+  // Results arrive newest-first; the chart wants them chronological.
+  protected readonly trendData = computed<SimpleChartDatum[]>(() => {
+    const test = this.trendTest();
+
+    if (!test) {
+      return [];
+    }
+
+    return [...this.results()]
+      .reverse()
+      .filter((result) => result.testName === test && result.numericResult !== null)
+      .map((result) => ({
+        label: (result.resultedAt ?? result.collectedAt ?? '').slice(5, 16).replace('T', ' '),
+        value: result.numericResult as number,
+      }));
+  });
 
   protected readonly domainOptions = LABORATORY_DOMAIN_OPTIONS;
 
@@ -175,7 +362,10 @@ export class LabResultsTabComponent implements OnInit {
   protected readonly labTestItem = signal<ClinicalLookupItem | null>(null);
 
   protected readonly orderOptions = computed(() =>
-    this.laboratoryOrders().map((order) => ({ label: `${order.orderedAt.slice(0, 10)} — ${order.clinicalIndication}`, value: order.id })),
+    this.laboratoryOrders().map((order) => ({
+      label: `${order.orderedAt.slice(0, 10)} — ${order.orderableName || order.clinicalIndication}`,
+      value: order.id,
+    })),
   );
 
   private nextCursor: string | null = null;
@@ -212,12 +402,16 @@ export class LabResultsTabComponent implements OnInit {
     });
   }
 
-  protected loadMore(): void {
-    this.load(false);
+  protected resultValue(result: LaboratoryResult): string {
+    if (result.numericResult !== null) {
+      return `${result.numericResult}`;
+    }
+
+    return result.textResult ?? '—';
   }
 
-  protected onLabTestChange(item: ClinicalLookupItem | null): void {
-    this.labTestItem.set(item);
+  protected loadMore(): void {
+    this.load(false);
   }
 
   protected canRecord(): boolean {
@@ -264,8 +458,8 @@ export class LabResultsTabComponent implements OnInit {
           this.toastService.success('Laboratory result recorded.');
           this.labTestItem.set(null);
           this.form.reset({
-            clinicalOrderId: null,
-            domain: 'Chemistry',
+            clinicalOrderId: value.clinicalOrderId,
+            domain: value.domain,
             testName: '',
             panel: '',
             numericResult: null,
@@ -278,10 +472,11 @@ export class LabResultsTabComponent implements OnInit {
             performingLaboratory: '',
           });
           this.recording.set(false);
+          this.formOpen.set(false);
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to record laboratory result.');
+          this.toastService.error('Failed to record the result. Nothing was saved — check the values and try again.');
           this.recording.set(false);
         },
       });
@@ -293,7 +488,7 @@ export class LabResultsTabComponent implements OnInit {
         this.toastService.success('Result verified.');
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to verify result.'),
+      error: () => this.toastService.error('Failed to verify the result. No change was saved.'),
     });
   }
 
@@ -328,13 +523,13 @@ export class LabResultsTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Result corrected.');
+          this.toastService.success('Result corrected. The original stays on the record.');
           this.correcting.set(false);
           this.correctingResult.set(null);
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to correct result.');
+          this.toastService.error('Failed to correct the result. No change was saved.');
           this.correcting.set(false);
         },
       });
@@ -346,7 +541,7 @@ export class LabResultsTabComponent implements OnInit {
         this.toastService.success('Critical result acknowledged.');
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to acknowledge critical result.'),
+      error: () => this.toastService.error('Failed to acknowledge the critical result. No change was saved.'),
     });
   }
 
