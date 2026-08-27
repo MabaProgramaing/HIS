@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 43: development inventory demo seeder)_
+_Last updated: 2026-08-27 (Phase 44: bug sweep — validator length guards, seeder procurement slice, ledger/issues filter localization)_
 
 ## Session Handoff (2026-08-26) — read this section first, it supersedes the 2026-08-24 one below
 
@@ -150,6 +150,7 @@ Closeout)" section below for why each was added. Phases:
 41. Full regression, migration read-back, and roadmap closeout — **done, see below**.
 42. Arabic-name display everywhere (post-roadmap addition) — **done, see below**.
 43. Development inventory demo seeder (post-roadmap addition) — **done, see below**.
+44. Bug sweep after the Arabic-name + seeder work — **done, see below**.
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -474,6 +475,44 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 44 (post-roadmap addition, 2026-08-27): Bug sweep after the Arabic-name + seeder work.**
+  Audited the Phase 42/43 changes and the pre-existing `ArabicName` plumbing for real defects; fixed
+  everything found:
+  - **Validator length guards (pre-existing bugs from Phase 31, not the recent work).**
+    `CreateItemCategoryCommandValidator` and `CreateUnitOfMeasureCommandValidator` had **no
+    `ArabicName` rule at all**, while their DB columns are `varchar(200)` / `varchar(100)` — an
+    over-length Arabic name would hit a DB truncation error (a raw 500 on Postgres) instead of a
+    clean 400. `UpdateUnitOfMeasureCommandValidator` also allowed `Name` up to **200** while the
+    column is **100**. Added the `ArabicName` rules and corrected the `Name` rule; covered with new
+    `ItemCategoryCommandValidatorTests` / `UnitOfMeasureCommandValidatorTests`. (The full
+    column-vs-validator matrix was checked for every inventory entity — Item, Supplier, Warehouse,
+    WarehouseLocation, ItemTag were all already consistent.)
+  - **Seeder had no procurement history → stock valuation was useless.** The Phase 43 seeder posted
+    only `OpeningBalance` ledger rows; the valuation report keys unit cost off
+    `GoodsReceiptLine.UnitCost`, so every item showed as "unknown cost" and the PO / GR lists and
+    supplier scorecards were empty. Added `SeedProcurementHistoryAsync`: 3 fully-received purchase
+    orders (Draft→Submit→Approve→record-receipt-per-line + one `Receipt` ledger transaction per
+    line) with realistic unit costs, faithfully mirroring `CreateGoodsReceiptCommandHandler`'s
+    sequence. New `InventorySeederTests` assertion verifies every receipt line is costed and has a
+    matching ledger transaction. Seeder tests run 3× byte-identical.
+  - **Two more unlocalized name sites missed in Phase 42.** The `ledger` page's item/warehouse
+    filter-picker label helpers and the `issues` list's destination-department label still rendered
+    the English name in Arabic mode. Routed both through the same `LanguageService`-based fallback
+    the PO/transfer/cycle-count forms use.
+  - **Known remaining gap (deliberately not fixed here):** the report filter-*dropdown* option
+    labels on stock-overview / stock-valuation / expiring-stock / warehouse-shortages (and the
+    warehouse/item pickers on the issues list) are built as static `code — name` strings in
+    `computed`/subscription code and still show the English name in Arabic mode. The data rows and
+    every detail field are localized; only these filter-chrome option lists are not. Fixing them
+    means restructuring each to react to the language signal — a separate, larger change.
+  - **Git incident:** an external process (another session or a hook) ran `git pull --tags origin
+    main` on the checked-out `7mza` **twice**, fast-forwarding the branch onto `origin/main` and off
+    the inventory commits, and a `git rebase --abort` mid-recovery left HEAD detached. Recovered from
+    the reflog with no work lost: reset to the last inventory commit, committed the WIP, merged the
+    new `origin/main` (workflow-platform Phases 1-6 — clean, no conflicts), reattached the `7mza`
+    branch ref, and pushed. Full backend suite green afterwards (601 Domain + 641 Application — the
+    higher counts are the merged workflow platform's own tests).
 
 - **Phase 43 (post-roadmap addition, 2026-08-27): Development inventory demo seeder.** Until now the
   repo had no inventory data seeder at all (only `IdentitySeeder` + `AnatomicalStructureSeeder`), so
