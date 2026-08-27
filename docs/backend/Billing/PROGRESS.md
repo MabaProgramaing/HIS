@@ -60,7 +60,7 @@ Confirmed by direct codebase inventory:
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; no Treasury/Cash Forecasting, one-to-many bank matching, or Bank Statement Import (§32, §35) yet |
 | **Phase 3 — Advanced Finance** | | | |
-| 14 | Tax | §39-41 | Not Started |
+| 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable), and Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is), and §41's Tax Reconciliation not built |
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely (Write-Off only; Sale/Revaluation/Impairment/Transfer/Split/Merge not built) |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
@@ -1688,6 +1688,73 @@ Budget Control (warnings, blocking, required approval, authorized override at po
 dedicated side-by-side multi-period comparison view (achievable today by calling Budget vs Actual
 twice, just not as one response shape).
 
+## Vertical slice done end-to-end: Tax (Tax Codes + Tax Transactions + Tax Summary)
+
+The thirty-second slice, and Phase 3's third module (after Fixed Assets and Budget) -- another
+fresh, self-contained pivot chosen for the same reason those two were: no dependency on Inventory,
+and this time deliberately no dependency on Sales/Purchase Invoices either (see below).
+
+- **Tax transactions are deliberately standalone, not wired into Sales/Purchase Invoices** --
+  neither invoice has line items or a tax field yet (a scope boundary this session has held since
+  the very first AR/AP slice), and bolting tax onto them now would mean touching several already-
+  tested command handlers across two modules purely to attach an optional field, a blast-radius-
+  heavy change for a first Tax slice. Instead, `RecordTaxTransactionCommand` records just the tax
+  portion of a transaction whose taxable base is assumed already posted elsewhere (through a normal
+  invoice or manual entry), the same "record just the delta, not the whole document" reasoning
+  `CustomerCreditNote`/`SupplierDebitNote` already established for non-cash balance adjustments.
+- **Output vs Input, not a rate-level property** -- a `TaxCode` is just a named rate over a date
+  range; `TaxDirection` (Output = collected on a sale, a liability; Input = paid on a purchase, an
+  asset) is chosen per-transaction, matching how the same real-world tax code applies to both a
+  sale and a purchase, and letting one `TaxCode` feed both sides of the Tax Summary.
+- **The applied rate is snapshotted onto the transaction, not read live off the tax code** --
+  `TaxTransaction.RateApplied` is a historical copy of `TaxCode.Rate` at record time, the same
+  reasoning `JournalEntryLine.ExchangeRate` captures the rate used at posting time rather than
+  always deferring to whatever the source record currently says (a tax code's rate can change over
+  time via a new code with a new effective range; old transactions must keep reporting the rate
+  that was actually charged).
+- **Zero-rated and tax-exempt transactions are deliberately not recordable here** -- a `TaxCode`
+  can have a `0` rate (Zero Rated, spec §39), but `TaxTransaction.Create` rejects a computed tax
+  amount of zero, since there is no real tax GL event to post; Tax Exempt is modeled by simply not
+  recording a tax transaction at all. Tracking zero-rated/exempt sales for reporting purposes would
+  need line-item-level invoice tax fields, already out of scope above.
+- **Only Tax Date configurability is modeled from spec §40's list** -- Country/Company/Branch/
+  Customer/Supplier/Item/Item Category/Transaction Type-scoped tax rules are not built; most of
+  those dimensions/entities don't exist anywhere in this codebase yet, and Customer/Supplier/Item
+  all belong to modules this session has been keeping change out of.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  853/853 (18 new: `TaxCodeTests` covering `Create` validation, zero-rate allowance, and
+  `IsEffectiveOn`'s open-ended/bounded date-range logic; `TaxTransactionTests` covering `Create`
+  validation including the zero-computed-tax rejection), Application 875/875 (5 new: a full
+  lifecycle test creating a tax code, recording a real Output tax transaction (1000 taxable @ 15% =
+  150) and a real Input tax transaction (400 taxable @ 15% = 60), asserting the exact JE debit/
+  credit amounts for both directions and the resulting Tax Summary (150 output / 60 input / 90 net
+  payable) for a single period and a cumulative two-period view after a second Output transaction;
+  plus inactive-tax-code, not-yet-effective-tax-code, and zero-rated-tax-code rejection tests, and
+  a duplicate-code-conflict test). Migration `AddTax` (two new tables, `TaxCodes` and
+  `TaxTransactions`) applied to the live database; `has-pending-model-changes` confirmed clean
+  afterward. `nx run his-billing:build:production` clean, new `tax-list-page` lazy chunk. Live
+  end-to-end against the running API: created two real GL accounts (VAT Payable, VAT Receivable)
+  alongside the existing Cash account, created a real tax code at 15%, recorded a real Output tax
+  transaction (1000 @ 15% = 150) and a real Input tax transaction (400 @ 15% = 60) in January, a
+  second Output transaction (300 @ 15% = 45) in February, and confirmed the Tax Summary returned
+  exactly 150/60/90 for January alone and 195/60/135 cumulative through February -- then confirmed
+  deactivating the tax code correctly blocked a further transaction, reactivating it un-blocked it
+  again, and the Trial Balance stayed balanced throughout (34970/34970). Confirmed the identical
+  transactions and tax code rendering correctly in a real browser session at
+  `localhost:8090/billing/tax` after logging in as `admin`.
+- Remembered this session's own lesson from the Budget slice: restarted **both** the backend and
+  the `his-billing:serve` dev server proactively before live-verifying this slice (rather than
+  waiting to hit the `NG04002` new-route error again), since a brand-new top-level route needs the
+  dev server process restarted, not just a file edit, to be picked up.
+
+**Not** part of this slice: tax on Sales/Purchase Invoice line items (neither invoice has line
+items yet), Multiple/Compound Taxes, Withholding Tax, Reverse Charge, Tax Groups, Tax Rules,
+Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type tax configurability,
+and Tax Reconciliation (comparing this module's own totals against the VAT Payable/Receivable
+accounts' actual GL balance -- everything here already nets to the same numbers by construction
+since each transaction posts its own balanced entry, but a dedicated reconciliation report proving
+that for real, the way AR/AP Reconciliation does for subledgers, was not built).
+
 ## Session log
 
 ### 2026-08-25
@@ -2673,3 +2740,32 @@ twice, just not as one response shape).
 - Next: same open candidates as before this entry -- Sales's own follow-ups, Cash/Bank's remaining
   pieces, Purchasing (still Not Started), Tax (still Not Started), Fixed Assets' and Budget's own
   flagged follow-ups, or Step 10 (Inventory) once ownership is resolved.
+
+### 2026-08-28
+- Took Tax (§39-41) next -- Phase 3's third module, chosen for the same reason Fixed Assets and
+  Budget were: no dependency on Inventory. Deliberately also kept it independent of Sales/Purchase
+  Invoices (neither has line items or a tax field yet) rather than touching those already-tested
+  handlers, recording tax transactions standalone instead -- see the vertical-slice section above
+  for the full reasoning.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Tax" above):
+  `TaxCode`/`TaxTransaction` domain entities, EF configuration, CreateTaxCode/SetTaxCodeActive/
+  RecordTaxTransaction commands, ListTaxCodes/ListTaxTransactions/GetTaxSummary queries,
+  `TaxCodesController`/`TaxTransactionsController`, four new permissions, domain + Application test
+  coverage, the `AddTax` migration, and a new `tax-list.page` frontend screen wired into routing
+  and nav.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 853/853 -- 18 new; Application
+  875/875 -- 5 new, including a full lifecycle test posting real Output and Input tax Journal
+  Entries and proving the exact Tax Summary arithmetic for both a single period and a cumulative
+  two-period view). Migration applied to the live database, confirmed clean via
+  `has-pending-model-changes`. `nx run his-billing:build:production` clean. Live end-to-end against
+  the running API: created VAT Payable/Receivable accounts, a real 15% tax code, and three real tax
+  transactions across two periods, confirmed the Tax Summary matched exactly (150/60/90 then
+  195/60/135 cumulative), confirmed deactivating/reactivating the tax code correctly blocked/
+  unblocked further recording, and the Trial Balance stayed balanced throughout -- then confirmed
+  the same data rendering correctly in a real browser session at `localhost:8090/billing/tax`.
+  Proactively restarted both dev servers before verifying, applying the lesson logged after the
+  Budget slice about new routes needing a restart.
+- Next: no specific slice chosen yet -- candidates remain Sales's own follow-ups, Cash/Bank's
+  remaining pieces, Purchasing (still Not Started), Fixed Assets'/Budget's/Tax's own flagged
+  follow-ups (Tax Reconciliation in particular, now that a real Tax module exists to reconcile),
+  or Step 10 (Inventory) once ownership is resolved with the team.

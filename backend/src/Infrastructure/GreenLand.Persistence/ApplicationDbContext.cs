@@ -450,6 +450,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
 
+    public DbSet<TaxCode> TaxCodes => Set<TaxCode>();
+
+    public DbSet<TaxTransaction> TaxTransactions => Set<TaxTransaction>();
+
     public DbSet<WorkflowDefinition> WorkflowDefinitions => Set<WorkflowDefinition>();
 
     public DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions => Set<WorkflowDefinitionVersion>();

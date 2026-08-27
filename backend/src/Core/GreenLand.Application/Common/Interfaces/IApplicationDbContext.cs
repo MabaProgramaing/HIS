@@ -453,6 +453,10 @@ public interface IApplicationDbContext
 
     DbSet<BudgetLine> BudgetLines { get; }
 
+    DbSet<TaxCode> TaxCodes { get; }
+
+    DbSet<TaxTransaction> TaxTransactions { get; }
+
     DbSet<WorkflowDefinition> WorkflowDefinitions { get; }
 
     DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }

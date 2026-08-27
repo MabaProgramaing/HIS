@@ -343,7 +343,11 @@ public static class IdentitySeeder
         ("billing:fixed-assets:read", "View fixed assets and their depreciation ledger."),
         ("billing:fixed-assets:write", "Register fixed assets, run periodic depreciation, and dispose of assets."),
         ("billing:budgets:read", "View budgets, their line items, and Budget vs Actual variance."),
-        ("billing:budgets:write", "Create budgets and add budget lines.")
+        ("billing:budgets:write", "Create budgets and add budget lines."),
+        ("billing:tax-codes:read", "View tax codes and their rates."),
+        ("billing:tax-codes:write", "Create tax codes and activate/deactivate them."),
+        ("billing:tax-transactions:read", "View recorded tax transactions and the Tax Summary (Output/Input/Net Payable)."),
+        ("billing:tax-transactions:write", "Record tax transactions -- posts a journal entry for the tax amount immediately.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
