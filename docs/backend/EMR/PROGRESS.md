@@ -488,6 +488,11 @@ house right now, longest-open first, `emr:encounters:read`), linked from the
 encounters-in-progress card. Same session also caught and fixed a lockfile desync (ngx-translate
 deps added to package.json without regenerating package-lock.json) that broke Jest module
 resolution locally and would have failed the server-side Docker `npm ci`.
+Fourth and final worklist: **Active Alerts** (`GET /emr/alerts/active-worklist` — active
+decision-support alerts, most-severe-then-oldest, `emr:alerts:read`), linked from the
+active-alerts dashboard card. All six dashboard counts are now either actionable links or
+self-explanatory; the EMR menu is Dashboard / Patients / Open Encounters / Active Alerts /
+Critical Labs / Pending Referrals / Note Templates.
 
 ---
 
