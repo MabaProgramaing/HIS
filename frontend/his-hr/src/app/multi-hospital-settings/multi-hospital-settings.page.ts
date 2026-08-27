@@ -365,8 +365,9 @@ export class MultiHospitalSettingsPage {
     this.loadEosPolicies();
   }
 
-  protected sequenceTypeLabel(value: number): string {
-    return this.sequenceTypes().find((t) => t.value === value)?.label ?? String(value);
+  protected sequenceTypeLabel(typeName: string): string {
+    const type = NUMBERING_SEQUENCE_TYPES.find((t) => t.name === typeName);
+    return type ? this.translate.instant(`multiHospitalSettings.sequences.types.${type.translationKey}`) : typeName;
   }
 
   // --- Facility Bank Accounts ---
