@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    # Docs-only pushes don't change what runs in production — skip the ~30-minute deploy.
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
   workflow_dispatch:
 
 concurrency:
@@ -120,8 +124,13 @@ jobs:
               echo "ADMIN_PASSWORD=$ADMIN_PASSWORD"
             } > .env
             docker compose up -d --build
-            docker image prune -af
-            docker builder prune -af --keep-storage 2GB
+            # Reclaim only dangling leftovers of previous --build runs. Keeping tagged/base
+            # images plus a generous BuildKit cache is what makes redeploys incremental — the
+            # old `image prune -af` + 2GB cap wiped the SDK/node/restore layers and forced a
+            # from-scratch rebuild (~19 min) on every single deploy.
+            docker image prune -f
+            docker builder prune -f --keep-storage 12GB
+            df -h / | tail -1
 
       - name: Verify health
         uses: appleboy/ssh-action@v1.0.3
