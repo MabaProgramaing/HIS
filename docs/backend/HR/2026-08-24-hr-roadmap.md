@@ -3101,3 +3101,22 @@ Provider connectivity, Field-Level Security, full Data Privacy/retention, Fraud/
 Scope, a generic country/labor-law rules engine, Retention Management, an actual Roster Optimization
 algorithm, mid-period payroll proration, Kanban/Org-Chart/Global-Search UX, and the AI/HA/DR/RTL/backup
 infrastructure items above).
+
+### 2026-08-27 — Fix: mid-period payroll proration (first item off the deferred list) — done
+
+Closes the one real bug the Phase 21 test-coverage pass documented rather than fixed:
+`PayrollCalculationRunner` always paid an employee's full contractual `BaseSalary` regardless of hire date.
+Introduced `payableBaseSalary` (the existing `baseSalary / calendarDaysInPeriod` daily-rate formula, already
+used by `UnpaidLeaveDaysRate`, scaled by the days actually employed within the period) and applied it to the
+Basic Salary line and every `PercentageOfBasicSalary` component (e.g. a housing allowance) — a deliberate
+design choice confirmed with the user first, since the alternative (leaving allowances unprorated) would let
+a mid-period hire collect a full month's allowance for a partial month worked. Left unchanged: the raw
+`baseSalary` used as the unpaid-leave daily-rate divisor (that rate is period-wide, not employment-window-
+wide) and `Payslip.BaseSalarySnapshot` (a record of the contractual rate, not the amount actually paid).
+
+**Verified twice, not once**: the exact hand-computed scenario (3000/31 × 12 = 1161.29) passes both in the
+existing SQLite test harness and live against the real running API + Postgres — confirming the fix behaves
+identically in the actual production code path, not just under the test double. Updated the test that had
+documented the old bug (`..._ProrationIsNotImplemented`) to assert the corrected behavior, and added two more:
+a full-period hire (unaffected, still pays 3000 flat) and a `PercentageOfBasicSalary` housing-allowance
+component correctly prorating alongside Basic Salary. 202 Application (+2) / 430 Domain, all green.
