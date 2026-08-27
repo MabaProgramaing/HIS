@@ -76,34 +76,46 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             />
           </label>
 
-          <p-select
-            [options]="warehouseOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="warehouseId()"
-            (ngModelChange)="onWarehouseChange($event)"
-            [placeholder]="'stockOverview.allWarehouses' | translate"
-          />
+          <label class="issues-list__filter-field" for="issues-warehouse">
+            <span class="issues-list__filter-label">{{ 'common.warehouse' | translate }}</span>
+            <p-select
+              inputId="issues-warehouse"
+              [options]="warehouseOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="warehouseId()"
+              (ngModelChange)="onWarehouseChange($event)"
+              [placeholder]="'stockOverview.allWarehouses' | translate"
+            />
+          </label>
 
-          <p-select
-            [options]="departmentOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="destinationWarehouseId()"
-            (ngModelChange)="onDestinationWarehouseChange($event)"
-            [placeholder]="'issuesList.allDepartments' | translate"
-          />
+          <label class="issues-list__filter-field" for="issues-department">
+            <span class="issues-list__filter-label">{{ 'issues.form.department' | translate }}</span>
+            <p-select
+              inputId="issues-department"
+              [options]="departmentOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="destinationWarehouseId()"
+              (ngModelChange)="onDestinationWarehouseChange($event)"
+              [placeholder]="'issuesList.allDepartments' | translate"
+            />
+          </label>
 
-          <p-select
-            [options]="itemOptions()"
-            optionLabel="label"
-            optionValue="value"
-            filter="true"
-            filterBy="label"
-            [ngModel]="itemId()"
-            (ngModelChange)="onItemChange($event)"
-            [placeholder]="'issuesList.allItems' | translate"
-          />
+          <label class="issues-list__filter-field" for="issues-item">
+            <span class="issues-list__filter-label">{{ 'common.item' | translate }}</span>
+            <p-select
+              inputId="issues-item"
+              [options]="itemOptions()"
+              optionLabel="label"
+              optionValue="value"
+              filter="true"
+              filterBy="label"
+              [ngModel]="itemId()"
+              (ngModelChange)="onItemChange($event)"
+              [placeholder]="'issuesList.allItems' | translate"
+            />
+          </label>
 
           <label class="issues-list__filter-field" for="issues-executed-by">
             <span class="issues-list__filter-label">{{ 'issuesList.executedBy' | translate }}</span>
