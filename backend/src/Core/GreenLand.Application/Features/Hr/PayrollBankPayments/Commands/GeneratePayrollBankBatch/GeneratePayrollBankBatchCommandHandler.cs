@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Hr.NumberingSequences;
 using GreenLand.Application.Features.Hr.Payslips.Specifications;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
@@ -21,14 +22,63 @@ public sealed class GeneratePayrollBankBatchCommandHandler(IUnitOfWork unitOfWor
         if (run.Status != PayrollRunStatus.Locked)
             return Result.Failure<Guid>(Error.Conflict("PayrollRun.NotLocked", "Only a locked run can generate a bank payment batch."));
 
+        // Spec §129 "Bank Accounts": a disbursing account must belong to a real facility -- a run with no
+        // facility of its own (a genuinely company-wide run) has no facility to resolve one against.
+        if (run.FacilityId is null)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "PayrollBankBatch.NoFacility", "This payroll run has no facility, so a facility bank account cannot be resolved."));
+        }
+
+        var bankAccount = await unitOfWork.Repository<FacilityBankAccount>().GetByIdAsync(request.FacilityBankAccountId, cancellationToken);
+
+        if (bankAccount is null)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "PayrollBankBatch.InvalidFacilityBankAccount", "The specified facility bank account does not exist."));
+        }
+
+        if (bankAccount.FacilityId != run.FacilityId)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "PayrollBankBatch.FacilityBankAccountMismatch", "The specified facility bank account does not belong to this run's facility."));
+        }
+
+        if (!bankAccount.IsActive)
+        {
+            return Result.Failure<Guid>(Error.Conflict(
+                "PayrollBankBatch.NoActiveFacilityBankAccount", "The specified facility bank account is not active."));
+        }
+
+        string batchNumber;
+
+        if (string.IsNullOrWhiteSpace(request.BatchNumber))
+        {
+            var generated = await NumberingSequenceResolver.GenerateNumberAsync(
+                unitOfWork, NumberingSequenceType.PayrollBatchNumber, run.FacilityId, "PayrollBankBatch", "batch number", cancellationToken);
+
+            if (generated.IsFailure)
+                return Result.Failure<Guid>(generated.FirstError);
+
+            batchNumber = generated.Value;
+        }
+        else
+        {
+            batchNumber = request.BatchNumber.Trim();
+        }
+
+        // Normalized here (not just inside PayrollBankBatch.Create) so the uniqueness check below compares
+        // against exactly what will actually be persisted, for both an explicit and generated number.
+        batchNumber = batchNumber.ToUpperInvariant();
+
         var numberTaken = await dbContext.PayrollBankBatches.AsNoTracking()
-            .AnyAsync(b => b.BatchNumber == request.BatchNumber.Trim().ToUpper(), cancellationToken);
+            .AnyAsync(b => b.BatchNumber == batchNumber, cancellationToken);
 
         if (numberTaken)
-            return Result.Failure<Guid>(Error.Conflict("PayrollBankBatch.NumberTaken", $"Batch number '{request.BatchNumber}' is already in use."));
+            return Result.Failure<Guid>(Error.Conflict("PayrollBankBatch.NumberTaken", $"Batch number '{batchNumber}' is already in use."));
 
         var now = dateTimeProvider.UtcNow;
-        var batch = PayrollBankBatch.Create(run.Id, request.BatchNumber, request.BankName, now);
+        var batch = PayrollBankBatch.Create(run.Id, batchNumber, bankAccount.Id, bankAccount.BankName, now);
         await unitOfWork.Repository<PayrollBankBatch>().AddAsync(batch, cancellationToken);
 
         var payslips = await unitOfWork.Repository<Payslip>().ListAsync(new PayslipsByRunSpec(run.Id), cancellationToken);

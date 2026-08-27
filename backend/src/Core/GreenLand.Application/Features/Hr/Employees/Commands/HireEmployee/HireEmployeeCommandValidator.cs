@@ -6,7 +6,7 @@ public sealed class HireEmployeeCommandValidator : AbstractValidator<HireEmploye
 {
     public HireEmployeeCommandValidator()
     {
-        RuleFor(x => x.EmployeeNumber).NotEmpty().MaximumLength(32);
+        RuleFor(x => x.EmployeeNumber).MaximumLength(32);
         RuleFor(x => x.FirstName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.LastName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.MiddleName).MaximumLength(100);

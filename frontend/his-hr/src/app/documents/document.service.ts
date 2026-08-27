@@ -4,6 +4,14 @@ import { ApiClient, ApiConfigService, OffsetPagedResponse } from '@greenland/his
 import { Observable } from 'rxjs';
 import { EmployeeDocument } from './document.models';
 
+export interface DocumentOcrExtraction {
+  documentNumber: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+  issuer: string | null;
+  country: string | null;
+}
+
 export interface UploadEmployeeDocumentForm {
   employeeId: string;
   documentType: number;
@@ -69,6 +77,13 @@ export class DocumentService {
     formData.set('file', form.file, form.file.name);
 
     return this.apiClient.post<{ id: string }>('/hr/employee-documents', formData);
+  }
+
+  generateOcrExtraction(file: File): Observable<DocumentOcrExtraction> {
+    const formData = new FormData();
+    formData.set('file', file, file.name);
+
+    return this.apiClient.post<DocumentOcrExtraction>('/hr/employee-documents/ocr-extract', formData);
   }
 
   verify(id: string, status: number, notes: string | null): Observable<void> {

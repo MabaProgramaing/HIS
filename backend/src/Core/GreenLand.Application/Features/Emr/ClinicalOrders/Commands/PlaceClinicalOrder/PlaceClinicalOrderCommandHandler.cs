@@ -29,6 +29,37 @@ public sealed class PlaceClinicalOrderCommandHandler(IUnitOfWork unitOfWork, IAp
                 return Result.Failure<Guid>(Error.Validation("ClinicalOrder.InvalidDiagnosis", "The specified related diagnosis does not exist for this patient."));
         }
 
+        // Structured orderable (policy §12): the definition matching the order type resolves the
+        // OrderableName snapshot; the id stays the authoritative relationship.
+        string? orderableName = null;
+        if (request.LabTestDefinitionId is { } labTestId)
+        {
+            var name = await dbContext.LabTestDefinitions.AsNoTracking()
+                .Where(d => d.Id == labTestId && d.IsActive).Select(d => d.NameEn)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (name is null)
+                return Result.Failure<Guid>(Error.Validation("ClinicalOrder.InvalidOrderable", "The selected lab test is not an active catalog entry."));
+            orderableName = name;
+        }
+        else if (request.RadiologyStudyDefinitionId is { } studyId)
+        {
+            var name = await dbContext.RadiologyStudyDefinitions.AsNoTracking()
+                .Where(d => d.Id == studyId && d.IsActive).Select(d => d.NameEn)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (name is null)
+                return Result.Failure<Guid>(Error.Validation("ClinicalOrder.InvalidOrderable", "The selected radiology study is not an active catalog entry."));
+            orderableName = name;
+        }
+        else if (request.ProcedureDefinitionId is { } procedureId)
+        {
+            var name = await dbContext.ProcedureDefinitions.AsNoTracking()
+                .Where(d => d.Id == procedureId && d.IsActive).Select(d => d.NameEn)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (name is null)
+                return Result.Failure<Guid>(Error.Validation("ClinicalOrder.InvalidOrderable", "The selected procedure is not an active catalog entry."));
+            orderableName = name;
+        }
+
         var order = ClinicalOrder.Create(
             request.PatientId,
             request.EncounterId,
@@ -39,7 +70,11 @@ public sealed class PlaceClinicalOrderCommandHandler(IUnitOfWork unitOfWork, IAp
             dateTimeProvider.UtcNow,
             request.RequestedAt,
             request.Instructions,
-            request.RelatedDiagnosisId);
+            request.RelatedDiagnosisId,
+            request.LabTestDefinitionId,
+            request.RadiologyStudyDefinitionId,
+            request.ProcedureDefinitionId,
+            orderableName);
 
         var repository = unitOfWork.Repository<ClinicalOrder>();
         await repository.AddAsync(order, cancellationToken);

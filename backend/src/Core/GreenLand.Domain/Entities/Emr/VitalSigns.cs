@@ -38,6 +38,9 @@ public sealed class VitalSigns : AuditableEntity
 
     public decimal? BloodGlucose { get; private set; }
 
+    /// <summary>Coded consciousness level ("consciousness-level" catalog, policy §16); <see cref="ConsciousnessScore"/> keeps the text snapshot.</summary>
+    public Guid? ConsciousnessLevelItemId { get; private set; }
+
     public string? ConsciousnessScore { get; private set; }
 
     public string? Notes { get; private set; }
@@ -64,7 +67,8 @@ public sealed class VitalSigns : AuditableEntity
         int? painScore = null,
         decimal? bloodGlucose = null,
         string? consciousnessScore = null,
-        string? notes = null)
+        string? notes = null,
+        Guid? consciousnessLevelItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -94,6 +98,7 @@ public sealed class VitalSigns : AuditableEntity
             HeightCm = heightCm,
             PainScore = painScore,
             BloodGlucose = bloodGlucose,
+            ConsciousnessLevelItemId = consciousnessLevelItemId,
             ConsciousnessScore = string.IsNullOrWhiteSpace(consciousnessScore) ? null : consciousnessScore.Trim(),
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
         };

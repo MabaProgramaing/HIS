@@ -9,7 +9,9 @@ public sealed class RecordLaboratoryResultCommandValidator : AbstractValidator<R
         RuleFor(x => x.PatientId).NotEmpty();
         RuleFor(x => x.ClinicalOrderId).NotEmpty();
         RuleFor(x => x.Domain).IsInEnum();
-        RuleFor(x => x.TestName).NotEmpty().MaximumLength(300);
+        RuleFor(x => x.TestName).NotEmpty().MaximumLength(300).When(x => x.LabTestDefinitionId is null)
+            .WithMessage("Either a lab-test reference or a test name is required.");
+        RuleFor(x => x.TestName).MaximumLength(300);
         RuleFor(x => x.Panel).MaximumLength(300);
         RuleFor(x => x.SpecimenInfo).MaximumLength(500);
         RuleFor(x => x.Unit).MaximumLength(32);

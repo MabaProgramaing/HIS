@@ -15,6 +15,9 @@ public sealed class MedicationOrder : AuditableEntity
 
     public Guid EncounterId { get; private set; }
 
+    /// <summary>Authoritative medication reference (policy §11); <see cref="MedicationName"/> and the strength/generic fields are display snapshots. Legacy rows predate the catalog.</summary>
+    public Guid? MedicationDefinitionId { get; private set; }
+
     public string MedicationName { get; private set; } = null!;
 
     public string? GenericName { get; private set; }
@@ -25,11 +28,22 @@ public sealed class MedicationOrder : AuditableEntity
 
     public string Dose { get; private set; } = null!;
 
+    /// <summary>Structured dose value + catalog dose-unit reference (policy §18); <see cref="Dose"/> is the combined display snapshot.</summary>
+    public decimal? DoseValue { get; private set; }
+
+    public Guid? DoseUnitItemId { get; private set; }
+
     public MedicationRoute Route { get; private set; }
+
+    /// <summary>Authoritative frequency reference (frequency catalog); <see cref="Frequency"/> is the snapshot.</summary>
+    public Guid? FrequencyItemId { get; private set; }
 
     public string Frequency { get; private set; } = null!;
 
     public string? Duration { get; private set; }
+
+    /// <summary>Structured duration in days (policy §18); <see cref="Duration"/> is the snapshot.</summary>
+    public int? DurationDays { get; private set; }
 
     public string? Timing { get; private set; }
 
@@ -38,6 +52,12 @@ public sealed class MedicationOrder : AuditableEntity
     public DateOnly? EndDate { get; private set; }
 
     public string? Indication { get; private set; }
+
+    /// <summary>Authoritative indication reference (DiagnosisDefinition); <see cref="Indication"/> is the snapshot/narrative.</summary>
+    public Guid? IndicationDiagnosisId { get; private set; }
+
+    /// <summary>Coded discontinuation reason (reason-discontinuation catalog, policy §15); the string field keeps the snapshot + free detail.</summary>
+    public Guid? DiscontinuationReasonItemId { get; private set; }
 
     public Guid PrescriberId { get; private set; }
 
@@ -70,7 +90,13 @@ public sealed class MedicationOrder : AuditableEntity
         string? timing = null,
         DateOnly? endDate = null,
         string? indication = null,
-        string? instructions = null)
+        string? instructions = null,
+        Guid? medicationDefinitionId = null,
+        decimal? doseValue = null,
+        Guid? doseUnitItemId = null,
+        Guid? frequencyItemId = null,
+        int? durationDays = null,
+        Guid? indicationDiagnosisId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -94,7 +120,13 @@ public sealed class MedicationOrder : AuditableEntity
         {
             PatientId = patientId,
             EncounterId = encounterId,
+            MedicationDefinitionId = medicationDefinitionId,
             MedicationName = medicationName.Trim(),
+            DoseValue = doseValue,
+            DoseUnitItemId = doseUnitItemId,
+            FrequencyItemId = frequencyItemId,
+            DurationDays = durationDays,
+            IndicationDiagnosisId = indicationDiagnosisId,
             GenericName = string.IsNullOrWhiteSpace(genericName) ? null : genericName.Trim(),
             Brand = string.IsNullOrWhiteSpace(brand) ? null : brand.Trim(),
             Strength = string.IsNullOrWhiteSpace(strength) ? null : strength.Trim(),
@@ -123,7 +155,7 @@ public sealed class MedicationOrder : AuditableEntity
 
     public void Complete() => TransitionTo(MedicationOrderStatus.Completed, MedicationOrderStatus.Active, MedicationOrderStatus.OnHold);
 
-    public void Discontinue(string reason)
+    public void Discontinue(string reason, Guid? reasonItemId = null)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("A discontinuation reason is required.", nameof(reason));
@@ -133,6 +165,7 @@ public sealed class MedicationOrder : AuditableEntity
 
         SetStatus(MedicationOrderStatus.Discontinued);
         DiscontinuationReason = reason.Trim();
+        DiscontinuationReasonItemId = reasonItemId;
     }
 
     private void TransitionTo(MedicationOrderStatus target, params MedicationOrderStatus[] allowedFrom)

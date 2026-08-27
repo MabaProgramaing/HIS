@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.ValueObjects;
 using MediatR;
@@ -32,15 +33,31 @@ public sealed class AddDiagnosisCommandHandler(IUnitOfWork unitOfWork, IApplicat
                 return Result.Failure<Guid>(Error.Validation("Diagnosis.InvalidProblem", "The specified problem does not exist for this patient."));
         }
 
+        // Structured entry (policy §12): a catalog diagnosis resolves the terminology snapshot;
+        // manually supplied code parts remain valid for legacy/uncataloged codes.
+        ClinicalCode code;
+        if (request.DiagnosisDefinitionId is { } definitionId)
+        {
+            var resolved = await ClinicalReferenceResolver.ResolveDiagnosisCodeAsync(dbContext, definitionId, cancellationToken);
+            if (resolved.IsFailure)
+                return Result.Failure<Guid>(resolved.FirstError);
+            code = resolved.Value;
+        }
+        else
+        {
+            code = ClinicalCode.Create(request.CodeSystem!, request.Code!, request.CodeDisplay!);
+        }
+
         var diagnosis = Diagnosis.Create(
             request.PatientId,
             request.EncounterId,
-            ClinicalCode.Create(request.CodeSystem, request.Code, request.CodeDisplay),
+            code,
             request.ClinicalText,
             request.DiagnosisType,
             dateTimeProvider.UtcNow,
             request.ProblemId,
-            request.ProviderId);
+            request.ProviderId,
+            request.DiagnosisDefinitionId);
 
         var repository = unitOfWork.Repository<Diagnosis>();
         await repository.AddAsync(diagnosis, cancellationToken);

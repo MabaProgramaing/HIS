@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Inventory;
 
 namespace GreenLand.Domain.Entities.Inventory;
 
@@ -66,6 +67,10 @@ public sealed class WarehouseTransfer : AuditableEntity
     }
 
     public void AddLine(Guid itemId, decimal quantity) => _lines.Add(WarehouseTransferLine.Create(itemId, quantity));
+
+    /// <summary>Raises <see cref="StockTransferredDomainEvent"/> once lines are set; called by the handler before SaveChanges.</summary>
+    public void MarkPosted() =>
+        AddDomainEvent(new StockTransferredDomainEvent(Id, Number, SourceWarehouseId, DestinationWarehouseId, _lines.Count));
 
     /// <summary>
     /// Transitions Completed -&gt; Voided. Voiding never edits or deletes this record or its lines --

@@ -21,6 +21,9 @@ public sealed class WoundAssessment : AuditableEntity
 
     public string Location { get; private set; } = null!;
 
+    /// <summary>Coded wound type ("wound-type" catalog, policy §16); <see cref="WoundType"/> keeps the text snapshot.</summary>
+    public Guid? WoundTypeItemId { get; private set; }
+
     public string WoundType { get; private set; } = null!;
 
     public decimal? LengthCm { get; private set; }
@@ -28,6 +31,9 @@ public sealed class WoundAssessment : AuditableEntity
     public decimal? WidthCm { get; private set; }
 
     public decimal? DepthCm { get; private set; }
+
+    /// <summary>Coded wound stage ("wound-stage" catalog, policy §16); <see cref="Stage"/> keeps the text snapshot.</summary>
+    public Guid? StageItemId { get; private set; }
 
     public string? Stage { get; private set; }
 
@@ -75,7 +81,9 @@ public sealed class WoundAssessment : AuditableEntity
         int? pain = null,
         string? treatment = null,
         string? dressing = null,
-        DateOnly? followUpDate = null)
+        DateOnly? followUpDate = null,
+        Guid? woundTypeItemId = null,
+        Guid? stageItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -99,10 +107,12 @@ public sealed class WoundAssessment : AuditableEntity
             AnatomicalStructureId = anatomicalStructureId,
             Laterality = laterality,
             Location = location.Trim(),
+            WoundTypeItemId = woundTypeItemId,
             WoundType = woundType.Trim(),
             LengthCm = lengthCm,
             WidthCm = widthCm,
             DepthCm = depthCm,
+            StageItemId = stageItemId,
             Stage = string.IsNullOrWhiteSpace(stage) ? null : stage.Trim(),
             Appearance = string.IsNullOrWhiteSpace(appearance) ? null : appearance.Trim(),
             Exudate = string.IsNullOrWhiteSpace(exudate) ? null : exudate.Trim(),

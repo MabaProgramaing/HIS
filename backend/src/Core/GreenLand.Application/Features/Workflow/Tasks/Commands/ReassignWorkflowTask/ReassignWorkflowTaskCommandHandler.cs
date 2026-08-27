@@ -35,7 +35,7 @@ public sealed class ReassignWorkflowTaskCommandHandler(
             return Result.Failure(Error.Conflict(
                 "WorkflowTask.AssigneeInactive", "The new assignee is not an active user."));
 
-        var instance = await dbContext.WorkflowInstances.AsNoTracking()
+        var instance = await dbContext.PlatformWorkflowInstances.AsNoTracking()
             .FirstAsync(i => i.Id == task.WorkflowInstanceId, cancellationToken);
 
         // A reassignment must not hand the requester their own approval (SWF-SOD-003); the

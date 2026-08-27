@@ -20,6 +20,24 @@ public sealed class PrescribeMedicationCommandHandler(IUnitOfWork unitOfWork, IA
         if (!encounterExists)
             return Result.Failure<Guid>(Error.Validation("MedicationOrder.InvalidEncounter", "The specified encounter does not exist for this patient."));
 
+        // Structured prescribing (policy §11): the medication definition resolves the name/
+        // generic/strength snapshots; the definition id stays the authoritative relationship.
+        var medicationName = request.MedicationName;
+        var genericName = request.GenericName;
+        var strength = request.Strength;
+        if (request.MedicationDefinitionId is { } medicationDefinitionId)
+        {
+            var definition = await dbContext.MedicationDefinitions.AsNoTracking()
+                .FirstOrDefaultAsync(m => m.Id == medicationDefinitionId && m.IsActive, cancellationToken);
+            if (definition is null)
+                return Result.Failure<Guid>(Error.Validation(
+                    "MedicationOrder.InvalidMedication", "The selected medication is not an active catalog entry."));
+
+            medicationName = definition.NameEn;
+            genericName ??= definition.GenericName;
+            strength ??= definition.Strength;
+        }
+
         MedicationOrder order;
 
         try
@@ -27,21 +45,27 @@ public sealed class PrescribeMedicationCommandHandler(IUnitOfWork unitOfWork, IA
             order = MedicationOrder.Create(
                 request.PatientId,
                 request.EncounterId,
-                request.MedicationName,
+                medicationName!,
                 request.Dose,
                 request.Route,
                 request.Frequency,
                 request.StartDate,
                 currentUser.UserId.Value,
                 request.Source,
-                request.GenericName,
+                genericName,
                 request.Brand,
-                request.Strength,
+                strength,
                 request.Duration,
                 request.Timing,
                 request.EndDate,
                 request.Indication,
-                request.Instructions);
+                request.Instructions,
+                request.MedicationDefinitionId,
+                request.DoseValue,
+                request.DoseUnitItemId,
+                request.FrequencyItemId,
+                request.DurationDays,
+                request.IndicationDiagnosisId);
         }
         catch (ArgumentException ex)
         {

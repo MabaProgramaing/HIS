@@ -33,7 +33,8 @@ public static class VitalSignsDtoMapper
             vitalSigns.ConsciousnessScore,
             vitalSigns.Notes,
             vitalSigns.RecordedBy,
-            ComputeAbnormalFlags(vitalSigns, bmi));
+            ComputeAbnormalFlags(vitalSigns, bmi),
+            vitalSigns.ConsciousnessLevelItemId);
     }
 
     private static decimal? ComputeBmi(decimal? weightKg, decimal? heightCm)

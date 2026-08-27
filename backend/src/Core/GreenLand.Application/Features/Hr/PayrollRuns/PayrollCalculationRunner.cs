@@ -110,17 +110,46 @@ public static class PayrollCalculationRunner
         var unpaidLeaveDays = unpaidLeaveRequests.Sum();
         var calendarDaysInPeriod = periodEnd.DayNumber - periodStart.DayNumber + 1;
 
-        var callBackCompensation = await dbContext.CallBackEvents.AsNoTracking()
-            .Where(c => c.EmployeeId == employeeId && c.Status == CallBackStatus.Approved
-                && DateOnly.FromDateTime(c.CallTime.UtcDateTime) >= periodStart && DateOnly.FromDateTime(c.CallTime.UtcDateTime) <= periodEnd)
-            .SumAsync(c => (decimal?)(c.Compensation ?? 0m), cancellationToken) ?? 0m;
+        // Proration for an employee hired mid-period: the daily rate is always the full contractual
+        // baseSalary divided across the whole period (also what UnpaidLeaveDaysRate uses below, since an
+        // unpaid day's value doesn't depend on when this employee started), but the amount actually payable
+        // this period is that daily rate times only the days they were actually employed. A hire on or
+        // before periodStart pays the full baseSalary unchanged.
+        var employmentStartInPeriod = employee.HireDate > periodStart ? employee.HireDate : periodStart;
+        var daysEmployedInPeriod = Math.Max(0, periodEnd.DayNumber - employmentStartInPeriod.DayNumber + 1);
 
-        var onCallAllowance = await (
+        var payableBaseSalary = daysEmployedInPeriod >= calendarDaysInPeriod
+            ? baseSalary
+            : Math.Round(baseSalary / calendarDaysInPeriod * daysEmployedInPeriod, 2, MidpointRounding.AwayFromZero);
+
+        // The pay-period bound is applied client-side, after fetching only this employee's own (already
+        // Approved) call-back/on-call rows, rather than as a >=/< predicate against the CallTime column
+        // itself -- the SQLite provider used by the Application.Tests in-memory harness cannot translate a
+        // relational (non-equality) comparison against a DateTimeOffset column at all (Npgsql, used in
+        // production, has no such restriction), and a given employee's own call-back/on-call row count per
+        // period is small enough that filtering the already-narrowed set in memory is not a real cost.
+        var periodStartUtc = periodStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var periodEndExclusiveUtc = periodEnd.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+        var callBackCandidates = await dbContext.CallBackEvents.AsNoTracking()
+            .Where(c => c.EmployeeId == employeeId && c.Status == CallBackStatus.Approved)
+            .Select(c => new { c.CallTime, c.Compensation })
+            .ToListAsync(cancellationToken);
+
+        var callBackCompensation = callBackCandidates
+            .Where(c => c.CallTime >= periodStartUtc && c.CallTime < periodEndExclusiveUtc)
+            .Sum(c => c.Compensation ?? 0m);
+
+        var onCallCandidates = await (
             from a in dbContext.OnCallActivations.AsNoTracking()
             join s in dbContext.OnCallAssignments.AsNoTracking() on a.OnCallAssignmentId equals s.Id
-            where s.EmployeeId == employeeId && DateOnly.FromDateTime(a.CallTime.UtcDateTime) >= periodStart && DateOnly.FromDateTime(a.CallTime.UtcDateTime) <= periodEnd
-            select a.Allowance ?? 0m)
-            .SumAsync(cancellationToken);
+            where s.EmployeeId == employeeId
+            select new { a.CallTime, a.Allowance })
+            .ToListAsync(cancellationToken);
+
+        var onCallAllowance = onCallCandidates
+            .Where(a => a.CallTime >= periodStartUtc && a.CallTime < periodEndExclusiveUtc)
+            .Sum(a => a.Allowance ?? 0m);
 
         var lines = new List<(PayrollComponent? Component, string CodeSnapshot, string NameSnapshot, PayrollComponentType Type, decimal Amount)>();
 
@@ -128,8 +157,8 @@ public static class PayrollCalculationRunner
         // catalog, so there is no PayrollComponent row to reference. Counted first so a
         // PercentageOfGrossEarnings component (e.g. a "10% of gross" allowance) sees it, matching what
         // "gross earnings" honestly means.
-        lines.Add((null, "BASIC", "Basic Salary", PayrollComponentType.Earning, baseSalary));
-        decimal grossEarningsSoFar = baseSalary;
+        lines.Add((null, "BASIC", "Basic Salary", PayrollComponentType.Earning, payableBaseSalary));
+        decimal grossEarningsSoFar = payableBaseSalary;
 
         foreach (var component in components)
         {
@@ -144,7 +173,7 @@ public static class PayrollCalculationRunner
                     break;
 
                 case PayrollCalculationMethod.PercentageOfBasicSalary:
-                    amount = baseSalary * (component.RateValue ?? 0) / 100m;
+                    amount = payableBaseSalary * (component.RateValue ?? 0) / 100m;
                     break;
 
                 case PayrollCalculationMethod.PercentageOfGrossEarnings:
@@ -246,10 +275,13 @@ public static class PayrollCalculationRunner
         // Balance is only ever decremented the first time a given PayrollRun calculates this employee
         // -- see `previousLoanRepaymentAmounts` above -- a later recalculation of the same still-open
         // run reuses the amount already charged instead of double-decrementing a real ledger balance.
-        var activeLoans = await dbContext.EmployeeLoans.AsNoTracking()
+        // Ordered client-side after fetching -- SQLite (used by the Application.Tests in-memory harness)
+        // does not support an ORDER BY on a DateTimeOffset column at all, unlike Npgsql in production.
+        var activeLoans = (await dbContext.EmployeeLoans.AsNoTracking()
             .Where(l => l.EmployeeId == employeeId && l.Status == LoanStatus.Active && l.Balance > 0)
+            .ToListAsync(cancellationToken))
             .OrderBy(l => l.CreatedAt)
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         var loanRepository = unitOfWork.Repository<EmployeeLoan>();
 

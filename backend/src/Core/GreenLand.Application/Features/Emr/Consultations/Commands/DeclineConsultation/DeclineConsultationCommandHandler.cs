@@ -17,7 +17,7 @@ public sealed class DeclineConsultationCommandHandler(IUnitOfWork unitOfWork) : 
 
         try
         {
-            consultation.Decline(request.Reason);
+            consultation.Decline(request.Reason, request.ReasonItemId);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

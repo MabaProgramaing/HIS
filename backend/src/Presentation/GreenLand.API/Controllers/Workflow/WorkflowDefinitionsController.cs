@@ -1,5 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Workflow.Definitions.Commands.CreateWorkflowDefinition;
+using GreenLand.Application.Features.Workflow.EntityTypes.Commands.CreateWorkflowEntityType;
+using GreenLand.Application.Features.Workflow.EntityTypes.Queries.ListWorkflowEntityTypes;
 using GreenLand.Application.Features.Workflow.Definitions.Commands.PublishWorkflowDefinition;
 using GreenLand.Application.Features.Workflow.Definitions.Commands.UpdateWorkflowDefinitionDraft;
 using GreenLand.Application.Features.Workflow.Definitions.Queries.GetWorkflowDefinition;
@@ -21,6 +23,20 @@ public sealed class WorkflowDefinitionsController(ISender sender) : ControllerBa
     public async Task<IActionResult> List([FromQuery] bool includeArchived, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new ListWorkflowDefinitionsQuery(includeArchived), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("entity-types")]
+    public async Task<IActionResult> ListEntityTypes(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListWorkflowEntityTypesQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("entity-types")]
+    public async Task<IActionResult> CreateEntityType(CreateWorkflowEntityTypeCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);
     }
 

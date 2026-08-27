@@ -20,7 +20,13 @@ public sealed class Referral : AuditableEntity
 
     public Guid? ReceivingProviderId { get; private set; }
 
+    /// <summary>Coded specialty ("specialty" catalog, policy §16); <see cref="Specialty"/> keeps the text snapshot.</summary>
+    public Guid? SpecialtyItemId { get; private set; }
+
     public string Specialty { get; private set; } = null!;
+
+    /// <summary>Coded referral reason ("reason-referral" catalog, policy §16); <see cref="Reason"/> keeps the text snapshot.</summary>
+    public Guid? ReasonItemId { get; private set; }
 
     public string Reason { get; private set; } = null!;
 
@@ -37,6 +43,9 @@ public sealed class Referral : AuditableEntity
     public ReferralStatus Status { get; private set; }
 
     public string? Outcome { get; private set; }
+
+    /// <summary>Coded decline/cancel reason ("reason-referral-rejection" catalog, policy §16); <see cref="Outcome"/> keeps the text snapshot.</summary>
+    public Guid? OutcomeReasonItemId { get; private set; }
 
     public DateTimeOffset ReferredAt { get; private set; }
 
@@ -56,7 +65,9 @@ public sealed class Referral : AuditableEntity
         DateTimeOffset referredAt,
         Guid? receivingProviderId = null,
         Guid? diagnosisId = null,
-        string? supportingNotes = null)
+        string? supportingNotes = null,
+        Guid? specialtyItemId = null,
+        Guid? reasonItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -79,7 +90,9 @@ public sealed class Referral : AuditableEntity
             EncounterId = encounterId,
             ReferringProviderId = referringProviderId,
             ReceivingProviderId = receivingProviderId,
+            SpecialtyItemId = specialtyItemId,
             Specialty = specialty.Trim(),
+            ReasonItemId = reasonItemId,
             Reason = reason.Trim(),
             Urgency = urgency,
             DiagnosisId = diagnosisId,
@@ -111,19 +124,21 @@ public sealed class Referral : AuditableEntity
         TransitionTo(ReferralStatus.Completed, outcome.Trim(), ReferralStatus.Pending, ReferralStatus.Accepted);
     }
 
-    public void Decline(string reason)
+    public void Decline(string reason, Guid? reasonItemId = null)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("A reason is required to decline a referral.", nameof(reason));
 
+        OutcomeReasonItemId = reasonItemId;
         TransitionTo(ReferralStatus.Declined, reason.Trim(), ReferralStatus.Pending);
     }
 
-    public void Cancel(string reason)
+    public void Cancel(string reason, Guid? reasonItemId = null)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("A reason is required to cancel a referral.", nameof(reason));
 
+        OutcomeReasonItemId = reasonItemId;
         TransitionTo(ReferralStatus.Cancelled, reason.Trim(), ReferralStatus.Pending, ReferralStatus.Accepted);
     }
 

@@ -1,0 +1,11 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+
+namespace GreenLand.Application.Features.Hr.EndOfServicePolicies.Commands.CreateEndOfServicePolicy;
+
+/// <summary><paramref name="FacilityId"/> null means a company-wide policy, matching
+/// <see cref="Domain.Entities.Hr.LeavePolicy"/>'s own convention.</summary>
+public sealed record CreateEndOfServicePolicyCommand(Guid? FacilityId, decimal DaysPerYear) : ICommand<Result<Guid>>, IRequirePermission
+{
+    public string PermissionCode => "hr:end-of-service-policies:write";
+}

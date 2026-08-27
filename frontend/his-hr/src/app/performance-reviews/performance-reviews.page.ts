@@ -84,8 +84,8 @@ import { PerformanceReviewService } from './performance-reviews.service';
               </label>
 
               <div class="eval-page__row">
-                <gl-input label="Period Start" formControlName="periodStart" [required]="true" placeholder="YYYY-MM-DD" />
-                <gl-input label="Period End" formControlName="periodEnd" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Period Start" formControlName="periodStart" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Period End" formControlName="periodEnd" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
 
               <div class="master-data-page__form-actions">

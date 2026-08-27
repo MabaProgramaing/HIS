@@ -1,0 +1,51 @@
+@use '../shared/inventory-page' as page;
+
+.integration-diagnostics {
+  @include page.shell;
+}
+
+.integration-diagnostics__header {
+  @include page.page-header;
+}
+
+.integration-diagnostics__subtitle {
+  @include page.page-subtitle;
+}
+
+.integration-diagnostics__kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-4);
+  margin-bottom: var(--gl-space-5);
+}
+
+.integration-diagnostics__kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 8rem;
+  padding: var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+}
+
+.integration-diagnostics__kpi--danger {
+  border-color: var(--gl-color-danger, #dc2626);
+}
+
+.integration-diagnostics__kpi-value {
+  font-size: var(--gl-font-size-2xl, 1.5rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.integration-diagnostics__kpi-label {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.integration-diagnostics__error {
+  color: var(--gl-color-danger, #dc2626);
+  white-space: pre-wrap;
+}

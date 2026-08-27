@@ -37,6 +37,9 @@ public sealed class ClinicalAlertConfiguration : IEntityTypeConfiguration<Clinic
         builder.HasOne<AppUser>().WithMany().HasForeignKey(a => a.AcknowledgedBy).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(a => a.OverriddenBy).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.OverrideReasonItemId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(a => new { a.PatientId, a.Status });
         builder.HasIndex(a => a.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

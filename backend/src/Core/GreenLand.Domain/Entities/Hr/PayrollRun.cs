@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events;
 
 namespace GreenLand.Domain.Entities.Hr;
 
@@ -150,6 +151,8 @@ public sealed class PayrollRun : AuditableEntity
             Status = PayrollRunStatus.Finalized;
             CurrentApprovalStage = null;
             FinalizedAt = finalizedAt;
+
+            AddDomainEvent(new PayrollFinalizedDomainEvent(Id, FacilityId, PayPeriodStart, PayPeriodEnd, finalizedAt));
         }
     }
 

@@ -25,6 +25,9 @@ public sealed class RejectAttendanceAdjustmentCommandHandler(IUnitOfWork unitOfW
         if (!approverExists)
             return Result.Failure(Error.Validation("AttendanceAdjustmentRequest.InvalidApprover", "The specified approver does not exist."));
 
+        if (request.ApproverId == adjustment.EmployeeId)
+            return Result.Failure(Error.Forbidden("AttendanceAdjustmentRequest.CannotApproveOwnRequest", "You cannot reject your own attendance adjustment request."));
+
         var stage = adjustment.CurrentStage.Value;
 
         adjustment.Reject();

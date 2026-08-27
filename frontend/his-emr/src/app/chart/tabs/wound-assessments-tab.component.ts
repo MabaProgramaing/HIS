@@ -10,10 +10,13 @@ import { WoundAssessment } from '../../wound-assessments/wound-assessment.models
 import { WoundAssessmentService } from '../../wound-assessments/wound-assessment.service';
 import { LATERALITY_OPTIONS, Laterality } from '../../imaging-studies/imaging-study.models';
 
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+
 @Component({
   selector: 'his-emr-wound-assessments-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, ClinicalLookupComponent],
   template: `
     <div class="wound-assessments-tab">
       <section class="wound-assessments-tab__form">
@@ -26,8 +29,16 @@ import { LATERALITY_OPTIONS, Laterality } from '../../imaging-studies/imaging-st
             <p-select inputId="wound-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
           </label>
 
-          <gl-input label="Wound Type" formControlName="woundType" />
-          <gl-input label="Stage" formControlName="stage" />
+          <his-emr-clinical-lookup [source]="woundTypeSource" label="Wound Type" [required]="true"
+            [item]="woundTypeItem()" (itemChange)="woundTypeItem.set($event)" />
+          @if (!woundTypeItem()) {
+            <gl-input label="Wound Type (other — free text)" formControlName="woundType" />
+          }
+          <his-emr-clinical-lookup [source]="stageSource" label="Stage"
+            [item]="stageItem()" (itemChange)="stageItem.set($event)" />
+          @if (!stageItem()) {
+            <gl-input label="Stage (other — free text)" formControlName="stage" />
+          }
 
           <label class="wound-assessments-tab__field" for="wound-tab-length">
             Length (cm)
@@ -62,7 +73,7 @@ import { LATERALITY_OPTIONS, Laterality } from '../../imaging-studies/imaging-st
             <input pInputText type="date" formControlName="followUpDate" />
           </label>
 
-          <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Assessment</gl-button>
+          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Assessment</gl-button>
         </form>
       </section>
 
@@ -112,10 +123,15 @@ export class WoundAssessmentsTabComponent implements OnInit {
 
   private nextCursor: string | null = null;
 
+  protected readonly woundTypeSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'wound-type' };
+  protected readonly stageSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'wound-stage' };
+  protected readonly woundTypeItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly stageItem = signal<ClinicalLookupItem | null>(null);
+
   protected readonly form = this.formBuilder.nonNullable.group({
     location: ['', Validators.required],
     laterality: ['NotApplicable' as Laterality, Validators.required],
-    woundType: ['', Validators.required],
+    woundType: [''],
     stage: [''],
     lengthCm: [null as number | null],
     widthCm: [null as number | null],
@@ -138,8 +154,13 @@ export class WoundAssessmentsTabComponent implements OnInit {
     this.load(false);
   }
 
+  protected canRecord(): boolean {
+    const hasType = this.woundTypeItem() !== null || this.form.getRawValue().woundType.trim().length > 0;
+    return this.form.valid && hasType;
+  }
+
   protected record(): void {
-    if (this.form.invalid) {
+    if (!this.canRecord()) {
       return;
     }
 
@@ -150,14 +171,16 @@ export class WoundAssessmentsTabComponent implements OnInit {
       .record({
         patientId: this.patientId,
         location: value.location,
-        woundType: value.woundType,
+        woundType: this.woundTypeItem() ? null : value.woundType,
+        woundTypeItemId: this.woundTypeItem()?.id ?? null,
+        stageItemId: this.stageItem()?.id ?? null,
         encounterId: null,
         anatomicalStructureId: null,
         laterality: value.laterality,
         lengthCm: value.lengthCm,
         widthCm: value.widthCm,
         depthCm: value.depthCm,
-        stage: value.stage || null,
+        stage: this.stageItem() ? null : (value.stage || null),
         appearance: value.appearance || null,
         exudate: value.exudate || null,
         odor: value.odor || null,
@@ -170,6 +193,8 @@ export class WoundAssessmentsTabComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastService.success('Wound assessment recorded.');
+          this.woundTypeItem.set(null);
+          this.stageItem.set(null);
           this.form.reset({
             location: '',
             laterality: 'NotApplicable',

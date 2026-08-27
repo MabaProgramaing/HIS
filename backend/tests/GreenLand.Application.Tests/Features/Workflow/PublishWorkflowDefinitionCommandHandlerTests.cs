@@ -39,7 +39,7 @@ public class PublishWorkflowDefinitionCommandHandlerTests : IDisposable
     private WorkflowDefinition SeedDefinitionWithDraft(string stepsJson)
     {
         var definition = WorkflowDefinition.Create("test-flow", "Test flow", "hr", "LeaveRequest", null);
-        _fixture.DbContext.WorkflowDefinitions.Add(definition);
+        _fixture.DbContext.PlatformWorkflowDefinitions.Add(definition);
         _fixture.DbContext.WorkflowDefinitionVersions.Add(
             WorkflowDefinitionVersion.Create(definition.Id, 1, stepsJson, null));
         _fixture.DbContext.SaveChanges();

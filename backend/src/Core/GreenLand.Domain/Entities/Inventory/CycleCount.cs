@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Inventory;
 
 namespace GreenLand.Domain.Entities.Inventory;
 
@@ -98,6 +99,8 @@ public sealed class CycleCount : AuditableEntity
             throw new InvalidOperationException("Every line must be counted before the cycle count can be completed.");
 
         Status = CycleCountStatus.Completed;
+        AddDomainEvent(new CycleCountCompletedDomainEvent(
+            Id, Number, WarehouseId, _lines.Count, _lines.Count(l => l.Variance is not null and not 0m)));
     }
 
     public void Cancel()

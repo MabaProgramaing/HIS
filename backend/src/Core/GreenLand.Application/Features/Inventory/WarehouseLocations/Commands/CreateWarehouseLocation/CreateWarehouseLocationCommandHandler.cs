@@ -25,7 +25,20 @@ public sealed class CreateWarehouseLocationCommandHandler(IUnitOfWork unitOfWork
         if (codeTaken)
             return Result.Failure<Guid>(Error.Conflict("WarehouseLocation.CodeTaken", $"Location code '{code}' is already in use in this warehouse."));
 
-        var location = WarehouseLocation.Create(request.WarehouseId, request.Code, request.Name, request.ArabicName);
+        if (request.ParentLocationId is { } parentId)
+        {
+            var parentInWarehouse = await dbContext.WarehouseLocations.AsNoTracking()
+                .AnyAsync(l => l.Id == parentId && l.WarehouseId == request.WarehouseId, cancellationToken);
+
+            if (!parentInWarehouse)
+                return Result.Failure<Guid>(Error.Validation(
+                    "WarehouseLocation.InvalidParent", "The parent location must belong to the same warehouse."));
+        }
+
+        var location = WarehouseLocation.Create(
+            request.WarehouseId, request.Code, request.Name, request.ArabicName,
+            request.ParentLocationId, request.LocationType, request.Level, request.Capacity,
+            request.AllowedCategoryId, request.MinTemperatureCelsius, request.MaxTemperatureCelsius, request.SecurityClass);
 
         await unitOfWork.Repository<WarehouseLocation>().AddAsync(location, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

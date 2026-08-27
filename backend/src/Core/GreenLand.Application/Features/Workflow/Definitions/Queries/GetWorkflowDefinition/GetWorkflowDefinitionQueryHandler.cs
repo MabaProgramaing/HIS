@@ -12,7 +12,7 @@ public sealed class GetWorkflowDefinitionQueryHandler(IApplicationDbContext dbCo
     public async Task<Result<WorkflowDefinitionDetailDto>> Handle(
         GetWorkflowDefinitionQuery request, CancellationToken cancellationToken)
     {
-        var definition = await dbContext.WorkflowDefinitions.AsNoTracking()
+        var definition = await dbContext.PlatformWorkflowDefinitions.AsNoTracking()
             .FirstOrDefaultAsync(d => d.Id == request.DefinitionId, cancellationToken);
 
         if (definition is null)

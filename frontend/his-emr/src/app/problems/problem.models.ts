@@ -21,7 +21,7 @@ export interface Problem {
 
 export interface AddProblemRequest {
   patientId: string;
-  description: string;
+  description: string | null;
   chronicity: ProblemChronicity;
   certainty: ProblemCertainty;
   encounterId: string | null;
@@ -30,6 +30,7 @@ export interface AddProblemRequest {
   codeDisplay: string | null;
   onsetDate: string | null;
   notes: string | null;
+  diagnosisDefinitionId?: string | null;
 }
 
 export const PROBLEM_CHRONICITY_OPTIONS: ProblemChronicity[] = ['Acute', 'Chronic', 'Unknown'];

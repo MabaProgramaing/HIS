@@ -7,7 +7,9 @@ public sealed class AddPastMedicalHistoryEntryCommandValidator : AbstractValidat
     public AddPastMedicalHistoryEntryCommandValidator()
     {
         RuleFor(x => x.PatientId).NotEmpty();
-        RuleFor(x => x.Condition).NotEmpty().MaximumLength(300);
+        RuleFor(x => x.Condition).NotEmpty().When(x => x.DiagnosisDefinitionId is null)
+            .WithMessage("Either a diagnosis reference or a condition is required.");
+        RuleFor(x => x.Condition).MaximumLength(300);
         RuleFor(x => x.Notes).MaximumLength(2000);
     }
 }

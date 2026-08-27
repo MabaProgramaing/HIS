@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -20,12 +21,26 @@ public sealed class RecordIntakeOutputCommandHandler(IUnitOfWork unitOfWork, IAp
         if (!encounterExists)
             return Result.Failure<Guid>(Error.Validation("IntakeOutputRecord.InvalidEncounter", "The specified encounter does not exist for this patient."));
 
+        // Structured entry (policy §16): coded values resolve the text snapshots.
+        var category = request.Category;
+        if (request.CategoryItemId is { } categoryItemId)
+        {
+            var resolved = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, categoryItemId, "io-category", cancellationToken);
+            if (resolved.IsFailure)
+                return Result.Failure<Guid>(resolved.FirstError);
+            category = resolved.Value;
+        }
+
+        if (string.IsNullOrWhiteSpace(category))
+            return Result.Failure<Guid>(Error.Validation("IntakeOutputRecord.CategoryRequired", "Either a category reference or a category is required."));
+
         IntakeOutputRecord record;
 
         try
         {
             record = IntakeOutputRecord.Create(
-                request.PatientId, request.EncounterId, request.Type, request.Category, request.AmountMl, currentUser.UserId.Value, dateTimeProvider.UtcNow, request.Notes);
+                request.PatientId, request.EncounterId, request.Type, category, request.AmountMl, currentUser.UserId.Value, dateTimeProvider.UtcNow, request.Notes, request.CategoryItemId);
         }
         catch (ArgumentException ex)
         {

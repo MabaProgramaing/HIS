@@ -24,9 +24,9 @@ public sealed class GetMyWorkflowTaskQueryHandler(
             return Result.Failure<WorkflowTaskDto>(Error.NotFound(
                 "WorkflowTask.NotFound", $"Task '{request.TaskId}' was not found in your inbox."));
 
-        var definitionName = await dbContext.WorkflowInstances.AsNoTracking()
+        var definitionName = await dbContext.PlatformWorkflowInstances.AsNoTracking()
             .Where(i => i.Id == task.WorkflowInstanceId)
-            .Join(dbContext.WorkflowDefinitions.AsNoTracking(),
+            .Join(dbContext.PlatformWorkflowDefinitions.AsNoTracking(),
                 instance => instance.WorkflowDefinitionId,
                 definition => definition.Id,
                 (instance, definition) => definition.Name)

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -14,11 +14,13 @@ import {
   Laterality,
 } from '../../imaging-studies/imaging-study.models';
 import { ImagingStudyService } from '../../imaging-studies/imaging-study.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 
 @Component({
   selector: 'his-emr-imaging-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, CheckboxModule],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, CheckboxModule, ClinicalLookupComponent],
   template: `
     <div class="imaging-tab">
       <section class="imaging-tab__form">
@@ -28,6 +30,9 @@ import { ImagingStudyService } from '../../imaging-studies/imaging-study.service
             Modality
             <p-select inputId="imaging-tab-modality" formControlName="modality" [options]="modalityOptions" />
           </label>
+
+          <his-emr-clinical-lookup [source]="studySource()" label="Study (catalog)"
+            [item]="studyItem()" (itemChange)="studyItem.set($event)" />
 
           <gl-input label="Body Part" formControlName="bodyPart" />
 
@@ -131,6 +136,13 @@ export class ImagingTabComponent implements OnInit {
   protected readonly modalityOptions = IMAGING_MODALITY_OPTIONS;
   protected readonly lateralityOptions = LATERALITY_OPTIONS;
 
+  protected readonly studyItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly selectedModality = signal<ImagingModality>('XRay');
+  protected readonly studySource = computed<ClinicalLookupSource>(() => ({
+    kind: 'radiology-studies',
+    modality: this.selectedModality(),
+  }));
+
   private nextCursor: string | null = null;
 
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -154,6 +166,11 @@ export class ImagingTabComponent implements OnInit {
 
   ngOnInit(): void {
     this.load(true);
+
+    this.form.controls.modality.valueChanges.subscribe((modality) => {
+      this.selectedModality.set(modality);
+      this.studyItem.set(null);
+    });
   }
 
   protected loadMore(): void {
@@ -189,6 +206,7 @@ export class ImagingTabComponent implements OnInit {
         clinicalOrderId: null,
         requestedAt: new Date().toISOString(),
         relatedDiagnosisId: null,
+        radiologyStudyDefinitionId: this.studyItem()?.id ?? null,
         externalImageReference: value.isExternal ? value.externalImageReference || null : null,
         isExternal: value.isExternal,
         sourceFacility: value.isExternal ? value.sourceFacility || null : null,

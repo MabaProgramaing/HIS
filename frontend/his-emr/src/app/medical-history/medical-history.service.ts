@@ -13,7 +13,8 @@ export class MedicalHistoryService {
 
   addPastMedical(request: {
     patientId: string;
-    condition: string;
+    condition: string | null;
+    diagnosisDefinitionId?: string | null;
     codeSystem: string | null;
     code: string | null;
     codeDisplay: string | null;
@@ -25,8 +26,10 @@ export class MedicalHistoryService {
 
   addFamily(request: {
     patientId: string;
-    relationship: string;
-    condition: string;
+    relationship: string | null;
+    condition: string | null;
+    relationshipItemId?: string | null;
+    diagnosisDefinitionId?: string | null;
     codeSystem: string | null;
     code: string | null;
     codeDisplay: string | null;

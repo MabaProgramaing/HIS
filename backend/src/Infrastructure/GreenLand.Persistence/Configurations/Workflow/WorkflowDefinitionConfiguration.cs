@@ -8,7 +8,7 @@ public sealed class WorkflowDefinitionConfiguration : IEntityTypeConfiguration<W
 {
     public void Configure(EntityTypeBuilder<WorkflowDefinition> builder)
     {
-        builder.ToTable("WorkflowDefinitions", "workflow");
+        builder.ToTable("PlatformWorkflowDefinitions", "workflow");
         builder.HasKey(d => d.Id);
 
         builder.Property(d => d.Code).IsRequired().HasMaxLength(100);

@@ -63,8 +63,8 @@ import { FppeService } from './fppe.service';
                   fluid
                 />
               </label>
-              <gl-input label="Period Start" type="text" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
-              <gl-input label="Period End" type="text" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
+              <gl-input label="Period Start" type="date" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
+              <gl-input label="Period End" type="date" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
               <gl-input label="Required Cases" type="number" formControlName="requiredCases" />
               <div class="master-data-page__form-actions">
                 <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">Create Evaluation</gl-button>

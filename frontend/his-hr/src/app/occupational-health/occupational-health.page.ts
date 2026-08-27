@@ -57,7 +57,7 @@ type RowActionKind = 'complete' | 'cancel';
                 />
               </label>
 
-              <gl-input label="Scheduled Date" formControlName="scheduledDate" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Scheduled Date" formControlName="scheduledDate" [required]="true" placeholder="YYYY-MM-DD" />
               <gl-input label="Notes" formControlName="notes" placeholder="optional" />
 
               <div class="master-data-page__form-actions">
@@ -118,7 +118,7 @@ type RowActionKind = 'complete' | 'cancel';
                         <gl-input label="Conducted By" [(ngModel)]="conductedByInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
                         @if (fitnessStatusInput === 2) {
                           <gl-input label="Restriction Details" [(ngModel)]="restrictionDetailsInput" [ngModelOptions]="{ standalone: true }" />
-                          <gl-input label="Restriction Start" [(ngModel)]="restrictionStartDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                          <gl-input type="date" label="Restriction Start" [(ngModel)]="restrictionStartDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                           <gl-input label="Restriction End" [(ngModel)]="restrictionEndDateInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
                         }
                         <gl-input label="Next Due Date" [(ngModel)]="nextAssessmentDueDateInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />

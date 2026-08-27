@@ -4,6 +4,7 @@ using GreenLand.Domain.Common;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
+using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
@@ -65,6 +66,32 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<CycleCount> CycleCounts => Set<CycleCount>();
 
     public DbSet<CycleCountLine> CycleCountLines => Set<CycleCountLine>();
+
+    public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
+
+    public DbSet<SupplierItem> SupplierItems => Set<SupplierItem>();
+
+    public DbSet<ItemUnitConversion> ItemUnitConversions => Set<ItemUnitConversion>();
+
+    public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
+
+    public DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines => Set<PurchaseRequisitionLine>();
+
+    public DbSet<StockLot> StockLots => Set<StockLot>();
+
+    public DbSet<StockSerial> StockSerials => Set<StockSerial>();
+
+    public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+
+    public DbSet<InventoryAdjustment> InventoryAdjustments => Set<InventoryAdjustment>();
+
+    public DbSet<InventoryAdjustmentLine> InventoryAdjustmentLines => Set<InventoryAdjustmentLine>();
+
+    public DbSet<ExternalProcessReference> ExternalProcessReferences => Set<ExternalProcessReference>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public DbSet<Patient> Patients => Set<Patient>();
 
@@ -186,6 +213,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<CandidateDocument> CandidateDocuments => Set<CandidateDocument>();
 
+    public DbSet<PolicyDocument> PolicyDocuments => Set<PolicyDocument>();
+
     public DbSet<JobApplication> JobApplications => Set<JobApplication>();
 
     public DbSet<ApplicationStageHistory> ApplicationStageHistories => Set<ApplicationStageHistory>();
@@ -303,8 +332,6 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<SalaryStep> SalarySteps => Set<SalaryStep>();
 
     public DbSet<CompensationChangeRequest> CompensationChangeRequests => Set<CompensationChangeRequest>();
-
-    public DbSet<CompensationChangeRequestApproval> CompensationChangeRequestApprovals => Set<CompensationChangeRequestApproval>();
 
     public DbSet<EmployeeDependent> EmployeeDependents => Set<EmployeeDependent>();
 
@@ -446,13 +473,98 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<JournalEntryLine> JournalEntryLines => Set<JournalEntryLine>();
 
-    public DbSet<WorkflowDefinition> WorkflowDefinitions => Set<WorkflowDefinition>();
+    public DbSet<StaffingStandard> StaffingStandards => Set<StaffingStandard>();
+
+    public DbSet<WorkloadAssessment> WorkloadAssessments => Set<WorkloadAssessment>();
+
+    public DbSet<EmployeeAsset> EmployeeAssets => Set<EmployeeAsset>();
+
+    public DbSet<HrTicket> HrTickets => Set<HrTicket>();
+
+    public DbSet<TicketComment> TicketComments => Set<TicketComment>();
+
+    public DbSet<OffboardingCase> OffboardingCases => Set<OffboardingCase>();
+
+    public DbSet<OffboardingClearance> OffboardingClearances => Set<OffboardingClearance>();
+
+    public DbSet<KnowledgeTransferTask> KnowledgeTransferTasks => Set<KnowledgeTransferTask>();
+
+    public DbSet<ComplianceException> ComplianceExceptions => Set<ComplianceException>();
+
+    public DbSet<ServiceBreak> ServiceBreaks => Set<ServiceBreak>();
+
+    // HR's own maker-checker/approval-routing engine -- see the IApplicationDbContext doc comment on
+    // WorkflowDefinitions for why this coexists with the generic cross-module Platform* engine below.
+    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowDefinition> WorkflowDefinitions => Set<GreenLand.Domain.Entities.Hr.WorkflowDefinition>();
+
+    public DbSet<WorkflowStepDefinition> WorkflowStepDefinitions => Set<WorkflowStepDefinition>();
+
+    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowInstance> WorkflowInstances => Set<GreenLand.Domain.Entities.Hr.WorkflowInstance>();
+
+    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowStepInstance> WorkflowStepInstances => Set<GreenLand.Domain.Entities.Hr.WorkflowStepInstance>();
+
+    public DbSet<WorkflowStepDecision> WorkflowStepDecisions => Set<WorkflowStepDecision>();
+
+    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowDelegation> WorkflowDelegations => Set<GreenLand.Domain.Entities.Hr.WorkflowDelegation>();
+
+    public DbSet<WorkflowEscalationEvent> WorkflowEscalationEvents => Set<WorkflowEscalationEvent>();
+
+    public DbSet<BusinessRuleDefinition> BusinessRuleDefinitions => Set<BusinessRuleDefinition>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<IntegrationMessageLog> IntegrationMessageLogs => Set<IntegrationMessageLog>();
+
+    public DbSet<FacilityBankAccount> FacilityBankAccounts => Set<FacilityBankAccount>();
+
+    public DbSet<NumberingSequence> NumberingSequences => Set<NumberingSequence>();
+
+    public DbSet<EndOfServicePolicy> EndOfServicePolicies => Set<EndOfServicePolicy>();
+
+    public DbSet<WorkAuthorization> WorkAuthorizations => Set<WorkAuthorization>();
+
+    public DbSet<Committee> Committees => Set<Committee>();
+
+    public DbSet<CommitteeMember> CommitteeMembers => Set<CommitteeMember>();
+
+    public DbSet<CommitteeMeeting> CommitteeMeetings => Set<CommitteeMeeting>();
+
+    public DbSet<CommitteeMeetingAttendee> CommitteeMeetingAttendees => Set<CommitteeMeetingAttendee>();
+
+    public DbSet<CommitteeDecision> CommitteeDecisions => Set<CommitteeDecision>();
+
+    public DbSet<Survey> Surveys => Set<Survey>();
+
+    public DbSet<SurveyQuestion> SurveyQuestions => Set<SurveyQuestion>();
+
+    public DbSet<SurveyResponse> SurveyResponses => Set<SurveyResponse>();
+
+    public DbSet<SurveyAnswer> SurveyAnswers => Set<SurveyAnswer>();
+
+    public DbSet<EmployeePreference> EmployeePreferences => Set<EmployeePreference>();
+
+    public DbSet<EmployeePreferredShift> EmployeePreferredShifts => Set<EmployeePreferredShift>();
+
+    public DbSet<EmployeeUnavailablePeriod> EmployeeUnavailablePeriods => Set<EmployeeUnavailablePeriod>();
+
+    public DbSet<EmployeePreferredDayOff> EmployeePreferredDaysOff => Set<EmployeePreferredDayOff>();
+
+    public DbSet<StaffingPool> StaffingPools => Set<StaffingPool>();
+
+    public DbSet<StaffingPoolMember> StaffingPoolMembers => Set<StaffingPoolMember>();
+
+    public DbSet<StaffingPoolEligibleDepartment> StaffingPoolEligibleDepartments => Set<StaffingPoolEligibleDepartment>();
+
+    // Generic cross-module workflow platform (task/notification/timer engine) -- distinct from HR's own
+    // engine above. Property names are Platform*-prefixed only where the entity name collides with an
+    // HR one; everything else keeps its plain name since there's no ambiguity.
+    public DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDefinition> PlatformWorkflowDefinitions => Set<GreenLand.Domain.Entities.Workflow.WorkflowDefinition>();
 
     public DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions => Set<WorkflowDefinitionVersion>();
 
-    public DbSet<WorkflowInstance> WorkflowInstances => Set<WorkflowInstance>();
+    public DbSet<GreenLand.Domain.Entities.Workflow.WorkflowInstance> PlatformWorkflowInstances => Set<GreenLand.Domain.Entities.Workflow.WorkflowInstance>();
 
-    public DbSet<WorkflowStepInstance> WorkflowStepInstances => Set<WorkflowStepInstance>();
+    public DbSet<GreenLand.Domain.Entities.Workflow.WorkflowStepInstance> PlatformWorkflowStepInstances => Set<GreenLand.Domain.Entities.Workflow.WorkflowStepInstance>();
 
     public DbSet<WorkflowTask> WorkflowTasks => Set<WorkflowTask>();
 
@@ -466,7 +578,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WorkflowTaskComment> WorkflowTaskComments => Set<WorkflowTaskComment>();
 
-    public DbSet<WorkflowDelegation> WorkflowDelegations => Set<WorkflowDelegation>();
+    public DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDelegation> PlatformWorkflowDelegations => Set<GreenLand.Domain.Entities.Workflow.WorkflowDelegation>();
 
     public DbSet<WorkflowNotificationTemplate> WorkflowNotificationTemplates => Set<WorkflowNotificationTemplate>();
 
@@ -475,6 +587,48 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<WorkflowNotificationDelivery> WorkflowNotificationDeliveries => Set<WorkflowNotificationDelivery>();
 
     public DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences => Set<WorkflowNotificationPreference>();
+
+    public DbSet<WorkflowEntityType> WorkflowEntityTypes => Set<WorkflowEntityType>();
+
+    public DbSet<ClinicalCatalog> ClinicalCatalogs => Set<ClinicalCatalog>();
+
+    public DbSet<ClinicalCatalogItem> ClinicalCatalogItems => Set<ClinicalCatalogItem>();
+
+    public DbSet<DiagnosisDefinition> DiagnosisDefinitions => Set<DiagnosisDefinition>();
+
+    public DbSet<MedicationDefinition> MedicationDefinitions => Set<MedicationDefinition>();
+
+    public DbSet<ProcedureDefinition> ProcedureDefinitions => Set<ProcedureDefinition>();
+
+    public DbSet<LabTestDefinition> LabTestDefinitions => Set<LabTestDefinition>();
+
+    public DbSet<RadiologyStudyDefinition> RadiologyStudyDefinitions => Set<RadiologyStudyDefinition>();
+
+    public DbSet<Ward> Wards => Set<Ward>();
+
+    public DbSet<Room> Rooms => Set<Room>();
+
+    public DbSet<Bed> Beds => Set<Bed>();
+
+    public DbSet<Admission> Admissions => Set<Admission>();
+
+    public DbSet<AdmissionTransfer> AdmissionTransfers => Set<AdmissionTransfer>();
+
+    public DbSet<MedicationAdministration> MedicationAdministrations => Set<MedicationAdministration>();
+
+    public DbSet<ProcedureRecord> ProcedureRecords => Set<ProcedureRecord>();
+
+    public DbSet<Immunization> Immunizations => Set<Immunization>();
+
+    public DbSet<PatientDevice> PatientDevices => Set<PatientDevice>();
+
+    public DbSet<PatientConsent> PatientConsents => Set<PatientConsent>();
+
+    public DbSet<FollowUp> FollowUps => Set<FollowUp>();
+
+    public DbSet<DischargeSummary> DischargeSummaries => Set<DischargeSummary>();
+
+    public DbSet<TriageAssessment> TriageAssessments => Set<TriageAssessment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

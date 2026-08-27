@@ -15,13 +15,15 @@ import {
   MedicationSource,
 } from '../../medication-orders/medication-order.models';
 import { MedicationOrderService } from '../../medication-orders/medication-order.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 
 @Component({
   selector: 'his-emr-medications-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent],
   template: `
     <div class="medications-tab">
       <section>
@@ -56,18 +58,39 @@ import { EncounterService } from '../../encounters/encounter.service';
               />
             </label>
 
-            <gl-input label="Medication Name" formControlName="medicationName" />
-            <gl-input label="Generic Name" formControlName="genericName" />
-            <gl-input label="Strength" formControlName="strength" />
-            <gl-input label="Dose" formControlName="dose" />
+            <his-emr-clinical-lookup [source]="medicationSource" label="Medication" [required]="true"
+              [item]="medicationItem()" (itemChange)="medicationItem.set($event)" />
+            @if (!medicationItem()) {
+              <gl-input label="Medication Name (other — not in formulary)" formControlName="medicationName" />
+              <gl-input label="Generic Name" formControlName="genericName" />
+              <gl-input label="Strength" formControlName="strength" />
+            }
+
+            <label class="medications-tab__field">
+              Dose Value
+              <input pInputText type="number" min="0" step="any" formControlName="doseValue" />
+            </label>
+            <his-emr-clinical-lookup [source]="doseUnitSource" label="Dose Unit"
+              [item]="doseUnitItem()" (itemChange)="doseUnitItem.set($event)" />
+            @if (!doseUnitItem()) {
+              <gl-input label="Dose (other — free text)" formControlName="dose" />
+            }
 
             <label class="medications-tab__field" for="medications-tab-route">
               Route
               <p-select inputId="medications-tab-route" formControlName="route" [options]="routeOptions" />
             </label>
 
-            <gl-input label="Frequency" formControlName="frequency" />
-            <gl-input label="Duration" formControlName="duration" />
+            <his-emr-clinical-lookup [source]="frequencySource" label="Frequency" [required]="true"
+              [item]="frequencyItem()" (itemChange)="frequencyItem.set($event)" />
+            @if (!frequencyItem()) {
+              <gl-input label="Frequency (other — free text)" formControlName="frequency" />
+            }
+
+            <label class="medications-tab__field">
+              Duration (days)
+              <input pInputText type="number" min="1" step="1" formControlName="durationDays" />
+            </label>
 
             <label class="medications-tab__field">
               Start Date
@@ -79,10 +102,14 @@ import { EncounterService } from '../../encounters/encounter.service';
               <p-select inputId="medications-tab-source" formControlName="source" [options]="sourceOptions" />
             </label>
 
-            <gl-input label="Indication" formControlName="indication" />
+            <his-emr-clinical-lookup [source]="diagnosisSource" label="Indication (diagnosis)"
+              [item]="indicationItem()" (itemChange)="indicationItem.set($event)" />
+            @if (!indicationItem()) {
+              <gl-input label="Indication (other — free text)" formControlName="indication" />
+            }
             <gl-input label="Instructions" formControlName="instructions" />
 
-            <gl-button [loading]="prescribing()" [disabled]="form.invalid" (pressed)="prescribe()">Prescribe</gl-button>
+            <gl-button [loading]="prescribing()" [disabled]="!canPrescribe()" (pressed)="prescribe()">Prescribe</gl-button>
           </form>
         }
       </section>
@@ -139,8 +166,12 @@ import { EncounterService } from '../../encounters/encounter.service';
         <section class="medications-tab__inline-form">
           <h3>Discontinue Medication</h3>
           <form [formGroup]="discontinueForm" (ngSubmit)="submitDiscontinue(medication.id)">
-            <gl-input label="Reason" formControlName="reason" />
-            <gl-button [loading]="transitioning()" [disabled]="discontinueForm.invalid" (pressed)="submitDiscontinue(medication.id)">Submit</gl-button>
+            <his-emr-clinical-lookup [source]="discontinueReasonSource" label="Reason" [required]="true"
+              [item]="discontinueReasonItem()" (itemChange)="discontinueReasonItem.set($event)" />
+            @if (!discontinueReasonItem()) {
+              <gl-input label="Reason (other — free text)" formControlName="reason" />
+            }
+            <gl-button [loading]="transitioning()" [disabled]="!canDiscontinue()" (pressed)="submitDiscontinue(medication.id)">Submit</gl-button>
             <gl-button variant="secondary" (pressed)="discontinuingOrder.set(null)">Cancel</gl-button>
           </form>
         </section>
@@ -168,6 +199,17 @@ export class MedicationsTabComponent implements OnInit {
   protected readonly discontinuingOrder = signal<MedicationOrder | null>(null);
 
   protected readonly routeOptions = MEDICATION_ROUTE_OPTIONS;
+
+  protected readonly medicationSource: ClinicalLookupSource = { kind: 'medications' };
+  protected readonly doseUnitSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'dose-unit' };
+  protected readonly frequencySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'frequency' };
+  protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
+  protected readonly discontinueReasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-discontinuation' };
+  protected readonly medicationItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly doseUnitItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly frequencyItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly indicationItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly discontinueReasonItem = signal<ClinicalLookupItem | null>(null);
   protected readonly sourceOptions = MEDICATION_SOURCE_OPTIONS;
   protected readonly forwardStatusOptions = MEDICATION_FORWARD_STATUS_OPTIONS;
 
@@ -179,13 +221,14 @@ export class MedicationsTabComponent implements OnInit {
 
   protected readonly form = this.formBuilder.nonNullable.group({
     encounterId: [null as string | null, Validators.required],
-    medicationName: ['', Validators.required],
+    medicationName: [''],
     genericName: [''],
     strength: [''],
-    dose: ['', Validators.required],
+    dose: [''],
+    doseValue: [null as number | null],
     route: ['Oral' as MedicationRoute, Validators.required],
-    frequency: ['', Validators.required],
-    duration: [''],
+    frequency: [''],
+    durationDays: [null as number | null],
     startDate: [new Date().toISOString().slice(0, 10), Validators.required],
     source: ['Outpatient' as MedicationSource, Validators.required],
     indication: [''],
@@ -197,8 +240,12 @@ export class MedicationsTabComponent implements OnInit {
   });
 
   protected readonly discontinueForm = this.formBuilder.nonNullable.group({
-    reason: ['', Validators.required],
+    reason: [''],
   });
+
+  protected canDiscontinue(): boolean {
+    return this.discontinueReasonItem() !== null || this.discontinueForm.getRawValue().reason.trim().length > 0;
+  }
 
   ngOnInit(): void {
     this.load(true);
@@ -213,8 +260,16 @@ export class MedicationsTabComponent implements OnInit {
     this.load(false);
   }
 
+  protected canPrescribe(): boolean {
+    const value = this.form.getRawValue();
+    const hasMedication = this.medicationItem() !== null || value.medicationName.trim().length > 0;
+    const hasDose = (value.doseValue !== null && this.doseUnitItem() !== null) || value.dose.trim().length > 0;
+    const hasFrequency = this.frequencyItem() !== null || value.frequency.trim().length > 0;
+    return this.form.valid && hasMedication && hasDose && hasFrequency;
+  }
+
   protected prescribe(): void {
-    if (this.form.invalid) {
+    if (!this.canPrescribe()) {
       return;
     }
 
@@ -226,37 +281,52 @@ export class MedicationsTabComponent implements OnInit {
 
     this.prescribing.set(true);
 
+    const doseUnit = this.doseUnitItem();
+    const dose = value.doseValue !== null && doseUnit ? value.doseValue + ' ' + doseUnit.nameEn : value.dose;
+    const frequency = this.frequencyItem()?.nameEn ?? value.frequency;
+
     this.medicationService
       .prescribe({
         patientId: this.patientId,
         encounterId: value.encounterId,
-        medicationName: value.medicationName,
-        dose: value.dose,
+        medicationName: this.medicationItem() ? null : value.medicationName,
+        dose,
         route: value.route,
-        frequency: value.frequency,
+        frequency,
         startDate: value.startDate,
         source: value.source,
         genericName: value.genericName || null,
         brand: null,
         strength: value.strength || null,
-        duration: value.duration || null,
+        duration: value.durationDays !== null ? value.durationDays + ' days' : null,
         timing: null,
         endDate: null,
-        indication: value.indication || null,
+        indication: this.indicationItem()?.nameEn ?? (value.indication || null),
         instructions: value.instructions || null,
+        medicationDefinitionId: this.medicationItem()?.id ?? null,
+        doseValue: value.doseValue,
+        doseUnitItemId: doseUnit?.id ?? null,
+        frequencyItemId: this.frequencyItem()?.id ?? null,
+        durationDays: value.durationDays,
+        indicationDiagnosisId: this.indicationItem()?.id ?? null,
       })
       .subscribe({
         next: () => {
           this.toastService.success('Medication prescribed.');
+          this.medicationItem.set(null);
+          this.doseUnitItem.set(null);
+          this.frequencyItem.set(null);
+          this.indicationItem.set(null);
           this.form.reset({
             encounterId: null,
             medicationName: '',
             genericName: '',
             strength: '',
             dose: '',
+            doseValue: null,
             route: 'Oral',
             frequency: '',
-            duration: '',
+            durationDays: null,
             startDate: new Date().toISOString().slice(0, 10),
             source: 'Outpatient',
             indication: '',
@@ -303,18 +373,22 @@ export class MedicationsTabComponent implements OnInit {
 
   protected openDiscontinueForm(medication: MedicationOrder): void {
     this.discontinueForm.reset({ reason: '' });
+    this.discontinueReasonItem.set(null);
     this.discontinuingOrder.set(medication);
     this.advancingOrder.set(null);
   }
 
   protected submitDiscontinue(id: string): void {
-    if (this.discontinueForm.invalid) {
+    if (!this.canDiscontinue()) {
       return;
     }
 
     this.transitioning.set(true);
 
-    this.medicationService.discontinue(id, this.discontinueForm.getRawValue().reason).subscribe({
+    const reasonItem = this.discontinueReasonItem();
+    const reason = reasonItem?.nameEn ?? this.discontinueForm.getRawValue().reason;
+
+    this.medicationService.discontinue(id, reason, reasonItem?.id ?? null).subscribe({
       next: () => {
         this.toastService.success('Medication discontinued.');
         this.transitioning.set(false);

@@ -23,8 +23,11 @@ public sealed class ListWarehouseLocationsQueryHandler(IApplicationDbContext dbC
         }
 
         var locations = await query
-            .OrderBy(l => l.Name)
-            .Select(l => new WarehouseLocationDto(l.Id, l.WarehouseId, l.Code, l.Name, l.ArabicName, l.IsActive))
+            .OrderBy(l => l.Level).ThenBy(l => l.Code)
+            .Select(l => new WarehouseLocationDto(
+                l.Id, l.WarehouseId, l.ParentLocationId, l.Code, l.Name, l.ArabicName,
+                l.LocationType.ToString(), l.Level.ToString(), l.Capacity, l.AllowedCategoryId,
+                l.MinTemperatureCelsius, l.MaxTemperatureCelsius, l.SecurityClass, l.IsActive))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<WarehouseLocationDto>>(locations);

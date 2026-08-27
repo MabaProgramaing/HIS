@@ -12,7 +12,7 @@ public sealed class ListWorkflowInstancesQueryHandler(IApplicationDbContext dbCo
     public async Task<Result<PagedResult<WorkflowInstanceSummaryDto>>> Handle(
         ListWorkflowInstancesQuery request, CancellationToken cancellationToken)
     {
-        var query = dbContext.WorkflowInstances.AsNoTracking();
+        var query = dbContext.PlatformWorkflowInstances.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(request.DefinitionCode))
         {
@@ -31,7 +31,7 @@ public sealed class ListWorkflowInstancesQueryHandler(IApplicationDbContext dbCo
             .OrderByDescending(i => i.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
-            .Join(dbContext.WorkflowDefinitions.AsNoTracking(),
+            .Join(dbContext.PlatformWorkflowDefinitions.AsNoTracking(),
                 instance => instance.WorkflowDefinitionId,
                 definition => definition.Id,
                 (instance, definition) => new { instance, definition.Name })

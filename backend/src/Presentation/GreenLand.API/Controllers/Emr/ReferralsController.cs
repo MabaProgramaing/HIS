@@ -59,14 +59,14 @@ public sealed class ReferralsController(ISender sender) : ControllerBase
     [HttpPut("{id:guid}/decline")]
     public async Task<IActionResult> Decline(Guid id, [FromBody] ReferralReasonRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new DeclineReferralCommand(id, request.Reason), cancellationToken);
+        var result = await sender.Send(new DeclineReferralCommand(id, request.Reason, request.ReasonItemId), cancellationToken);
         return result.ToActionResult(this);
     }
 
     [HttpPut("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, [FromBody] ReferralReasonRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new CancelReferralCommand(id, request.Reason), cancellationToken);
+        var result = await sender.Send(new CancelReferralCommand(id, request.Reason, request.ReasonItemId), cancellationToken);
         return result.ToActionResult(this);
     }
 }
@@ -75,4 +75,4 @@ public sealed record AcceptReferralRequest(Guid? ReceivingProviderId);
 
 public sealed record CompleteReferralRequest(string Outcome);
 
-public sealed record ReferralReasonRequest(string Reason);
+public sealed record ReferralReasonRequest(string Reason, Guid? ReasonItemId = null);

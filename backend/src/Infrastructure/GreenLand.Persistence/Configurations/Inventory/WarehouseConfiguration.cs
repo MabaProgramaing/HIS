@@ -26,10 +26,12 @@ public sealed class WarehouseConfiguration : IEntityTypeConfiguration<Warehouse>
         builder.Property(w => w.ManagerContact).HasMaxLength(150);
         builder.Property(w => w.CapacityNotes).HasMaxLength(500);
         builder.Property(w => w.IsDepartmentDestination).IsRequired().HasDefaultValue(false);
+        builder.Property(w => w.FacilityId);
 
         builder.Property(w => w.CreatedAt).IsRequired();
         builder.Property(w => w.RowVersion).IsConcurrencyToken();
 
         builder.HasIndex(w => w.Code).IsUnique();
+        builder.HasIndex(w => w.FacilityId);
     }
 }

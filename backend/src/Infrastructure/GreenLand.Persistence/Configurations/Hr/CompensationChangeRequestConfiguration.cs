@@ -19,8 +19,7 @@ public sealed class CompensationChangeRequestConfiguration : IEntityTypeConfigur
         builder.Property(r => r.Justification).HasMaxLength(2000);
         builder.Property(r => r.PerformanceScore).HasPrecision(5, 2);
         builder.Property(r => r.DepartmentBudgetAmount).HasPrecision(18, 2);
-        builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
-        builder.Property(r => r.CurrentStage).HasConversion<string>().HasMaxLength(20);
+        builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(r => r.RejectionReason).HasMaxLength(1000);
         builder.Property(r => r.CancelledReason).HasMaxLength(1000);
 

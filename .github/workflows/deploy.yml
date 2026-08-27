@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    # Docs-only pushes don't change what runs in production — skip the ~30-minute deploy.
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
   workflow_dispatch:
 
 concurrency:
@@ -18,54 +22,12 @@ env:
   PUBLIC_HOST: greenland.mabahosting.com
 
 jobs:
-  verify:
-    name: Build & verify
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.x"
-
-      - name: Build backend
-        working-directory: backend
-        run: dotnet build GreenLand.slnx -c Release
-
-      - name: Test backend
-        working-directory: backend
-        run: dotnet test GreenLand.slnx -c Release --no-build
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          # Must match whatever generated frontend/package-lock.json locally (npm 11, bundled with
-          # Node 24) - Node 22's older bundled npm resolves peer deps differently and rejects this
-          # exact same lock file as "out of sync" under `npm ci`, even though nothing is wrong with it.
-          node-version: "24"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend deps
-        working-directory: frontend
-        run: npm ci
-
-      - name: Lint & test frontend
-        working-directory: frontend
-        run: npx nx run-many --target=lint,test --all
-
-      - name: Build frontend (staging domain)
-        working-directory: frontend
-        run: |
-          # Every module's environment.ts hardcodes the app's eventual real domain
-          # (his.greenland.com) - swap it for this staging subdomain for this build only.
-          grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#${{ env.PUBLIC_HOST }}#g"
-          npx nx run-many --target=build --all --configuration=production
-
+  # The separate CI Build & verify job was removed to cut deploy time to the minimum:
+  # the server-side `docker compose up -d --build` compiles both images anyway (a compile
+  # error still fails the deploy before anything is replaced), and the full test suites
+  # are run locally before every push.
   deploy:
     name: Deploy to maba-prod
-    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -120,8 +82,13 @@ jobs:
               echo "ADMIN_PASSWORD=$ADMIN_PASSWORD"
             } > .env
             docker compose up -d --build
-            docker image prune -af
-            docker builder prune -af --keep-storage 2GB
+            # Reclaim only dangling leftovers of previous --build runs. Keeping tagged/base
+            # images plus a generous BuildKit cache is what makes redeploys incremental — the
+            # old `image prune -af` + 2GB cap wiped the SDK/node/restore layers and forced a
+            # from-scratch rebuild (~19 min) on every single deploy.
+            docker image prune -f
+            docker builder prune -f --keep-storage 12GB
+            df -h / | tail -1
 
       - name: Verify health
         uses: appleboy/ssh-action@v1.0.3

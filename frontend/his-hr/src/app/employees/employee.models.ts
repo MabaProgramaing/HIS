@@ -68,6 +68,7 @@ export interface Employee {
   currentManagerName: string | null;
   fte: number;
   isActive: boolean;
+  rehireOfEmployeeId: string | null;
   createdAt: string;
   appUserId: string | null;
 }
@@ -97,6 +98,36 @@ export interface HireEmployeeRequest {
   addressLine: string | null;
   city: string | null;
   country: string | null;
+}
+
+/** `previousEmployeeId` is never client-editable in the UI -- it's fixed to the terminated employee record the Rehire action was opened from. */
+export interface RehireEmployeeRequest {
+  previousEmployeeId: string;
+  employeeNumber: string;
+  firstName: string;
+  lastName: string;
+  middleName: string | null;
+  gender: number;
+  dateOfBirth: string;
+  hireDate: string;
+  employeeType: number;
+  positionId: string;
+  fte: number;
+  managerId: string | null;
+  arabicFullName: string | null;
+  preferredName: string | null;
+  nationality: string | null;
+  nationalId: string | null;
+  passportNumber: string | null;
+  maritalStatus: string | null;
+  phoneNumber: string | null;
+  mobileNumber: string | null;
+  personalEmail: string | null;
+  workEmail: string | null;
+  addressLine: string | null;
+  city: string | null;
+  country: string | null;
+  overrideIneligibility: boolean;
 }
 
 export interface UpdateEmployeePersonalInfoRequest {
@@ -145,4 +176,28 @@ export interface TransferEmployeeRequest {
   effectiveDate: string;
   reason: string | null;
   changeType: number | null;
+}
+
+/** `gapReason` is null when `isCompliant` is true; otherwise "Missing" (never held one) or "Expired" (held one, but it lapsed). */
+export interface CredentialComplianceItem {
+  credentialCategory: string;
+  isCompliant: boolean;
+  gapReason: string | null;
+  heldCredentialExpiryDate: string | null;
+}
+
+/** Surfaces the Business Rule Engine's "Credentialing.RequiredForJob" category (spec §101) -- an empty
+ * `requiredCredentials` list means no rules are configured for this employee's job, a normal/compliant state. */
+export interface EmployeeCredentialCompliance {
+  employeeId: string;
+  employeeName: string;
+  jobCode: string;
+  requiredCredentials: CredentialComplianceItem[];
+}
+
+/** Minimal picker entry from `GET /hr/employees/directory` -- no position/contact/salary/PII fields. */
+export interface EmployeeDirectoryEntry {
+  id: string;
+  employeeNumber: string;
+  fullName: string;
 }

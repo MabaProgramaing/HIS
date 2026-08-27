@@ -34,6 +34,7 @@ export interface RecordVitalSignsRequest {
   painScore: number | null;
   bloodGlucose: number | null;
   consciousnessScore: string | null;
+  consciousnessLevelItemId?: string | null;
   notes: string | null;
 }
 

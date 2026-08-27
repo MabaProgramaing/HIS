@@ -62,6 +62,7 @@ public sealed class CompleteCycleCountCommandHandler(
                 reasonCode: "CycleCount");
 
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
+            await GreenLand.Application.Features.Inventory.Common.StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
         }
 
         unitOfWork.Repository<CycleCount>().Update(cycleCount);

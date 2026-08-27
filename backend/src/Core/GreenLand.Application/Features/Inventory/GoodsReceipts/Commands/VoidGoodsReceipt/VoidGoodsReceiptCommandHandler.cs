@@ -100,6 +100,7 @@ public sealed class VoidGoodsReceiptCommandHandler(
                 reasonCode: "GOODS_RECEIPT_VOID");
 
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(reversal, cancellationToken);
+            await GreenLand.Application.Features.Inventory.Common.StockBalanceProjector.ApplyAsync(dbContext, reversal, cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -2,7 +2,9 @@ using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.CorrectTransactionReference;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.PostInventoryTransaction;
+using GreenLand.Application.Features.Inventory.Ledger.Commands.RebuildStockBalance;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.ReverseInventoryTransaction;
+using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockAvailability;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockOverview;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.ListInventoryTransactions;
@@ -128,6 +130,24 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetBalance([FromQuery] Guid itemId, [FromQuery] Guid warehouseId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetStockBalanceQuery(itemId, warehouseId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Gets the On Hand / Reserved / Unavailable / Available breakdown for an item in a warehouse (spec §16.2).</summary>
+    [HttpGet("availability")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAvailability([FromQuery] Guid itemId, [FromQuery] Guid warehouseId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetStockAvailabilityQuery(itemId, warehouseId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Rebuilds the StockBalance projection from the authoritative ledger (reconciliation). Scope to one item/warehouse or leave both blank for all.</summary>
+    [HttpPost("rebuild-stock-balance")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> RebuildStockBalance([FromQuery] Guid? itemId, [FromQuery] Guid? warehouseId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RebuildStockBalanceCommand(itemId, warehouseId), cancellationToken);
         return result.ToActionResult(this);
     }
 

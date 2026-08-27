@@ -17,7 +17,7 @@ public sealed class DiscontinueClinicalOrderCommandHandler(IUnitOfWork unitOfWor
 
         try
         {
-            order.Discontinue(request.Reason);
+            order.Discontinue(request.Reason, request.ReasonItemId);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

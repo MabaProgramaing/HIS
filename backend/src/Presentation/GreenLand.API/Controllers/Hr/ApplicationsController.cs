@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Hr.Applications.Commands.CreateApplication;
 using GreenLand.Application.Features.Hr.Applications.Commands.HireCandidate;
 using GreenLand.Application.Features.Hr.Applications.Commands.MoveApplicationStage;
 using GreenLand.Application.Features.Hr.Applications.Commands.RejectApplication;
+using GreenLand.Application.Features.Hr.Applications.Queries.GenerateCandidateMatch;
 using GreenLand.Application.Features.Hr.Applications.Queries.GetApplicationById;
 using GreenLand.Application.Features.Hr.Applications.Queries.GetApplicationComparison;
 using GreenLand.Application.Features.Hr.Applications.Queries.GetRecruitmentAnalytics;
@@ -44,6 +45,13 @@ public sealed class ApplicationsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetApplicationByIdQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}/candidate-match")]
+    public async Task<IActionResult> GenerateCandidateMatch(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GenerateCandidateMatchQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 

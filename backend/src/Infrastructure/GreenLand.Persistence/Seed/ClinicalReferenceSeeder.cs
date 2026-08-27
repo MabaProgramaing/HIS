@@ -1,0 +1,621 @@
+using GreenLand.Domain.Entities.Emr;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Persistence.Seed;
+
+/// <summary>
+/// Seeds the clinical reference foundation (structured-data policy): generic catalogs and the
+/// five definition masters, bilingual, so the EMR is usable out of the box. Idempotent per row
+/// (existing codes are never overwritten) — hospitals extend and localize from the Reference Data
+/// admin screens; nothing here is ever hard-deleted.
+/// </summary>
+public static class ClinicalReferenceSeeder
+{
+    public static async Task SeedAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
+    {
+        await SeedCatalogsAsync(dbContext, cancellationToken);
+        await SeedDiagnosesAsync(dbContext, cancellationToken);
+        await SeedMedicationsAsync(dbContext, cancellationToken);
+        await SeedLabTestsAsync(dbContext, cancellationToken);
+        await SeedRadiologyStudiesAsync(dbContext, cancellationToken);
+        await SeedProceduresAsync(dbContext, cancellationToken);
+    }
+
+    private static async Task SeedCatalogsAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        // catalogCode -> (nameEn, nameAr, items: (code, nameEn, nameAr))
+        var catalogs = new (string Code, string NameEn, string NameAr, (string Code, string En, string? Ar)[] Items)[]
+        {
+            ("allergen", "Allergens", "مسببات الحساسية", new (string, string, string?)[]
+            {
+                ("PENICILLIN", "Penicillin", "بنسلين"), ("AMOXICILLIN", "Amoxicillin", "أموكسيسيلين"),
+                ("CEPHALOSPORINS", "Cephalosporins", "سيفالوسبورينات"), ("SULFA", "Sulfa drugs", "أدوية السلفا"),
+                ("ASPIRIN", "Aspirin", "أسبرين"), ("NSAIDS", "NSAIDs", "مضادات الالتهاب اللاستيرويدية"),
+                ("CODEINE", "Codeine", "كودين"), ("MORPHINE", "Morphine", "مورفين"),
+                ("TETRACYCLINE", "Tetracycline", "تتراسيكلين"), ("INSULIN", "Insulin", "أنسولين"),
+                ("CONTRAST", "Contrast media", "مادة التباين"), ("IODINE", "Iodine", "يود"),
+                ("LATEX", "Latex", "لاتكس"), ("PEANUTS", "Peanuts", "فول سوداني"),
+                ("TREE-NUTS", "Tree nuts", "مكسرات"), ("EGGS", "Eggs", "بيض"),
+                ("MILK", "Milk", "حليب"), ("SHELLFISH", "Shellfish", "محار وقشريات"),
+                ("FISH", "Fish", "سمك"), ("SOY", "Soy", "صويا"),
+                ("WHEAT", "Wheat / Gluten", "قمح / غلوتين"), ("BEE-VENOM", "Bee venom", "سم النحل"),
+                ("DUST-MITES", "Dust mites", "عث الغبار"), ("POLLEN", "Pollen", "لقاح الأزهار"),
+                ("PET-DANDER", "Pet dander", "وبر الحيوانات"),
+            }),
+            ("allergy-reaction", "Allergy Reactions", "أعراض التحسس", new (string, string, string?)[]
+            {
+                ("RASH", "Rash", "طفح جلدي"), ("URTICARIA", "Urticaria (hives)", "شرى"),
+                ("ANGIOEDEMA", "Angioedema", "وذمة وعائية"), ("ANAPHYLAXIS", "Anaphylaxis", "صدمة تحسسية"),
+                ("BRONCHOSPASM", "Bronchospasm", "تشنج قصبي"), ("DYSPNEA", "Shortness of breath", "ضيق نفس"),
+                ("ITCHING", "Itching", "حكة"), ("SWELLING", "Swelling", "تورم"),
+                ("NAUSEA", "Nausea", "غثيان"), ("VOMITING", "Vomiting", "تقيؤ"),
+                ("DIARRHEA", "Diarrhea", "إسهال"), ("HYPOTENSION", "Hypotension", "هبوط ضغط"),
+                ("RHINITIS", "Rhinitis", "التهاب الأنف"), ("CONJUNCTIVITIS", "Conjunctivitis", "التهاب الملتحمة"),
+                ("DIZZINESS", "Dizziness", "دوخة"),
+            }),
+            ("specialty", "Clinical Specialties", "التخصصات الطبية", new (string, string, string?)[]
+            {
+                ("INT-MED", "Internal Medicine", "باطنية"), ("CARDIO", "Cardiology", "قلبية"),
+                ("PEDS", "Pediatrics", "أطفال"), ("ORTHO", "Orthopedics", "عظام"),
+                ("OBGYN", "Obstetrics & Gynecology", "نسائية وتوليد"), ("EM", "Emergency Medicine", "طوارئ"),
+                ("ICU", "Intensive Care", "عناية حثيثة"), ("GEN-SURG", "General Surgery", "جراحة عامة"),
+                ("NEURO", "Neurology", "أعصاب"), ("DERMA", "Dermatology", "جلدية"),
+                ("PSYCH", "Psychiatry", "نفسية"), ("OPHTHA", "Ophthalmology", "عيون"),
+                ("ENT", "Otolaryngology (ENT)", "أنف وأذن وحنجرة"), ("URO", "Urology", "مسالك بولية"),
+                ("NEPHRO", "Nephrology", "كلى"), ("ONCO", "Oncology", "أورام"),
+                ("RADIO", "Radiology", "أشعة"), ("ANESTH", "Anesthesiology", "تخدير"),
+                ("PHYSIO", "Physiotherapy", "علاج طبيعي"), ("ENDO", "Endocrinology", "غدد صم وسكري"),
+            }),
+            ("route", "Routes of Administration", "طرق إعطاء الدواء", new (string, string, string?)[]
+            {
+                ("PO", "Oral", "فموي"), ("IV", "Intravenous", "وريدي"),
+                ("IM", "Intramuscular", "عضلي"), ("SC", "Subcutaneous", "تحت الجلد"),
+                ("TOP", "Topical", "موضعي"), ("INH", "Inhalation", "استنشاق"),
+                ("SL", "Sublingual", "تحت اللسان"), ("PR", "Rectal", "شرجي"),
+                ("OPH", "Ophthalmic", "عيني"), ("OT", "Otic", "أذني"),
+                ("NAS", "Nasal", "أنفي"), ("TD", "Transdermal", "عبر الجلد"),
+            }),
+            ("frequency", "Medication Frequencies", "تكرار الجرعات", new (string, string, string?)[]
+            {
+                ("OD", "Once daily", "مرة يوميًا"), ("BID", "Twice daily (BID)", "مرتين يوميًا"),
+                ("TID", "Three times daily (TID)", "ثلاث مرات يوميًا"), ("QID", "Four times daily (QID)", "أربع مرات يوميًا"),
+                ("Q4H", "Every 4 hours", "كل ٤ ساعات"), ("Q6H", "Every 6 hours", "كل ٦ ساعات"),
+                ("Q8H", "Every 8 hours", "كل ٨ ساعات"), ("Q12H", "Every 12 hours", "كل ١٢ ساعة"),
+                ("PRN", "As needed (PRN)", "عند الحاجة"), ("HS", "At bedtime", "عند النوم"),
+                ("AC", "Before meals", "قبل الطعام"), ("WEEKLY", "Once weekly", "مرة أسبوعيًا"),
+            }),
+            ("dose-unit", "Dose Units", "وحدات الجرعة", new (string, string, string?)[]
+            {
+                ("MG", "mg", null), ("G", "g", null), ("MCG", "mcg", null), ("ML", "mL", null),
+                ("L", "L", null), ("IU", "IU", null), ("UNITS", "units", "وحدات"),
+                ("DROPS", "drops", "قطرات"), ("PUFFS", "puffs", "بخات"), ("TAB", "tablets", "أقراص"),
+            }),
+            ("unit-of-measure", "Units of Measure", "وحدات القياس", new (string, string, string?)[]
+            {
+                ("KG", "kg", null), ("G", "g", null), ("MG", "mg", null), ("MCG", "mcg", null),
+                ("ML", "mL", null), ("L", "L", null), ("CM", "cm", null), ("MMHG", "mmHg", null),
+                ("BPM", "bpm", null), ("CELSIUS", "°C", null), ("PERCENT", "%", null), ("MMOLL", "mmol/L", null),
+            }),
+            ("reason-cancellation", "Cancellation Reasons", "أسباب الإلغاء", new (string, string, string?)[]
+            {
+                ("PATIENT-REFUSED", "Patient refused", "رفض المريض"),
+                ("DUPLICATE", "Duplicate entry", "إدخال مكرر"),
+                ("ENTERED-IN-ERROR", "Entered in error", "أدخل بالخطأ"),
+                ("CONDITION-CHANGED", "Clinical condition changed", "تغيرت الحالة السريرية"),
+                ("NOT-INDICATED", "No longer indicated", "لم يعد له داعٍ"),
+                ("PATIENT-UNAVAILABLE", "Patient unavailable", "المريض غير متوفر"),
+                ("EQUIPMENT-UNAVAILABLE", "Equipment/service unavailable", "الخدمة غير متاحة"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("reason-discontinuation", "Medication Discontinuation Reasons", "أسباب إيقاف الدواء", new (string, string, string?)[]
+            {
+                ("COMPLETED", "Course completed", "اكتملت المدة"),
+                ("ADVERSE-REACTION", "Adverse reaction", "تفاعل عكسي"),
+                ("INEFFECTIVE", "Ineffective", "غير فعال"),
+                ("PATIENT-REQUEST", "Patient request", "طلب المريض"),
+                ("INTERACTION", "Drug interaction", "تداخل دوائي"),
+                ("CHANGED-THERAPY", "Changed to another therapy", "استبدال بعلاج آخر"),
+                ("RENAL-ADJUSTMENT", "Renal/hepatic adjustment", "تعديل كلوي/كبدي"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("reason-transfer", "Transfer Reasons", "أسباب النقل", new (string, string, string?)[]
+            {
+                ("HIGHER-CARE", "Higher level of care", "مستوى رعاية أعلى"),
+                ("LOWER-CARE", "Step-down care", "تخفيف مستوى الرعاية"),
+                ("SPECIALTY-CARE", "Specialty care required", "بحاجة رعاية تخصصية"),
+                ("BED-MANAGEMENT", "Bed management", "إدارة الأسرّة"),
+                ("ISOLATION", "Isolation requirement", "متطلبات العزل"),
+                ("PATIENT-REQUEST", "Patient request", "طلب المريض"),
+            }),
+            ("reason-referral", "Referral Reasons", "أسباب التحويل", new (string, string, string?)[]
+            {
+                ("SPECIALIST-OPINION", "Specialist opinion", "رأي اختصاصي"),
+                ("PROCEDURE", "Procedure", "إجراء"),
+                ("FOLLOW-UP", "Follow-up", "متابعة"),
+                ("DIAGNOSTIC-EVAL", "Diagnostic evaluation", "تقييم تشخيصي"),
+                ("SECOND-OPINION", "Second opinion", "رأي ثانٍ"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("reason-referral-rejection", "Referral Rejection Reasons", "أسباب رفض التحويل", new (string, string, string?)[]
+            {
+                ("NOT-APPROPRIATE", "Not clinically appropriate", "غير مناسب سريريًا"),
+                ("INSUFFICIENT-INFO", "Insufficient information", "معلومات غير كافية"),
+                ("NO-CAPACITY", "No capacity", "لا توجد سعة"),
+                ("WRONG-SPECIALTY", "Wrong specialty", "تخصص غير صحيح"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("reason-amendment", "Record Amendment Reasons", "أسباب تعديل السجل", new (string, string, string?)[]
+            {
+                ("CORRECTION", "Correction of error", "تصحيح خطأ"),
+                ("ADDITIONAL-INFO", "Additional information", "معلومات إضافية"),
+                ("LATE-ENTRY", "Late entry", "إدخال متأخر"),
+                ("CLARIFICATION", "Clarification", "توضيح"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("reason-alert-override", "Alert Override Reasons", "أسباب تجاوز التنبيه", new (string, string, string?)[]
+            {
+                ("BENEFIT-OUTWEIGHS", "Benefit outweighs risk", "الفائدة تفوق الخطر"),
+                ("PATIENT-TOLERATED", "Previously tolerated", "تحمّله المريض سابقًا"),
+                ("WILL-MONITOR", "Will monitor closely", "ستتم المراقبة عن قرب"),
+                ("NOT-CLINICALLY-RELEVANT", "Not clinically relevant", "غير ذي دلالة سريرية"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("reason-break-glass", "Break-Glass Access Reasons", "أسباب الوصول الطارئ", new (string, string, string?)[]
+            {
+                ("EMERGENCY-CARE", "Emergency clinical care", "رعاية طارئة"),
+                ("COVERING-PROVIDER", "Covering provider", "طبيب مناوب بديل"),
+                ("CONSULT", "Requested consultation", "استشارة مطلوبة"),
+                ("PATIENT-SAFETY", "Patient safety concern", "خطر على سلامة المريض"),
+                ("OTHER", "Other (specify)", "أخرى (حدد)"),
+            }),
+            ("reason-not-administered", "Medication Not Administered Reasons", "أسباب عدم إعطاء الدواء", new (string, string, string?)[]
+            {
+                ("REFUSED", "Patient refused", "رفض المريض"),
+                ("NPO", "Patient NPO", "المريض صائم"),
+                ("HELD", "Held by clinical decision", "أوقف بقرار سريري"),
+                ("UNAVAILABLE", "Medication unavailable", "الدواء غير متوفر"),
+                ("OFF-UNIT", "Patient off unit", "المريض خارج القسم"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("wound-type", "Wound Types", "أنواع الجروح", new (string, string, string?)[]
+            {
+                ("PRESSURE", "Pressure injury", "قرحة ضغط"), ("SURGICAL", "Surgical wound", "جرح جراحي"),
+                ("TRAUMATIC", "Traumatic wound", "جرح رضحي"), ("DIABETIC-ULCER", "Diabetic ulcer", "قرحة سكرية"),
+                ("VENOUS-ULCER", "Venous ulcer", "قرحة وريدية"), ("ARTERIAL-ULCER", "Arterial ulcer", "قرحة شريانية"),
+                ("BURN", "Burn", "حرق"), ("LACERATION", "Laceration", "تمزق جلدي"),
+            }),
+            ("wound-stage", "Wound Stages", "درجات الجرح", new (string, string, string?)[]
+            {
+                ("STAGE-1", "Stage I", "الدرجة الأولى"), ("STAGE-2", "Stage II", "الدرجة الثانية"),
+                ("STAGE-3", "Stage III", "الدرجة الثالثة"), ("STAGE-4", "Stage IV", "الدرجة الرابعة"),
+                ("UNSTAGEABLE", "Unstageable", "غير قابلة للتدريج"), ("DTI", "Deep tissue injury", "إصابة نسيج عميق"),
+            }),
+            ("relationship", "Family Relationships", "صلات القرابة", new (string, string, string?)[]
+            {
+                ("MOTHER", "Mother", "الأم"), ("FATHER", "Father", "الأب"),
+                ("SIBLING", "Sibling", "أخ/أخت"), ("CHILD", "Child", "ابن/ابنة"),
+                ("SPOUSE", "Spouse", "زوج/زوجة"), ("GRANDPARENT", "Grandparent", "جد/جدة"),
+                ("AUNT-UNCLE", "Aunt / Uncle", "عم/عمة/خال/خالة"), ("COUSIN", "Cousin", "ابن/ابنة عم أو خال"),
+                ("GUARDIAN", "Guardian", "وصي"), ("OTHER", "Other", "أخرى"),
+            }),
+            ("symptom", "Symptoms / Chief Complaints", "الأعراض والشكاوى", new (string, string, string?)[]
+            {
+                ("FEVER", "Fever", "حرارة"), ("COUGH", "Cough", "سعال"),
+                ("CHEST-PAIN", "Chest pain", "ألم صدر"), ("ABD-PAIN", "Abdominal pain", "ألم بطن"),
+                ("HEADACHE", "Headache", "صداع"), ("SOB", "Shortness of breath", "ضيق نفس"),
+                ("VOMITING", "Vomiting", "تقيؤ"), ("DIARRHEA", "Diarrhea", "إسهال"),
+                ("DIZZINESS", "Dizziness", "دوخة"), ("FATIGUE", "Fatigue", "تعب عام"),
+                ("BACK-PAIN", "Back pain", "ألم ظهر"), ("SORE-THROAT", "Sore throat", "ألم حلق"),
+                ("RASH", "Rash", "طفح جلدي"), ("PALPITATIONS", "Palpitations", "خفقان"),
+                ("WEAKNESS", "Weakness", "ضعف"),
+            }),
+            ("marital-status", "Marital Statuses", "الحالة الاجتماعية", new (string, string, string?)[]
+            {
+                ("SINGLE", "Single", "أعزب"), ("MARRIED", "Married", "متزوج"),
+                ("DIVORCED", "Divorced", "مطلق"), ("WIDOWED", "Widowed", "أرمل"),
+                ("SEPARATED", "Separated", "منفصل"),
+            }),
+            ("nationality", "Nationalities", "الجنسيات", new (string, string, string?)[]
+            {
+                ("JO", "Jordanian", "أردني"), ("PS", "Palestinian", "فلسطيني"),
+                ("SY", "Syrian", "سوري"), ("IQ", "Iraqi", "عراقي"),
+                ("EG", "Egyptian", "مصري"), ("SA", "Saudi", "سعودي"),
+                ("LB", "Lebanese", "لبناني"), ("YE", "Yemeni", "يمني"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("language", "Languages", "اللغات", new (string, string, string?)[]
+            {
+                ("AR", "Arabic", "العربية"), ("EN", "English", "الإنجليزية"),
+                ("FR", "French", "الفرنسية"), ("TR", "Turkish", "التركية"),
+                ("RU", "Russian", "الروسية"), ("UR", "Urdu", "الأردية"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("occupation", "Occupations", "المهن", new (string, string, string?)[]
+            {
+                ("STUDENT", "Student", "طالب"), ("TEACHER", "Teacher", "معلم"),
+                ("ENGINEER", "Engineer", "مهندس"), ("HEALTHCARE", "Healthcare worker", "عامل صحي"),
+                ("DRIVER", "Driver", "سائق"), ("FARMER", "Farmer", "مزارع"),
+                ("MILITARY", "Military / Security", "عسكري / أمن"), ("HOMEMAKER", "Homemaker", "ربة منزل"),
+                ("RETIRED", "Retired", "متقاعد"), ("UNEMPLOYED", "Unemployed", "غير موظف"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("city", "Cities", "المدن", new (string, string, string?)[]
+            {
+                ("AMMAN", "Amman", "عمّان"), ("ZARQA", "Zarqa", "الزرقاء"), ("IRBID", "Irbid", "إربد"),
+                ("AQABA", "Aqaba", "العقبة"), ("SALT", "Salt", "السلط"), ("MADABA", "Madaba", "مادبا"),
+                ("JERASH", "Jerash", "جرش"), ("KARAK", "Karak", "الكرك"), ("MAFRAQ", "Mafraq", "المفرق"),
+                ("AJLOUN", "Ajloun", "عجلون"), ("TAFILAH", "Tafilah", "الطفيلة"), ("MAAN", "Ma'an", "معان"),
+            }),
+            ("io-category", "Intake / Output Categories", "فئات المدخول والمخرجات", new (string, string, string?)[]
+            {
+                ("IN-ORAL", "Oral intake", "مدخول فموي"), ("IN-IV", "IV fluids", "سوائل وريدية"),
+                ("IN-TUBE", "Tube feeding", "تغذية أنبوبية"), ("IN-MED", "Medication fluids", "سوائل دوائية"),
+                ("IN-BLOOD", "Blood products", "مشتقات الدم"),
+                ("OUT-URINE", "Urine", "بول"), ("OUT-DRAIN", "Drain", "مفجّر"),
+                ("OUT-EMESIS", "Vomiting", "تقيؤ"), ("OUT-STOOL", "Stool", "براز"),
+                ("OUT-OTHER", "Other output", "مخرجات أخرى"),
+            }),
+            ("consciousness-level", "Consciousness Levels (AVPU)", "مستويات الوعي", new (string, string, string?)[]
+            {
+                ("ALERT", "Alert", "واعٍ"), ("VOICE", "Responds to voice", "يستجيب للصوت"),
+                ("PAIN", "Responds to pain", "يستجيب للألم"), ("UNRESPONSIVE", "Unresponsive", "لا يستجيب"),
+            }),
+            ("assessment-type", "Assessment Instruments", "أدوات التقييم", new (string, string, string?)[]
+            {
+                ("MORSE-FALL", "Morse Fall Risk", "مقياس مورس للسقوط"),
+                ("BRADEN", "Braden Pressure Injury Risk", "مقياس برادن لقرح الضغط"),
+                ("PAIN-NRS", "Pain (Numeric Rating Scale)", "مقياس الألم الرقمي"),
+                ("GCS", "Glasgow Coma Scale", "مقياس غلاسكو للوعي"),
+                ("NEWS2", "National Early Warning Score 2", "مقياس الإنذار المبكر"),
+                ("MUST", "Malnutrition Screening (MUST)", "فحص سوء التغذية"),
+                ("TRIAGE-CTAS", "Triage Acuity (CTAS)", "فرز الطوارئ"),
+            }),
+            ("vaccine", "Vaccines", "المطاعيم", new (string, string, string?)[]
+            {
+                ("BCG", "BCG", "السل"), ("HEPB", "Hepatitis B", "التهاب الكبد ب"),
+                ("DTP", "DTP", "الثلاثي البكتيري"), ("POLIO", "Polio", "شلل الأطفال"),
+                ("MMR", "MMR", "الثلاثي الفيروسي"), ("INFLUENZA", "Influenza", "الإنفلونزا"),
+                ("COVID19", "COVID-19", "كوفيد-١٩"), ("PNEUMO", "Pneumococcal", "المكورات الرئوية"),
+                ("ROTA", "Rotavirus", "فيروس الروتا"), ("VARICELLA", "Varicella", "جدري الماء"),
+            }),
+            ("device-type", "Device / Implant Types", "أنواع الأجهزة والزرعات", new (string, string, string?)[]
+            {
+                ("PACEMAKER", "Pacemaker", "ناظمة قلبية"), ("STENT", "Coronary stent", "دعامة قلبية"),
+                ("HIP-PROSTHESIS", "Hip prosthesis", "مفصل ورك صناعي"), ("KNEE-PROSTHESIS", "Knee prosthesis", "مفصل ركبة صناعي"),
+                ("IUD", "Intrauterine device", "لولب رحمي"), ("INSULIN-PUMP", "Insulin pump", "مضخة أنسولين"),
+                ("COCHLEAR", "Cochlear implant", "زرعة قوقعة"), ("CENTRAL-LINE", "Central line", "قسطرة مركزية"),
+            }),
+            ("consent-type", "Consent Types", "أنواع الموافقات", new (string, string, string?)[]
+            {
+                ("GENERAL", "General treatment consent", "موافقة علاج عامة"),
+                ("SURGERY", "Surgery consent", "موافقة جراحة"),
+                ("ANESTHESIA", "Anesthesia consent", "موافقة تخدير"),
+                ("PROCEDURE", "Procedure consent", "موافقة إجراء"),
+                ("TRANSFUSION", "Blood transfusion consent", "موافقة نقل دم"),
+                ("PRIVACY", "Privacy consent", "موافقة خصوصية"),
+            }),
+        };
+
+        var existingCatalogs = await dbContext.ClinicalCatalogs.AsNoTracking()
+            .Select(c => c.Code)
+            .ToListAsync(cancellationToken);
+
+        foreach (var (code, nameEn, nameAr, items) in catalogs)
+        {
+            Guid catalogId;
+            if (!existingCatalogs.Contains(code))
+            {
+                var catalog = ClinicalCatalog.Create(code, nameEn, nameAr, null, isSystem: true);
+                dbContext.ClinicalCatalogs.Add(catalog);
+                catalogId = catalog.Id;
+            }
+            else
+            {
+                catalogId = await dbContext.ClinicalCatalogs.AsNoTracking()
+                    .Where(c => c.Code == code)
+                    .Select(c => c.Id)
+                    .FirstAsync(cancellationToken);
+            }
+
+            var existingItemCodes = await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .Where(i => i.CatalogId == catalogId)
+                .Select(i => i.Code)
+                .ToListAsync(cancellationToken);
+
+            var order = 0;
+            foreach (var (itemCode, itemEn, itemAr) in items)
+            {
+                order += 10;
+                if (existingItemCodes.Contains(itemCode))
+                    continue;
+
+                dbContext.ClinicalCatalogItems.Add(ClinicalCatalogItem.Create(
+                    catalogId, itemCode, itemEn, itemAr, displayOrder: order));
+            }
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task SeedDiagnosesAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        // (icd10Code, nameEn, nameAr)
+        var rows = new (string Code, string En, string? Ar)[]
+        {
+            ("E11", "Type 2 diabetes mellitus", "السكري النوع الثاني"),
+            ("E10", "Type 1 diabetes mellitus", "السكري النوع الأول"),
+            ("I10", "Essential hypertension", "ارتفاع ضغط الدم"),
+            ("J06.9", "Acute upper respiratory infection", "التهاب تنفسي علوي حاد"),
+            ("J18.9", "Pneumonia, unspecified", "التهاب رئوي"),
+            ("J45", "Asthma", "الربو"),
+            ("J44", "Chronic obstructive pulmonary disease", "الانسداد الرئوي المزمن"),
+            ("A09", "Gastroenteritis", "التهاب معدي معوي"),
+            ("K21", "Gastro-esophageal reflux disease", "الارتجاع المعدي المريئي"),
+            ("K29", "Gastritis", "التهاب المعدة"),
+            ("K35", "Acute appendicitis", "التهاب الزائدة الحاد"),
+            ("K80", "Cholelithiasis", "حصى المرارة"),
+            ("N39.0", "Urinary tract infection", "التهاب المسالك البولية"),
+            ("N20", "Renal calculus", "حصى الكلى"),
+            ("N18", "Chronic kidney disease", "الفشل الكلوي المزمن"),
+            ("I21", "Acute myocardial infarction", "احتشاء عضلة القلب الحاد"),
+            ("I20", "Angina pectoris", "الذبحة الصدرية"),
+            ("I50", "Heart failure", "قصور القلب"),
+            ("I48", "Atrial fibrillation", "الرجفان الأذيني"),
+            ("I63", "Cerebral infarction (stroke)", "السكتة الدماغية"),
+            ("G40", "Epilepsy", "الصرع"),
+            ("G43", "Migraine", "الشقيقة"),
+            ("M54.5", "Low back pain", "ألم أسفل الظهر"),
+            ("M17", "Osteoarthritis of knee", "خشونة الركبة"),
+            ("M06", "Rheumatoid arthritis", "التهاب المفاصل الروماتويدي"),
+            ("E78", "Dyslipidemia", "اضطراب شحوم الدم"),
+            ("E03", "Hypothyroidism", "قصور الغدة الدرقية"),
+            ("E05", "Hyperthyroidism", "فرط نشاط الغدة الدرقية"),
+            ("D50", "Iron deficiency anemia", "فقر الدم بعوز الحديد"),
+            ("D64.9", "Anemia, unspecified", "فقر الدم"),
+            ("B34.9", "Viral infection, unspecified", "عدوى فيروسية"),
+            ("A90", "Dengue fever", "حمى الضنك"),
+            ("O80", "Normal delivery", "ولادة طبيعية"),
+            ("O14", "Pre-eclampsia", "ما قبل الارتعاج"),
+            ("O24.4", "Gestational diabetes", "سكري الحمل"),
+            ("F32", "Depressive episode", "نوبة اكتئاب"),
+            ("F41", "Anxiety disorder", "اضطراب القلق"),
+            ("L03", "Cellulitis", "التهاب النسيج الخلوي"),
+            ("S52", "Fracture of forearm", "كسر الساعد"),
+            ("S82", "Fracture of lower leg", "كسر الساق"),
+            ("S06", "Intracranial injury", "إصابة داخل الجمجمة"),
+            ("T78.4", "Allergy, unspecified", "تحسس غير محدد"),
+            ("R50.9", "Fever, unspecified", "حمى غير محددة"),
+            ("R10.4", "Abdominal pain, unspecified", "ألم بطني غير محدد"),
+            ("Z00.0", "General medical examination", "فحص طبي عام"),
+        };
+
+        var existing = await dbContext.DiagnosisDefinitions.AsNoTracking()
+            .Select(d => d.Code)
+            .ToListAsync(cancellationToken);
+
+        foreach (var (code, en, ar) in rows)
+        {
+            var normalized = code.ToUpperInvariant();
+            if (existing.Contains(normalized))
+                continue;
+
+            dbContext.DiagnosisDefinitions.Add(DiagnosisDefinition.Create(
+                normalized, en, ar, standardCode: normalized, codingSystem: "ICD-10", codingSystemVersion: "2019"));
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task SeedMedicationsAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        // (code, nameEn, nameAr, generic, form, strength, defaultRoute, defaultUnit, highAlert)
+        var rows = new (string Code, string En, string? Ar, string Generic, string Form, string Strength, string Route, string Unit, bool HighAlert)[]
+        {
+            ("MED-AMOX500", "Amoxicillin 500 mg", "أموكسيسيلين ٥٠٠ ملغ", "Amoxicillin", "Capsule", "500 mg", "PO", "MG", false),
+            ("MED-AUGM1G", "Amoxicillin/Clavulanate 1 g", "أوجمنتين ١ غ", "Amoxicillin/Clavulanate", "Tablet", "1 g", "PO", "MG", false),
+            ("MED-AZITH500", "Azithromycin 500 mg", "أزيثروميسين ٥٠٠ ملغ", "Azithromycin", "Tablet", "500 mg", "PO", "MG", false),
+            ("MED-CEFTRI1G", "Ceftriaxone 1 g", "سيفترياكسون ١ غ", "Ceftriaxone", "Injection", "1 g", "IV", "G", false),
+            ("MED-CIPRO500", "Ciprofloxacin 500 mg", "سيبروفلوكساسين ٥٠٠ ملغ", "Ciprofloxacin", "Tablet", "500 mg", "PO", "MG", false),
+            ("MED-METRO500", "Metronidazole 500 mg", "ميترونيدازول ٥٠٠ ملغ", "Metronidazole", "Tablet", "500 mg", "PO", "MG", false),
+            ("MED-PARA500", "Paracetamol 500 mg", "باراسيتامول ٥٠٠ ملغ", "Paracetamol", "Tablet", "500 mg", "PO", "MG", false),
+            ("MED-PARA1GIV", "Paracetamol 1 g IV", "باراسيتامول ١ غ وريدي", "Paracetamol", "Infusion", "1 g", "IV", "G", false),
+            ("MED-IBU400", "Ibuprofen 400 mg", "إيبوبروفين ٤٠٠ ملغ", "Ibuprofen", "Tablet", "400 mg", "PO", "MG", false),
+            ("MED-DICLO75", "Diclofenac 75 mg", "ديكلوفيناك ٧٥ ملغ", "Diclofenac", "Injection", "75 mg", "IM", "MG", false),
+            ("MED-TRAMADOL50", "Tramadol 50 mg", "ترامادول ٥٠ ملغ", "Tramadol", "Capsule", "50 mg", "PO", "MG", false),
+            ("MED-MORPH10", "Morphine 10 mg", "مورفين ١٠ ملغ", "Morphine", "Injection", "10 mg", "IV", "MG", true),
+            ("MED-OMEP20", "Omeprazole 20 mg", "أوميبرازول ٢٠ ملغ", "Omeprazole", "Capsule", "20 mg", "PO", "MG", false),
+            ("MED-METF500", "Metformin 500 mg", "ميتفورمين ٥٠٠ ملغ", "Metformin", "Tablet", "500 mg", "PO", "MG", false),
+            ("MED-GLICLA80", "Gliclazide 80 mg", "غليكلازيد ٨٠ ملغ", "Gliclazide", "Tablet", "80 mg", "PO", "MG", false),
+            ("MED-INS-R", "Insulin Regular 100 IU/mL", "أنسولين سريع", "Insulin human regular", "Injection", "100 IU/mL", "SC", "IU", true),
+            ("MED-INS-GLAR", "Insulin Glargine 100 IU/mL", "أنسولين غلارجين", "Insulin glargine", "Injection", "100 IU/mL", "SC", "IU", true),
+            ("MED-AMLO5", "Amlodipine 5 mg", "أملوديبين ٥ ملغ", "Amlodipine", "Tablet", "5 mg", "PO", "MG", false),
+            ("MED-LISIN10", "Lisinopril 10 mg", "ليزينوبريل ١٠ ملغ", "Lisinopril", "Tablet", "10 mg", "PO", "MG", false),
+            ("MED-LOSAR50", "Losartan 50 mg", "لوسارتان ٥٠ ملغ", "Losartan", "Tablet", "50 mg", "PO", "MG", false),
+            ("MED-BISOP5", "Bisoprolol 5 mg", "بيسوبرولول ٥ ملغ", "Bisoprolol", "Tablet", "5 mg", "PO", "MG", false),
+            ("MED-ATOR20", "Atorvastatin 20 mg", "أتورفاستاتين ٢٠ ملغ", "Atorvastatin", "Tablet", "20 mg", "PO", "MG", false),
+            ("MED-ASA100", "Aspirin 100 mg", "أسبرين ١٠٠ ملغ", "Acetylsalicylic acid", "Tablet", "100 mg", "PO", "MG", false),
+            ("MED-CLOPI75", "Clopidogrel 75 mg", "كلوبيدوغريل ٧٥ ملغ", "Clopidogrel", "Tablet", "75 mg", "PO", "MG", false),
+            ("MED-WARF5", "Warfarin 5 mg", "وارفارين ٥ ملغ", "Warfarin", "Tablet", "5 mg", "PO", "MG", true),
+            ("MED-ENOX40", "Enoxaparin 40 mg", "إينوكسابارين ٤٠ ملغ", "Enoxaparin", "Injection", "40 mg", "SC", "MG", true),
+            ("MED-SALBU", "Salbutamol inhaler 100 mcg", "بخاخ سالبوتامول", "Salbutamol", "Inhaler", "100 mcg/puff", "INH", "PUFFS", false),
+            ("MED-BUDES", "Budesonide inhaler 200 mcg", "بخاخ بوديزونيد", "Budesonide", "Inhaler", "200 mcg/puff", "INH", "PUFFS", false),
+            ("MED-PREDN5", "Prednisolone 5 mg", "بريدنيزولون ٥ ملغ", "Prednisolone", "Tablet", "5 mg", "PO", "MG", false),
+            ("MED-HYDROCORT100", "Hydrocortisone 100 mg", "هيدروكورتيزون ١٠٠ ملغ", "Hydrocortisone", "Injection", "100 mg", "IV", "MG", false),
+            ("MED-ONDAN4", "Ondansetron 4 mg", "أوندانسيترون ٤ ملغ", "Ondansetron", "Injection", "4 mg", "IV", "MG", false),
+            ("MED-NS09", "Normal Saline 0.9% 500 mL", "محلول ملحي ٠٫٩٪", "Sodium chloride 0.9%", "Infusion", "500 mL", "IV", "ML", false),
+            ("MED-RL", "Ringer's Lactate 500 mL", "رينغر لاكتات", "Ringer's lactate", "Infusion", "500 mL", "IV", "ML", false),
+            ("MED-D5W", "Dextrose 5% 500 mL", "دكستروز ٥٪", "Dextrose 5%", "Infusion", "500 mL", "IV", "ML", false),
+            ("MED-KCL", "Potassium chloride 15% amp", "كلوريد البوتاسيوم", "Potassium chloride", "Injection", "15%", "IV", "ML", true),
+        };
+
+        var existing = await dbContext.MedicationDefinitions.AsNoTracking()
+            .Select(m => m.Code)
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in rows)
+        {
+            if (existing.Contains(row.Code))
+                continue;
+
+            dbContext.MedicationDefinitions.Add(MedicationDefinition.Create(
+                row.Code, row.En, row.Ar, row.Generic, brandName: null, row.Form, row.Strength,
+                row.Route, row.Unit, row.HighAlert));
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task SeedLabTestsAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        // (code, nameEn, nameAr, category, specimen, unit, low, high, loinc)
+        var rows = new (string Code, string En, string? Ar, string Cat, string Spec, string? Unit, string? Low, string? High, string? Loinc)[]
+        {
+            ("CBC", "Complete Blood Count", "تعداد الدم الكامل", "Hematology", "Blood", null, null, null, "58410-2"),
+            ("HGB", "Hemoglobin", "الهيموغلوبين", "Hematology", "Blood", "g/dL", "12", "17.5", "718-7"),
+            ("WBC", "White Blood Cell Count", "كريات الدم البيضاء", "Hematology", "Blood", "10^9/L", "4", "11", "6690-2"),
+            ("PLT", "Platelet Count", "الصفائح الدموية", "Hematology", "Blood", "10^9/L", "150", "450", "777-3"),
+            ("ESR", "Erythrocyte Sedimentation Rate", "سرعة الترسيب", "Hematology", "Blood", "mm/hr", "0", "20", "4537-7"),
+            ("PT", "Prothrombin Time", "زمن البروثرومبين", "Coagulation", "Blood", "sec", "11", "13.5", "5902-2"),
+            ("INR", "INR", "النسبة المعيارية الدولية", "Coagulation", "Blood", null, "0.8", "1.2", "34714-6"),
+            ("PTT", "Partial Thromboplastin Time", "زمن الثرومبوبلاستين الجزئي", "Coagulation", "Blood", "sec", "25", "35", "14979-9"),
+            ("GLU-F", "Fasting Blood Glucose", "سكر صائم", "Chemistry", "Blood", "mg/dL", "70", "100", "1558-6"),
+            ("GLU-R", "Random Blood Glucose", "سكر عشوائي", "Chemistry", "Blood", "mg/dL", "70", "140", "2345-7"),
+            ("HBA1C", "Hemoglobin A1c", "السكر التراكمي", "Chemistry", "Blood", "%", "4", "5.6", "4548-4"),
+            ("CREA", "Creatinine", "الكرياتينين", "Chemistry", "Blood", "mg/dL", "0.6", "1.3", "2160-0"),
+            ("UREA", "Urea (BUN)", "اليوريا", "Chemistry", "Blood", "mg/dL", "7", "20", "3094-0"),
+            ("NA", "Sodium", "الصوديوم", "Chemistry", "Blood", "mmol/L", "135", "145", "2951-2"),
+            ("K", "Potassium", "البوتاسيوم", "Chemistry", "Blood", "mmol/L", "3.5", "5.1", "2823-3"),
+            ("CL", "Chloride", "الكلورايد", "Chemistry", "Blood", "mmol/L", "98", "107", "2075-0"),
+            ("CA", "Calcium", "الكالسيوم", "Chemistry", "Blood", "mg/dL", "8.5", "10.5", "17861-6"),
+            ("ALT", "ALT (SGPT)", "إنزيم الكبد ALT", "Chemistry", "Blood", "U/L", "7", "56", "1742-6"),
+            ("AST", "AST (SGOT)", "إنزيم الكبد AST", "Chemistry", "Blood", "U/L", "10", "40", "1920-8"),
+            ("ALP", "Alkaline Phosphatase", "الفوسفاتاز القلوي", "Chemistry", "Blood", "U/L", "44", "147", "6768-6"),
+            ("TBIL", "Total Bilirubin", "البيليروبين الكلي", "Chemistry", "Blood", "mg/dL", "0.1", "1.2", "1975-2"),
+            ("ALB", "Albumin", "الألبومين", "Chemistry", "Blood", "g/dL", "3.4", "5.4", "1751-7"),
+            ("TSH", "TSH", "الهرمون المنبه للدرقية", "Endocrinology", "Blood", "mIU/L", "0.4", "4.0", "3016-3"),
+            ("FT4", "Free T4", "الثيروكسين الحر", "Endocrinology", "Blood", "ng/dL", "0.8", "1.8", "3024-7"),
+            ("CRP", "C-Reactive Protein", "البروتين التفاعلي", "Immunology", "Blood", "mg/L", "0", "10", "1988-5"),
+            ("TROP-I", "Troponin I", "التروبونين", "Cardiac", "Blood", "ng/mL", "0", "0.04", "10839-9"),
+            ("CHOL", "Total Cholesterol", "الكوليسترول الكلي", "Lipids", "Blood", "mg/dL", "0", "200", "2093-3"),
+            ("LDL", "LDL Cholesterol", "الكوليسترول الضار", "Lipids", "Blood", "mg/dL", "0", "130", "13457-7"),
+            ("HDL", "HDL Cholesterol", "الكوليسترول النافع", "Lipids", "Blood", "mg/dL", "40", "60", "2085-9"),
+            ("TG", "Triglycerides", "الدهون الثلاثية", "Lipids", "Blood", "mg/dL", "0", "150", "2571-8"),
+            ("VITD", "Vitamin D (25-OH)", "فيتامين د", "Chemistry", "Blood", "ng/mL", "30", "100", "62292-8"),
+            ("B12", "Vitamin B12", "فيتامين ب١٢", "Chemistry", "Blood", "pg/mL", "200", "900", "2132-9"),
+            ("FERR", "Ferritin", "الفيريتين", "Hematology", "Blood", "ng/mL", "20", "250", "2276-4"),
+            ("UA", "Uric Acid", "حمض اليوريك", "Chemistry", "Blood", "mg/dL", "3.5", "7.2", "3084-1"),
+            ("URINALYSIS", "Urinalysis", "تحليل البول", "Urinalysis", "Urine", null, null, null, "24356-8"),
+            ("URINE-CULT", "Urine Culture", "زراعة البول", "Microbiology", "Urine", null, null, null, "630-4"),
+            ("BLOOD-CULT", "Blood Culture", "زراعة الدم", "Microbiology", "Blood", null, null, null, "600-7"),
+        };
+
+        var existing = await dbContext.LabTestDefinitions.AsNoTracking()
+            .Select(l => l.Code)
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in rows)
+        {
+            if (existing.Contains(row.Code))
+                continue;
+
+            dbContext.LabTestDefinitions.Add(LabTestDefinition.Create(
+                row.Code, row.En, row.Ar, row.Cat, row.Spec, row.Unit, row.Low, row.High,
+                standardCode: row.Loinc, codingSystem: row.Loinc is null ? null : "LOINC"));
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task SeedRadiologyStudiesAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        // (code, nameEn, nameAr, modality, region, contrast)
+        var rows = new (string Code, string En, string? Ar, string Modality, string Region, bool Contrast)[]
+        {
+            ("XR-CHEST", "Chest X-Ray", "أشعة صدر", "XR", "Chest", false),
+            ("XR-ABD", "Abdominal X-Ray", "أشعة بطن", "XR", "Abdomen", false),
+            ("XR-SPINE-L", "Lumbar Spine X-Ray", "أشعة فقرات قطنية", "XR", "Spine", false),
+            ("XR-KNEE", "Knee X-Ray", "أشعة ركبة", "XR", "Knee", false),
+            ("XR-HAND", "Hand X-Ray", "أشعة يد", "XR", "Hand", false),
+            ("XR-PELVIS", "Pelvis X-Ray", "أشعة حوض", "XR", "Pelvis", false),
+            ("CT-HEAD", "CT Head", "طبقي محوري للرأس", "CT", "Head", false),
+            ("CT-HEAD-C", "CT Head with Contrast", "طبقي محوري للرأس مع صبغة", "CT", "Head", true),
+            ("CT-CHEST", "CT Chest", "طبقي محوري للصدر", "CT", "Chest", false),
+            ("CT-ABD-PELVIS", "CT Abdomen & Pelvis", "طبقي محوري بطن وحوض", "CT", "Abdomen", true),
+            ("CT-ANGIO-PULM", "CT Pulmonary Angiogram", "تصوير أوعية رئوية طبقي", "CT", "Chest", true),
+            ("MRI-BRAIN", "MRI Brain", "رنين مغناطيسي للدماغ", "MRI", "Head", false),
+            ("MRI-SPINE-L", "MRI Lumbar Spine", "رنين فقرات قطنية", "MRI", "Spine", false),
+            ("MRI-KNEE", "MRI Knee", "رنين ركبة", "MRI", "Knee", false),
+            ("US-ABD", "Ultrasound Abdomen", "تصوير تلفزيوني للبطن", "US", "Abdomen", false),
+            ("US-PELVIS", "Ultrasound Pelvis", "تصوير تلفزيوني للحوض", "US", "Pelvis", false),
+            ("US-OB", "Obstetric Ultrasound", "تصوير تلفزيوني للحمل", "US", "Pelvis", false),
+            ("US-THYROID", "Ultrasound Thyroid", "تصوير تلفزيوني للغدة الدرقية", "US", "Neck", false),
+            ("US-DOPPLER-LL", "Doppler Lower Limbs", "دوبلر أطراف سفلية", "US", "Lower limb", false),
+            ("ECHO", "Echocardiography", "تخطيط صدى القلب", "US", "Heart", false),
+            ("MMG", "Mammography", "تصوير الثدي الشعاعي", "MMG", "Breast", false),
+        };
+
+        var existing = await dbContext.RadiologyStudyDefinitions.AsNoTracking()
+            .Select(r => r.Code)
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in rows)
+        {
+            if (existing.Contains(row.Code))
+                continue;
+
+            dbContext.RadiologyStudyDefinitions.Add(RadiologyStudyDefinition.Create(
+                row.Code, row.En, row.Modality, row.Ar, row.Region, row.Contrast));
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task SeedProceduresAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        // (code, nameEn, nameAr, category, surgical, anesthesia, or, consent, duration)
+        var rows = new (string Code, string En, string? Ar, string Cat, bool Surg, bool Anesth, bool Or, bool Consent, int? Duration)[]
+        {
+            ("PROC-APPEND", "Appendectomy", "استئصال الزائدة الدودية", "General Surgery", true, true, true, true, 60),
+            ("PROC-LAP-APPEND", "Laparoscopic Appendectomy", "استئصال الزائدة بالمنظار", "General Surgery", true, true, true, true, 60),
+            ("PROC-LAP-CHOLE", "Laparoscopic Cholecystectomy", "استئصال المرارة بالمنظار", "General Surgery", true, true, true, true, 90),
+            ("PROC-HERNIA", "Inguinal Hernia Repair", "إصلاح فتق إربي", "General Surgery", true, true, true, true, 75),
+            ("PROC-CS", "Cesarean Section", "ولادة قيصرية", "Obstetrics", true, true, true, true, 60),
+            ("PROC-TONSIL", "Tonsillectomy", "استئصال اللوزتين", "ENT", true, true, true, true, 45),
+            ("PROC-OGD", "Upper GI Endoscopy (OGD)", "تنظير المعدة", "Gastroenterology", false, true, false, true, 30),
+            ("PROC-COLONO", "Colonoscopy", "تنظير القولون", "Gastroenterology", false, true, false, true, 45),
+            ("PROC-BRONCH", "Bronchoscopy", "تنظير القصبات", "Pulmonology", false, true, false, true, 45),
+            ("PROC-SUTURE", "Wound Suturing", "خياطة جرح", "Emergency", false, false, false, false, 30),
+            ("PROC-DEBRIDE", "Wound Debridement", "تنضير جرح", "General Surgery", true, false, false, true, 45),
+            ("PROC-CENTRAL-LINE", "Central Line Insertion", "تركيب قسطرة مركزية", "Critical Care", false, false, false, true, 30),
+            ("PROC-CHEST-TUBE", "Chest Tube Insertion", "تركيب أنبوب صدري", "Emergency", false, false, false, true, 30),
+            ("PROC-LP", "Lumbar Puncture", "بزل قطني", "Internal Medicine", false, false, false, true, 30),
+            ("PROC-PARACENT", "Paracentesis", "بزل بطني", "Internal Medicine", false, false, false, true, 30),
+            ("PROC-THORACENT", "Thoracentesis", "بزل صدري", "Internal Medicine", false, false, false, true, 30),
+            ("PROC-CAST", "Cast Application", "تجبير", "Orthopedics", false, false, false, false, 30),
+            ("PROC-JOINT-ASP", "Joint Aspiration", "بزل مفصل", "Orthopedics", false, false, false, true, 20),
+            ("PROC-CIRCUM", "Circumcision", "ختان", "Urology", true, true, false, true, 20),
+            ("PROC-CATARACT", "Cataract Surgery", "عملية الماء الأبيض", "Ophthalmology", true, true, true, true, 30),
+            ("PROC-PCI", "Percutaneous Coronary Intervention", "قسطرة قلبية علاجية", "Cardiology", false, false, false, true, 90),
+            ("PROC-DIALYSIS", "Hemodialysis Session", "جلسة غسيل كلى", "Nephrology", false, false, false, true, 240),
+            ("PROC-TRANSFUSION", "Blood Transfusion", "نقل دم", "Internal Medicine", false, false, false, true, 120),
+            ("PROC-INTUBATION", "Endotracheal Intubation", "تنبيب رغامي", "Critical Care", false, false, false, false, 15),
+            ("PROC-FOLEY", "Urinary Catheter Insertion", "تركيب قسطرة بولية", "Nursing", false, false, false, false, 15),
+        };
+
+        var existing = await dbContext.ProcedureDefinitions.AsNoTracking()
+            .Select(p => p.Code)
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in rows)
+        {
+            if (existing.Contains(row.Code))
+                continue;
+
+            dbContext.ProcedureDefinitions.Add(ProcedureDefinition.Create(
+                row.Code, row.En, row.Ar, row.Cat, specialty: null, row.Duration,
+                row.Surg, row.Anesth, row.Or, row.Consent));
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+}

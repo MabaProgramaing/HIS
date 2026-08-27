@@ -116,6 +116,8 @@ public sealed class VoidWarehouseTransferCommandHandler(
 
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(reversalOut, cancellationToken);
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(reversalIn, cancellationToken);
+            await GreenLand.Application.Features.Inventory.Common.StockBalanceProjector.ApplyAsync(dbContext, reversalOut, cancellationToken);
+            await GreenLand.Application.Features.Inventory.Common.StockBalanceProjector.ApplyAsync(dbContext, reversalIn, cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

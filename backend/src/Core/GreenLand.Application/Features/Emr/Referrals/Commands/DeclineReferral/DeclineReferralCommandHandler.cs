@@ -17,7 +17,7 @@ public sealed class DeclineReferralCommandHandler(IUnitOfWork unitOfWork) : IReq
 
         try
         {
-            referral.Decline(request.Reason);
+            referral.Decline(request.Reason, request.ReasonItemId);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

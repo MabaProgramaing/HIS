@@ -17,7 +17,7 @@ public sealed class CancelReferralCommandHandler(IUnitOfWork unitOfWork) : IRequ
 
         try
         {
-            referral.Cancel(request.Reason);
+            referral.Cancel(request.Reason, request.ReasonItemId);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Hr.Credentials.Queries.GetJobCredentialRequirements;
 using GreenLand.Application.Features.Hr.Jobs.Commands.CreateJob;
 using GreenLand.Application.Features.Hr.Jobs.Commands.SetJobActive;
 using GreenLand.Application.Features.Hr.Jobs.Commands.UpdateJob;
@@ -65,6 +66,15 @@ public sealed class JobsController(ISender sender) : ControllerBase
     public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new SetJobActiveCommand(id, request.IsActive), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Real consumer #2 of the Business Rule Engine (spec §101) -- see
+    /// <c>GetJobCredentialRequirementsQueryHandler</c>.</summary>
+    [HttpGet("{id:guid}/credential-requirements")]
+    public async Task<IActionResult> GetCredentialRequirements(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetJobCredentialRequirementsQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 }

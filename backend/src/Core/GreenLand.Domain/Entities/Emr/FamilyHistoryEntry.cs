@@ -8,9 +8,15 @@ public sealed class FamilyHistoryEntry : AuditableEntity
 {
     public Guid PatientId { get; private set; }
 
+    /// <summary>Coded relationship ("relationship" catalog, policy §16); <see cref="Relationship"/> keeps the text snapshot.</summary>
+    public Guid? RelationshipItemId { get; private set; }
+
     public string Relationship { get; private set; } = null!;
 
     public string Condition { get; private set; } = null!;
+
+    /// <summary>Authoritative diagnosis reference (DiagnosisDefinition, policy §12); <see cref="Code"/> keeps the terminology snapshot. Legacy rows predate the catalog.</summary>
+    public Guid? DiagnosisDefinitionId { get; private set; }
 
     public ClinicalCode? Code { get; private set; }
 
@@ -23,7 +29,8 @@ public sealed class FamilyHistoryEntry : AuditableEntity
     }
 
     public static FamilyHistoryEntry Create(
-        Guid patientId, string relationship, string condition, ClinicalCode? code = null, int? ageOfOnset = null, string? notes = null)
+        Guid patientId, string relationship, string condition, ClinicalCode? code = null, int? ageOfOnset = null, string? notes = null,
+        Guid? relationshipItemId = null, Guid? diagnosisDefinitionId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -40,8 +47,10 @@ public sealed class FamilyHistoryEntry : AuditableEntity
         var entry = new FamilyHistoryEntry
         {
             PatientId = patientId,
+            RelationshipItemId = relationshipItemId,
             Relationship = relationship.Trim(),
             Condition = condition.Trim(),
+            DiagnosisDefinitionId = diagnosisDefinitionId,
             Code = code,
             AgeOfOnset = ageOfOnset,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
