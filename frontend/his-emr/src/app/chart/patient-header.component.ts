@@ -1,58 +1,190 @@
-import { ChangeDetectionStrategy, Component, Input, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { calculateAge, fullName, Patient } from '../patients/patient.models';
 import { PatientService } from '../patients/patient.service';
+import { StatusBadgeComponent } from '../shared/status-badge.component';
+import { severityTone } from '../shared/clinical-status';
+import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.models';
 
 /**
- * Strong, always-visible patient-context banner — spec requires this to prevent accidental
- * documentation under the wrong patient (Master EMR Spec §7). Also surfaces the confidentiality
- * classification (spec §85) and a break-glass access action (spec §84) here, since this is the
- * one place every chart view already passes through.
+ * The patient banner: pinned to the top of every chart screen so the clinician can never document
+ * against the wrong patient, and never loses sight of where the patient is or what they react to
+ * (Master EMR Spec §7, §85). Identity on the first row, live clinical context on the second --
+ * encounter, bed location, attending, allergies and outstanding safety follow-ups.
+ *
+ * Missing backend capability: isolation precautions have no representation in the domain yet, so
+ * the banner shows no isolation indicator rather than inventing one (spec §94).
  */
 @Component({
   selector: 'his-emr-patient-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule, ButtonComponent, InputComponent],
+  imports: [RouterLink, FormsModule, ButtonComponent, InputComponent, StatusBadgeComponent],
   template: `
-    @if (patient) {
-      <header class="patient-header">
-        <div class="patient-header__identity">
-          <h1>{{ fullName(patient) }}</h1>
-          <span class="patient-header__mrn">MRN: {{ patient.mrn }}</span>
-          @if (!patient.isActive) {
-            <span class="patient-header__inactive-badge">Inactive</span>
-          }
-          @if (patient.confidentialityLevel !== 'Normal') {
-            <span class="patient-header__confidentiality-badge">{{ patient.confidentialityLevel }}</span>
+    @if (patient(); as p) {
+      <header class="patient-banner" [class.patient-banner--deceased]="p.isDeceased">
+        <div class="patient-banner__identity">
+          <div class="patient-banner__name-row">
+            <h1 class="patient-banner__name">{{ fullName(p) }}</h1>
+            @if (p.arabicName) {
+              <span class="patient-banner__name-ar gl-rtl-field">{{ p.arabicName }}</span>
+            }
+          </div>
+          <div class="patient-banner__ids">
+            <span class="patient-banner__mrn">MRN {{ p.mrn }}</span>
+            <span>{{ calculateAge(p.dateOfBirth) }}y</span>
+            <span>{{ p.biologicalSex }}</span>
+            <span>DOB {{ p.dateOfBirth }}</span>
+            @if (p.bloodType !== 'Unknown') {
+              <span class="patient-banner__blood">{{ bloodTypeLabel(p.bloodType) }}</span>
+            }
+          </div>
+          <div class="patient-banner__flags">
+            @if (p.isDeceased) {
+              <his-emr-status-badge value="Deceased" />
+            }
+            @if (!p.isActive) {
+              <his-emr-status-badge value="Inactive" />
+            }
+            @if (p.isVip) {
+              <span class="gl-status gl-status--warning"><span class="gl-status__glyph" aria-hidden="true">★</span>VIP</span>
+            }
+            @if (p.confidentialityLevel !== 'Normal') {
+              <span class="gl-status gl-status--danger">
+                <span class="gl-status__glyph" aria-hidden="true">⚿</span>{{ p.confidentialityLevel }}
+              </span>
+            }
+          </div>
+        </div>
+
+        <div class="patient-banner__context">
+          @if (loadingContext()) {
+            <span class="patient-banner__loading">Loading clinical context…</span>
+          } @else if (context(); as ctx) {
+            @if (ctx.currentAdmission; as admission) {
+              <button
+                type="button"
+                class="patient-banner__chip patient-banner__chip--admitted"
+                (click)="openTab.emit('admissions')"
+              >
+                <span class="patient-banner__chip-label">Admitted · {{ admission.wardName }}</span>
+                <span class="patient-banner__chip-value">
+                  Room {{ admission.roomCode }} · Bed {{ admission.bedCode }} · day {{ lengthOfStayDays(admission.admittedAt) + 1 }}
+                </span>
+                @if (admission.responsibleProviderName) {
+                  <span class="patient-banner__chip-meta">Attending: {{ admission.responsibleProviderName }}</span>
+                }
+              </button>
+            } @else {
+              <span class="patient-banner__chip patient-banner__chip--muted">
+                <span class="patient-banner__chip-label">Not admitted</span>
+                <span class="patient-banner__chip-value">Outpatient</span>
+              </span>
+            }
+
+            @if (ctx.currentEncounter; as encounter) {
+              <button
+                type="button"
+                class="patient-banner__chip patient-banner__chip--encounter"
+                (click)="openTab.emit('encounters')"
+              >
+                <span class="patient-banner__chip-label">
+                  {{ encounter.encounterType }} encounter
+                  <his-emr-status-badge [value]="encounter.status" />
+                </span>
+                <span class="patient-banner__chip-value">{{ encounter.reason }}</span>
+                <span class="patient-banner__chip-meta">
+                  {{ encounter.department || encounter.facility }}
+                  @if (encounter.providerName) {
+                    · {{ encounter.providerName }}
+                  }
+                </span>
+              </button>
+            } @else {
+              <span class="patient-banner__chip patient-banner__chip--muted">
+                <span class="patient-banner__chip-label">No open encounter</span>
+                <span class="patient-banner__chip-value">Historical chart view</span>
+              </span>
+            }
+
+            <button type="button" class="patient-banner__chip" [class]="allergyChipClass()" (click)="openTab.emit('allergies')">
+              <span class="patient-banner__chip-label">
+                @if (ctx.activeAllergies.length === 0) {
+                  No known allergies
+                } @else {
+                  Allergies ({{ ctx.activeAllergies.length }})
+                }
+              </span>
+              @if (ctx.activeAllergies.length > 0) {
+                <span class="patient-banner__chip-value">{{ allergenSummary() }}</span>
+                <span class="patient-banner__chip-meta">{{ worstAllergySeverity() }}</span>
+              } @else {
+                <span class="patient-banner__chip-value">No allergy recorded on this chart</span>
+              }
+            </button>
+
+            @if (ctx.activeAlertCount > 0) {
+              <button
+                type="button"
+                class="patient-banner__chip"
+                [class.patient-banner__chip--critical]="ctx.criticalAlertCount > 0"
+                [class.patient-banner__chip--warning]="ctx.criticalAlertCount === 0"
+                (click)="openTab.emit('alerts')"
+              >
+                <span class="patient-banner__chip-label">Clinical alerts ({{ ctx.activeAlertCount }})</span>
+                <span class="patient-banner__chip-value">
+                  @if (ctx.criticalAlertCount > 0) {
+                    {{ ctx.criticalAlertCount }} critical
+                  } @else {
+                    None critical
+                  }
+                </span>
+              </button>
+            }
+
+            @if (ctx.unacknowledgedCriticalResultCount > 0) {
+              <button
+                type="button"
+                class="patient-banner__chip patient-banner__chip--critical"
+                (click)="openTab.emit('labResults')"
+              >
+                <span class="patient-banner__chip-label">Critical results</span>
+                <span class="patient-banner__chip-value">
+                  {{ ctx.unacknowledgedCriticalResultCount }} awaiting acknowledgement
+                </span>
+              </button>
+            }
+          } @else {
+            <span class="patient-banner__loading">Clinical context unavailable.</span>
           }
         </div>
-        <dl class="patient-header__facts">
-          <div><dt>DOB</dt><dd>{{ patient.dateOfBirth }} ({{ calculateAge(patient.dateOfBirth) }}y)</dd></div>
-          <div><dt>Sex</dt><dd>{{ patient.biologicalSex }}</dd></div>
-          <div><dt>Blood Type</dt><dd>{{ patient.bloodType }}</dd></div>
-          <div><dt>Phone</dt><dd>{{ patient.phoneNumber || '—' }}</dd></div>
-        </dl>
-        <a class="patient-header__edit" [routerLink]="['/patients', patient.id, 'edit']">Edit demographics</a>
-        @if (patient.confidentialityLevel !== 'Normal' && !breakGlassOpen()) {
-          <gl-button variant="secondary" (pressed)="breakGlassOpen.set(true)">Break-glass access</gl-button>
-        }
+
+        <div class="patient-banner__actions">
+          <a class="patient-banner__link" [routerLink]="['/patients', p.id, 'edit']">Demographics</a>
+          @if (p.confidentialityLevel !== 'Normal' && !breakGlassOpen()) {
+            <gl-button variant="secondary" (pressed)="breakGlassOpen.set(true)">Break-glass access</gl-button>
+          }
+        </div>
       </header>
 
       @if (breakGlassOpen()) {
-        <div class="patient-header__break-glass">
+        <div class="patient-banner__break-glass">
+          <p class="patient-banner__break-glass-warning">
+            This chart is classified <strong>{{ p.confidentialityLevel }}</strong>. Emergency access is recorded against your
+            user account and reviewed.
+          </p>
           <gl-input
             label="Reason for break-glass access (recorded on the audit trail)"
             [(ngModel)]="breakGlassReason"
             [required]="true"
           />
-          <div class="patient-header__break-glass-actions">
+          <div class="patient-banner__break-glass-actions">
             <gl-button variant="secondary" (pressed)="cancelBreakGlass()">Cancel</gl-button>
             <gl-button
               [disabled]="!breakGlassReason.trim()"
               [loading]="recordingBreakGlass()"
-              (pressed)="recordBreakGlassAccess(patient.id)"
+              (pressed)="recordBreakGlassAccess(p.id)"
             >
               Record Access
             </gl-button>
@@ -63,17 +195,49 @@ import { PatientService } from '../patients/patient.service';
   `,
 })
 export class PatientHeaderComponent {
-  @Input() patient: Patient | null = null;
+  readonly patient = input<Patient | null>(null);
+  readonly context = input<PatientChartContext | null>(null);
+  readonly loadingContext = input(false);
+
+  readonly openTab = output<string>();
 
   private readonly patientService = inject(PatientService);
   private readonly toastService = inject(ToastService);
 
   protected readonly fullName = fullName;
   protected readonly calculateAge = calculateAge;
+  protected readonly lengthOfStayDays = lengthOfStayDays;
   protected readonly recordingBreakGlass = signal(false);
   protected readonly breakGlassOpen = signal(false);
 
   protected breakGlassReason = '';
+
+  protected readonly allergenSummary = computed(() => {
+    const names = (this.context()?.activeAllergies ?? []).map((allergy) => allergy.allergen);
+    return names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ');
+  });
+
+  protected readonly worstAllergySeverity = computed(() => {
+    const allergies = this.context()?.activeAllergies ?? [];
+    const severe = allergies.find((allergy) => severityTone(allergy.severity) === 'danger');
+    return severe ? `${severe.severity} — ${severe.reactionDescription}` : 'No severe reactions recorded';
+  });
+
+  protected readonly allergyChipClass = computed(() => {
+    const allergies = this.context()?.activeAllergies ?? [];
+
+    if (allergies.length === 0) {
+      return 'patient-banner__chip--muted';
+    }
+
+    return allergies.some((allergy) => severityTone(allergy.severity) === 'danger')
+      ? 'patient-banner__chip--critical'
+      : 'patient-banner__chip--warning';
+  });
+
+  protected bloodTypeLabel(bloodType: string): string {
+    return bloodType.replace('Positive', '+').replace('Negative', '−');
+  }
 
   protected cancelBreakGlass(): void {
     this.breakGlassOpen.set(false);

@@ -1,64 +1,168 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { SlicePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
-import { calculateAge, fullName, Patient } from './patient.models';
+import { SectionCardComponent } from '../shared/section-card.component';
+import { StatusBadgeComponent } from '../shared/status-badge.component';
+import { EmptyStateComponent } from '../shared/empty-state.component';
+import { calculateAge, PatientSearchResult } from './patient.models';
 import { PatientService } from './patient.service';
 
+/**
+ * Screen 02 -- patient search. One box searches every identifier the searcher might be holding
+ * (MRN, national ID, passport, phone, either name spelling, or a date of birth), and each hit
+ * carries enough operational context -- inpatient location, last encounter, status flags -- to
+ * pick the right patient without opening a chart first (spec §13).
+ *
+ * Results that look like the same person are flagged before selection rather than after, because
+ * opening the wrong duplicate is how documentation ends up on the wrong chart (spec §85).
+ */
 @Component({
   selector: 'his-emr-patient-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, EmrNavComponent, TableModule, TagModule],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    FormsModule,
+    SlicePipe,
+    RouterLink,
+    EmrNavComponent,
+    TableModule,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
         <his-emr-nav />
       </div>
 
-      <div class="patient-list">
-        <header class="patient-list__header">
-          <h1>Patients</h1>
-          <gl-button routerLink="/patients/new">New Patient</gl-button>
+      <div class="patient-search">
+        <header class="patient-search__header">
+          <h1>Patient search</h1>
+          @if (canCreatePatient()) {
+            <gl-button routerLink="/patients/new">Register patient</gl-button>
+          }
         </header>
 
-        <gl-input
-          label="Search"
-          placeholder="Name, MRN, or National ID..."
-          [ngModel]="search()"
-          (ngModelChange)="onSearchChange($event)"
-        />
+        <div class="patient-search__query" (keyup.enter)="searchNow()">
+          <gl-input
+            label="Search"
+            placeholder="MRN, national ID, passport, phone, name, or date of birth (YYYY-MM-DD)"
+            [ngModel]="search()"
+            (ngModelChange)="onSearchChange($event)"
+          />
+          <p class="patient-search__hint">
+            Press <kbd>Enter</kbd> to search immediately. Results are ordered by family name.
+          </p>
+        </div>
 
-        <p-table [value]="patients()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>MRN</th>
-              <th>Name</th>
-              <th>Age</th>
-              <th>Sex</th>
-              <th>Phone</th>
-              <th>Status</th>
-            </tr>
-          </ng-template>
-          <ng-template #body let-patient>
-            <tr (click)="openChart(patient)" class="patient-list__row">
-              <td class="patient-list__mrn">{{ patient.mrn }}</td>
-              <td>{{ fullName(patient) }}</td>
-              <td>{{ calculateAge(patient.dateOfBirth) }}</td>
-              <td>{{ patient.biologicalSex }}</td>
-              <td>{{ patient.phoneNumber || '—' }}</td>
-              <td><p-tag [severity]="patient.isActive ? 'success' : 'secondary'" [value]="patient.isActive ? 'Active' : 'Inactive'" /></td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="6">No patients found.</td></tr>
-          </ng-template>
-        </p-table>
+        @if (duplicateWarning(); as warning) {
+          <p class="patient-search__duplicate-warning" role="status">{{ warning }}</p>
+        }
+
+        <his-emr-section heading="Results" [count]="loading() ? null : patients().length" [flush]="true">
+          @if (loading() && patients().length === 0) {
+            <p class="patient-search__loading">Searching…</p>
+          } @else if (patients().length === 0) {
+            <div class="patient-search__empty">
+              <his-emr-empty
+                [message]="search() ? 'No patient matches “' + search() + '”.' : 'Enter a search term to find a patient.'"
+                hint="Search by MRN, national ID, passport number, phone number, name, or date of birth."
+                [actionLabel]="search() && canCreatePatient() ? 'Register a new patient' : null"
+                (action)="registerPatient()"
+              />
+            </div>
+          } @else {
+            <p-table [value]="patients()" styleClass="gl-dense" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>MRN</th>
+                  <th>Patient</th>
+                  <th>Age / Sex</th>
+                  <th>Date of birth</th>
+                  <th>Phone</th>
+                  <th>Status</th>
+                  <th>Location</th>
+                  <th>Last encounter</th>
+                  <th class="patient-search__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-patient>
+                <tr
+                  tabindex="0"
+                  class="patient-search__row"
+                  [class.gl-row--inactive]="!patient.isActive"
+                  [class.gl-row--warning]="isDuplicate(patient)"
+                  (click)="openChart(patient)"
+                  (keydown.enter)="openChart(patient)"
+                >
+                  <td class="patient-search__mrn">{{ patient.mrn }}</td>
+                  <td>
+                    <span class="patient-search__name">{{ displayName(patient) }}</span>
+                    @if (patient.arabicName) {
+                      <span class="patient-search__name-ar gl-rtl-field">{{ patient.arabicName }}</span>
+                    }
+                    @if (isDuplicate(patient)) {
+                      <span class="patient-search__duplicate-flag">possible duplicate</span>
+                    }
+                  </td>
+                  <td class="gl-numeric">{{ calculateAge(patient.dateOfBirth) }} / {{ patient.biologicalSex }}</td>
+                  <td class="gl-numeric">{{ patient.dateOfBirth }}</td>
+                  <td>{{ patient.phoneNumber || '—' }}</td>
+                  <td class="patient-search__status">
+                    @if (patient.isDeceased) {
+                      <his-emr-status-badge value="Deceased" />
+                    } @else if (!patient.isActive) {
+                      <his-emr-status-badge value="Inactive" />
+                    } @else {
+                      <his-emr-status-badge value="Active" />
+                    }
+                    @if (patient.confidentialityLevel !== 'Normal') {
+                      <his-emr-status-badge [value]="patient.confidentialityLevel" />
+                    }
+                    @if (patient.isVip) {
+                      <span class="gl-status gl-status--warning"><span class="gl-status__glyph" aria-hidden="true">★</span>VIP</span>
+                    }
+                  </td>
+                  <td>
+                    @if (patient.hasActiveAdmission) {
+                      <span class="patient-search__admitted">
+                        Admitted · {{ patient.currentWardName }} · Bed {{ patient.currentBedCode }}
+                      </span>
+                    } @else {
+                      <span class="patient-search__outpatient">Outpatient</span>
+                    }
+                  </td>
+                  <td>
+                    @if (patient.lastEncounterAt) {
+                      {{ patient.lastEncounterAt | slice: 0 : 10 }} · {{ patient.lastEncounterType }}
+                    } @else {
+                      <span class="patient-search__outpatient">Never seen</span>
+                    }
+                  </td>
+                  <td class="patient-search__actions-col">
+                    <gl-button variant="secondary" (pressed)="openChart(patient)">Open chart</gl-button>
+                    @if (canWriteEncounters()) {
+                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'encounters')">Encounter</gl-button>
+                    }
+                    @if (canAdmit()) {
+                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'admissions')">Admission</gl-button>
+                    }
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </his-emr-section>
 
         @if (hasMore()) {
-          <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+          <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more results</gl-button>
         }
       </div>
     </gl-app-shell-layout>
@@ -67,20 +171,58 @@ import { PatientService } from './patient.service';
 export class PatientListPage {
   private readonly patientService = inject(PatientService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly router = inject(Router);
 
-  protected readonly patients = signal<Patient[]>([]);
+  protected readonly patients = signal<PatientSearchResult[]>([]);
   protected readonly search = signal('');
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
 
-  protected readonly fullName = fullName;
   protected readonly calculateAge = calculateAge;
+
+  protected readonly canCreatePatient = computed(() => this.permissionService.hasPermission('emr:patients:write'));
+  protected readonly canWriteEncounters = computed(() => this.permissionService.hasPermission('emr:encounters:write'));
+  protected readonly canAdmit = computed(() => this.permissionService.hasPermission('emr:adt:write'));
+
+  /** Identity keys that appear more than once in the current result page. */
+  private readonly duplicateKeys = computed(() => {
+    const counts = new Map<string, number>();
+
+    for (const patient of this.patients()) {
+      const key = this.identityKey(patient);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([key]) => key));
+  });
+
+  protected readonly duplicateWarning = computed(() => {
+    const duplicateCount = this.patients().filter((patient) => this.isDuplicate(patient)).length;
+
+    return duplicateCount > 0
+      ? `${duplicateCount} results share a name and date of birth. Confirm the MRN before opening a chart.`
+      : null;
+  });
 
   private nextCursor: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    this.load(true);
+  }
+
+  protected displayName(patient: PatientSearchResult): string {
+    return [patient.firstName, patient.middleName, patient.lastName].filter(Boolean).join(' ');
+  }
+
+  protected isDuplicate(patient: PatientSearchResult): boolean {
+    return this.duplicateKeys().has(this.identityKey(patient));
+  }
+
+  /** Enter skips the debounce -- front-desk staff type an MRN and expect an immediate result. */
+  protected searchNow(): void {
+    clearTimeout(this.searchDebounce);
     this.load(true);
   }
 
@@ -94,8 +236,20 @@ export class PatientListPage {
     this.load(false);
   }
 
-  protected openChart(patient: Patient): void {
+  protected registerPatient(): void {
+    this.router.navigate(['/patients/new']);
+  }
+
+  protected openChart(patient: PatientSearchResult): void {
     this.router.navigate(['/patients', patient.id]);
+  }
+
+  protected openChartTab(patient: PatientSearchResult, tab: string): void {
+    this.router.navigate(['/patients', patient.id], { queryParams: { tab } });
+  }
+
+  private identityKey(patient: PatientSearchResult): string {
+    return `${patient.lastName.toLowerCase()}|${patient.firstName.toLowerCase()}|${patient.dateOfBirth}`;
   }
 
   private load(reset: boolean): void {
@@ -114,7 +268,7 @@ export class PatientListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load patients.');
+        this.toastService.error('Patient search failed. Check your connection and try again.');
         this.loading.set(false);
       },
     });
