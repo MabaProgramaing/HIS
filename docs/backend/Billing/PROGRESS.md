@@ -56,7 +56,7 @@ Confirmed by direct codebase inventory:
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
-| 11 | Sales | §16-19, §124-125, §184 | Not Started |
+| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note), Sales Representatives/Commission (§19), or Sales Returns (§16, needs Inventory) yet |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; no Treasury/Cash Forecasting, one-to-many bank matching, or Bank Statement Import (§32, §35) yet |
 | **Phase 3 — Advanced Finance** | | | |
@@ -1447,6 +1447,61 @@ specifically (a cheque's own `BankTransaction` counterpart doesn't exist yet -- 
 Transactions are still two separate ledgers), Cheque Books/numbering ranges, and post-dated cheque
 reminders/scheduling (`DueDate` is captured and stored but nothing acts on it yet).
 
+## Vertical slice done end-to-end: Price Lists (Sales Pricing tier resolution)
+
+The twenty-eighth slice, and Step 11 Sales's first piece -- picked over continuing further into
+Cash/Bank's own smaller remaining candidates (Treasury/Forecasting, one-to-many bank matching, Bank
+Statement Import) since Cash/Bank's core surface was already reasonably complete after four slices
+(Bank Accounts, Bank Reconciliation, Petty Cash, Cheques), and because Price Lists (§17-18) is
+reachable without the Inventory *write*-path concern that blocks the rest of Sales/Purchasing
+(Quotation → Sales Order → Reservation → Delivery Note all need to reserve/move real stock).
+
+- **The first Billing entity to reference Inventory's own `Item`** -- read-only, via a plain FK
+  (`PriceListLine.ItemId` → `inventory.Items`), with zero changes to any Inventory file. This is a
+  fundamentally different risk profile from the Inventory-integration work this session already
+  deferred (see the Bank Accounts slice's own note): reading a stable, already-existing entity by id
+  from a brand-new Billing-owned table cannot collide with another team's in-flight work the way
+  modifying `InventoryTransaction`'s own signature would have. `IApplicationDbContext` already
+  exposes `DbSet<Item>` (every module's entities live in one shared context), so this required no
+  cross-project wiring -- just a normal EF relationship, confirmed by the generated migration
+  emitting a clean cross-schema FK (`billing.PriceListLines` → `inventory.Items`) with no changes to
+  Inventory's own migration history at all.
+- **One list, one currency** (spec §17's "Currency Pricing") rather than a currency per line --
+  a distinct list per currency (e.g. "Wholesale -- USD" vs "Wholesale -- EUR") is simpler to reason
+  about and matches how the spec's own example list names are already organized by audience, not
+  currency.
+- **Deterministic tier resolution, not first-match**: among however many `PriceListLine`s qualify
+  for a given item/quantity/date, `GetItemPriceQueryHandler` picks the one with the highest
+  qualifying `MinimumQuantity` (the deepest discount the order size earns), and among ties for that,
+  the most recently effective one (so a newer promotional line intentionally supersedes an older
+  base line covering the same quantity tier). Deliberately no overlap validation at write time --
+  the resolution order is what makes overlapping lines resolve correctly, the same way a real price
+  list built by hand over time would need to.
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 672/672 (17 new), Application 601/601 (15 new) including eight resolution-specific
+  tests that build a realistic four-tier price list (a base tier, two bulk-discount tiers, and a
+  date-bounded summer promotion) and assert the exact winning tier for eight different quantity/date
+  combinations, including the tie-break between a min-qty-0 promotion and a min-qty-0 base tier, and
+  proving a large order during the promotion window still resolves to the deeper bulk discount
+  rather than the promotion (`MinimumQuantity` always outranks recency). Migration `AddPriceLists`
+  applied to the live database (two brand-new tables). `nx run his-billing:build:development` clean,
+  new `price-list-page` lazy chunk -- including a small local `ItemLookupService` calling
+  Inventory's own unmodified `/inventory/items` endpoint for the item picker, the same
+  read-only-cross-module-consumption pattern the backend change follows. Live end-to-end against
+  the running API: created a real Item (category, unit of measure, item -- Inventory's first ever,
+  via its existing unmodified API) and a two-tier price list (10.00 base, 8.50 at 10+ units),
+  confirmed quantity 1 resolves to 10.00 and quantity 15 resolves to 8.50, and confirmed a
+  before-any-line date correctly 404s.
+- Browser click-through not attempted, same environment reason as the last seventeen slices.
+
+**Not** part of this slice: the Quotation → Sales Order → Reservation → Delivery Note → Sales
+Invoice pipeline (§16, needs Inventory stock reservation/movement -- the write-path concern this
+slice specifically avoided), Sales Representatives/Commission/Targets (§19, its own, unrelated
+follow-up), Customer-specific/Customer-Group pricing (§17 lists both; only list-level pricing
+exists so far, no per-customer override), and removing/updating an existing line (lines are
+append-only in this slice, matching how a real price list accumulates tiers over time rather than
+editing history).
+
 ## Session log
 
 ### 2026-08-25
@@ -2300,3 +2355,35 @@ reminders/scheduling (`DueDate` is captured and stored but nothing acts on it ye
   With Bank Accounts, Bank Reconciliation, Petty Cash, and Cheques all now built, Cash/Bank's core
   surface is reasonably complete -- the remaining items are each smaller, more specialized
   follow-ups rather than foundational gaps. Final choice deferred to next session.
+
+### 2026-08-27 (continued)
+- With Cash/Bank's core surface reasonably complete after four slices (Bank Accounts, Bank
+  Reconciliation, Petty Cash, Cheques) and its own remaining candidates now smaller/more
+  specialized, reassessed rather than mechanically continuing deeper into Cash/Bank -- checked
+  Steps 11 (Sales) and 12 (Purchasing), both "Not Started," and found their headline workflows
+  (Quotation→Sales Order→Reservation→Delivery, Purchase Request→RFQ→PO→Goods Receipt) all need real
+  Inventory *write* integration (stock reservation, goods movement), the exact concern that pushed
+  Step 10 (Inventory) itself off the table earlier this session. Price Lists (§17-18) stood out as
+  Sales's one piece reachable without that dependency -- a read-only reference to Inventory's own
+  `Item` by id, not a change to Inventory's code.
+- Confirmed live that the read-only cross-module reference is genuinely low-risk the way reasoned:
+  the generated migration added a clean cross-schema FK with zero changes to Inventory's own
+  migration history, and `IApplicationDbContext` already exposed `Item` (every module shares one
+  context), so no new wiring was needed at all.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 672/672 -- 17 new; Application
+  601/601 -- 15 new, including eight tests proving the exact tier-resolution arithmetic across a
+  realistic four-tier price list -- base, two bulk tiers, and a date-bounded promotion -- the same
+  "prove it for real" bar this session's other resolution-shaped handlers set). Migration
+  `AddPriceLists` applied to the live database. `nx run his-billing:build:development` clean, new
+  `price-list-page` lazy chunk. Live end-to-end against the running API: created Inventory's first
+  ever Item via its own existing, unmodified API (proving the read-only reference actually works
+  against real data, not just a unit test), then a two-tier price list, and confirmed quantity 1
+  resolves to the base price while quantity 15 resolves to the bulk discount.
+- Browser click-through not attempted, same environment reason as the last seventeen slices.
+- Sales's own remaining candidates all need the Inventory write-path (Quotation/Sales Order/
+  Reservation/Delivery, Sales Returns) except Sales Representatives/Commission (§19, its own
+  self-contained HR-adjacent piece -- salesperson/team/territory/commission tracking, no Inventory
+  dependency). Also still open: Cash/Bank's smaller remaining candidates (Treasury/Forecasting,
+  one-to-many bank matching, Bank Statement Import), Purchasing's own price-list-shaped analog if
+  one exists in the spec, or returning to Step 10 (Inventory) once ownership is resolved with the
+  team. Final choice deferred to next session.

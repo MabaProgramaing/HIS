@@ -25,6 +25,7 @@ export const appRoutes: Route[] = [
       { path: 'bank-reconciliations', loadComponent: () => import('./bank-reconciliations/bank-reconciliation.page').then((m) => m.BankReconciliationPage) },
       { path: 'petty-cash', loadComponent: () => import('./petty-cash/petty-cash.page').then((m) => m.PettyCashPage) },
       { path: 'cheques', loadComponent: () => import('./cheques/cheque.page').then((m) => m.ChequePage) },
+      { path: 'price-lists', loadComponent: () => import('./price-lists/price-list.page').then((m) => m.PriceListPage) },
       { path: 'trial-balance', loadComponent: () => import('./reports/trial-balance.page').then((m) => m.TrialBalancePage) },
       { path: 'balance-sheet', loadComponent: () => import('./reports/balance-sheet.page').then((m) => m.BalanceSheetPage) },
       { path: 'income-statement', loadComponent: () => import('./reports/income-statement.page').then((m) => m.IncomeStatementPage) },

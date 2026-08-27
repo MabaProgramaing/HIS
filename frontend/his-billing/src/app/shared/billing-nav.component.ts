@@ -26,6 +26,7 @@ export class BillingNavComponent {
     { label: 'Bank Reconciliation', icon: 'pi-check-circle', routerLink: '/bank-reconciliations' },
     { label: 'Petty Cash', icon: 'pi-wallet', routerLink: '/petty-cash' },
     { label: 'Cheques', icon: 'pi-file', routerLink: '/cheques' },
+    { label: 'Price Lists', icon: 'pi-tags', routerLink: '/price-lists' },
     { label: 'Trial Balance', icon: 'pi-chart-bar', routerLink: '/trial-balance' },
     { label: 'Balance Sheet', icon: 'pi-book', routerLink: '/balance-sheet' },
     { label: 'Income Statement', icon: 'pi-chart-line', routerLink: '/income-statement' },

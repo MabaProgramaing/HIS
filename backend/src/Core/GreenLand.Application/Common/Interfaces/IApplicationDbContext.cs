@@ -416,6 +416,10 @@ public interface IApplicationDbContext
 
     DbSet<Cheque> Cheques { get; }
 
+    DbSet<PriceList> PriceLists { get; }
+
+    DbSet<PriceListLine> PriceListLines { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }

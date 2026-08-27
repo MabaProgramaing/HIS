@@ -413,6 +413,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Cheque> Cheques => Set<Cheque>();
 
+    public DbSet<PriceList> PriceLists => Set<PriceList>();
+
+    public DbSet<PriceListLine> PriceListLines => Set<PriceListLine>();
+
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 
     public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();

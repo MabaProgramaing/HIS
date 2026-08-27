@@ -303,7 +303,9 @@ public static class IdentitySeeder
         ("billing:petty-cash:read", "View petty cash funds, their transaction history, and derived balance."),
         ("billing:petty-cash:write", "Create petty cash funds, fund/replenish/settle them, and record expense vouchers against them."),
         ("billing:cheques:read", "View incoming and outgoing cheques."),
-        ("billing:cheques:write", "Issue outgoing cheques, record/deposit incoming cheques, and clear/bounce/cancel them.")
+        ("billing:cheques:write", "Issue outgoing cheques, record/deposit incoming cheques, and clear/bounce/cancel them."),
+        ("billing:price-lists:read", "View price lists, their pricing tiers, and resolve an item's applicable price."),
+        ("billing:price-lists:write", "Create price lists, activate/deactivate them, and add pricing tiers.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
