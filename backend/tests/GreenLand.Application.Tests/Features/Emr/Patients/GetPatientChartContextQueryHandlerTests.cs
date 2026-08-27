@@ -109,6 +109,31 @@ public class GetPatientChartContextQueryHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_SurfacesIsolationAndAcuityFromTheLatestTriage()
+    {
+        var provider = _fixture.DbContext.AppUsers.First();
+        var encounter = _fixture.DbContext.Encounters.First(e => e.Reason == "Chest pain");
+
+        var older = TriageAssessment.Create(
+            _patient.Id, encounter.Id, 4, "Cough", provider.Id, DateTimeOffset.UtcNow.AddDays(-2));
+        var latest = TriageAssessment.Create(
+            _patient.Id, encounter.Id, 2, "Chest pain", provider.Id, DateTimeOffset.UtcNow,
+            isolationRequired: true, isolationReason: "Suspected TB");
+        _fixture.DbContext.TriageAssessments.AddRange(older, latest);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var handler = new GetPatientChartContextQueryHandler(_fixture.DbContext);
+
+        var result = await handler.Handle(new GetPatientChartContextQuery(_patient.Id), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.IsolationRequired);
+        Assert.Equal("Suspected TB", result.Value.IsolationReason);
+        Assert.Equal(2, result.Value.LatestTriageAcuity);
+    }
+
+    [Fact]
     public async Task Handle_ReturnsNotFoundForAnUnknownPatient()
     {
         var handler = new GetPatientChartContextQueryHandler(_fixture.DbContext);

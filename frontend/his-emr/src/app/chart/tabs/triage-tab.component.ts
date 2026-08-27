@@ -5,96 +5,187 @@ import { SelectModule } from 'primeng/select';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TriageAssessment, TriageService } from '../../triage/triage.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
+const ACUITY_LABELS: Record<number, string> = {
+  1: 'Resuscitation',
+  2: 'Emergent',
+  3: 'Urgent',
+  4: 'Less urgent',
+  5: 'Non-urgent',
+};
+
+/**
+ * Screen 44 -- emergency triage. Optimised for speed: acuity is picked from five large buttons
+ * rather than a dropdown, the current triage stays visible at the top, and nothing is asked for
+ * that does not change the immediate decision (spec §50).
+ *
+ * Acuity is the whole point of the screen, so it is the loudest thing on it -- a level 1 or 2 is
+ * unmistakable in the current-triage panel and in the history.
+ */
 @Component({
   selector: 'his-emr-triage-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, InputNumberModule, CheckboxModule, TableModule, ClinicalLookupComponent],
+  imports: [
+    ReactiveFormsModule,
+    ButtonComponent,
+    InputComponent,
+    SlicePipe,
+    SelectModule,
+    InputNumberModule,
+    CheckboxModule,
+    TableModule,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <div class="triage-tab">
-      <section class="triage-tab__form">
-        <h2>Record Triage</h2>
-        @if (encounters().length === 0) {
-          <p class="triage-tab__empty">Open an encounter first before recording triage.</p>
-        } @else {
-          <form [formGroup]="form" (ngSubmit)="record()">
-            <label class="triage-tab__field" for="triage-tab-encounter">
-              Encounter
-              <p-select
-                inputId="triage-tab-encounter"
-                formControlName="encounterId"
-                [options]="encounterOptions()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select encounter..."
-              />
-            </label>
-
-            <label class="triage-tab__field" for="triage-tab-acuity">
-              Acuity Level (1 = resuscitation, 5 = non-urgent)
-              <p-select inputId="triage-tab-acuity" formControlName="acuityLevel" [options]="acuityOptions" />
-            </label>
-
-            <his-emr-clinical-lookup [source]="symptomSource" label="Presenting Complaint" [required]="true"
-              [item]="complaintItem()" (itemChange)="complaintItem.set($event)" />
-            @if (!complaintItem()) {
-              <gl-input label="Presenting Complaint (other — free text)" formControlName="presentingComplaint" />
-            }
-
-            <label class="triage-tab__field" for="triage-tab-pain">
-              Pain Score (0-10)
-              <p-inputnumber inputId="triage-tab-pain" formControlName="painScore" [min]="0" [max]="10" />
-            </label>
-
-            <his-emr-clinical-lookup [source]="consciousnessSource" label="Consciousness Level"
-              [item]="consciousnessItem()" (itemChange)="consciousnessItem.set($event)" />
-
-            <gl-input label="Immediate Risks" formControlName="immediateRisks" />
-
-            <label class="triage-tab__field triage-tab__field--inline" for="triage-tab-isolation">
-              <p-checkbox inputId="triage-tab-isolation" formControlName="isolationRequired" [binary]="true" />
-              Isolation required
-            </label>
-
-            @if (form.value.isolationRequired) {
-              <gl-input label="Isolation Reason" formControlName="isolationReason" />
-            }
-
-            <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Triage</gl-button>
-          </form>
+      <his-emr-section heading="Current triage">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Record triage' }}
+          </gl-button>
         }
-      </section>
 
-      <section>
-        <h2>Triage History</h2>
         @if (loading()) {
-          <p>Loading...</p>
-        } @else if (assessments().length === 0) {
-          <p class="triage-tab__empty">No triage assessments recorded.</p>
+          <p class="triage-tab__meta">Loading triage assessments…</p>
+        } @else if (latest(); as triage) {
+          <div class="triage-tab__current" [class]="'triage-tab__current--acuity-' + triage.acuityLevel">
+            <div class="triage-tab__acuity-badge">
+              <span class="triage-tab__acuity-number">{{ triage.acuityLevel }}</span>
+              <span class="triage-tab__acuity-label">{{ acuityLabel(triage.acuityLevel) }}</span>
+            </div>
+            <dl class="triage-tab__detail">
+              <div><dt>Presenting complaint</dt><dd>{{ triage.presentingComplaint }}</dd></div>
+              <div><dt>Triaged</dt><dd>{{ triage.triagedAt | slice: 0 : 16 }}</dd></div>
+              <div><dt>Pain</dt><dd>{{ triage.painScore !== null ? triage.painScore + '/10' : '—' }}</dd></div>
+              <div><dt>Consciousness</dt><dd>{{ triage.consciousnessLevel || '—' }}</dd></div>
+              <div><dt>Immediate risks</dt><dd>{{ triage.immediateRisks || 'None recorded' }}</dd></div>
+              <div>
+                <dt>Isolation</dt>
+                <dd>{{ triage.isolationRequired ? triage.isolationReason || 'Required' : 'Not required' }}</dd>
+              </div>
+            </dl>
+          </div>
         } @else {
-          <p-table [value]="assessments()">
+          <his-emr-empty
+            message="This patient has not been triaged."
+            hint="Triage sets the acuity that drives who is seen first."
+            [actionLabel]="canWrite() && !formOpen() ? 'Record triage' : null"
+            (action)="formOpen.set(true)"
+          />
+        }
+
+        @if (formOpen()) {
+          @if (encounters().length === 0) {
+            <p class="triage-tab__gap-notice">
+              Triage is recorded against an encounter. Open an emergency encounter for this patient first.
+            </p>
+          } @else {
+            <form class="triage-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
+              <label class="triage-tab__field" for="triage-tab-encounter">
+                Encounter
+                <p-select
+                  inputId="triage-tab-encounter"
+                  formControlName="encounterId"
+                  [options]="encounterOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select encounter..."
+                />
+              </label>
+
+              <fieldset class="triage-tab__acuity-picker">
+                <legend>Acuity</legend>
+                @for (level of acuityOptions; track level) {
+                  <button
+                    type="button"
+                    class="triage-tab__acuity-option"
+                    [class]="'triage-tab__acuity-option--' + level"
+                    [class.triage-tab__acuity-option--selected]="form.value.acuityLevel === level"
+                    [attr.aria-pressed]="form.value.acuityLevel === level"
+                    (click)="form.patchValue({ acuityLevel: level })"
+                  >
+                    <span class="triage-tab__acuity-number">{{ level }}</span>
+                    <span class="triage-tab__acuity-label">{{ acuityLabel(level) }}</span>
+                  </button>
+                }
+              </fieldset>
+
+              <his-emr-clinical-lookup
+                [source]="symptomSource"
+                label="Presenting complaint"
+                [required]="true"
+                [item]="complaintItem()"
+                (itemChange)="complaintItem.set($event)"
+              />
+              @if (!complaintItem()) {
+                <gl-input label="Presenting complaint (other — free text)" formControlName="presentingComplaint" />
+              }
+
+              <label class="triage-tab__field" for="triage-tab-pain">
+                Pain score (0–10)
+                <p-inputnumber inputId="triage-tab-pain" formControlName="painScore" [min]="0" [max]="10" />
+              </label>
+
+              <his-emr-clinical-lookup
+                [source]="consciousnessSource"
+                label="Consciousness level"
+                [item]="consciousnessItem()"
+                (itemChange)="consciousnessItem.set($event)"
+              />
+
+              <gl-input label="Immediate risks" formControlName="immediateRisks" />
+
+              <label class="triage-tab__field triage-tab__field--inline" for="triage-tab-isolation">
+                <p-checkbox inputId="triage-tab-isolation" formControlName="isolationRequired" [binary]="true" />
+                Isolation required
+              </label>
+
+              @if (form.value.isolationRequired) {
+                <gl-input label="Isolation reason" formControlName="isolationReason" />
+              }
+
+              <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record triage</gl-button>
+            </form>
+          }
+        }
+      </his-emr-section>
+
+      @if (history().length > 0) {
+        <his-emr-section heading="Triage history" [count]="history().length">
+          <p-table [value]="history()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Time</th><th>Acuity</th><th>Complaint</th><th>Pain</th><th>Consciousness</th><th>Isolation</th></tr>
+              <tr>
+                <th>Time</th>
+                <th>Acuity</th>
+                <th>Complaint</th>
+                <th>Pain</th>
+                <th>Consciousness</th>
+                <th>Isolation</th>
+              </tr>
             </ng-template>
             <ng-template #body let-triage>
-              <tr [class.triage-tab__row--critical]="triage.acuityLevel <= 2">
+              <tr [class.gl-row--critical]="triage.acuityLevel <= 2" [class.gl-row--warning]="triage.acuityLevel === 3">
                 <td>{{ triage.triagedAt | slice: 0 : 16 }}</td>
-                <td>{{ triage.acuityLevel }}</td>
+                <td class="triage-tab__acuity-cell">{{ triage.acuityLevel }} · {{ acuityLabel(triage.acuityLevel) }}</td>
                 <td>{{ triage.presentingComplaint }}</td>
-                <td>{{ triage.painScore ?? '—' }}</td>
+                <td class="gl-numeric">{{ triage.painScore ?? '—' }}</td>
                 <td>{{ triage.consciousnessLevel ?? '—' }}</td>
-                <td>{{ triage.isolationRequired ? (triage.isolationReason ?? 'Yes') : 'No' }}</td>
+                <td>{{ triage.isolationRequired ? (triage.isolationReason ?? 'Required') : 'No' }}</td>
               </tr>
             </ng-template>
           </p-table>
-        }
-      </section>
+        </his-emr-section>
+      }
     </div>
   `,
 })
@@ -104,12 +195,23 @@ export class TriageTabComponent implements OnInit {
   private readonly triageService = inject(TriageService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly assessments = signal<TriageAssessment[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
   protected readonly loading = signal(false);
   protected readonly recording = signal(false);
+  protected readonly formOpen = signal(false);
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:triage:write'));
+
+  private readonly sortedAssessments = computed(() =>
+    [...this.assessments()].sort((a, b) => b.triagedAt.localeCompare(a.triagedAt)),
+  );
+
+  protected readonly latest = computed(() => this.sortedAssessments()[0] ?? null);
+  protected readonly history = computed(() => this.sortedAssessments().slice(1));
 
   protected readonly acuityOptions = [1, 2, 3, 4, 5];
   protected readonly symptomSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'symptom' };
@@ -118,7 +220,10 @@ export class TriageTabComponent implements OnInit {
   protected readonly consciousnessItem = signal<ClinicalLookupItem | null>(null);
 
   protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+    this.encounters().map((encounter) => ({
+      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+      value: encounter.id,
+    })),
   );
 
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -133,9 +238,21 @@ export class TriageTabComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
-      this.encounters.set([...page.items]);
+      const encounters = [...page.items];
+      this.encounters.set(encounters);
+
+      const openEncounter = encounters.find((encounter) => encounter.status === 'InProgress');
+
+      if (openEncounter && !this.form.getRawValue().encounterId) {
+        this.form.patchValue({ encounterId: openEncounter.id });
+      }
     });
+  }
+
+  protected acuityLabel(level: number): string {
+    return ACUITY_LABELS[level] ?? 'Unknown';
   }
 
   protected canRecord(): boolean {
@@ -177,14 +294,20 @@ export class TriageTabComponent implements OnInit {
           this.complaintItem.set(null);
           this.consciousnessItem.set(null);
           this.form.reset({
-            encounterId: null, acuityLevel: 3, presentingComplaint: '', painScore: null,
-            immediateRisks: '', isolationRequired: false, isolationReason: '',
+            encounterId: value.encounterId,
+            acuityLevel: 3,
+            presentingComplaint: '',
+            painScore: null,
+            immediateRisks: '',
+            isolationRequired: false,
+            isolationReason: '',
           });
           this.recording.set(false);
+          this.formOpen.set(false);
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to record triage.');
+          this.toastService.error('Failed to record triage. Nothing was saved — re-enter and try again.');
           this.recording.set(false);
         },
       });

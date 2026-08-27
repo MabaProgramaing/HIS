@@ -13,7 +13,10 @@ public sealed record PatientChartContextDto(
     IReadOnlyList<PatientChartAllergyDto> ActiveAllergies,
     int ActiveAlertCount,
     int CriticalAlertCount,
-    int UnacknowledgedCriticalResultCount);
+    int UnacknowledgedCriticalResultCount,
+    bool IsolationRequired,
+    string? IsolationReason,
+    int? LatestTriageAcuity);
 
 public sealed record PatientChartEncounterDto(
     Guid Id,

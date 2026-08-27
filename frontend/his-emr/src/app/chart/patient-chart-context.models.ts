@@ -42,6 +42,9 @@ export interface PatientChartContext {
   activeAlertCount: number;
   criticalAlertCount: number;
   unacknowledgedCriticalResultCount: number;
+  isolationRequired: boolean;
+  isolationReason: string | null;
+  latestTriageAcuity: number | null;
 }
 
 /** Whole days since admission, the "length of stay" clinicians quote on rounds. */

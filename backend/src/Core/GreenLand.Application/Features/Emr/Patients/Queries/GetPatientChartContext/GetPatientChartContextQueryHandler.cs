@@ -89,6 +89,15 @@ public sealed class GetPatientChartContextQueryHandler(IApplicationDbContext dbC
             .Select(a => a.Severity)
             .ToListAsync(cancellationToken);
 
+        // Isolation precautions and acuity live on the triage assessment, so the banner reads them
+        // from the most recent triage for this patient (spec §7).
+        var triageAssessments = await dbContext.TriageAssessments.AsNoTracking()
+            .Where(t => t.PatientId == request.PatientId)
+            .Select(t => new { t.TriagedAt, t.IsolationRequired, t.IsolationReason, t.AcuityLevel })
+            .ToListAsync(cancellationToken);
+
+        var latestTriage = triageAssessments.OrderByDescending(t => t.TriagedAt).FirstOrDefault();
+
         var unacknowledgedCriticalResults = await dbContext.LaboratoryResults.AsNoTracking()
             .CountAsync(
                 r => r.PatientId == request.PatientId && r.CriticalFlag && r.CriticalAcknowledgedAt == null,
@@ -115,7 +124,10 @@ public sealed class GetPatientChartContextQueryHandler(IApplicationDbContext dbC
                 .ToList(),
             activeAlertSeverities.Count,
             activeAlertSeverities.Count(severity => severity == ClinicalAlertSeverity.Critical),
-            unacknowledgedCriticalResults));
+            unacknowledgedCriticalResults,
+            latestTriage?.IsolationRequired ?? false,
+            latestTriage?.IsolationReason,
+            latestTriage?.AcuityLevel));
     }
 
     private static string? LookupName(IReadOnlyDictionary<Guid, string> names, Guid? providerId)

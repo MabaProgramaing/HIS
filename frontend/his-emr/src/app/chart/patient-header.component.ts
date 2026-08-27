@@ -14,8 +14,8 @@ import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.m
  * (Master EMR Spec §7, §85). Identity on the first row, live clinical context on the second --
  * encounter, bed location, attending, allergies and outstanding safety follow-ups.
  *
- * Missing backend capability: isolation precautions have no representation in the domain yet, so
- * the banner shows no isolation indicator rather than inventing one (spec §94).
+ * Isolation precautions and triage acuity are read from the patient's most recent triage
+ * assessment, which is where the domain records them.
  */
 @Component({
   selector: 'his-emr-patient-header',
@@ -140,6 +140,24 @@ import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.m
                     None critical
                   }
                 </span>
+              </button>
+            }
+
+            @if (ctx.isolationRequired) {
+              <span class="patient-banner__chip patient-banner__chip--critical">
+                <span class="patient-banner__chip-label">Isolation required</span>
+                <span class="patient-banner__chip-value">{{ ctx.isolationReason || 'Precautions in place' }}</span>
+              </span>
+            }
+
+            @if (ctx.latestTriageAcuity !== null && ctx.latestTriageAcuity <= 2) {
+              <button
+                type="button"
+                class="patient-banner__chip patient-banner__chip--critical"
+                (click)="openTab.emit('triage')"
+              >
+                <span class="patient-banner__chip-label">Triage acuity {{ ctx.latestTriageAcuity }}</span>
+                <span class="patient-banner__chip-value">High-acuity presentation</span>
               </button>
             }
 
