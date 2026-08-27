@@ -393,5 +393,13 @@ public interface IApplicationDbContext
 
     DbSet<WorkflowDelegation> WorkflowDelegations { get; }
 
+    DbSet<WorkflowNotificationTemplate> WorkflowNotificationTemplates { get; }
+
+    DbSet<WorkflowNotificationTemplateVersion> WorkflowNotificationTemplateVersions { get; }
+
+    DbSet<WorkflowNotificationDelivery> WorkflowNotificationDeliveries { get; }
+
+    DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

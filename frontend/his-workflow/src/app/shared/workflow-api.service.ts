@@ -171,4 +171,13 @@ export class WorkflowApiService {
   markNotificationRead(id: string): Observable<void> {
     return this.api.post<void>(`/workflow/notifications/${id}/read`, {});
   }
+
+  getNotificationPreferences(): Observable<{ category: string; emailEnabled: boolean; locked: boolean }[]> {
+    return this.api.get<{ category: string; emailEnabled: boolean; locked: boolean }[]>(
+      '/workflow/notifications/preferences');
+  }
+
+  setNotificationPreference(category: string, emailEnabled: boolean): Observable<void> {
+    return this.api.put<void>('/workflow/notifications/preferences', { category, emailEnabled });
+  }
 }

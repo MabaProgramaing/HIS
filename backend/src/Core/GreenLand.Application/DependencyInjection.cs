@@ -30,6 +30,7 @@ public static class DependencyInjection
 
         services.AddScoped<WorkflowEngine>();
         services.AddScoped<WorkflowTimerProcessor>();
+        services.AddScoped<WorkflowEmailDispatcher>();
 
         return services;
     }

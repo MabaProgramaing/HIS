@@ -21,6 +21,8 @@ public sealed class WorkflowTimerProcessor(
 {
     private const int BatchSize = 50;
 
+    private readonly WorkflowNotifier notifier = new(dbContext);
+
     public async Task<int> ProcessDueTimersAsync(CancellationToken cancellationToken)
     {
         var now = dateTimeProvider.UtcNow;
@@ -84,9 +86,9 @@ public sealed class WorkflowTimerProcessor(
                 var task = await dbContext.WorkflowTasks.FirstAsync(t => t.Id == timer.TaskId, cancellationToken);
                 if (task.IsActionable)
                 {
-                    dbContext.WorkflowNotifications.Add(WorkflowNotification.Create(
+                    await notifier.NotifyAsync(
                         task.AssigneeId, "Task approaching its due time", task.Title,
-                        "sla-reminder", instance.Id, task.Id, task.DeepLink));
+                        WorkflowNotificationCategories.SlaReminder, instance.Id, task.Id, task.DeepLink, cancellationToken);
                     Audit(instance, WorkflowAuditEventTypes.SlaReminderSent, task.StepKey, task.Id);
                 }
 
@@ -105,14 +107,14 @@ public sealed class WorkflowTimerProcessor(
 
                     foreach (var targetId in targets)
                     {
-                        dbContext.WorkflowNotifications.Add(WorkflowNotification.Create(
+                        await notifier.NotifyAsync(
                             targetId, "Task overdue — escalated to you", task.Title,
-                            "escalation", instance.Id, task.Id, task.DeepLink));
+                            WorkflowNotificationCategories.Escalation, instance.Id, task.Id, task.DeepLink, cancellationToken);
                     }
 
-                    dbContext.WorkflowNotifications.Add(WorkflowNotification.Create(
+                    await notifier.NotifyAsync(
                         task.AssigneeId, "Task overdue", task.Title,
-                        "escalation", instance.Id, task.Id, task.DeepLink));
+                        WorkflowNotificationCategories.Escalation, instance.Id, task.Id, task.DeepLink, cancellationToken);
 
                     Audit(instance, WorkflowAuditEventTypes.EscalationTriggered, task.StepKey, task.Id,
                         $"targets=[{string.Join(", ", targets)}]");

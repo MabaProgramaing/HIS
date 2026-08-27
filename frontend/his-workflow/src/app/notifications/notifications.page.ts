@@ -73,6 +73,26 @@ import { WorkflowNotification } from '../shared/workflow.models';
             Next
           </gl-button>
         </footer>
+
+        <section class="notifications__preferences">
+          <h2 class="notifications__preferences-title">Email preferences</h2>
+          <p class="notifications__preferences-hint">
+            In-app notifications always appear here; choose which categories are also emailed to you.
+            Escalations are always delivered.
+          </p>
+          @for (preference of preferences(); track preference.category) {
+            <label class="notifications__preference" [for]="'pref-' + preference.category">
+              <p-checkbox
+                [inputId]="'pref-' + preference.category"
+                [binary]="true"
+                [disabled]="preference.locked"
+                [ngModel]="preference.emailEnabled"
+                (ngModelChange)="setPreference(preference.category, $event)"
+              />
+              <span>{{ preference.category }}</span>
+            </label>
+          }
+        </section>
       </div>
     </gl-app-shell-layout>
   `,
@@ -87,9 +107,23 @@ export class NotificationsPage {
   protected readonly unreadOnly = signal(false);
   protected readonly pageNumber = signal(1);
   protected readonly totalPages = signal(1);
+  protected readonly preferences = signal<{ category: string; emailEnabled: boolean; locked: boolean }[]>([]);
 
   constructor() {
     this.reload(1);
+    this.workflowApi.getNotificationPreferences().subscribe({
+      next: (preferences) => this.preferences.set(preferences),
+      error: () => undefined,
+    });
+  }
+
+  protected setPreference(category: string, emailEnabled: boolean): void {
+    this.preferences.update((items) =>
+      items.map((p) => (p.category === category ? { ...p, emailEnabled } : p)));
+    this.workflowApi.setNotificationPreference(category, emailEnabled).subscribe({
+      next: () => this.toastService.success('Preference saved.'),
+      error: () => this.toastService.error('Failed to save the preference.'),
+    });
   }
 
   protected reload(page: number): void {

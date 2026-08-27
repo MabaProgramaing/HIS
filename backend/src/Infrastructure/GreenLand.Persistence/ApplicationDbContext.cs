@@ -397,6 +397,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WorkflowDelegation> WorkflowDelegations => Set<WorkflowDelegation>();
 
+    public DbSet<WorkflowNotificationTemplate> WorkflowNotificationTemplates => Set<WorkflowNotificationTemplate>();
+
+    public DbSet<WorkflowNotificationTemplateVersion> WorkflowNotificationTemplateVersions => Set<WorkflowNotificationTemplateVersion>();
+
+    public DbSet<WorkflowNotificationDelivery> WorkflowNotificationDeliveries => Set<WorkflowNotificationDelivery>();
+
+    public DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences => Set<WorkflowNotificationPreference>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

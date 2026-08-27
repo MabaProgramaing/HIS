@@ -116,4 +116,27 @@ Reordered deliberately: the unified inbox is the platform's visible value, while
   the manager's user, unlinked chain skips quietly, approve→leave Approved with approval row,
   reject→leave Rejected, stale outcome not applied). Full suite green (601 + 627).
 
-Next phase: P4 notification templates + email channel + preferences.
+## 2026-08-27 — Phase 4: Notification templates, preferences & email channel
+
+- **Templates (NTF-TPL)**: `WorkflowNotificationTemplate` (code+channel+locale identity) +
+  immutable published `WorkflowNotificationTemplateVersion` with a declared-variable whitelist —
+  rendering substitutes ONLY declared variables. Admin API (list/get/create/update-draft/publish,
+  permission `workflow:templates:manage`). Notification steps accept `templateCode` as an
+  alternative to inline text (mutually exclusive, validated).
+- **Notifier**: all notification intents now flow through one `WorkflowNotifier` — in-app row
+  always persists; an email `WorkflowNotificationDelivery` (address snapshotted) queues when the
+  user has an email and their per-category preference allows it. Escalations override preferences
+  (spec §35 critical-notification rule).
+- **Preferences**: per-category email opt-out (`GET/PUT workflow/notifications/preferences`),
+  escalation locked on server-side, toggles on the notifications page.
+- **Email channel (NTF-DEL)**: `WorkflowEmailDispatcher` claims Pending/Failed-and-due deliveries,
+  sends via the existing `IEmailService` (SMTP adapter) with HTML escaping, exponential backoff
+  and dead-lettering after 5 attempts; `WorkflowEmailHostedService` polls every 30s, isolated from
+  the timer service so a provider outage never delays SLA work.
+- **Migration**: `AddWorkflowNotificationPlatform`. **Tests**: +6 (delivery queued with snapshot,
+  preference suppression, escalation override, dispatch sends + escapes HTML, failure backoff to
+  dead-letter, published template immutable). Full suite green (601 + 633).
+
+**All planned phases (P1–P6) are complete.** Remaining spec areas deliberately deferred (documented
+for future work): quorum committees UI, business calendars for SLA math, template designer UI,
+SMS/push channels, BPMN import, process analytics dashboards.

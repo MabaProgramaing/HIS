@@ -107,8 +107,11 @@ public static class WorkflowGraphValidator
                 else
                     ValidateAssignee(step.Key, "recipient", step.Recipient, errors);
 
-                if (step.NotificationTitle is null || step.NotificationBody is null)
-                    errors.Add($"Step '{step.Key}': notificationTitle and notificationBody are required.");
+                if (step.TemplateCode is null && (step.NotificationTitle is null || step.NotificationBody is null))
+                    errors.Add($"Step '{step.Key}': either a templateCode or notificationTitle + notificationBody is required.");
+
+                if (step.TemplateCode is not null && (step.NotificationTitle is not null || step.NotificationBody is not null))
+                    errors.Add($"Step '{step.Key}': templateCode and inline notification text are mutually exclusive.");
 
                 if (step.Next is null)
                     errors.Add($"Step '{step.Key}': 'next' is required.");

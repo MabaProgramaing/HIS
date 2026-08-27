@@ -111,6 +111,7 @@ public static class WorkflowGraphParser
                 MapAssignee(step.Recipient),
                 Trimmed(step.NotificationTitle),
                 Trimmed(step.NotificationBody),
+                Trimmed(step.TemplateCode)?.ToUpperInvariant(),
                 Trimmed(step.Outcome));
         }
 
@@ -156,6 +157,7 @@ public static class WorkflowGraphParser
         AssigneeDocument? Recipient,
         string? NotificationTitle,
         string? NotificationBody,
+        string? TemplateCode,
         string? Outcome);
 
     private sealed record AssigneeDocument(string? Resolver, Guid? UserId, string? RoleName, string? ContextKey);

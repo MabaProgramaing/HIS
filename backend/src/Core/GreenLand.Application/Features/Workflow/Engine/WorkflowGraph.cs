@@ -32,6 +32,7 @@ public sealed record WorkflowGraphStep(
     WorkflowAssigneeSpec? Recipient,
     string? NotificationTitle,
     string? NotificationBody,
+    string? TemplateCode,
     string? Outcome);
 
 /// <summary>

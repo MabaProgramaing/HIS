@@ -53,14 +53,15 @@ public sealed class ReassignWorkflowTaskCommandHandler(
             stepKey: task.StepKey, taskId: task.Id, actorId: currentUser.UserId,
             details: $"from={previousAssignee}; to={request.NewAssigneeId}; reason={request.Reason}"));
 
-        dbContext.WorkflowNotifications.Add(WorkflowNotification.Create(
+        await new Engine.WorkflowNotifier(dbContext).NotifyAsync(
             request.NewAssigneeId,
             "Task reassigned to you",
             task.Title,
-            "task-assigned",
+            Engine.WorkflowNotificationCategories.TaskAssigned,
             task.WorkflowInstanceId,
             task.Id,
-            task.DeepLink));
+            task.DeepLink,
+            cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();

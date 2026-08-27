@@ -38,7 +38,8 @@ public static class IdentitySeeder
         ("workflow:tasks:act", "Decide approvals and complete human tasks assigned to you."),
         ("workflow:tasks:reassign", "Reassign open workflow tasks to another user."),
         ("workflow:delegations:manage", "Create and revoke own workflow delegations."),
-        ("workflow:notifications:read", "View and mark own in-app workflow notifications.")
+        ("workflow:notifications:read", "View and mark own in-app workflow notifications."),
+        ("workflow:templates:manage", "Manage and publish notification templates.")
     ];
 
     private static readonly (string Code, string Description)[] AdminPermissions =

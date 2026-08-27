@@ -20,6 +20,8 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
     // rejects automatic cycles; this is defense in depth).
     private const int MaxAutomaticSteps = 100;
 
+    private readonly WorkflowNotifier notifier = new(dbContext);
+
     public async Task<Result> RunAsync(
         WorkflowInstance instance,
         WorkflowGraph graph,
@@ -335,14 +337,15 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
                 Audit(instance, WorkflowAuditEventTypes.DelegationApplied, stepKey: step.Key, taskId: task.Id,
                     details: $"delegator={onBehalfOf}; delegate={assigneeId}; delegationId={delegation!.Id}");
 
-            dbContext.WorkflowNotifications.Add(WorkflowNotification.Create(
+            await notifier.NotifyAsync(
                 assigneeId,
                 taskType == WorkflowTaskType.Approval ? "Approval required" : "New task assigned",
                 title,
-                "task-assigned",
+                WorkflowNotificationCategories.TaskAssigned,
                 instance.Id,
                 task.Id,
-                deepLink));
+                deepLink,
+                cancellationToken);
 
             if (step.SlaHours is { } sla && dueAt is { } due)
             {
@@ -375,19 +378,61 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
             return Result.Failure(resolution.FirstError);
 
         var context = ReadContext(instance);
-        var title = RenderTemplate(step.NotificationTitle!, context);
-        var body = RenderTemplate(step.NotificationBody!, context);
+        string title;
+        string body;
+
+        if (step.TemplateCode is not null)
+        {
+            var rendered = await RenderFromTemplateAsync(step.TemplateCode, context, cancellationToken);
+            if (rendered.IsFailure)
+                return Result.Failure(rendered.FirstError);
+            (title, body) = rendered.Value;
+        }
+        else
+        {
+            title = RenderTemplate(step.NotificationTitle!, context);
+            body = RenderTemplate(step.NotificationBody!, context);
+        }
 
         foreach (var userId in resolution.Value)
         {
-            dbContext.WorkflowNotifications.Add(WorkflowNotification.Create(
-                userId, title, body, "workflow-step", instance.Id));
+            await notifier.NotifyAsync(
+                userId, title, body, WorkflowNotificationCategories.WorkflowStep, instance.Id,
+                cancellationToken: cancellationToken);
         }
 
         Audit(instance, WorkflowAuditEventTypes.NotificationCreated, stepKey: step.Key,
             details: $"recipients={resolution.Value.Count}");
 
         return Result.Success();
+    }
+
+    /// <summary>Renders subject/body from the published version of a template code (in-app channel, "en" locale, NTF-TPL rules).</summary>
+    private async Task<Result<(string Subject, string Body)>> RenderFromTemplateAsync(
+        string templateCode,
+        Dictionary<string, string> context,
+        CancellationToken cancellationToken)
+    {
+        var version = await dbContext.WorkflowNotificationTemplates.AsNoTracking()
+            .Where(t => t.Code == templateCode && t.Channel == WorkflowNotificationChannel.InApp && t.Locale == "en")
+            .Join(dbContext.WorkflowNotificationTemplateVersions.AsNoTracking(),
+                template => template.Id,
+                v => v.TemplateId,
+                (template, v) => v)
+            .Where(v => v.Status == WorkflowTemplateStatus.Published)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (version is null)
+            return Result.Failure<(string, string)>(Error.Conflict(
+                "Workflow.TemplateNotPublished",
+                $"No published in-app template exists for code '{templateCode}' (locale en)."));
+
+        // Only declared variables substitute (NTF-TPL-002); everything else stays literal.
+        var allowed = context
+            .Where(pair => version.AllowedVariables.Contains(pair.Key))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
+
+        return Result.Success((RenderTemplate(version.Subject, allowed), RenderTemplate(version.Body, allowed)));
     }
 
     private async Task NotifyInitiatorAsync(WorkflowInstance instance, string outcome, CancellationToken cancellationToken)
@@ -397,12 +442,13 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
             .Select(d => d.Name)
             .FirstOrDefaultAsync(cancellationToken) ?? instance.DefinitionCode;
 
-        dbContext.WorkflowNotifications.Add(WorkflowNotification.Create(
+        await notifier.NotifyAsync(
             instance.InitiatorId,
             $"Workflow {outcome}",
             $"Your request '{definitionName}' was {outcome}.",
-            "workflow-outcome",
-            instance.Id));
+            WorkflowNotificationCategories.WorkflowOutcome,
+            instance.Id,
+            cancellationToken: cancellationToken);
     }
 
     private async Task<Result<List<Guid>>> ResolveUsersAsync(
