@@ -120,6 +120,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<CandidateDocument> CandidateDocuments => Set<CandidateDocument>();
 
+    public DbSet<PolicyDocument> PolicyDocuments => Set<PolicyDocument>();
+
     public DbSet<JobApplication> JobApplications => Set<JobApplication>();
 
     public DbSet<ApplicationStageHistory> ApplicationStageHistories => Set<ApplicationStageHistory>();

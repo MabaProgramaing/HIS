@@ -95,6 +95,10 @@ import { AuthService } from '@greenland/his-shared';
         <span class="hr-nav__icon" aria-hidden="true">📎</span>
         <span class="hr-nav__label">Documents</span>
       </a>
+      <a class="hr-nav__link" routerLink="/policy-documents" routerLinkActive="hr-nav__link--active">
+        <span class="hr-nav__icon" aria-hidden="true">📋</span>
+        <span class="hr-nav__label">Policy Documents</span>
+      </a>
       <a class="hr-nav__link" routerLink="/letters" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">✉️</span>
         <span class="hr-nav__label">Letters</span>

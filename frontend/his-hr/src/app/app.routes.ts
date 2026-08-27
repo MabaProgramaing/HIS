@@ -121,6 +121,10 @@ export const appRoutes: Route[] = [
       { path: 'probation/:id', loadComponent: () => import('./probation/probation-detail.page').then((m) => m.ProbationDetailPage) },
 
       { path: 'documents', loadComponent: () => import('./documents/employee-documents.page').then((m) => m.EmployeeDocumentsPage) },
+      {
+        path: 'policy-documents',
+        loadComponent: () => import('./policy-documents/policy-documents.page').then((m) => m.PolicyDocumentsPage),
+      },
 
       { path: 'letters', loadComponent: () => import('./letters/letters.page').then((m) => m.LettersPage) },
 

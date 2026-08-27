@@ -116,6 +116,8 @@ public interface IApplicationDbContext
 
     DbSet<CandidateDocument> CandidateDocuments { get; }
 
+    DbSet<PolicyDocument> PolicyDocuments { get; }
+
     DbSet<JobApplication> JobApplications { get; }
 
     DbSet<ApplicationStageHistory> ApplicationStageHistories { get; }

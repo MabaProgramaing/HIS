@@ -173,6 +173,8 @@ public static class IdentitySeeder
         ("hr:performance-improvement-plans:write", "Create PIPs, manage objectives, and close a plan's outcome."),
         ("hr:training:read", "View the training catalog, sessions, and enrollments."),
         ("hr:training:write", "Manage the training catalog, schedule sessions, and enroll/record outcomes."),
+        ("hr:policy-documents:read", "View and download policy documents, and ask the AI policy assistant."),
+        ("hr:policy-documents:write", "Upload, activate, and deactivate policy documents."),
         ("hr:career-development:read", "View career development plans and their activities."),
         ("hr:career-development:write", "Manage career development plans and their activities."),
         ("hr:succession-planning:read", "View succession plans and candidates."),
