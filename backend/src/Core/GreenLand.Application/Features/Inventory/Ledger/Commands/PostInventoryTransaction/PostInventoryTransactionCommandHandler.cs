@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Events.Inventory;
@@ -86,6 +87,18 @@ public sealed class PostInventoryTransactionCommandHandler(
             }
         }
 
+        // Resolve or create the StockLot for a lotted movement so lot-level balance, FEFO and recall
+        // tracing have a real anchor (spec §35). Inbound movements may enrich a lot's attributes;
+        // an outbound movement just references the lot it draws from.
+        StockLot? stockLot = null;
+        if (!string.IsNullOrWhiteSpace(request.LotNumber))
+        {
+            stockLot = await StockLotResolver.ResolveOrCreateAsync(
+                dbContext, request.ItemId, request.LotNumber, request.ExpiryDate,
+                manufacturingDate: null, manufacturerId: null, countryOfOrigin: null,
+                supplierId: null, goodsReceiptId: null, cancellationToken);
+        }
+
         var transaction = InventoryTransaction.Create(
             request.Type,
             request.ItemId,
@@ -96,7 +109,11 @@ public sealed class PostInventoryTransactionCommandHandler(
             request.ReasonCode,
             lotNumber: request.LotNumber,
             expiryDate: request.ExpiryDate,
-            destinationWarehouseId: request.DestinationWarehouseId);
+            destinationWarehouseId: request.DestinationWarehouseId,
+            stockLotId: stockLot?.Id);
+
+        await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
+        await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
 
         if (request.Type == InventoryTransactionType.Issue)
             transaction.RaiseIssued();
@@ -112,7 +129,6 @@ public sealed class PostInventoryTransactionCommandHandler(
                 transaction.RaiseStockLow(balanceAfter, reorderPoint);
         }
 
-        await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(transaction.Id);

@@ -66,6 +66,26 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<CycleCountLine> CycleCountLines => Set<CycleCountLine>();
 
+    public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
+
+    public DbSet<SupplierItem> SupplierItems => Set<SupplierItem>();
+
+    public DbSet<ItemUnitConversion> ItemUnitConversions => Set<ItemUnitConversion>();
+
+    public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
+
+    public DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines => Set<PurchaseRequisitionLine>();
+
+    public DbSet<StockLot> StockLots => Set<StockLot>();
+
+    public DbSet<StockSerial> StockSerials => Set<StockSerial>();
+
+    public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+
+    public DbSet<InventoryAdjustment> InventoryAdjustments => Set<InventoryAdjustment>();
+
+    public DbSet<InventoryAdjustmentLine> InventoryAdjustmentLines => Set<InventoryAdjustmentLine>();
+
     public DbSet<ExternalProcessReference> ExternalProcessReferences => Set<ExternalProcessReference>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();

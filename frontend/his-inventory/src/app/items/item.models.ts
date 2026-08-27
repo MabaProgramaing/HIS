@@ -1,3 +1,49 @@
+export type ItemType =
+  | 'Consumable'
+  | 'Drug'
+  | 'Reagent'
+  | 'Implant'
+  | 'DeviceAsset'
+  | 'SparePart'
+  | 'OfficeSupply'
+  | 'Other';
+
+export const ITEM_TYPES: ItemType[] = [
+  'Consumable',
+  'Drug',
+  'Reagent',
+  'Implant',
+  'DeviceAsset',
+  'SparePart',
+  'OfficeSupply',
+  'Other',
+];
+
+export type UnitConversionType = 'Purchase' | 'Issue' | 'Dispensing';
+
+export const UNIT_CONVERSION_TYPES: UnitConversionType[] = ['Purchase', 'Issue', 'Dispensing'];
+
+export interface ItemUnitConversion {
+  id: string;
+  itemId: string;
+  fromUomId: string;
+  fromUomCode: string;
+  toUomId: string;
+  toUomCode: string;
+  factor: number;
+  conversionType: UnitConversionType;
+  effectiveDate: string;
+  isActive: boolean;
+}
+
+export interface CreateItemUnitConversionRequest {
+  fromUomId: string;
+  toUomId: string;
+  factor: number;
+  conversionType: UnitConversionType;
+  effectiveDate: string;
+}
+
 export interface ItemTagSummary {
   id: string;
   name: string;
@@ -18,6 +64,9 @@ export interface Item {
   baseUomCode: string;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
+  serialTrackingRequired: boolean;
+  manufacturerId: string | null;
+  type: ItemType;
   minQuantity: number | null;
   unitsPerCarton: number | null;
   isActive: boolean;
@@ -58,6 +107,9 @@ export interface CreateItemRequest {
   barcode: string | null;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
+  serialTrackingRequired: boolean;
+  manufacturerId: string | null;
+  type: ItemType;
   minQuantity: number | null;
   unitsPerCarton: number | null;
 }
@@ -72,6 +124,9 @@ export interface UpdateItemRequest {
   barcode: string | null;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
+  serialTrackingRequired: boolean;
+  manufacturerId: string | null;
+  type: ItemType;
   minQuantity: number | null;
   unitsPerCarton: number | null;
 }

@@ -159,6 +159,13 @@ import { SupplierService } from './supplier.service';
                       [label]="'suppliers.list.scorecard' | translate"
                       [routerLink]="['/suppliers', supplier.id, 'scorecard']"
                     />
+                    <p-button
+                      severity="secondary"
+                      [text]="true"
+                      icon="pi pi-book"
+                      [label]="'supplierItems.title' | translate"
+                      [routerLink]="['/suppliers', supplier.id, 'catalog']"
+                    />
                     @if (permissionService.hasPermission('inventory:suppliers:write')) {
                       <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditSupplier(supplier)" />
                       <p-button

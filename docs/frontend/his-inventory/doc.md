@@ -1,6 +1,140 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 46: storage-location hierarchy + facility scope + location types)_
+_Last updated: 2026-08-27 (Phase 51: PurchaseRequisition + approval-boundary + workflow integration)_
+
+- **P51 (2026-08-27): PurchaseRequisition + approval-boundary + workflow integration seam
+  (spec §6.1, §6.2, §37).** New `PurchaseRequisition` + `PurchaseRequisitionLine` entities. Header:
+  Number (PR-prefix), FacilityId, DepartmentWarehouseId, RequestorId (the current user),
+  BusinessPurpose, Priority, a Draft → Submitted → PendingExternalApproval → Approved / Rejected /
+  Returned → Sourcing → Closed / Cancelled lifecycle (spec Appendix A), and a `HasControlledItem`
+  routing flag derived from any line whose item is classified `Drug` or `Implant`. Line: ItemId,
+  Quantity + RequestedUomId, EstimatedUnitCost, RequiredByDate, Justification, Urgency, SpecNotes,
+  PreferredSupplierId, CostCenterRef, BudgetRef, a per-line Open/Cancelled/Reduced/Substituted/Split
+  status, and a `ParentLineId` for splits. `EstimatedTotal` sums open + reduced lines. **The
+  requisition never moves stock** — it is purely a demand document.
+  Submit() raises `PurchaseRequisitionSubmittedDomainEvent`; the new
+  `Features/Workflow/Integration/PurchaseRequisition/` seam (Codes + Start handler + Apply-outcome
+  handler, copied from the InventoryAdjustment seam) starts one shared-workflow instance best-effort
+  and records an `ExternalProcessReference`. With no published `inventory-purchase-requisition-approval`
+  definition the requisition simply waits for an inline decision via
+  `RecordPurchaseRequisitionApprovalOutcome` (Approve / Reject / Return) — a **distinct permission**
+  (`inventory:requisitions:approve`) from submitting (`:submit`) which is distinct from creating
+  (`:write`), per SoD §31.2. The outcome command is idempotent (a replay after the requisition
+  left the pending states is a no-op). Seeded `inventory-purchase-requisition-approval` workflow
+  definition (ContextUser resolver keyed on `requestorUserId`, single approval step; amount /
+  department / controlled-item facts placed in the start context for a future branching graph).
+  Frontend: requisitions list (status + "my requisitions" filters, controlled-item tag), detail
+  (lifecycle action buttons, approval note, lines), create form (department-store picker that
+  derives the facility from the warehouse, priority, FormArray of lines). Nav entry
+  `nav.requisitions` before Purchase Orders. Migration `AddPurchaseRequisitions` (2 tables,
+  generated + read-back verified, not applied). Tests: `PurchaseRequisitionTests` — estimated-total
+  math + starts in Draft + no ledger effect, submit→approve-outcome idempotency, reject keeps the
+  requisition visible with the reason, controlled-item sets the routing flag. Suite green with the
+  workflow seam using its no-op path (spec Appendix B "Shared Platform Absent").
+  _Deferred to a later sub-phase: the duplicate-demand warning on submit, and the full
+  on-hand/reserved/available/open-PO availability panel on the request screen (needs the P57
+  reservation model to be meaningful)._
+
+
+- **P50 (2026-08-27): Item profile completion — ItemType, SupplierItem catalog, ItemUnitConversion
+  (spec §7.1, §7.2, §35). Opens Spec Phase 2 (Procurement & Receiving).** `Item` gains an `ItemType`
+  classification (Consumable/Drug/Reagent/Implant/DeviceAsset/SparePart/OfficeSupply/Other; defaults
+  to Consumable, stored as a string column with a data default so existing rows migrate cleanly).
+  New `SupplierItem` entity (unique per supplier+item) holding the supplier part number, purchase
+  pack size/unit, lead-time days, MOQ, and last price + currency + effective date, plus
+  approved/preferred flags that will feed RFQ eligibility and PO supplier suggestions (P52/P53).
+  New `ItemUnitConversion` entity (spec §7.2): effective-dated `1 FromUom = Factor × ToUom` rows per
+  conversion type (Purchase/Issue/Dispensing); `Convert(qty)` does the pack-size math, and the
+  deactivate command is blocked once the item has any stock transaction so historical quantity math
+  stays reproducible. New `inventory:supplier-items:*` and `inventory:unit-conversions:*` permissions.
+  Frontend: item form gains an Item Type select and (edit mode) a unit-conversions editor; the
+  supplier list gets a per-row "Supplier catalog" link to a new `/suppliers/:id/catalog` page for
+  managing supplier-items. Migration `AddSupplierItemsAndUnitConversions` (2 tables + Items.Type
+  column, generated + read-back verified, not applied). Tests:
+  `SupplierItemAndUnitConversionTests` — duplicate supplier-item rejected, cases→base-units
+  conversion is exact (spec "Unit Conversion"), conversion locked once stock transactions exist.
+  _Deferred to later Phase-2 sub-phases: storage-condition / safety-flag fields, `ItemSubstitute`
+  links, `Manufacturer` was already delivered in P47._
+
+- **P49 (2026-08-27): Explicit InventoryAdjustment document + first workflow approval seam
+  (spec §24, §37). Completes Spec Phase 1 (Foundation).** New `InventoryAdjustment` + `InventoryAdjustmentLine`
+  entities with the full §24.1 mandatory data (before/after quantity + status, difference, value
+  impact, reason code, source count ref, note) and a Draft → Proposed → PendingExternalApproval →
+  Authorized → Posted / Rejected / Cancelled lifecycle (spec Appendix A). **NO DIRECT BALANCE
+  EDITS** (spec §24.2) — `PostInventoryAdjustment` appends the PositiveAdjustment/NegativeAdjustment
+  ledger transactions + updates the projection only after authorization; `Post` before `Authorize`
+  fails. Configurable `AdjustmentReasonCodes` (COUNT_VARIANCE, DAMAGE_FOUND, EXPIRY_WRITE_OFF, …).
+  Commands: Create/Propose/Authorize/Post/Cancel + List/GetById queries + full controller. Permissions
+  `inventory:adjustments:read|write|authorize` (authorize distinct — SoD §31.2).
+  **First shared-workflow integration seam** (`Features/Workflow/Integration/InventoryAdjustment/`,
+  copying the HrLeave pattern exactly): `StartInventoryAdjustmentWorkflowHandler` reacts to
+  `InventoryAdjustmentProposedDomainEvent` — best-effort, starts one platform instance +
+  `ExternalProcessReference` (carrying the row version for stale-outcome detection), degrades to
+  inline authorization when no definition is published; `ApplyInventoryAdjustmentOutcomeHandler`
+  reacts to the two terminal workflow events, idempotently authorizes/rejects, technical failure
+  logged not rolled back. `WorkflowDefinitionSeeder` refactored to seed 2 definitions and now
+  publishes `inventory-adjustment-approval` (ContextUser resolver — the module supplies the approver
+  id). Workflow entity-type catalog gained InventoryAdjustment + the 4 other inventory approval
+  entity types for later phases. Frontend: adjustments list + detail (with propose/authorize/post/
+  cancel lifecycle buttons, permission-gated) + create form, nav-wired, Arabic/RTL, full i18n.
+  `AddInventoryAdjustments` migration (2 tables, additive, read-back-verified, no drift). Tests:
+  unknown reason code rejected, full propose→authorize→post flow appends the right ledger
+  transaction + updates the projection + moves to Posted, post-before-authorize fails with no ledger
+  write. Inventory backend 144 domain + 372 application green 3× consecutive; workflow 15 + 58
+  green; full suite 744 + 769. Frontend build/lint/test + i18n parity clean.
+
+  **Note / deferred:** `CompleteCycleCount` still posts variance transactions directly rather than
+  creating a Proposed `InventoryAdjustment` (spec §23.2) — the existing behaviour is well-tested and
+  the standalone adjustment document covers the primary §24 manual-correction requirement; routing
+  cycle-count variances through an adjustment is a follow-up when P65 (full stock count) lands.
+
+
+- **P48 (2026-08-27): Materialized StockBalance projection + multi-status stock model (spec §9,
+  §16.2, §35, §39).** New `StockStatus` enum (Available/Reserved/Quarantine/PendingInspection/
+  Damaged/Expired/Rejected/InTransit/RecallHold) with an `IsUnavailable()` helper (everything except
+  Available/Reserved). `InventoryTransaction` gained a `StockStatus` (default `Available` so every
+  existing row and every simple receipt/issue is unchanged) + 12 new transaction types for
+  status moves (StatusChangeOut/In, ReservationHold/Release, QuarantineIn/Release, RecallBlock/
+  Release, TransferInTransitOut, TransferReceiveIn, DisposalOut, ReturnIn). New `SignedQuantity`
+  and `IsStatusMove` helpers. New `StockBalance` projection entity keyed by
+  (item, warehouse, location?, lot?, status) → quantity, kept in sync **transactionally** by a
+  shared `StockBalanceProjector.ApplyAsync` wired into all 6 ledger-writing handlers (post, GR
+  create + void, transfer create + void, reverse, cycle-count complete) — NOT the source of truth;
+  `StockBalanceProjector.RebuildAsync` + `RebuildStockBalanceCommand` reconstruct it from the
+  authoritative ledger. New `GetStockAvailability` query → `{onHand, reserved, unavailable,
+  available}` (spec §16.2, `available = onHand − reserved − unavailable`) reading the projection,
+  with `/inventory/ledger/availability` and `/rebuild-stock-balance` endpoints. Frontend: the Stock
+  & Ledger page's On Hand KPI now shows the Available / Reserved / Unavailable breakdown.
+  `AddStockBalanceProjectionAndStatus` migration (1 table + 1 column with `defaultValue: "Available"`;
+  additive, read-back-verified, no drift). Tests: projection total matches a full ledger replay
+  after a mixed movement sequence; `RebuildStockBalance` reproduces the projection exactly after
+  deliberate corruption; `GetStockAvailability` excludes unavailable-status stock from Available.
+  Inventory backend 144 domain + 369 application green 3× consecutive; full suite 744 + 766.
+  Frontend build/lint/test + i18n parity green. **Highest-risk phase of the roadmap — the rebuild
+  command + consistency test are the safety net; `GetStockOverview` and all existing reports still
+  sum the ledger directly, so they stay correct regardless of projection state.**
+
+
+- **P47 (2026-08-27): StockLot/Batch + StockSerial + Manufacturer (spec §7.1, §35).** The bare
+  `InventoryTransaction.LotNumber` string becomes a real `StockLot` entity — item, lot number
+  (unique per item), expiry, manufacturing date, manufacturer, country of origin, source supplier +
+  GRN, recall-block flag. New `StockSerial` (item, serial number unique per item, status, current
+  warehouse/location) for implant/device tracking. New `Manufacturer` master (code/name/arabic/
+  country) with full CRUD (`ManufacturerFeature.cs` — single-file feature) + controller + frontend
+  Manufacturers page (nav-wired, Arabic). `Item` gained `SerialTrackingRequired` + `ManufacturerId`
+  (wired through create/update commands + DTO + item form serial-tracking checkbox).
+  `InventoryTransaction` gained nullable `StockLotId`/`StockSerialId`. New shared `StockLotResolver`
+  — every inbound lotted movement (generic post + goods receipt) resolves-or-creates the lot and
+  links the transaction; a second receipt for the same lot number reuses and enriches it. New
+  `ListItemStockLotsQuery` (on-hand per lot, expiry-ordered) + `ListItemStockSerialsQuery` +
+  `/inventory/items/{id}/stock-lots` and `/stock-serials` endpoints. Permissions
+  `inventory:manufacturers:read|write`, `inventory:stock-lots:read`.
+  `AddStockLotsSerialsAndManufacturers` migration (3 tables + 4 columns, additive, read-back-verified,
+  no drift). Tests: lotted receipt creates the lot and links the transaction, second movement reuses
+  the lot, `ListItemStockLots` reports per-lot balance nearest-expiry-first. Inventory backend 144
+  domain + 366 application green 3× consecutive; full suite 603 + 657. Frontend build/lint/test +
+  i18n parity green.
+
 
 - **P46 (2026-08-27): Storage-location hierarchy + facility scope + location types (spec §8).**
   The flat `WarehouseLocation` (just code/name/active) gained the Facility → Warehouse → Zone → Rack
