@@ -1,0 +1,25 @@
+namespace GreenLand.Application.Features.Billing.FixedAssets.DTOs;
+
+public sealed record FixedAssetDto(
+    Guid Id,
+    string Code,
+    string Name,
+    string? SerialNumber,
+    Guid AssetAccountId,
+    string AssetAccountCode,
+    Guid AccumulatedDepreciationAccountId,
+    string AccumulatedDepreciationAccountCode,
+    Guid DepreciationExpenseAccountId,
+    string DepreciationExpenseAccountCode,
+    DateOnly AcquisitionDate,
+    decimal AcquisitionCost,
+    decimal ResidualValue,
+    int UsefulLifeMonths,
+    string DepreciationMethod,
+    DateOnly DepreciationStartDate,
+    string Status,
+    decimal MonthlyDepreciationAmount,
+    decimal AccumulatedDepreciation,
+    decimal NetBookValue);
+
+public sealed record DepreciationEntryDto(Guid Id, Guid FixedAssetId, DateOnly PeriodEndDate, decimal Amount, Guid JournalEntryId);

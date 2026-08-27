@@ -1,0 +1,356 @@
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { Account } from '../accounts/account.models';
+import { AccountService } from '../accounts/account.service';
+import { CostCenter } from '../cost-centers/cost-center.models';
+import { CostCenterService } from '../cost-centers/cost-center.service';
+import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
+import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Budget, BudgetLine, BudgetVsActualLine } from './budget.models';
+import { BudgetService } from './budget.service';
+
+@Component({
+  selector: 'his-billing-budget-list-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AppShellLayoutComponent,
+    DecimalPipe,
+    FormsModule,
+    ReactiveFormsModule,
+    BillingNavComponent,
+    ButtonModule,
+    CardModule,
+    InputTextModule,
+    SelectModule,
+    TableModule,
+    TagModule,
+  ],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-billing-nav />
+      </div>
+
+      <div class="bud-page">
+        <header class="bud-page__header">
+          <div>
+            <h1>Budgets</h1>
+            <p class="bud-page__subtitle">Plan a monthly amount per account (optionally per cost center), then compare it against real posted activity (spec §51-54). Budgeted and Actual are both shown cumulatively from the fiscal year's start through the selected period. Budget Control (warning/blocking a transaction that exceeds budget) is not part of this slice -- this is planning and reporting only.</p>
+          </div>
+        </header>
+
+        <p-card header="New Budget">
+          <form [formGroup]="createForm" (ngSubmit)="createBudget()" class="bud-page__form">
+            <div class="bud-page__row">
+              <label class="bud-page__field">
+                Code <span class="bud-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="code" placeholder="BUD-2026" />
+              </label>
+              <label class="bud-page__field">
+                Name <span class="bud-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" placeholder="IT Budget 2026" />
+              </label>
+              <label class="bud-page__field">
+                Fiscal Year <span class="bud-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="fiscalYearId" [options]="fiscalYears()" optionLabel="code" optionValue="id" placeholder="Select year..." (onChange)="onCreateFormFiscalYearChange($event.value)" />
+              </label>
+            </div>
+            <div class="bud-page__form-actions">
+              <span></span>
+              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Budget" />
+            </div>
+          </form>
+        </p-card>
+
+        <p-card header="Budgets">
+          @if (budgets().length === 0) {
+            <div class="bud-page__empty">
+              <span class="billing-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
+              <p class="billing-empty__title">No budgets yet</p>
+              <p class="billing-empty__subtitle">Create one using the form above.</p>
+            </div>
+          } @else {
+            <p-table [value]="budgets()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedBudget" (onRowSelect)="onSelectBudget($event.data)">
+              <ng-template #header>
+                <tr>
+                  <th>Code</th>
+                  <th>Name</th>
+                  <th>Fiscal Year</th>
+                  <th>Version</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-budget>
+                <tr [pSelectableRow]="budget">
+                  <td class="bud-page__code">{{ budget.code }}</td>
+                  <td>{{ budget.name }}</td>
+                  <td>{{ budget.fiscalYearCode }}</td>
+                  <td><p-tag severity="info" [value]="budget.version" /></td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </p-card>
+
+        @if (selectedBudget() !== null) {
+          <p-card [header]="'Add Budget Line -- ' + selectedBudget()!.code">
+            <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="bud-page__form">
+              <div class="bud-page__row">
+                <label class="bud-page__field">
+                  Account <span class="bud-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="accountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" placeholder="Select account...">
+                    <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                    <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                  </p-select>
+                </label>
+                <label class="bud-page__field">
+                  Cost Center
+                  <p-select formControlName="costCenterId" [options]="costCenters()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" />
+                </label>
+                <label class="bud-page__field">
+                  Fiscal Period <span class="bud-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="fiscalPeriodId" [options]="lineFiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                </label>
+                <label class="bud-page__field">
+                  Budgeted Amount <span class="bud-page__required" aria-hidden="true">*</span>
+                  <input pInputText type="number" min="0.01" step="0.01" formControlName="budgetedAmount" />
+                </label>
+              </div>
+              <div class="bud-page__form-actions">
+                <span></span>
+                <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" label="Add Line" severity="secondary" />
+              </div>
+            </form>
+          </p-card>
+
+          <p-card [header]="'Budget Lines -- ' + selectedBudget()!.code">
+            @if (lines().length === 0) {
+              <div class="bud-page__empty">
+                <p class="billing-empty__subtitle">No lines yet -- add one above.</p>
+              </div>
+            } @else {
+              <p-table [value]="lines()" dataKey="id" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Period</th>
+                    <th>Account</th>
+                    <th>Cost Center</th>
+                    <th class="bud-page__amount-col">Budgeted</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-line>
+                  <tr>
+                    <td>{{ line.fiscalPeriodName }}</td>
+                    <td class="bud-page__code">{{ line.accountCode }}</td>
+                    <td>{{ line.costCenterCode || '—' }}</td>
+                    <td class="bud-page__amount-col">{{ line.budgetedAmount | number: '1.2-2' }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+
+          <p-card [header]="'Budget vs Actual -- ' + selectedBudget()!.code">
+            <div class="bud-page__row">
+              <label class="bud-page__field">
+                Through Fiscal Period <span class="bud-page__required" aria-hidden="true">*</span>
+                <p-select [options]="lineFiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="vsActualPeriodId()" (ngModelChange)="onVsActualPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+              </label>
+            </div>
+
+            @if (vsActualLines().length === 0) {
+              <div class="bud-page__empty">
+                <p class="billing-empty__subtitle">No budgeted-and-posted accounts to compare yet for this period.</p>
+              </div>
+            } @else {
+              <p-table [value]="vsActualLines()" dataKey="accountId" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Account</th>
+                    <th>Cost Center</th>
+                    <th class="bud-page__amount-col">Budgeted</th>
+                    <th class="bud-page__amount-col">Actual</th>
+                    <th class="bud-page__amount-col">Variance</th>
+                    <th class="bud-page__amount-col">Variance %</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-line>
+                  <tr>
+                    <td class="bud-page__code">{{ line.accountCode }} -- {{ line.accountName }}</td>
+                    <td>{{ line.costCenterCode || '—' }}</td>
+                    <td class="bud-page__amount-col">{{ line.budgetedAmount | number: '1.2-2' }}</td>
+                    <td class="bud-page__amount-col">{{ line.actualAmount | number: '1.2-2' }}</td>
+                    <td class="bud-page__amount-col">
+                      <span [class.bud-page__over]="line.varianceAmount < 0">{{ line.varianceAmount | number: '1.2-2' }}</span>
+                    </td>
+                    <td class="bud-page__amount-col">
+                      @if (line.variancePercentage !== null) {
+                        <span [class.bud-page__over]="line.variancePercentage < 0">{{ line.variancePercentage | number: '1.2-2' }}%</span>
+                      } @else {
+                        —
+                      }
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+        }
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './budget-list.page.scss',
+})
+export class BudgetListPage {
+  private readonly budgetService = inject(BudgetService);
+  private readonly accountService = inject(AccountService);
+  private readonly costCenterService = inject(CostCenterService);
+  private readonly fiscalYearService = inject(FiscalYearService);
+  private readonly toastService = inject(ToastService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly budgets = signal<Budget[]>([]);
+  protected readonly accounts = signal<Account[]>([]);
+  protected readonly costCenters = signal<CostCenter[]>([]);
+  protected readonly fiscalYears = signal<FiscalYear[]>([]);
+  protected readonly lineFiscalPeriods = signal<FiscalPeriod[]>([]);
+  protected readonly selectedBudget = signal<Budget | null>(null);
+  protected readonly lines = signal<BudgetLine[]>([]);
+  protected readonly vsActualLines = signal<BudgetVsActualLine[]>([]);
+  protected readonly vsActualPeriodId = signal<string | null>(null);
+  protected readonly creating = signal(false);
+  protected readonly addingLine = signal(false);
+
+  protected readonly postingAccounts = () => this.accounts().filter((a) => a.isPostingAccount);
+
+  protected readonly createForm = this.formBuilder.nonNullable.group({
+    code: ['', Validators.required],
+    name: ['', Validators.required],
+    fiscalYearId: [null as string | null, Validators.required],
+  });
+
+  protected readonly lineForm = this.formBuilder.nonNullable.group({
+    accountId: [null as string | null, Validators.required],
+    costCenterId: [null as string | null],
+    fiscalPeriodId: [null as string | null, Validators.required],
+    budgetedAmount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+  });
+
+  constructor() {
+    this.loadBudgets();
+    this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
+    this.costCenterService.list(false).subscribe((costCenters) => this.costCenters.set(costCenters));
+    this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+  }
+
+  protected accountLabel(account: Account | undefined): string {
+    return account ? `${account.code} -- ${account.name}` : '';
+  }
+
+  protected onCreateFormFiscalYearChange(fiscalYearId: string | null): void {
+    if (fiscalYearId === null) {
+      return;
+    }
+    this.fiscalYearService.listPeriods(fiscalYearId).subscribe((periods) => this.lineFiscalPeriods.set(periods));
+  }
+
+  protected onSelectBudget(budget: Budget | Budget[] | undefined): void {
+    if (!budget || Array.isArray(budget)) {
+      return;
+    }
+
+    this.selectedBudget.set(budget);
+    this.vsActualLines.set([]);
+    this.vsActualPeriodId.set(null);
+    this.loadLines(budget.id);
+    this.fiscalYearService.listPeriods(budget.fiscalYearId).subscribe((periods) => this.lineFiscalPeriods.set(periods));
+  }
+
+  protected onVsActualPeriodChange(fiscalPeriodId: string | null): void {
+    this.vsActualPeriodId.set(fiscalPeriodId);
+
+    const budget = this.selectedBudget();
+    if (budget === null || fiscalPeriodId === null) {
+      return;
+    }
+
+    this.budgetService.vsActual(budget.id, fiscalPeriodId).subscribe({
+      next: (lines) => this.vsActualLines.set(lines),
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to load Budget vs Actual.'),
+    });
+  }
+
+  protected createBudget(): void {
+    if (this.createForm.invalid) {
+      return;
+    }
+
+    const value = this.createForm.getRawValue();
+
+    if (value.fiscalYearId === null) {
+      return;
+    }
+
+    this.creating.set(true);
+
+    this.budgetService.create({ code: value.code, name: value.name, fiscalYearId: value.fiscalYearId }, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Budget created.');
+        this.createForm.reset({ code: '', name: '', fiscalYearId: null });
+        this.creating.set(false);
+        this.loadBudgets();
+      },
+      error: (err) => {
+        this.toastService.error(err?.error?.detail ?? 'Failed to create budget.');
+        this.creating.set(false);
+      },
+    });
+  }
+
+  protected addLine(): void {
+    const budget = this.selectedBudget();
+
+    if (this.lineForm.invalid || budget === null) {
+      return;
+    }
+
+    const value = this.lineForm.getRawValue();
+
+    if (value.accountId === null || value.fiscalPeriodId === null || value.budgetedAmount === null) {
+      return;
+    }
+
+    this.addingLine.set(true);
+
+    this.budgetService
+      .addLine(budget.id, { accountId: value.accountId, costCenterId: value.costCenterId, fiscalPeriodId: value.fiscalPeriodId, budgetedAmount: value.budgetedAmount }, crypto.randomUUID())
+      .subscribe({
+        next: () => {
+          this.toastService.success('Budget line added.');
+          this.lineForm.reset({ accountId: null, costCenterId: null, fiscalPeriodId: null, budgetedAmount: null });
+          this.addingLine.set(false);
+          this.loadLines(budget.id);
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to add budget line.');
+          this.addingLine.set(false);
+        },
+      });
+  }
+
+  private loadBudgets(): void {
+    this.budgetService.list().subscribe((budgets) => this.budgets.set(budgets));
+  }
+
+  private loadLines(budgetId: string): void {
+    this.budgetService.listLines(budgetId).subscribe((lines) => this.lines.set(lines));
+  }
+}

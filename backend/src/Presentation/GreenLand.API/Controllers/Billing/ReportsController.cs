@@ -1,0 +1,127 @@
+using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetApAgingReport;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetApReconciliation;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetArAgingReport;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetArReconciliation;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetBalanceSheet;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetCashFlowStatement;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetIncomeStatement;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetStatementOfChangesInEquity;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetTrialBalance;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GreenLand.API.Controllers.Billing;
+
+/// <summary>
+/// Financial Statements (spec §6) and Aging (spec §13) -- read-only reports built from the General
+/// Ledger and AR/AP. Trial Balance, Balance Sheet, and Income Statement are all the same underlying
+/// cumulative-since-fiscal-year-start account activity, just filtered/resigned differently; Cash
+/// Flow Statement classifies the same activity by which entries also moved cash. AR/AP Aging are
+/// point-in-time snapshots instead, bucketed by days past each invoice's due date. Statement of
+/// Changes in Equity, Retained Earnings, and comparative/period-over-period reports are not built
+/// yet.
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/billing/reports")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class ReportsController(ISender sender) : ControllerBase
+{
+    /// <summary>Cumulative debit/credit totals per account from the start of the fiscal year through
+    /// the given period, for every account with any Posted/Reversed activity.</summary>
+    [HttpGet("trial-balance")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> TrialBalance([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetTrialBalanceQuery(fiscalPeriodId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Assets/Liabilities/Equity, cumulative from fiscal-year start through the given
+    /// period, each account's balance shown on its own natural (positive-when-healthy) side.</summary>
+    [HttpGet("balance-sheet")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> BalanceSheet([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetBalanceSheetQuery(fiscalPeriodId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Revenue/Expenses and Net Income, cumulative from fiscal-year start through the
+    /// given period.</summary>
+    [HttpGet("income-statement")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> IncomeStatement([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetIncomeStatementQuery(fiscalPeriodId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Direct-method cash flow, cumulative from fiscal-year start through the given period:
+    /// every non-cash account touched by an entry that also moved cash, classified into Operating/
+    /// Investing/Financing (or Uncategorized).</summary>
+    [HttpGet("cash-flow-statement")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> CashFlowStatement([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetCashFlowStatementQuery(fiscalPeriodId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Every Posted/PartiallyPaid Sales Invoice's remaining balance, bucketed by days past
+    /// due as of the given date (defaults to today). A snapshot, not tied to a fiscal period.</summary>
+    [HttpGet("ar-aging")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ArAging([FromQuery] DateOnly? asOfDate, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetArAgingReportQuery(asOfDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Mirrors <see cref="ArAging"/> for the AP side.</summary>
+    [HttpGet("ap-aging")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ApAging([FromQuery] DateOnly? asOfDate, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetApAgingReportQuery(asOfDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Spec §88 Subledger to GL Reconciliation: for each Accounts Receivable account, the
+    /// AR subledger's total (every outstanding Sales Invoice balance) vs. that account's own
+    /// cumulative GL balance, both as of right now.</summary>
+    [HttpGet("ar-reconciliation")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ArReconciliation(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetArReconciliationQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Mirrors <see cref="ArReconciliation"/> for the AP side.</summary>
+    [HttpGet("ap-reconciliation")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ApReconciliation(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetApReconciliationQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Each Equity account's own cumulative GL activity for the period, plus Net Income
+    /// shown separately since this system has no period-end closing to move it into Equity yet.</summary>
+    [HttpGet("statement-of-changes-in-equity")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> StatementOfChangesInEquity([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetStatementOfChangesInEquityQuery(fiscalPeriodId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+}

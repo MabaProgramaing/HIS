@@ -1,0 +1,77 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.chq-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.chq-page__header {
+  @include page.page-header;
+}
+
+.chq-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.chq-page__empty {
+  @include page.empty-state;
+}
+
+.chq-page__issue-forms {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--gl-space-4);
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.chq-page__form {
+  @include layout.form-stack;
+}
+
+.chq-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input,
+  p-select {
+    width: 100%;
+  }
+}
+
+.chq-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.chq-page__form-actions {
+  @include layout.form-actions;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chq-page__code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.chq-page__amount-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.chq-page__actions {
+  white-space: nowrap;
+}

@@ -28,7 +28,15 @@ export default [
   },
   {
     files: ['**/*.html'],
-    // Override or add rules here
-    rules: {},
+    rules: {
+      // Billing forms wrap their control inside the label element; teach the rule the PrimeNG
+      // components used here so wrapped custom controls count as associated.
+      '@angular-eslint/template/label-has-associated-control': [
+        'error',
+        {
+          controlComponents: ['p-select', 'p-checkbox', 'p-inputnumber', 'p-autocomplete', 'p-datepicker', 'p-textarea'],
+        },
+      ],
+    },
   },
 ];

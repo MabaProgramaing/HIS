@@ -1,0 +1,27 @@
+using GreenLand.Domain.Entities.Billing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace GreenLand.Persistence.Configurations.Billing;
+
+public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
+{
+    public void Configure(EntityTypeBuilder<Customer> builder)
+    {
+        builder.ToTable("Customers", "billing");
+
+        builder.HasKey(c => c.Id);
+
+        builder.Property(c => c.Code).HasMaxLength(32).IsRequired();
+        builder.Property(c => c.Name).HasMaxLength(200).IsRequired();
+        builder.Property(c => c.Email).HasMaxLength(256);
+        builder.Property(c => c.CreditLimit).HasPrecision(18, 4).IsRequired();
+        builder.Property(c => c.PaymentTermsDays).IsRequired();
+        builder.Property(c => c.IsActive).IsRequired();
+
+        builder.Property(c => c.CreatedAt).IsRequired();
+        builder.Property(c => c.RowVersion).IsConcurrencyToken();
+
+        builder.HasIndex(c => c.Code).IsUnique();
+    }
+}

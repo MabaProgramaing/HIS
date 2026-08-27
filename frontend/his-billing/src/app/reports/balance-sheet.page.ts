@@ -1,0 +1,190 @@
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { CardModule } from 'primeng/card';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
+import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { BillingNavComponent } from '../shared/billing-nav.component';
+import { BalanceSheet } from './balance-sheet.models';
+import { BalanceSheetService } from './balance-sheet.service';
+
+@Component({
+  selector: 'his-billing-balance-sheet-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TableModule, TagModule],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-billing-nav />
+      </div>
+
+      <div class="bs-page">
+        <header class="bs-page__header">
+          <div>
+            <h1>Balance Sheet</h1>
+            <p class="bs-page__subtitle">Assets, Liabilities, and Equity, cumulative from the start of the fiscal year through the selected period (spec §6 Financial Statements). This system has no period-end closing process yet (spec §116-119) -- Assets won't equal Liabilities + Equity until Net Income for the year is manually closed to Equity; the gap between them should exactly equal the Income Statement's Net Income for the same period.</p>
+          </div>
+        </header>
+
+        <p-card>
+          <div class="bs-page__row">
+            <label class="bs-page__field">
+              Fiscal Year
+              <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+            <label class="bs-page__field">
+              Fiscal Period
+              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+          </div>
+        </p-card>
+
+        @if (loading()) {
+          <p-card>
+            <p class="bs-page__subtitle">Loading...</p>
+          </p-card>
+        } @else if (balanceSheet() === null) {
+          <p-card>
+            <div class="bs-page__empty">
+              <span class="billing-empty__icon"><i class="pi pi-book" aria-hidden="true"></i></span>
+              <p class="billing-empty__title">Select a fiscal period</p>
+              <p class="billing-empty__subtitle">Pick a fiscal year and period above to view its balance sheet.</p>
+            </div>
+          </p-card>
+        } @else {
+          <p-card [header]="balanceSheet()!.fiscalYearName + ' -- through ' + balanceSheet()!.fiscalPeriodName">
+            <div class="bs-page__section">
+              <h2>Assets</h2>
+              <table class="bs-page__table">
+                <tbody>
+                  @for (line of balanceSheet()!.assets; track line.accountId) {
+                    <tr>
+                      <td class="bs-page__code">{{ line.accountCode }}</td>
+                      <td>{{ line.accountName }}</td>
+                      <td class="bs-page__amount">{{ line.balance | number: '1.2-2' }}</td>
+                    </tr>
+                  }
+                  <tr class="bs-page__totals-row">
+                    <td colspan="2">Total Assets</td>
+                    <td class="bs-page__amount">{{ balanceSheet()!.totalAssets | number: '1.2-2' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="bs-page__section">
+              <h2>Liabilities</h2>
+              <table class="bs-page__table">
+                <tbody>
+                  @for (line of balanceSheet()!.liabilities; track line.accountId) {
+                    <tr>
+                      <td class="bs-page__code">{{ line.accountCode }}</td>
+                      <td>{{ line.accountName }}</td>
+                      <td class="bs-page__amount">{{ line.balance | number: '1.2-2' }}</td>
+                    </tr>
+                  }
+                  <tr class="bs-page__totals-row">
+                    <td colspan="2">Total Liabilities</td>
+                    <td class="bs-page__amount">{{ balanceSheet()!.totalLiabilities | number: '1.2-2' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="bs-page__section">
+              <h2>Equity</h2>
+              <table class="bs-page__table">
+                <tbody>
+                  @for (line of balanceSheet()!.equity; track line.accountId) {
+                    <tr>
+                      <td class="bs-page__code">{{ line.accountCode }}</td>
+                      <td>{{ line.accountName }}</td>
+                      <td class="bs-page__amount">{{ line.balance | number: '1.2-2' }}</td>
+                    </tr>
+                  }
+                  <tr class="bs-page__totals-row">
+                    <td colspan="2">Total Equity</td>
+                    <td class="bs-page__amount">{{ balanceSheet()!.totalEquity | number: '1.2-2' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="bs-page__equation">
+              <span>Assets ({{ balanceSheet()!.totalAssets | number: '1.2-2' }}) vs. Liabilities + Equity ({{ liabilitiesPlusEquity() | number: '1.2-2' }})</span>
+              <p-tag [severity]="isBalanced() ? 'success' : 'warn'" [value]="isBalanced() ? 'Balanced' : 'Unclosed Net Income of ' + unclosedNetIncome().toFixed(2)" />
+            </div>
+          </p-card>
+        }
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './balance-sheet.page.scss',
+})
+export class BalanceSheetPage {
+  private readonly balanceSheetService = inject(BalanceSheetService);
+  private readonly fiscalYearService = inject(FiscalYearService);
+
+  protected readonly fiscalYears = signal<FiscalYear[]>([]);
+  protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
+  protected readonly selectedFiscalYearId = signal<string | null>(null);
+  protected readonly selectedFiscalPeriodId = signal<string | null>(null);
+  protected readonly balanceSheet = signal<BalanceSheet | null>(null);
+  protected readonly loading = signal(false);
+
+  protected readonly liabilitiesPlusEquity = computed(() => {
+    const bs = this.balanceSheet();
+    return bs === null ? 0 : bs.totalLiabilities + bs.totalEquity;
+  });
+
+  protected readonly unclosedNetIncome = computed(() => {
+    const bs = this.balanceSheet();
+    return bs === null ? 0 : bs.totalAssets - (bs.totalLiabilities + bs.totalEquity);
+  });
+
+  protected readonly isBalanced = computed(() => {
+    const bs = this.balanceSheet();
+    return bs !== null && bs.totalAssets === bs.totalLiabilities + bs.totalEquity;
+  });
+
+  constructor() {
+    this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+  }
+
+  protected onFiscalYearChange(fiscalYearId: string | null): void {
+    this.selectedFiscalYearId.set(fiscalYearId);
+    this.selectedFiscalPeriodId.set(null);
+    this.balanceSheet.set(null);
+
+    if (fiscalYearId) {
+      this.fiscalYearService.listPeriods(fiscalYearId).subscribe((periods) => this.fiscalPeriods.set(periods));
+    } else {
+      this.fiscalPeriods.set([]);
+    }
+  }
+
+  protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
+    this.selectedFiscalPeriodId.set(fiscalPeriodId);
+
+    if (fiscalPeriodId === null) {
+      this.balanceSheet.set(null);
+      return;
+    }
+
+    this.loading.set(true);
+    this.balanceSheetService.get(fiscalPeriodId).subscribe({
+      next: (balanceSheet) => {
+        this.balanceSheet.set(balanceSheet);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.balanceSheet.set(null);
+        this.loading.set(false);
+      },
+    });
+  }
+}

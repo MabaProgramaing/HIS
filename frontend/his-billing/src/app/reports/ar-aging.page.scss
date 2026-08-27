@@ -1,0 +1,65 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.ag-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.ag-page__header {
+  @include page.page-header;
+}
+
+.ag-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.ag-page__empty {
+  @include page.empty-state;
+}
+
+.ag-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+  max-width: 12rem;
+}
+
+.ag-page__table-wrap {
+  overflow-x: auto;
+}
+
+.ag-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+  white-space: nowrap;
+
+  th,
+  td {
+    padding: var(--gl-space-2);
+    border-bottom: 1px solid var(--gl-color-border);
+    text-align: left;
+  }
+}
+
+.ag-page__amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-page__totals-row {
+  font-weight: 600;
+
+  td {
+    border-top: 2px solid var(--gl-color-border);
+    border-bottom: none;
+  }
+}

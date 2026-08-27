@@ -1,0 +1,84 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.inv-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.inv-page__header {
+  @include page.page-header;
+}
+
+.inv-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.inv-page__empty {
+  @include page.empty-state;
+}
+
+.inv-page__form {
+  @include layout.form-stack;
+}
+
+.inv-page__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gl-space-3);
+
+  @media (max-width: 700px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.inv-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input,
+  p-select {
+    width: 100%;
+  }
+}
+
+.inv-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.inv-page__form-actions {
+  @include layout.form-actions;
+}
+
+.inv-page__actions-col {
+  @include layout.actions-col;
+}
+
+.inv-page__number {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.inv-page__credit-notes {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+  margin-top: var(--gl-space-3);
+
+  th,
+  td {
+    padding: var(--gl-space-2);
+    border-bottom: 1px solid var(--gl-color-border);
+    text-align: left;
+  }
+}

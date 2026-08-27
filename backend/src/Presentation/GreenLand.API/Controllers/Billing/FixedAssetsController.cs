@@ -1,0 +1,86 @@
+using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.CreateFixedAsset;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.DisposeFixedAsset;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.RunDepreciation;
+using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListDepreciationEntries;
+using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListFixedAssets;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GreenLand.API.Controllers.Billing;
+
+/// <summary>
+/// Manages fixed assets and their straight-line depreciation (spec §36-38). Creation posts no
+/// Journal Entry -- acquisition is assumed already recorded elsewhere; <see cref="RunDepreciation"/>
+/// and <see cref="Dispose"/> are the events that post real GL movement.
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/billing/fixed-assets")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class FixedAssetsController(ISender sender) : ControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> List(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListFixedAssetsQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Registers a new asset for depreciation tracking.</summary>
+    [HttpPost]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Create(CreateFixedAssetCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    /// <summary>Lists the asset's depreciation ledger, newest period first.</summary>
+    [HttpGet("{id:guid}/depreciation-entries")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListDepreciationEntries(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListDepreciationEntriesQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Posts one period's straight-line depreciation. Posts Dr Depreciation Expense, Cr
+    /// Accumulated Depreciation.</summary>
+    [HttpPost("{id:guid}/run-depreciation")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> RunDepreciation(Guid id, [FromBody] RunDepreciationRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RunDepreciationCommand(id, request.FiscalPeriodId, request.PeriodEndDate), cancellationToken);
+        return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record RunDepreciationRequest(Guid FiscalPeriodId, DateOnly PeriodEndDate);
+
+    /// <summary>Writes the asset off the books. Posts Dr Accumulated Depreciation (if any), Dr the
+    /// caller-chosen Loss on Disposal account for the remaining net book value (if any), Cr the
+    /// asset's own cost account for the full original cost.</summary>
+    [HttpPost("{id:guid}/dispose")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Dispose(Guid id, [FromBody] DisposeFixedAssetRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new DisposeFixedAssetCommand(id, request.FiscalPeriodId, request.DisposalDate, request.LossOnDisposalAccountId, request.Description),
+            cancellationToken);
+        return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record DisposeFixedAssetRequest(Guid FiscalPeriodId, DateOnly DisposalDate, Guid LossOnDisposalAccountId, string? Description);
+}
