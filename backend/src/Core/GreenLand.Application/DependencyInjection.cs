@@ -1,6 +1,7 @@
 using System.Reflection;
 using FluentValidation;
 using GreenLand.Application.Common.Behaviors;
+using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Services;
 using GreenLand.Application.Features.Hr.BusinessRules;
@@ -56,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<WorkflowEngine>();
         services.AddScoped<WorkflowTimerProcessor>();
         services.AddScoped<WorkflowEmailDispatcher>();
+        services.AddScoped<OutboxDispatcher>();
 
         return services;
     }

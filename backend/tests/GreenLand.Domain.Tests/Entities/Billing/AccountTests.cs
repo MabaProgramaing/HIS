@@ -52,4 +52,39 @@ public class AccountTests
         account.Reactivate();
         Assert.True(account.IsActive);
     }
+
+    [Fact]
+    public void Create_AsCashAccountWithCategory_Throws()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Account.Create("1010", "Cash", AccountType.Asset, isPostingAccount: true, isCashAccount: true, cashFlowCategory: CashFlowCategory.Operating));
+    }
+
+    [Fact]
+    public void Create_AsCashAccount_HasNoCategory()
+    {
+        var account = Account.Create("1010", "Cash", AccountType.Asset, isPostingAccount: true, isCashAccount: true);
+
+        Assert.True(account.IsCashAccount);
+        Assert.Null(account.CashFlowCategory);
+    }
+
+    [Fact]
+    public void Reclassify_ToCategorized_SetsCategoryAndClearsCashFlag()
+    {
+        var account = Account.Create("4000", "Sales Revenue", AccountType.Revenue, isPostingAccount: true);
+
+        account.Reclassify(isCashAccount: false, CashFlowCategory.Operating);
+
+        Assert.False(account.IsCashAccount);
+        Assert.Equal(CashFlowCategory.Operating, account.CashFlowCategory);
+    }
+
+    [Fact]
+    public void Reclassify_AsCashAccountWithCategory_Throws()
+    {
+        var account = Account.Create("1010", "Cash", AccountType.Asset, isPostingAccount: true);
+
+        Assert.Throws<ArgumentException>(() => account.Reclassify(isCashAccount: true, CashFlowCategory.Investing));
+    }
 }

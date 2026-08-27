@@ -46,31 +46,33 @@ Confirmed by direct codebase inventory:
 |---|---|---|---|
 | **Phase 1 — Financial Core** | | | |
 | 1 | Domain Model (Financial Core) | §1-3 Accounting Philosophy, GL, JE Lifecycle | **In Progress** |
-| 2 | Accounting Model | §1, §2, §6, §7, §8, §9, §11, §156-158 | Not Started |
-| 3 | Database Architecture | §93, §150, §219, §220 | Not Started |
-| 4 | Accounting Rules | §83-84, §114, §175 | Not Started |
-| 5 | Posting Engine | §85-88, §165-167, §172-174 | Not Started |
-| 6 | Financial Dimensions | §7, §8, §9 | Not Started |
-| 7 | Fiscal Periods | §4, §5, §116-119 | Domain done (§4 only — see below) |
-| 8 | Security / Audit | §55-64, §103, §192-195 | Not Started |
+| 2 | Accounting Model | §1, §2, §6, §7, §8, §9, §11, §156-158 | **In Progress** — double-entry balance rule, JE lifecycle, and reversal-based correction now run for real through the API, not just domain unit tests; §6 Financial Statements now has its first report (Trial Balance), the rest (Balance Sheet, P&L, Cash Flow, etc.) still not started; §7-9 Dimensions/Cost/Profit Centers only partly built |
+| 3 | Database Architecture | §93, §150, §219, §220 | **In Progress** — `billing` schema + all 9 tables (6 Step-1 + `ExchangeRates` + `BillingCostCenters` + `ProfitCenters`) migrated (see below) |
+| 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines (was a hard rejection last session); no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
+| 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
+| 6 | Financial Dimensions | §7, §8, §9 | **In Progress** — Cost Center (hierarchical) and Profit Center exist and are wired into `JournalEntryLine`, validated, and returned on reads; Company/Branch/Department/Project/Business Unit/Employee/Sales Channel/Region/Contract/Custom Dimension (the other ~10 dimensions §7 lists) not started |
+| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
+| 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | Not Started |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
-| 11 | Sales | §16-19, §124-125, §184 | Not Started |
+| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q). No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
-| 13 | Cash / Bank | §28-35, §180-183 | Not Started |
+| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; no Treasury/Cash Forecasting, one-to-many bank matching, or Bank Statement Import (§32, §35) yet |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | Not Started |
-| 15 | Assets (Fixed Assets) | §36-38 | Not Started |
-| 16 | Budget | §51-54 | Not Started |
+| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely (Write-Off only; Sale/Revaluation/Impairment/Transfer/Split/Merge not built) |
+| 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
-| 17 | Reporting | §68-77, §196-203 | Not Started |
+| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet won't balance, Cash Flow's `BeginningCash` stays zero, and Statement of Changes in Equity shows Net Income as explicitly unclosed until Period-End Closing/Opening Balances (§116-119, §5) exist; Retained Earnings and all of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
-| 18 | UI | §138-140 | Not Started (frontend still the placeholder shell) |
+| 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
 
 Cross-cutting concerns that apply across *every* step above, per spec (not a single step to
-"finish" and move past): Multi-Currency (§44-46), Multi-Company/Consolidation (§47-50), Discount
+"finish" and move past): Multi-Currency (§44-46, **in progress** — real `ExchangeRate` lookup and
+conversion now runs on every Journal Entry line, but no FX gain/loss (§46) or period-end
+revaluation yet), Multi-Company/Consolidation (§47-50), Discount
 Engine (§42-43), Document Numbering (§65-67), Idempotency/Concurrency (§89-91), Money/DB Precision
 & Rounding (§92-94), Master Data Management (§105-111), Business Document State Machines (§112),
 Validation Engine (§113), Reconciliation Center (§115), Reference System (§159), Change History
@@ -146,6 +148,1546 @@ Rule, this is one slice of Step 1, not all of it):
 - [ ] Company/Branch (§47-48) scoping on any of the above (Multi-Company is called out as
       foundational, not deferrable, in §231/§237 — will need to land before or alongside AR/AP)
 
+## Vertical slices done end-to-end: Accounts, Currencies, Fiscal Years/Periods
+
+Rather than complete every layer for the whole GL before showing anything, full slices were taken
+top-to-bottom through all the layers Step 1-3 span, for 3 of the 6 Step-1 entities:
+
+- **Persistence**: `Configurations/Billing/*Configuration.cs` for all 6 Step-1 entities; migration
+  `20260825110727_AddBillingFinancialCore` creates the `billing` schema and all 6 tables, applied
+  to the local dev database.
+- **Application**: `Features/Billing/{Accounts,Currencies,FiscalYears,FiscalPeriods}/` —
+  create/list for all three, plus lifecycle commands: `SetAccountActive`; `SetCurrencyActive`
+  (rejects a second base currency rather than silently reassigning the flag, per spec §157);
+  `Close/Lock/ReopenFiscalYear` and `SoftClose/Close/Lock/ReopenFiscalPeriod` (mirroring
+  `PurchaseOrder`'s Submit/Approve/Cancel command-per-verb pattern). Every `Reopen*` command uses
+  a **distinct** `*:reopen` permission from the routine `*:write` one, and writes a real
+  `AuditEvent` row — spec §4 calls reopening a closed period/year out explicitly as a
+  high-privilege, audited action, not something the routine write permission should cover.
+- **API**: `Controllers/Billing/{AccountsController,CurrenciesController,FiscalYearsController}` —
+  `FiscalYearsController` nests `.../fiscal-years/{id}/periods/...` for periods, mirroring
+  `WarehouseLocationsController`'s nested-under-parent routing.
+- **Permissions**: 10 total — `billing:accounts:{read,write}`, `billing:currencies:{read,write}`,
+  `billing:fiscal-years:{read,write,reopen}`, `billing:fiscal-periods:{read,write,reopen}`.
+- **Frontend**: `his-billing` now has 3 real screens — Chart of Accounts, Currencies, and a
+  Fiscal Years & Periods master/detail page (select a year to manage its periods) — each reachable
+  from the module nav.
+
+**Not** part of these slices: `JournalEntry`/`JournalEntryLine` still have tables and domain logic
+but no application layer, API, or UI (there's still no way to create or post a journal entry
+through the app), the posting engine, financial dimensions, and everything in Steps 4+.
+
+## Vertical slice done end-to-end: Journal Entries (the posting engine)
+
+The fourth slice, and the first to actually touch Step 4-5 (Accounting Rules / Posting Engine)
+rather than just master data:
+
+- **Application**: `Features/Billing/JournalEntries/` — `CreateJournalEntry` (batch-creates a Draft
+  with all its lines in one call, like `PurchaseOrder`'s `CreatePurchaseOrder`, not one `AddLine`
+  call per line); `SubmitJournalEntryForApproval`, `ApproveJournalEntry`, `PostJournalEntry`,
+  `CancelJournalEntry`, `ReverseJournalEntry`; `ListJournalEntries`/`GetJournalEntryById`.
+- **Accounting rules actually enforced now, not just modeled**: every line's account must exist,
+  be `IsActive`, and be a posting (not header) account -- exactly the gap called out as "not yet
+  done" after the Step 1 domain-only slice. Every line's currency must be the configured base
+  currency; anything else is rejected with a clear "exchange rate engine not built yet" error
+  (spec §231 No Simplification Rule -- flagged, not silently accepted as if it worked). The
+  fiscal-period-accepts-postings gate (spec §116-117) is checked at **Post** time, not at
+  Draft/Submit/Approve time, since the period could be closed by someone else in between.
+- **Reversal is auto-posted, not left as another Draft**: `ReverseJournalEntry` builds the
+  debit/credit-swapped mirror via `JournalEntry.CreateReversal`, then drives it straight through
+  Submit → Approve → Post in the same handler call and marks the original Reversed -- a design
+  choice (documented in the handler) that a system-generated correcting entry mirroring an
+  already-balanced Posted original doesn't need a human to re-review it line by line the way a
+  novel entry does.
+- **Permissions**: 4 more — `billing:journal-entries:{read,write,approve,reverse}`, with `approve`
+  kept distinct from `write` specifically so the person drafting an entry isn't necessarily the one
+  who can approve/post it (maker-checker, spec §58).
+- **API**: `Controllers/Billing/JournalEntriesController` — full CRUD + `/submit`, `/approve`,
+  `/post`, `/cancel`, `/reverse`.
+- **Frontend**: a Journal Entries screen with a dynamic line-item form (add/remove rows, live
+  running debit/credit totals with an unbalanced warning) and per-status lifecycle action buttons
+  in the list (Submit/Approve/Post/Cancel/Reverse), reachable from the module nav.
+
+**Not** part of this slice (at the time it was written; the exchange rate engine below closes one
+of these): financial dimensions on lines, the exchange rate engine (non-base currencies were
+rejected, not converted), a configurable Accounting Rules Engine / Posting Profiles (today's rules
+are hardcoded in `CreateJournalEntryCommandHandler`, not data-driven per spec §83-84), and
+Financial Events / Event Outbox (spec §165-167) — no other module can trigger a posting yet,
+only a human manually creating a Journal Entry through this screen or the API directly.
+
+## Vertical slice done end-to-end: Exchange Rates (multi-currency posting)
+
+The fifth slice, closing the "non-base currencies are rejected" gap called out above.
+
+- **Domain**: `ExchangeRate` (`CurrencyCode`, `Rate`, `EffectiveDate`, `Source`) — never edited or
+  deleted once recorded (spec §157); correcting a rate means adding a new one with a later
+  effective date, enforced by a unique `(CurrencyCode, EffectiveDate)` index rather than allowing
+  a second row to silently overwrite the lookup for that date.
+- **`CreateJournalEntryCommandHandler` now converts instead of rejecting**: for each non-base
+  currency used on a line, it looks up the rate effective on or before the entry's date (an
+  "as-of" lookup, not just "the latest rate," so a back-dated entry uses the rate that was
+  actually in force then) and computes the base-currency debit/credit from it, rounded to the
+  base currency's own decimal places. A currency with no rate effective by that date is still
+  rejected, now with a specific "no exchange rate for X effective on or before Y" error instead of
+  a blanket "unsupported currency."
+- **API**: `Controllers/Billing/ExchangeRatesController` — `GET/POST /api/v1/billing/exchange-rates`.
+- **Permissions**: `billing:exchange-rates:{read,write}`.
+- **Frontend**: an Exchange Rates screen (list + create form, non-base currencies only in the
+  picker); the Journal Entry line form now has a per-line currency dropdown instead of being
+  hardcoded to the base currency, with the page's descriptive copy updated to match (previously
+  claimed "only base-currency lines" are accepted, which was true then and is stale now).
+
+**Not** part of this slice: FX gain/loss (realized or unrealized, spec §46), period-end currency
+revaluation, buy/sell/average rate variants (only a single `Rate` per currency/date exists), and
+still no configurable Rounding Engine (spec §94) — rounding is a fixed `MidpointRounding.AwayFromZero`
+call in the handler, not a configurable policy.
+
+## Vertical slice done end-to-end: Financial Dimensions (Cost Center / Profit Center)
+
+The sixth slice, and the first to touch Step 6.
+
+- **Domain**: `CostCenter` (hierarchical via `ParentCostCenterId`, spec §8) and `ProfitCenter`
+  (spec §9, not hierarchical -- the spec doesn't describe profit centers that way). Both are new,
+  Billing-specific entities, **not** a reuse of HR's own `CostCenter` -- confirmed by inventory
+  that no domain entity in this codebase already references another module's domain type, so
+  each module's entities stay independent; HR's `CostCenter` is Facility-scoped for payroll
+  specifically, while a GL dimension needs to be usable by any module's journal entries. This is
+  a deliberate architecture decision, not an oversight -- documented in both entities' doc comments.
+- **`JournalEntryLine`** gained two new optional fields, `CostCenterId`/`ProfitCenterId` (spec §7)
+  -- optional so every existing caller kept working unchanged. `JournalEntry.CreateReversal` now
+  carries a line's dimensions over to its reversal mirror, so a reversal doesn't lose the cost/
+  profit center context.
+- **`CreateJournalEntryCommandHandler`** validates any supplied cost/profit center IDs actually
+  exist before creating the entry, matching the same pattern already used for accounts and
+  currencies.
+- **API**: `Controllers/Billing/{CostCentersController,ProfitCentersController}` — standard CRUD +
+  `SetActive`. `GetJournalEntryByIdQuery` now returns each line's cost/profit center id *and* code
+  (not just the id) so the UI doesn't need a second round-trip to display them.
+- **Permissions**: `billing:cost-centers:{read,write}`, `billing:profit-centers:{read,write}`.
+- **Frontend**: two new screens (Cost Centers with a parent picker; Profit Centers), and the
+  Journal Entry line form gained optional Cost Center / Profit Center dropdowns per line.
+
+**A real bug was caught and fixed during this slice, not just a design note**: the Billing
+`CostCenter` table was initially named `"CostCenters"` in the same way as everywhere else in this
+codebase -- but HR *already* has a table also named `"CostCenters"` (different Postgres schema,
+`hr` vs `billing`, so no collision there). The Application-layer test suite runs against SQLite,
+which has no concept of Postgres schemas, so the two `"CostCenters"` tables collided into one name
+and 386 of 391 Application tests failed with `SQLite Error 1: table "CostCenters" already exists`
+the moment the migration was generated and tests re-run. Fixed by naming Billing's table
+`BillingCostCenters` instead (the `DbSet`/API were already correctly disambiguated at the C# level
+before this was caught -- only the physical table name collided). Caught by actually running the
+test suite after the change, not by only building.
+
+**Not** part of this slice: the other ~10 dimensions spec §7 lists (Company, Branch, Department,
+Project, Business Unit, Employee, Warehouse, Sales Channel, Region, Contract, Custom Dimension) --
+most of those need Multi-Company (§47-48, not built) or cross-module wiring that doesn't exist yet.
+
+## Vertical slice done end-to-end: Accounts Receivable (Customer + Sales Invoice)
+
+The seventh slice, and the first to touch Phase 2 (Step 9, AR/AP) — the first "Financial Event"
+where a document from *outside* the GL (a sales invoice) auto-generates and auto-posts its own
+Journal Entry, rather than a human building one by hand on the Journal Entries screen.
+
+- **Domain**: `Customer` (code/name/email/credit limit/payment terms, active/inactive) and
+  `SalesInvoice` (Draft/Posted/Voided/Cancelled). `SalesInvoice` deliberately does **not** build its
+  own `JournalEntry` in the domain layer — that orchestration (loading the base currency, checking
+  the fiscal period, driving the entry through Submit/Approve/Post) is application-layer, matching
+  where `CreateJournalEntryCommandHandler` already lives for manual entries.
+- **`PostSalesInvoiceCommandHandler`**: the actual auto-posting path — builds a two-line balanced
+  entry (Dr Receivable / Cr Revenue) tagged `SourceType: "SalesInvoice"`, `SourceId: <invoiceId>`
+  (spec §87 source-document traceability), drives it straight through Submit → Approve → Post in
+  one call (same "system-generated, doesn't need line-by-line human re-review" rationale already
+  used for `ReverseJournalEntry`), and marks the invoice Posted with the resulting `JournalEntryId`.
+  `VoidSalesInvoiceCommandHandler` mirrors this with `JournalEntry.CreateReversal`.
+- **Permissions**: `billing:customers:{read,write}`, `billing:sales-invoices:{read,write,post}` —
+  `post` kept distinct from `write` (maker-checker: drafting an invoice isn't the same authority as
+  posting it to the ledger).
+- **API**: `Controllers/Billing/{CustomersController,SalesInvoicesController}` — Create/List/SetActive
+  for customers; Create/List/Post/Void/Cancel for invoices.
+- **Frontend**: Customers screen (create + activate/deactivate); Sales Invoices screen (create-draft
+  form with cascading Fiscal Year→Period pickers and posting-account-only Receivable/Revenue
+  pickers, plus a list with per-status Post/Void/Cancel actions).
+
+**Two real bugs were caught this slice, both by actually exercising the code, not by `dotnet build`**:
+
+1. **Production bug**: `ListSalesInvoicesQueryHandler` had `.Join(...resultSelector: new
+   SalesInvoiceDto(...)).OrderByDescending(i => i.InvoiceDate)` — ordering by a member of the DTO
+   record the query had just constructed, in the same LINQ chain. This compiles fine but EF Core
+   cannot translate it, throwing `InvalidOperationException` only when the query actually executes.
+   Found via live `curl GET /api/v1/billing/sales-invoices` returning HTTP 500 — the endpoint had
+   never been hit by an automated test. Fixed by moving the ordering to before the `.Join(...)`,
+   ordering on the raw entity's `InvoiceDate`/`Number` instead of the DTO.
+2. **Process gap this bug exposed**: zero Application-layer (SQLite-fixture) tests existed for
+   *any* Billing feature before this slice — only Domain unit tests plus manual `curl` checks. That
+   is exactly why bug #1 wasn't caught earlier. Retroactively added
+   `backend/tests/GreenLand.Application.Tests/Features/Billing/{Customers,SalesInvoices}/` (9 tests)
+   following the existing `SqliteInMemoryFixture` + inline-entity-seeding convention from
+   `CreatePurchaseOrderCommandHandlerTests`, including `ListSalesInvoicesQueryHandlerTests` — the
+   test that would have caught bug #1 had it existed first.
+3. **Bug in the new test itself**: the first version of `ListSalesInvoicesQueryHandlerTests` used
+   `id => $"INV-{id:N}"[..8]` (first 8 hex chars) as its invoice-number factory for two invoices
+   created back-to-back. `AuditableEntity.Id` uses `Guid.CreateVersion7()`, which is time-ordered —
+   two GUIDs minted in the same millisecond share their *leading* hex digits, so both invoices got
+   the same number and the real SQLite unique index on `SalesInvoices.Number` rejected the second
+   `SaveChanges()`. Production code avoids this correctly (`id.ToString()[^8..]`, the *last* 8 chars,
+   which are effectively random); the test just hadn't followed that convention. Fixed by using the
+   full GUID as the test's number suffix instead of slicing it.
+
+**Not** part of this slice: AP (no vendor/purchase-invoice side at all), line items (one amount per
+invoice, no per-line tax/discount), tax, partial payments/aging/credit-limit enforcement (credit
+limit is captured as reference data only, not checked), and any other Financial Event source beyond
+Sales Invoice (Purchasing, Cash/Bank, Inventory issuance are all still manual-JE-only or untouched).
+
+## Vertical slice done end-to-end: Accounts Payable (Supplier + Purchase Invoice)
+
+The eighth slice, and the AP mirror of the AR slice above -- same shape, opposite side of the
+ledger: posting a Purchase Invoice creates a balanced Dr Expense / Cr Payable entry instead of
+Dr Receivable / Cr Revenue.
+
+- **Domain**: `Supplier` and `PurchaseInvoice`, structured identically to `Customer`/`SalesInvoice`.
+  `Supplier` is deliberately new rather than reusing Inventory's existing `Supplier` entity --
+  Inventory's is a lightweight procurement contact (code, name, contact info) with no payment terms
+  or AP balance, and no module in this codebase already references another module's domain entities
+  (same precedent as Billing's `CostCenter` not reusing HR's). The Billing `Supplier` table is named
+  `BillingSuppliers`, not `Suppliers`, to avoid the same SQLite table-name collision across Postgres
+  schemas that `CostCenter` hit -- applied proactively this time instead of being caught by a test
+  failure after the fact.
+- **`PostPurchaseInvoiceCommandHandler`**: the AP mirror of `PostSalesInvoiceCommandHandler` --
+  builds a two-line balanced entry (Dr Expense / Cr Payable) tagged `SourceType: "PurchaseInvoice"`,
+  drives it through Submit → Approve → Post in one call, marks the invoice Posted.
+  `VoidPurchaseInvoiceCommandHandler` mirrors the AR void/reversal path exactly.
+- **Permissions**: `billing:suppliers:{read,write}`, `billing:purchase-invoices:{read,write,post}` --
+  same maker-checker split as the AR side.
+- **API**: `Controllers/Billing/{SuppliersController,PurchaseInvoicesController}`.
+- **Frontend**: Suppliers screen (create + activate/deactivate); Purchase Invoices screen
+  (create-draft form with cascading Fiscal Year→Period pickers and posting-account-only
+  Payable/Expense pickers, plus a list with per-status Post/Void/Cancel actions).
+
+**No new bugs this slice** -- the two lessons from the AR slice (order-before-DTO-projection in the
+list query; full-GUID number factories in tests that create multiple invoices in one constructor)
+were applied from the start rather than discovered again, and `ListPurchaseInvoicesQueryHandlerTests`
+passed on the first run. Application-layer test coverage was written alongside the feature this time
+(4 test files, 9 tests) instead of being retrofitted afterward.
+
+**Not** part of this slice: line items, tax, partial payments, supplier aging/statements, supplier
+advances/credit notes/debit notes/refunds, purchase returns, supplier reconciliation, and scheduled
+payments (all listed under spec §14 but out of scope for this first vertical slice, same
+simplifications as the AR side).
+
+## Test coverage gap closed: Application-layer tests for the rest of Billing
+
+Flagged as an outstanding gap across the two AR/AP session-log entries above: Application-layer
+(SQLite-fixture) tests existed for AR and AP but for none of the earlier Financial Core features --
+Account, Currency, ExchangeRate, FiscalYear, FiscalPeriod, JournalEntry, CostCenter, ProfitCenter --
+meaning any EF-query-translation bug in those handlers (the same class of bug the AR slice's
+`ListSalesInvoicesQueryHandler` had) had zero automated safety net. Closed by adding 14 new test
+files (32 tests) across all 8 remaining features, under
+`backend/tests/GreenLand.Application.Tests/Features/Billing/`.
+
+Not exhaustive CRUD coverage for every handler -- scoped to the behavior most likely to actually
+break or regress:
+
+- **JournalEntries** (highest priority -- the posting engine): `CreateJournalEntryCommandHandler`
+  (balanced multi-line creation, non-posting-account rejection, non-base-currency without a rate
+  rejected, non-base-currency *with* a rate correctly converts to base-currency amounts, invalid/
+  valid cost center carried onto the line); `PostJournalEntryCommandHandler` (Approved → Posted,
+  closed-period rejection); `ReverseJournalEntryCommandHandler` (reversal is Posted with swapped
+  debit/credit and the original flips to Reversed); `GetJournalEntryByIdQueryHandler` (dimension
+  codes resolved onto each line, not just ids); `ListJournalEntriesQueryHandler` (the
+  `e.Lines.Sum(...)` correlated-subquery-in-projection pattern actually translates and totals
+  correctly through real SQLite -- a different EF-translation shape than the bug already found, so
+  worth confirming rather than assuming it's fine by analogy).
+- **ExchangeRates**: valid creation, base-currency rejection, duplicate-effective-date conflict.
+- **Currencies**: valid creation, duplicate code, second-base-currency rejection (spec §157 Never
+  Allow Silent Financial Mutation).
+- **FiscalYears**: valid creation, duplicate code; `ReopenFiscalYearCommandHandler` specifically,
+  since it's the one handler in this batch with a side effect beyond the DB write -- confirmed it
+  actually calls `IAuditService.RecordAsync` with the fiscal year's id in the metadata, and that an
+  invalid transition (reopening an already-Open year) fails *without* writing an audit event.
+- **FiscalPeriods**: Open → Closed transition and that `CanAcceptPostings` flips correctly with it,
+  already-Closed → Closed rejected.
+- **Accounts**: valid creation, duplicate code, non-existent parent rejected.
+- **CostCenters**: valid creation, valid parent/child hierarchy, non-existent parent rejected.
+- **ProfitCenters**: valid creation, duplicate code.
+
+Verified for real: `dotnet build` clean; `dotnet test` -- Domain 517/517 (unchanged, no domain code
+touched this slice), Application 441/441 (32 new, all passing on first run -- no bugs found this
+time, unlike the AR slice's list-handler bug this same gap was meant to catch retroactively). No
+migration, API, or frontend changes -- this slice is test-only.
+
+## Vertical slice done end-to-end: Customer / Supplier Payments (settling AR/AP invoices)
+
+The ninth slice, and the piece that closes the biggest functional gap AR/AP was left with: a Posted
+invoice previously had no path to actually being paid -- only Void (reverse the whole thing) or
+Cancel (Draft only). Considered building FX gain/loss revaluation instead (a flagged candidate from
+two slices ago), but investigation showed it would be premature: AR/AP is currently base-currency-
+only, so there is no foreign-currency subledger balance to revalue against yet. Also considered
+Step 10 (Inventory accounting integration), but investigation showed the Inventory module has no
+cost/price field anywhere (`Item`, `PurchaseOrderLine` are purely quantity-based) -- posting a Goods
+Receipt to the GL would require inventing a costing/valuation architecture first (spec's own
+"Q. Inventory Valuation Architecture" deliverable), a much larger undertaking than a single slice.
+Payments (spec §78-80, already cited under Step 9 in the roadmap table) were the best-scoped
+next move: fully within Billing's own domain, symmetric to the AR/AP pattern already built twice.
+
+- **Domain**: added a `Paid` status to both `SalesInvoiceStatus` and `PurchaseInvoiceStatus`
+  (Draft/Posted/Voided/Cancelled/Paid) and a `MarkPaid(paymentId)` method to each invoice aggregate,
+  reachable only from Posted -- there's no Partially Paid intermediate state, matching the
+  full-payment-only scope. New `CustomerPayment` and `SupplierPayment` entities (Number, party id,
+  invoice id, fiscal period, date, cash account, amount, `JournalEntryId`) -- both immutable once
+  created; recording a payment *is* the source financial event (like a bank statement line), not a
+  draft awaiting review, so unlike Sales/Purchase Invoices there's no separate write-then-post step
+  or maker-checker permission split.
+- **`RecordCustomerPaymentCommandHandler`**: loads the invoice, requires it to be Posted, builds a
+  balanced Dr Cash / Cr Receivable entry using the *invoice's own* amount (not a caller-supplied
+  amount -- this is what actually enforces full-payment-only, rather than a separate amount-match
+  validation branch), drives it through Submit → Approve → Post, then creates the `CustomerPayment`
+  and calls `invoice.MarkPaid`, all in one call. `RecordSupplierPaymentCommandHandler` mirrors it
+  with Dr Payable / Cr Cash. Both post into the *invoice's own* fiscal period (same simplification
+  `VoidSalesInvoiceCommandHandler` already makes) since there's no "find the fiscal period for an
+  arbitrary date" lookup in this codebase yet.
+- **A real ordering puzzle, resolved before it became a bug**: the Journal Entry's `SourceId` can't
+  reference the payment's own id, because the JE has to be built (and its id known) before the
+  payment record can be constructed (`CustomerPayment.Create` takes the JE's id as a parameter).
+  Resolved by tagging `SourceId` with the *invoice* being paid instead -- known upfront, and
+  arguably more meaningful for traceability anyway, since this codebase allows at most one payment
+  per invoice.
+- **Permissions**: `billing:customer-payments:{read,write}`, `billing:supplier-payments:{read,write}`
+  -- no `:post` permission on either, since (per above) there's nothing separate to gate.
+- **API**: `Controllers/Billing/{CustomerPaymentsController,SupplierPaymentsController}` --
+  List + Create only (no Post/Void/Cancel, matching the "recording is posting" design).
+- **Frontend**: two new screens (Customer Payments, Supplier Payments) -- a record-payment form
+  (invoice picker restricted to Posted invoices client-side, cash/bank account picker restricted to
+  posting accounts, date, description) plus a list of past payments. The Sales/Purchase Invoices
+  screens' status tags and TypeScript status unions were updated to include `Paid` (rendered as
+  `info` severity, distinct from the `success` used for Posted), and their per-status action buttons
+  naturally show nothing for a Paid invoice, since Post/Void/Cancel are all gated to other statuses.
+
+**Not** part of this slice (at the time it was written -- partial payments, one of these, closed in
+the very next slice below): partial payments, many-to-many Payment Allocation (spec §80 -- one
+payment settling several invoices, or one invoice settled by several payments), multiple payment
+methods beyond a generic posting account (spec §78 lists Cash/Bank Transfer/Cheque/Card/Wallet/
+Gateway as distinct method types; this slice treats them all as "pick a posting account"), Payment
+Status beyond binary Posted-or-Paid (no Overpaid/Refunded), and a Refund Engine (spec §81). A Paid
+invoice also cannot currently be un-paid or voided -- unwinding a payment would require reversing
+both its own Journal Entry and (if desired) the original invoice's, a workflow this slice doesn't
+build.
+
+## Vertical slice done end-to-end: Partial Payments (many payments settling one invoice)
+
+The tenth slice, and the "many payments -> one invoice" half of spec §80's Payment Allocation --
+deliberately not the full many-to-many model (the reverse direction, one payment settling several
+invoices, is still not built), since that's a much bigger data-model change than a single slice
+should take on. This directly extends the Payments slice just above rather than introducing new
+top-level features.
+
+- **Domain**: added `PartiallyPaid` to both `SalesInvoiceStatus` and `PurchaseInvoiceStatus`
+  (Draft/Posted/Voided/Cancelled/Paid/PartiallyPaid, stored as strings so adding a new member needs
+  no data migration for existing rows). Replaced `MarkPaid(paymentId)` with `ApplyPayment(amount)`
+  on both invoice aggregates: reachable from Posted *or* PartiallyPaid, rejects an amount exceeding
+  the remaining `Balance` (`Amount - AmountPaid`) outright rather than accepting an overpayment
+  (spec §79's Overpaid status still isn't built), and transitions to Paid once the balance reaches
+  exactly zero or PartiallyPaid otherwise. The single `PaymentId` field each invoice had is gone --
+  with multiple payments now possible per invoice, a single FK on the invoice doesn't work; the
+  reverse lookup goes through `CustomerPayment`/`SupplierPayment`'s own invoice-id FK instead.
+- **`RecordCustomerPaymentCommandHandler`/`RecordSupplierPaymentCommandHandler`**: `Amount` is now
+  a caller-supplied field on the command (previously always the invoice's full amount), validated
+  against the invoice's current `Balance` before attempting the domain call, so the API returns a
+  clear `CustomerPayment.ExceedsBalance`/`SupplierPayment.ExceedsBalance` error naming both numbers
+  rather than a generic validation failure.
+- **Persistence**: the unique index on `CustomerPayments.SalesInvoiceId` /
+  `SupplierPayments.PurchaseInvoiceId` (which had enforced "at most one payment per invoice") was
+  relaxed to a non-unique index -- multiple payments per invoice are now the whole point. Migration
+  `AddPartialPayments` drops `PaymentId`, adds `AmountPaid` (`NOT NULL DEFAULT 0`, so no data loss
+  for existing rows), and updates the indexes; the two already-`Paid` demo invoices from the prior
+  slice had their `AmountPaid` backfilled to match their `Amount` via a one-off `UPDATE` after the
+  migration, since a default of 0 would otherwise leave a `Paid` invoice showing an inconsistent
+  zero balance-paid.
+- **Frontend**: both invoice list screens gained a Balance column (`Amount - AmountPaid`, computed
+  client-side) and `PartiallyPaid` status-tag handling (`warn` severity -- note PrimeNG's `TagSeverity`
+  union uses `'warn'`, not `'warning'`, caught by a build failure before it shipped). Both payment
+  screens gained an Amount input that auto-fills to the selected invoice's remaining balance when an
+  invoice is picked, editable downward for a partial payment; the invoice picker now includes
+  PartiallyPaid invoices alongside Posted ones, and shows each invoice's remaining balance in its
+  label instead of its full amount.
+
+**Verified for real, including the overpayment-rejection path specifically** (not just the happy
+path): `dotnet build`/`dotnet test` clean (Domain 534/534 -- 6 new; Application 453/453 -- 4 new,
+all green after fixing the tests that referenced the removed `MarkPaid`/`PaymentId`); `nx run
+his-billing:build:development` clean (one real compile error caught and fixed along the way: the
+`'warning'` vs `'warn'` TagSeverity mismatch above); migration applied and the two existing Paid
+demo invoices backfilled; full flow smoke-tested against the live API -- created a fresh $1000
+invoice, posted it, paid $400 (confirmed `PartiallyPaid`, balance $600), attempted a $700 payment
+against the $600 remaining balance and confirmed it was rejected with the exact expected error
+message, then paid the remaining $600 and confirmed the invoice reached `Paid` with both payment
+records present; confirmed via `psql` that both journal entries are independently balanced and
+`Posted`; confirmed the Balance column and PartiallyPaid status tag render correctly in the browser
+for a live PartiallyPaid invoice.
+
+**Not** part of this slice: the reverse half of Payment Allocation (one payment settling several
+invoices), multiple payment methods, Overpaid/Refunded status, and a Refund Engine -- all still
+outstanding from the prior slice's exclusions list, unchanged by this one.
+
+## Vertical slice done end-to-end: Payment Allocation (one payment settling multiple invoices)
+
+The eleventh slice, and the second (reverse) half of spec §80's Payment Allocation, completing
+both directions -- many payments can settle one invoice (prior slice) and now one payment can
+settle several invoices in a single transaction. This is still deliberately not the full
+many-to-many model: a payment's allocations must sum to invoices chosen up front, with no
+"payment on account" leftover credit for an overpayment.
+
+- **Domain**: added `CustomerPaymentAllocation`/`SupplierPaymentAllocation`, a child-of-aggregate
+  entity mirroring the existing `JournalEntry.Lines` pattern (private `List<T>` backing field +
+  `IReadOnlyCollection<T>` public property). `CustomerPayment`/`SupplierPayment.Create` now starts
+  at `Amount = 0m` with no allocations; the removed single-invoice `Create` overload is replaced by
+  `AddAllocation(invoiceId, amount)`, which rejects a duplicate invoice within the same payment and
+  accumulates `Amount` as allocations are added.
+- **`RecordCustomerPaymentCommandHandler`/`RecordSupplierPaymentCommandHandler`**: the command now
+  takes a list of `(InvoiceId, Amount)` allocations instead of a single invoice. Validates every
+  invoice exists, belongs to the same customer/supplier, is Posted or PartiallyPaid, and that no
+  single allocation exceeds that invoice's own remaining balance -- then builds one Journal Entry
+  with a single Cash/Bank line for the summed total and one Receivable/Payable line per allocated
+  invoice, so the whole payment posts as one balanced transaction. Hit the same design puzzle as
+  the original Payments slice (the JE can't reference the payment's own not-yet-created id) --
+  resolved the same way for a single-invoice payment (tag `SourceId` with that invoice's id), but
+  for a multi-invoice payment there's no single invoice to tag, so `SourceId` is left `null` in
+  that case (there's no ambiguity for a reader: a payment always has its own `Number` for lookup).
+- **Persistence**: dropped the single `SalesInvoiceId`/`PurchaseInvoiceId` FK column from
+  `CustomerPayments`/`SupplierPayments` in favor of two new child tables. Migration
+  `AddPaymentAllocations` was hand-reordered (auto-generated EF migrations don't do this) so the
+  new tables are created *before* the old column is dropped, with a raw SQL `INSERT ... SELECT`
+  backfill in between -- otherwise the 4 existing demo payments would have silently lost their
+  invoice link. Verified via `psql` that all 4 pre-existing payments got a correctly-backfilled
+  allocation row after the migration ran.
+- **Frontend**: both payment screens changed from "pick one invoice, pay it" to a customer/supplier
+  -first flow -- pick the customer, then a checkbox table lists every Posted/PartiallyPaid invoice
+  for them with an editable amount input (defaulting to that invoice's remaining balance), a running
+  total, and the payment history table now shows every settled invoice's number per payment.
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 538/538 -- 4 new; Application
+453/453, unchanged count but richer multi-allocation coverage replacing the old single-allocation
+tests). Migration applied against the live database (17 `billing.*` tables now exist) with the
+backfill confirmed via `psql`. Full flow smoke-tested against the live API: created two invoices
+($250 and $150) for the same customer, posted both, recorded one $400 payment allocating across
+both, confirmed via `psql` the resulting Journal Entry has exactly 3 lines (one Cash debit for
+$400, two Receivable credits for $250/$150), is balanced and `Posted`, and has a `null SourceId`;
+confirmed both invoices flipped to `Paid`; confirmed the list endpoint returns both invoice numbers
+against the one payment. Browser verification of the new checkbox-table UX was blocked this
+session by an unrelated environment issue with the local dev-serving setup on this machine (see
+session log below) rather than any defect in the feature itself -- the backend/API/DB path is
+fully proven; only the live-in-browser click-through of the new UI is unconfirmed.
+
+**Not** part of this slice: "payment on account" leftover credit for an overpayment across several
+invoices, multiple payment methods, Overpaid/Refunded status, and a Refund Engine -- all still
+outstanding, unchanged by this one.
+
+## Vertical slice done end-to-end: Payment Cancellation
+
+The twelfth slice. Once a payment posts (unlike an invoice or a plain journal entry, it has no
+Draft stage -- recording *is* posting), there was previously no way to undo a mistake: a payment
+recorded against the wrong invoice, for the wrong amount, or twice by accident could not be
+corrected without going around the domain model and editing rows directly. This closes that gap,
+adding the `Cancelled` half of spec §79's Payment Status (`Overpaid`/`Refunded`/`Partially Refunded`
+remain out of scope -- those need the separate Refund Engine, spec §81).
+
+- **Domain**: new `CustomerPaymentStatus`/`SupplierPaymentStatus` enums (`Posted`/`Cancelled`,
+  stored as strings like every other status in this codebase). `CustomerPayment`/`SupplierPayment`
+  gained a `Status` field (starts `Posted`) and a `Cancel()` method (only reachable from `Posted`).
+  `SalesInvoice`/`PurchaseInvoice` gained `UndoPayment(amount)`, the exact inverse of the existing
+  `ApplyPayment(amount)`: reachable from `Paid`/`PartiallyPaid`, decrements `AmountPaid`, and drops
+  back to `PartiallyPaid` or all the way to `Posted` once `AmountPaid` reaches zero.
+- **`CancelCustomerPaymentCommandHandler`/`CancelSupplierPaymentCommandHandler`**: mirror the
+  existing `ReverseJournalEntryCommandHandler` almost exactly -- same shape (caller supplies which
+  fiscal period and date the reversal posts into, since the payment's own period may since have
+  closed), same mechanism (`JournalEntry.CreateReversal` then immediately
+  Submit/Approve/Post, `MarkReversed` on the original). The one thing a plain journal-entry-level
+  reversal can't do on its own, since it has no idea a payment or an invoice exists: this handler
+  additionally calls `UndoPayment` on every invoice the payment was allocated against, and
+  `Cancel()`s the payment itself, all in the same transaction. A distinct
+  `billing:customer-payments:cancel`/`billing:supplier-payments:cancel` permission from recording a
+  payment -- the same maker-checker-style separation journal entry reversal already uses.
+- **Persistence**: migration `AddPaymentCancellation` adds a `Status` column to both payment
+  tables, backfilled to `'Posted'` for the existing rows via the `AddColumn` default rather than a
+  separate `UPDATE` (simpler than the child-table backfill the previous two migrations needed,
+  since this is a same-table column addition with no data reshaping).
+- **API**: `POST /billing/{customer,supplier}-payments/{id}/cancel`, taking the same
+  `{fiscalPeriodId, entryDate, description}` shape as journal entry reversal, returning the new
+  reversal's id.
+- **Frontend**: both payment screens' history table gained a Status tag (`success`/`danger`) and a
+  Cancel action (danger-styled button, confirmation dialog first) that only shows for a still-`Posted`
+  row -- exactly mirroring the Journal Entries screen's existing Reverse button, down to reusing the
+  payment's own `fiscalPeriodId` and dating the reversal "today" the same way.
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 550/550 -- 12 new: 2
+Customer/SupplierPayment `Cancel()` tests each, 4 `UndoPayment` tests each on Sales/PurchaseInvoice;
+Application 462/462 -- 9 new). Migration applied against the live database; confirmed via `psql`
+that all 5 pre-existing payments backfilled to `Status = 'Posted'`. Full flow smoke-tested against
+the live API on both AR and AP: created a fresh invoice, posted it, paid it in full, cancelled the
+payment, and confirmed via `psql` in one pass that (a) the invoice dropped back to `Posted` with
+`AmountPaid = 0`, (b) the payment itself is `Cancelled` (its `Amount` unchanged -- the historical
+record isn't erased), (c) the original Journal Entry is `Reversed` and correctly links to (d) a new
+`Posted` reversal entry with debit/credit swapped from the original. Confirmed attempting to cancel
+an already-cancelled payment is rejected with `CustomerPayment.AlreadyCancelled`. Confirmed the list
+endpoint's new `status`/`fiscalPeriodId` fields both come back correctly. `nx run
+his-billing:build:development` clean, both payment-list-page chunks grew as expected with the new
+Cancel button. Browser click-through of the new Cancel button specifically was not attempted this
+session, for the same environment reason noted in the Payment Allocation slice above and expanded
+on in the session log below -- root-caused this session to a hard limitation of the remote
+browser-automation tool itself (it blocks the dynamic `import()` mechanism every lazy-loaded
+Angular route in this app uses), not anything about this feature; the backend/API/DB path covers
+every code path this slice adds.
+
+**Not** part of this slice: Overpaid/Refunded/Partially Refunded status, a Refund Engine, and
+"payment on account" leftover credit -- all still outstanding, unchanged by this one. Cancelling a
+payment does not currently check whether the fiscal period the *original* payment posted into is
+still open (only the reversal's target period is checked) -- mirrors the same choice
+`ReverseJournalEntryCommandHandler` already made for plain journal entries, not a new gap.
+
+## Vertical slice done end-to-end: Customer/Supplier Advances ("payment on account")
+
+The thirteenth slice: spec §80's "payment on account" leftover-credit concept, and spec §14's
+Supplier Advances. Deliberately scoped as a **separate, standalone** command
+(`RecordCustomerAdvanceCommand`/`RecordSupplierAdvanceCommand`) rather than an optional leftover
+bolted onto `RecordCustomerPaymentCommand` -- that would have meant changing that command's shape
+(breaking every existing call site, frontend included) for a feature most payments never use, and
+would have created a real correctness trap for `CancelCustomerPaymentCommandHandler`: if a later
+"apply this credit to a new invoice" action added a fresh allocation to an *existing* payment's
+`Allocations` collection (backed by a separate, later journal entry), cancelling that payment would
+try to reverse ledger effects that were never part of the payment's own original journal entry.
+Keeping advances as their own payment record with `Allocations` permanently empty sidesteps that
+trap entirely -- Cancel needed zero changes to keep working correctly.
+
+- **Domain**: `CustomerPayment`/`SupplierPayment.Create` gained one new *optional* trailing
+  parameter, `unappliedAmount = 0m` (defaulting to zero means every existing call site, all the
+  Application-layer handlers and every test file, is unaffected). `Amount` still means "the total
+  received", now equal to `Allocations.Sum() + UnappliedAmount`; `UnappliedAmount` is fixed at
+  creation and never changes afterward -- there is no "apply this credit to a future invoice" action
+  in this slice, consuming it later remains explicitly out of scope, same status as the Refund
+  Engine.
+- **`RecordCustomerAdvanceCommandHandler`/`RecordSupplierAdvanceCommandHandler`**: validates the
+  customer/supplier, cash account, and a caller-chosen advance account (all must be active posting
+  accounts, and the advance account must differ from the cash account -- otherwise the JE would be
+  a meaningless self-referencing line), then posts a plain two-line Journal Entry and creates the
+  payment with `unappliedAmount` equal to the full amount and no allocations. Debit/credit mirrors
+  the existing AR/AP asymmetry: AR advances Cr a liability-flavored "Customer Advances" account (Dr
+  Cash, Cr Advances -- the business now owes the customer goods/services or a refund); AP advances
+  Dr an asset-flavored "Supplier Advances" account (Dr Advances, Cr Cash -- the business paid ahead
+  of receiving anything). Reuses the same `billing:{customer,supplier}-payments:write` permission as
+  recording a normal payment -- this is still "recording a payment", not a new privilege tier.
+- **Persistence**: migration `AddPaymentAdvances` adds `UnappliedAmount` to both payment tables,
+  `NOT NULL DEFAULT 0` -- correct for every existing row since none of them were ever unapplied.
+- **API**: `POST /billing/{customer,supplier}-payments/advance`.
+- **Frontend**: a new "Record an Advance (On Account)" card appears once a customer/supplier is
+  selected in the existing payment screens, reusing that same customer/period/cash-account
+  selection rather than duplicating pickers; its own Advance Account + Amount + Description fields.
+  The payment history table's Amount column now shows "(X on account)" under the total whenever
+  `unappliedAmount > 0`, and the Invoices column shows "On account" for a pure advance (no
+  allocations to list).
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 555/555 -- 5 new; Application
+469/469 -- 7 new). Migration applied against the live database; confirmed via `psql` that all 5
+pre-existing payments backfilled to `UnappliedAmount = 0`. Full flow smoke-tested against the live
+API on both AR and AP: created dedicated "Customer Advances" (Liability) and "Supplier Advances"
+(Asset) posting accounts, recorded a $250 customer advance and confirmed via `psql` the resulting
+Journal Entry is Dr Cash 250 / Cr Customer Advances 250 and the payment has `Amount = UnappliedAmount
+= 250` with zero allocations; recorded a $180 supplier advance and confirmed Dr Supplier Advances
+180 / Cr Cash 180; confirmed the same-account rejection (`CustomerAdvance.SameAccount`); confirmed
+the list endpoint returns the new `unappliedAmount` field correctly. `nx run
+his-billing:build:development` clean, both payment-list-page chunks grew as expected with the new
+Record Advance card. Browser click-through was not attempted, for the same environment reason as
+the last two slices (this session's Browser tool blocks the dynamic `import()` every lazy-loaded
+route in this app depends on -- see the Payment Allocation slice's session log entry for the full
+diagnosis).
+
+**Not** part of this slice: consuming an advance against a future invoice (the advance sits
+recorded correctly in the ledger and on the customer/supplier's payment history, but there is no
+"apply this credit" action yet -- a natural, well-scoped follow-up once this exists), a dedicated
+"available credit" summary/balance endpoint (spec §13), Overpaid/Refunded status, and the Refund
+Engine.
+
+## Vertical slice done end-to-end: Apply Credit (consuming a recorded advance)
+
+The fourteenth slice: the natural completion of the previous one -- an advance now has somewhere
+real to go. Draws down a `CustomerPayment`/`SupplierPayment`'s `RemainingCredit` against a real
+invoice, posting its own independent Journal Entry rather than touching the advance's original one.
+
+- **Domain**: new child-of-aggregate entities `CustomerPaymentCreditApplication`/
+  `SupplierPaymentCreditApplication`, mirroring `CustomerPaymentAllocation`'s shape exactly --
+  deliberately a *separate* collection from `Allocations` rather than reusing it, since an
+  allocation always traces back to the payment's own original Journal Entry (exactly what `Cancel`
+  reverses), while a credit application posts its own independent, later entry; conflating the two
+  would make `Cancel` try to reverse ledger effects it never actually posted. `CustomerPayment`
+  gained `AdvanceAccountId` (set once at `Create` time alongside `UnappliedAmount`, needed so a
+  later credit application knows which account to debit) and `RemainingCredit` (a computed
+  property: `UnappliedAmount` minus the sum of `CreditApplications`). New `ApplyCredit(invoiceId,
+  amount)` method, guarded against exceeding `RemainingCredit`. `Cancel()` now also rejects once any
+  credit has been applied -- reversing the original advance's cash receipt would otherwise leave the
+  ledger inconsistent with money that's already been spent reducing a specific invoice via a
+  separate entry.
+- **`ApplyCustomerCreditCommandHandler`/`ApplySupplierCreditCommandHandler`**: validates the source
+  payment is `Posted` with an `AdvanceAccountId` and enough `RemainingCredit`, the target invoice
+  belongs to the same customer/supplier and is Posted/PartiallyPaid with enough balance, then posts
+  a two-line entry (Dr the advance's account / Cr the invoice's receivable account for AR; swapped
+  for AP) and calls `payment.ApplyCredit(...)` + `invoice.ApplyPayment(...)` together.
+- **Persistence**: migration `AddPaymentCreditApplications` adds a nullable `AdvanceAccountId` FK to
+  both payment tables (correctly `NULL` for every pre-existing row -- none of them had an advance
+  account before this) and the two new child tables.
+- **API**: `POST /billing/{customer,supplier}-payments/{id}/apply-credit`.
+- **Frontend**: a new "Apply Existing Credit" card appears once the selected customer/supplier has
+  at least one `Posted` payment with `remainingCredit > 0`, listing those as a picker (labeled with
+  remaining credit) alongside an invoice picker and amount.
+
+**A real EF Core lesson hit and fixed this slice**, worth recording since nothing earlier in this
+project needed it: adding a new child entity to an aggregate that was *already persisted* (as
+opposed to brand new, the only case `AddAllocation` had ever been exercised against before) makes
+EF Core's change tracker infer the new child as `Modified` rather than `Added` -- it already has a
+non-default, client-generated key (`Guid.CreateVersion7()`), so EF assumes it must already exist in
+the database. `SaveChanges` then issues an `UPDATE` for a row that was never `INSERT`ed, hits 0
+affected rows, and throws a `DbUpdateConcurrencyException` that (misleadingly) looks like a
+RowVersion clash rather than a missing-insert. Fixed by explicitly adding the newly-created
+`CustomerPaymentCreditApplication`/`SupplierPaymentCreditApplication` to its own `DbSet` right after
+`payment.ApplyCredit(...)`, forcing its tracked state to `Added`. Found via
+`DbUpdateConcurrencyException.Entries` naming the exact entity type -- worth remembering as the
+fastest way to diagnose this class of error if it resurfaces (e.g. once a Refund Engine or similar
+adds another child to an existing aggregate).
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 565/565 -- 10 new; Application
+480/480 -- 24 new, including the EF state bug fix above and a dedicated Cancel-blocked-by-
+credit-application test on both AR and AP). Migration applied; confirmed via `psql` all pre-existing
+rows backfilled `AdvanceAccountId = NULL` correctly. Full flow smoke-tested against the live API on
+both AR and AP: created a fresh invoice and a fresh $150/$100 advance, applied part of the credit,
+confirmed via `psql` the invoice went `PartiallyPaid`, the new Journal Entry is correctly balanced
+and in the right debit/credit direction for each side, and the advance's own `Amount`/
+`UnappliedAmount` stayed untouched while `RemainingCredit` dropped by the applied amount; confirmed
+over-drawing the remaining credit is rejected (`CustomerCredit.ExceedsRemainingCredit`); confirmed
+attempting to cancel the advance after credit was drawn against it is rejected
+(`CustomerPayment.HasCreditApplications`). `nx run his-billing:build:development` clean, both
+payment-list-page chunks grew as expected with the new Apply Credit card. Browser click-through not
+attempted, same environment reason as the last three slices.
+
+**Not** part of this slice: Overpaid/Refunded status and the Refund Engine remain out of scope.
+Both halves of spec §80's "payment on account" concept (recording an advance, and now applying it)
+are complete.
+
+## Vertical slice done end-to-end: Trial Balance (first Financial Statement)
+
+The fifteenth slice, and the first thing built under Step 17 Reporting / spec §6 Financial
+Statements -- previously 0% started. Deliberately the simplest statement to build first: every
+other one in §6 (Balance Sheet, Income Statement, Cash Flow, Statement of Changes in Equity) is
+really just a filtered/reshaped view of the same underlying account balances a Trial Balance
+already has to compute correctly.
+
+- **Query, not a command**: `GetTrialBalanceQuery(FiscalPeriodId)`, read-only, reuses the existing
+  `billing:journal-entries:read` permission rather than minting a new one -- this is fundamentally
+  a GL report, not a new capability.
+- **Cumulative within the fiscal year, not just the one period's isolated movement**: given a
+  period, the handler pulls every *other* period in the same fiscal year with an end date on or
+  before the given period's, and sums `JournalEntryLine`s across all of them. A real trial balance
+  is always cumulative from year-start -- an isolated single-period activity report would make a
+  balance-sheet account's figure reset to zero every period, which isn't what "balance" means.
+- **`Posted` and `Reversed` entries both count, `Cancelled` doesn't**: a non-obvious correctness
+  point worth spelling out. `JournalEntry.MarkReversed` moves the *original* entry's own status to
+  `Reversed`, not back to some non-posted state -- its lines are still real historical postings;
+  only a *later*, separate reversing entry offsets them. Excluding a Reversed entry's lines while
+  including its reversal's would double-count the correction instead of netting it to zero. A
+  `Cancelled` entry, by contrast, never reached `Posted` in the first place (`Cancel()` only works
+  from Draft/PendingApproval) and correctly contributes nothing.
+- **Materializes then aggregates in memory**, the same reasoning `ListCustomerPaymentsQueryHandler`
+  already documented: the natural query shape here is a `GroupBy` across `JournalEntryLine`s
+  filtered by a join back to `JournalEntry` for the period/status filter -- exactly the kind of
+  shape this project has already been burned by EF mistranslating once. Three simple, separately
+  materialized queries (period ids in range -> qualifying entry ids -> their lines) sidestep that
+  risk entirely; a `Dictionary` group-by happens in plain C# afterward.
+- **Frontend**: a new "Trial Balance" screen (fiscal year + period pickers, no separate submit --
+  loads as soon as a period is picked), a table with Code/Account/Type/Debit/Credit/Balance columns
+  and each account's `NormalBalance` shown next to its balance, and a totals footer row with a
+  Balanced/Out of balance tag driven by comparing the two grand totals client-side.
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 565/565 unchanged -- this slice is
+pure read/reporting, no domain changes; Application 486/486 -- 6 new, including dedicated tests for
+the cumulative-across-periods behavior, the Reversed-entry netting-to-zero behavior, and the
+Cancelled-entry-excluded behavior). No migration -- reads existing tables only. Called against the
+live API and real accumulated data from every slice built this session: **the totals balance
+exactly** (10,420 total debit = 10,420 total credit across 8 accounts with real activity), which is
+a meaningful end-to-end sanity check that every journal entry posted across this entire multi-session
+project remained correctly double-entry balanced the whole way through. `nx run
+his-billing:build:development` clean, new `trial-balance-page` lazy chunk present. Browser
+click-through not attempted, same environment reason as the last four slices.
+
+**Not** part of this slice: Balance Sheet, Income Statement/P&L, Cash Flow Statement, Statement of
+Changes in Equity, Retained Earnings, comparative/period-over-period/year-over-year reports (all
+still spec §6, all still Not Started), General Ledger/Account Ledger/Account Statement drill-down
+views, and any of Step 17's broader Reporting Engine (§68-77) beyond this one statement.
+
+## Vertical slice done end-to-end: Balance Sheet + Income Statement
+
+The sixteenth slice: the next two Financial Statements (spec §6), landed together since both are
+literally the same underlying per-account activity Trial Balance already computes -- just filtered
+to a subset of account types and each balance re-signed onto its own natural (positive-when-healthy)
+side instead of a raw debit-minus-credit figure.
+
+- **Extracted `PeriodToDateActivity`**, an internal shared calculator, out of what was previously
+  `GetTrialBalanceQueryHandler`'s own logic -- with a *third* consumer now needing the identical
+  "cumulative Posted+Reversed activity per account since fiscal-year start" computation, repeating
+  it a third time would have violated this project's own no-duplication convention. All three
+  handlers (Trial Balance, refactored to use it too, plus the two new ones) now just call
+  `PeriodToDateActivity.ComputeAsync` and shape their own DTO from the same per-account totals.
+- **`GetBalanceSheetQueryHandler`**: splits into Assets / Liabilities / Equity sections. Each
+  account's `Balance` is shown on its own natural side (Assets: debit-minus-credit; Liabilities/
+  Equity: credit-minus-debit) so a healthy account of that type reads as a positive number, matching
+  how a real Balance Sheet presents figures rather than a raw signed total.
+- **`GetIncomeStatementQueryHandler`**: splits into Revenue / Expenses, `NetIncome = TotalRevenue -
+  TotalExpenses`. Unlike the Balance Sheet, "cumulative since fiscal-year start" is exactly correct
+  here, not a gap -- Revenue/Expense are temporary/nominal accounts that reset every fiscal year in
+  real accounting (via period-end closing, spec §116-119, which this system doesn't build yet).
+- **A known, explicitly-documented limitation carried over from Trial Balance**: without a
+  period-end closing/rollforward process, a Balance Sheet's `Assets` won't equal `Liabilities +
+  Equity` until Net Income for the year is manually closed into Equity -- correct today (this
+  system only has one fiscal year of demo data), but would need Opening Balances (spec §5) for a
+  real multi-year deployment. The frontend Balance Sheet page shows this gap directly, labeled as
+  "Unclosed Net Income" rather than presenting it as an error.
+- **Frontend**: two new screens (Balance Sheet, Income Statement) mirroring the Trial Balance
+  screen's fiscal year/period picker shell -- section tables with a totals row each, and (Balance
+  Sheet only) a footer comparing Assets against Liabilities+Equity with a Balanced/Unclosed-Net-
+  Income tag.
+
+**A genuinely satisfying real-data cross-check, not just a unit test**: called live against the
+same accumulated demo data Trial Balance was verified against. Balance Sheet showed `Assets =
+2510`, `Liabilities = 510`, `Equity = 0` -- an apparent gap of exactly `2000`. Income Statement,
+called separately, showed `Net Income = 2000` (`Revenue 2670 - Expenses 670`) -- an exact match,
+confirming the "unclosed Net Income" limitation is real and correctly explains the gap rather than
+masking an actual bug, and that both new reports and the underlying `PeriodToDateActivity`
+extraction are internally consistent with each other and with Trial Balance.
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 565/565 unchanged; Application
+490/490 -- 4 new, plus the existing 6 Trial Balance tests re-verified unchanged after the
+`PeriodToDateActivity` refactor). No migration -- reads existing tables only. `nx run
+his-billing:build:development` clean, new `balance-sheet-page` and `income-statement-page` lazy
+chunks present. Browser click-through not attempted, same environment reason as the last five
+slices.
+
+**Not** part of this slice: Cash Flow Statement, Statement of Changes in Equity, Retained Earnings,
+comparative/period-over-period/year-over-year reports, General Ledger/Account Ledger/Account
+Statement drill-down views, and Opening Balances (spec §5) / Period-End Closing (§116-119) -- the
+actual fix for the Balance Sheet's documented limitation, still a separate, larger undertaking.
+
+## Vertical slice done end-to-end: Customer/Supplier Advance Refunds (Refund Engine, scoped)
+
+The seventeenth slice: spec §81's Refund Engine, scoped down to the one piece that's reachable
+without new domain modeling -- paying a previously-recorded advance's remaining credit back out as
+cash instead of ever applying it to an invoice. `CustomerPayment.Cancel`'s own doc comment has said
+"Not a refund (spec §81 Refund Engine)" since the Payment Cancellation slice, so this was a planned
+gap, not a new idea. Full-blown Sales Return / Purchase Return (also listed in §81) are out of scope
+-- they need an actual returns workflow against posted invoices, a materially bigger feature.
+
+- **`CustomerPaymentRefund`/`SupplierPaymentRefund`** (new child entities, mirroring
+  `CustomerPaymentCreditApplication`'s shape): record which cash account the money went out through
+  and how much. Deliberately a THIRD sibling collection alongside `Allocations` and
+  `CreditApplications`, not a variant of either -- an application draws credit down into a
+  receivable/payable, a refund draws it down out of the business as cash, and (like the
+  Allocations/CreditApplications split before it) each posts its own independent Journal Entry that
+  `Cancel` doesn't know how to unwind, so `Cancel` now also rejects once any `Refunds` exist.
+- **`RemainingCredit`** extended to `UnappliedAmount - CreditApplications.Sum - Refunds.Sum`, so a
+  payment's available credit correctly reflects both ways it can be drawn down.
+- **`RefundCustomerCreditCommand`/`RefundSupplierCreditCommand`**: mirror `ApplyCustomerCredit`/
+  `ApplySupplierCredit` exactly, swapping "settle an invoice" for "pay cash out." AR posts Dr the
+  advance account, Cr the caller-chosen cash account (reversing the advance's own Dr Cash/Cr Advance
+  entry); AP posts the opposite (Dr Cash, Cr the advance account) -- same debit/credit mirroring
+  convention as every AR/AP pair before it. Reused the existing `billing:customer-payments:write` /
+  `billing:supplier-payments:write` permissions, no new permission needed. Hit the same EF Core
+  Added-vs-Modified gotcha the Apply Credit slice hit and documented (adding a child to an
+  already-persisted aggregate needs an explicit `dbContext.CustomerPaymentRefunds.Add(...)` /
+  `SupplierPaymentRefunds.Add(...)` call to avoid a spurious concurrency exception) -- this time
+  recognized immediately from memory rather than re-diagnosed from scratch.
+- **A real bug caught by live curl verification, not by the test suite**: after building the domain
+  and command-handler side correctly (confirmed working via a fresh advance/refund/over-refund/
+  cancel-rejected round trip against the live API), the *list* endpoint's `remainingCredit` field
+  still showed the pre-refund amount. Root cause: `ListCustomerPaymentsQueryHandler`/
+  `ListSupplierPaymentsQueryHandler` `.Include()` the `Allocations` and `CreditApplications`
+  navigations for the exact same reason -- `RemainingCredit` is computed by reading the entity's own
+  private backing fields, and an EF query that doesn't `Include` a collection silently loads it as
+  empty rather than erroring, so the computed property quietly returns a wrong, too-high number
+  instead of failing loudly. Neither list handler's test suite had *any* `RemainingCredit` assertion
+  before this slice, meaning the identical gap already existed for `CreditApplications` and had
+  never been caught. Fixed by adding `.Include(p => p.Refunds)` to both list handlers, and added a
+  regression test to each list handler's test file (an advance with a refund issued, asserting the
+  DTO's `RemainingCredit` nets it out) precisely so this class of "list handler doesn't Include a
+  collection a computed property depends on" bug gets caught by `dotnet test` next time, not by a
+  live curl call.
+- **Verified for real**: `dotnet build`/`dotnet test` clean (Domain 572/572 -- 7 new; Application
+  501/501 -- 11 new: 4 AR refund-handler tests, 3 AP refund-handler tests, 2 cancel-blocked-by-
+  refund tests, 2 list-handler regression tests for the bug above). Migration `AddPaymentRefunds`
+  applied against the live Postgres database (`CustomerPaymentRefunds`/`SupplierPaymentRefunds`
+  tables confirmed present via `psql`). Full live round trip against the running API on both AR and
+  AP: recorded a real advance, refunded part of its credit, confirmed the posted Journal Entry's
+  debit/credit lines matched the expected direction exactly, confirmed the list endpoint's
+  `remainingCredit` reflected the refund (300 = 500 - 200 on AR; 150 = 300 - 150 on AP) after the fix
+  above, confirmed over-refunding the remainder is rejected, and confirmed cancelling an advance
+  after a refund was issued against it is now rejected (`CustomerPayment.HasRefunds` /
+  `SupplierPayment.HasRefunds`). `nx run his-billing:build:development` clean, both payment screens
+  gained a "Refund Credit" card alongside "Apply Existing Credit," and the advance card's stale "not
+  supported yet" copy (predating the Apply Credit slice) was corrected while in the area.
+- Browser click-through not attempted, same environment reason as the last six slices. Test data
+  from the live verification (one AR advance/refund pair, one AP advance/refund pair) was left in
+  place rather than deleted -- consistent with every prior slice's live-verification data this
+  session, these are real, correctly-posted ledger entries with no delete path (only `Cancel`, which
+  is now correctly rejected for these specific records), not disposable scratch rows.
+
+**Not** part of this slice: Sales Return, Purchase Return, Overpaid/Refunded/Partially Refunded
+payment *statuses* (spec §79 lists these; this system still only has Posted/Cancelled), refunding a
+normal allocated payment (as opposed to unapplied advance credit) back to a customer/supplier, and
+any Recurring Transactions (§82) or further Refund Engine automation.
+
+## Vertical slice done end-to-end: Cash Flow Statement
+
+The eighteenth slice: the fourth and last of spec §6's simplest Financial Statements, and the one
+flagged as "notably harder" in the previous session's own notes -- it needs a way to classify
+activity by Operating/Investing/Financing that the existing five-value `AccountType` (Asset/
+Liability/Equity/Revenue/Expense) is too coarse to express on its own, unlike Trial Balance/Balance
+Sheet/Income Statement which all read straight off it.
+
+- **New Account metadata**: `Account.IsCashAccount` (marks a cash/bank account) and
+  `Account.CashFlowCategory` (nullable `Operating`/`Investing`/`Financing`, for a *non-cash*
+  account's activity) -- mutually exclusive by construction (`Account.Create`/`Reclassify` both
+  throw if both are set). Added as optional trailing parameters on `Account.Create` (so new accounts
+  can be tagged at creation, same precedent as `CustomerPayment.Create`'s `unappliedAmount`), plus a
+  new `ReclassifyAccountCashFlowCommand` (mirroring `SetAccountActiveCommand`'s shape) so accounts
+  created in every *prior* session -- including the "Cash" account this whole project's demo data
+  has been posting through since session one -- can be retroactively tagged without recreating them.
+- **Direct-method classification, not indirect**: rather than reconciling Net Income to cash via
+  working-capital adjustments (the indirect method most real-world statements use, which needs
+  Accounts Receivable/Payable *changes* and non-cash add-backs like depreciation this system doesn't
+  model yet), this classifies actual cash-touching Journal Entry lines directly. For any entry that
+  has at least one line on an `IsCashAccount` account, every *other* line's `(Credit - Debit)`
+  contributes exactly the cash-equivalent amount to its own `CashFlowCategory` section --
+  double-entry guarantees this reproduces the true cash movement without needing to pair specific
+  debit/credit lines up, even when an entry has several lines on either side. An entry with no cash
+  line at all (a pure accrual) contributes nothing, and an inter-cash-account transfer (e.g. Cash to
+  Bank) correctly nets to zero and appears in no category, since both its lines are cash accounts.
+  An account nobody has tagged with a category yet still shows up, in an Uncategorized section,
+  rather than being silently dropped and quietly breaking the reconciliation below.
+- **Refactored `PeriodToDateActivity`** into a shared `ResolvePeriodAsync` (fiscal year + period +
+  the cumulative-since-fiscal-year-start posted/reversed entry ids) that `ComputeAsync` now calls
+  internally, plus a new direct consumer in `GetCashFlowStatementQueryHandler` that needs raw
+  per-entry line detail instead of `ComputeAsync`'s per-account totals -- the same "extract once a
+  differently-shaped consumer appears" precedent as last time, not a rewrite of the existing three
+  statements' behavior.
+- **`BeginningCash` is always zero**, the same documented gap as the Balance Sheet's unclosed Net
+  Income: no Opening Balances (spec §5) or period-end closing (§116-119) exist yet, so there's
+  nothing to carry forward from a prior period. Correct for this system's single fiscal year of
+  data; wrong the moment a second one needs a real beginning balance.
+- **Frontend**: a new Cash Flow Statement screen (Operating/Investing/Financing/Uncategorized
+  sections, each with a subtotal, plus a Net Change in Cash / Beginning Cash / Ending Cash
+  reconciliation footer), and the Chart of Accounts screen gained cash-flow classification controls
+  -- an "Is cash account" checkbox and category picker on the New Account form, plus an inline
+  checkbox + picker per row in the accounts table so every account created in a *previous* session
+  can be retagged without a dedicated dialog.
+
+**A genuinely convincing live cross-check, the same pattern as the Balance Sheet/Income Statement
+slice**: tagged the real "Cash" account this whole project's demo data has been posting through
+since session one, tagged a couple of existing accounts (Accounts Payable, Sales Revenue) as
+Operating, created two new accounts (Equipment tagged Investing, Bank Loan tagged Financing) and
+posted one real transaction through each. Called live against the full accumulated multi-session
+dataset: the Cash Flow Statement's `EndingCash` came back as **2320.00**, matching the Balance
+Sheet's own Cash line balance **exactly** -- and the four section subtotals (-350 Operating, -400
+Investing, +800 Financing, +2270 Uncategorized) summed to exactly **2320.00** too, proving the
+classification lost or double-counted nothing across every journal entry ever posted this session,
+not just a hand-built test fixture.
+
+**Verified for real**: `dotnet build`/`dotnet test` clean (Domain 576/576 -- 4 new; Application
+503/503 -- 2 new, including a reconciliation assertion mirroring the live cross-check above).
+Migration `AddAccountCashFlowClassification` applied to the live Postgres database. Confirmed via
+live curl: creating an account as both a cash account and categorized is rejected (`Account.Invalid`);
+requesting a non-existent fiscal period is rejected (`CashFlowStatement.PeriodNotFound`). `nx run
+his-billing:build:development` clean, new `cash-flow-statement-page` lazy chunk present, existing
+`account-list-page` chunk grew with the new classification controls.
+
+**Not** part of this slice: the indirect method (Net Income reconciliation via working-capital
+changes and non-cash add-backs like depreciation -- this system has neither yet), Statement of
+Changes in Equity, Retained Earnings, comparative/period-over-period/year-over-year reports, and
+Opening Balances (spec §5) / Period-End Closing (§116-119) -- the actual fix for `BeginningCash`
+always being zero, still a separate, larger undertaking shared with the Balance Sheet's own gap.
+
+## Vertical slice done end-to-end: AR/AP Aging Reports + Customer Credit Limit Enforcement
+
+The nineteenth slice: two long-flagged, small gaps closed together rather than one at a time, both
+named explicitly in this file's own roadmap notes for Step 9 (AR/AP) -- "no aging/credit-limit
+enforcement" -- and one of them (`Customer.CreditLimit`) had its own doc comment saying "is captured
+as master data only for now" since the very first AR session.
+
+- **AR/AP Aging**: every Posted/PartiallyPaid Sales/Purchase Invoice's remaining balance, bucketed
+  by days past its due date (`InvoiceDate + PaymentTermsDays`, using the customer's or supplier's
+  own terms) as of a given date -- Current, 1-30, 31-60, 61-90, 90+. Deliberately a *point-in-time
+  snapshot* keyed by a plain date, not a fiscal period, unlike every other report this session --
+  aging is inherently "as of today" (or any chosen date), not "cumulative since fiscal-year start,"
+  so reusing `PeriodToDateActivity` would have been the wrong shape entirely. No new domain
+  modeling needed: `PaymentTermsDays` already existed on both `Customer` and `Supplier` from the
+  first AR/AP sessions, just never used for anything until now.
+- **Customer Credit Limit Enforcement**: `PostSalesInvoiceCommandHandler` now sums a customer's
+  other outstanding (Posted/PartiallyPaid) invoice balances plus the invoice being posted, and
+  rejects if that total would exceed `Customer.CreditLimit` -- checked at Post time, not Create
+  time, since a Draft invoice doesn't extend real credit yet (mirroring how this system already
+  treats Draft as "not yet committed" everywhere else). AP has no equivalent: spec §13 Credit
+  Management is specifically about *extending* credit to customers, and `Supplier` has no
+  `CreditLimit` field to enforce in the first place. Chose zero-means-unlimited as the convention
+  (documented on `Customer.CreditLimit` itself) rather than zero-means-no-credit-at-all, since every
+  customer created before this slice defaults to zero and a stricter reading would have silently
+  frozen every existing customer's invoicing the moment this shipped.
+- **Verified for real**: `dotnet build`/`dotnet test` clean (Domain 576/576 unchanged -- no domain
+  changes; Application 511/511 -- 8 new: 3 credit-limit enforcement tests including a "combined with
+  an already-outstanding invoice" case, 3 AR aging bucket tests, 2 AP aging bucket tests). Hit and
+  fixed a real, unrelated test-fixture bug along the way: an existing invoice-number factory pattern
+  (`id => $"INV-{id:N}"[..8]`) collided across multiple invoices in one test run -- `Guid.CreateVersion7()`'s
+  time-ordering means the first few hex characters are identical for any two GUIDs created within
+  the same multi-week window, so truncating that early was never actually safe once a test created
+  more than one invoice; switched to the untruncated factory already used safely elsewhere. No
+  migration needed for this slice -- both features only read/aggregate data that already existed.
+  Live verification against the real accumulated dataset: AR Aging's total (530) matched the exact
+  sum of Acme Corp's two outstanding invoice balances pulled independently from the Sales Invoices
+  list; created a new low-limit customer, posted one invoice within their limit successfully, then
+  confirmed a second invoice that would combine to exceed it was rejected with the exact expected
+  message. `nx run his-billing:build:development` clean, two new `ar-aging-page`/`ap-aging-page`
+  lazy chunks present.
+- Browser click-through not attempted, same environment reason as the last eight slices.
+
+**Not** part of this slice: AP has no credit-limit concept (by spec design, not an oversight -- see
+above), Overpaid/Refunded aging buckets (this system still only tracks Posted/PartiallyPaid/Paid,
+not a partial-overpayment state), a configurable bucket scheme (the four 30-day buckets are
+hardcoded), and any UI warning shown *before* posting (the rejection only surfaces once Post is
+actually attempted).
+
+## Vertical slice done end-to-end: Customer Credit Notes / Supplier Debit Notes
+
+The twentieth slice: spec §10/§14's Customer Credit Notes and Supplier Debit Notes -- a non-cash
+reduction of an invoice's balance for a goodwill adjustment, pricing correction, or similar reason
+no money changes hands for. Picked as the next small, already-named gap in the same spirit as the
+last two slices, once the Cash Flow/indirect-method and Step 10/11 candidates were confirmed too
+large for one slice again.
+
+- **`SalesInvoice.AmountCredited`/`PurchaseInvoice.AmountCredited`** (new fields): `Balance` is now
+  `Amount - AmountPaid - AmountCredited` -- a *second*, independent way to reduce what's owed,
+  tracked separately from `AmountPaid` because only one of them represents real cash entering the
+  business. `ApplyCreditNote`/`ApplyDebitNote` mirror `ApplyPayment`'s validation and status
+  transitions exactly (Posted/PartiallyPaid only, overpay-style rejection, Paid once the balance
+  reaches zero) -- deliberately reusing the existing Paid/PartiallyPaid statuses rather than adding
+  a "Written Off" one, since this system has no such status anywhere yet.
+- **`CustomerCreditNote`/`SupplierDebitNote`** (new top-level entities, mirroring `CustomerPayment`'s
+  shape): each posts its own two-line Journal Entry -- AR: Dr the invoice's own revenue account, Cr
+  its receivable account; AP: Dr the invoice's payable account, Cr its expense account (the mirror
+  image, same convention every AR/AP pair this session has followed). No cancellation in this first
+  slice, the same scoping precedent `RecordCustomerPaymentCommand` set before `CancelCustomerPaymentCommand`
+  existed.
+- **`SalesInvoiceDto`/`PurchaseInvoiceDto`** gained `AmountCredited` and a directly-exposed `Balance`
+  field (computed in the EF projection itself, `Amount - AmountPaid - AmountCredited`) so the
+  frontend's Balance column and the AR/AP Aging reports -- which already just read `invoice.Balance`
+  -- picked up credit/debit notes automatically, with no changes needed to the Aging handlers at all.
+- **Frontend**: both invoice list pages gained an "Issue Customer Credit Note" / "Issue Supplier
+  Debit Note" card (shown only when at least one Posted/PartiallyPaid invoice exists), mirroring the
+  Apply Credit/Refund Credit cards' shape on the payment pages -- select invoice, amount, optional
+  description.
+- **Verified for real**: `dotnet build`/`dotnet test` clean (Domain 585/585 -- 9 new; Application
+  518/518 -- 7 new). Migration `AddCreditDebitNotes` applied to the live Postgres database. Full live
+  round trip on both AR and AP against the running API: issued a real credit note against an
+  outstanding invoice, confirmed the posted Journal Entry's debit/credit lines matched the expected
+  accounts and direction exactly (Dr Sales Revenue / Cr Accounts Receivable), confirmed the AR Aging
+  report's total for that customer dropped by exactly the credit note amount (530 → 490) with zero
+  other changes -- proof `Balance`'s three-way split is internally consistent everywhere it's read,
+  not just where it was written. Repeated for AP (debit note reduced a payable balance from 50 to 30,
+  AP Aging total dropped from 200 to 180 exactly) and confirmed over-crediting past the remaining
+  balance is rejected. `nx run his-billing:build:development` clean, both invoice screens gained
+  their new card.
+- Browser click-through not attempted, same environment reason as the last nine slices.
+
+**Not** part of this slice: cancelling/reversing a credit or debit note once issued, Sales Return /
+Purchase Return (the actual physical-goods-returned workflow spec §81 also lists, needing inventory
+integration), and a dedicated list/ledger view of credit and debit notes on their own (they're
+visible today only through their effect on the invoice's `AmountCredited`/`Balance` and through the
+Journal Entries list).
+
+## Vertical slice done end-to-end: Credit/Debit Note Cancellation
+
+The twenty-first slice: closes the one gap the previous slice explicitly deferred -- cancelling a
+mistakenly-issued Customer Credit Note or Supplier Debit Note, mirroring `CancelCustomerPaymentCommand`'s
+shape exactly, plus the small list endpoints needed to make Cancel actually reachable from the UI.
+
+- **`CustomerCreditNoteStatus`/`SupplierDebitNoteStatus`** (new enums, Posted/Cancelled, mirroring
+  `CustomerPaymentStatus`) and a `Cancel()` domain method on each note entity.
+- **`SalesInvoice.UndoCreditNote`/`PurchaseInvoice.UndoDebitNote`** (new domain methods, mirroring
+  `UndoPayment`): reverse the note's Journal Entry and roll `AmountCredited` back down.
+- **A real bug caught and fixed while writing `UndoCreditNote`**: `UndoPayment`'s existing status
+  logic (`Status = AmountPaid == 0 ? Posted : PartiallyPaid`) silently assumed `AmountPaid` was the
+  *only* thing that could make Balance less than Amount -- true when it was written, but wrong now
+  that `AmountCredited` also reduces Balance independently. A payment cancelled while a credit note
+  is still outstanding on the same invoice would have wrongly reported `Posted` (nothing owed at
+  all) instead of `PartiallyPaid`. Fixed both `UndoPayment` methods to check `Balance == Amount`
+  instead, and added a regression test for exactly this combined scenario on both AR and AP.
+  `ApplyPayment`/`ApplyCreditNote` were already correct (they already compared against `Balance`,
+  not a single field), so only the two `Undo*` methods needed the fix.
+- **`ListCustomerCreditNotesQuery`/`ListSupplierDebitNotesQuery`** (new, per-invoice): the smallest
+  possible read surface needed to make Cancel usable at all without building the full ledger view
+  the previous slice deliberately deferred -- a flat list of one invoice's notes, not a standalone
+  screen.
+- **A subtle migration-safety catch**: the new `Status` column's naive default (`""`) would have
+  been unparseable back into the enum for the two real Customer Credit Note / Supplier Debit Note
+  rows this session's own live verification had already created in the database -- caught before
+  applying, fixed the migration to default existing rows to `"Posted"` (the only status that could
+  have existed before Cancelled was invented), confirmed via `psql` after applying that both
+  pre-existing rows read back correctly.
+- **Verified for real**: `dotnet build`/`dotnet test` clean (Domain 593/593 -- 8 new, including the
+  `UndoPayment` regression tests; Application 527/527 -- 9 new). Migration
+  `AddCreditDebitNoteCancellation` applied to the live Postgres database. Full live round trip on
+  both AR and AP: cancelled the exact same credit note and debit note this session had issued in the
+  previous slice, confirmed the reversal Journal Entry's lines were the exact debit/credit swap of
+  the original, confirmed the invoice's `Balance` returned to its pre-note value, confirmed AR/AP
+  Aging's totals for those accounts returned to *exactly* their pre-note values (530 and 200,
+  matching the numbers from before the previous slice's live verification ever ran), and confirmed a
+  second cancel attempt on the same note is rejected. `nx run his-billing:build:development` clean,
+  both invoice screens' credit/debit-note cards now show the invoice's existing notes with a Cancel
+  button per Posted one.
+- Browser click-through not attempted, same environment reason as the last ten slices.
+
+**Not** part of this slice: a dedicated credit/debit note ledger screen independent of an invoice
+(still reachable only from the invoice that has the ones in question), and Sales Return / Purchase
+Return (still needs inventory integration, unchanged from the previous slice's note).
+
+## Vertical slice done end-to-end: AR/AP Reconciliation (Subledger to GL)
+
+The twenty-second slice: spec §88 Subledger to GL Reconciliation, the one AR/AP gap the previous
+session's own notes said didn't need new architecture -- an internal-control report, not a new
+domain feature, so it only reads data every prior slice this session already produces correctly.
+
+- **Deliberately unbounded by fiscal period**, unlike every other report this session (Trial
+  Balance/Balance Sheet/Income Statement/Cash Flow all take a period, AR/AP Aging take an "as of"
+  date): both sides of a reconciliation need the *same* cutoff to mean anything, and a Sales
+  Invoice's running `AmountPaid`/`AmountCredited` totals have no per-transaction date trail that
+  would let a *past* cutoff be reconstructed correctly. "Right now" is the only cutoff where the
+  subledger side is actually meaningful without a bigger redesign, so that's what this compares --
+  documented explicitly as the deliberate scope, not silently assumed.
+- **`GetArReconciliationQueryHandler`/`GetApReconciliationQueryHandler`**: for each Accounts
+  Receivable/Payable account actually used on an invoice, sums the AR/AP subledger (every Posted/
+  PartiallyPaid invoice's current `Balance`, grouped by account) and separately sums that same
+  account's own cumulative GL balance (every Posted/Reversed Journal Entry line ever posted to it) --
+  the two numbers should always match if every payment, credit note, and debit note posted through
+  the commands this session already built, rather than a manual/out-of-band Journal Entry.
+  Materializes-then-aggregates-in-memory rather than a SQL-translated `GroupBy`, the same defensive
+  pattern every other reporting handler this session uses. AP's GL side uses Credit-minus-Debit
+  (matching a liability's natural side) where AR's uses Debit-minus-Credit, mirroring the identical
+  asset/liability sign-convention split from the Balance Sheet slice.
+- **Tests deliberately prove the report catches a real break, not just a trivial always-zero
+  result**: each side has one test with a normal invoice+payment (reconciles to exactly zero) and a
+  second test with a manual Journal Entry that touches the receivable/payable account directly
+  without going through `ApplyPayment` -- exactly the kind of drift this report exists to catch --
+  asserting the exact non-zero `Difference` that produces.
+- **Frontend**: two new screens (AR/AP Reconciliation), each a single always-current table (no
+  period picker, just a Refresh button) with a green/red tag per account and on the grand total.
+- **Verified for real**: `dotnet build`/`dotnet test` clean (Domain 593/593 unchanged -- no domain
+  changes, this is a pure read; Application 531/531 -- 4 new). No migration needed. Live verification
+  against the full multi-session accumulated dataset was the most convincing capstone check this
+  session has produced: **both AR (680.00 = 680.00) and AP (200.00 = 200.00) reconciled to exactly
+  zero difference**, proving every invoice, payment, refund, credit note, and debit note posted
+  across this entire session -- roughly twenty vertical slices' worth of activity -- kept the
+  subledger and GL in perfect sync the whole way through. Then posted a manual Journal Entry
+  directly against the AR control account (bypassing every proper command) and confirmed the report
+  immediately surfaced the exact 15.00 discrepancy; reversed that entry afterward and confirmed the
+  reconciliation returned to zero, leaving no artificial break behind. `nx run
+  his-billing:build:development` clean, two new lazy chunks present.
+- Browser click-through not attempted, same environment reason as the last eleven slices.
+
+**Not** part of this slice: reconciling *as of* a specific past date (only "right now" is
+supported, documented as a deliberate scope decision above), Inventory/Fixed Asset/Bank/Tax
+reconciliation (the other four differences spec §115's Reconciliation Center dashboard lists,
+none of those subledgers exist yet), and a combined dashboard view (AR and AP are two separate
+screens, not one Reconciliation Center).
+
+## Vertical slice done end-to-end: Statement of Changes in Equity
+
+The twenty-third slice: with AR/AP's own gap list essentially exhausted, picked up spec §6's
+Statement of Changes in Equity -- reachable the same way Cash Flow Statement was, by extending the
+existing `PeriodToDateActivity`-based reporting family rather than needing FX or inventory work.
+
+- **Deliberately separates `EquityAccounts` (each Equity account's own cumulative GL activity,
+  cumulative-since-fiscal-year-start like Balance Sheet/Income Statement) from `NetIncomeForPeriod`**,
+  rather than folding Net Income into an Equity account the way a real close would: this system has
+  no period-end closing process yet (spec §116-119) to actually perform that transfer, the exact
+  same documented gap the Balance Sheet's own "Unclosed Net Income" tag already carries. Rather than
+  silently ignoring the gap, this statement makes it explicit with two totals side by side --
+  `TotalEndingEquity` (what the raw Equity accounts show today, identical to the Balance Sheet's own
+  Equity section) and `ImpliedEndingEquityIfClosed` (what it would become if Net Income were
+  actually closed into Equity, i.e. `TotalEndingEquity + NetIncomeForPeriod`).
+  `BeginningBalance` is always zero per account, the same Opening-Balances gap (spec §5) as every
+  other statement.
+- Deliberately did **not** try to generalize the `BuildSection`-shaped helper duplicated across
+  `GetBalanceSheetQueryHandler`/`GetIncomeStatementQueryHandler` into a shared abstraction for this
+  third, differently-shaped consumer -- the actual computation is a five-line LINQ `Where`/`Select`/
+  `Sum`, and forcing a shared generic method across three different DTO shapes would be more
+  machinery than the problem needs.
+- **Verified for real**: `dotnet build`/`dotnet test` clean (Domain 593/593 unchanged -- pure read;
+  Application 533/533 -- 2 new). No migration needed. Live verification tied together three
+  Financial Statements and the fundamental accounting equation in one pass: created a real Equity
+  account (this system had none anywhere in its multi-session demo data until now) and posted an
+  owner-contribution entry, then confirmed `TotalEndingEquity` (800.00) matched the Balance Sheet's
+  own `TotalEquity` exactly, and that `Assets (4560.00) = Liabilities (1610.00) + Equity (800.00) +
+  Unclosed Net Income (2150.00)` held exactly -- proof this new statement, the Balance Sheet, and
+  the Income Statement all agree with each other and with double-entry itself. `nx run
+  his-billing:build:development` clean, new `statement-of-changes-in-equity-page` lazy chunk
+  present.
+- Browser click-through not attempted, same environment reason as the last twelve slices.
+
+**Not** part of this slice: Retained Earnings as its own tracked account/statement (spec §6 lists it
+separately; without period-end closing there's nothing to retain yet), and any actual closing
+entries -- this statement explains the unclosed-Net-Income gap, it doesn't fix it.
+
+## Vertical slice done end-to-end: Bank Accounts (Deposits / Withdrawals / Transfers)
+
+The twenty-fourth slice, and the first to leave AR/AP's own family of reports: with the roadmap's
+Phase 2 Inventory accounting-integration step (§22-27) needing invasive changes to a different,
+actively-developed module's core ledger entity (`InventoryTransaction`, owned by a separate branch's
+recent correctness/security pass per `docs/backend/2026-08-25-refactor-and-branch-merges.md`) rather
+than a Billing-only change, picked up Cash/Bank (spec §28-35) instead -- squarely inside Billing's
+own domain, next in the Phase 2 sequence, and with zero prior Cash/Bank code to conflict with.
+Scoped to a first, well-bounded piece: Bank Accounts and the three transaction types that touch the
+GL directly (Deposit/Withdrawal/Transfer), not the full §28-35 surface.
+
+- **`BankAccount` is a subledger master entity linked to a GL `Account`**, the same shape Customer/
+  Supplier already use above AR/AP -- the application layer enforces the linked account is an
+  active, posting, `IsCashAccount`-flagged account (and not already claimed by another bank account)
+  at creation time, the same division of responsibility `Account`'s own posting-account check
+  follows.
+- **`BankTransaction` is an immutable per-account ledger row, not a mutable balance** -- a bank
+  account's running balance is whatever its linked GL `Account` shows in the Trial Balance,
+  consistent with this session's "derive, don't store" precedent (`StockBalance`'s own doc comment
+  in Inventory). `BankTransaction` exists purely as an audit/display trail (number, type, amount,
+  counterparty account, the Journal Entry it belongs to), the same role `CustomerPayment` plays
+  alongside its own auto-posted Journal Entry.
+- **A Transfer posts one Journal Entry but two `BankTransaction` rows** (`TransferOut` on the source,
+  `TransferIn` on the destination), both pointing at the same `JournalEntryId` -- so each bank
+  account's own transaction history reads correctly in isolation without needing to know it was part
+  of a transfer. Deposit/Withdrawal's other side is an arbitrary caller-chosen GL account (offset
+  account); Transfer's other side is always another bank account's own GL account -- enforced by
+  looking up both `BankAccount`s rather than accepting a raw account id for the destination.
+  Deliberately re-added a same-account guard directly in the handler (not just the FluentValidation
+  rule) after realizing the handler-level test would otherwise pass without one -- the same
+  belt-and-suspenders shape `RecordCustomerAdvanceCommandHandler`'s own `SameAccount` check already
+  follows.
+- **No cancellation yet** for any of the three transaction types (unlike Customer/Supplier Payments'
+  `Cancel`) -- recording one is itself the source financial event the same way a payment is, and
+  Cancel is a natural, cheap follow-up once a real need for it shows up here; noted directly in
+  `BankTransaction`'s own doc comment rather than silently omitted.
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 605/605 (12 new), Application 548/548 (15 new), covering the domain invariants plus each
+  handler's success path (balanced JE, correct DTOs) and failure paths (inactive/missing accounts,
+  non-cash GL account, GL account already claimed, closed fiscal period, same-account transfer).
+  Migration `AddBankAccounts` applied to the live database (two brand-new tables, no existing-row
+  default-value concern); `dotnet ef migrations has-pending-model-changes` confirms the model and
+  database agree. `nx run his-billing:build:development` clean, new `bank-account-list-page` lazy
+  chunk present. Live end-to-end against the running API: created a second cash-flagged GL account
+  (`1020` Bank -- Payroll) and two `BankAccount`s over it and the existing `1010` Cash account,
+  posted a $5,000 deposit (offset Sales Revenue), a $200 withdrawal (offset Office Supplies
+  Expense), and a $1,000 transfer between the two bank accounts, then confirmed each side's
+  transaction history shows the correct type/counterparty/shared journal entry id and that the
+  Trial Balance still balances (20,070.00 = 20,070.00) with `1010`/`1020` reflecting exactly the
+  expected net movement.
+- Browser click-through not attempted, same environment reason as the last thirteen slices; left the
+  demo bank accounts/transactions in place as real, working example data (consistent with every
+  prior slice's live-verification postings still visible in this session's Trial Balance today),
+  rather than an unreachable rollback.
+
+**Not** part of this slice: Petty Cash (§29), Cash Boxes/Cashier Sessions/Cash Reconciliation (§30),
+IBAN/SWIFT validation beyond free-text fields, Treasury/Cash Position/Forecasting (§32), Cheques
+(§33), and Bank Reconciliation / Bank Statement Import (§34-35) -- each is its own follow-up slice on
+top of the `BankAccount` foundation this one lays down.
+
+## Vertical slice done end-to-end: Bank Reconciliation (matching + adjusted-balance)
+
+The twenty-fifth slice, and the first of Bank Accounts' own documented follow-ups: matching a bank
+account's own `BankTransaction` history against a real bank statement (spec §34), the highest-value
+gap now that the ledger itself exists (an unreconciled bank account is close to useless in practice).
+
+- **`BankReconciliation` is a session aggregate, `BankStatementLine` its child** -- the exact
+  Allocations-on-a-parent shape `CustomerPayment` already established, right down to needing the
+  same `dbContext.<ChildSet>.Add(...)` workaround for EF inferring a newly-added child of an
+  already-persisted parent as `Modified` rather than `Added` when a line is added to an
+  already-saved reconciliation.
+- **Matching is one-to-one only** (spec §34 lists one-to-many/many-to-one too, e.g. several
+  transactions clearing as a single bank line) -- deliberately deferred; a unique filtered index on
+  `BankStatementLine.MatchedBankTransactionId` (`WHERE NOT NULL`) enforces at the database level that
+  a transaction can never be matched twice, with the application layer checking the same thing
+  first for a clean 409 instead of a raw constraint violation.
+- **`AdjustedBankBalance` uses the standard formula**: the statement's own ending balance, plus
+  deposits/transfers-in the books already show but the bank hasn't cleared yet (outstanding,
+  unmatched as of the statement date), minus withdrawals/transfers-out in the same boat. It's
+  compared against `BookBalance` -- the linked GL account's own running balance, summed straight
+  from `JournalEntryLine`s up to the statement date rather than trusted from anywhere else, the same
+  "derive, don't store" precedent `GetStockBalanceQueryHandler` and this session's other
+  reconciliation-shaped reports already follow (see `GetArReconciliationQueryHandler`'s identical
+  materialize-then-aggregate comment, reused verbatim here). `Difference` is the two, compared.
+- **`Complete` doesn't block on unmatched lines** -- an incomplete match is exactly what Difference
+  Detection/Bank Fees Detection/Missing Transaction Detection (§34) are *for*, not something worth
+  blocking a session over; the frontend surfaces it instead (a red-bordered Difference card, and a
+  confirm-to-proceed dialog if the user tries to complete with a nonzero difference anyway).
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 619/619 (14 new), Application 565/565 (17 new) including two tests that build a full
+  GL history via real posted `JournalEntry`s and assert the exact computed `BookBalance`/
+  `AdjustedBankBalance`/`Difference`, one proving zero when everything reconciles and one proving a
+  deliberately-wrong statement balance surfaces as a nonzero difference (the same "prove it catches
+  a real discrepancy" bar the AR/AP Reconciliation slice set). Migration `AddBankReconciliations`
+  applied to the live database (two brand-new tables). `nx run his-billing:build:development` clean,
+  new `bank-reconciliation-page` lazy chunk. Live end-to-end against the running API: a fresh GL
+  cash account and bank account (avoiding entanglement with this session's accumulated demo
+  history), three transactions (a $1,000 deposit, a $50 withdrawal, and a second $100 deposit
+  deliberately left off the statement), a reconciliation session with a $950 statement ending
+  balance and two matched lines, confirming `BookBalance` (1,050.00) = `AdjustedBankBalance`
+  (950.00 statement + 100.00 outstanding deposit) with `Difference` = 0.00 and the $100 transaction
+  correctly surfaced as the sole outstanding item; also confirmed live that re-matching an
+  already-matched transaction 409s, that `Complete` succeeds and is reflected in the session list,
+  and that adding a line to a Completed session correctly 400s.
+- Browser click-through not attempted, same environment reason as the last fourteen slices.
+
+**Not** part of this slice: one-to-many/many-to-one matching, automatic/suggested matching (spec
+§34 lists both -- this is manual-only), Bank Fees/Missing Transaction Detection as a distinct
+guided workflow (the unmatched-transactions list and nonzero Difference already surface the same
+information, just not with a dedicated "add the missing fee" shortcut), and Bank Statement Import
+(§35, CSV/OFX/bank API -- lines are entered one at a time by hand in this slice).
+
+## Vertical slice done end-to-end: Petty Cash (Fund / Expense / Replenish / Settle)
+
+The twenty-sixth slice, and Cash/Bank's own next self-contained follow-up (spec §29) -- a simpler
+piece than Bank Reconciliation in one respect (no matching workflow needed) but the first slice
+this session where the *timing* of GL posting is the interesting design decision, not the posting
+itself.
+
+- **An imprest fund, modeled the way one actually works**: `Fund`/`Replenishment`/`Settlement` post
+  a Journal Entry immediately (same shape as `BankAccount`'s Deposit/Withdrawal); `Expense`
+  deliberately posts nothing -- it's a voucher against the float that only reaches the GL once a
+  `Replenishment` reimburses it, `ExpenseAccountId` recording which GL expense account it'll be
+  charged to at that point. `PettyCashFund`/`PettyCashTransaction` otherwise mirror
+  `BankAccount`/`BankTransaction`'s subledger-over-a-GL-account shape exactly, right down to the
+  balance being derived (never stored) by summing the ledger.
+- **Replenish groups outstanding vouchers by expense account** -- one Journal Entry line per
+  distinct account (summed across however many vouchers used it), Cr the source account for the
+  total, then marks every reimbursed voucher with the resulting transaction's id
+  (`ReplenishmentTransactionId`, the same link-field shape `BankStatementLine.MatchedBankTransactionId`
+  already established). Replenishing with nothing outstanding is rejected rather than silently
+  posting a zero-amount entry.
+- **Settle requires every voucher already reimbursed** -- closing a fund with vouchers still
+  outstanding would leave them permanently unrecorded in the GL, so it's rejected with a count of
+  what's still owed rather than silently writing them off. Returns whatever cash remains to a
+  caller-chosen account and deactivates the fund; a fund settled at exactly zero balance (nothing
+  to return) skips posting an entry entirely rather than trying to post a zero-amount one.
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 635/635 (16 new), Application 576/576 (11 new) including a full-cycle integration test
+  that walks Fund -> two Expenses -> Replenish -> a third Expense -> a blocked Settle -> a second
+  Replenish -> a final Settle through the real handlers, asserting the derived balance and the exact
+  Journal Entry lines at each step (not just the end state). Migration `AddPettyCash` applied to the
+  live database (two brand-new tables). `nx run his-billing:build:development` clean, new
+  `petty-cash-page` lazy chunk. Live end-to-end against the running API: a fresh fund funded with
+  $500, two vouchers ($30 Office Supplies, $45 Travel) left unposted, replenished (confirmed the
+  Journal Entry carries exactly two expense-account debit lines totaling 75 and one bank credit
+  line), a third $20 voucher confirmed to block Settlement until reimbursed, then a final Replenish
+  and Settle bringing the fund's own balance to exactly $0.00 and the fund to `Inactive` --
+  cross-checked against the Trial Balance, which still balanced exactly (22,315.00 = 22,315.00)
+  with the Petty Cash account itself netting to $0.00 and the brand-new Travel Expense account
+  showing exactly $45.00.
+- Browser click-through not attempted, same environment reason as the last fifteen slices.
+
+**Not** part of this slice: Cash Boxes/Cashier Sessions (§30, a separate concept from an imprest
+fund), Custodian as a real Employee/AppUser link (`CustodianName` is free text, matching
+`BankAccount.BankName`'s own precedent), and enforcing `ImprestAmount` at Fund/Replenish time
+(informational only -- the caller decides how much to actually fund or replenish, the same
+"simplest correct" choice this session made for `Customer.CreditLimit`).
+
+## Vertical slice done end-to-end: Cheques (Incoming / Outgoing, full lifecycle)
+
+The twenty-seventh slice, and Cash/Bank's own next self-contained follow-up (spec §33) -- its own
+lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) rather than a workflow layered on Bank
+Reconciliation or Petty Cash, but the third slice in a row where *when* something posts to the GL
+is the real design decision, not the posting mechanics themselves.
+
+- **One `Cheque` entity, one shared `ChequeStatus` enum, two different meanings for the same first
+  state** -- `Recorded` means "already posted" for an Outgoing cheque (writing and handing one over
+  is itself the payment event, mirroring `BankTransaction`'s Withdrawal) but "not yet posted" for an
+  Incoming one (mirroring `PettyCashTransaction`'s Expense) until it's explicitly `Deposit`ed. Rather
+  than two parallel entities or two parallel status enums for what's otherwise the same lifecycle
+  shape, `JournalEntryId`'s presence (or absence) is the single source of truth for whether a given
+  cheque has reached the GL yet -- `Clear`/`Bounce` both check it directly rather than branching on
+  `Direction`.
+- **`Bounce` reverses whatever the original Journal Entry posted** (debit/credit swapped), the same
+  `JournalEntry.CreateReversal` + `MarkReversed` pair `CancelCustomerPaymentCommandHandler` already
+  established -- reused directly rather than re-derived. `Cancel` is the one method that has to
+  branch: if `JournalEntryId` is set
+  (an Outgoing cheque, always) a reversal is required; if it's null (an Incoming cheque cancelled
+  before ever being deposited) one must *not* be supplied, since there's nothing to reverse. One
+  method, one runtime check, rather than two separate `CancelPosted`/`CancelUnposted` methods.
+- **`JournalEntryId`/`ReversalJournalEntryId` are plain columns, not FK relationships** -- two
+  separate soft references to the same target type with no navigation property, the same choice
+  `JournalEntry`'s own `ReversedByJournalEntryId`/`ReversalOfJournalEntryId` already made; declaring
+  both as `HasOne<JournalEntry>()` risked an unnecessary EF Core ambiguity for zero real benefit over
+  the existing precedent.
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 655/655 (20 new), Application 586/586 (10 new) covering both directions' full lifecycle
+  through the real handlers (Issue/Clear, Issue/Bounce, Issue/Cancel, Record/Deposit/Clear,
+  Record/Cancel-before-deposit, Record/Deposit/Bounce) plus the cross-direction guard failures
+  (depositing an Outgoing cheque, bouncing a never-posted Incoming one, cancelling a posted cheque
+  without reversal details, duplicate cheque numbers on one bank account). Hit and fixed a
+  test-only EF identity-map conflict along the way: reusing one `DbContext` across several
+  sequential handler calls in the same test (no HTTP-request boundary to give each a fresh context,
+  unlike production) left an entity tracked from an earlier `Add`/verification read, which a later
+  handler's `AsNoTracking` reload-then-`Update` then collided with -- fixed by clearing the change
+  tracker between steps, a test-fixture-only concern with no production implication. Migration
+  `AddCheques` applied to the live database (one brand-new table). `nx run
+  his-billing:build:development` clean, new `cheque-page` lazy chunk. Live end-to-end against the
+  running API: issued a $350 outgoing cheque (confirmed it posted immediately, Dr Accounts Payable /
+  Cr Bank) and recorded a $600 incoming cheque (confirmed zero Journal Entries existed for it yet),
+  then deposited the incoming one (Dr Bank / Cr Sales Revenue) and bounced the outgoing one
+  (confirmed the reversal entry and that the original was marked Reversed) -- the Trial Balance
+  still balanced exactly (23,615.00 = 23,615.00) afterward.
+- Browser click-through not attempted, same environment reason as the last sixteen slices.
+
+**Not** part of this slice: one-to-many/many-to-one Bank Reconciliation matching against cheques
+specifically (a cheque's own `BankTransaction` counterpart doesn't exist yet -- Cheques and Bank
+Transactions are still two separate ledgers), Cheque Books/numbering ranges, and post-dated cheque
+reminders/scheduling (`DueDate` is captured and stored but nothing acts on it yet).
+
+## Vertical slice done end-to-end: Price Lists (Sales Pricing tier resolution)
+
+The twenty-eighth slice, and Step 11 Sales's first piece -- picked over continuing further into
+Cash/Bank's own smaller remaining candidates (Treasury/Forecasting, one-to-many bank matching, Bank
+Statement Import) since Cash/Bank's core surface was already reasonably complete after four slices
+(Bank Accounts, Bank Reconciliation, Petty Cash, Cheques), and because Price Lists (§17-18) is
+reachable without the Inventory *write*-path concern that blocks the rest of Sales/Purchasing
+(Quotation → Sales Order → Reservation → Delivery Note all need to reserve/move real stock).
+
+- **The first Billing entity to reference Inventory's own `Item`** -- read-only, via a plain FK
+  (`PriceListLine.ItemId` → `inventory.Items`), with zero changes to any Inventory file. This is a
+  fundamentally different risk profile from the Inventory-integration work this session already
+  deferred (see the Bank Accounts slice's own note): reading a stable, already-existing entity by id
+  from a brand-new Billing-owned table cannot collide with another team's in-flight work the way
+  modifying `InventoryTransaction`'s own signature would have. `IApplicationDbContext` already
+  exposes `DbSet<Item>` (every module's entities live in one shared context), so this required no
+  cross-project wiring -- just a normal EF relationship, confirmed by the generated migration
+  emitting a clean cross-schema FK (`billing.PriceListLines` → `inventory.Items`) with no changes to
+  Inventory's own migration history at all.
+- **One list, one currency** (spec §17's "Currency Pricing") rather than a currency per line --
+  a distinct list per currency (e.g. "Wholesale -- USD" vs "Wholesale -- EUR") is simpler to reason
+  about and matches how the spec's own example list names are already organized by audience, not
+  currency.
+- **Deterministic tier resolution, not first-match**: among however many `PriceListLine`s qualify
+  for a given item/quantity/date, `GetItemPriceQueryHandler` picks the one with the highest
+  qualifying `MinimumQuantity` (the deepest discount the order size earns), and among ties for that,
+  the most recently effective one (so a newer promotional line intentionally supersedes an older
+  base line covering the same quantity tier). Deliberately no overlap validation at write time --
+  the resolution order is what makes overlapping lines resolve correctly, the same way a real price
+  list built by hand over time would need to.
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 672/672 (17 new), Application 601/601 (15 new) including eight resolution-specific
+  tests that build a realistic four-tier price list (a base tier, two bulk-discount tiers, and a
+  date-bounded summer promotion) and assert the exact winning tier for eight different quantity/date
+  combinations, including the tie-break between a min-qty-0 promotion and a min-qty-0 base tier, and
+  proving a large order during the promotion window still resolves to the deeper bulk discount
+  rather than the promotion (`MinimumQuantity` always outranks recency). Migration `AddPriceLists`
+  applied to the live database (two brand-new tables). `nx run his-billing:build:development` clean,
+  new `price-list-page` lazy chunk -- including a small local `ItemLookupService` calling
+  Inventory's own unmodified `/inventory/items` endpoint for the item picker, the same
+  read-only-cross-module-consumption pattern the backend change follows. Live end-to-end against
+  the running API: created a real Item (category, unit of measure, item -- Inventory's first ever,
+  via its existing unmodified API) and a two-tier price list (10.00 base, 8.50 at 10+ units),
+  confirmed quantity 1 resolves to 10.00 and quantity 15 resolves to 8.50, and confirmed a
+  before-any-line date correctly 404s.
+- Browser click-through not attempted, same environment reason as the last seventeen slices.
+
+**Not** part of this slice: the Quotation → Sales Order → Reservation → Delivery Note → Sales
+Invoice pipeline (§16, needs Inventory stock reservation/movement -- the write-path concern this
+slice specifically avoided), Sales Representatives/Commission/Targets (§19, its own, unrelated
+follow-up), Customer-specific/Customer-Group pricing (§17 lists both; only list-level pricing
+exists so far, no per-customer override), and removing/updating an existing line (lines are
+append-only in this slice, matching how a real price list accumulates tiers over time rather than
+editing history).
+
+## Vertical slice done end-to-end: Sales Representatives (Revenue / Commission by Salesperson)
+
+The twenty-ninth slice, and Sales's second piece -- Price Lists' own "Not part of this slice" note
+flagged §19 as its immediate, unrelated follow-up, and like Price Lists, it needs no Inventory
+write integration (attribution is a pure Billing-side tag on a `SalesInvoice`).
+
+- **A salesperson is assigned after the fact, not baked into invoice creation** -- a new
+  `AssignSalespersonToSalesInvoiceCommand` sets (or clears, with a null id) `SalesInvoice.SalespersonId`,
+  the same after-the-fact-dimension pattern `Account.Reclassify` already established for Cash Flow
+  classification. This kept the blast radius on `SalesInvoice.Create` and its 14 existing call sites
+  at exactly zero -- the alternative (adding a `SalespersonId` parameter to `Create` itself) would
+  have touched every one of them for a dimension that, like cash-flow classification, usually gets
+  decided independently of when the invoice itself is drafted.
+- **Revenue by Salesperson only counts invoices that actually posted** (Posted/PartiallyPaid/Paid)
+  within one fiscal period -- a Draft isn't revenue yet, a Voided/Cancelled one never was. Commission
+  is a flat `CommissionPercentage` of that sum; Gross Profit by Salesperson (spec §19's other named
+  metric) is deliberately not built, since it needs a cost basis per invoice this system doesn't
+  have yet (Inventory Valuation, spec §235.Q's own Final Deliverable, itself blocked on the same
+  Inventory-write concern this whole Sales phase has been navigating around).
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 684/684 (12 new), Application 611/611 (10 new) including a revenue-arithmetic test that
+  builds a realistic eight-invoice mix (Draft, Posted, PartiallyPaid, Paid, Voided, Cancelled,
+  unattributed, and a different-fiscal-period invoice) and asserts the exact resulting sum (1,000
+  from three real invoices) and commission (100 at a 10% rate), proving every excluded case is
+  excluded for the right reason, not just that a number came back. Hit and fixed the same
+  invoice-number-truncation collision this session already root-caused once before (creating eight
+  `SalesInvoice`s in one test needs the untruncated number factory, not `[..8]`). Migration
+  `AddSalespeople` applied to the live database (a nullable `SalespersonId` column added to the
+  existing `SalesInvoices` table -- safe for existing rows, since null already means exactly
+  "unattributed"). `nx run his-billing:build:development` clean, new `salesperson-list-page` lazy
+  chunk, plus an inline salesperson picker added to the existing Sales Invoices list page. Live
+  end-to-end against the running API: created a salesperson at a 10% rate, assigned them to a real
+  $1,000 invoice, posted it, and confirmed performance showed exactly 1,000 revenue / 100 commission
+  -- then cleared the assignment and confirmed performance dropped back to exactly zero.
+- Browser click-through not attempted, same environment reason as the last eighteen slices.
+
+**Not** part of this slice: Sales Team/Territory rollups, tiered/rule-based Commission Rules (§19
+lists both; this slice is one flat rate per salesperson), Sales Targets/Target Achievement, and
+Gross Profit by Salesperson (needs Inventory Valuation, noted above).
+
+## Vertical slice done end-to-end: Fixed Assets (Depreciation)
+
+The thirtieth slice, and a fresh module pivot rather than a Sales/Cash-Bank follow-up -- chosen
+specifically because it has zero dependency on Inventory or on invoice line items (unlike the rest
+of Sales/Purchasing), continuing this session's running strategy of avoiding any change that would
+touch Inventory's own write path while it's owned by another actively-developed branch.
+
+- **Registering an asset posts no Journal Entry** -- the Fixed Asset Register only tracks an asset
+  for depreciation purposes; its acquisition is assumed already recorded elsewhere (a Purchase
+  Invoice or manual entry), the same reasoning an incoming `Cheque` stays unposted until actually
+  deposited. The first real GL event is a depreciation run.
+- **`MonthlyDepreciationAmount`, `AccumulatedDepreciation`, and `NetBookValue` are all derived, never
+  stored** -- `MonthlyDepreciationAmount` is a computed property on `FixedAsset`
+  (`(AcquisitionCost - ResidualValue) / UsefulLifeMonths`, rounded to 4 decimals);
+  `AccumulatedDepreciation`/`NetBookValue` are derived by summing the asset's own immutable
+  `DepreciationEntry` ledger, the same "derive, don't store" rule this session's other
+  subledger balances already follow.
+- **Straight-line only, deliberately** -- `DepreciationMethod` contains only `StraightLine`; spec
+  §38 also lists Declining Balance, Double Declining Balance, and Units of Production, left out
+  rather than added as enum values with no working calculation behind them.
+- **Depreciation amount is clamped to the residual value** -- `RunDepreciationCommandHandler` posts
+  `Math.Min(asset.MonthlyDepreciationAmount, remainingDepreciable)`, so the final run of an asset's
+  useful life never depreciates past its residual value even when `UsefulLifeMonths` doesn't divide
+  the depreciable base evenly. A DB-level unique index on `(FixedAssetId, PeriodEndDate)` backstops
+  the same-period-twice case at the database level, mirroring `BankStatementLine`'s unique filtered
+  index from the Bank Reconciliation slice.
+- **Dispose is a Write-Off only** (spec §37's simplest disposal) -- posts Dr Accumulated
+  Depreciation (if any), Dr a caller-chosen Loss on Disposal account for the remaining net book
+  value (if any), Cr the asset's own cost account for the full original cost; either debit line is
+  omitted if it would be zero. Sale/Revaluation/Impairment/Transfer/Split/Merge (the rest of §37)
+  are not built.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  703/703 (19 new: `FixedAssetTests` covering every `Create` validation path, the
+  `MonthlyDepreciationAmount` calculation with and without a residual value, and the
+  Active→Disposed transition plus re-dispose-throws; `DepreciationEntryTests` covering its own
+  `Create` validation), Application 614/614 (3 new: a full lifecycle test walking Create → nine
+  monthly depreciation runs on an 11000/2000-residual/9-month asset (proving the exact 1000/month
+  arithmetic, the same-period-twice rejection, the final run's clamp down to the 2000 residual
+  instead of overshooting, and the post-fully-depreciated rejection) → Dispose (asserting the exact
+  9000/2000/11000 JE amounts) → blocked re-dispose and blocked post-dispose depreciation; plus
+  duplicate-code-conflict and inactive-account-rejection tests). Hit the same EF Core
+  already-tracked-entity conflict this session hadn't hit before in quite this shape -- reusing one
+  `SqliteInMemoryFixture`'s `DbContext` across a whole lifecycle test left the `FixedAsset` instance
+  from `Create` tracked, so `DisposeFixedAssetCommandHandler`'s later `AsNoTracking` re-fetch-then-
+  `Update` collided with it; fixed the same way `ChequeLifecycleTests` already does, with a
+  `ChangeTracker.Clear()` right after the creating call. Migration `AddFixedAssets` (two brand-new
+  tables, `FixedAssets` and `DepreciationEntries`) applied to the live database;
+  `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:production`
+  clean, new `fixed-asset-list-page` lazy chunk. Live end-to-end against the running API: created
+  three new GL accounts (Accumulated Depreciation - Equipment, Depreciation Expense, Loss on
+  Disposal of Assets) alongside the existing `1500 Equipment` account, registered a real asset
+  (5000 cost, 500 residual, 3-month life -- 1500/month), ran depreciation for two real fiscal
+  periods (confirmed `accumulatedDepreciation: 3000` / `netBookValue: 2000` via the list endpoint),
+  disposed it (confirmed the Disposed status, a blocked re-dispose, and a blocked post-dispose
+  depreciation run), and cross-checked the Trial Balance before and after disposal -- balanced at
+  27615/27615 mid-cycle and 32615/32615 after disposal, with Accumulated Depreciation net to exactly
+  zero and Loss on Disposal showing exactly the 2000 net book value written off. Confirmed the same
+  data rendering correctly in the actual browser at `localhost:8090/billing/fixed-assets` after
+  logging in as `admin` -- the disposed `FA-LIVE-1` row showing the identical 5,000/1,500/3,000/2,000
+  figures the API returned.
+- While investigating a real user-reported bug this same session ("white screen" on
+  `localhost:8090/billing`), found port 4202 was serving a stale static build via `http-server`
+  with no `/billing/` base-path awareness (every asset 404'd internally and silently fell back to
+  serving `index.html`, which the browser then rejected as an invalid JS module). Fixed by stopping
+  that process and starting the real `nx run his-billing:serve` Angular dev server instead --
+  confirmed fixed both via `curl` (correct `text/javascript` content type) and, this slice, by
+  loading the new Fixed Assets page in a real browser session without incident.
+
+**Not** part of this slice: Declining/Double-Declining Balance and Units of Production depreciation
+methods, Asset Sale/Revaluation/Impairment/Transfer/Split/Merge disposal types (only Write-Off),
+and Asset Categories/Depreciation Schedules as their own entities (spec §36 mentions both; this
+slice tracks everything directly on `FixedAsset` since nothing yet needs the extra indirection).
+
+## Vertical slice done end-to-end: Budget (Planning + Budget vs Actual)
+
+The thirty-first slice -- another fresh, Inventory-write-independent module pivot, chosen for the
+same reason Fixed Assets was: Budgeting has no dependency on Inventory or invoice line items, so it
+sidesteps the ongoing risk-avoidance strategy around that module's write path entirely.
+
+- **Monthly grain, quarterly/annual derived, never stored** -- a `BudgetLine` is always scoped to
+  exactly one `FiscalPeriod` (spec §51's finest-grained "Monthly Budget"); Quarterly and Annual
+  figures are produced by summing the relevant periods' lines at query time in
+  `GetBudgetVsActualQueryHandler`, the same "derive, don't store" rule this session's other
+  roll-up figures (`FixedAsset.AccumulatedDepreciation`, `PettyCashFund`'s balance, etc.) already
+  follow, rather than modeling Monthly/Quarterly/Annual as three different stored shapes.
+- **Only the `Account` + optional `CostCenter` scopes are modeled** -- spec §51 also lists
+  Department, Branch, and Project Budget, but none of those dimensions exist anywhere in this
+  codebase yet (`JournalEntryLine` itself only carries `CostCenterId`/`ProfitCenterId` so far, per
+  its own remarks); adding budget scopes for dimensions that don't exist yet would have nothing
+  real to compare against.
+- **Only the `Original` budget version is modeled** -- spec §52 also lists Revised Budget,
+  Forecast, Latest Estimate, Scenario A, and Scenario B, deliberately left out rather than added as
+  enum values with no working "which version wins" or side-by-side comparison logic behind them,
+  the same reasoning `DepreciationMethod` applied to the three unimplemented depreciation methods.
+- **Budgeted and Actual are both cumulative from the fiscal year's start through the selected
+  period** -- matching the exact convention every other Financial Statement in this system already
+  uses (Trial Balance, Balance Sheet, Income Statement, ...), and matching spec §53's own example
+  figure ("IT Budget $100,000") reading as a to-date total rather than a single month's number.
+  "Period Comparison" (§53) is satisfied by calling the same query again with a different period,
+  not a dedicated side-by-side response shape; "Drill Down" (§53) is satisfied by the query already
+  returning one row per account/cost-center rather than one aggregate total -- no deeper
+  transaction-level drill-down was built.
+- **Budget Control (§54) is explicitly not part of this slice** -- warning/blocking/requiring
+  approval/allowing an authorized override when a transaction would exceed budget would need
+  hooking into every posting-capable command handler across AR, AP, Cash/Bank, and Fixed Assets (or
+  at minimum the generic manual Journal Entry handler), a blast-radius-heavy change touching many
+  already-tested files for a feature this session's own risk-avoidance strategy would rather keep
+  as a separate, deliberately scoped follow-up. This slice is planning and reporting only.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  835/835 (11 new: `BudgetTests` covering `Create` validation and `AddLine` including the
+  cost-center-optional and multiple-lines cases, `BudgetLineTests` covering `AddLine`'s own
+  validation paths), Application 870/870 (6 new: a full lifecycle test creating a budget, adding
+  cumulative January+February lines, posting real Journal Entries for actual spend, and asserting
+  the exact budgeted-to-date/actual-to-date/variance-$/variance-% arithmetic for both a
+  single-period and a cumulative-two-period view; a same-account-different-cost-centers test
+  proving the two lines report independently; duplicate-line, inactive-account, and
+  cross-fiscal-year rejection tests). Migration `AddBudgets` (two new tables, `Budgets` and
+  `BudgetLines`, the latter using two filtered unique indexes -- one for `CostCenterId IS NULL`,
+  one for `IS NOT NULL` -- since Postgres treats NULLs as distinct in a plain unique index, the same
+  reasoning `BankStatementLine.MatchedBankTransactionId` already established) applied to the live
+  database; `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:production`
+  clean, new `budget-list-page` lazy chunk. Live end-to-end against the running API: created a real
+  budget, added three lines (two on the same account across January/February, one on a different
+  account tagged to a real Cost Center), posted two real Journal Entries for actual spend (one
+  untagged, one tagged to that same Cost Center), and confirmed Budget vs Actual returned the exact
+  expected budgeted/actual/variance/variance-% figures for both a single period and the cumulative
+  two-period view, with the Cost Center-tagged line reporting completely separately from the
+  untagged one on the same account. Cross-checked the Trial Balance stayed balanced afterward.
+  Confirmed the same figures rendering correctly in the real browser at
+  `localhost:8090/billing/budgets` after logging in as `admin`.
+- **Found and fixed a second real dev-server bug this session** (distinct from the earlier
+  stale-static-build white screen): after adding the new `/budgets` route to `app.routes.ts`, the
+  already-running `nx run his-billing:serve` process threw `NG04002: Cannot match any routes` for
+  it in the browser -- the dev server's file watcher hadn't picked up the new lazy route into its
+  compiled router config, unlike ordinary component-file edits which hot-reload fine. Restarting
+  the dev server process (not just editing files) resolved it immediately. Worth remembering for
+  future slices: a *new* top-level route specifically, not just new component code, may need an
+  explicit dev-server restart even though the process is still "running" and other changes
+  hot-reload normally.
+
+**Not** part of this slice: Department/Branch/Project Budget scopes, non-Original budget versions
+(Revised/Forecast/Latest Estimate/Scenario A/B) and any "which version wins" comparison logic,
+Budget Control (warnings, blocking, required approval, authorized override at posting time), and a
+dedicated side-by-side multi-period comparison view (achievable today by calling Budget vs Actual
+twice, just not as one response shape).
+
 ## Session log
 
 ### 2026-08-25
@@ -157,8 +1699,977 @@ Rule, this is one slice of Step 1, not all of it):
   with unit tests under `backend/tests/GreenLand.Domain.Tests/Entities/Billing/`.
 - Verified: `dotnet build` clean on `GreenLand.Domain`, `GreenLand.Domain.Tests`, and
   `GreenLand.Application`; `dotnet test` on `GreenLand.Domain.Tests` — 305/305 passing (30 new).
-  (Full-solution build was blocked by file locks from the already-running dev `dotnet run` API
-  process, not by a real compile error — confirmed by building the affected projects individually.)
-- Next: Financial Dimensions + Cost/Profit Center entities, then EF configuration + first
-  migration for the `Billing` schema (still within Step 1-3), before any application-layer or API
-  work.
+- Opened [PR #13](https://github.com/AbdelrhmanFrehat/HIS/pull/13) with that domain-model slice.
+- Continued same-day: took the `Account` entity all the way through EF configuration, migration,
+  application layer, API, and a real frontend screen (see "Vertical slice" above), so there's
+  something real to see in the running app instead of only backend code.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 480/480, Application 391/391 —
+  both suites grew from upstream `main` merging in during PR prep, not from this slice alone);
+  `nx run his-billing:build:development` clean; migration applied and `billing.*` tables confirmed
+  via `psql`; full flow smoke-tested against the real running API with `curl` (login → create
+  account → list shows it → conflict correctly rejected on duplicate code → deactivate/reactivate);
+  then confirmed the same data rendering correctly in the actual browser at `localhost:8090/billing/accounts`
+  after logging in as `admin`. Test data was cleaned up after the `curl` verification pass (deactivated,
+  since accounts are never hard-deleted by design) before creating the one real account left for
+  demo purposes.
+- Next: either keep building out Step 1-3 breadth (Currency/FiscalPeriod CRUD + UI, following the
+  same pattern), or move to Step 4-5 (Accounting Rules + Posting Engine) so journal entries can
+  actually be created/posted through the API instead of only in domain unit tests — worth deciding
+  which before continuing next session.
+- Continued same-day: extended the same pattern to `Currency` and `FiscalYear`/`FiscalPeriod` —
+  full CRUD plus lifecycle actions (Close/Lock/Reopen, SoftClose/Close/Lock/Reopen), with Reopen
+  gated behind its own high-privilege permission and writing a real audit event per spec §4. Two
+  more frontend screens (Currencies; Fiscal Years & Periods master/detail).
+- Verified for real: `dotnet build` clean; `dotnet test` — Domain 480/480, Application 391/391;
+  `nx run his-billing:build:development` clean; full flow smoke-tested against the live API with
+  `curl` for both entities (create → list → for fiscal year: close → reopen), then confirmed the
+  `billing.fiscal_year.reopened` audit row actually exists via `psql` (not just "the code returned
+  200") and confirmed both new pages rendering correctly in the real browser. The USD currency and
+  FY2026/January 2026 fiscal year created during this pass were left in place (not cleaned up) —
+  unlike the earlier Account smoke test, these are real reference data the next phase (Journal
+  Entry posting) will need, not throwaway test artifacts.
+- Now `Account`, `Currency`, `FiscalYear`, `FiscalPeriod` all have full CRUD end-to-end. Only
+  `JournalEntry`/`JournalEntryLine` remain domain-and-DB-only. Next session: this makes Step 4-5
+  (Accounting Rules + Posting Engine) the natural next move — there's now a real account, currency,
+  and open fiscal period to post a journal entry against, whereas starting the posting engine
+  earlier would have had nothing real to reference.
+- Continued same-day: built the posting engine (see "Vertical slice: Journal Entries" above) —
+  Create/Submit/Approve/Post/Cancel/Reverse, with real accounting-rule enforcement (posting-account
+  only, active-account only, base-currency only) and the fiscal-period-closed gate at Post time.
+- Verified for real, thoroughly, against the live API with `curl`: rejected a line posted to a
+  header (non-posting) account (400, as expected); created and fully drove a balanced entry through
+  Draft → PendingApproval → Approved → Posted; reversed it and confirmed the reversal entry has
+  debit/credit correctly swapped, is itself auto-posted, and the original flips to `Reversed` with
+  the correct `reversedByJournalEntryId` link; separately closed a fiscal period mid-flight and
+  confirmed posting into it is rejected with a clear `JournalEntry.PeriodClosed` error, then
+  reopened it and confirmed the same post now succeeds. `dotnet build`/`dotnet test` clean (Domain
+  480/480, Application 391/391); `nx run his-billing:build:development` clean; the new screen
+  confirmed rendering correctly in the real browser (list, per-status action buttons, live
+  running-balance indicator on the create form) after a Vite dependency-reoptimization hiccup
+  (new `rxjs-interop`/`rxjs` imports triggered a stale dep-cache 504 the first load; a second
+  reload fixed it — noted here in case it recurs, not a code defect). Two Cash/Revenue posting
+  accounts and three journal entries created during this pass were left in place as real
+  demonstration data, same rationale as the earlier Currency/Fiscal Year data.
+- All 4 non-JournalEntry Step-1 entities plus the posting engine itself are now working end-to-end.
+  Next session candidates: (a) Financial Dimensions (Cost Center/Profit Center) so journal lines can
+  carry more than just an account, (b) a real Exchange Rate entity so non-base-currency lines stop
+  being rejected outright, or (c) move on to Step 6-8 breadth (Security/Audit hardening, RBAC data
+  scoping) before Phase 2 (AR/AP) — worth a decision before continuing.
+- Continued same-day: chose (b) since it directly closed a gap this same session had just flagged
+  as a known limitation. Built the `ExchangeRate` entity and wired `CreateJournalEntryCommandHandler`
+  to actually look up and apply a real rate for non-base-currency lines instead of rejecting them
+  (see "Vertical slice: Exchange Rates" above).
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 484/484 — 4 new; Application
+  391/391); `nx run his-billing:build:development` clean; migration `AddExchangeRates` applied
+  automatically on the next backend start. Smoke-tested against the live API: rejected an attempt
+  to set a rate for the base currency itself; created a EUR currency and a 1.08 EUR->USD rate;
+  created a 200 EUR journal entry and confirmed both lines show `exchangeRate: 1.08` and
+  `baseCurrencyDebitAmount`/`baseCurrencyCreditAmount` of exactly `216.00` -- the actual converted
+  figure, not a placeholder; created a third currency (GBP) with no rate configured and confirmed
+  posting in it is rejected with a specific `JournalEntry.NoExchangeRate` error naming the missing
+  currency and date. Confirmed both the new Exchange Rates screen and the updated per-line currency
+  picker on the Journal Entry screen render correctly in the browser, and caught/fixed one piece of
+  now-stale UI copy ("only base-currency lines accepted") that this same change made false.
+- Multi-currency posting is now real, not just modeled. Remaining next-session candidates:
+  (a) Financial Dimensions (Cost Center/Profit Center), (b) FX gain/loss + period-end revaluation
+  (spec §46) now that real rates exist to revalue against, or (c) Step 6-8 breadth (Security/Audit
+  hardening, RBAC data scoping) before Phase 2 (AR/AP).
+- Continued same-day: chose (a), Financial Dimensions. Investigated whether to reuse HR's existing
+  `CostCenter` entity first rather than assume a new one was needed -- confirmed no module in this
+  codebase already references another module's domain entities, so built Billing-specific
+  `CostCenter` (hierarchical) and `ProfitCenter` instead, and wired both into `JournalEntryLine`,
+  `CreateJournalEntryCommandHandler` (validates them like accounts/currencies), `GetJournalEntryById`
+  (returns dimension codes, not just ids), and `JournalEntry.CreateReversal` (carries dimensions
+  over to the reversal). Two new CRUD screens (Cost Centers, Profit Centers) plus optional
+  dimension pickers added to the Journal Entry line form.
+- **Caught a real regression via the test suite, not just by building**: after adding the
+  migration, 386/391 Application tests failed with `SQLite Error 1: table "CostCenters" already
+  exists` -- HR already has a same-named table in a different Postgres schema (no collision there),
+  but the SQLite fixture the Application tests run against has no concept of schemas, so the two
+  collided. Renamed Billing's table to `BillingCostCenters`, regenerated the migration, and
+  confirmed both suites green again (Domain 494/494, Application 391/391) before moving on.
+- Verified for real: `dotnet build`/`dotnet test` clean; `nx run his-billing:build:development`
+  clean; `psql` confirms all 9 `billing.*` tables exist; full flow smoke-tested against the live
+  API (parent + child cost center, a profit center, then a journal entry line carrying both --
+  confirmed the response returns the correct codes, and that the *other* line on the same entry
+  correctly has null dimensions since none were given); confirmed an invalid cost center id is
+  rejected; confirmed all three new/changed screens (Cost Centers, Profit Centers, Journal Entries
+  with its new pickers) render correctly in the real browser.
+- Financial Core (Step 1-5) plus one full dimension (Step 6, partial) are now solid. Next-session
+  candidates unchanged from before except (a) is now done: (b) FX gain/loss + period-end
+  revaluation, or (c) Security/Audit hardening (RBAC data scoping, approval workflow engine) before
+  starting Phase 2 (AR/AP) -- AR/AP is probably the highest-value move now, since Financial Core is
+  reasonably rounded out and AR/AP is what makes the system usable for an actual first invoice.
+- Continued same-day: chose AR/AP (Phase 2, Step 9) — the first slice to leave Financial Core and
+  build the first real Financial Event. Built `Customer` + `SalesInvoice` and the auto-posting
+  `PostSalesInvoiceCommandHandler`/`VoidSalesInvoiceCommandHandler` (see "Vertical slice: Accounts
+  Receivable" above). Migration `AddAccountsReceivable` applied — 11 `billing.*` tables now exist.
+- **Caught two real bugs this slice, both only by exercising the running system, not by
+  `dotnet build`**: a `curl` smoke test on `GET /api/v1/billing/sales-invoices` returned HTTP 500
+  from an EF-untranslatable `OrderBy`-after-DTO-projection in `ListSalesInvoicesQueryHandler`; fixing
+  it exposed that *no* Application-layer test existed for any Billing feature all session, so 9 tests
+  were retroactively added, which in turn caught a GUID-prefix-collision bug in the new test's own
+  invoice-number factory (Version-7 GUIDs collide on their *leading* hex chars within the same
+  millisecond, not the trailing ones production code correctly uses). Full detail in the slice
+  section above.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 506/506 — 12 new; Application
+  400/400 — 9 new, all for Billing); `nx run his-billing:build:development` clean; restarted the
+  backend (had to explicitly pass `--urls http://localhost:5080` — the default launch profile is
+  `:5185`, but the frontend dev proxy (`frontend/tools/dev-proxy.mjs`) is hardcoded to `:5080`, so
+  starting without the override silently 502'd every API call from the browser); full flow
+  smoke-tested against the live API with `curl` (create customer → create draft invoice → list
+  returns 200, not 500 → post → `psql` confirms a Posted `JournalEntry` with `SourceType:
+  "SalesInvoice"` and the correct Dr Receivable/Cr Revenue split → void → `psql` confirms the
+  original flips to `Reversed` and the reversal `JournalEntry` is `Posted` with debit/credit
+  correctly swapped against the same two accounts); confirmed the Customers and Sales Invoices
+  screens both render correctly in the real browser with the live data. The Acme Corp customer and
+  its (now voided, for testing the void path) invoice were left in place as real demonstration data.
+- AR now has a real, verified, auto-posting first Financial Event. Broader Application-test coverage
+  for the *other* already-built Billing features (Account, Currency, FiscalYear/Period, JournalEntry,
+  ExchangeRate, CostCenter/ProfitCenter) is still a gap (spec §216-218 Testing Requirements) — flagged
+  but not filled this session. Next-session candidates: (a) fill that test-coverage gap across the
+  rest of Billing, (b) AP (vendor/purchase-invoice side, symmetric to what AR just got), or
+  (c) FX gain/loss + period-end revaluation, still outstanding from two slices ago.
+
+### 2026-08-25 (continued)
+- Continued same-day: chose (b), AP -- the natural completion of Step 9 now that AR exists, and a
+  chance to apply the two lessons the AR slice had just learned instead of re-deriving them. Built
+  `Supplier` + `PurchaseInvoice` and the auto-posting `PostPurchaseInvoiceCommandHandler`/
+  `VoidPurchaseInvoiceCommandHandler`, mirroring the AR shape exactly but Dr Expense / Cr Payable
+  instead of Dr Receivable / Cr Revenue (see "Vertical slice: Accounts Payable" above). Named the
+  new table `BillingSuppliers` and ordered the list query before the DTO projection from the start,
+  rather than waiting to hit the same two bugs again. Migration `AddAccountsPayable` applied — 13
+  `billing.*` tables now exist. Also hit and fixed a real ambiguous-reference compile error along
+  the way: `IApplicationDbContext.cs` and `ApplicationDbContext.cs` both `using` Billing and
+  Inventory namespaces, so adding `Billing.Supplier` made the existing bare `Supplier` (meant as
+  Inventory's) ambiguous — fully qualified both DbSet declarations to fix, same pattern as the
+  `CostCenter` disambiguation.
+- Wrote Application-layer tests (4 files, 9 tests) alongside the feature this time, not
+  retroactively -- all passed on the first run, including `ListPurchaseInvoicesQueryHandlerTests`,
+  confirming the AR slice's two bugs (DTO-projection ordering, GUID-prefix collision) were genuinely
+  fixed as reusable lessons and not one-off patches.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 517/517 — 11 new; Application
+  409/409 — 9 new); `nx run his-billing:build:development` clean, both new lazy chunks
+  (`supplier-list-page`, `purchase-invoice-list-page`) present in the build output; restarted the
+  backend on `:5080` (same proxy-port requirement noted in the AR slice); full flow smoke-tested
+  against the live API with `curl` (created two new posting accounts, Accounts Payable 2100 and
+  Office Supplies Expense 5000, since none existed yet -- caught and fixed a field-name mistake of
+  my own along the way, the create-account command takes `type` not `accountType`; created a
+  supplier → created a draft invoice → list returned 200 on the first try, not 500 → posted →
+  `psql` confirmed a Posted `JournalEntry` with `SourceType: "PurchaseInvoice"` and the correct
+  Dr Expense/Cr Payable split → voided → `psql` confirmed the original flipped to `Reversed` and the
+  reversal `JournalEntry` is `Posted` with debit/credit correctly swapped); confirmed the Suppliers
+  and Purchase Invoices screens both render correctly in the real browser with the live data. The
+  Acme Office Supplies supplier and its (now voided) invoice were left in place as real
+  demonstration data, same rationale as the AR side.
+- AR/AP (Step 9) now has both sides working end-to-end with symmetric auto-posting. Next-session
+  candidates: (a) the Application-test coverage gap for the rest of Billing (Account, Currency,
+  FiscalYear/Period, JournalEntry, ExchangeRate, CostCenter/ProfitCenter) is now the most-flagged
+  outstanding item across two slices running, (b) FX gain/loss + period-end revaluation, or
+  (c) Step 10 (Inventory accounting integration) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-25 (continued)
+- Continued same-day: chose (a) -- the test-coverage gap had now been flagged as the top
+  next-session candidate across two consecutive slices without being addressed, so closed it before
+  adding more surface area. Added 32 Application-layer tests across the 8 Billing features that had
+  never had any (see "Test coverage gap closed" above), prioritized by risk rather than exhaustive
+  per-handler coverage -- heaviest on `JournalEntries` since it's the posting engine, lighter on
+  simple CRUD features like `ProfitCenters`.
+- Verified for real: `dotnet build` clean; `dotnet test` -- Domain 517/517 (unchanged, no domain
+  code touched), Application 441/441 (32 new, all green on the first run). No migration, API, or
+  frontend changes were needed since this slice added no new behavior, only tests for existing
+  behavior -- so no live-API or browser verification pass was needed either, unlike every feature
+  slice before it.
+- The most-flagged outstanding gap is now closed. Next-session candidates, unchanged from before
+  except (a) is now done: (b) FX gain/loss + period-end revaluation (spec §46), or (c) Step 10
+  (Inventory accounting integration) or Step 11 (Sales), continuing Phase 2 breadth beyond AR/AP.
+
+### 2026-08-25 (continued)
+- Continued same-day: investigated (b) and (c) before committing to either. (b) turned out to be
+  premature -- AR/AP is base-currency-only right now, so there's no foreign-currency balance
+  anywhere in the subledger to revalue against; building the revaluation engine now would have
+  nothing real to exercise it on. (c) turned out to be a much bigger undertaking than expected --
+  Inventory's `Item` and `PurchaseOrderLine` have no cost/price field anywhere, so posting a Goods
+  Receipt to the GL would first require inventing an Inventory Valuation Architecture (one of the
+  spec's own explicitly separate Final Deliverables, §235.Q), not a natural single-session slice.
+  Chose Customer/Supplier Payments instead (spec §78-80, already cited under Step 9) -- it closes
+  the most obvious functional hole AR/AP was left with (a Posted invoice had no path to being paid),
+  stays entirely within Billing's own domain, and mirrors the AR/AP pattern precisely.
+- Built `CustomerPayment`/`SupplierPayment` (see "Vertical slice: Customer / Supplier Payments"
+  above) and a `Paid` status on both invoice types. Hit one real design puzzle along the way (the
+  Journal Entry's SourceId can't reference the payment's own id, since the JE must exist before the
+  payment record can be built) -- resolved by tagging it with the invoice id instead, which was
+  already known and arguably more useful for traceability. Migration `AddPayments` applied -- 15
+  `billing.*` tables now exist.
+- Verified for real: `dotnet build` clean; `dotnet test` -- Domain 528/528 (11 new), Application
+  449/449 (8 new, all green on the first run -- the order-before-join and full-GUID-number-factory
+  lessons from the AR slice held again); `nx run his-billing:build:development` clean, both new lazy
+  chunks present. Restarted the backend on `:5080`; full flow smoke-tested against the live API:
+  created a proper Receivable posting account (the one from the original AR demo data had
+  accidentally been the same account as Cash), created and posted a fresh sales invoice and purchase
+  invoice, recorded a payment against each -- both list endpoints returned 200 on the first try, not
+  500 -- confirmed via `psql` that both journal entries are correctly balanced (Dr Cash/Cr
+  Receivable and Dr Payable/Cr Cash respectively) and `Posted`; confirmed both invoices flipped to
+  `Paid`; confirmed attempting a second payment against an already-Paid invoice is rejected with
+  `CustomerPayment.InvoiceNotPosted`; confirmed all four affected/new screens (Customer Payments,
+  Supplier Payments, and the `Paid` tag now showing correctly with no stray action buttons on Sales/
+  Purchase Invoices) render correctly in the real browser with the live data.
+- AR/AP now covers the full create → post → collect lifecycle for a single invoice, not just
+  create → post. Next-session candidates: (a) Payment Allocation (spec §80, many-to-many -- a real
+  step up in complexity from this slice's one-payment-per-invoice model), (b) FX gain/loss +
+  revaluation (still blocked on AR/AP staying base-currency-only, so lower priority until that
+  changes), or (c) Step 10 (Inventory accounting integration, now understood to need a Valuation
+  Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-25 (continued)
+- Continued same-day: chose the "many payments -> one invoice" half of (a) Payment Allocation --
+  a well-scoped extension of the Payments slice just landed, versus the full many-to-many model
+  which would be a much bigger data-model change (a payment allocated across several invoices, or
+  an invoice settled by a payment that also covers others) than a single slice should take on.
+  Replaced full-amount-only `MarkPaid` with `ApplyPayment(amount)` on both invoice aggregates,
+  added `PartiallyPaid` status and `AmountPaid`/`Balance`, and updated both payment handlers to
+  accept a caller-supplied (possibly partial) amount validated against the invoice's remaining
+  balance (see "Vertical slice: Partial Payments" above for full detail).
+- Removed the invoice's single `PaymentId` field entirely, since multiple payments per invoice
+  broke the one-FK-per-invoice model it relied on; also relaxed the unique index on
+  `CustomerPayments.SalesInvoiceId`/`SupplierPayments.PurchaseInvoiceId` that had enforced
+  "at most one payment per invoice" in the prior slice. Migration `AddPartialPayments` applied,
+  including a data backfill for the two already-Paid demo invoices so their `AmountPaid` didn't
+  silently show as zero after the schema change.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 534/534, Application 453/453);
+  `nx run his-billing:build:development` clean after catching and fixing a real PrimeNG API
+  mismatch (`TagSeverity` uses `'warn'`, not `'warning'`); full flow smoke-tested against the live
+  API end-to-end including the overpayment-rejection path specifically, not just the happy path --
+  created a $1000 invoice, paid $400 (confirmed PartiallyPaid), attempted to overpay by $100 and
+  confirmed the exact rejection, then paid the remaining $600 and confirmed both payments exist and
+  the invoice reached Paid; confirmed via `psql` both journal entries are independently balanced;
+  confirmed the new Balance column and PartiallyPaid tag render correctly in the browser.
+- Payment Allocation's first half (partial payments) is done. Next-session candidates: (a) the
+  reverse half of Payment Allocation (one payment settling several invoices -- now a clearly bigger
+  undertaking having just built the other half, still not attempted), (b) FX gain/loss + revaluation
+  (still blocked on AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting
+  integration, needs a Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-25 (continued)
+- Continued same-day: built (a), the reverse half of Payment Allocation -- one payment settling
+  several invoices in one balanced transaction (see "Vertical slice: Payment Allocation" above for
+  full detail). `CustomerPayment`/`SupplierPayment` gained a child-of-aggregate `Allocations`
+  collection mirroring the existing `JournalEntry.Lines` pattern; both command handlers now build
+  one JE per payment with a single Cash line and one Receivable/Payable line per allocated invoice.
+  Migration `AddPaymentAllocations` needed the same manual reordering + raw-SQL backfill trick as
+  earlier schema-restructuring migrations in this project, to carry the 4 existing demo payments'
+  invoice links into the new child tables instead of silently losing them.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 538/538, Application 453/453);
+  `nx run his-billing:build:development` clean; migration applied and backfill confirmed via
+  `psql`; full flow smoke-tested against the live API -- two invoices settled by one payment,
+  confirmed via `psql` the resulting JE has exactly 3 correctly-balanced lines and a null
+  `SourceId` (there being no single invoice to tag it with), confirmed both invoices reached Paid.
+- Lost a large amount of this session to a local-machine-only frontend serving problem while trying
+  to browser-verify the new UI, worth recording so a future session doesn't repeat the same dead
+  ends. Root cause, once finally isolated: this environment's remote browser-automation pane blocks
+  genuine dynamic `import()` calls (the mechanism Angular's `loadComponent: () => import(...)` lazy
+  routes use for *every* route in this app) while allowing regular `fetch()` and the page's own
+  static `<script type="module">` tag to work normally -- confirmed by observing the exact same
+  "Failed to fetch dynamically imported module" failure on a freshly built, never-before-touched
+  chunk file that `curl` proved the server was serving correctly at that exact moment, and by
+  ruling out every other candidate first (browser HTTP-cache poisoning from earlier in the session,
+  confirmed genuinely cleared via a `Clear-Site-Data: "cache"` response header and Chrome's own
+  console confirmation of the clear, made no difference; a real NG0203 EnvironmentInjector crash
+  turned out to itself be a downstream symptom of the same caching mess, not a separate bug --
+  disappeared once cache poisoning was ruled out as the frame of reference). Practical effect: full
+  in-browser click-through of a lazily-routed Angular screen cannot be verified through this
+  session's Browser tool on this machine; curl/API/`psql`-level verification (already the bulk of
+  this project's "verified for real" standard throughout) remains fully trustworthy and unaffected.
+  Also re-confirmed the pre-existing finding from earlier in this session: `http-server`'s built-in
+  SPA-fallback trick (`--proxy http://localhost:PORT?`) only serves `index.html` correctly for a
+  route when the serving root's *own* directory (not just a subfolder matching the reverse-proxy's
+  un-stripped `/billing` prefix) also contains an `index.html` -- otherwise the fallback serves an
+  autoindex directory listing instead. Neither finding required any application code change; both
+  are pinned here purely so a future session recognizes the symptom immediately instead of
+  re-diagnosing it from scratch.
+- Both halves of spec §80 Payment Allocation are now done. Next-session candidates: (a) "payment on
+  account" leftover credit for an overpayment across several invoices (a natural small follow-up,
+  though still short of a full Refund Engine), (b) FX gain/loss + revaluation (still blocked on
+  AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a
+  Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-26
+- Continued autonomously: chose Payment Cancellation over the other candidates above -- a payment
+  posts immediately with no Draft stage, so until now a payment recorded against the wrong invoice,
+  for the wrong amount, or twice by mistake had genuinely no correction path in the domain model at
+  all (see "Vertical slice: Payment Cancellation" above for full detail). This is the `Cancelled`
+  half of spec §79's Payment Status; `Overpaid`/`Refunded`/`Partially Refunded` remain out of scope
+  since those need the separate Refund Engine (spec §81), not attempted here.
+- Confirmed the general-purpose `ReverseJournalEntryCommandHandler` already existed and is callable
+  on *any* posted journal entry including a payment's own -- but it has no idea a payment or invoice
+  exists, so using it directly on a payment's entry would zero out the GL correctly while silently
+  leaving the invoice's `AmountPaid`/status wrong. `CancelCustomerPaymentCommandHandler` mirrors it
+  almost line-for-line (same reversal mechanism, same caller-chooses-fiscal-period shape) while
+  additionally rolling back every allocated invoice via a new `UndoPayment(amount)` -- the exact
+  inverse of the existing `ApplyPayment(amount)` -- and marking the payment itself `Cancelled`.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 550/550 -- 12 new; Application
+  462/462 -- 9 new); migration `AddPaymentCancellation` applied and the 5 pre-existing payments
+  confirmed backfilled to `Status = 'Posted'` via `psql`; full flow smoke-tested against the live
+  API on both AR and AP -- created and posted a fresh invoice, paid it in full, cancelled the
+  payment, confirmed via `psql` in one pass that the invoice dropped back to `Posted` with zero
+  `AmountPaid`, the payment is `Cancelled`, the original entry is `Reversed`, and a new balanced
+  `Posted` reversal entry exists with debit/credit swapped; confirmed cancelling an
+  already-cancelled payment is rejected with `CustomerPayment.AlreadyCancelled`. `nx run
+  his-billing:build:development` clean, both payment screens gained a Status tag and a Cancel
+  button mirroring the Journal Entries screen's existing Reverse action.
+- Browser click-through of the new Cancel button was not attempted, following directly from this
+  session's own diagnosis of the Payment Allocation slice's environment finding just above (the
+  remote browser-automation tool blocks the dynamic `import()` mechanism every lazy-loaded route in
+  this app depends on) -- re-litigating that would have been pure repetition, not new information.
+- Next-session candidates: (a) "payment on account" leftover credit for an overpayment (a small,
+  natural follow-up to this slice and the last one, still short of a full Refund Engine), (b) FX
+  gain/loss + revaluation (still blocked on AR/AP staying base-currency-only), or (c) Step 10
+  (Inventory accounting integration, needs a Valuation Architecture first) or Step 11 (Sales),
+  continuing Phase 2 breadth.
+
+### 2026-08-26
+- Continued autonomously: chose (a) from above, Customer/Supplier Advances ("payment on account" /
+  spec §14 Supplier Advances) -- see "Vertical slice: Customer/Supplier Advances" above for full
+  detail. First surveyed the other Cash/Bank-adjacent spec sections (§28-35: Expense Management,
+  Petty Cash, Cash Management, Bank Management, Treasury, Cheques, Bank Reconciliation) as
+  alternatives before committing -- all turned out to be full standalone modules on the scale of
+  Sales/Inventory (multi-entity lifecycles, external statement matching, etc.), not a natural single
+  slice, so stuck with the smaller, already-flagged advances follow-up instead.
+- Designed this as a **separate** command from the existing `RecordCustomerPaymentCommand` rather
+  than extending it with an optional unapplied-remainder, specifically to avoid two problems that
+  surfaced during design: (1) changing that command's shape would have broken every existing call
+  site (4 test files, the frontend) for a feature most payments never use; (2) allowing a later
+  "apply this credit to a new invoice" action to append a fresh allocation onto an *existing*
+  payment's `Allocations` collection would have broken `CancelCustomerPaymentCommandHandler`'s
+  assumption that every allocation on a payment traces back to that payment's own original journal
+  entry -- cancelling would then try to reverse ledger effects a later, separate JE actually posted.
+  Keeping advances as their own payment record with permanently-empty `Allocations` sidesteps that
+  trap entirely (and Cancel needed zero code changes to keep working correctly on an advance
+  payment, verified by extension of its existing test coverage in spirit, if not literally new
+  advance-cancel tests this round).
+- `CustomerPayment`/`SupplierPayment.Create` gained one new *optional* trailing parameter
+  (`unappliedAmount = 0m`) -- backward compatible by construction, so this was the rare backend
+  change this whole session that touched zero existing test files.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 555/555, Application 469/469);
+  migration `AddPaymentAdvances` applied (all 5 existing payments backfilled to
+  `UnappliedAmount = 0`); full flow smoke-tested against the live API on both AR and AP -- created
+  dedicated Customer Advances (Liability) and Supplier Advances (Asset) posting accounts, recorded a
+  $250 customer advance and a $180 supplier advance, confirmed via `psql` both post correctly
+  balanced two-line entries in the right debit/credit direction for each side, confirmed the
+  same-cash-and-advance-account rejection. `nx run his-billing:build:development` clean, both
+  payment screens gained a "Record an Advance (On Account)" card.
+- Browser click-through of the new card was not attempted, for the same environment reason as the
+  last two slices.
+- Next-session candidates: (a) actually consuming a recorded advance against a future invoice (the
+  natural completion of this slice -- still deliberately not attempted, now that recording the
+  advance correctly exists), (b) FX gain/loss + revaluation (still blocked on AR/AP staying
+  base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a Valuation
+  Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-26 (continued)
+- Continued autonomously: built (a), Apply Credit -- the natural completion of the advance feature
+  just landed (see "Vertical slice: Apply Credit" above for full detail). New
+  `CustomerPaymentCreditApplication`/`SupplierPaymentCreditApplication` child entities track a
+  draw-down separately from `Allocations`, specifically so `Cancel` never has to reason about a
+  later, independent Journal Entry it didn't create. `CustomerPayment`/`SupplierPayment` gained
+  `AdvanceAccountId` (persisted at advance-recording time, needed later to know which account to
+  debit) and a computed `RemainingCredit`. `Cancel()` now also refuses once any credit has been
+  drawn against the payment.
+- Hit and fixed a real EF Core gotcha new to this project: adding a child entity to an aggregate
+  that was already persisted (every prior slice's child-adding, like `AddAllocation`, only ever ran
+  against a brand-new, not-yet-saved payment) makes EF's change tracker infer the new child as
+  `Modified` instead of `Added`, since it already carries a non-default client-generated key. This
+  surfaced as a `DbUpdateConcurrencyException` on `SaveChanges` that read exactly like a RowVersion
+  clash, not a missing-insert -- `ex.Entries` naming the actual entity type (`CustomerPaymentCreditApplication`)
+  was what actually cracked it. Fixed by explicitly adding the new child to its own `DbSet` right
+  after calling `payment.ApplyCredit(...)`, forcing its tracked state to `Added`. Worth remembering
+  verbatim if a future slice (Refund Engine, most likely) adds another child to an existing
+  aggregate and hits the same wall.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 565/565, Application 480/480 -- 24
+  new, including a dedicated Cancel-blocked-by-credit-application test on both AR and AP); migration
+  `AddPaymentCreditApplications` applied; full flow smoke-tested against the live API on both AR and
+  AP -- created a fresh advance and a fresh invoice, applied part of the credit, confirmed via
+  `psql` the invoice went `PartiallyPaid`, the new Journal Entry is balanced in the correct
+  debit/credit direction for each side, and the advance's own `Amount`/`UnappliedAmount` stayed
+  untouched while `RemainingCredit` dropped correctly; confirmed over-drawing the remaining credit
+  is rejected; confirmed cancelling an advance after credit was drawn against it is now rejected.
+  `nx run his-billing:build:development` clean, both payment screens gained an "Apply Existing
+  Credit" card.
+- Browser click-through not attempted, same environment reason as the last three slices.
+- Both halves of spec §80's "payment on account" concept are now complete end-to-end (record an
+  advance, apply its credit). Next-session candidates: (a) FX gain/loss + revaluation (still blocked
+  on AR/AP staying base-currency-only), or (b) Step 10 (Inventory accounting integration, needs a
+  Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth -- AR/AP's Payment
+  Engine (spec §78-80) is now about as complete as it gets without line items/tax or a Refund Engine.
+
+### 2026-08-26 (continued)
+- User asked directly how much of the 237-section spec is actually done. Answered honestly from
+  this file's own tracker: 0/19 roadmap steps "Done" (9 In Progress, 10 Not Started), 0/26 of the
+  spec's own §235 A-Z Final Deliverables checked off -- roughly 15-20% of the full spec's scope by
+  informed estimate, concentrated in the GL posting engine and a fairly deep AR/AP payments
+  subsystem, with entire areas (Reporting, Sales, Purchasing, Cash/Bank, Tax, Fixed Assets, Budget,
+  most Financial Dimensions, multi-tenancy) still at zero. User asked to continue.
+- Chose Trial Balance (spec §6 Financial Statements, roadmap Step 17 Reporting) -- previously the
+  single most glaring "0%" item still reachable without new domain modeling, since every number it
+  needs (`JournalEntryLine.BaseCurrencyDebitAmount`/`CreditAmount`, `Account.NormalBalance`) already
+  exists (see "Vertical slice: Trial Balance" above for full detail). Deliberately the simplest of
+  §6's dozen statements to build first -- the others are reshapes of the same underlying balances.
+- Worked out and got right on the first attempt two non-obvious correctness points that would have
+  silently produced a wrong report: (1) a trial balance must be cumulative from fiscal-year start,
+  not just the selected period's isolated activity, or a balance-sheet account would misleadingly
+  reset to zero every period; (2) `Reversed` journal entries must be summed *alongside* `Posted`
+  ones, not excluded, since `MarkReversed` only changes the *original* entry's own status -- its
+  lines are still real postings that only a separate, later reversing entry nets to zero.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 565/565 unchanged -- pure
+  read/reporting, no domain changes; Application 486/486 -- 6 new). No migration needed. Called
+  against the live API with real accumulated data from every slice built this session: total debits
+  and total credits matched exactly (10,420 = 10,420) across every account with activity -- a
+  genuine end-to-end sanity check that the entire session's worth of journal entries stayed
+  correctly double-entry balanced throughout. `nx run his-billing:build:development` clean, new
+  Trial Balance screen added to the nav.
+- Browser click-through not attempted, same environment reason as the last four slices.
+- Next-session candidates: (a) more Financial Statements now that Trial Balance's aggregation
+  pattern is proven (Balance Sheet and Income Statement are the natural next two -- both are really
+  just a Trial Balance filtered to a subset of account types), (b) FX gain/loss + revaluation (still
+  blocked on AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting integration,
+  needs a Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
+
+### 2026-08-26 (continued)
+- Took the (a) candidate from directly above: Balance Sheet and Income Statement, since both really
+  are a Trial Balance filtered to a subset of account types, and Trial Balance's aggregation logic
+  was proven correct on the previous slice.
+- Noticed the third handler needing "cumulative Posted+Reversed activity per account since
+  fiscal-year start" was the point where copy-pasting it a third time would violate this project's
+  own no-duplication convention, so extracted the shared `PeriodToDateActivity` internal calculator
+  and refactored `GetTrialBalanceQueryHandler` to use it too, rather than writing it inline a third
+  time. Trial Balance's own 6 tests re-verified unchanged after the refactor.
+- Worked out the sign-convention point that would have silently produced a misleading report: each
+  account's balance needs to show on its *own* natural (positive-when-healthy) side, not a raw
+  debit-minus-credit figure -- so `BuildSection` takes a `creditNormal` flag (Assets/Expenses:
+  debit-minus-credit; Liabilities/Equity/Revenue: credit-minus-debit).
+- Confirmed and explicitly documented (in the query's own doc comment, and to the user) a real
+  limitation rather than treating it as a bug: without a period-end closing/rollforward process
+  (spec §116-119), the Balance Sheet's `Assets` won't equal `Liabilities + Equity` until Net Income
+  is manually closed into Equity. The frontend surfaces this directly as "Unclosed Net Income" in
+  the accounting-equation footer instead of silently looking wrong.
+- Verified for real, including a cross-report sanity check beyond a unit test: `dotnet build`/
+  `dotnet test` clean (Domain 565/565 unchanged; Application 490/490 -- 4 new). No migration --
+  both are pure reads over existing tables. Called live against the same accumulated demo data as
+  Trial Balance: Balance Sheet returned `Assets 2510`, `Liabilities 510`, `Equity 0` (a `2000` gap),
+  and Income Statement returned `Net Income 2000` (`Revenue 2670 - Expenses 670`) -- an exact match,
+  confirming the documented limitation is the real (and only) explanation for the gap. `nx run
+  his-billing:build:development` clean, new `balance-sheet-page` and `income-statement-page` lazy
+  chunks present.
+- Browser click-through not attempted, same environment reason as the last five slices.
+- All three of spec §6's simplest Financial Statements (Trial Balance, Balance Sheet, Income
+  Statement) are now done. Next-session candidates: (a) Cash Flow Statement (spec §6, notably
+  harder -- needs operating/investing/financing classification, not just account-type filtering),
+  (b) FX gain/loss + revaluation (still blocked on AR/AP staying base-currency-only), or (c) Step 10
+  (Inventory accounting integration, needs a Valuation Architecture first) or Step 11 (Sales),
+  continuing Phase 2 breadth -- final choice deferred to next session.
+
+### 2026-08-26 (continued)
+- Took candidate (b) from directly above only in the sense of continuing AR/AP breadth, but chose
+  Refund Engine (spec §81) over FX gain/loss and Step 10/11 -- `CustomerPayment.Cancel`'s own doc
+  comment had said "Not a refund (spec §81 Refund Engine)" since the Payment Cancellation slice
+  several sessions back, marking this as a known, deliberately-deferred gap rather than a new idea,
+  and it was reachable without new domain modeling (same shape as the already-proven Apply Credit
+  slice, just paying cash out instead of settling an invoice).
+- Scoped down to exactly the reachable piece: refunding an advance's *unapplied credit* back to cash.
+  Left out Sales Return/Purchase Return (also under spec §81) since those need an actual returns
+  workflow against posted invoices with line items -- a materially bigger feature, not a small
+  extension of what already exists.
+- Added `CustomerPaymentRefund`/`SupplierPaymentRefund` as a third sibling collection alongside
+  `Allocations` and `CreditApplications` (not a variant of either), for the same reason those two are
+  already kept separate: each posts its own independent Journal Entry that `Cancel` doesn't know how
+  to reverse, so `Cancel` now also rejects once refunds exist.
+- Hit the exact same EF Core Added-vs-Modified gotcha the Apply Credit slice hit and documented
+  (adding a child to an already-persisted aggregate needs an explicit `dbContext.<Set>.Add(...)` call)
+  -- recognized and fixed immediately this time from the earlier slice's own code comment, rather
+  than re-diagnosed from a `DbUpdateConcurrencyException` from scratch. The documentation paid off.
+- Caught a real, live bug via curl verification that the test suite had never caught: after building
+  everything correctly, the *list* endpoint's `remainingCredit` field didn't reflect a refund just
+  issued. Root cause -- `ListCustomerPaymentsQueryHandler`/`ListSupplierPaymentsQueryHandler` never
+  `.Include()`d the `Refunds` navigation, so the entity's computed `RemainingCredit` property read an
+  empty collection and silently returned a wrong, too-high number instead of erroring. Neither list
+  handler had ever had a `RemainingCredit` assertion, meaning the identical gap already existed for
+  `CreditApplications` from the previous slice and had gone undetected this whole time. Fixed both
+  `.Include()` calls and added a regression test to each list handler specifically targeting this
+  class of bug, so it can't silently recur for a fourth credit-drawdown mechanism later.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 572/572 -- 7 new; Application 501/501
+  -- 11 new). Migration `AddPaymentRefunds` applied to the live Postgres database, confirmed via
+  `psql`. Full live round trip on both AR and AP against the running API: advance recorded, partial
+  refund posted with the correct debit/credit direction on each side, list endpoint's
+  `remainingCredit` verified correct after the fix above, over-refund rejected, and cancelling an
+  advance with a refund already issued against it rejected. `nx run his-billing:build:development`
+  clean, both payment screens gained a "Refund Credit" card.
+- Browser click-through not attempted, same environment reason as the last six slices.
+- Next-session candidates: (a) Cash Flow Statement (spec §6, the one Financial Statement still
+  meaningfully harder than a Trial Balance filter), (b) FX gain/loss + revaluation (still blocked on
+  AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a
+  Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth -- final choice
+  deferred to next session.
+
+### 2026-08-26 (continued)
+- Took candidate (a) from directly above: Cash Flow Statement, the last of spec §6's four simplest
+  Financial Statements and the one flagged as "notably harder" in this file's own prior notes --
+  unlike Trial Balance/Balance Sheet/Income Statement, it needs a classification scheme the existing
+  `AccountType` enum can't express on its own.
+- Chose the direct method over the indirect method deliberately: the indirect method needs a Net
+  Income reconciliation via working-capital changes and non-cash add-backs like depreciation, neither
+  of which this system tracks yet, whereas the direct method only needs to know which accounts are
+  cash and which category everything else falls into -- reachable with two new `Account` fields
+  rather than new domain modeling.
+- Added `Account.IsCashAccount`/`Account.CashFlowCategory` (mutually exclusive, enforced in
+  `Account.Create`/new `Reclassify` method) and a `ReclassifyAccountCashFlowCommand` so accounts from
+  *every prior session* -- including the "Cash" account this whole project has posted through since
+  session one -- can be tagged retroactively, not just newly-created ones.
+- Worked out the core classification trick before writing any code, then verified it in a unit test
+  with a deliberately adversarial fixture: for any entry with at least one cash-account line, each
+  *other* line's `(Credit - Debit)` is exactly that account's cash contribution, regardless of how
+  many lines are on either side -- double-entry guarantees it reproduces the true cash movement
+  without pairing specific lines up. Proved a pure accrual (no cash line) contributes nothing and an
+  inter-cash-account transfer (Cash to Bank) nets to zero and appears in no category, both by
+  construction rather than a special-cased check.
+- Refactored `PeriodToDateActivity` again, same precedent as the Balance Sheet/Income Statement
+  slice: extracted `ResolvePeriodAsync` (just the fiscal year/period/entry-id resolution) so the new
+  handler's differently-shaped need (raw per-entry lines, not per-account totals) doesn't duplicate
+  that resolution logic a second time.
+- The live cross-check this time was the most convincing yet, precisely because it ran against the
+  full multi-session accumulated dataset rather than fresh fixture data: tagged the real "Cash"
+  account and two existing accounts (Accounts Payable, Sales Revenue) as Operating, added two new
+  accounts (Equipment/Investing, Bank Loan/Financing) and posted one transaction through each, then
+  called the live API. `EndingCash` came back as exactly `2320.00`, matching the Balance Sheet's own
+  Cash line balance to the cent, and the four section subtotals summed to exactly `2320.00` too --
+  proof the classification logic is correct against every journal entry this entire project has ever
+  posted, not just a hand-built scenario.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 576/576 -- 4 new; Application 503/503
+  -- 2 new). Migration `AddAccountCashFlowClassification` applied to the live Postgres database.
+  Confirmed live that creating an account as both cash and categorized is rejected, and a
+  non-existent fiscal period is rejected. `nx run his-billing:build:development` clean, new
+  `cash-flow-statement-page` screen, Chart of Accounts screen gained inline reclassification
+  controls on both the create form and the existing-accounts table.
+- Browser click-through not attempted, same environment reason as the last seven slices.
+- All four of spec §6's simplest Financial Statements are now done. Next-session candidates: (a) the
+  indirect-method reconciliation or Statement of Changes in Equity (both need more domain modeling
+  than reachable in one slice), (b) FX gain/loss + revaluation (still blocked on AR/AP staying
+  base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a Valuation
+  Architecture first) or Step 11 (Sales), continuing Phase 2 breadth -- final choice deferred to next
+  session.
+
+### 2026-08-26 (continued)
+- All three of last session's own candidates ((a) indirect method/Statement of Changes in Equity,
+  (b) FX gain/loss, (c) Step 10/11) needed more domain modeling than fits in one slice, so looked
+  instead for a smaller, already-flagged gap the same way Refund Engine was found two sessions back
+  -- found two in the very next roadmap line: "no aging/credit-limit enforcement," plus
+  `Customer.CreditLimit`'s own doc comment saying it was "captured as master data only for now"
+  since the very first AR session.
+- Built both together since they're both small and both close the exact same named gap: AR/AP Aging
+  (a point-in-time snapshot bucketed by days past due, deliberately keyed by a plain date rather
+  than reusing `PeriodToDateActivity`'s fiscal-period shape, since aging genuinely isn't a
+  cumulative-since-fiscal-year-start concept) and Customer Credit Limit Enforcement (checked at
+  Sales Invoice Post time, since a Draft invoice doesn't extend real credit yet).
+- Made a deliberate, documented judgment call on an ambiguous point: `CreditLimit == 0` means "no
+  limit enforced," not "no credit allowed" -- every customer created in every prior session defaults
+  to zero, so the stricter reading would have silently frozen all of them the moment this shipped.
+- Caught and fixed a real, unrelated test-fixture bug while writing the credit-limit tests: an
+  existing invoice-number factory pattern (`id => $"INV-{id:N}"[..8]`) collided the moment a test
+  created more than one invoice, because `Guid.CreateVersion7()`'s time-ordering means the first few
+  hex characters are identical for any two GUIDs minted within the same multi-week window --
+  truncating that early was never actually safe, it just never got exercised by a multi-invoice test
+  before. Switched to the untruncated factory already used safely elsewhere in the codebase.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 576/576 unchanged; Application
+  511/511 -- 8 new). No migration needed -- both features only read/aggregate data that already
+  existed. Live verification against the real accumulated dataset: AR Aging's total matched the
+  independently-computed sum of Acme Corp's outstanding invoices exactly; created a fresh low-limit
+  customer, posted one invoice within their limit, then confirmed a second invoice that would combine
+  to exceed it was rejected with the exact expected message. `nx run his-billing:build:development`
+  clean, two new report screens.
+- Browser click-through not attempted, same environment reason as the last eight slices.
+- Next-session candidates: (a) the indirect-method Cash Flow reconciliation or Statement of Changes
+  in Equity (both still need more domain modeling than one slice), (b) FX gain/loss + revaluation
+  (still blocked on AR/AP staying base-currency-only), (c) Step 10 (Inventory accounting integration,
+  needs a Valuation Architecture first) or Step 11 (Sales), or (d) a smaller AR/AP polish item in the
+  same spirit as this session's last two slices -- Supplier Credit Notes/reconciliation (spec §14) is
+  the next such gap explicitly named in the roadmap. Final choice deferred to next session.
+
+### 2026-08-26 (continued)
+- Took candidate (d) from directly above: Customer Credit Notes / Supplier Debit Notes (spec §10,
+  §14) -- explicitly named in last session's own note as the next reachable small gap, and listed
+  right alongside Refunds/Aging/Credit Limit in the roadmap's own AR/AP gap list all along.
+- Recognized this needed a *third* independent way to reduce an invoice's balance, alongside
+  `AmountPaid` (cash) -- added `AmountCredited` to both `SalesInvoice` and `PurchaseInvoice`, with
+  `Balance = Amount - AmountPaid - AmountCredited`, and `ApplyCreditNote`/`ApplyDebitNote` mirroring
+  `ApplyPayment`'s validation and status transitions exactly rather than inventing a new shape.
+  Deliberately reused Paid/PartiallyPaid rather than adding a "Written Off" status this system has
+  never needed anywhere else.
+- Got a pleasant, unplanned confirmation that a previous session's design choice paid off: exposing
+  `Balance` as a computed field directly on `SalesInvoiceDto`/`PurchaseInvoiceDto` (rather than making
+  every consumer recompute `Amount - AmountPaid`) meant the AR/AP Aging reports from two sessions ago
+  needed *zero* code changes to correctly reflect credit/debit notes -- they already just read
+  `invoice.Balance`, and that property already picked up the new third term automatically.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 585/585 -- 9 new; Application 518/518
+  -- 7 new). Migration `AddCreditDebitNotes` applied to the live Postgres database. Live round trip on
+  both AR and AP: issued a real credit note against an outstanding invoice, confirmed the posted
+  Journal Entry's debit/credit lines matched the expected accounts exactly, and confirmed the AR
+  Aging report's total for that customer dropped by exactly the credit note amount with nothing else
+  changing -- proof `Balance`'s three-way split stayed internally consistent across every place that
+  reads it, not just the code that writes it. Repeated for AP with the same result. `nx run
+  his-billing:build:development` clean, both invoice screens gained a new card.
+- Browser click-through not attempted, same environment reason as the last nine slices.
+- Next-session candidates: (a) the indirect-method Cash Flow reconciliation or Statement of Changes
+  in Equity (both still need more domain modeling than one slice), (b) FX gain/loss + revaluation
+  (still blocked on AR/AP staying base-currency-only), or (c) Step 10 (Inventory accounting
+  integration, needs a Valuation Architecture first) or Step 11 (Sales), continuing Phase 2 breadth.
+  AR/AP's own gap list is now noticeably short -- credit/debit note cancellation and Sales/Purchase
+  Return (needs inventory) are the only two left. Final choice deferred to next session.
+
+### 2026-08-26 (continued)
+- Took the smaller of last session's remaining AR/AP gaps: credit/debit note cancellation, the one
+  thing the previous slice's own "Not part of this slice" note explicitly deferred, since it
+  mirrored an already-proven pattern (`CancelCustomerPaymentCommand`) rather than needing new design.
+- Realized mid-implementation that Cancel is unusable without some way to *see* which notes exist to
+  cancel -- added the smallest possible read surface (`ListCustomerCreditNotesQuery`/
+  `ListSupplierDebitNotesQuery`, a flat per-invoice list) rather than the full ledger view still
+  explicitly out of scope.
+- Found and fixed a real correctness bug while writing `UndoCreditNote`: both invoices'
+  `UndoPayment` used `AmountPaid == 0` to decide whether to report `Posted` or `PartiallyPaid`,
+  correct only because `AmountCredited` didn't exist yet when that code was written. With it now
+  in play, cancelling a payment while a credit note is still outstanding on the same invoice would
+  have wrongly reported the invoice as fully unencumbered. Fixed both `UndoPayment` methods to check
+  `Balance == Amount` instead (matching how `ApplyPayment`/`ApplyCreditNote` already did it
+  correctly), and added a regression test on both AR and AP for exactly this combined scenario.
+- Caught a genuine migration-safety issue before applying: the new `Status` column's naive `""`
+  default would have left the two real credit/debit note rows this session's *own* previous-slice
+  live verification had created in an unparseable state. Fixed the migration to default existing
+  rows to `"Posted"` and confirmed via `psql` after applying that both rows read back correctly --
+  the same class of care as the earlier `AddPaymentRefunds`-era migration fixes this session.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 593/593 -- 8 new; Application
+  527/527 -- 9 new). Migration `AddCreditDebitNoteCancellation` applied to the live Postgres
+  database. The live round trip this time reused the *exact* credit note and debit note the previous
+  session's own live verification had issued: cancelled both, confirmed each reversal Journal Entry
+  was the precise debit/credit swap of the original, and confirmed AR/AP Aging's totals for those
+  two accounts returned to *exactly* their values from before that previous slice's verification ever
+  ran (530 and 200) -- as clean a round-trip proof as this session has produced. `nx run
+  his-billing:build:development` clean, both invoice screens' note cards now list existing notes
+  with a Cancel button.
+- Browser click-through not attempted, same environment reason as the last ten slices.
+- AR/AP's gap list is now down to exactly one item that doesn't need new architecture: supplier
+  reconciliation (spec §14). Everything else remaining -- Sales/Purchase Return, line items/tax,
+  Overpaid/Refunded status -- needs either inventory integration or a materially bigger domain
+  change. Next-session candidates: (a) the indirect-method Cash Flow reconciliation or Statement of
+  Changes in Equity, (b) FX gain/loss + revaluation (still blocked on AR/AP staying
+  base-currency-only), or (c) Step 10 (Inventory accounting integration, needs a Valuation
+  Architecture first) or Step 11 (Sales), continuing Phase 2 breadth. Final choice deferred to next
+  session.
+
+### 2026-08-26 (continued)
+- Took the last remaining AR/AP gap named without needing new architecture: spec §88 Subledger to
+  GL Reconciliation, distinct from (and more concrete than) the vague "Supplier/Customer
+  Reconciliation" bullet points in §10/§14 -- §88 spells out exactly what to compare (AR Subledger
+  ↔ AR Control Account, AP Subledger ↔ AP Control Account), so built that.
+- Made a deliberate scope call up front rather than discovering it mid-implementation: every other
+  report this session is either cumulative-since-fiscal-year-start or an "as of" snapshot date, but
+  a subledger-to-GL reconciliation only works if both sides share the exact same cutoff, and the
+  invoice's running `AmountPaid`/`AmountCredited` totals have no per-transaction date trail to
+  reconstruct a *past* cutoff correctly. Scoped it to "right now" only and documented that
+  explicitly rather than quietly building something that looks like it supports historical dates but
+  doesn't.
+- Wrote the tests to prove something more useful than "always reports zero": each side gets one
+  normal-activity test (reconciles exactly) and one deliberately-broken test (a manual Journal Entry
+  that touches the control account without going through `ApplyPayment`), asserting the exact
+  non-zero difference that produces -- proof the report can actually catch a real break, not just
+  echo back consistent internal state.
+- The live verification this session produced was the most convincing capstone check yet, precisely
+  because it required zero setup: called the report against the full accumulated dataset from
+  *every* prior slice this session -- roughly twenty vertical slices' worth of invoices, payments,
+  refunds, credit notes, and debit notes -- and both AR (680.00) and AP (200.00) reconciled to
+  *exactly* zero difference. Then deliberately broke it on purpose (a manual JE bypassing the
+  subledger) to confirm the report actually notices, and reversed that entry afterward so no
+  artificial break was left behind.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 593/593 unchanged -- pure read, no
+  domain changes; Application 531/531 -- 4 new). No migration needed. `nx run
+  his-billing:build:development` clean, two new reconciliation screens.
+- Browser click-through not attempted, same environment reason as the last eleven slices.
+- AR/AP is now about as complete as it gets without either line items/tax (a materially bigger
+  change) or inventory integration (needed for Sales/Purchase Return). Next-session candidates: (a)
+  the indirect-method Cash Flow reconciliation or Statement of Changes in Equity, (b) FX gain/loss +
+  revaluation (still blocked on AR/AP staying base-currency-only), or (c) Step 10 (Inventory
+  accounting integration, needs a Valuation Architecture first) or Step 11 (Sales), continuing
+  Phase 2 breadth -- with AR/AP's own gap list now essentially exhausted, one of these three larger
+  efforts is the natural next focus. Final choice deferred to next session.
+
+### 2026-08-26 (continued)
+- Took candidate (a) from directly above, the Statement of Changes in Equity half specifically (not
+  the indirect-method Cash Flow reconciliation, which needs working-capital deltas and non-cash
+  add-backs this system still doesn't track) -- reachable the exact same way Cash Flow Statement
+  was two sessions ago: extend the existing `PeriodToDateActivity` reporting family rather than
+  needing FX or inventory work.
+- Made the same deliberate choice the Balance Sheet slice made rather than silently hiding it: Net
+  Income is shown as its own explicit field, separate from the Equity accounts themselves, with two
+  totals side by side -- what Equity shows today (`TotalEndingEquity`, matching the Balance Sheet's
+  own Equity section exactly) and what it would be if actually closed (`ImpliedEndingEquityIfClosed`).
+  Considered generalizing the `BuildSection`-shaped helper already duplicated between
+  `GetBalanceSheetQueryHandler` and `GetIncomeStatementQueryHandler` for this third consumer, but the
+  actual computation is five lines of LINQ -- forcing a shared generic method across three different
+  DTO shapes would be more machinery than the problem needs, so left it inline a third time instead.
+- The live verification tied together three separate Financial Statements at once, the most
+  interconnected proof this session has produced: this system had *no* Equity account anywhere in
+  its entire multi-session demo data until this slice, so created one and posted a real owner
+  contribution, then confirmed the new statement's `TotalEndingEquity` matched the Balance Sheet's
+  own `TotalEquity` exactly, and that `Assets = Liabilities + Equity + Unclosed Net Income` held to
+  the cent (4560.00 = 1610.00 + 800.00 + 2150.00) -- all three statements and the accounting
+  equation itself, all agreeing.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 593/593 unchanged -- pure read;
+  Application 533/533 -- 2 new). No migration needed. `nx run his-billing:build:development` clean,
+  new report screen.
+- Browser click-through not attempted, same environment reason as the last twelve slices.
+- Spec §6's simplest, closing-independent Financial Statements are now essentially done (five of
+  them). Next-session candidates: (a) the indirect-method Cash Flow reconciliation (needs
+  working-capital deltas and non-cash add-backs like depreciation, still not tracked), (b) FX
+  gain/loss + revaluation (still blocked on AR/AP staying base-currency-only), or (c) Step 10
+  (Inventory accounting integration, needs a Valuation Architecture first) or Step 11 (Sales),
+  continuing Phase 2 breadth. Final choice deferred to next session.
+
+### 2026-08-26 (continued)
+- Took candidate (c) from directly above -- but re-scoped away from Inventory specifically after
+  checking `docs/backend/2026-08-25-refactor-and-branch-merges.md`: Inventory is an actively-owned
+  module another branch (`7mza`) just finished a dedicated correctness/security pass on, and
+  Inventory accounting integration (spec §22-27) needs an invasive change to its core
+  `InventoryTransaction` ledger entity plus its widely-used posting command signature (22 existing
+  test call sites) -- a cross-module change with real collision risk for someone else's in-flight
+  work, the same coordination concern this repo's own notes already raised about not touching HR's
+  107-component frontend uninvited. Picked up Step 13 Cash/Bank (§28-35) instead: next in the Phase
+  2 sequence, entirely inside Billing's own domain, and starting from zero existing code.
+- Modeled `BankAccount` as a subledger sitting above a GL `Account`, the exact shape Customer/
+  Supplier already established for AR/AP -- reused rather than reinvented. Scoped the slice to
+  Deposits/Withdrawals/Transfers (the three transaction types that touch the GL directly) and left
+  Petty Cash, Cheques, Treasury, and Bank Reconciliation/Statement Import as documented follow-ups;
+  see the vertical-slice section above for the full detail and verification.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 605/605 -- 12 new; Application
+  548/548 -- 15 new). Migration `AddBankAccounts` applied to the live database. `nx run
+  his-billing:build:development` clean, new `bank-account-list-page` lazy chunk. Live end-to-end
+  against the running API: two bank accounts, a deposit, a withdrawal, and a transfer between them,
+  each posting a correctly-balanced Journal Entry, with the Trial Balance still balancing afterward.
+- Browser click-through not attempted, same environment reason as the last thirteen slices.
+- Cash/Bank's own next candidates: Bank Reconciliation (§34, matching a bank statement against these
+  transactions -- the highest-value follow-up now that the ledger exists), Petty Cash (§29, a
+  simpler self-contained fund/custodian/replenishment cycle), or returning to Step 10 (Inventory)
+  once that module's own ownership/coordination question is resolved with the team. Final choice
+  deferred to next session.
+
+### 2026-08-26 (continued)
+- Took the highest-value follow-up from directly above: Bank Reconciliation (§34), now that the
+  Bank Accounts ledger from the previous slice has real transactions worth matching against a
+  statement. Scoped to one-to-one manual matching plus the standard adjusted-balance formula --
+  left one-to-many matching, automatic/suggested matching, and Bank Statement Import as documented
+  follow-ups; see the vertical-slice section above for the full detail and verification.
+- Reused two established patterns rather than inventing new ones: `BankReconciliation`/
+  `BankStatementLine`'s parent/child shape mirrors `CustomerPayment`/`Allocations` exactly (same EF
+  Added-vs-Modified workaround included), and the balance computation mirrors
+  `GetArReconciliationQueryHandler`'s materialize-then-aggregate GL-balance pattern.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 619/619 -- 14 new; Application
+  565/565 -- 17 new, including two that build a real GL history and assert the exact adjusted-balance
+  arithmetic, one reconciling to zero and one deliberately not). Migration `AddBankReconciliations`
+  applied to the live database. `nx run his-billing:build:development` clean, new
+  `bank-reconciliation-page` lazy chunk. Live end-to-end against the running API: a fresh bank
+  account with three transactions (two on the statement, one deliberately left off as
+  outstanding/in-transit) reconciled to a confirmed $0.00 difference, with the one held-back
+  transaction correctly surfacing as the outstanding item; also confirmed live that re-matching an
+  already-matched transaction 409s, that completing a session with a matched difference succeeds,
+  and that mutating a Completed session's lines correctly 400s.
+- Browser click-through not attempted, same environment reason as the last fourteen slices.
+- Cash/Bank's own next candidates: Petty Cash (§29, a simpler self-contained fund/custodian/
+  replenishment cycle, no reconciliation-style matching needed), one-to-many/many-to-one matching on
+  top of this slice's foundation, Cheques (§33), or returning to Step 10 (Inventory) once that
+  module's ownership/coordination question is resolved with the team. Final choice deferred to next
+  session.
+
+### 2026-08-26 (continued)
+- Took Petty Cash (§29) from Cash/Bank's own next-candidates list -- a simpler, self-contained
+  fund/custodian/replenishment cycle needing no reconciliation-style matching, unlike Bank
+  Reconciliation's own follow-ups (one-to-many matching, Cheques) which build on top of it instead
+  of standing alone.
+  Modeled it as a real imprest system rather than posting every expense immediately: an Expense
+  voucher reduces the fund's derived balance right away (the cash really did leave the box) but
+  posts nothing to the GL until a Replenishment reimburses it, grouped by expense account -- the
+  same deferred-posting shape a real petty cash box works under in practice, and the one genuinely
+  new design decision this slice needed (everything else reused `BankAccount`/`BankTransaction`'s
+  established subledger-over-a-GL-account shape directly).
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 635/635 -- 16 new; Application
+  576/576 -- 11 new, including one integration test that walks the entire Fund/Expense/Replenish/
+  Expense/blocked-Settle/Replenish/Settle cycle through the real handlers and checks the exact
+  Journal Entry lines at each step). Migration `AddPettyCash` applied to the live database. `nx run
+  his-billing:build:development` clean, new `petty-cash-page` lazy chunk. Live end-to-end against
+  the running API: funded a fresh fund with $500, recorded two vouchers against two different
+  expense accounts, replenished (confirmed the resulting Journal Entry groups them into exactly two
+  debit lines), a third voucher correctly blocked Settlement until reimbursed, then a final
+  Replenish and Settle brought the fund to exactly $0.00 and `Inactive` -- cross-checked against a
+  still-balancing Trial Balance.
+- Browser click-through not attempted, same environment reason as the last fifteen slices.
+- Cash/Bank's own remaining candidates: one-to-many/many-to-one bank matching (builds on the
+  existing Bank Reconciliation foundation), Cheques (§33, its own lifecycle -- Issued/Deposited/
+  Cleared/Bounced), Treasury/Cash Forecasting (§32), or returning to Step 10 (Inventory) once that
+  module's ownership/coordination question is resolved with the team. Final choice deferred to next
+  session.
+
+### 2026-08-27
+- Took Cheques (§33) from Cash/Bank's own next-candidates list -- a self-contained lifecycle of its
+  own (Recorded/Deposited/Cleared/Bounced/Cancelled) rather than a workflow layered on top of Bank
+  Reconciliation or Petty Cash's existing foundations.
+  Reused the third instance of this session's now-familiar "post immediately vs. defer until the
+  real event" pattern: an Outgoing cheque posts at issuance (like a Bank Withdrawal); an Incoming
+  one stays unposted until actually Deposited (like a Petty Cash Expense). Modeled both directions
+  as one entity with one shared status enum rather than two parallel state machines --
+  `JournalEntryId`'s presence is the single source of truth for whether a cheque has reached the GL
+  yet, letting `Clear`/`Bounce` share logic across directions and `Cancel` branch on one runtime
+  check instead of needing two separate methods.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 655/655 -- 20 new; Application
+  586/586 -- 10 new, covering both directions' full lifecycle through the real handlers). Along the
+  way, hit and fixed a test-only EF identity-map conflict from reusing one `DbContext` across
+  several sequential handler calls with no HTTP-request boundary to give each its own context --
+  fixed by clearing the change tracker between steps in the test, no production implication.
+  Migration `AddCheques` applied to the live database. `nx run his-billing:build:development` clean,
+  new `cheque-page` lazy chunk. Live end-to-end against the running API: issued an outgoing cheque
+  (confirmed immediate posting), recorded an incoming one (confirmed zero GL impact until
+  deposited), then deposited it and bounced the outgoing one -- confirmed the reversal entry and
+  that the Trial Balance still balanced exactly afterward (23,615.00 = 23,615.00).
+- Browser click-through not attempted, same environment reason as the last sixteen slices.
+- Cash/Bank's own remaining candidates: Treasury/Cash Forecasting (§32), one-to-many/many-to-one
+  bank matching (a Bank Reconciliation follow-up), Bank Statement Import (§35), or returning to
+  Step 10 (Inventory) once that module's ownership/coordination question is resolved with the team.
+  With Bank Accounts, Bank Reconciliation, Petty Cash, and Cheques all now built, Cash/Bank's core
+  surface is reasonably complete -- the remaining items are each smaller, more specialized
+  follow-ups rather than foundational gaps. Final choice deferred to next session.
+
+### 2026-08-27 (continued)
+- With Cash/Bank's core surface reasonably complete after four slices (Bank Accounts, Bank
+  Reconciliation, Petty Cash, Cheques) and its own remaining candidates now smaller/more
+  specialized, reassessed rather than mechanically continuing deeper into Cash/Bank -- checked
+  Steps 11 (Sales) and 12 (Purchasing), both "Not Started," and found their headline workflows
+  (Quotation→Sales Order→Reservation→Delivery, Purchase Request→RFQ→PO→Goods Receipt) all need real
+  Inventory *write* integration (stock reservation, goods movement), the exact concern that pushed
+  Step 10 (Inventory) itself off the table earlier this session. Price Lists (§17-18) stood out as
+  Sales's one piece reachable without that dependency -- a read-only reference to Inventory's own
+  `Item` by id, not a change to Inventory's code.
+- Confirmed live that the read-only cross-module reference is genuinely low-risk the way reasoned:
+  the generated migration added a clean cross-schema FK with zero changes to Inventory's own
+  migration history, and `IApplicationDbContext` already exposed `Item` (every module shares one
+  context), so no new wiring was needed at all.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 672/672 -- 17 new; Application
+  601/601 -- 15 new, including eight tests proving the exact tier-resolution arithmetic across a
+  realistic four-tier price list -- base, two bulk tiers, and a date-bounded promotion -- the same
+  "prove it for real" bar this session's other resolution-shaped handlers set). Migration
+  `AddPriceLists` applied to the live database. `nx run his-billing:build:development` clean, new
+  `price-list-page` lazy chunk. Live end-to-end against the running API: created Inventory's first
+  ever Item via its own existing, unmodified API (proving the read-only reference actually works
+  against real data, not just a unit test), then a two-tier price list, and confirmed quantity 1
+  resolves to the base price while quantity 15 resolves to the bulk discount.
+- Browser click-through not attempted, same environment reason as the last seventeen slices.
+- Sales's own remaining candidates all need the Inventory write-path (Quotation/Sales Order/
+  Reservation/Delivery, Sales Returns) except Sales Representatives/Commission (§19, its own
+  self-contained HR-adjacent piece -- salesperson/team/territory/commission tracking, no Inventory
+  dependency). Also still open: Cash/Bank's smaller remaining candidates (Treasury/Forecasting,
+  one-to-many bank matching, Bank Statement Import), Purchasing's own price-list-shaped analog if
+  one exists in the spec, or returning to Step 10 (Inventory) once ownership is resolved with the
+  team. Final choice deferred to next session.
+
+### 2026-08-27 (continued)
+- Also fixed a real bug reported live (not part of the roadmap): the his-billing dev server on
+  port 4202 turned out to be a leftover static `http-server` pointed at a stale `dist/his-billing`
+  build with no `/billing/` base-path awareness -- every asset request 404'd internally and fell
+  back to serving `index.html`, which is why the app showed a white screen. Not the sandboxed
+  browser tool's already-documented dynamic-import limitation this time; a real, user-facing
+  regression. Fixed by stopping that process and starting the real `nx run his-billing:serve`
+  Angular dev server instead, verified directly with curl (`/billing/main.js` now returns actual
+  JavaScript, not HTML) both hitting the app server directly and through the dev-proxy.
+- Took Sales Representatives (§19) next, per Price Lists' own flagged follow-up -- like Price Lists,
+  reachable without Inventory write integration since attribution is a pure tag on a `SalesInvoice`
+  a Billing feature already owns.
+  Assigned a salesperson to an invoice as a separate command rather than a `SalesInvoice.Create`
+  parameter specifically to avoid touching that constructor's 14 existing call sites -- the same
+  reasoning `Account.Reclassify` already established for Cash Flow classification, reused directly.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 684/684 -- 12 new; Application
+  611/611 -- 10 new, including one that builds a realistic eight-invoice mix across every status and
+  asserts the exact revenue/commission sum, proving each excluded case -- Draft, Voided, Cancelled,
+  unattributed, wrong fiscal period -- is excluded for the right reason). Migration `AddSalespeople`
+  applied to the live database. `nx run his-billing:build:development` clean, new
+  `salesperson-list-page` lazy chunk, plus an inline picker on the existing Sales Invoices page.
+  Live end-to-end against the running API: created a salesperson at 10% commission, assigned and
+  posted a real $1,000 invoice, confirmed performance showed exactly 1,000 revenue / 100 commission,
+  then cleared the assignment and confirmed it dropped back to zero.
+- Browser click-through not attempted, same environment reason as the last eighteen slices.
+- Sales's own remaining candidates (Sales Team/Territory, Commission Rules, Sales Targets, Gross
+  Profit by Salesperson) are each smaller follow-ups rather than foundational gaps, similar to where
+  Cash/Bank ended up after four slices. Also still open: Cash/Bank's own smaller remaining
+  candidates, Purchasing's own price-list-shaped or commission-shaped analogs if the spec has one,
+  or returning to Step 10 (Inventory) once ownership is resolved with the team. Final choice
+  deferred to next session.
+
+### 2026-08-27 (continued)
+- Pivoted to a brand-new module rather than another Sales/Cash-Bank follow-up: Fixed Assets
+  (§36-38), chosen specifically because it has zero dependency on Inventory or on invoice line
+  items, continuing this session's running strategy of avoiding any change to Inventory's own write
+  path while another branch owns it.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets"
+  above): `FixedAsset`/`DepreciationEntry` domain entities, EF configuration, Create/RunDepreciation/
+  Dispose commands, List/ListDepreciationEntries queries, `FixedAssetsController`, two new
+  permissions, domain + Application test coverage, the `AddFixedAssets` migration, and a new
+  `fixed-asset-list.page` frontend screen wired into routing and the Billing nav.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 703/703 -- 19 new; Application
+  614/614 -- 3 new, including a full lifecycle test proving the exact depreciation arithmetic
+  across nine monthly runs -- with the final run's clamp to the residual value -- through to
+  disposal). Migration applied to the live database, confirmed clean via
+  `has-pending-model-changes`. `nx run his-billing:build:production` clean. Live end-to-end against
+  the running API: created the three GL accounts the feature needs, registered a real asset, ran two
+  real depreciation periods, disposed it, and cross-checked the Trial Balance stayed balanced both
+  mid-cycle and after disposal -- then confirmed the identical figures rendering correctly in a real
+  browser session at `localhost:8090/billing/fixed-assets` after logging in as `admin`, which also
+  incidentally re-confirmed the dev-server bug fixed earlier this session holds (no white screen).
+- Next: no specific slice chosen yet -- candidates remain Sales's own follow-ups (Sales Team/
+  Territory, Commission Rules, Sales Targets), Cash/Bank's smaller remaining pieces (Treasury/
+  Forecasting, one-to-many bank matching, Bank Statement Import), Purchasing (still Not Started, no
+  price-list/commission analog built yet), Fixed Assets' own flagged follow-ups (Sale/Revaluation/
+  Impairment disposal types), or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-27 (continued further)
+- Merged 122 commits from `origin/main` into this branch (Workflow platform, EMR worklists, HR/
+  Inventory i18n work, nginx fixes, and more from other actively-developed branches) at the user's
+  request. Resolved 4 conflicts, all additive (both branches adding new DbSets/permissions/
+  navigation entries to the same shared files): `IApplicationDbContext.cs`, `ApplicationDbContext.cs`,
+  `ApplicationDbContextModelSnapshot.cs`, `IdentitySeeder.cs`. Verified the merge itself: `dotnet
+  build` clean, `has-pending-model-changes` confirmed the hand-merged snapshot was correct,
+  `dotnet test` clean (Domain 824/824, Application 864/864 -- both grew from main's own new tests
+  folding in). Frontend needed `npm install` to pick up new dependencies main added
+  (`@ngx-translate/*`, `chart.js`); `nx build his-billing` then built clean.
+- Took Budget (§51-54) next -- a fresh module pivot for the same reason Fixed Assets was: no
+  dependency on Inventory or invoice line items, continuing the running risk-avoidance strategy
+  around Inventory's write path.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Budget" above):
+  `Budget`/`BudgetLine` domain entities (monthly grain, Original version only), EF configuration
+  (two filtered unique indexes for the nullable Cost Center scope), CreateBudget/AddBudgetLine
+  commands, ListBudgets/ListBudgetLines/GetBudgetVsActual queries (the last reusing the existing
+  `PeriodToDateActivity.ResolvePeriodAsync` period-resolution logic other Financial Statements
+  already share), `BudgetsController`, two new permissions, domain + Application test coverage, the
+  `AddBudgets` migration, and a new `budget-list.page` frontend screen wired into routing and nav.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 835/835 -- 11 new; Application
+  870/870 -- 6 new, including a full lifecycle test posting real Journal Entries and proving the
+  exact budgeted-to-date/actual-to-date/variance arithmetic for both a single period and a
+  cumulative two-period view, plus a same-account-different-cost-centers test proving independent
+  reporting). Migration applied to the live database, confirmed clean via
+  `has-pending-model-changes`. `nx run his-billing:build:production` clean. Live end-to-end against
+  the running API: created a real budget with three lines across two periods and two accounts (one
+  Cost-Center-tagged), posted real Journal Entries for actual spend, and confirmed Budget vs Actual
+  returned the exact expected figures -- then confirmed the same numbers rendering correctly in a
+  real browser session at `localhost:8090/billing/budgets` after logging in as `admin`.
+- Hit and fixed a second real (not sandbox-limitation) dev-server bug this session: the already-
+  running `his-billing:serve` process didn't pick up the brand-new `/budgets` route into its
+  compiled router config after an ordinary file edit, throwing `NG04002: Cannot match any routes`
+  in the browser until the dev server process itself was restarted. See the vertical-slice section
+  above for the detail worth remembering next time a new top-level route is added.
+- User asked for a completion-percentage estimate against the full 237-section spec at this point;
+  answered directly in conversation rather than in this tracker, since it's a point-in-time
+  judgment call, not a durable fact about what's built.
+- Next: same open candidates as before this entry -- Sales's own follow-ups, Cash/Bank's remaining
+  pieces, Purchasing (still Not Started), Tax (still Not Started), Fixed Assets' and Budget's own
+  flagged follow-ups, or Step 10 (Inventory) once ownership is resolved.

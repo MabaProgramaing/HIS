@@ -39,7 +39,7 @@ public sealed class ListWoundAssessmentsForPatientQueryHandler(IApplicationDbCon
             .Select(w => new WoundAssessmentDto(
                 w.Id, w.PatientId, w.EncounterId, w.AnatomicalStructureId, w.Laterality.ToString(), w.Location, w.WoundType,
                 w.LengthCm, w.WidthCm, w.DepthCm, w.Stage, w.Appearance, w.Exudate, w.Odor, w.SurroundingSkin, w.Pain,
-                w.Treatment, w.Dressing, w.FollowUpDate, w.AssessedBy, w.AssessedAt))
+                w.Treatment, w.Dressing, w.FollowUpDate, w.AssessedBy, w.AssessedAt, w.WoundTypeItemId, w.StageItemId))
             .ToListAsync(cancellationToken);
 
         var hasMore = assessments.Count > pageSize;

@@ -31,6 +31,66 @@ export interface Patient {
   isActive: boolean;
   confidentialityLevel: PatientConfidentialityLevel;
   createdAt: string;
+  passportNumber: string | null;
+  externalIdentifiers: string | null;
+  arabicName: string | null;
+  maritalStatusItemId: string | null;
+  maritalStatus: string | null;
+  nationalityItemId: string | null;
+  nationality: string | null;
+  preferredLanguageItemId: string | null;
+  preferredLanguage: string | null;
+  occupationItemId: string | null;
+  occupation: string | null;
+  cityItemId: string | null;
+  secondaryPhoneNumber: string | null;
+  country: string | null;
+  emergencyContactName: string | null;
+  emergencyContactRelationItemId: string | null;
+  emergencyContactRelation: string | null;
+  emergencyContactPhone: string | null;
+  guardianName: string | null;
+  guardianRelationItemId: string | null;
+  guardianRelation: string | null;
+  guardianPhone: string | null;
+  guardianAuthorizationInfo: string | null;
+  isDeceased: boolean;
+  deceasedAt: string | null;
+  isVip: boolean;
+}
+
+export interface UpdatePatientExtendedDemographicsRequest {
+  patientId: string;
+  passportNumber: string | null;
+  externalIdentifiers: string | null;
+  arabicName: string | null;
+  maritalStatusItemId: string | null;
+  nationalityItemId: string | null;
+  preferredLanguageItemId: string | null;
+  occupationItemId: string | null;
+  cityItemId: string | null;
+  secondaryPhoneNumber: string | null;
+  country: string | null;
+  emergencyContactName: string | null;
+  emergencyContactRelationItemId: string | null;
+  emergencyContactRelation: string | null;
+  emergencyContactPhone: string | null;
+  guardianName: string | null;
+  guardianRelationItemId: string | null;
+  guardianRelation: string | null;
+  guardianPhone: string | null;
+  guardianAuthorizationInfo: string | null;
+}
+
+export interface DuplicateCandidate {
+  patientId: string;
+  mrn: string;
+  fullName: string;
+  dateOfBirth: string;
+  nationalId: string | null;
+  phoneNumber: string | null;
+  score: number;
+  matchedOn: string[];
 }
 
 export interface CreatePatientRequest {

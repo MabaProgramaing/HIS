@@ -30,6 +30,13 @@ public sealed class Warehouse : AuditableEntity
 
     public bool IsDepartmentDestination { get; private set; }
 
+    /// <summary>
+    /// The hospital facility this warehouse belongs to (spec §8.1). References the HR-owned
+    /// <c>Facility</c> by id only — Inventory does not duplicate the facility record (spec §32.3).
+    /// Nullable: warehouses created before multi-facility support have none until assigned.
+    /// </summary>
+    public Guid? FacilityId { get; private set; }
+
     private Warehouse()
     {
     }
@@ -46,7 +53,8 @@ public sealed class Warehouse : AuditableEntity
         string? managerName = null,
         string? managerContact = null,
         string? capacityNotes = null,
-        bool isDepartmentDestination = false)
+        bool isDepartmentDestination = false,
+        Guid? facilityId = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Warehouse code is required.", nameof(code));
@@ -56,6 +64,7 @@ public sealed class Warehouse : AuditableEntity
 
         return new Warehouse
         {
+            FacilityId = facilityId,
             Code = code.Trim().ToUpperInvariant(),
             Name = name.Trim(),
             ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim(),
@@ -83,11 +92,13 @@ public sealed class Warehouse : AuditableEntity
         string? managerName = null,
         string? managerContact = null,
         string? capacityNotes = null,
-        bool isDepartmentDestination = false)
+        bool isDepartmentDestination = false,
+        Guid? facilityId = null)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Warehouse name is required.", nameof(name));
 
+        FacilityId = facilityId;
         Name = name.Trim();
         ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim();
         Type = type;

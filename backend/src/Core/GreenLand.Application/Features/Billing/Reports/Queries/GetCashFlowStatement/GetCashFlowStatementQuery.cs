@@ -1,0 +1,19 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Reports.DTOs;
+
+namespace GreenLand.Application.Features.Billing.Reports.Queries.GetCashFlowStatement;
+
+/// <summary>Spec §6 Financial Statements, direct method: classifies every Journal Entry line that
+/// isn't itself on a cash/bank account (<see cref="Domain.Entities.Billing.Account.IsCashAccount"/>),
+/// but whose entry also moved cash, into Operating/Investing/Financing (or Uncategorized, for an
+/// account nobody has tagged with a <see cref="Domain.Entities.Billing.CashFlowCategory"/> yet) --
+/// cumulative from fiscal-year start through the given period, same scope as Trial Balance/Balance
+/// Sheet/Income Statement. Shares the same known gap as Balance Sheet: with no Opening Balances
+/// (spec §5) or period-end closing (§116-119) yet, <c>BeginningCash</c> is always zero -- correct
+/// for this system's single fiscal year of demo data, wrong the moment a second fiscal year needs
+/// its own beginning cash carried forward from the first.</summary>
+public sealed record GetCashFlowStatementQuery(Guid FiscalPeriodId) : IQuery<Result<CashFlowStatementDto>>, IRequirePermission
+{
+    public string PermissionCode => "billing:journal-entries:read";
+}

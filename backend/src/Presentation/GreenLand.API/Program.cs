@@ -143,6 +143,8 @@ try
 
     builder.Services.AddHostedService<GreenLand.API.Services.WorkflowEmailHostedService>();
 
+    builder.Services.AddHostedService<GreenLand.API.Services.OutboxDispatcherHostedService>();
+
     builder.Services.AddOpenTelemetry()
         .ConfigureResource(resource => resource.AddService("GreenLand.API"))
         .WithTracing(tracing => tracing
@@ -189,6 +191,8 @@ try
         await AnatomicalStructureSeeder.SeedAsync(dbContext);
 
         await WorkflowDefinitionSeeder.SeedAsync(dbContext);
+
+        await ClinicalReferenceSeeder.SeedAsync(dbContext);
 
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.

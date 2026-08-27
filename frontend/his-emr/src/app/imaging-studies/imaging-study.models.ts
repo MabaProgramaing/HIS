@@ -28,6 +28,7 @@ export interface ImagingStudy {
   studyInstanceUid: string | null;
   seriesInstanceUid: string | null;
   sopInstanceUid: string | null;
+  radiologyStudyDefinitionId?: string | null;
 }
 
 export interface OrderImagingStudyRequest {
@@ -46,6 +47,7 @@ export interface OrderImagingStudyRequest {
   studyInstanceUid: string | null;
   seriesInstanceUid: string | null;
   sopInstanceUid: string | null;
+  radiologyStudyDefinitionId?: string | null;
 }
 
 export const IMAGING_MODALITY_OPTIONS: ImagingModality[] = [

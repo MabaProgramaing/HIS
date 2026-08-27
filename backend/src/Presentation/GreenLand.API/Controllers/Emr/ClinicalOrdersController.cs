@@ -48,18 +48,18 @@ public sealed class ClinicalOrdersController(ISender sender) : ControllerBase
     [HttpPut("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, [FromBody] OrderReasonRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new CancelClinicalOrderCommand(id, request.Reason), cancellationToken);
+        var result = await sender.Send(new CancelClinicalOrderCommand(id, request.Reason, request.ReasonItemId), cancellationToken);
         return result.ToActionResult(this);
     }
 
     [HttpPut("{id:guid}/discontinue")]
     public async Task<IActionResult> Discontinue(Guid id, [FromBody] OrderReasonRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new DiscontinueClinicalOrderCommand(id, request.Reason), cancellationToken);
+        var result = await sender.Send(new DiscontinueClinicalOrderCommand(id, request.Reason, request.ReasonItemId), cancellationToken);
         return result.ToActionResult(this);
     }
 }
 
 public sealed record AdvanceOrderStatusRequest(OrderStatus TargetStatus);
 
-public sealed record OrderReasonRequest(string Reason);
+public sealed record OrderReasonRequest(string Reason, Guid? ReasonItemId = null);

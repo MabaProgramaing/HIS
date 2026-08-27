@@ -1,7 +1,9 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
 using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Events.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,7 +29,7 @@ public sealed class PostInventoryTransactionCommandHandler(
         await concurrencyLock.AcquireAsync(request.ItemId, request.WarehouseId, cancellationToken);
 
         var item = await dbContext.Items.AsNoTracking()
-            .Select(i => new { i.Id, i.LotTrackingRequired, i.ExpiryTrackingRequired })
+            .Select(i => new { i.Id, i.LotTrackingRequired, i.ExpiryTrackingRequired, i.MinQuantity })
             .FirstOrDefaultAsync(i => i.Id == request.ItemId, cancellationToken);
 
         if (item is null)
@@ -85,6 +87,18 @@ public sealed class PostInventoryTransactionCommandHandler(
             }
         }
 
+        // Resolve or create the StockLot for a lotted movement so lot-level balance, FEFO and recall
+        // tracing have a real anchor (spec §35). Inbound movements may enrich a lot's attributes;
+        // an outbound movement just references the lot it draws from.
+        StockLot? stockLot = null;
+        if (!string.IsNullOrWhiteSpace(request.LotNumber))
+        {
+            stockLot = await StockLotResolver.ResolveOrCreateAsync(
+                dbContext, request.ItemId, request.LotNumber, request.ExpiryDate,
+                manufacturingDate: null, manufacturerId: null, countryOfOrigin: null,
+                supplierId: null, goodsReceiptId: null, cancellationToken);
+        }
+
         var transaction = InventoryTransaction.Create(
             request.Type,
             request.ItemId,
@@ -95,9 +109,26 @@ public sealed class PostInventoryTransactionCommandHandler(
             request.ReasonCode,
             lotNumber: request.LotNumber,
             expiryDate: request.ExpiryDate,
-            destinationWarehouseId: request.DestinationWarehouseId);
+            destinationWarehouseId: request.DestinationWarehouseId,
+            stockLotId: stockLot?.Id);
 
         await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
+        await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+
+        if (request.Type == InventoryTransactionType.Issue)
+            transaction.RaiseIssued();
+
+        // After an outbound movement, flag a reorder-point breach for the future notification
+        // platform + replenishment planning (spec §19.1 / §36 StockLowDetected).
+        if (!InventoryTransaction.IsInbound(request.Type) && item.MinQuantity is { } reorderPoint)
+        {
+            var balanceAfter = await GetStockBalanceQueryHandler.ComputeBalanceAsync(
+                dbContext, request.ItemId, request.WarehouseId, cancellationToken) - request.Quantity;
+
+            if (balanceAfter <= reorderPoint)
+                transaction.RaiseStockLow(balanceAfter, reorderPoint);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(transaction.Id);

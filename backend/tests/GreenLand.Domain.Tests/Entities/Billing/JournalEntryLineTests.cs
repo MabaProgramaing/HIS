@@ -41,4 +41,27 @@ public class JournalEntryLineTests
         Assert.Equal(0m, line.CreditAmount);
         Assert.Equal("USD", line.CurrencyCode);
     }
+
+    [Fact]
+    public void Create_WithoutDimensions_LeavesThemNull()
+    {
+        var line = JournalEntryLine.Create(Guid.NewGuid(), 100m, 0m, "USD", 1m, 100m, 0m);
+
+        Assert.Null(line.CostCenterId);
+        Assert.Null(line.ProfitCenterId);
+    }
+
+    [Fact]
+    public void Create_WithDimensions_StoresThem()
+    {
+        var costCenterId = Guid.NewGuid();
+        var profitCenterId = Guid.NewGuid();
+
+        var line = JournalEntryLine.Create(
+            Guid.NewGuid(), 100m, 0m, "USD", 1m, 100m, 0m,
+            description: null, costCenterId: costCenterId, profitCenterId: profitCenterId);
+
+        Assert.Equal(costCenterId, line.CostCenterId);
+        Assert.Equal(profitCenterId, line.ProfitCenterId);
+    }
 }

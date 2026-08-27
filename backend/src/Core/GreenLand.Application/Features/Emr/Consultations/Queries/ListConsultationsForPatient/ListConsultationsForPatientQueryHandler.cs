@@ -42,7 +42,7 @@ public sealed class ListConsultationsForPatientQueryHandler(IApplicationDbContex
             .Select(c => new ConsultationDto(
                 c.Id, c.PatientId, c.EncounterId, c.ReferralId, c.RequestingProviderId, c.RequestedSpecialty, c.ClinicalQuestion,
                 c.Priority.ToString(), c.ConsultantId, c.Response, c.Recommendations, c.FollowUpInstructions, c.Status.ToString(),
-                c.RequestedAt, c.RespondedAt, c.CreatedAt))
+                c.RequestedAt, c.RespondedAt, c.CreatedAt, c.RequestedSpecialtyItemId, c.DeclineCancelReasonItemId))
             .ToListAsync(cancellationToken);
 
         var hasMore = consultations.Count > pageSize;

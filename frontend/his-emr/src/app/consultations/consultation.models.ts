@@ -23,10 +23,11 @@ export interface Consultation {
 export interface RequestConsultationRequest {
   patientId: string;
   encounterId: string;
-  requestedSpecialty: string;
+  requestedSpecialty: string | null;
   clinicalQuestion: string;
   priority: ConsultationPriority;
   referralId: string | null;
+  requestedSpecialtyItemId?: string | null;
 }
 
 export const CONSULTATION_PRIORITY_OPTIONS: ConsultationPriority[] = ['Routine', 'Urgent', 'Stat'];

@@ -1,0 +1,70 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Billing;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
+
+public sealed class CreateSalesInvoiceCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+    : IRequestHandler<CreateSalesInvoiceCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(CreateSalesInvoiceCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await dbContext.Customers.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == request.CustomerId, cancellationToken);
+
+        if (customer is null)
+            return Result.Failure<Guid>(Error.Validation("SalesInvoice.InvalidCustomer", "The specified customer does not exist."));
+
+        if (!customer.IsActive)
+            return Result.Failure<Guid>(Error.Validation("SalesInvoice.InactiveCustomer", "The specified customer is deactivated."));
+
+        var fiscalPeriodExists = await dbContext.FiscalPeriods.AsNoTracking()
+            .AnyAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
+
+        if (!fiscalPeriodExists)
+            return Result.Failure<Guid>(Error.Validation("SalesInvoice.InvalidFiscalPeriod", "The specified fiscal period does not exist."));
+
+        var accountIds = new[] { request.ReceivableAccountId, request.RevenueAccountId };
+
+        var accounts = await dbContext.Accounts.AsNoTracking()
+            .Where(a => accountIds.Contains(a.Id))
+            .Select(a => new { a.Id, a.IsActive, a.IsPostingAccount, a.Code })
+            .ToListAsync(cancellationToken);
+
+        if (accounts.Count != accountIds.Distinct().Count())
+            return Result.Failure<Guid>(Error.Validation("SalesInvoice.InvalidAccount", "One or more specified accounts do not exist."));
+
+        var badAccount = accounts.FirstOrDefault(a => !a.IsPostingAccount || !a.IsActive);
+
+        if (badAccount is not null)
+            return Result.Failure<Guid>(Error.Validation(
+                "SalesInvoice.InvalidAccount", $"Account '{badAccount.Code}' must be an active posting account."));
+
+        SalesInvoice invoice;
+
+        try
+        {
+            invoice = SalesInvoice.Create(
+                id => $"INV-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
+                request.CustomerId,
+                request.FiscalPeriodId,
+                request.InvoiceDate,
+                request.ReceivableAccountId,
+                request.RevenueAccountId,
+                request.Amount,
+                request.Description);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure<Guid>(Error.Validation("SalesInvoice.Invalid", ex.Message));
+        }
+
+        await unitOfWork.Repository<SalesInvoice>().AddAsync(invoice, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(invoice.Id);
+    }
+}

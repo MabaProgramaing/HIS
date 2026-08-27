@@ -30,10 +30,13 @@ export class InventoryNavComponent {
     { key: 'nav.categoriesAndUom', icon: 'pi-tags', routerLink: '/item-master-data' },
     { key: 'nav.warehouses', icon: 'pi-warehouse', routerLink: '/warehouses' },
     { key: 'nav.suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
+    { key: 'nav.manufacturers', icon: 'pi-building', routerLink: '/manufacturers' },
+    { key: 'nav.requisitions', icon: 'pi-file-edit', routerLink: '/requisitions' },
     { key: 'nav.purchaseOrders', icon: 'pi-shopping-cart', routerLink: '/purchase-orders' },
     { key: 'nav.goodsReceipts', icon: 'pi-inbox', routerLink: '/goods-receipts' },
     { key: 'nav.warehouseTransfers', icon: 'pi-arrow-right-arrow-left', routerLink: '/warehouse-transfers' },
     { key: 'nav.cycleCounts', icon: 'pi-list-check', routerLink: '/cycle-counts' },
+    { key: 'nav.adjustments', icon: 'pi-sliders-h', routerLink: '/adjustments' },
     { key: 'nav.issues', icon: 'pi-arrow-up-right', routerLink: '/issues' },
     { key: 'nav.stockOverview', icon: 'pi-chart-bar', routerLink: '/stock-overview' },
     { key: 'nav.warehouseShortages', icon: 'pi-exclamation-triangle', routerLink: '/warehouse-shortages' },
@@ -41,6 +44,7 @@ export class InventoryNavComponent {
     { key: 'nav.stockValuation', icon: 'pi-wallet', routerLink: '/stock-valuation' },
     { key: 'nav.ledger', icon: 'pi-book', routerLink: '/ledger' },
     { key: 'nav.activityLog', icon: 'pi-history', routerLink: '/audit-log' },
+    { key: 'nav.integration', icon: 'pi-sync', routerLink: '/integration' },
   ];
 
   protected readonly items = computed<ModuleNavItem[]>(() => {

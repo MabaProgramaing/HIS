@@ -5,12 +5,13 @@ namespace GreenLand.Application.Features.Emr.MedicalHistory.Commands.AddPastMedi
 
 public sealed record AddPastMedicalHistoryEntryCommand(
     Guid PatientId,
-    string Condition,
+    string? Condition,
     string? CodeSystem,
     string? Code,
     string? CodeDisplay,
     DateOnly? OnsetDate,
-    string? Notes) : ICommand<Result<Guid>>, IRequirePermission
+    string? Notes,
+    Guid? DiagnosisDefinitionId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:history:write";
 }

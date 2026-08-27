@@ -1,0 +1,93 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.bnk-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.bnk-page__header {
+  @include page.page-header;
+}
+
+.bnk-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.bnk-page__empty {
+  @include page.empty-state;
+}
+
+.bnk-page__form {
+  @include layout.form-stack;
+
+  h3 {
+    margin: 0;
+    font-size: var(--gl-font-size-md);
+  }
+}
+
+.bnk-page__tx-forms {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gl-space-4);
+
+  @media (max-width: 1100px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bnk-page__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gl-space-3);
+
+  @media (max-width: 700px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bnk-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input,
+  p-select {
+    width: 100%;
+  }
+}
+
+.bnk-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.bnk-page__form-actions {
+  @include layout.form-actions;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.bnk-page__hint {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
+.bnk-page__code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.bnk-page__amount-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

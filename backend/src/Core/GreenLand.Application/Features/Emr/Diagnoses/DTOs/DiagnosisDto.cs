@@ -12,4 +12,5 @@ public sealed record DiagnosisDto(
     string DiagnosisType,
     string Status,
     Guid? ProviderId,
-    DateTimeOffset DiagnosedAt);
+    DateTimeOffset DiagnosedAt,
+    Guid? DiagnosisDefinitionId = null);

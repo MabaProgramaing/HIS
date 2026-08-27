@@ -58,6 +58,27 @@ public static class IdentitySeeder
 
     private static readonly (string Code, string Description)[] EmrPermissions =
     [
+        ("emr:reference-data:read", "Use clinical reference lookups (autocomplete) in EMR forms."),
+        ("emr:reference-data:manage", "Administer clinical catalogs and definition masters."),
+        ("emr:adt:read", "View wards, rooms, beds, admissions and transfers."),
+        ("emr:adt:write", "Admit, transfer and discharge patients."),
+        ("emr:adt:manage", "Administer the ward/room/bed structure."),
+        ("emr:mar:read", "View the medication administration record."),
+        ("emr:mar:write", "Schedule and record medication administrations."),
+        ("emr:procedures:read", "View procedure records."),
+        ("emr:procedures:write", "Record performed procedures."),
+        ("emr:immunizations:read", "View immunizations."),
+        ("emr:immunizations:write", "Record immunizations."),
+        ("emr:devices:read", "View patient devices and implants."),
+        ("emr:devices:write", "Record patient devices and removals."),
+        ("emr:consents:read", "View patient consents."),
+        ("emr:consents:write", "Capture and withdraw patient consents."),
+        ("emr:follow-ups:read", "View follow-ups."),
+        ("emr:follow-ups:write", "Create and progress follow-ups."),
+        ("emr:discharge:read", "View discharge summaries."),
+        ("emr:discharge:write", "Prepare and finalize discharge summaries."),
+        ("emr:triage:read", "View triage assessments."),
+        ("emr:triage:write", "Record triage assessments."),
         ("emr:patients:read", "View patient demographics and search patients."),
         ("emr:patients:write", "Create and update patient demographics."),
         ("emr:encounters:read", "View clinical encounters."),
@@ -325,12 +346,85 @@ public static class IdentitySeeder
         ("inventory:cycle-counts:read", "View cycle counts."),
         ("inventory:cycle-counts:write", "Create and manage the cycle counting workflow."),
         ("inventory:issues:read", "View the issue/consumption history report."),
-        ("inventory:dashboard:read", "View inventory dashboard analytics (top consumed items, consumption trend, stock movement by warehouse).")
+        ("inventory:dashboard:read", "View inventory dashboard analytics (top consumed items, consumption trend, stock movement by warehouse)."),
+        ("inventory:integration:read", "View the integration diagnostics: outbox backlog, failed events, and external process references."),
+        ("inventory:manufacturers:read", "View manufacturers."),
+        ("inventory:manufacturers:write", "Create, update, and retire manufacturers."),
+        ("inventory:stock-lots:read", "View stock lots/batches and serial-controlled units."),
+        ("inventory:adjustments:read", "View inventory adjustments."),
+        ("inventory:adjustments:write", "Create, propose, and cancel inventory adjustments."),
+        ("inventory:adjustments:authorize", "Authorize and post inventory adjustments to the ledger (distinct from creating them, per segregation of duties)."),
+        ("inventory:supplier-items:read", "View the supplier-item catalog (supplier part numbers, pack sizes, lead times, contract prices)."),
+        ("inventory:supplier-items:write", "Maintain the supplier-item catalog."),
+        ("inventory:unit-conversions:read", "View item unit conversions."),
+        ("inventory:unit-conversions:write", "Define and retire item unit conversions."),
+        ("inventory:requisitions:read", "View purchase requisitions."),
+        ("inventory:requisitions:write", "Create, edit, and cancel draft purchase requisitions."),
+        ("inventory:requisitions:submit", "Submit a purchase requisition for approval (distinct from creating it)."),
+        ("inventory:requisitions:approve", "Record the approval decision on a submitted purchase requisition (segregation of duties: not the submitter).")
     ];
 
     private static readonly (string Code, string Description)[] AuditLogPermissions =
     [
         ("audit:log:read", "View the cross-entity activity log (who did what, when) -- Administrator-level by design.")
+    ];
+
+    private static readonly (string Code, string Description)[] BillingPermissions =
+    [
+        ("billing:accounts:read", "View the Chart of Accounts."),
+        ("billing:accounts:write", "Create accounts and activate/deactivate them."),
+        ("billing:currencies:read", "View configured currencies."),
+        ("billing:currencies:write", "Create currencies and activate/deactivate them."),
+        ("billing:fiscal-years:read", "View fiscal years."),
+        ("billing:fiscal-years:write", "Create fiscal years and close/lock them."),
+        ("billing:fiscal-years:reopen", "Reopen a closed fiscal year -- a distinct, high-trust grant from routine close/lock."),
+        ("billing:fiscal-periods:read", "View fiscal periods."),
+        ("billing:fiscal-periods:write", "Create fiscal periods and soft-close/close/lock them."),
+        ("billing:fiscal-periods:reopen", "Reopen a closed fiscal period -- a distinct, high-trust grant from routine close/lock."),
+        ("billing:journal-entries:read", "View journal entries."),
+        ("billing:journal-entries:write", "Create draft journal entries, submit them for approval, and cancel them."),
+        ("billing:journal-entries:approve", "Approve and post journal entries -- the checker side of maker-checker, distinct from drafting."),
+        ("billing:journal-entries:reverse", "Reverse a posted journal entry."),
+        ("billing:exchange-rates:read", "View exchange rates."),
+        ("billing:exchange-rates:write", "Record new exchange rates."),
+        ("billing:cost-centers:read", "View cost centers."),
+        ("billing:cost-centers:write", "Create cost centers and activate/deactivate them."),
+        ("billing:profit-centers:read", "View profit centers."),
+        ("billing:profit-centers:write", "Create profit centers and activate/deactivate them."),
+        ("billing:customers:read", "View AR customer accounts."),
+        ("billing:customers:write", "Create customers and activate/deactivate them."),
+        ("billing:sales-invoices:read", "View sales invoices."),
+        ("billing:sales-invoices:write", "Create draft sales invoices and cancel them."),
+        ("billing:sales-invoices:post", "Post and void sales invoices -- the checker side of maker-checker, distinct from drafting."),
+        ("billing:suppliers:read", "View AP supplier accounts."),
+        ("billing:suppliers:write", "Create suppliers and activate/deactivate them."),
+        ("billing:purchase-invoices:read", "View purchase invoices."),
+        ("billing:purchase-invoices:write", "Create draft purchase invoices and cancel them."),
+        ("billing:purchase-invoices:post", "Post and void purchase invoices -- the checker side of maker-checker, distinct from drafting."),
+        ("billing:customer-payments:read", "View payments received from customers."),
+        ("billing:customer-payments:write", "Record a payment against a posted sales invoice -- posts its own journal entry immediately, since recording a payment is itself the source financial event."),
+        ("billing:customer-payments:cancel", "Cancel a recorded customer payment -- reverses its journal entry and rolls back the allocated invoices' paid amounts. The checker side of maker-checker, distinct from recording."),
+        ("billing:supplier-payments:read", "View payments made to suppliers."),
+        ("billing:supplier-payments:write", "Record a payment against a posted purchase invoice -- posts its own journal entry immediately, since recording a payment is itself the source financial event."),
+        ("billing:supplier-payments:cancel", "Cancel a recorded supplier payment -- reverses its journal entry and rolls back the allocated invoices' paid amounts. The checker side of maker-checker, distinct from recording."),
+        ("billing:bank-accounts:read", "View bank/cash subledger accounts."),
+        ("billing:bank-accounts:write", "Create bank accounts and activate/deactivate them."),
+        ("billing:bank-transactions:read", "View bank account transaction history."),
+        ("billing:bank-transactions:write", "Record a bank Deposit, Withdrawal, or Transfer -- posts its own journal entry immediately, since recording one is itself the source financial event."),
+        ("billing:bank-reconciliations:read", "View bank reconciliation sessions, their statement lines, and the computed book/adjusted-bank balances."),
+        ("billing:bank-reconciliations:write", "Start a reconciliation session, add statement lines, match/unmatch them against bank transactions, and mark a session complete."),
+        ("billing:petty-cash:read", "View petty cash funds, their transaction history, and derived balance."),
+        ("billing:petty-cash:write", "Create petty cash funds, fund/replenish/settle them, and record expense vouchers against them."),
+        ("billing:cheques:read", "View incoming and outgoing cheques."),
+        ("billing:cheques:write", "Issue outgoing cheques, record/deposit incoming cheques, and clear/bounce/cancel them."),
+        ("billing:price-lists:read", "View price lists, their pricing tiers, and resolve an item's applicable price."),
+        ("billing:price-lists:write", "Create price lists, activate/deactivate them, and add pricing tiers."),
+        ("billing:salespeople:read", "View salespeople and their revenue/commission performance."),
+        ("billing:salespeople:write", "Create salespeople, activate/deactivate them, and assign them to sales invoices."),
+        ("billing:fixed-assets:read", "View fixed assets and their depreciation ledger."),
+        ("billing:fixed-assets:write", "Register fixed assets, run periodic depreciation, and dispose of assets."),
+        ("billing:budgets:read", "View budgets, their line items, and Budget vs Actual variance."),
+        ("billing:budgets:write", "Create budgets and add budget lines.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
@@ -358,7 +452,7 @@ public static class IdentitySeeder
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
         var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
-            .Concat(AuditLogPermissions).Concat(WorkflowPermissions);
+            .Concat(BillingPermissions).Concat(AuditLogPermissions).Concat(WorkflowPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))

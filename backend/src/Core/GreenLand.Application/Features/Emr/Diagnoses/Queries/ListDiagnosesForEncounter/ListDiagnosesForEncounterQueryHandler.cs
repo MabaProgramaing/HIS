@@ -26,7 +26,8 @@ public sealed class ListDiagnosesForEncounterQueryHandler(IApplicationDbContext 
                 d.DiagnosisType.ToString(),
                 d.Status.ToString(),
                 d.ProviderId,
-                d.DiagnosedAt))
+                d.DiagnosedAt,
+                d.DiagnosisDefinitionId))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<DiagnosisDto>>(diagnoses);

@@ -1,0 +1,443 @@
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { BankAccount } from '../bank-accounts/bank-account.models';
+import { BankAccountService } from '../bank-accounts/bank-account.service';
+import { BillingNavComponent } from '../shared/billing-nav.component';
+import { BankReconciliation, BankReconciliationSummary } from './bank-reconciliation.models';
+import { BankReconciliationService } from './bank-reconciliation.service';
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+@Component({
+  selector: 'his-billing-bank-reconciliation-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AppShellLayoutComponent,
+    DecimalPipe,
+    FormsModule,
+    ReactiveFormsModule,
+    BillingNavComponent,
+    ButtonModule,
+    CardModule,
+    InputTextModule,
+    SelectModule,
+    TableModule,
+    TagModule,
+  ],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-billing-nav />
+      </div>
+
+      <div class="brec-page">
+        <header class="brec-page__header">
+          <div>
+            <h1>Bank Reconciliation</h1>
+            <p class="brec-page__subtitle">Match a bank account's own transactions against a real, manually-entered bank statement (spec §34). <strong>Adjusted Bank Balance</strong> takes the statement's ending balance and adds back deposits/subtracts withdrawals the books already show but the bank hasn't cleared yet; it should equal <strong>Book Balance</strong> (the GL account's own running balance) once everything real is matched.</p>
+          </div>
+        </header>
+
+        <p-card header="Select Bank Account">
+          <label class="brec-page__field">
+            Bank Account
+            <p-select [options]="bankAccounts()" optionLabel="code" optionValue="id" placeholder="Select bank account..." [ngModel]="selectedBankAccountId()" (ngModelChange)="onSelectBankAccount($event)" [ngModelOptions]="{ standalone: true }">
+              <ng-template #selectedItem let-selected>{{ bankAccountLabel(selected) }}</ng-template>
+              <ng-template #item let-option>{{ bankAccountLabel(option) }}</ng-template>
+            </p-select>
+          </label>
+        </p-card>
+
+        @if (selectedBankAccountId() !== null) {
+          <p-card header="New Reconciliation">
+            <form [formGroup]="createForm" (ngSubmit)="createReconciliation()" class="brec-page__form">
+              <div class="brec-page__row">
+                <label class="brec-page__field">
+                  Statement Date <span class="brec-page__required" aria-hidden="true">*</span>
+                  <input pInputText formControlName="statementDate" placeholder="YYYY-MM-DD" />
+                </label>
+                <label class="brec-page__field">
+                  Statement Ending Balance <span class="brec-page__required" aria-hidden="true">*</span>
+                  <input pInputText type="number" step="0.01" formControlName="statementEndingBalance" />
+                </label>
+              </div>
+              <div class="brec-page__form-actions">
+                <span></span>
+                <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Start Reconciliation" />
+              </div>
+            </form>
+          </p-card>
+
+          <p-card header="Reconciliation Sessions">
+            @if (reconciliations().length === 0) {
+              <div class="brec-page__empty">
+                <span class="billing-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+                <p class="billing-empty__title">No reconciliation sessions yet</p>
+                <p class="billing-empty__subtitle">Start one using the form above.</p>
+              </div>
+            } @else {
+              <p-table [value]="reconciliations()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedSummary" (onRowSelect)="onSelectReconciliation($event.data)">
+                <ng-template #header>
+                  <tr>
+                    <th>Statement Date</th>
+                    <th>Ending Balance</th>
+                    <th>Status</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-row>
+                  <tr [pSelectableRow]="row">
+                    <td>{{ row.statementDate }}</td>
+                    <td>{{ row.statementEndingBalance | number: '1.2-2' }}</td>
+                    <td><p-tag [severity]="row.status === 'Completed' ? 'success' : 'info'" [value]="row.status" /></td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+        }
+
+        @if (reconciliation() !== null) {
+          <p-card [header]="'Balances -- ' + reconciliation()!.statementDate">
+            <div class="brec-page__balances">
+              <div class="brec-page__balance-card">
+                <span class="brec-page__balance-label">Book Balance</span>
+                <span class="brec-page__balance-value">{{ reconciliation()!.bookBalance | number: '1.2-2' }}</span>
+              </div>
+              <div class="brec-page__balance-card">
+                <span class="brec-page__balance-label">Statement Ending Balance</span>
+                <span class="brec-page__balance-value">{{ reconciliation()!.statementEndingBalance | number: '1.2-2' }}</span>
+              </div>
+              <div class="brec-page__balance-card">
+                <span class="brec-page__balance-label">Adjusted Bank Balance</span>
+                <span class="brec-page__balance-value">{{ reconciliation()!.adjustedBankBalance | number: '1.2-2' }}</span>
+              </div>
+              <div class="brec-page__balance-card" [class.brec-page__balance-card--off]="reconciliation()!.difference !== 0">
+                <span class="brec-page__balance-label">Difference</span>
+                <span class="brec-page__balance-value">{{ reconciliation()!.difference | number: '1.2-2' }}</span>
+              </div>
+            </div>
+            @if (reconciliation()!.status === 'InProgress') {
+              <div class="brec-page__form-actions">
+                <span></span>
+                <p-button [loading]="completing()" label="Mark Complete" severity="secondary" (onClick)="complete()" />
+              </div>
+            }
+          </p-card>
+
+          @if (reconciliation()!.status === 'InProgress') {
+            <p-card header="Add Statement Line">
+              <p class="brec-page__subtitle">Enter one line straight from the real bank statement. Amount is signed from the bank's point of view -- positive for a deposit/credit, negative for a withdrawal/debit.</p>
+              <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="brec-page__form">
+                <div class="brec-page__row">
+                  <label class="brec-page__field">
+                    Date <span class="brec-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
+                  </label>
+                  <label class="brec-page__field">
+                    Amount (signed) <span class="brec-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" step="0.01" formControlName="amount" />
+                  </label>
+                  <label class="brec-page__field">
+                    Description
+                    <input pInputText formControlName="description" />
+                  </label>
+                </div>
+                <div class="brec-page__form-actions">
+                  <span></span>
+                  <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" label="Add Line" />
+                </div>
+              </form>
+            </p-card>
+          }
+
+          <p-card header="Statement Lines">
+            @if (reconciliation()!.statementLines.length === 0) {
+              <div class="brec-page__empty">
+                <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
+                <p class="billing-empty__title">No statement lines yet</p>
+                <p class="billing-empty__subtitle">Add one using the form above.</p>
+              </div>
+            } @else {
+              <p-table [value]="reconciliation()!.statementLines" dataKey="id" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th class="brec-page__amount-col">Amount</th>
+                    <th>Matched Transaction</th>
+                    <th></th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-line>
+                  <tr>
+                    <td>{{ line.transactionDate }}</td>
+                    <td>{{ line.description || '—' }}</td>
+                    <td class="brec-page__amount-col">{{ line.amount | number: '1.2-2' }}</td>
+                    <td>
+                      @if (line.matchedBankTransactionId) {
+                        <p-tag severity="success" [value]="line.matchedBankTransactionNumber + ' (' + line.matchedBankTransactionType + ')'" />
+                      } @else if (reconciliation()!.status === 'InProgress') {
+                        <p-select
+                          [options]="reconciliation()!.unmatchedTransactions"
+                          optionLabel="number"
+                          optionValue="id"
+                          placeholder="Select transaction to match..."
+                          [ngModel]="null"
+                          (ngModelChange)="match(line.id, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                        >
+                          <ng-template #item let-option>{{ option.number }} -- {{ option.type }} ({{ option.amount | number: '1.2-2' }})</ng-template>
+                        </p-select>
+                      } @else {
+                        <span>—</span>
+                      }
+                    </td>
+                    <td>
+                      @if (line.matchedBankTransactionId && reconciliation()!.status === 'InProgress') {
+                        <p-button severity="secondary" [text]="true" label="Unmatch" (onClick)="unmatch(line.id)" />
+                      }
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+
+          <p-card header="Outstanding (Unmatched) Transactions">
+            <p class="brec-page__subtitle">These are already in the books but not yet matched to a statement line -- deposits or withdrawals the bank hasn't cleared yet, or a real gap worth investigating.</p>
+            @if (reconciliation()!.unmatchedTransactions.length === 0) {
+              <div class="brec-page__empty">
+                <span class="billing-empty__icon"><i class="pi pi-check" aria-hidden="true"></i></span>
+                <p class="billing-empty__title">Nothing outstanding</p>
+              </div>
+            } @else {
+              <p-table [value]="reconciliation()!.unmatchedTransactions" dataKey="id" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Number</th>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th class="brec-page__amount-col">Amount</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-tx>
+                  <tr>
+                    <td class="brec-page__code">{{ tx.number }}</td>
+                    <td>{{ tx.transactionDate }}</td>
+                    <td>{{ tx.type }}</td>
+                    <td class="brec-page__amount-col">{{ tx.amount | number: '1.2-2' }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+        }
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './bank-reconciliation.page.scss',
+})
+export class BankReconciliationPage {
+  private readonly bankAccountService = inject(BankAccountService);
+  private readonly reconciliationService = inject(BankReconciliationService);
+  private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly bankAccounts = signal<BankAccount[]>([]);
+  protected readonly selectedBankAccountId = signal<string | null>(null);
+  protected readonly reconciliations = signal<BankReconciliationSummary[]>([]);
+  protected readonly selectedSummary = signal<BankReconciliationSummary | null>(null);
+  protected readonly reconciliation = signal<BankReconciliation | null>(null);
+  protected readonly creating = signal(false);
+  protected readonly addingLine = signal(false);
+  protected readonly completing = signal(false);
+
+  protected readonly createForm = this.formBuilder.nonNullable.group({
+    statementDate: [today(), Validators.required],
+    statementEndingBalance: [null as number | null, Validators.required],
+  });
+
+  protected readonly lineForm = this.formBuilder.nonNullable.group({
+    transactionDate: [today(), Validators.required],
+    amount: [null as number | null, [Validators.required, Validators.min(-1000000000), Validators.max(1000000000)]],
+    description: [''],
+  });
+
+  constructor() {
+    this.bankAccountService.list(true).subscribe((bankAccounts) => this.bankAccounts.set(bankAccounts));
+  }
+
+  protected bankAccountLabel(bankAccount: BankAccount | undefined): string {
+    return bankAccount ? `${bankAccount.code} -- ${bankAccount.name}` : '';
+  }
+
+  protected onSelectBankAccount(bankAccountId: string | null): void {
+    this.selectedBankAccountId.set(bankAccountId);
+    this.selectedSummary.set(null);
+    this.reconciliation.set(null);
+
+    if (bankAccountId !== null) {
+      this.reconciliationService.list(bankAccountId).subscribe((reconciliations) => this.reconciliations.set(reconciliations));
+    } else {
+      this.reconciliations.set([]);
+    }
+  }
+
+  protected onSelectReconciliation(summary: BankReconciliationSummary | BankReconciliationSummary[] | undefined): void {
+    if (!summary || Array.isArray(summary)) {
+      return;
+    }
+
+    this.selectedSummary.set(summary);
+    this.loadReconciliation(summary.id);
+  }
+
+  protected createReconciliation(): void {
+    const bankAccountId = this.selectedBankAccountId();
+
+    if (this.createForm.invalid || bankAccountId === null) {
+      return;
+    }
+
+    const value = this.createForm.getRawValue();
+
+    if (value.statementEndingBalance === null) {
+      return;
+    }
+
+    this.creating.set(true);
+
+    this.reconciliationService
+      .create({ bankAccountId, statementDate: value.statementDate, statementEndingBalance: value.statementEndingBalance }, crypto.randomUUID())
+      .subscribe({
+        next: (created) => {
+          this.toastService.success('Reconciliation started.');
+          this.createForm.reset({ statementDate: today(), statementEndingBalance: null });
+          this.creating.set(false);
+          this.reconciliationService.list(bankAccountId).subscribe((reconciliations) => this.reconciliations.set(reconciliations));
+          this.loadReconciliation(created.id);
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to start reconciliation.');
+          this.creating.set(false);
+        },
+      });
+  }
+
+  protected addLine(): void {
+    const reconciliation = this.reconciliation();
+
+    if (this.lineForm.invalid || reconciliation === null) {
+      return;
+    }
+
+    const value = this.lineForm.getRawValue();
+
+    if (value.amount === null) {
+      return;
+    }
+
+    this.addingLine.set(true);
+
+    this.reconciliationService
+      .addStatementLine(reconciliation.id, { transactionDate: value.transactionDate, description: value.description || null, amount: value.amount, referenceNumber: null }, crypto.randomUUID())
+      .subscribe({
+        next: () => {
+          this.toastService.success('Statement line added.');
+          this.lineForm.reset({ transactionDate: today(), amount: null, description: '' });
+          this.addingLine.set(false);
+          this.loadReconciliation(reconciliation.id);
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to add statement line.');
+          this.addingLine.set(false);
+        },
+      });
+  }
+
+  protected match(lineId: string, bankTransactionId: string | null): void {
+    const reconciliation = this.reconciliation();
+
+    if (reconciliation === null || bankTransactionId === null) {
+      return;
+    }
+
+    this.reconciliationService.match(reconciliation.id, lineId, bankTransactionId, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Matched.');
+        this.loadReconciliation(reconciliation.id);
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to match.'),
+    });
+  }
+
+  protected unmatch(lineId: string): void {
+    const reconciliation = this.reconciliation();
+
+    if (reconciliation === null) {
+      return;
+    }
+
+    this.reconciliationService.unmatch(reconciliation.id, lineId, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Unmatched.');
+        this.loadReconciliation(reconciliation.id);
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to unmatch.'),
+    });
+  }
+
+  protected async complete(): Promise<void> {
+    const reconciliation = this.reconciliation();
+
+    if (reconciliation === null) {
+      return;
+    }
+
+    if (reconciliation.difference !== 0) {
+      const confirmed = await this.confirmDialogService.confirm({
+        title: 'Complete with a difference',
+        message: `This reconciliation still has a difference of ${reconciliation.difference.toFixed(2)}. Complete it anyway?`,
+        confirmLabel: 'Complete Anyway',
+        variant: 'danger',
+      });
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    this.completing.set(true);
+
+    this.reconciliationService.complete(reconciliation.id, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Reconciliation completed.');
+        this.completing.set(false);
+        this.loadReconciliation(reconciliation.id);
+        const bankAccountId = this.selectedBankAccountId();
+        if (bankAccountId !== null) {
+          this.reconciliationService.list(bankAccountId).subscribe((reconciliations) => this.reconciliations.set(reconciliations));
+        }
+      },
+      error: (err) => {
+        this.toastService.error(err?.error?.detail ?? 'Failed to complete reconciliation.');
+        this.completing.set(false);
+      },
+    });
+  }
+
+  private loadReconciliation(id: string): void {
+    this.reconciliationService.get(id).subscribe((reconciliation) => this.reconciliation.set(reconciliation));
+  }
+}

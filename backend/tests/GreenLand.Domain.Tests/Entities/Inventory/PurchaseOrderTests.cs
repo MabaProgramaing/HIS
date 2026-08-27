@@ -1,4 +1,5 @@
 using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Events.Inventory;
 
 namespace GreenLand.Domain.Tests.Entities.Inventory;
 
@@ -295,5 +296,26 @@ public class PurchaseOrderTests
         var po = CreateDraftWithOneLine();
 
         Assert.Throws<InvalidOperationException>(() => po.RemoveLine(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void Submit_RaisesPurchaseOrderSubmittedDomainEvent()
+    {
+        var po = CreateDraftWithOneLine();
+
+        po.Submit();
+
+        Assert.Contains(po.DomainEvents, e => e is PurchaseOrderSubmittedDomainEvent);
+    }
+
+    [Fact]
+    public void Approve_RaisesPurchaseOrderApprovedDomainEvent()
+    {
+        var po = CreateDraftWithOneLine();
+        po.Submit();
+
+        po.Approve();
+
+        Assert.Contains(po.DomainEvents, e => e is PurchaseOrderApprovedDomainEvent);
     }
 }

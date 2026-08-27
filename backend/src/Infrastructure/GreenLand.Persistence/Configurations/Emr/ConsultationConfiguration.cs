@@ -37,6 +37,11 @@ public sealed class ConsultationConfiguration : IEntityTypeConfiguration<Consult
         builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.RequestingProviderId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.ConsultantId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.RequestedSpecialtyItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.DeclineCancelReasonItemId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(c => new { c.PatientId, c.Status });
         builder.HasIndex(c => c.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

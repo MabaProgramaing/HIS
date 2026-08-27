@@ -1,0 +1,56 @@
+export interface FixedAsset {
+  id: string;
+  code: string;
+  name: string;
+  serialNumber: string | null;
+  assetAccountId: string;
+  assetAccountCode: string;
+  accumulatedDepreciationAccountId: string;
+  accumulatedDepreciationAccountCode: string;
+  depreciationExpenseAccountId: string;
+  depreciationExpenseAccountCode: string;
+  acquisitionDate: string;
+  acquisitionCost: number;
+  residualValue: number;
+  usefulLifeMonths: number;
+  depreciationMethod: string;
+  depreciationStartDate: string;
+  status: 'Active' | 'Disposed';
+  monthlyDepreciationAmount: number;
+  accumulatedDepreciation: number;
+  netBookValue: number;
+}
+
+export interface CreateFixedAssetRequest {
+  code: string;
+  name: string;
+  serialNumber: string | null;
+  assetAccountId: string;
+  accumulatedDepreciationAccountId: string;
+  depreciationExpenseAccountId: string;
+  acquisitionDate: string;
+  acquisitionCost: number;
+  residualValue: number;
+  usefulLifeMonths: number;
+  depreciationStartDate: string;
+}
+
+export interface DepreciationEntry {
+  id: string;
+  fixedAssetId: string;
+  periodEndDate: string;
+  amount: number;
+  journalEntryId: string;
+}
+
+export interface RunDepreciationRequest {
+  fiscalPeriodId: string;
+  periodEndDate: string;
+}
+
+export interface DisposeFixedAssetRequest {
+  fiscalPeriodId: string;
+  disposalDate: string;
+  lossOnDisposalAccountId: string;
+  description: string | null;
+}

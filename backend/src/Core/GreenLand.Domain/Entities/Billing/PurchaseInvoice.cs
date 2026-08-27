@@ -1,0 +1,183 @@
+using GreenLand.Domain.Common;
+
+namespace GreenLand.Domain.Entities.Billing;
+
+/// <summary>An AP purchase invoice (spec §14). The AP mirror of <see cref="SalesInvoice"/>: Dr
+/// Expense / Cr Payable instead of Dr Receivable / Cr Revenue. Posting one is an application-layer
+/// orchestration -- this aggregate doesn't build its own <see cref="JournalEntry"/> (that would blur
+/// the aggregate boundary); it only records the resulting entry's id once the application layer has
+/// created and posted it. Only a single payable/expense line pair is supported so far -- no line
+/// items, no tax, no multi-currency.</summary>
+public sealed class PurchaseInvoice : AuditableEntity
+{
+    public string Number { get; private set; } = null!;
+
+    public Guid SupplierId { get; private set; }
+
+    public Guid FiscalPeriodId { get; private set; }
+
+    public DateOnly InvoiceDate { get; private set; }
+
+    public string? Description { get; private set; }
+
+    public Guid PayableAccountId { get; private set; }
+
+    public Guid ExpenseAccountId { get; private set; }
+
+    public decimal Amount { get; private set; }
+
+    public PurchaseInvoiceStatus Status { get; private set; }
+
+    public Guid? JournalEntryId { get; private set; }
+
+    public Guid? VoidJournalEntryId { get; private set; }
+
+    public decimal AmountPaid { get; private set; }
+
+    public decimal AmountCredited { get; private set; }
+
+    public decimal Balance => Amount - AmountPaid - AmountCredited;
+
+    private PurchaseInvoice()
+    {
+    }
+
+    public static PurchaseInvoice Create(
+        Func<Guid, string> numberFactory,
+        Guid supplierId,
+        Guid fiscalPeriodId,
+        DateOnly invoiceDate,
+        Guid payableAccountId,
+        Guid expenseAccountId,
+        decimal amount,
+        string? description = null)
+    {
+        ArgumentNullException.ThrowIfNull(numberFactory);
+
+        if (supplierId == Guid.Empty)
+            throw new ArgumentException("Supplier is required.", nameof(supplierId));
+
+        if (fiscalPeriodId == Guid.Empty)
+            throw new ArgumentException("Fiscal period is required.", nameof(fiscalPeriodId));
+
+        if (payableAccountId == Guid.Empty || expenseAccountId == Guid.Empty)
+            throw new ArgumentException("Payable and expense accounts are required.", nameof(payableAccountId));
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Invoice amount must be greater than zero.");
+
+        var invoice = new PurchaseInvoice
+        {
+            SupplierId = supplierId,
+            FiscalPeriodId = fiscalPeriodId,
+            InvoiceDate = invoiceDate,
+            Description = description?.Trim(),
+            PayableAccountId = payableAccountId,
+            ExpenseAccountId = expenseAccountId,
+            Amount = amount,
+            Status = PurchaseInvoiceStatus.Draft
+        };
+
+        var number = numberFactory(invoice.Id);
+
+        if (string.IsNullOrWhiteSpace(number))
+            throw new ArgumentException("Invoice number is required.", nameof(numberFactory));
+
+        invoice.Number = number.Trim();
+
+        return invoice;
+    }
+
+    public void MarkPosted(Guid journalEntryId)
+    {
+        if (Status != PurchaseInvoiceStatus.Draft)
+            throw new InvalidOperationException($"Cannot post an invoice in {Status} status.");
+
+        Status = PurchaseInvoiceStatus.Posted;
+        JournalEntryId = journalEntryId;
+    }
+
+    public void MarkVoided(Guid reversalJournalEntryId)
+    {
+        if (Status != PurchaseInvoiceStatus.Posted)
+            throw new InvalidOperationException($"Cannot void an invoice in {Status} status.");
+
+        Status = PurchaseInvoiceStatus.Voided;
+        VoidJournalEntryId = reversalJournalEntryId;
+    }
+
+    public void Cancel()
+    {
+        if (Status != PurchaseInvoiceStatus.Draft)
+            throw new InvalidOperationException($"Cannot cancel an invoice in {Status} status -- a Posted invoice must be voided, not cancelled.");
+
+        Status = PurchaseInvoiceStatus.Cancelled;
+    }
+
+    /// <summary>Mirrors SalesInvoice.ApplyPayment -- reachable from Posted or PartiallyPaid,
+    /// overpayment rejected rather than accepted.</summary>
+    public void ApplyPayment(decimal amount)
+    {
+        if (Status is not (PurchaseInvoiceStatus.Posted or PurchaseInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot apply a payment to an invoice in {Status} status -- it must be Posted or PartiallyPaid.");
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Payment amount must be greater than zero.");
+
+        if (amount > Balance)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Payment of {amount} would exceed the remaining balance of {Balance}.");
+
+        AmountPaid += amount;
+        Status = Balance == 0 ? PurchaseInvoiceStatus.Paid : PurchaseInvoiceStatus.PartiallyPaid;
+    }
+
+    /// <summary>Mirrors <see cref="SalesInvoice.ApplyCreditNote"/> for the AP side (a Supplier
+    /// Debit Note, spec §14) -- a non-cash reduction of what's owed, posted as its own Journal
+    /// Entry (Dr the invoice's own payable account, Cr the invoice's expense account).</summary>
+    public void ApplyDebitNote(decimal amount)
+    {
+        if (Status is not (PurchaseInvoiceStatus.Posted or PurchaseInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot apply a debit note to an invoice in {Status} status -- it must be Posted or PartiallyPaid.");
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Debit note amount must be greater than zero.");
+
+        if (amount > Balance)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Debit note of {amount} would exceed the remaining balance of {Balance}.");
+
+        AmountCredited += amount;
+        Status = Balance == 0 ? PurchaseInvoiceStatus.Paid : PurchaseInvoiceStatus.PartiallyPaid;
+    }
+
+    /// <summary>Mirrors SalesInvoice.UndoPayment -- reachable from Paid or PartiallyPaid only.</summary>
+    public void UndoPayment(decimal amount)
+    {
+        if (Status is not (PurchaseInvoiceStatus.Paid or PurchaseInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot undo a payment on an invoice in {Status} status -- it must be Paid or PartiallyPaid.");
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Payment amount must be greater than zero.");
+
+        if (amount > AmountPaid)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountPaid} has been paid.");
+
+        AmountPaid -= amount;
+        Status = Balance == Amount ? PurchaseInvoiceStatus.Posted : PurchaseInvoiceStatus.PartiallyPaid;
+    }
+
+    /// <summary>Mirrors <see cref="SalesInvoice.UndoCreditNote"/> for the AP side.</summary>
+    public void UndoDebitNote(decimal amount)
+    {
+        if (Status is not (PurchaseInvoiceStatus.Paid or PurchaseInvoiceStatus.PartiallyPaid))
+            throw new InvalidOperationException($"Cannot undo a debit note on an invoice in {Status} status -- it must be Paid or PartiallyPaid.");
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Debit note amount must be greater than zero.");
+
+        if (amount > AmountCredited)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountCredited} has been credited.");
+
+        AmountCredited -= amount;
+        Status = Balance == Amount ? PurchaseInvoiceStatus.Posted : PurchaseInvoiceStatus.PartiallyPaid;
+    }
+}

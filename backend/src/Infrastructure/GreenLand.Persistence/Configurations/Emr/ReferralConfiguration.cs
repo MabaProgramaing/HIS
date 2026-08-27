@@ -37,6 +37,13 @@ public sealed class ReferralConfiguration : IEntityTypeConfiguration<Referral>
         builder.HasOne<AppUser>().WithMany().HasForeignKey(r => r.ReceivingProviderId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Diagnosis>().WithMany().HasForeignKey(r => r.DiagnosisId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.SpecialtyItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.ReasonItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.OutcomeReasonItemId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(r => new { r.PatientId, r.Status });
         builder.HasIndex(r => r.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

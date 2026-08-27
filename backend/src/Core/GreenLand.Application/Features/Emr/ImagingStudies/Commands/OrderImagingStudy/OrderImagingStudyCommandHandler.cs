@@ -19,6 +19,16 @@ public sealed class OrderImagingStudyCommandHandler(IUnitOfWork unitOfWork, IApp
         if (!patientExists)
             return Result.Failure<Guid>(Error.NotFound("Patient.NotFound", $"Patient '{request.PatientId}' was not found."));
 
+        // Structured study reference (policy §12): the selected definition must be an active
+        // catalog entry; modality/body-part stay as entered (the form derives them from it).
+        if (request.RadiologyStudyDefinitionId is { } definitionId)
+        {
+            var definitionActive = await dbContext.RadiologyStudyDefinitions.AsNoTracking()
+                .AnyAsync(d => d.Id == definitionId && d.IsActive, cancellationToken);
+            if (!definitionActive)
+                return Result.Failure<Guid>(Error.Validation("ImagingStudy.InvalidStudy", "The selected radiology study is not an active catalog entry."));
+        }
+
         ImagingStudy study;
 
         try
@@ -39,7 +49,8 @@ public sealed class OrderImagingStudyCommandHandler(IUnitOfWork unitOfWork, IApp
                 request.SourceFacility,
                 request.StudyInstanceUid,
                 request.SeriesInstanceUid,
-                request.SopInstanceUid);
+                request.SopInstanceUid,
+                request.RadiologyStudyDefinitionId);
         }
         catch (ArgumentException ex)
         {

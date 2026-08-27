@@ -18,4 +18,5 @@ public sealed record ClinicalAlertDto(
     Guid? OverriddenBy,
     DateTimeOffset? OverriddenAt,
     string? OverrideReason,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? OverrideReasonItemId = null);

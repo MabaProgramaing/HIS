@@ -28,6 +28,13 @@ public sealed class JournalEntryLine : AuditableEntity
 
     public decimal BaseCurrencyCreditAmount { get; private set; }
 
+    /// <summary>Accounting dimensions (spec §7) -- optional so existing lines/callers keep working;
+    /// only Cost Center and Profit Center exist so far (spec §8-9). Company/Branch/Department/
+    /// Project/Business Unit/Employee/Sales Channel/Region/Contract/Custom are not built yet.</summary>
+    public Guid? CostCenterId { get; private set; }
+
+    public Guid? ProfitCenterId { get; private set; }
+
     private JournalEntryLine()
     {
     }
@@ -40,7 +47,9 @@ public sealed class JournalEntryLine : AuditableEntity
         decimal exchangeRate,
         decimal baseCurrencyDebitAmount,
         decimal baseCurrencyCreditAmount,
-        string? description = null)
+        string? description = null,
+        Guid? costCenterId = null,
+        Guid? profitCenterId = null)
     {
         if (accountId == Guid.Empty)
             throw new ArgumentException("Account is required.", nameof(accountId));
@@ -69,7 +78,9 @@ public sealed class JournalEntryLine : AuditableEntity
             DebitAmount = debitAmount,
             CreditAmount = creditAmount,
             BaseCurrencyDebitAmount = baseCurrencyDebitAmount,
-            BaseCurrencyCreditAmount = baseCurrencyCreditAmount
+            BaseCurrencyCreditAmount = baseCurrencyCreditAmount,
+            CostCenterId = costCenterId,
+            ProfitCenterId = profitCenterId
         };
     }
 

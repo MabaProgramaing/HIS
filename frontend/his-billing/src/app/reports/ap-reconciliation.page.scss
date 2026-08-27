@@ -1,0 +1,54 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.rec-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.rec-page__header {
+  @include page.page-header;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gl-space-4);
+}
+
+.rec-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.rec-page__empty {
+  @include page.empty-state;
+}
+
+.rec-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    padding: var(--gl-space-2);
+    border-bottom: 1px solid var(--gl-color-border);
+    text-align: left;
+  }
+}
+
+.rec-page__amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rec-page__totals-row {
+  font-weight: 600;
+
+  td {
+    border-top: 2px solid var(--gl-color-border);
+    border-bottom: none;
+  }
+}

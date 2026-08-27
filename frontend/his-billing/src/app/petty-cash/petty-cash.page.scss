@@ -1,0 +1,90 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.pcf-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.pcf-page__header {
+  @include page.page-header;
+}
+
+.pcf-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.pcf-page__empty {
+  @include page.empty-state;
+}
+
+.pcf-page__form {
+  @include layout.form-stack;
+}
+
+.pcf-page__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gl-space-3);
+
+  @media (max-width: 700px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pcf-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input,
+  p-select {
+    width: 100%;
+  }
+}
+
+.pcf-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.pcf-page__form-actions {
+  @include layout.form-actions;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pcf-page__code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.pcf-page__amount-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pcf-page__balance-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.pcf-page__balance-label {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
+.pcf-page__balance-value {
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

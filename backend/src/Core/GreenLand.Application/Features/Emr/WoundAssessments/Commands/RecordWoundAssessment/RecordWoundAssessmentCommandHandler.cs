@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,30 @@ public sealed class RecordWoundAssessmentCommandHandler(IUnitOfWork unitOfWork, 
         if (!patientExists)
             return Result.Failure<Guid>(Error.NotFound("Patient.NotFound", $"Patient '{request.PatientId}' was not found."));
 
+        // Structured entry (policy §16): coded values resolve the text snapshots.
+        var woundType = request.WoundType;
+        if (request.WoundTypeItemId is { } woundTypeItemId)
+        {
+            var resolved = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, woundTypeItemId, "wound-type", cancellationToken);
+            if (resolved.IsFailure)
+                return Result.Failure<Guid>(resolved.FirstError);
+            woundType = resolved.Value;
+        }
+
+        if (string.IsNullOrWhiteSpace(woundType))
+            return Result.Failure<Guid>(Error.Validation("WoundAssessment.TypeRequired", "Either a wound-type reference or a wound type is required."));
+
+        var stage = request.Stage;
+        if (request.StageItemId is { } stageItemId)
+        {
+            var resolved = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, stageItemId, "wound-stage", cancellationToken);
+            if (resolved.IsFailure)
+                return Result.Failure<Guid>(resolved.FirstError);
+            stage = resolved.Value;
+        }
+
         WoundAssessment assessment;
 
         try
@@ -26,7 +51,7 @@ public sealed class RecordWoundAssessmentCommandHandler(IUnitOfWork unitOfWork, 
             assessment = WoundAssessment.Create(
                 request.PatientId,
                 request.Location,
-                request.WoundType,
+                woundType,
                 currentUser.UserId.Value,
                 dateTimeProvider.UtcNow,
                 request.EncounterId,
@@ -35,7 +60,7 @@ public sealed class RecordWoundAssessmentCommandHandler(IUnitOfWork unitOfWork, 
                 request.LengthCm,
                 request.WidthCm,
                 request.DepthCm,
-                request.Stage,
+                stage,
                 request.Appearance,
                 request.Exudate,
                 request.Odor,
@@ -43,7 +68,9 @@ public sealed class RecordWoundAssessmentCommandHandler(IUnitOfWork unitOfWork, 
                 request.Pain,
                 request.Treatment,
                 request.Dressing,
-                request.FollowUpDate);
+                request.FollowUpDate,
+                request.WoundTypeItemId,
+                request.StageItemId);
         }
         catch (ArgumentException ex)
         {

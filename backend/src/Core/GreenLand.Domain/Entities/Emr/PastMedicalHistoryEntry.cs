@@ -10,6 +10,9 @@ public sealed class PastMedicalHistoryEntry : AuditableEntity
 
     public string Condition { get; private set; } = null!;
 
+    /// <summary>Authoritative diagnosis reference (DiagnosisDefinition, policy §12); <see cref="Code"/> keeps the terminology snapshot. Legacy rows predate the catalog.</summary>
+    public Guid? DiagnosisDefinitionId { get; private set; }
+
     public ClinicalCode? Code { get; private set; }
 
     public DateOnly? OnsetDate { get; private set; }
@@ -23,7 +26,8 @@ public sealed class PastMedicalHistoryEntry : AuditableEntity
     }
 
     public static PastMedicalHistoryEntry Create(
-        Guid patientId, string condition, ClinicalCode? code = null, DateOnly? onsetDate = null, string? notes = null)
+        Guid patientId, string condition, ClinicalCode? code = null, DateOnly? onsetDate = null, string? notes = null,
+        Guid? diagnosisDefinitionId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -35,6 +39,7 @@ public sealed class PastMedicalHistoryEntry : AuditableEntity
         {
             PatientId = patientId,
             Condition = condition.Trim(),
+            DiagnosisDefinitionId = diagnosisDefinitionId,
             Code = code,
             OnsetDate = onsetDate,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),

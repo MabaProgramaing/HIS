@@ -36,7 +36,8 @@ public sealed class ListProblemsForPatientQueryHandler(IApplicationDbContext dbC
                 p.OnsetDate,
                 p.ResolvedDate,
                 p.Notes,
-                p.CreatedAt))
+                p.CreatedAt,
+                p.DiagnosisDefinitionId))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<ProblemDto>>(problems);

@@ -16,7 +16,8 @@ public sealed record UpdateWarehouseCommand(
     string? ManagerName = null,
     string? ManagerContact = null,
     string? CapacityNotes = null,
-    bool IsDepartmentDestination = false) : ICommand<Result>, IRequirePermission, IAuditableAction
+    bool IsDepartmentDestination = false,
+    Guid? FacilityId = null) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:warehouses:write";
 

@@ -7,7 +7,7 @@ namespace GreenLand.Application.Features.Emr.MedicationOrders.Commands.Prescribe
 public sealed record PrescribeMedicationCommand(
     Guid PatientId,
     Guid EncounterId,
-    string MedicationName,
+    string? MedicationName,
     string Dose,
     MedicationRoute Route,
     string Frequency,
@@ -20,7 +20,13 @@ public sealed record PrescribeMedicationCommand(
     string? Timing,
     DateOnly? EndDate,
     string? Indication,
-    string? Instructions) : ICommand<Result<Guid>>, IRequirePermission
+    string? Instructions,
+    Guid? MedicationDefinitionId = null,
+    decimal? DoseValue = null,
+    Guid? DoseUnitItemId = null,
+    Guid? FrequencyItemId = null,
+    int? DurationDays = null,
+    Guid? IndicationDiagnosisId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:medications:write";
 }

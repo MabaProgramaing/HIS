@@ -17,10 +17,13 @@ import { IntakeOutputRecordService } from '../../intake-output-records/intake-ou
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+
 @Component({
   selector: 'his-emr-intake-output-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, ClinicalLookupComponent],
   template: `
     <div class="intake-output-tab">
       <section class="intake-output-tab__form">
@@ -46,10 +49,14 @@ import { EncounterService } from '../../encounters/encounter.service';
               <p-select inputId="io-tab-type" formControlName="type" [options]="typeOptions" (onChange)="onTypeChange()" />
             </label>
 
-            <label class="intake-output-tab__field" for="io-tab-category">
-              Category
-              <p-select inputId="io-tab-category" formControlName="category" [options]="categoryOptions()" />
-            </label>
+            <his-emr-clinical-lookup [source]="categorySource" label="Category (catalog)"
+              [item]="categoryItem()" (itemChange)="categoryItem.set($event)" />
+            @if (!categoryItem()) {
+              <label class="intake-output-tab__field" for="io-tab-category">
+                Category (other)
+                <p-select inputId="io-tab-category" formControlName="category" [options]="categoryOptions()" />
+              </label>
+            }
 
             <label class="intake-output-tab__field" for="io-tab-amount">
               Amount (mL)
@@ -133,6 +140,8 @@ export class IntakeOutputTabComponent implements OnInit {
   );
 
   protected readonly categoryOptions = signal<string[]>(INTAKE_CATEGORY_OPTIONS);
+  protected readonly categorySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'io-category' };
+  protected readonly categoryItem = signal<ClinicalLookupItem | null>(null);
 
   private nextCursor: string | null = null;
 
@@ -186,13 +195,15 @@ export class IntakeOutputTabComponent implements OnInit {
         patientId: this.patientId,
         encounterId: value.encounterId,
         type: value.type,
-        category: value.category,
+        category: this.categoryItem() ? null : value.category,
+        categoryItemId: this.categoryItem()?.id ?? null,
         amountMl: value.amountMl,
         notes: value.notes || null,
       })
       .subscribe({
         next: () => {
           this.toastService.success('Intake/output recorded.');
+          this.categoryItem.set(null);
           this.form.reset({ encounterId: null, type: 'Intake', category: 'Oral', amountMl: 0, notes: '' });
           this.categoryOptions.set(INTAKE_CATEGORY_OPTIONS);
           this.recording.set(false);

@@ -1,0 +1,13 @@
+import { Injectable, inject } from '@angular/core';
+import { ApiClient } from '@greenland/his-shared';
+import { Observable } from 'rxjs';
+import { StatementOfChangesInEquity } from './statement-of-changes-in-equity.models';
+
+@Injectable({ providedIn: 'root' })
+export class StatementOfChangesInEquityService {
+  private readonly apiClient = inject(ApiClient);
+
+  get(fiscalPeriodId: string): Observable<StatementOfChangesInEquity> {
+    return this.apiClient.get<StatementOfChangesInEquity>('/billing/reports/statement-of-changes-in-equity', { fiscalPeriodId });
+  }
+}

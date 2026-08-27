@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -85,6 +85,12 @@ namespace GreenLand.Persistence.Migrations
                 name: "FK_WorkflowTimers_WorkflowStepInstances_StepInstanceId",
                 schema: "workflow",
                 table: "WorkflowTimers");
+
+            // 20260825235404_AddHrWorkflowAndBusinessRuleEngine already dropped this table on any
+            // database that applied it. This reconciliation was generated from a stale auto-merged
+            // snapshot and repeated the drop, which wedged the production migrator in a 42P01
+            // crash loop (the migration never completed anywhere, so editing it is safe).
+            migrationBuilder.Sql("""DROP TABLE IF EXISTS hr."CompensationChangeRequestApprovals";""");
 
             migrationBuilder.DropPrimaryKey(
                 name: "PK_WorkflowStepInstances",
@@ -630,6 +636,65 @@ namespace GreenLand.Persistence.Migrations
                 schema: "workflow",
                 table: "WorkflowDefinitions",
                 column: "Id");
+
+            migrationBuilder.CreateTable(
+                name: "CompensationChangeRequestApprovals",
+                schema: "hr",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    ApproverId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Comments = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    CompensationChangeRequestId = table.Column<Guid>(type: "uuid", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    DecidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    Decision = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false),
+                    Stage = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CompensationChangeRequestApprovals", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_CompensationChangeRequestApprovals_CompensationChangeReques~",
+                        column: x => x.CompensationChangeRequestId,
+                        principalSchema: "hr",
+                        principalTable: "CompensationChangeRequests",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_CompensationChangeRequestApprovals_Employees_ApproverId",
+                        column: x => x.ApproverId,
+                        principalSchema: "hr",
+                        principalTable: "Employees",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CompensationChangeRequestApprovals_ApproverId",
+                schema: "hr",
+                table: "CompensationChangeRequestApprovals",
+                column: "ApproverId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CompensationChangeRequestApprovals_CompensationChangeReques~",
+                schema: "hr",
+                table: "CompensationChangeRequestApprovals",
+                column: "CompensationChangeRequestId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CompensationChangeRequestApprovals_IsDeleted",
+                schema: "hr",
+                table: "CompensationChangeRequestApprovals",
+                column: "IsDeleted",
+                filter: "\"IsDeleted\" = false");
 
             migrationBuilder.AddForeignKey(
                 name: "FK_WorkflowApprovalDecisions_WorkflowInstances_WorkflowInstanc~",

@@ -7,7 +7,7 @@ namespace GreenLand.Application.Features.Emr.WoundAssessments.Commands.RecordWou
 public sealed record RecordWoundAssessmentCommand(
     Guid PatientId,
     string Location,
-    string WoundType,
+    string? WoundType,
     Guid? EncounterId,
     Guid? AnatomicalStructureId,
     Laterality Laterality,
@@ -22,7 +22,9 @@ public sealed record RecordWoundAssessmentCommand(
     int? Pain,
     string? Treatment,
     string? Dressing,
-    DateOnly? FollowUpDate) : ICommand<Result<Guid>>, IRequirePermission
+    DateOnly? FollowUpDate,
+    Guid? WoundTypeItemId = null,
+    Guid? StageItemId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:wound-assessments:write";
 }

@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Inventory;
 
 namespace GreenLand.Domain.Entities.Inventory;
 
@@ -61,6 +62,14 @@ public sealed class GoodsReceipt : AuditableEntity
 
     public void AddLine(Guid purchaseOrderLineId, Guid itemId, decimal quantity, decimal? bonusQuantity = null, decimal? unitCost = null) =>
         _lines.Add(GoodsReceiptLine.Create(purchaseOrderLineId, itemId, quantity, bonusQuantity, unitCost));
+
+    /// <summary>
+    /// Raises the <see cref="GoodsReceivedDomainEvent"/> once the receipt's lines are finalised. The
+    /// command handler calls this after adding all lines and before the first SaveChanges so the
+    /// event dispatches inside the same transaction as the receipt and its ledger transactions.
+    /// </summary>
+    public void MarkReceived(Guid warehouseId) =>
+        AddDomainEvent(new GoodsReceivedDomainEvent(Id, Number, PurchaseOrderId, warehouseId, _lines.Count));
 
     /// <summary>
     /// Transitions Posted -&gt; Voided. Voiding never edits or deletes this record or its lines --

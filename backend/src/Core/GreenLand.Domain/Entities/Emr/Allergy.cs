@@ -14,7 +14,13 @@ public sealed class Allergy : AuditableEntity
 
     public AllergyCategory Category { get; private set; }
 
+    /// <summary>Authoritative allergen reference (allergen catalog). The <see cref="Allergen"/> string is the display snapshot (policy §7); legacy rows predate the catalog and carry only the snapshot.</summary>
+    public Guid? AllergenItemId { get; private set; }
+
     public string Allergen { get; private set; } = null!;
+
+    /// <summary>Authoritative reaction reference (allergy-reaction catalog); <see cref="ReactionDescription"/> is the snapshot/narrative.</summary>
+    public Guid? ReactionItemId { get; private set; }
 
     public string ReactionDescription { get; private set; } = null!;
 
@@ -49,7 +55,9 @@ public sealed class Allergy : AuditableEntity
         Guid recordedBy,
         DateTimeOffset recordedAt,
         DateOnly? onsetDate = null,
-        string? notes = null)
+        string? notes = null,
+        Guid? allergenItemId = null,
+        Guid? reactionItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -67,7 +75,9 @@ public sealed class Allergy : AuditableEntity
         {
             PatientId = patientId,
             Category = category,
+            AllergenItemId = allergenItemId,
             Allergen = allergen.Trim(),
+            ReactionItemId = reactionItemId,
             ReactionDescription = reactionDescription.Trim(),
             Severity = severity,
             Criticality = criticality,

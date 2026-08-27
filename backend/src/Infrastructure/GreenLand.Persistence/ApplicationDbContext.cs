@@ -1,8 +1,10 @@
 using System.Reflection;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
+using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
@@ -47,7 +49,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
 
-    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<GreenLand.Domain.Entities.Inventory.Supplier> Suppliers => Set<GreenLand.Domain.Entities.Inventory.Supplier>();
 
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
 
@@ -64,6 +66,32 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<CycleCount> CycleCounts => Set<CycleCount>();
 
     public DbSet<CycleCountLine> CycleCountLines => Set<CycleCountLine>();
+
+    public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
+
+    public DbSet<SupplierItem> SupplierItems => Set<SupplierItem>();
+
+    public DbSet<ItemUnitConversion> ItemUnitConversions => Set<ItemUnitConversion>();
+
+    public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
+
+    public DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines => Set<PurchaseRequisitionLine>();
+
+    public DbSet<StockLot> StockLots => Set<StockLot>();
+
+    public DbSet<StockSerial> StockSerials => Set<StockSerial>();
+
+    public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+
+    public DbSet<InventoryAdjustment> InventoryAdjustments => Set<InventoryAdjustment>();
+
+    public DbSet<InventoryAdjustmentLine> InventoryAdjustmentLines => Set<InventoryAdjustmentLine>();
+
+    public DbSet<ExternalProcessReference> ExternalProcessReferences => Set<ExternalProcessReference>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public DbSet<Patient> Patients => Set<Patient>();
 
@@ -137,7 +165,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<OrgUnit> OrgUnits => Set<OrgUnit>();
 
-    public DbSet<CostCenter> CostCenters => Set<CostCenter>();
+    public DbSet<GreenLand.Domain.Entities.Hr.CostCenter> CostCenters => Set<GreenLand.Domain.Entities.Hr.CostCenter>();
 
     public DbSet<JobFamily> JobFamilies => Set<JobFamily>();
 
@@ -375,6 +403,76 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<SafetyIncident> SafetyIncidents => Set<SafetyIncident>();
 
+    public DbSet<Account> Accounts => Set<Account>();
+
+    public DbSet<Currency> Currencies => Set<Currency>();
+
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
+
+    public DbSet<GreenLand.Domain.Entities.Billing.CostCenter> BillingCostCenters => Set<GreenLand.Domain.Entities.Billing.CostCenter>();
+
+    public DbSet<ProfitCenter> ProfitCenters => Set<ProfitCenter>();
+
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
+
+    public DbSet<CustomerCreditNote> CustomerCreditNotes => Set<CustomerCreditNote>();
+
+    public DbSet<GreenLand.Domain.Entities.Billing.Supplier> BillingSuppliers => Set<GreenLand.Domain.Entities.Billing.Supplier>();
+
+    public DbSet<PurchaseInvoice> PurchaseInvoices => Set<PurchaseInvoice>();
+
+    public DbSet<SupplierDebitNote> SupplierDebitNotes => Set<SupplierDebitNote>();
+
+    public DbSet<CustomerPayment> CustomerPayments => Set<CustomerPayment>();
+
+    public DbSet<CustomerPaymentAllocation> CustomerPaymentAllocations => Set<CustomerPaymentAllocation>();
+
+    public DbSet<CustomerPaymentCreditApplication> CustomerPaymentCreditApplications => Set<CustomerPaymentCreditApplication>();
+
+    public DbSet<CustomerPaymentRefund> CustomerPaymentRefunds => Set<CustomerPaymentRefund>();
+
+    public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+
+    public DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations => Set<SupplierPaymentAllocation>();
+
+    public DbSet<SupplierPaymentCreditApplication> SupplierPaymentCreditApplications => Set<SupplierPaymentCreditApplication>();
+
+    public DbSet<SupplierPaymentRefund> SupplierPaymentRefunds => Set<SupplierPaymentRefund>();
+
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+
+    public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+
+    public DbSet<BankReconciliation> BankReconciliations => Set<BankReconciliation>();
+
+    public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
+
+    public DbSet<PettyCashFund> PettyCashFunds => Set<PettyCashFund>();
+
+    public DbSet<PettyCashTransaction> PettyCashTransactions => Set<PettyCashTransaction>();
+
+    public DbSet<Cheque> Cheques => Set<Cheque>();
+
+    public DbSet<PriceList> PriceLists => Set<PriceList>();
+
+    public DbSet<PriceListLine> PriceListLines => Set<PriceListLine>();
+
+    public DbSet<Salesperson> Salespeople => Set<Salesperson>();
+
+    public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
+
+    public DbSet<DepreciationEntry> DepreciationEntries => Set<DepreciationEntry>();
+
+    public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
+
+    public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();
+
+    public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+
+    public DbSet<JournalEntryLine> JournalEntryLines => Set<JournalEntryLine>();
+
     public DbSet<StaffingStandard> StaffingStandards => Set<StaffingStandard>();
 
     public DbSet<WorkloadAssessment> WorkloadAssessments => Set<WorkloadAssessment>();
@@ -462,6 +560,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     // HR one; everything else keeps its plain name since there's no ambiguity.
     public DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDefinition> PlatformWorkflowDefinitions => Set<GreenLand.Domain.Entities.Workflow.WorkflowDefinition>();
 
+    public DbSet<Budget> Budgets => Set<Budget>();
+
+    public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
+
     public DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions => Set<WorkflowDefinitionVersion>();
 
     public DbSet<GreenLand.Domain.Entities.Workflow.WorkflowInstance> PlatformWorkflowInstances => Set<GreenLand.Domain.Entities.Workflow.WorkflowInstance>();
@@ -491,6 +593,46 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences => Set<WorkflowNotificationPreference>();
 
     public DbSet<WorkflowEntityType> WorkflowEntityTypes => Set<WorkflowEntityType>();
+
+    public DbSet<ClinicalCatalog> ClinicalCatalogs => Set<ClinicalCatalog>();
+
+    public DbSet<ClinicalCatalogItem> ClinicalCatalogItems => Set<ClinicalCatalogItem>();
+
+    public DbSet<DiagnosisDefinition> DiagnosisDefinitions => Set<DiagnosisDefinition>();
+
+    public DbSet<MedicationDefinition> MedicationDefinitions => Set<MedicationDefinition>();
+
+    public DbSet<ProcedureDefinition> ProcedureDefinitions => Set<ProcedureDefinition>();
+
+    public DbSet<LabTestDefinition> LabTestDefinitions => Set<LabTestDefinition>();
+
+    public DbSet<RadiologyStudyDefinition> RadiologyStudyDefinitions => Set<RadiologyStudyDefinition>();
+
+    public DbSet<Ward> Wards => Set<Ward>();
+
+    public DbSet<Room> Rooms => Set<Room>();
+
+    public DbSet<Bed> Beds => Set<Bed>();
+
+    public DbSet<Admission> Admissions => Set<Admission>();
+
+    public DbSet<AdmissionTransfer> AdmissionTransfers => Set<AdmissionTransfer>();
+
+    public DbSet<MedicationAdministration> MedicationAdministrations => Set<MedicationAdministration>();
+
+    public DbSet<ProcedureRecord> ProcedureRecords => Set<ProcedureRecord>();
+
+    public DbSet<Immunization> Immunizations => Set<Immunization>();
+
+    public DbSet<PatientDevice> PatientDevices => Set<PatientDevice>();
+
+    public DbSet<PatientConsent> PatientConsents => Set<PatientConsent>();
+
+    public DbSet<FollowUp> FollowUps => Set<FollowUp>();
+
+    public DbSet<DischargeSummary> DischargeSummaries => Set<DischargeSummary>();
+
+    public DbSet<TriageAssessment> TriageAssessments => Set<TriageAssessment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

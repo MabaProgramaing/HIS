@@ -32,13 +32,14 @@ export interface Diagnosis {
 export interface AddDiagnosisRequest {
   patientId: string;
   encounterId: string;
-  codeSystem: string;
-  code: string;
-  codeDisplay: string;
+  codeSystem: string | null;
+  code: string | null;
+  codeDisplay: string | null;
   clinicalText: string;
   diagnosisType: DiagnosisType;
   problemId: string | null;
   providerId: string | null;
+  diagnosisDefinitionId?: string | null;
 }
 
 export const DIAGNOSIS_TYPE_OPTIONS: DiagnosisType[] = [
