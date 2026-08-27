@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.Employees.Specifications;
+using GreenLand.Application.Features.Hr.NumberingSequences;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.ValueObjects;
 using MediatR;
@@ -15,7 +16,37 @@ public sealed class HireEmployeeCommandHandler(IUnitOfWork unitOfWork, IApplicat
     {
         var employeeRepository = unitOfWork.Repository<Employee>();
 
-        var employeeNumber = request.EmployeeNumber.Trim().ToUpperInvariant();
+        // Position is resolved before the employee number so an auto-generated number can be scoped to the
+        // hired position's facility (spec §129 "Numbering Sequences").
+        var positionRepository = unitOfWork.Repository<Position>();
+        var position = await positionRepository.GetByIdAsync(request.PositionId, cancellationToken);
+
+        if (position is null)
+            return Result.Failure<Guid>(Error.Validation("Employee.InvalidPosition", "The specified position does not exist."));
+
+        if (position.Status is not PositionStatus.Vacant)
+            return Result.Failure<Guid>(Error.Conflict("Employee.PositionNotVacant", "The specified position is not vacant."));
+
+        string employeeNumber;
+
+        if (string.IsNullOrWhiteSpace(request.EmployeeNumber))
+        {
+            var generated = await NumberingSequenceResolver.GenerateNumberAsync(
+                unitOfWork, NumberingSequenceType.EmployeeNumber, position.FacilityId, "Employee", "employee number", cancellationToken);
+
+            if (generated.IsFailure)
+                return Result.Failure<Guid>(generated.FirstError);
+
+            employeeNumber = generated.Value;
+        }
+        else
+        {
+            employeeNumber = request.EmployeeNumber.Trim();
+        }
+
+        // Normalized here (not just inside Employee.Create) so the uniqueness pre-check below compares
+        // against exactly what will actually be persisted, for both an explicit and a generated number.
+        employeeNumber = employeeNumber.ToUpperInvariant();
 
         var existingByNumber = await employeeRepository.FirstOrDefaultAsync(new EmployeeByNumberSpec(employeeNumber), cancellationToken);
 
@@ -31,15 +62,6 @@ public sealed class HireEmployeeCommandHandler(IUnitOfWork unitOfWork, IApplicat
                 return Result.Failure<Guid>(Error.Conflict("Employee.NationalIdTaken", "An employee with this national ID already exists."));
         }
 
-        var positionRepository = unitOfWork.Repository<Position>();
-        var position = await positionRepository.GetByIdAsync(request.PositionId, cancellationToken);
-
-        if (position is null)
-            return Result.Failure<Guid>(Error.Validation("Employee.InvalidPosition", "The specified position does not exist."));
-
-        if (position.Status is not PositionStatus.Vacant)
-            return Result.Failure<Guid>(Error.Conflict("Employee.PositionNotVacant", "The specified position is not vacant."));
-
         if (request.ManagerId is not null)
         {
             var managerExists = await dbContext.Employees.AsNoTracking().AnyAsync(e => e.Id == request.ManagerId, cancellationToken);
@@ -49,7 +71,7 @@ public sealed class HireEmployeeCommandHandler(IUnitOfWork unitOfWork, IApplicat
         }
 
         var employee = Employee.Create(
-            request.EmployeeNumber,
+            employeeNumber,
             PersonName.Create(request.FirstName, request.LastName, request.MiddleName),
             request.Gender,
             request.DateOfBirth,

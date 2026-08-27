@@ -47,7 +47,7 @@ type VaccinationsTab = 'all' | 'expiring';
               <gl-input label="Vaccine Name" formControlName="vaccineName" [required]="true" />
               <div class="eval-page__row">
                 <gl-input label="Dose Number" type="number" formControlName="doseNumber" [required]="true" />
-                <gl-input label="Date Administered" formControlName="dateAdministered" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Date Administered" formControlName="dateAdministered" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
               <div class="eval-page__row">
                 <gl-input label="Administered By" formControlName="administeredBy" placeholder="optional" />

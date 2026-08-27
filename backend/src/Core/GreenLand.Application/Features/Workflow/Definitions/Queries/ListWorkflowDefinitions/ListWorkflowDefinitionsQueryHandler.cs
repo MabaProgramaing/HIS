@@ -13,7 +13,7 @@ public sealed class ListWorkflowDefinitionsQueryHandler(IApplicationDbContext db
     public async Task<Result<IReadOnlyList<WorkflowDefinitionSummaryDto>>> Handle(
         ListWorkflowDefinitionsQuery request, CancellationToken cancellationToken)
     {
-        var definitions = await dbContext.WorkflowDefinitions.AsNoTracking()
+        var definitions = await dbContext.PlatformWorkflowDefinitions.AsNoTracking()
             .Where(d => request.IncludeArchived || !d.IsArchived)
             .OrderBy(d => d.Code)
             .ToListAsync(cancellationToken);

@@ -1,0 +1,17 @@
+.report-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.report-viewer__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-4);
+}
+
+.report-viewer__count {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}

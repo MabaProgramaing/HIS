@@ -20,7 +20,7 @@ public sealed class ListPayrollBankBatchesQueryHandler(IApplicationDbContext dbC
             from b in query
             join r in dbContext.PayrollRuns.AsNoTracking() on b.PayrollRunId equals r.Id
             orderby b.GeneratedAt descending
-            select new PayrollBankBatchDto(b.Id, b.PayrollRunId, r.PayrollRunNumber, b.BatchNumber, b.BankName, b.Status.ToString(), b.GeneratedAt))
+            select new PayrollBankBatchDto(b.Id, b.PayrollRunId, r.PayrollRunNumber, b.BatchNumber, b.FacilityBankAccountId, b.BankName, b.Status.ToString(), b.GeneratedAt))
             .ToListAsync(cancellationToken);
 
         return Result.Success(batches);

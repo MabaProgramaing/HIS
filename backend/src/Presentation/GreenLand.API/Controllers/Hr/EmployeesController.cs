@@ -1,14 +1,19 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Hr.Credentials.Queries.GetEmployeeCredentialCompliance;
 using GreenLand.Application.Features.Hr.Employees.Commands.HireEmployee;
 using GreenLand.Application.Features.Hr.Employees.Commands.LinkEmployeeAppUser;
+using GreenLand.Application.Features.Hr.Employees.Commands.RehireEmployee;
 using GreenLand.Application.Features.Hr.Employees.Commands.SetEmployeeActive;
 using GreenLand.Application.Features.Hr.Employees.Commands.SetEmployeeStatus;
 using GreenLand.Application.Features.Hr.Employees.Commands.TransferEmployee;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeeBankingInfo;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeeContactInfo;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeePersonalInfo;
+using GreenLand.Application.Features.Hr.Employees.Queries.GetEmployee360Timeline;
 using GreenLand.Application.Features.Hr.Employees.Queries.GetEmployeeById;
+using GreenLand.Application.Features.Hr.Employees.Queries.GetPhysicianClinicalStatus;
+using GreenLand.Application.Features.Hr.Employees.Queries.ListEmployeeDirectory;
 using GreenLand.Application.Features.Hr.Employees.Queries.ListEmployees;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -40,6 +45,13 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    [HttpGet("directory")]
+    public async Task<IActionResult> ListDirectory(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListEmployeeDirectoryQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
@@ -50,6 +62,17 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     [HttpPost]
     [Idempotent]
     public async Task<IActionResult> Hire(HireEmployeeCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetById), new { id = result.Value, version = "1" }, new { id = result.Value })
+            : result.ToActionResult(this);
+    }
+
+    [HttpPost("rehire")]
+    [Idempotent]
+    public async Task<IActionResult> Rehire(RehireEmployeeCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
 
@@ -115,6 +138,34 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new SetEmployeeActiveCommand(id, request.IsActive), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Real consumer #2 of the Business Rule Engine (spec §101) -- see
+    /// <c>GetEmployeeCredentialComplianceQueryHandler</c>.</summary>
+    [HttpGet("{id:guid}/credential-compliance")]
+    public async Task<IActionResult> GetCredentialCompliance(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetEmployeeCredentialComplianceQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>HIS/EMR integration (spec §131/§132) -- the employee's specialty/status/clinical-privilege
+    /// data that EMR consults in-process via <c>IPhysicianClinicalStatusProvider</c> before opening an
+    /// encounter under this employee as provider (see <c>OpenEncounterCommandHandler</c>).</summary>
+    [HttpGet("{id:guid}/clinical-status")]
+    public async Task<IActionResult> GetClinicalStatus(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPhysicianClinicalStatusQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Employee 360 Timeline (spec §231) -- see <c>GetEmployee360TimelineQueryHandler</c>.</summary>
+    [HttpGet("{id:guid}/timeline")]
+    public async Task<IActionResult> GetTimeline(
+        Guid id, [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetEmployee360TimelineQuery(id, fromDate, toDate), cancellationToken);
         return result.ToActionResult(this);
     }
 

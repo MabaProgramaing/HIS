@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events;
 
 namespace GreenLand.Domain.Entities.Hr;
 
@@ -52,6 +53,8 @@ public sealed class PrivilegeHistory : AuditableEntity
             throw new InvalidOperationException("Only an active privilege can be suspended.");
 
         Status = PrivilegeGrantStatus.Suspended;
+
+        AddDomainEvent(new PrivilegeSuspendedDomainEvent(Id, EmployeeId, ClinicalPrivilegeId));
     }
 
     public void Reinstate()

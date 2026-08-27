@@ -76,8 +76,8 @@ import { PerformanceImprovementPlanService } from './performance-improvement-pla
               <gl-input label="Support Provided" formControlName="supportProvided" placeholder="optional" />
 
               <div class="eval-page__row">
-                <gl-input label="Start Date" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
-                <gl-input label="End Date" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Start Date" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="End Date" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
 
               <div class="master-data-page__form-actions">

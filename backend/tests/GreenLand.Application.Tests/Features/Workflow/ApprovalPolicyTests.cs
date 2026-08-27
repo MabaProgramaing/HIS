@@ -58,7 +58,7 @@ public class ApprovalPolicyTests : IDisposable
         var definition = WorkflowDefinition.Create(code, "Committee workflow", "hr", "Request", null);
         var version = WorkflowDefinitionVersion.Create(definition.Id, 1, graph, null);
         version.Publish(_memberOne.Id, DateTimeOffset.UtcNow);
-        _fixture.DbContext.WorkflowDefinitions.Add(definition);
+        _fixture.DbContext.PlatformWorkflowDefinitions.Add(definition);
         _fixture.DbContext.WorkflowDefinitionVersions.Add(version);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -99,15 +99,15 @@ public class ApprovalPolicyTests : IDisposable
 
         Assert.True((await Decide(TaskOf(instanceId, _memberOne.Id), _memberOne.Id, WorkflowDecision.Approved)).IsSuccess);
         Assert.Equal(WorkflowInstanceStatus.Waiting,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instanceId).Status);
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instanceId).Status);
 
         Assert.True((await Decide(TaskOf(instanceId, _memberTwo.Id), _memberTwo.Id, WorkflowDecision.Approved)).IsSuccess);
         Assert.Equal(WorkflowInstanceStatus.Waiting,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instanceId).Status);
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instanceId).Status);
 
         Assert.True((await Decide(TaskOf(instanceId, _memberThree.Id), _memberThree.Id, WorkflowDecision.Approved)).IsSuccess);
         Assert.Equal(WorkflowInstanceStatus.Completed,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instanceId).Status);
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instanceId).Status);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class ApprovalPolicyTests : IDisposable
         Assert.True((await Decide(TaskOf(instanceId, _memberTwo.Id), _memberTwo.Id, WorkflowDecision.Rejected, "Not compliant.")).IsSuccess);
 
         Assert.Equal(WorkflowInstanceStatus.Rejected,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instanceId).Status);
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instanceId).Status);
         Assert.Equal(WorkflowTaskStatus.Cancelled,
             _fixture.DbContext.WorkflowTasks
                 .Single(t => t.WorkflowInstanceId == instanceId && t.AssigneeId == _memberThree.Id).Status);
@@ -134,12 +134,12 @@ public class ApprovalPolicyTests : IDisposable
 
         Assert.True((await Decide(TaskOf(instanceId, _memberOne.Id), _memberOne.Id, WorkflowDecision.Approved)).IsSuccess);
         Assert.Equal(WorkflowInstanceStatus.Waiting,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instanceId).Status);
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instanceId).Status);
 
         Assert.True((await Decide(TaskOf(instanceId, _memberTwo.Id), _memberTwo.Id, WorkflowDecision.Approved)).IsSuccess);
 
         Assert.Equal(WorkflowInstanceStatus.Completed,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instanceId).Status);
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instanceId).Status);
         Assert.Equal(WorkflowTaskStatus.Cancelled,
             _fixture.DbContext.WorkflowTasks
                 .Single(t => t.WorkflowInstanceId == instanceId && t.AssigneeId == _memberThree.Id).Status);
@@ -153,12 +153,12 @@ public class ApprovalPolicyTests : IDisposable
 
         Assert.True((await Decide(TaskOf(instanceId, _memberOne.Id), _memberOne.Id, WorkflowDecision.Rejected, "No.")).IsSuccess);
         Assert.Equal(WorkflowInstanceStatus.Waiting,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instanceId).Status);
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instanceId).Status);
 
         Assert.True((await Decide(TaskOf(instanceId, _memberTwo.Id), _memberTwo.Id, WorkflowDecision.Rejected, "Also no.")).IsSuccess);
 
         Assert.Equal(WorkflowInstanceStatus.Rejected,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instanceId).Status);
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instanceId).Status);
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public class ApprovalPolicyTests : IDisposable
         var definition = WorkflowDefinition.Create("context-approval", "Context workflow", "hr", "Request", null);
         var version = WorkflowDefinitionVersion.Create(definition.Id, 1, graph, null);
         version.Publish(_memberOne.Id, DateTimeOffset.UtcNow);
-        _fixture.DbContext.WorkflowDefinitions.Add(definition);
+        _fixture.DbContext.PlatformWorkflowDefinitions.Add(definition);
         _fixture.DbContext.WorkflowDefinitionVersions.Add(version);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();

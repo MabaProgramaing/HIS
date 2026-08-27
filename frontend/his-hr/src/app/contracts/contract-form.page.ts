@@ -69,13 +69,13 @@ import { ContractService } from './contract.service';
             @if (status() === 'Active') {
               <div class="contract-form__section-title">Extend</div>
               <div class="contract-form__row">
-                <gl-input label="New end date" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="extendDateInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input label="New end date" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="extendDateInput" [ngModelOptions]="{ standalone: true }" />
                 <gl-button variant="secondary" [disabled]="!extendDateInput" [loading]="actionLoading()" (pressed)="extend()">Extend</gl-button>
               </div>
 
               <div class="contract-form__section-title">Terminate</div>
               <div class="contract-form__row">
-                <gl-input label="Termination date" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="terminateDateInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input label="Termination date" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="terminateDateInput" [ngModelOptions]="{ standalone: true }" />
                 <gl-input label="Reason" [(ngModel)]="terminateReasonInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <gl-button variant="danger" [disabled]="!terminateDateInput" [loading]="actionLoading()" (pressed)="terminate()">
@@ -107,18 +107,18 @@ import { ContractService } from './contract.service';
                     <label class="contract-form__field" for="contract-contractType-2">
                       Contract Type <span class="contract-form__required" aria-hidden="true">*</span>
                       <p-select
-                inputId="contract-contractType-2"
-                formControlName="contractType"
-                [options]="contractTypes"
-                optionLabel="label"
-                optionValue="value"
-                fluid
-              />
-            </label>
-                    <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+                        inputId="contract-contractType-2"
+                        formControlName="contractType"
+                        [options]="contractTypes"
+                        optionLabel="label"
+                        optionValue="value"
+                        fluid
+                      />
+                    </label>
+                    <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
                   </div>
                   <div class="contract-form__row">
-                    <gl-input label="End Date" type="text" placeholder="YYYY-MM-DD (optional)" formControlName="endDate" />
+                    <gl-input label="End Date" type="date" placeholder="YYYY-MM-DD (optional)" formControlName="endDate" />
                     <gl-input label="Base Salary" type="number" formControlName="baseSalary" />
                   </div>
                   <gl-button [loading]="actionLoading()" [disabled]="reviseForm.invalid" (pressed)="submitRevision()">Create Revision</gl-button>
@@ -155,19 +155,19 @@ import { ContractService } from './contract.service';
               <label class="contract-form__field" for="contract-contractType-3">
                 Contract Type <span class="contract-form__required" aria-hidden="true">*</span>
                 <p-select
-                inputId="contract-contractType-3"
-                formControlName="contractType"
-                [options]="contractTypes"
-                optionLabel="label"
-                optionValue="value"
-                fluid
-              />
-            </label>
-              <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+                  inputId="contract-contractType-3"
+                  formControlName="contractType"
+                  [options]="contractTypes"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
+              </label>
+              <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
             </div>
 
             <div class="contract-form__row">
-              <gl-input label="End Date" type="text" placeholder="YYYY-MM-DD (optional)" formControlName="endDate" />
+              <gl-input label="End Date" type="date" placeholder="YYYY-MM-DD (optional)" formControlName="endDate" />
               <gl-input label="Probation (months)" type="number" formControlName="probationMonths" />
             </div>
 

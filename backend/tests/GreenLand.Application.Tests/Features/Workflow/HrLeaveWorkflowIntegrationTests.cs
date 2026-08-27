@@ -1,4 +1,5 @@
 using GreenLand.Application.Common.Events;
+using GreenLand.Application.Features.Hr.Notifications;
 using GreenLand.Application.Features.Workflow.Engine;
 using GreenLand.Application.Features.Workflow.Integration.HrLeave;
 using GreenLand.Application.Features.Workflow.Tasks.Commands.DecideWorkflowTask;
@@ -78,7 +79,9 @@ public class HrLeaveWorkflowIntegrationTests : IDisposable
             NullLogger<StartLeaveApprovalWorkflowHandler>.Instance);
 
     private ApplyLeaveWorkflowOutcomeHandler OutcomeHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _clock, NullLogger<ApplyLeaveWorkflowOutcomeHandler>.Instance);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _clock,
+            new NotificationService(_fixture.DbContext, new FakeEmailService(), _clock, NullLogger<NotificationService>.Instance),
+            NullLogger<ApplyLeaveWorkflowOutcomeHandler>.Instance);
 
     private LeaveRequest SeedPendingLeaveRequest()
     {
@@ -104,9 +107,9 @@ public class HrLeaveWorkflowIntegrationTests : IDisposable
             CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var instance = _fixture.DbContext.WorkflowInstances
+        var instance = _fixture.DbContext.PlatformWorkflowInstances
             .Single(i => i.SourceEntityId == leaveRequest.Id.ToString());
-        Assert.Equal(WorkflowInstanceStatus.Waiting, instance.Status);
+        Assert.Equal(GreenLand.Domain.Entities.Workflow.WorkflowInstanceStatus.Waiting, instance.Status);
 
         var task = _fixture.DbContext.WorkflowTasks.Single(t => t.WorkflowInstanceId == instance.Id);
         Assert.Equal(_managerUser.Id, task.AssigneeId);
@@ -130,7 +133,7 @@ public class HrLeaveWorkflowIntegrationTests : IDisposable
             CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        Assert.Empty(_fixture.DbContext.WorkflowInstances.ToList());
+        Assert.Empty(_fixture.DbContext.PlatformWorkflowInstances.ToList());
     }
 
     [Fact]
@@ -143,7 +146,7 @@ public class HrLeaveWorkflowIntegrationTests : IDisposable
             CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var instance = _fixture.DbContext.WorkflowInstances
+        var instance = _fixture.DbContext.PlatformWorkflowInstances
             .Single(i => i.SourceEntityId == leaveRequest.Id.ToString());
         var task = _fixture.DbContext.WorkflowTasks.Single(t => t.WorkflowInstanceId == instance.Id);
 
@@ -154,8 +157,8 @@ public class HrLeaveWorkflowIntegrationTests : IDisposable
             new DecideWorkflowTaskCommand(task.Id, WorkflowDecision.Approved, "Enjoy."), CancellationToken.None)).IsSuccess);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        Assert.Equal(WorkflowInstanceStatus.Completed,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instance.Id).Status);
+        Assert.Equal(GreenLand.Domain.Entities.Workflow.WorkflowInstanceStatus.Completed,
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instance.Id).Status);
 
         // The fixture's NoOpPublisher does not dispatch domain events, so apply the outcome
         // directly — production wiring publishes it through DispatchDomainEventsInterceptor.
@@ -183,7 +186,7 @@ public class HrLeaveWorkflowIntegrationTests : IDisposable
             CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var instance = _fixture.DbContext.WorkflowInstances
+        var instance = _fixture.DbContext.PlatformWorkflowInstances
             .Single(i => i.SourceEntityId == leaveRequest.Id.ToString());
         var task = _fixture.DbContext.WorkflowTasks.Single(t => t.WorkflowInstanceId == instance.Id);
 

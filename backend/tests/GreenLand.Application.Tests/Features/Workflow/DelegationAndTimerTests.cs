@@ -36,7 +36,7 @@ public class DelegationAndTimerTests : IDisposable
         var definition = WorkflowDefinition.Create(code, "Test workflow", "hr", "Request", null);
         var version = WorkflowDefinitionVersion.Create(definition.Id, 1, graph, null);
         version.Publish(_manager.Id, DateTimeOffset.UtcNow);
-        _fixture.DbContext.WorkflowDefinitions.Add(definition);
+        _fixture.DbContext.PlatformWorkflowDefinitions.Add(definition);
         _fixture.DbContext.WorkflowDefinitionVersions.Add(version);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -76,7 +76,7 @@ public class DelegationAndTimerTests : IDisposable
     [Fact]
     public async Task ActiveDelegation_RedirectsTaskAndRecordsDelegatedAuthority()
     {
-        _fixture.DbContext.WorkflowDelegations.Add(WorkflowDelegation.Create(
+        _fixture.DbContext.PlatformWorkflowDelegations.Add(WorkflowDelegation.Create(
             _manager.Id, _deputy.Id, _clock.UtcNow.AddHours(-1), _clock.UtcNow.AddDays(7), null, "Vacation."));
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -107,7 +107,7 @@ public class DelegationAndTimerTests : IDisposable
         var delegation = WorkflowDelegation.Create(
             _manager.Id, _deputy.Id, _clock.UtcNow.AddHours(-1), _clock.UtcNow.AddDays(7), null, null);
         delegation.Revoke(_clock.UtcNow);
-        _fixture.DbContext.WorkflowDelegations.Add(delegation);
+        _fixture.DbContext.PlatformWorkflowDelegations.Add(delegation);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
 
@@ -135,7 +135,7 @@ public class DelegationAndTimerTests : IDisposable
         var instanceId = await Start("timer-flow");
 
         Assert.Equal(WorkflowInstanceStatus.Waiting,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instanceId).Status);
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instanceId).Status);
         Assert.Single(_fixture.DbContext.WorkflowTimers
             .Where(t => t.WorkflowInstanceId == instanceId && t.Status == WorkflowTimerStatus.Scheduled));
 
@@ -147,7 +147,7 @@ public class DelegationAndTimerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         Assert.Equal(WorkflowInstanceStatus.Completed,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instanceId).Status);
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instanceId).Status);
         Assert.Equal(WorkflowTimerStatus.Fired,
             _fixture.DbContext.WorkflowTimers.Single(t => t.WorkflowInstanceId == instanceId).Status);
     }

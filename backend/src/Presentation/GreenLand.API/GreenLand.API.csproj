@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>255eb8f6-02d2-432e-8963-730f6b8df61c</UserSecretsId>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- CS1591: public member without XML doc. CS1573: some but not all params documented.
          Both are fine here, where controller docs summarize the endpoint and leave self-evident

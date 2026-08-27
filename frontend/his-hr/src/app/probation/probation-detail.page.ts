@@ -78,7 +78,7 @@ import { ProbationService } from './probation.service';
                       fluid
                     />
                   </label>
-                  <gl-input label="Review Date" type="text" placeholder="YYYY-MM-DD" formControlName="reviewDate" [required]="true" />
+                  <gl-input label="Review Date" type="date" placeholder="YYYY-MM-DD" formControlName="reviewDate" [required]="true" />
                 </div>
 
                 <div class="probation-detail__row">
@@ -115,7 +115,7 @@ import { ProbationService } from './probation.service';
                 </label>
 
                 @if (reviewForm.controls.outcome.value === 1) {
-                  <gl-input label="New End Date" type="text" placeholder="YYYY-MM-DD" formControlName="newEndDate" [required]="true" />
+                  <gl-input label="New End Date" type="date" placeholder="YYYY-MM-DD" formControlName="newEndDate" [required]="true" />
                 }
 
                 <div class="probation-detail__form-actions">

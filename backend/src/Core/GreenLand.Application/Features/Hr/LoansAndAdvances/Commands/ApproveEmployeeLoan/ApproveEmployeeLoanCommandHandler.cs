@@ -24,6 +24,9 @@ public sealed class ApproveEmployeeLoanCommandHandler(IUnitOfWork unitOfWork, ID
         if (approver is null)
             return Result.Failure(Error.Validation("EmployeeLoan.InvalidApprover", "The specified approver does not exist."));
 
+        if (request.ApproverId == loan.EmployeeId)
+            return Result.Failure(Error.Forbidden("EmployeeLoan.CannotApproveOwnRequest", "You cannot approve your own loan request."));
+
         loan.Approve($"{approver.Name.FirstName} {approver.Name.LastName}", dateTimeProvider.UtcNow);
 
         repository.Update(loan);

@@ -19,7 +19,7 @@ namespace GreenLand.API.Controllers.Hr;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class PayrollBankPaymentsController(ISender sender) : ControllerBase
 {
-    public sealed record GenerateBatchRequest(Guid PayrollRunId, string BatchNumber, string? BankName);
+    public sealed record GenerateBatchRequest(Guid PayrollRunId, string? BatchNumber, Guid FacilityBankAccountId);
 
     public sealed record RejectLineRequest(string Reason);
 
@@ -41,7 +41,7 @@ public sealed class PayrollBankPaymentsController(ISender sender) : ControllerBa
     [Idempotent]
     public async Task<IActionResult> GenerateBatch(GenerateBatchRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GeneratePayrollBankBatchCommand(request.PayrollRunId, request.BatchNumber, request.BankName), cancellationToken);
+        var result = await sender.Send(new GeneratePayrollBankBatchCommand(request.PayrollRunId, request.BatchNumber, request.FacilityBankAccountId), cancellationToken);
         return result.ToActionResult(this);
     }
 

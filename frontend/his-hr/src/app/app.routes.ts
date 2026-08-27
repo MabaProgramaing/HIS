@@ -48,6 +48,12 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./job-master-data/job-master-data.page').then((m) => m.JobMasterDataPage),
       },
 
+      {
+        path: 'multi-hospital-settings',
+        loadComponent: () =>
+          import('./multi-hospital-settings/multi-hospital-settings.page').then((m) => m.MultiHospitalSettingsPage),
+      },
+
       { path: 'jobs', loadComponent: () => import('./jobs/job-list.page').then((m) => m.JobListPage) },
       { path: 'jobs/new', loadComponent: () => import('./jobs/job-form.page').then((m) => m.JobFormPage) },
       { path: 'jobs/:id', loadComponent: () => import('./jobs/job-form.page').then((m) => m.JobFormPage) },
@@ -74,7 +80,24 @@ export const appRoutes: Route[] = [
 
       { path: 'employees', loadComponent: () => import('./employees/employee-list.page').then((m) => m.EmployeeListPage) },
       { path: 'employees/new', loadComponent: () => import('./employees/employee-hire.page').then((m) => m.EmployeeHirePage) },
+      {
+        path: 'employees/:id/rehire',
+        loadComponent: () => import('./employees/employee-rehire.page').then((m) => m.EmployeeRehirePage),
+      },
       { path: 'employees/:id', loadComponent: () => import('./employees/employee-detail.page').then((m) => m.EmployeeDetailPage) },
+
+      {
+        path: 'work-authorizations',
+        loadComponent: () => import('./work-authorizations/work-authorization-list.page').then((m) => m.WorkAuthorizationListPage),
+      },
+      {
+        path: 'work-authorizations/new',
+        loadComponent: () => import('./work-authorizations/work-authorization-form.page').then((m) => m.WorkAuthorizationFormPage),
+      },
+      {
+        path: 'work-authorizations/:id',
+        loadComponent: () => import('./work-authorizations/work-authorization-form.page').then((m) => m.WorkAuthorizationFormPage),
+      },
 
       { path: 'contracts', loadComponent: () => import('./contracts/contract-list.page').then((m) => m.ContractListPage) },
       { path: 'contracts/new', loadComponent: () => import('./contracts/contract-form.page').then((m) => m.ContractFormPage) },
@@ -98,8 +121,21 @@ export const appRoutes: Route[] = [
       { path: 'probation/:id', loadComponent: () => import('./probation/probation-detail.page').then((m) => m.ProbationDetailPage) },
 
       { path: 'documents', loadComponent: () => import('./documents/employee-documents.page').then((m) => m.EmployeeDocumentsPage) },
+      {
+        path: 'policy-documents',
+        loadComponent: () => import('./policy-documents/policy-documents.page').then((m) => m.PolicyDocumentsPage),
+      },
 
       { path: 'letters', loadComponent: () => import('./letters/letters.page').then((m) => m.LettersPage) },
+
+      {
+        path: 'offboarding-cases',
+        loadComponent: () => import('./offboarding-cases/offboarding-cases.page').then((m) => m.OffboardingCasesPage),
+      },
+      {
+        path: 'offboarding-cases/:id',
+        loadComponent: () => import('./offboarding-cases/offboarding-case-detail.page').then((m) => m.OffboardingCaseDetailPage),
+      },
 
       { path: 'requisitions', loadComponent: () => import('./requisitions/requisition-list.page').then((m) => m.RequisitionListPage) },
       {
@@ -134,6 +170,13 @@ export const appRoutes: Route[] = [
         path: 'privileges/requests/:id',
         loadComponent: () => import('./privileges/privilege-request-detail.page').then((m) => m.PrivilegeRequestDetailPage),
       },
+
+      { path: 'committees', loadComponent: () => import('./committees/committee-list.page').then((m) => m.CommitteeListPage) },
+      {
+        path: 'committees/meetings/:meetingId',
+        loadComponent: () => import('./committees/committee-meeting-detail.page').then((m) => m.CommitteeMeetingDetailPage),
+      },
+      { path: 'committees/:id', loadComponent: () => import('./committees/committee-detail.page').then((m) => m.CommitteeDetailPage) },
 
       { path: 'oppe', loadComponent: () => import('./oppe/oppe.page').then((m) => m.OppePage) },
       { path: 'fppe', loadComponent: () => import('./fppe/fppe.page').then((m) => m.FppePage) },
@@ -293,6 +336,10 @@ export const appRoutes: Route[] = [
           import('./performance-improvement-plans/performance-improvement-plan-detail.page').then((m) => m.PerformanceImprovementPlanDetailPage),
       },
       { path: 'training', loadComponent: () => import('./training/training.page').then((m) => m.TrainingPage) },
+
+      { path: 'surveys', loadComponent: () => import('./surveys/survey-list.page').then((m) => m.SurveyListPage) },
+      { path: 'surveys/new', loadComponent: () => import('./surveys/survey-form.page').then((m) => m.SurveyFormPage) },
+      { path: 'surveys/:id', loadComponent: () => import('./surveys/survey-detail.page').then((m) => m.SurveyDetailPage) },
       {
         path: 'career-development',
         loadComponent: () => import('./career-development/career-development.page').then((m) => m.CareerDevelopmentPage),
@@ -345,6 +392,160 @@ export const appRoutes: Route[] = [
       {
         path: 'safety-incidents/:id',
         loadComponent: () => import('./safety-incidents/safety-incident-detail.page').then((m) => m.SafetyIncidentDetailPage),
+      },
+
+      {
+        path: 'staffing-standards',
+        loadComponent: () => import('./staffing-standards/staffing-standard-list.page').then((m) => m.StaffingStandardListPage),
+      },
+      {
+        path: 'staffing-standards/new',
+        loadComponent: () => import('./staffing-standards/staffing-standard-form.page').then((m) => m.StaffingStandardFormPage),
+      },
+      {
+        path: 'staffing-standards/:id',
+        loadComponent: () => import('./staffing-standards/staffing-standard-form.page').then((m) => m.StaffingStandardFormPage),
+      },
+
+      {
+        path: 'workload-assessments',
+        loadComponent: () => import('./workload-assessments/workload-assessment-list.page').then((m) => m.WorkloadAssessmentListPage),
+      },
+      {
+        path: 'workload-assessments/new',
+        loadComponent: () => import('./workload-assessments/workload-assessment-form.page').then((m) => m.WorkloadAssessmentFormPage),
+      },
+      {
+        path: 'workload-assessments/:id/required-staffing',
+        loadComponent: () => import('./workload-assessments/required-staffing-detail.page').then((m) => m.RequiredStaffingDetailPage),
+      },
+      {
+        path: 'workload-assessments/:id',
+        loadComponent: () => import('./workload-assessments/workload-assessment-form.page').then((m) => m.WorkloadAssessmentFormPage),
+      },
+
+      {
+        path: 'workforce-planning',
+        loadComponent: () => import('./workforce-planning/workforce-planning.page').then((m) => m.WorkforcePlanningPage),
+      },
+      {
+        path: 'workforce-costing',
+        loadComponent: () => import('./workforce-costing/workforce-costing.page').then((m) => m.WorkforceCostingPage),
+      },
+
+      {
+        path: 'reports/employee',
+        loadComponent: () => import('./reports/employee-report.page').then((m) => m.EmployeeReportPage),
+      },
+      {
+        path: 'reports/workforce',
+        loadComponent: () => import('./reports/workforce-report.page').then((m) => m.WorkforceReportPage),
+      },
+      {
+        path: 'reports/credentialing',
+        loadComponent: () => import('./reports/credentialing-report.page').then((m) => m.CredentialingReportPage),
+      },
+      {
+        path: 'reports/attendance',
+        loadComponent: () => import('./reports/attendance-report.page').then((m) => m.AttendanceReportPage),
+      },
+      {
+        path: 'reports/roster',
+        loadComponent: () => import('./reports/roster-report.page').then((m) => m.RosterReportPage),
+      },
+      {
+        path: 'reports/leave',
+        loadComponent: () => import('./reports/leave-report.page').then((m) => m.LeaveReportPage),
+      },
+      {
+        path: 'reports/payroll',
+        loadComponent: () => import('./reports/payroll-report.page').then((m) => m.PayrollReportPage),
+      },
+      {
+        path: 'reports/performance',
+        loadComponent: () => import('./reports/performance-report.page').then((m) => m.PerformanceReportPage),
+      },
+      {
+        path: 'reports/training',
+        loadComponent: () => import('./reports/training-report.page').then((m) => m.TrainingReportPage),
+      },
+
+      {
+        path: 'dashboards/executive',
+        loadComponent: () => import('./dashboards/executive-hr-dashboard.page').then((m) => m.ExecutiveHrDashboardPage),
+      },
+      {
+        path: 'dashboards/clinical-workforce',
+        loadComponent: () => import('./dashboards/clinical-workforce-dashboard.page').then((m) => m.ClinicalWorkforceDashboardPage),
+      },
+      {
+        path: 'dashboards/payroll',
+        loadComponent: () => import('./dashboards/payroll-dashboard.page').then((m) => m.PayrollDashboardPage),
+      },
+      {
+        path: 'dashboards/compliance',
+        loadComponent: () => import('./dashboards/compliance-dashboard.page').then((m) => m.ComplianceDashboardPage),
+      },
+
+      {
+        path: 'compliance-exceptions',
+        loadComponent: () => import('./compliance-exceptions/compliance-exceptions.page').then((m) => m.ComplianceExceptionsPage),
+      },
+
+      {
+        path: 'hr-calendar',
+        loadComponent: () => import('./hr-calendar/hr-calendar.page').then((m) => m.HrCalendarPage),
+      },
+
+      {
+        path: 'predictive-analytics',
+        loadComponent: () => import('./predictive-analytics/predictive-analytics.page').then((m) => m.PredictiveAnalyticsPage),
+      },
+
+      {
+        path: 'integration-hub',
+        loadComponent: () => import('./integration-hub/integration-hub.page').then((m) => m.IntegrationHubPage),
+      },
+
+      { path: 'ess', loadComponent: () => import('./ess/ess.page').then((m) => m.EssPage) },
+      { path: 'mss', loadComponent: () => import('./mss/mss.page').then((m) => m.MssPage) },
+
+      {
+        path: 'workflow-definitions',
+        loadComponent: () => import('./workflow-definitions/workflow-definitions.page').then((m) => m.WorkflowDefinitionsPage),
+      },
+      {
+        path: 'workflow-definitions/:id',
+        loadComponent: () =>
+          import('./workflow-definitions/workflow-definition-detail.page').then((m) => m.WorkflowDefinitionDetailPage),
+      },
+
+      {
+        path: 'business-rules',
+        loadComponent: () => import('./business-rules/business-rule-list.page').then((m) => m.BusinessRuleListPage),
+      },
+      {
+        path: 'business-rules/new',
+        loadComponent: () => import('./business-rules/business-rule-form.page').then((m) => m.BusinessRuleFormPage),
+      },
+      {
+        path: 'business-rules/:id',
+        loadComponent: () => import('./business-rules/business-rule-form.page').then((m) => m.BusinessRuleFormPage),
+      },
+
+      { path: 'my-approvals', loadComponent: () => import('./my-approvals/my-approvals.page').then((m) => m.MyApprovalsPage) },
+
+      { path: 'notifications', loadComponent: () => import('./notifications/notifications.page').then((m) => m.NotificationsPage) },
+
+      { path: 'hr-tickets', loadComponent: () => import('./hr-tickets/hr-tickets.page').then((m) => m.HrTicketsPage) },
+      {
+        path: 'hr-tickets/:id',
+        loadComponent: () => import('./hr-tickets/hr-ticket-detail.page').then((m) => m.HrTicketDetailPage),
+      },
+
+      {
+        path: 'employee-assets',
+        loadComponent: () => import('./employee-assets/employee-assets.page').then((m) => m.EmployeeAssetsPage),
       },
     ],
   },

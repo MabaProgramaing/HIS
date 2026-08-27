@@ -33,7 +33,7 @@ public sealed class StartLeaveApprovalWorkflowHandler(
         if (currentUser.UserId is null)
             return;
 
-        var definition = await dbContext.WorkflowDefinitions.AsNoTracking()
+        var definition = await dbContext.PlatformWorkflowDefinitions.AsNoTracking()
             .FirstOrDefaultAsync(d => d.Code == HrLeaveWorkflowCodes.DefinitionCode && !d.IsArchived, cancellationToken);
         if (definition is null)
             return;
@@ -72,7 +72,7 @@ public sealed class StartLeaveApprovalWorkflowHandler(
         var sourceEntityId = domainEvent.LeaveRequestId.ToString();
         var activeBusinessKey = WorkflowInstance.BuildActiveBusinessKey(
             HrLeaveWorkflowCodes.DefinitionCode, HrLeaveWorkflowCodes.SourceModule, sourceEntityId, sourceEntityId);
-        var alreadyStarted = await dbContext.WorkflowInstances.AsNoTracking()
+        var alreadyStarted = await dbContext.PlatformWorkflowInstances.AsNoTracking()
             .AnyAsync(i => i.ActiveBusinessKey == activeBusinessKey, cancellationToken);
         if (alreadyStarted)
             return;
@@ -95,7 +95,7 @@ public sealed class StartLeaveApprovalWorkflowHandler(
             definition.Id, publishedVersion.Id, HrLeaveWorkflowCodes.DefinitionCode,
             HrLeaveWorkflowCodes.SourceModule, HrLeaveWorkflowCodes.EntityType, sourceEntityId,
             sourceEntityId, contextJson, currentUser.UserId.Value, dateTimeProvider.UtcNow);
-        dbContext.WorkflowInstances.Add(instance);
+        dbContext.PlatformWorkflowInstances.Add(instance);
 
         dbContext.WorkflowAuditEvents.Add(WorkflowAuditEvent.Create(
             instance.Id, WorkflowAuditEventTypes.WorkflowStarted, instance.CorrelationId, dateTimeProvider.UtcNow,

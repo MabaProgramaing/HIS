@@ -32,8 +32,8 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. 2026 Annual Cycle" />
               <div class="eval-page__row">
-                <gl-input label="Start Date" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
-                <gl-input label="End Date" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Start Date" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="End Date" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
               <div class="eval-page__row">
                 <gl-input label="Goals Weight" type="number" formControlName="goalsWeight" [required]="true" />

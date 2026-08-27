@@ -76,7 +76,7 @@ public sealed class WorkflowTimerProcessor(
     private async Task ProcessOneAsync(WorkflowTimer timer, CancellationToken cancellationToken)
     {
         var now = dateTimeProvider.UtcNow;
-        var instance = await dbContext.WorkflowInstances
+        var instance = await dbContext.PlatformWorkflowInstances
             .FirstAsync(i => i.Id == timer.WorkflowInstanceId, cancellationToken);
 
         switch (timer.TimerType)
@@ -131,7 +131,7 @@ public sealed class WorkflowTimerProcessor(
                 if (!instance.IsActive)
                     break;
 
-                var stepInstance = await dbContext.WorkflowStepInstances
+                var stepInstance = await dbContext.PlatformWorkflowStepInstances
                     .FirstAsync(s => s.Id == timer.StepInstanceId, cancellationToken);
                 if (stepInstance.Status != WorkflowStepStatus.Active)
                     break;

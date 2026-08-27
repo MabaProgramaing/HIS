@@ -54,7 +54,7 @@ import { PublicHolidayService } from './public-holiday.service';
                 />
               </label>
 
-              <gl-input label="Holiday Date" type="text" placeholder="YYYY-MM-DD" formControlName="holidayDate" [required]="true" />
+              <gl-input label="Holiday Date" type="date" placeholder="YYYY-MM-DD" formControlName="holidayDate" [required]="true" />
               <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. Independence Day" />
 
               <label class="master-data-page__field" for="holiday-type">
@@ -92,7 +92,7 @@ import { PublicHolidayService } from './public-holiday.service';
             <div class="master-data-page__filter-row">
               <gl-input
                 label="From"
-                type="text"
+                type="date"
                 placeholder="YYYY-MM-DD"
                 [ngModel]="dateFrom()"
                 (ngModelChange)="dateFrom.set($event)"
@@ -100,7 +100,7 @@ import { PublicHolidayService } from './public-holiday.service';
               />
               <gl-input
                 label="To"
-                type="text"
+                type="date"
                 placeholder="YYYY-MM-DD"
                 [ngModel]="dateTo()"
                 (ngModelChange)="dateTo.set($event)"

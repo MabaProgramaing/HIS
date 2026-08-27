@@ -6,7 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.Employees.Queries.ListEmployees;
 
-public sealed class ListEmployeesQueryHandler(IApplicationDbContext dbContext)
+/// <summary>Masks National ID/Passport Number/Bank Account Number/IBAN (spec §176/§124) unless the caller
+/// holds <c>hr:employees:pii:read</c> -- see <c>GetEmployeeByIdQueryHandler</c> for why this is a separate
+/// permission tier rather than folding into <c>hr:employees:read</c>.</summary>
+public sealed class ListEmployeesQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<ListEmployeesQuery, Result<PagedResult<EmployeeDto>>>
 {
     public async Task<Result<PagedResult<EmployeeDto>>> Handle(ListEmployeesQuery request, CancellationToken cancellationToken)
@@ -52,8 +55,11 @@ public sealed class ListEmployeesQueryHandler(IApplicationDbContext dbContext)
                 x.e.AddressLine, x.e.City, x.e.Country, x.e.HireDate, x.e.OriginalHireDate, x.e.EmployeeType.ToString(),
                 x.e.EmploymentStatus.ToString(), x.e.CurrentPositionId, x.p.Code, x.j.Name, x.e.CurrentManagerId,
                 x.m != null ? (x.m.Name.MiddleName == null ? x.m.Name.FirstName + " " + x.m.Name.LastName : x.m.Name.FirstName + " " + x.m.Name.MiddleName + " " + x.m.Name.LastName) : null,
-                x.e.Fte, x.e.IsActive, x.e.CreatedAt))
+                x.e.Fte, x.e.IsActive, x.e.RehireOfEmployeeId, x.e.CreatedAt, x.e.BankName, x.e.BankAccountNumber, x.e.Iban, x.e.AppUserId))
             .ToListAsync(cancellationToken);
+
+        if (!currentUser.HasPermission(EmployeeDto.PiiPermissionCode))
+            items = items.Select(d => d.WithPiiMasked()).ToList();
 
         return Result.Success(new PagedResult<EmployeeDto>(items, totalCount, request.PageNumber, request.PageSize));
     }

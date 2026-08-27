@@ -207,7 +207,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                       fluid
                     />
                   </label>
-                  <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+                  <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
                   <div class="eval-page__row">
                     <gl-input label="Employee Contribution" type="number" formControlName="employeeContribution" [required]="true" />
                     <gl-input label="Employer Contribution" type="number" formControlName="employerContribution" [required]="true" />
@@ -312,7 +312,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                     @if (actingType() === 'terminate') {
                       <div class="master-data-page__card-title">Terminate {{ e.planName }}</div>
                       <div class="eval-page__row">
-                        <gl-input label="End Date" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="terminateEndDateInput" [ngModelOptions]="{ standalone: true }" />
+                        <gl-input label="End Date" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="terminateEndDateInput" [ngModelOptions]="{ standalone: true }" />
                         <gl-input label="Reason" [(ngModel)]="terminateReasonInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
                       </div>
                       <div class="master-data-page__form-actions">

@@ -50,3 +50,5 @@ export interface CreateJobDescriptionRequest {
   workingConditions: string | null;
   riskExposure: string | null;
 }
+
+export type JobDescriptionDraft = Omit<CreateJobDescriptionRequest, 'jobId'>;

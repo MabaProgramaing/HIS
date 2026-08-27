@@ -3,8 +3,17 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Entities.Hr;
 
 /// <summary>
-/// A manager-proposed salary increase (spec §60), routed through the same fixed sequential-approval-chain
-/// shape as <see cref="PayrollRun"/>/<see cref="LeaveRequest"/> (HR review, then Finance review).
+/// A manager-proposed salary increase (spec §60), routed through a configurable
+/// <see cref="WorkflowDefinition"/> (key <c>"CompensationChangeRequest.Approval"</c>) instead of a hardcoded
+/// stage enum -- see the Phase 15 roadmap note on why this module, of all the pre-existing approval chains,
+/// was the one retrofitted onto the Generic Workflow Engine. Step progression, approver eligibility, quorum,
+/// conditional skip/auto-decide, and escalation all live in the engine now; this entity only owns its own
+/// terminal outcome (<see cref="MarkApproved"/>/<see cref="MarkRejected"/>/<see cref="MarkReturnedForModification"/>),
+/// driven by <c>ApproveCompensationChangeRequestCommandHandler</c>/<c>RejectCompensationChangeRequestCommandHandler</c>
+/// reading the <c>WorkflowDecisionOutcome</c> that <c>IWorkflowRuntime.DecideAsync</c> returns.
+/// Submitting a request when no active <c>WorkflowDefinition</c> exists for that key fails with
+/// <c>Workflow.NotConfigured</c> -- intentional (this codebase doesn't migration-seed configurable
+/// workflows any more than it seeds <see cref="LeaveType"/>/<see cref="PayrollComponent"/> catalogs), not a bug.
 /// <see cref="CurrentSalary"/> is snapshotted at proposal time -- the same principle
 /// <see cref="LeaveRequest.TotalDays"/> already applies -- so a later contract change never retroactively
 /// rewrites what was actually being reviewed. Grade Range and Compa-Ratio are deliberately not stored
@@ -36,8 +45,6 @@ public sealed class CompensationChangeRequest : AuditableEntity
     public decimal? DepartmentBudgetAmount { get; private set; }
 
     public CompensationRequestStatus Status { get; private set; }
-
-    public CompensationApprovalStage? CurrentStage { get; private set; }
 
     public string? RejectionReason { get; private set; }
 
@@ -87,33 +94,45 @@ public sealed class CompensationChangeRequest : AuditableEntity
 
     public void SubmitForApproval()
     {
-        if (Status != CompensationRequestStatus.Draft)
-            throw new InvalidOperationException("Only a draft request can be submitted for approval.");
+        if (Status is not (CompensationRequestStatus.Draft or CompensationRequestStatus.ReturnedForModification))
+            throw new InvalidOperationException("Only a draft or returned-for-modification request can be submitted for approval.");
 
         Status = CompensationRequestStatus.Pending;
-        CurrentStage = CompensationApprovalStage.HrReview;
     }
 
-    /// <summary>Advances to the next stage, or to <see cref="CompensationRequestStatus.Approved"/> once
-    /// Finance clears it -- the same shape as <see cref="PayrollRun.AdvanceApproval"/>.</summary>
-    public void AdvanceApproval()
+    /// <summary>Revises a draft or returned-for-modification request's terms and resets it back to Draft so
+    /// it can be resubmitted -- the real "not a dead end" path <see cref="MarkReturnedForModification"/> needs,
+    /// since a request the workflow sent back has nowhere else to go otherwise.</summary>
+    public void Revise(decimal proposedSalary, DateOnly effectiveDate, string? justification, decimal? performanceScore, decimal? departmentBudgetAmount)
     {
-        if (Status != CompensationRequestStatus.Pending || CurrentStage is null)
-            throw new InvalidOperationException("This request is not awaiting approval.");
+        if (Status is not (CompensationRequestStatus.Draft or CompensationRequestStatus.ReturnedForModification))
+            throw new InvalidOperationException("Only a draft or returned-for-modification request can be revised.");
 
-        if (CurrentStage == CompensationApprovalStage.HrReview)
-        {
-            CurrentStage = CompensationApprovalStage.FinanceReview;
-        }
-        else
-        {
-            Status = CompensationRequestStatus.Approved;
-            CurrentStage = null;
-        }
+        if (proposedSalary <= CurrentSalary)
+            throw new ArgumentException("Proposed salary must be greater than the current salary.", nameof(proposedSalary));
+
+        if (performanceScore is < 0 or > 100)
+            throw new ArgumentException("Performance score must be between 0 and 100.", nameof(performanceScore));
+
+        ProposedSalary = proposedSalary;
+        EffectiveDate = effectiveDate;
+        Justification = string.IsNullOrWhiteSpace(justification) ? null : justification.Trim();
+        PerformanceScore = performanceScore;
+        DepartmentBudgetAmount = departmentBudgetAmount;
+        Status = CompensationRequestStatus.Draft;
+        RejectionReason = null;
+    }
+
+    public void MarkApproved()
+    {
+        if (Status != CompensationRequestStatus.Pending)
+            throw new InvalidOperationException("Only a request awaiting approval can be approved.");
+
+        Status = CompensationRequestStatus.Approved;
     }
 
     /// <summary>Records the <see cref="EmploymentContract"/> revision the final approval produced --
-    /// called by the handler in the same transaction as the last <see cref="AdvanceApproval"/> call.</summary>
+    /// called by the handler in the same transaction as <see cref="MarkApproved"/>.</summary>
     public void LinkResultingContract(Guid contractId)
     {
         if (Status != CompensationRequestStatus.Approved)
@@ -122,26 +141,30 @@ public sealed class CompensationChangeRequest : AuditableEntity
         ResultingContractId = contractId;
     }
 
-    public void Reject(string reason)
+    public void MarkRejected(string? reason)
     {
         if (Status != CompensationRequestStatus.Pending)
             throw new InvalidOperationException("Only a request still awaiting approval can be rejected.");
 
-        if (string.IsNullOrWhiteSpace(reason))
-            throw new ArgumentException("A rejection reason is required.", nameof(reason));
-
         Status = CompensationRequestStatus.Rejected;
-        CurrentStage = null;
-        RejectionReason = reason.Trim();
+        RejectionReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+    }
+
+    public void MarkReturnedForModification(string? reason)
+    {
+        if (Status != CompensationRequestStatus.Pending)
+            throw new InvalidOperationException("Only a request still awaiting approval can be returned for modification.");
+
+        Status = CompensationRequestStatus.ReturnedForModification;
+        RejectionReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
     }
 
     public void Cancel(string? reason)
     {
-        if (Status is not (CompensationRequestStatus.Draft or CompensationRequestStatus.Pending))
-            throw new InvalidOperationException("Only a draft or pending request can be cancelled.");
+        if (Status is not (CompensationRequestStatus.Draft or CompensationRequestStatus.Pending or CompensationRequestStatus.ReturnedForModification))
+            throw new InvalidOperationException("Only a draft, pending, or returned-for-modification request can be cancelled.");
 
         Status = CompensationRequestStatus.Cancelled;
-        CurrentStage = null;
         CancelledReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
     }
 }

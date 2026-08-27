@@ -9,7 +9,7 @@ public sealed class WorkflowInstanceConfiguration : IEntityTypeConfiguration<Wor
 {
     public void Configure(EntityTypeBuilder<WorkflowInstance> builder)
     {
-        builder.ToTable("WorkflowInstances", "workflow");
+        builder.ToTable("PlatformWorkflowInstances", "workflow");
         builder.HasKey(i => i.Id);
 
         builder.Property(i => i.WorkflowDefinitionId).IsRequired();

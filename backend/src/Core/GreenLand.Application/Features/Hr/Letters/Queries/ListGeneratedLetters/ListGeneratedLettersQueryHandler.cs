@@ -31,7 +31,7 @@ public sealed class ListGeneratedLettersQueryHandler(IApplicationDbContext dbCon
             .Select(x => new GeneratedLetterDto(
                 x.l.Id, x.l.LetterNumber, x.l.TemplateId, x.t.Name, x.t.LetterType.ToString(), x.l.EmployeeId,
                 x.e.Name.MiddleName == null ? x.e.Name.FirstName + " " + x.e.Name.LastName : x.e.Name.FirstName + " " + x.e.Name.MiddleName + " " + x.e.Name.LastName,
-                x.e.EmployeeNumber, x.l.RenderedContent, x.l.GeneratedBy, x.l.CreatedAt))
+                x.e.EmployeeNumber, x.l.RenderedContent, x.l.GeneratedBy, x.l.SignedBy, x.l.SignedAt, x.l.CreatedAt))
             .ToListAsync(cancellationToken);
 
         return Result.Success(new PagedResult<GeneratedLetterDto>(items, totalCount, request.PageNumber, request.PageSize));

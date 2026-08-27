@@ -23,6 +23,7 @@ public sealed class ApplyLeaveWorkflowOutcomeHandler(
     IUnitOfWork unitOfWork,
     IApplicationDbContext dbContext,
     IDateTimeProvider dateTimeProvider,
+    INotificationService notificationService,
     ILogger<ApplyLeaveWorkflowOutcomeHandler> logger)
     :
     INotificationHandler<DomainEventNotification<WorkflowInstanceCompletedDomainEvent>>,
@@ -43,7 +44,7 @@ public sealed class ApplyLeaveWorkflowOutcomeHandler(
         // it is logged for operator reconciliation instead of failing the approver's request.
         try
         {
-            var handler = new ApproveLeaveRequestCommandHandler(unitOfWork, dbContext, dateTimeProvider);
+            var handler = new ApproveLeaveRequestCommandHandler(unitOfWork, dbContext, dateTimeProvider, notificationService);
             var result = await handler.Handle(
                 new ApproveLeaveRequestCommand(context.Value.LeaveRequestId, context.Value.ApproverEmployeeId,
                     "Approved via the workflow platform."),
@@ -73,7 +74,7 @@ public sealed class ApplyLeaveWorkflowOutcomeHandler(
 
         try
         {
-            var handler = new RejectLeaveRequestCommandHandler(unitOfWork, dateTimeProvider);
+            var handler = new RejectLeaveRequestCommandHandler(unitOfWork, dateTimeProvider, notificationService);
             var result = await handler.Handle(
                 new RejectLeaveRequestCommand(context.Value.LeaveRequestId, context.Value.ApproverEmployeeId,
                     domainEvent.Reason ?? "Rejected via the workflow platform."),

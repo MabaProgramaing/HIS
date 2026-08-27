@@ -50,7 +50,7 @@ import { CareerDevelopmentService } from './career-development.service';
               <form [formGroup]="activityForm" (ngSubmit)="addActivity(p)" class="master-data-page__form">
                 <gl-input label="Description" formControlName="description" [required]="true" />
                 <div class="contract-form__row">
-                  <gl-input label="Target Date" formControlName="targetDate" [required]="true" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" label="Target Date" formControlName="targetDate" [required]="true" placeholder="YYYY-MM-DD" />
                   <label class="master-data-page__field" for="career-training-course-id">
                     Training Course (optional)
                     <p-select
@@ -163,6 +163,18 @@ import { CareerDevelopmentService } from './career-development.service';
                   <tr><td colspan="4" class="privilege-detail__empty">No competency requirements found for that position.</td></tr>
                 </ng-template>
               </p-table>
+
+              @if (gap.competencies.length > 0) {
+                <div class="master-data-page__form-actions">
+                  <gl-button variant="secondary" [loading]="generatingRecommendations()" (pressed)="generateGapRecommendations()">
+                    Generate AI Recommendations
+                  </gl-button>
+                </div>
+
+                @if (gapRecommendations(); as recommendations) {
+                  <p class="contract-form__ai-recommendations">{{ recommendations }}</p>
+                }
+              }
             }
           </section>
         </div>
@@ -191,6 +203,8 @@ export class CareerDevelopmentDetailPage {
   protected readonly workingActivityId = signal<string | null>(null);
   protected readonly checkingGap = signal(false);
   protected readonly gapAnalysis = signal<CareerDevelopmentGapAnalysis | null>(null);
+  protected readonly generatingRecommendations = signal(false);
+  protected readonly gapRecommendations = signal<string | null>(null);
 
   protected gapEmployeeId: string | null = null;
   protected gapPositionId: string | null = null;
@@ -318,11 +332,31 @@ export class CareerDevelopmentDetailPage {
     this.planService.gapAnalysis(this.gapEmployeeId, this.gapPositionId).subscribe({
       next: (gap) => {
         this.gapAnalysis.set(gap);
+        this.gapRecommendations.set(null);
         this.checkingGap.set(false);
       },
       error: () => {
         this.toastService.error('Failed to run gap analysis.');
         this.checkingGap.set(false);
+      },
+    });
+  }
+
+  protected generateGapRecommendations(): void {
+    if (!this.gapEmployeeId || !this.gapPositionId) {
+      return;
+    }
+
+    this.generatingRecommendations.set(true);
+
+    this.planService.gapRecommendations(this.gapEmployeeId, this.gapPositionId).subscribe({
+      next: (result) => {
+        this.gapRecommendations.set(result.summary);
+        this.generatingRecommendations.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to generate AI recommendations.');
+        this.generatingRecommendations.set(false);
       },
     });
   }

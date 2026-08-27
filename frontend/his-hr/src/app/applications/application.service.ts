@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   ApplicationComparisonRow,
   ApplicationDetail,
+  CandidateMatch,
   HireCandidateRequest,
   JobApplication,
   RecruitmentAnalytics,
@@ -33,6 +34,10 @@ export class ApplicationService {
 
   getById(id: string): Observable<ApplicationDetail> {
     return this.apiClient.get<ApplicationDetail>(`/hr/applications/${id}`);
+  }
+
+  generateCandidateMatch(id: string): Observable<CandidateMatch> {
+    return this.apiClient.get<CandidateMatch>(`/hr/applications/${id}/candidate-match`);
   }
 
   comparison(requisitionId: string): Observable<ApplicationComparisonRow[]> {

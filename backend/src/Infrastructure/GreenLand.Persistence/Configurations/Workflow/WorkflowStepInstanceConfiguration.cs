@@ -8,7 +8,7 @@ public sealed class WorkflowStepInstanceConfiguration : IEntityTypeConfiguration
 {
     public void Configure(EntityTypeBuilder<WorkflowStepInstance> builder)
     {
-        builder.ToTable("WorkflowStepInstances", "workflow");
+        builder.ToTable("PlatformWorkflowStepInstances", "workflow");
         builder.HasKey(s => s.Id);
 
         builder.Property(s => s.WorkflowInstanceId).IsRequired();
