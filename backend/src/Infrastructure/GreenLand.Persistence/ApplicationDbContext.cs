@@ -76,6 +76,16 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines => Set<PurchaseRequisitionLine>();
 
+    public DbSet<RequestForQuotation> RequestsForQuotation => Set<RequestForQuotation>();
+
+    public DbSet<RfqLine> RfqLines => Set<RfqLine>();
+
+    public DbSet<RfqSupplierInvitation> RfqSupplierInvitations => Set<RfqSupplierInvitation>();
+
+    public DbSet<SupplierQuotation> SupplierQuotations => Set<SupplierQuotation>();
+
+    public DbSet<SupplierQuotationLine> SupplierQuotationLines => Set<SupplierQuotationLine>();
+
     public DbSet<StockLot> StockLots => Set<StockLot>();
 
     public DbSet<StockSerial> StockSerials => Set<StockSerial>();

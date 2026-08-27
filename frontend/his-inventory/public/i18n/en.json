@@ -449,7 +449,8 @@
     "integration": "Integration Diagnostics",
     "manufacturers": "Manufacturers",
     "adjustments": "Adjustments",
-    "requisitions": "Requisitions"
+    "requisitions": "Requisitions",
+    "rfqs": "RFQs"
   },
   "goodsReceipts": {
     "list": {
@@ -1021,5 +1022,75 @@
     "actionSuccess": "Done.",
     "actionError": "The action could not be completed.",
     "loadError": "Could not load requisitions."
+  },
+  "rfqStatus": {
+    "Draft": "Draft",
+    "Sent": "Sent",
+    "Closed": "Closed",
+    "Awarded": "Awarded",
+    "Cancelled": "Cancelled"
+  },
+  "rfqInvitationResponse": {
+    "Invited": "Invited",
+    "Responded": "Responded",
+    "Declined": "Declined",
+    "NoResponse": "No response"
+  },
+  "quotationStatus": {
+    "Captured": "Captured",
+    "Awarded": "Awarded",
+    "PartiallyAwarded": "Partially awarded",
+    "NotAwarded": "Not awarded",
+    "Expired": "Expired"
+  },
+  "quotationAwardState": {
+    "Pending": "Pending",
+    "Awarded": "Awarded",
+    "NotAwarded": "Not awarded"
+  },
+  "rfqs": {
+    "title": "Requests for Quotation",
+    "subtitle": "Invite suppliers to quote, then compare and award line by line.",
+    "newButton": "New RFQ",
+    "number": "Number",
+    "version": "Version",
+    "lineCount": "Lines",
+    "responses": "Responses",
+    "responseDue": "Response due",
+    "allStatuses": "All statuses",
+    "notes": "Notes",
+    "lines": "Lines",
+    "addLine": "Add line",
+    "quantity": "Quantity",
+    "specNotes": "Specification notes",
+    "invitedSuppliers": "Invited suppliers",
+    "createDraft": "Create draft",
+    "backToList": "Back to RFQs",
+    "send": "Send to suppliers",
+    "close": "Close RFQ",
+    "cancel": "Cancel RFQ",
+    "sentAt": "Sent at",
+    "response": "Response",
+    "quotations": "Quotations",
+    "comparison": "Award comparison",
+    "comparisonHint": "One row per requested line. The cheapest available offer is highlighted; awarding a line declines the competing offers for it.",
+    "supplier": "Supplier",
+    "unitPrice": "Unit price",
+    "lineTotal": "Line total",
+    "leadTime": "Lead time (days)",
+    "history": "Delivery history",
+    "awardState": "Award",
+    "award": "Award",
+    "expired": "Expired",
+    "staleVersion": "Older RFQ version",
+    "validUntil": "Valid until",
+    "netTotal": "Net total",
+    "receiptsCount": "{{count}} prior receipts",
+    "notAwardedDefaultReason": "Another supplier offered better terms.",
+    "createdToast": "RFQ created.",
+    "createError": "Could not create the RFQ.",
+    "actionSuccess": "Done.",
+    "actionError": "The action could not be completed.",
+    "loadError": "Could not load RFQs."
   }
 }

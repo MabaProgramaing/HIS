@@ -361,7 +361,13 @@ public static class IdentitySeeder
         ("inventory:requisitions:read", "View purchase requisitions."),
         ("inventory:requisitions:write", "Create, edit, and cancel draft purchase requisitions."),
         ("inventory:requisitions:submit", "Submit a purchase requisition for approval (distinct from creating it)."),
-        ("inventory:requisitions:approve", "Record the approval decision on a submitted purchase requisition (segregation of duties: not the submitter).")
+        ("inventory:requisitions:approve", "Record the approval decision on a submitted purchase requisition (segregation of duties: not the submitter)."),
+        ("inventory:rfqs:read", "View requests for quotation and their invited suppliers."),
+        ("inventory:rfqs:write", "Create, send, amend, close, and cancel requests for quotation."),
+        ("inventory:quotations:read", "View supplier quotations and the award comparison."),
+        ("inventory:quotations:write", "Capture supplier quotations against an RFQ."),
+        ("inventory:quotations:award", "Award quotation lines to suppliers (distinct from capturing them, per segregation of duties)."),
+        ("inventory:quotations:award-expired", "Award a quotation that is outside its validity period — an authorized exception.")
     ];
 
     private static readonly (string Code, string Description)[] AuditLogPermissions =

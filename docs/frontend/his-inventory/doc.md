@@ -1,6 +1,45 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 51: PurchaseRequisition + approval-boundary + workflow integration)_
+_Last updated: 2026-08-28 (Phase 52: RFQ + SupplierQuotation + comparison + award)_
+
+- **P52 (2026-08-28): RFQ + SupplierQuotation + comparison grid + line-level award (spec §6.3, §6.4).**
+  New `RequestForQuotation` (+ `RfqLine`, `RfqSupplierInvitation`) and `SupplierQuotation`
+  (+ `SupplierQuotationLine`) aggregates. An RFQ is built from approved-requisition lines or
+  standalone, sent to invited suppliers, and answered by quotations. **Post-send changes bump
+  `Version` instead of silently editing what suppliers were sent** (spec §6.3/§34); a quotation
+  records the `RfqVersion` it answered, so the read models expose `IsStaleVersion` and a buyer can
+  see which quotes are against superseded terms. Invitations track Invited / Responded / Declined /
+  NoResponse (closing the RFQ marks non-responders NoResponse) — the raw material for the supplier
+  responsiveness criteria in P70.
+  Quotations carry currency, a validity period, lead time, payment/delivery terms, tax and discount
+  percentages, and per-line unit price + availability. `GrossTotal`/`NetTotal` apply discount then
+  tax. **Expired quotations cannot be awarded** unless the caller both requests the exception and
+  holds `inventory:quotations:award-expired` — a second grant beyond `:award`, which is itself
+  distinct from `:write` (capture), per SoD §31.2.
+  Awarding is **line-level so sourcing can be split across suppliers**: awarding lines on one
+  quotation explicitly declines the same RFQ lines on every competing quotation with a recorded
+  reason (both awarded and non-awarded rationales are stored, spec §6.4), recomputes each
+  quotation's Awarded / PartiallyAwarded / NotAwarded status, and marks the RFQ Awarded.
+  `GetQuotationComparison` returns one row per RFQ line with one cell per supplier that quoted it —
+  price, line total, lead time, currency, expiry and stale-version flags, award state, and prior
+  trading history. **The on-time-delivery rate is deliberately null**: a purchase order carries no
+  expected-delivery date until the P53 delivery schedules land, and publishing a reliability
+  percentage with no promised date to compare against would be fabricated rather than merely
+  incomplete — only the prior-receipt count is shown.
+  Frontend: RFQ list (status filter, responses count), create form (multi-select supplier invite +
+  FormArray of lines), and a detail page carrying lines, invitations, the captured quotations, and
+  the **award comparison grid** with the cheapest available offer highlighted and a per-cell Award
+  button. Nav entry `nav.rfqs` after Requisitions. Migration `AddRfqsAndSupplierQuotations`
+  (5 tables, generated + read-back verified, not applied). Tests: `RfqAndQuotationTests` — amendment
+  versioning marks earlier quotations stale, expired-award refused without the override and allowed
+  with it, split award across two suppliers declines the losing lines, uninvited supplier rejected,
+  comparison shape. _Fixed while writing them: two assertions indexed RFQ lines positionally, but
+  both lines are created in the same tick so their time-ordered GUIDs do not reliably preserve
+  insertion order — a genuine 1-in-3 flake, now looked up by item instead and stable over 5
+  consecutive runs._
+  _Deferred: creating an RFQ directly from an approved requisition's lines in the UI (the backend
+  already accepts `SourceRequisitionId` / `SourceRequisitionLineId`), and converting an award into a
+  purchase order — that lands with the PO rework in P53._
 
 - **P51 (2026-08-27): PurchaseRequisition + approval-boundary + workflow integration seam
   (spec §6.1, §6.2, §37).** New `PurchaseRequisition` + `PurchaseRequisitionLine` entities. Header:

@@ -449,7 +449,8 @@
     "integration": "تشخيص التكامل",
     "manufacturers": "الشركات المصنّعة",
     "adjustments": "التسويات",
-    "requisitions": "طلبات الشراء"
+    "requisitions": "طلبات الشراء",
+    "rfqs": "طلبات عروض الأسعار"
   },
   "goodsReceipts": {
     "list": {
@@ -1021,5 +1022,75 @@
     "actionSuccess": "تم.",
     "actionError": "تعذّر إتمام الإجراء.",
     "loadError": "تعذّر تحميل طلبات الشراء."
+  },
+  "rfqStatus": {
+    "Draft": "مسودة",
+    "Sent": "مُرسَل",
+    "Closed": "مغلق",
+    "Awarded": "تمت الترسية",
+    "Cancelled": "ملغى"
+  },
+  "rfqInvitationResponse": {
+    "Invited": "مدعو",
+    "Responded": "قدّم عرضاً",
+    "Declined": "اعتذر",
+    "NoResponse": "لم يرد"
+  },
+  "quotationStatus": {
+    "Captured": "مُسجَّل",
+    "Awarded": "تمت الترسية",
+    "PartiallyAwarded": "ترسية جزئية",
+    "NotAwarded": "لم تتم الترسية",
+    "Expired": "منتهي الصلاحية"
+  },
+  "quotationAwardState": {
+    "Pending": "قيد الدراسة",
+    "Awarded": "تمت الترسية",
+    "NotAwarded": "لم تتم الترسية"
+  },
+  "rfqs": {
+    "title": "طلبات عروض الأسعار",
+    "subtitle": "ادعُ المورّدين لتقديم عروضهم، ثم قارن ورسِّ بنداً بنداً.",
+    "newButton": "طلب عروض جديد",
+    "number": "الرقم",
+    "version": "الإصدار",
+    "lineCount": "البنود",
+    "responses": "الردود",
+    "responseDue": "موعد الرد",
+    "allStatuses": "كل الحالات",
+    "notes": "ملاحظات",
+    "lines": "البنود",
+    "addLine": "إضافة بند",
+    "quantity": "الكمية",
+    "specNotes": "ملاحظات المواصفات",
+    "invitedSuppliers": "المورّدون المدعوون",
+    "createDraft": "إنشاء مسودة",
+    "backToList": "العودة إلى طلبات العروض",
+    "send": "إرسال للمورّدين",
+    "close": "إغلاق الطلب",
+    "cancel": "إلغاء الطلب",
+    "sentAt": "وقت الإرسال",
+    "response": "الرد",
+    "quotations": "عروض الأسعار",
+    "comparison": "مقارنة الترسية",
+    "comparisonHint": "صف لكل بند مطلوب. أقل عرض متاح مميّز؛ ترسية بند ترفض العروض المنافسة له.",
+    "supplier": "المورّد",
+    "unitPrice": "سعر الوحدة",
+    "lineTotal": "إجمالي البند",
+    "leadTime": "مدة التوريد (أيام)",
+    "history": "سجل التوريد",
+    "awardState": "الترسية",
+    "award": "ترسية",
+    "expired": "منتهي الصلاحية",
+    "staleVersion": "إصدار أقدم للطلب",
+    "validUntil": "صالح حتى",
+    "netTotal": "الإجمالي الصافي",
+    "receiptsCount": "{{count}} استلامات سابقة",
+    "notAwardedDefaultReason": "قدّم مورّد آخر شروطاً أفضل.",
+    "createdToast": "تم إنشاء طلب العروض.",
+    "createError": "تعذّر إنشاء طلب العروض.",
+    "actionSuccess": "تم.",
+    "actionError": "تعذّر إتمام الإجراء.",
+    "loadError": "تعذّر تحميل طلبات العروض."
   }
 }
