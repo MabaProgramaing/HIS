@@ -1,6 +1,7 @@
 using System.Reflection;
 using FluentValidation;
 using GreenLand.Application.Common.Behaviors;
+using GreenLand.Application.Features.Workflow.Engine;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GreenLand.Application;
@@ -26,6 +27,8 @@ public static class DependencyInjection
         });
 
         services.AddValidatorsFromAssembly(assembly);
+
+        services.AddScoped<WorkflowEngine>();
 
         return services;
     }

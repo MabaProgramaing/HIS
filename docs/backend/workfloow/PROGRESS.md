@@ -1,0 +1,34 @@
+# Shared Workflow Platform — Progress Log
+
+Plan: `IMPLEMENTATION_PLAN.md`. Spec: `Shared_HIS_Workflow_Approval_Task_Notification_Platform_Requirements_EN.docx`.
+
+## 2026-08-27 — Phase 1: Core runtime (backend)
+
+Shipped the module-agnostic core in one vertical slice:
+
+- **Domain** (`GreenLand.Domain/Entities/Workflow/`): WorkflowDefinition, WorkflowDefinitionVersion
+  (Draft/Invalid/Published/Deprecated/Retired; published versions immutable), WorkflowInstance
+  (pins its definition version; `ActiveBusinessKey` + unique index = duplicate-trigger protection),
+  WorkflowStepInstance, WorkflowTask (status-guarded completion), WorkflowApprovalDecision
+  (append-only, one per task via unique index), WorkflowAuditEvent (append-only, AuditLog-style),
+  WorkflowNotification (in-app), WorkflowTimer (table only; dispatcher lands in Phase 3).
+- **Engine** (`Application/Features/Workflow/Engine/`): JSON step-graph parser + publish-time
+  validator (references, per-type completeness, reachability, automatic-cycle detection) +
+  WorkflowEngine executing Condition / Notification / Terminal automatically and stopping on
+  Approval / HumanTask with task + in-app notification creation. Resolvers: SpecificUser, Role,
+  Initiator. Policy: first decision closes the step (ANY); All/Quorum come in Phase 2.
+- **Features**: definitions (create/update-draft/publish/validate/list/get), instances
+  (start [idempotent by business key]/cancel/list/get/timeline), tasks (my inbox/approve/reject/
+  complete), notifications (my list/mark read).
+- **API**: 4 controllers under `api/v1/workflow/*`; start + decision POSTs are `[Idempotent]`.
+- **Permissions**: `module:workflow` + 9 `workflow:*` codes in IdentitySeeder (auto-granted to
+  Administrator).
+- **Migration**: `AddWorkflowPlatformCore` — 9 tables in the new `workflow` schema.
+- **Tests**: 15 domain (state machines) + 11 application (publish validation incl. cycle/broken
+  reference; full sequential chain start→manager→HR-role→completed; duplicate start returns same
+  instance; rejection terminal; stale double-decision conflict; non-assignee forbidden; condition
+  routing both branches; unpublished definition fails). Full suite: 601 domain + 609 application, green.
+
+Next phases: P2 tasks/approvals depth (All/Quorum, claim/reassign/comments, DirectManager and
+DepartmentHead resolvers), P3 delegation/SLA/escalation + timer hosted service, P4 notification
+templates/channels, P5 `his-workflow` frontend app, P6 HR leave onboarding.
