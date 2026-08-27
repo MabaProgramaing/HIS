@@ -3120,3 +3120,35 @@ identically in the actual production code path, not just under the test double. 
 documented the old bug (`..._ProrationIsNotImplemented`) to assert the corrected behavior, and added two more:
 a full-period hire (unaffected, still pays 3000 flat) and a `PercentageOfBasicSalary` housing-allowance
 component correctly prorating alongside Basic Salary. 202 Application (+2) / 430 Domain, all green.
+
+### 2026-08-27 — Fix: date fields across the HR app were manual-typing text boxes, not calendar pickers
+
+User-reported: date fields required typing `YYYY-MM-DD` by hand instead of opening a calendar. Root cause was
+in the shared UI kit, not any one page: `gl-input` (`frontend/his-shared/src/lib/ui/input/input.component.ts`)
+only ever supported `'text' | 'email' | 'password' | 'number'` — there was no `'date'` type, so every date
+field in the app (138 occurrences, `gl-input type="text" placeholder="YYYY-MM-DD"`) was plain manual text
+entry by construction, not a per-page oversight.
+
+Added a real `'date'` type to `gl-input`, backed by PrimeNG's `p-datepicker`: `dateFormat="yy-mm-dd"` +
+`dataType="string"` so the emitted value is still the plain ISO string every form/DTO already binds to (no
+downstream changes needed), `readonlyInput` + `showIcon` so the field is calendar-selection-only exactly as
+asked (typing is blocked, matching the user's request), `appendTo="body"` so the popup isn't clipped inside
+scrollable cards. Swapped 119 pure-date `gl-input` fields across 57 files in `his-hr` from `type="text"` to
+`type="date"` via a scripted pass (careful to exclude datetime fields like `YYYY-MM-DDTHH:mm:ssZ` — those stay
+manual text for now, out of scope here).
+
+**Verified live in a real browser** (Playwright against the actual running dev server, not just a build):
+confirmed the calendar opens on click, confirmed typing into the field does nothing (calendar-only, per the
+ask), confirmed picking a day correctly populates both an `[(ngModel)]`-bound field (Public Holidays) and a
+`formControlName`-bound reactive form field (Payroll Runs, Contracts) with the expected ISO string. `nx build
+his-hr` and `nx lint his-hr` both clean.
+
+**Unrelated finding surfaced along the way, flagged to the user, not silently fixed**: PrimeNG 22.0.0 (already
+the pinned version for the whole shared UI kit since the original Button/Input/Toast/DataTable conversion)
+runs an unconditional offline license check on every `providePrimeNG()` bootstrap and shows an "Invalid
+PrimeUI License" banner in the bottom-right corner when no key is registered. The plumbing for a real key
+already exists (`GreenLandAppConfig.primeNgLicenseKey` → `provide-greenland-shared.ts`), but no environment
+has ever actually set one, so the banner has been live on every single page since that commit — just easy to
+miss as a small corner badge. This is a licensing/cost decision for the user to make (buy a PrimeUI license
+before any real deployment, or migrate off the license-gated components), not something to decide or route
+around unilaterally.
