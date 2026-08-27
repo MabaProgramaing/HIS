@@ -16,7 +16,9 @@ public sealed record CreateItemCommand(
     string? Barcode,
     decimal? UnitsPerCarton = null,
     bool SerialTrackingRequired = false,
-    Guid? ManufacturerId = null) : ICommand<Result<Guid>>, IRequirePermission
+    Guid? ManufacturerId = null,
+    GreenLand.Domain.Entities.Inventory.ItemType Type = GreenLand.Domain.Entities.Inventory.ItemType.Consumable)
+    : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "inventory:items:write";
 }

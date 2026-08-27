@@ -423,7 +423,10 @@
       "createdToast": "تم إنشاء الصنف.",
       "tagsSaveError": "تم حفظ الصنف، لكن فشل تحديث وسومه. يرجى إعادة المحاولة من شاشة التعديل.",
       "saveError": "فشل حفظ الصنف.",
-      "serialTrackingLabel": "متتبع برقم تسلسلي"
+      "serialTrackingLabel": "متتبع برقم تسلسلي",
+      "typeLabel": "نوع الصنف",
+      "sectionUnitConversions": "تحويلات الوحدات",
+      "unitConversionsHint": "عرّف كيفية تحويل هذا الصنف بين وحدات الشراء والتخزين والصرف."
     }
   },
   "nav": {
@@ -908,5 +911,51 @@
     "REPACKAGING": "إعادة تعبئة",
     "SAMPLE_CONSUMED": "عيّنة مستهلكة",
     "OTHER": "أخرى"
+  },
+  "itemType": {
+    "Consumable": "مستهلك",
+    "Drug": "دواء",
+    "Reagent": "كاشف مخبري",
+    "Implant": "غرسة",
+    "DeviceAsset": "جهاز / أصل",
+    "SparePart": "قطعة غيار",
+    "OfficeSupply": "لوازم مكتبية",
+    "Other": "أخرى"
+  },
+  "unitConversionType": {
+    "Purchase": "شراء",
+    "Issue": "صرف",
+    "Dispensing": "صرف دوائي"
+  },
+  "itemUnitConversions": {
+    "from": "من وحدة",
+    "to": "إلى وحدة",
+    "factor": "المعامل",
+    "type": "النوع",
+    "effectiveDate": "تاريخ السريان",
+    "add": "إضافة تحويل",
+    "empty": "لا توجد تحويلات وحدات معرّفة.",
+    "addedToast": "تمت إضافة تحويل الوحدة.",
+    "removedToast": "تم حذف تحويل الوحدة.",
+    "saveError": "تعذّر حفظ تحويل الوحدة."
+  },
+  "supplierItems": {
+    "title": "كتالوج المورّد",
+    "partNumber": "رقم صنف المورّد",
+    "packSize": "حجم العبوة",
+    "leadTimeDays": "مدة التوريد (أيام)",
+    "moq": "أدنى كمية طلب",
+    "lastPrice": "آخر سعر",
+    "currency": "العملة",
+    "approved": "معتمد",
+    "preferred": "مفضّل",
+    "add": "إضافة صنف للكتالوج",
+    "item": "الصنف",
+    "empty": "لا توجد أصناف في كتالوج هذا المورّد.",
+    "addedToast": "تمت إضافة صنف الكتالوج.",
+    "removedToast": "تم حذف صنف الكتالوج.",
+    "saveError": "تعذّر حفظ صنف الكتالوج.",
+    "removeConfirmTitle": "حذف صنف الكتالوج",
+    "removeConfirmMessage": "حذف هذا الصنف من كتالوج المورّد؟"
   }
 }

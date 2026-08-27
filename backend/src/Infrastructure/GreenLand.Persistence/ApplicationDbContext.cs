@@ -68,6 +68,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
 
+    public DbSet<SupplierItem> SupplierItems => Set<SupplierItem>();
+
+    public DbSet<ItemUnitConversion> ItemUnitConversions => Set<ItemUnitConversion>();
+
     public DbSet<StockLot> StockLots => Set<StockLot>();
 
     public DbSet<StockSerial> StockSerials => Set<StockSerial>();

@@ -23,6 +23,11 @@ public sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.ExpiryTrackingRequired).IsRequired();
         builder.Property(i => i.SerialTrackingRequired).IsRequired().HasDefaultValue(false);
         builder.Property(i => i.ManufacturerId);
+        builder.Property(i => i.Type)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired()
+            .HasDefaultValue(ItemType.Consumable);
         builder.Property(i => i.MinQuantity).HasPrecision(18, 4);
         builder.Property(i => i.UnitsPerCarton).HasPrecision(18, 4);
         builder.Property(i => i.IsActive).IsRequired();

@@ -16,7 +16,8 @@ public sealed record UpdateItemCommand(
     string? Barcode,
     decimal? UnitsPerCarton = null,
     bool SerialTrackingRequired = false,
-    Guid? ManufacturerId = null) : ICommand<Result>, IRequirePermission
+    Guid? ManufacturerId = null,
+    GreenLand.Domain.Entities.Inventory.ItemType? Type = null) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "inventory:items:write";
 }

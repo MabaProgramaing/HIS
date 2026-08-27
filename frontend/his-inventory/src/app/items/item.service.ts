@@ -1,7 +1,16 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreateItemRequest, Item, ItemCategory, ItemTag, UnitOfMeasure, UpdateItemRequest } from './item.models';
+import {
+  CreateItemRequest,
+  CreateItemUnitConversionRequest,
+  Item,
+  ItemCategory,
+  ItemTag,
+  ItemUnitConversion,
+  UnitOfMeasure,
+  UpdateItemRequest,
+} from './item.models';
 
 @Injectable({ providedIn: 'root' })
 export class ItemService {
@@ -109,5 +118,23 @@ export class ItemService {
 
   removeItemTag(itemId: string, tagId: string): Observable<void> {
     return this.apiClient.delete<void>(`/inventory/items/${itemId}/tags/${tagId}`);
+  }
+
+  listUnitConversions(itemId: string, includeInactive = false): Observable<ItemUnitConversion[]> {
+    return this.apiClient.get<ItemUnitConversion[]>(`/inventory/items/${itemId}/unit-conversions`, {
+      includeInactive,
+    });
+  }
+
+  createUnitConversion(
+    itemId: string,
+    request: CreateItemUnitConversionRequest,
+    idempotencyKey: string,
+  ): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/inventory/items/${itemId}/unit-conversions`, request, idempotencyKey);
+  }
+
+  deleteUnitConversion(itemId: string, conversionId: string): Observable<void> {
+    return this.apiClient.delete<void>(`/inventory/items/${itemId}/unit-conversions/${conversionId}`);
   }
 }

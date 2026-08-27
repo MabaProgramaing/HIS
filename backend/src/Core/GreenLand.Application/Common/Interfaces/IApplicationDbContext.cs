@@ -64,6 +64,10 @@ public interface IApplicationDbContext
 
     DbSet<Manufacturer> Manufacturers { get; }
 
+    DbSet<SupplierItem> SupplierItems { get; }
+
+    DbSet<ItemUnitConversion> ItemUnitConversions { get; }
+
     DbSet<StockLot> StockLots { get; }
 
     DbSet<StockSerial> StockSerials { get; }

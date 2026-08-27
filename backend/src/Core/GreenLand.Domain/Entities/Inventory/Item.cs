@@ -28,6 +28,9 @@ public sealed class Item : AuditableEntity
     /// <summary>Manufacturer/brand reference (spec §7.1). Set via <see cref="SetManufacturer"/>.</summary>
     public Guid? ManufacturerId { get; private set; }
 
+    /// <summary>Classification driving clinical/non-clinical handling and reporting (spec §7.1).</summary>
+    public ItemType Type { get; private set; }
+
     public decimal? MinQuantity { get; private set; }
 
     /// <summary>
@@ -65,7 +68,8 @@ public sealed class Item : AuditableEntity
         decimal? minQuantity = null,
         string? barcode = null,
         decimal? unitsPerCarton = null,
-        bool serialTrackingRequired = false)
+        bool serialTrackingRequired = false,
+        ItemType type = ItemType.Consumable)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Item code is required.", nameof(code));
@@ -97,6 +101,7 @@ public sealed class Item : AuditableEntity
             LotTrackingRequired = lotTrackingRequired,
             ExpiryTrackingRequired = expiryTrackingRequired,
             SerialTrackingRequired = serialTrackingRequired,
+            Type = type,
             MinQuantity = minQuantity,
             UnitsPerCarton = unitsPerCarton,
             IsActive = true
@@ -114,7 +119,8 @@ public sealed class Item : AuditableEntity
         decimal? minQuantity,
         string? barcode,
         decimal? unitsPerCarton,
-        bool serialTrackingRequired = false)
+        bool serialTrackingRequired = false,
+        ItemType? type = null)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Item name is required.", nameof(name));
@@ -140,6 +146,8 @@ public sealed class Item : AuditableEntity
         LotTrackingRequired = lotTrackingRequired;
         ExpiryTrackingRequired = expiryTrackingRequired;
         SerialTrackingRequired = serialTrackingRequired;
+        if (type.HasValue)
+            Type = type.Value;
         MinQuantity = minQuantity;
         UnitsPerCarton = unitsPerCarton;
     }

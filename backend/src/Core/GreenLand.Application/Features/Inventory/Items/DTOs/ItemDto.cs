@@ -18,6 +18,7 @@ public sealed record ItemDto(
     bool ExpiryTrackingRequired,
     bool SerialTrackingRequired,
     Guid? ManufacturerId,
+    string Type,
     decimal? MinQuantity,
     decimal? UnitsPerCarton,
     bool IsActive,

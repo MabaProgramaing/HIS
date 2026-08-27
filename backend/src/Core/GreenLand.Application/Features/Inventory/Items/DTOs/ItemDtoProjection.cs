@@ -31,6 +31,7 @@ public static class ItemDtoProjection
                 x.i.ExpiryTrackingRequired,
                 x.i.SerialTrackingRequired,
                 x.i.ManufacturerId,
+                x.i.Type.ToString(),
                 x.i.MinQuantity,
                 x.i.UnitsPerCarton,
                 x.i.IsActive,

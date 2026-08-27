@@ -423,7 +423,10 @@
       "createdToast": "Item created.",
       "tagsSaveError": "Item saved, but updating its tags failed. Please retry from the edit screen.",
       "saveError": "Failed to save item.",
-      "serialTrackingLabel": "Serial-number tracked"
+      "serialTrackingLabel": "Serial-number tracked",
+      "typeLabel": "Item type",
+      "sectionUnitConversions": "Unit conversions",
+      "unitConversionsHint": "Define how this item converts between purchase, stock and issue units."
     }
   },
   "nav": {
@@ -908,5 +911,51 @@
     "REPACKAGING": "Repackaging",
     "SAMPLE_CONSUMED": "Sample Consumed",
     "OTHER": "Other"
+  },
+  "itemType": {
+    "Consumable": "Consumable",
+    "Drug": "Drug",
+    "Reagent": "Reagent",
+    "Implant": "Implant",
+    "DeviceAsset": "Device / Asset",
+    "SparePart": "Spare Part",
+    "OfficeSupply": "Office Supply",
+    "Other": "Other"
+  },
+  "unitConversionType": {
+    "Purchase": "Purchase",
+    "Issue": "Issue",
+    "Dispensing": "Dispensing"
+  },
+  "itemUnitConversions": {
+    "from": "From unit",
+    "to": "To unit",
+    "factor": "Factor",
+    "type": "Type",
+    "effectiveDate": "Effective date",
+    "add": "Add conversion",
+    "empty": "No unit conversions defined.",
+    "addedToast": "Unit conversion added.",
+    "removedToast": "Unit conversion removed.",
+    "saveError": "Could not save the unit conversion."
+  },
+  "supplierItems": {
+    "title": "Supplier catalog",
+    "partNumber": "Supplier part no.",
+    "packSize": "Pack size",
+    "leadTimeDays": "Lead time (days)",
+    "moq": "Min. order qty",
+    "lastPrice": "Last price",
+    "currency": "Currency",
+    "approved": "Approved",
+    "preferred": "Preferred",
+    "add": "Add catalog item",
+    "item": "Item",
+    "empty": "This supplier has no catalogued items.",
+    "addedToast": "Catalog item added.",
+    "removedToast": "Catalog item removed.",
+    "saveError": "Could not save the catalog item.",
+    "removeConfirmTitle": "Remove catalog item",
+    "removeConfirmMessage": "Remove this item from the supplier catalog?"
   }
 }

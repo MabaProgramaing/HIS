@@ -1,6 +1,26 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 49: explicit InventoryAdjustment document + workflow approval seam — SPEC PHASE 1 FOUNDATION COMPLETE)_
+_Last updated: 2026-08-27 (Phase 50: ItemType + SupplierItem catalog + ItemUnitConversion — SPEC PHASE 2 started)_
+
+- **P50 (2026-08-27): Item profile completion — ItemType, SupplierItem catalog, ItemUnitConversion
+  (spec §7.1, §7.2, §35). Opens Spec Phase 2 (Procurement & Receiving).** `Item` gains an `ItemType`
+  classification (Consumable/Drug/Reagent/Implant/DeviceAsset/SparePart/OfficeSupply/Other; defaults
+  to Consumable, stored as a string column with a data default so existing rows migrate cleanly).
+  New `SupplierItem` entity (unique per supplier+item) holding the supplier part number, purchase
+  pack size/unit, lead-time days, MOQ, and last price + currency + effective date, plus
+  approved/preferred flags that will feed RFQ eligibility and PO supplier suggestions (P52/P53).
+  New `ItemUnitConversion` entity (spec §7.2): effective-dated `1 FromUom = Factor × ToUom` rows per
+  conversion type (Purchase/Issue/Dispensing); `Convert(qty)` does the pack-size math, and the
+  deactivate command is blocked once the item has any stock transaction so historical quantity math
+  stays reproducible. New `inventory:supplier-items:*` and `inventory:unit-conversions:*` permissions.
+  Frontend: item form gains an Item Type select and (edit mode) a unit-conversions editor; the
+  supplier list gets a per-row "Supplier catalog" link to a new `/suppliers/:id/catalog` page for
+  managing supplier-items. Migration `AddSupplierItemsAndUnitConversions` (2 tables + Items.Type
+  column, generated + read-back verified, not applied). Tests:
+  `SupplierItemAndUnitConversionTests` — duplicate supplier-item rejected, cases→base-units
+  conversion is exact (spec "Unit Conversion"), conversion locked once stock transactions exist.
+  _Deferred to later Phase-2 sub-phases: storage-condition / safety-flag fields, `ItemSubstitute`
+  links, `Manufacturer` was already delivered in P47._
 
 - **P49 (2026-08-27): Explicit InventoryAdjustment document + first workflow approval seam
   (spec §24, §37). Completes Spec Phase 1 (Foundation).** New `InventoryAdjustment` + `InventoryAdjustmentLine`

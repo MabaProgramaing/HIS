@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -11,7 +12,16 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { ItemCategory, ItemTag, UnitOfMeasure } from './item.models';
+import {
+  ItemCategory,
+  ItemTag,
+  ItemType,
+  ITEM_TYPES,
+  ItemUnitConversion,
+  UnitConversionType,
+  UNIT_CONVERSION_TYPES,
+  UnitOfMeasure,
+} from './item.models';
 import { ItemService } from './item.service';
 
 @Component({
@@ -28,6 +38,7 @@ import { ItemService } from './item.service';
     InputTextModule,
     MultiSelectModule,
     SelectModule,
+    DatePipe,
     TranslatePipe,
   ],
   template: `
@@ -103,6 +114,19 @@ import { ItemService } from './item.service';
                 >
                   <ng-template #selectedItem let-option>{{ localizedName(option) }}</ng-template>
                   <ng-template #item let-option>{{ localizedName(option) }}</ng-template>
+                </p-select>
+              </label>
+
+              <label class="item-form__field" for="item-form-type">
+                {{ 'items.form.typeLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
+                <p-select
+                  inputId="item-form-type"
+                  formControlName="type"
+                  [options]="itemTypes"
+                  [placeholder]="'items.form.typeLabel' | translate"
+                >
+                  <ng-template #selectedItem let-v>{{ 'itemType.' + v | translate }}</ng-template>
+                  <ng-template #item let-v>{{ 'itemType.' + v | translate }}</ng-template>
                 </p-select>
               </label>
 
@@ -196,6 +220,70 @@ import { ItemService } from './item.service';
               </label>
             </div>
 
+            @if (isEditMode()) {
+              <div class="item-form__section-title">{{ 'items.form.sectionUnitConversions' | translate }}</div>
+              <p class="item-form__section-hint">{{ 'items.form.unitConversionsHint' | translate }}</p>
+
+              <table class="item-form__conversions">
+                <thead>
+                  <tr>
+                    <th>{{ 'itemUnitConversions.from' | translate }}</th>
+                    <th>{{ 'itemUnitConversions.to' | translate }}</th>
+                    <th>{{ 'itemUnitConversions.factor' | translate }}</th>
+                    <th>{{ 'itemUnitConversions.type' | translate }}</th>
+                    <th>{{ 'itemUnitConversions.effectiveDate' | translate }}</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of conversions(); track c.id) {
+                    <tr>
+                      <td>{{ c.fromUomCode }}</td>
+                      <td>{{ c.toUomCode }}</td>
+                      <td>{{ c.factor }}</td>
+                      <td>{{ 'unitConversionType.' + c.conversionType | translate }}</td>
+                      <td>{{ c.effectiveDate | date: 'yyyy-MM-dd' }}</td>
+                      <td>
+                        @if (permissionService.hasPermission('inventory:unit-conversions:write')) {
+                          <p-button severity="danger" [text]="true" icon="pi pi-trash" (onClick)="removeConversion(c.id)" />
+                        }
+                      </td>
+                    </tr>
+                  }
+                  @if (conversions().length === 0) {
+                    <tr>
+                      <td colspan="6" class="item-form__conversions-empty">{{ 'itemUnitConversions.empty' | translate }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+
+              @if (permissionService.hasPermission('inventory:unit-conversions:write')) {
+                <form [formGroup]="conversionForm" (ngSubmit)="addConversion()" class="item-form__conversion-add">
+                  <p-select
+                    formControlName="fromUomId"
+                    [options]="unitsOfMeasure()"
+                    optionLabel="code"
+                    optionValue="id"
+                    [placeholder]="'itemUnitConversions.from' | translate"
+                  />
+                  <p-select
+                    formControlName="toUomId"
+                    [options]="unitsOfMeasure()"
+                    optionLabel="code"
+                    optionValue="id"
+                    [placeholder]="'itemUnitConversions.to' | translate"
+                  />
+                  <input pInputText type="number" step="0.000001" formControlName="factor" [placeholder]="'itemUnitConversions.factor' | translate" />
+                  <p-select formControlName="conversionType" [options]="conversionTypes">
+                    <ng-template #selectedItem let-v>{{ 'unitConversionType.' + v | translate }}</ng-template>
+                    <ng-template #item let-v>{{ 'unitConversionType.' + v | translate }}</ng-template>
+                  </p-select>
+                  <p-button type="submit" [disabled]="conversionForm.invalid" icon="pi pi-plus" [label]="'itemUnitConversions.add' | translate" />
+                </form>
+              }
+            }
+
             <div class="item-form__actions">
               @if (isEditMode()) {
                 <p-button
@@ -249,9 +337,19 @@ export class ItemFormPage {
   protected readonly isEditMode = signal(false);
   protected readonly isActive = signal(true);
   protected readonly togglingActive = signal(false);
+  protected readonly conversions = signal<ItemUnitConversion[]>([]);
+  protected readonly itemTypes = ITEM_TYPES;
+  protected readonly conversionTypes = UNIT_CONVERSION_TYPES;
 
   private itemId: string | null = null;
   private originalTagIds: string[] = [];
+
+  protected readonly conversionForm = this.formBuilder.nonNullable.group({
+    fromUomId: [null as string | null, Validators.required],
+    toUomId: [null as string | null, Validators.required],
+    factor: [null as number | null, [Validators.required, Validators.min(0.000001)]],
+    conversionType: ['Purchase' as UnitConversionType, Validators.required],
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -261,6 +359,7 @@ export class ItemFormPage {
     barcode: [''],
     categoryId: [null as string | null, Validators.required],
     baseUomId: [null as string | null, Validators.required],
+    type: ['Consumable' as ItemType, Validators.required],
     lotTrackingRequired: [false],
     serialTrackingRequired: [false],
     expiryTrackingRequired: [false],
@@ -293,6 +392,7 @@ export class ItemFormPage {
           barcode: item.barcode ?? '',
           categoryId: item.categoryId,
           baseUomId: item.baseUomId,
+          type: item.type,
           lotTrackingRequired: item.lotTrackingRequired,
           serialTrackingRequired: item.serialTrackingRequired,
           expiryTrackingRequired: item.expiryTrackingRequired,
@@ -302,7 +402,59 @@ export class ItemFormPage {
         });
         this.isActive.set(item.isActive);
       });
+
+      this.loadConversions();
     }
+  }
+
+  private loadConversions(): void {
+    if (!this.itemId) {
+      return;
+    }
+    this.itemService.listUnitConversions(this.itemId).subscribe((list) => this.conversions.set(list));
+  }
+
+  protected addConversion(): void {
+    if (this.conversionForm.invalid || !this.itemId) {
+      return;
+    }
+    const v = this.conversionForm.getRawValue();
+    if (!v.fromUomId || !v.toUomId || v.factor === null) {
+      return;
+    }
+    this.itemService
+      .createUnitConversion(
+        this.itemId,
+        {
+          fromUomId: v.fromUomId,
+          toUomId: v.toUomId,
+          factor: Number(v.factor),
+          conversionType: v.conversionType,
+          effectiveDate: new Date().toISOString().slice(0, 10),
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('itemUnitConversions.addedToast'));
+          this.conversionForm.reset({ conversionType: 'Purchase' });
+          this.loadConversions();
+        },
+        error: () => this.toastService.error(this.translate.instant('itemUnitConversions.saveError')),
+      });
+  }
+
+  protected removeConversion(conversionId: string): void {
+    if (!this.itemId) {
+      return;
+    }
+    this.itemService.deleteUnitConversion(this.itemId, conversionId).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('itemUnitConversions.removedToast'));
+        this.loadConversions();
+      },
+      error: () => this.toastService.error(this.translate.instant('itemUnitConversions.saveError')),
+    });
   }
 
   protected itemIdForLink(): string {
@@ -357,6 +509,7 @@ export class ItemFormPage {
           arabicName: value.arabicName || null,
           description: value.description || null,
           barcode: value.barcode || null,
+          type: value.type,
           lotTrackingRequired: value.lotTrackingRequired,
           serialTrackingRequired: value.serialTrackingRequired,
           manufacturerId: null,
@@ -373,6 +526,7 @@ export class ItemFormPage {
             arabicName: value.arabicName || null,
             description: value.description || null,
             barcode: value.barcode || null,
+            type: value.type,
             lotTrackingRequired: value.lotTrackingRequired,
             serialTrackingRequired: value.serialTrackingRequired,
             manufacturerId: null,

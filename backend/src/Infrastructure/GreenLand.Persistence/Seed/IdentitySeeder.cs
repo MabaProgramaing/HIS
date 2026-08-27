@@ -332,7 +332,11 @@ public static class IdentitySeeder
         ("inventory:stock-lots:read", "View stock lots/batches and serial-controlled units."),
         ("inventory:adjustments:read", "View inventory adjustments."),
         ("inventory:adjustments:write", "Create, propose, and cancel inventory adjustments."),
-        ("inventory:adjustments:authorize", "Authorize and post inventory adjustments to the ledger (distinct from creating them, per segregation of duties).")
+        ("inventory:adjustments:authorize", "Authorize and post inventory adjustments to the ledger (distinct from creating them, per segregation of duties)."),
+        ("inventory:supplier-items:read", "View the supplier-item catalog (supplier part numbers, pack sizes, lead times, contract prices)."),
+        ("inventory:supplier-items:write", "Maintain the supplier-item catalog."),
+        ("inventory:unit-conversions:read", "View item unit conversions."),
+        ("inventory:unit-conversions:write", "Define and retire item unit conversions.")
     ];
 
     private static readonly (string Code, string Description)[] AuditLogPermissions =

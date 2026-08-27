@@ -51,7 +51,8 @@ public sealed class UpdateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
             request.MinQuantity,
             request.Barcode,
             request.UnitsPerCarton,
-            request.SerialTrackingRequired);
+            request.SerialTrackingRequired,
+            request.Type);
         item.SetManufacturer(request.ManufacturerId);
 
         repository.Update(item);
