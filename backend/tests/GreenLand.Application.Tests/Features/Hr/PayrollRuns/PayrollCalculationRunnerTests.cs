@@ -126,11 +126,11 @@ public sealed class PayrollCalculationRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task CalculateForEmployeeAsync_EmployeeHiredMidPeriod_PaysFullBaseSalary_ProrationIsNotImplemented()
+    public async Task CalculateForEmployeeAsync_EmployeeHiredMidPeriod_ProratesBasicSalaryByDaysEmployed()
     {
-        // Hired the 20th of a 31-day period the run covers in full -- if proration existed, Basic Salary
-        // would be a fraction of 3000; the runner instead reads the contract's whole BaseSalary regardless of
-        // hire date, so the real, current behavior is the full, unprorated amount. See the class doc comment.
+        // Hired the 20th of a 31-day period the run covers in full: daily rate is 3000/31, and only the 12
+        // days from the 20th through the 31st (inclusive) were actually worked -- 3000/31*12 = 1161.29
+        // exactly, a clean hand-computable number that cannot hide a rounding-direction or off-by-one bug.
         var employeeId = CreateEmployeeWithActiveContract("MIDHIRE", baseSalary: 3000m, new DateOnly(2026, 3, 20), new DateOnly(2026, 3, 20));
         var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
 
@@ -138,8 +138,43 @@ public sealed class PayrollCalculationRunnerTests : IDisposable
 
         Assert.True(result.Success, result.ExceptionMessage);
         var payslip = GetPayslip(run.Id, employeeId);
-        Assert.Equal(3000m, payslip.GrossEarnings); // full period's pay, not the ~12/31 a prorating engine would compute
+        Assert.Equal(1161.29m, payslip.GrossEarnings);
+        Assert.Equal(1161.29m, payslip.NetPay);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_EmployeeHiredBeforePeriodStart_PaysFullBaseSalaryUnprorated()
+    {
+        // Hired well before the period starts -- employmentStartInPeriod clamps to periodStart, so
+        // daysEmployedInPeriod equals the full calendarDaysInPeriod and no proration applies at all.
+        var employeeId = CreateEmployeeWithActiveContract("FULLPERIOD", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        Assert.Equal(3000m, payslip.GrossEarnings);
         Assert.Equal(3000m, payslip.NetPay);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_PercentageOfBasicSalaryComponent_ProratesWithMidPeriodHire()
+    {
+        // A housing allowance defined as 10% of Basic Salary must key off the prorated (payable) amount,
+        // not the full contractual rate -- otherwise a mid-period hire would get a full month's allowance
+        // despite only working part of the period. 10% of the prorated 1161.29 = 116.13 (rounded).
+        var employeeId = CreateEmployeeWithActiveContract("MIDHIREPCT", baseSalary: 3000m, new DateOnly(2026, 3, 20), new DateOnly(2026, 3, 20));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        CreatePayrollComponent("HOUSING", PayrollComponentType.Earning, PayrollCalculationMethod.PercentageOfBasicSalary, rateValue: 10m);
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        var housingLine = GetLines(payslip.Id).Single(l => l.ComponentCodeSnapshot == "HOUSING");
+        Assert.Equal(116.13m, housingLine.Amount);
+        Assert.Equal(1161.29m + 116.13m, payslip.GrossEarnings);
     }
 
     [Fact]

@@ -110,6 +110,18 @@ public static class PayrollCalculationRunner
         var unpaidLeaveDays = unpaidLeaveRequests.Sum();
         var calendarDaysInPeriod = periodEnd.DayNumber - periodStart.DayNumber + 1;
 
+        // Proration for an employee hired mid-period: the daily rate is always the full contractual
+        // baseSalary divided across the whole period (also what UnpaidLeaveDaysRate uses below, since an
+        // unpaid day's value doesn't depend on when this employee started), but the amount actually payable
+        // this period is that daily rate times only the days they were actually employed. A hire on or
+        // before periodStart pays the full baseSalary unchanged.
+        var employmentStartInPeriod = employee.HireDate > periodStart ? employee.HireDate : periodStart;
+        var daysEmployedInPeriod = Math.Max(0, periodEnd.DayNumber - employmentStartInPeriod.DayNumber + 1);
+
+        var payableBaseSalary = daysEmployedInPeriod >= calendarDaysInPeriod
+            ? baseSalary
+            : Math.Round(baseSalary / calendarDaysInPeriod * daysEmployedInPeriod, 2, MidpointRounding.AwayFromZero);
+
         // The pay-period bound is applied client-side, after fetching only this employee's own (already
         // Approved) call-back/on-call rows, rather than as a >=/< predicate against the CallTime column
         // itself -- the SQLite provider used by the Application.Tests in-memory harness cannot translate a
@@ -145,8 +157,8 @@ public static class PayrollCalculationRunner
         // catalog, so there is no PayrollComponent row to reference. Counted first so a
         // PercentageOfGrossEarnings component (e.g. a "10% of gross" allowance) sees it, matching what
         // "gross earnings" honestly means.
-        lines.Add((null, "BASIC", "Basic Salary", PayrollComponentType.Earning, baseSalary));
-        decimal grossEarningsSoFar = baseSalary;
+        lines.Add((null, "BASIC", "Basic Salary", PayrollComponentType.Earning, payableBaseSalary));
+        decimal grossEarningsSoFar = payableBaseSalary;
 
         foreach (var component in components)
         {
@@ -161,7 +173,7 @@ public static class PayrollCalculationRunner
                     break;
 
                 case PayrollCalculationMethod.PercentageOfBasicSalary:
-                    amount = baseSalary * (component.RateValue ?? 0) / 100m;
+                    amount = payableBaseSalary * (component.RateValue ?? 0) / 100m;
                     break;
 
                 case PayrollCalculationMethod.PercentageOfGrossEarnings:
