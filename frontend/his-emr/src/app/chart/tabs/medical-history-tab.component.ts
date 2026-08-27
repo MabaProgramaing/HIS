@@ -5,11 +5,13 @@ import { InputTextModule } from 'primeng/inputtext';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { MedicalHistory, SOCIAL_HISTORY_CATEGORY_OPTIONS, SocialHistoryCategory } from '../../medical-history/medical-history.models';
 import { MedicalHistoryService } from '../../medical-history/medical-history.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 
 @Component({
   selector: 'his-emr-medical-history-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, ClinicalLookupComponent],
   template: `
     <div class="medical-history-tab">
       <section>
@@ -26,12 +28,16 @@ import { MedicalHistoryService } from '../../medical-history/medical-history.ser
           }
         }
         <form [formGroup]="pastMedicalForm" (ngSubmit)="addPastMedical()" class="medical-history-tab__form">
-          <gl-input label="Condition" formControlName="condition" />
+          <his-emr-clinical-lookup [source]="diagnosisSource" label="Condition (ICD diagnosis)" [required]="true"
+            [item]="pastConditionItem()" (itemChange)="pastConditionItem.set($event)" />
+          @if (!pastConditionItem()) {
+            <gl-input label="Condition (other — not in catalog)" formControlName="condition" />
+          }
           <label class="medical-history-tab__field">
             Onset Date
             <input pInputText type="date" formControlName="onsetDate" />
           </label>
-          <gl-button [loading]="addingPastMedical()" [disabled]="pastMedicalForm.invalid" (pressed)="addPastMedical()">
+          <gl-button [loading]="addingPastMedical()" [disabled]="!canAddPastMedical()" (pressed)="addPastMedical()">
             Add
           </gl-button>
         </form>
@@ -51,9 +57,17 @@ import { MedicalHistoryService } from '../../medical-history/medical-history.ser
           }
         }
         <form [formGroup]="familyForm" (ngSubmit)="addFamily()" class="medical-history-tab__form">
-          <gl-input label="Relationship" formControlName="relationship" />
-          <gl-input label="Condition" formControlName="condition" />
-          <gl-button [loading]="addingFamily()" [disabled]="familyForm.invalid" (pressed)="addFamily()">Add</gl-button>
+          <his-emr-clinical-lookup [source]="relationshipSource" label="Relationship" [required]="true"
+            [item]="relationshipItem()" (itemChange)="relationshipItem.set($event)" />
+          @if (!relationshipItem()) {
+            <gl-input label="Relationship (other — free text)" formControlName="relationship" />
+          }
+          <his-emr-clinical-lookup [source]="diagnosisSource" label="Condition (ICD diagnosis)" [required]="true"
+            [item]="familyConditionItem()" (itemChange)="familyConditionItem.set($event)" />
+          @if (!familyConditionItem()) {
+            <gl-input label="Condition (other — not in catalog)" formControlName="condition" />
+          }
+          <gl-button [loading]="addingFamily()" [disabled]="!canAddFamily()" (pressed)="addFamily()">Add</gl-button>
         </form>
       </section>
 
@@ -96,15 +110,32 @@ export class MedicalHistoryTabComponent implements OnInit {
 
   protected readonly socialCategoryOptions = SOCIAL_HISTORY_CATEGORY_OPTIONS;
 
+  protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
+  protected readonly relationshipSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'relationship' };
+  protected readonly pastConditionItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly relationshipItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly familyConditionItem = signal<ClinicalLookupItem | null>(null);
+
   protected readonly pastMedicalForm = this.formBuilder.nonNullable.group({
-    condition: ['', Validators.required],
+    condition: [''],
     onsetDate: [''],
   });
 
   protected readonly familyForm = this.formBuilder.nonNullable.group({
-    relationship: ['', Validators.required],
-    condition: ['', Validators.required],
+    relationship: [''],
+    condition: [''],
   });
+
+  protected canAddPastMedical(): boolean {
+    return this.pastConditionItem() !== null || this.pastMedicalForm.getRawValue().condition.trim().length > 0;
+  }
+
+  protected canAddFamily(): boolean {
+    const value = this.familyForm.getRawValue();
+    const hasRelationship = this.relationshipItem() !== null || value.relationship.trim().length > 0;
+    const hasCondition = this.familyConditionItem() !== null || value.condition.trim().length > 0;
+    return hasRelationship && hasCondition;
+  }
 
   protected readonly socialForm = this.formBuilder.nonNullable.group({
     category: ['Smoking' as SocialHistoryCategory, Validators.required],
@@ -116,7 +147,7 @@ export class MedicalHistoryTabComponent implements OnInit {
   }
 
   protected addPastMedical(): void {
-    if (this.pastMedicalForm.invalid) {
+    if (!this.canAddPastMedical()) {
       return;
     }
 
@@ -126,7 +157,8 @@ export class MedicalHistoryTabComponent implements OnInit {
     this.historyService
       .addPastMedical({
         patientId: this.patientId,
-        condition: value.condition,
+        condition: this.pastConditionItem() ? null : value.condition,
+        diagnosisDefinitionId: this.pastConditionItem()?.id ?? null,
         codeSystem: null,
         code: null,
         codeDisplay: null,
@@ -136,6 +168,7 @@ export class MedicalHistoryTabComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastService.success('Past medical history entry added.');
+          this.pastConditionItem.set(null);
           this.pastMedicalForm.reset({ condition: '', onsetDate: '' });
           this.addingPastMedical.set(false);
           this.load();
@@ -148,7 +181,7 @@ export class MedicalHistoryTabComponent implements OnInit {
   }
 
   protected addFamily(): void {
-    if (this.familyForm.invalid) {
+    if (!this.canAddFamily()) {
       return;
     }
 
@@ -158,8 +191,10 @@ export class MedicalHistoryTabComponent implements OnInit {
     this.historyService
       .addFamily({
         patientId: this.patientId,
-        relationship: value.relationship,
-        condition: value.condition,
+        relationship: this.relationshipItem() ? null : value.relationship,
+        condition: this.familyConditionItem() ? null : value.condition,
+        relationshipItemId: this.relationshipItem()?.id ?? null,
+        diagnosisDefinitionId: this.familyConditionItem()?.id ?? null,
         codeSystem: null,
         code: null,
         codeDisplay: null,
@@ -169,6 +204,8 @@ export class MedicalHistoryTabComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastService.success('Family history entry added.');
+          this.relationshipItem.set(null);
+          this.familyConditionItem.set(null);
           this.familyForm.reset({ relationship: '', condition: '' });
           this.addingFamily.set(false);
           this.load();

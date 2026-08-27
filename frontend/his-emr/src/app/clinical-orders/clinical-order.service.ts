@@ -30,11 +30,11 @@ export class ClinicalOrderService {
     return this.apiClient.put<void>(`/emr/orders/${id}/status`, { targetStatus });
   }
 
-  cancel(id: string, reason: string): Observable<void> {
-    return this.apiClient.put<void>(`/emr/orders/${id}/cancel`, { reason });
+  cancel(id: string, reason: string, reasonItemId: string | null = null): Observable<void> {
+    return this.apiClient.put<void>(`/emr/orders/${id}/cancel`, { reason, reasonItemId });
   }
 
-  discontinue(id: string, reason: string): Observable<void> {
-    return this.apiClient.put<void>(`/emr/orders/${id}/discontinue`, { reason });
+  discontinue(id: string, reason: string, reasonItemId: string | null = null): Observable<void> {
+    return this.apiClient.put<void>(`/emr/orders/${id}/discontinue`, { reason, reasonItemId });
   }
 }

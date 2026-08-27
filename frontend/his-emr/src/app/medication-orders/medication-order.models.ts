@@ -42,7 +42,7 @@ export interface MedicationOrder {
 export interface PrescribeMedicationRequest {
   patientId: string;
   encounterId: string;
-  medicationName: string;
+  medicationName: string | null;
   dose: string;
   route: MedicationRoute;
   frequency: string;
@@ -56,6 +56,12 @@ export interface PrescribeMedicationRequest {
   endDate: string | null;
   indication: string | null;
   instructions: string | null;
+  medicationDefinitionId?: string | null;
+  doseValue?: number | null;
+  doseUnitItemId?: string | null;
+  frequencyItemId?: string | null;
+  durationDays?: number | null;
+  indicationDiagnosisId?: string | null;
 }
 
 export const MEDICATION_ROUTE_OPTIONS: MedicationRoute[] = [

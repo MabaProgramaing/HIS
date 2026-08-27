@@ -13,17 +13,23 @@ import {
   ProblemStatus,
 } from '../../problems/problem.models';
 import { ProblemService } from '../../problems/problem.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 
 @Component({
   selector: 'his-emr-problems-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent],
   template: `
     <div class="problems-tab">
       <section class="problems-tab__form">
         <h2>Add Problem</h2>
         <form [formGroup]="form" (ngSubmit)="addProblem()">
-          <gl-input label="Description" formControlName="description" />
+          <his-emr-clinical-lookup [source]="diagnosisSource" label="Problem (ICD diagnosis)" [required]="true"
+            [item]="diagnosisItem()" (itemChange)="diagnosisItem.set($event)" />
+          @if (!diagnosisItem()) {
+            <gl-input label="Description (other — not in catalog)" formControlName="description" />
+          }
 
           <label class="problems-tab__field" for="problems-tab-chronicity">
             Chronicity
@@ -41,7 +47,7 @@ import { ProblemService } from '../../problems/problem.service';
           </label>
 
           <gl-input label="Notes" formControlName="notes" />
-          <gl-button [loading]="adding()" [disabled]="form.invalid" (pressed)="addProblem()">Add Problem</gl-button>
+          <gl-button [loading]="adding()" [disabled]="!canAdd()" (pressed)="addProblem()">Add Problem</gl-button>
         </form>
       </section>
 
@@ -89,8 +95,11 @@ export class ProblemsTabComponent implements OnInit {
   protected readonly chronicityOptions = PROBLEM_CHRONICITY_OPTIONS;
   protected readonly certaintyOptions = PROBLEM_CERTAINTY_OPTIONS;
 
+  protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
+  protected readonly diagnosisItem = signal<ClinicalLookupItem | null>(null);
+
   protected readonly form = this.formBuilder.nonNullable.group({
-    description: ['', Validators.required],
+    description: [''],
     chronicity: ['Acute' as ProblemChronicity, Validators.required],
     certainty: ['Confirmed' as ProblemCertainty, Validators.required],
     onsetDate: [''],
@@ -101,8 +110,13 @@ export class ProblemsTabComponent implements OnInit {
     this.load();
   }
 
+  protected canAdd(): boolean {
+    const hasProblem = this.diagnosisItem() !== null || this.form.getRawValue().description.trim().length > 0;
+    return this.form.valid && hasProblem;
+  }
+
   protected addProblem(): void {
-    if (this.form.invalid) {
+    if (!this.canAdd()) {
       return;
     }
 
@@ -112,7 +126,8 @@ export class ProblemsTabComponent implements OnInit {
     this.problemService
       .add({
         patientId: this.patientId,
-        description: value.description,
+        description: this.diagnosisItem() ? null : value.description,
+        diagnosisDefinitionId: this.diagnosisItem()?.id ?? null,
         chronicity: value.chronicity,
         certainty: value.certainty,
         encounterId: null,
@@ -125,6 +140,7 @@ export class ProblemsTabComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastService.success('Problem added.');
+          this.diagnosisItem.set(null);
           this.form.reset({ description: '', chronicity: 'Acute', certainty: 'Confirmed', onsetDate: '', notes: '' });
           this.adding.set(false);
           this.load();

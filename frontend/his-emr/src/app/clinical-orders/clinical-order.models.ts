@@ -29,6 +29,10 @@ export interface ClinicalOrder {
   status: OrderStatus;
   cancellationReason: string | null;
   relatedDiagnosisId: string | null;
+  labTestDefinitionId: string | null;
+  radiologyStudyDefinitionId: string | null;
+  procedureDefinitionId: string | null;
+  orderableName: string | null;
 }
 
 export interface PlaceClinicalOrderRequest {
@@ -40,6 +44,9 @@ export interface PlaceClinicalOrderRequest {
   requestedAt: string | null;
   instructions: string | null;
   relatedDiagnosisId: string | null;
+  labTestDefinitionId?: string | null;
+  radiologyStudyDefinitionId?: string | null;
+  procedureDefinitionId?: string | null;
 }
 
 export const ORDER_TYPE_OPTIONS: OrderType[] = [

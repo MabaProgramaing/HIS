@@ -14,13 +14,15 @@ import {
   OrderType,
 } from '../../clinical-orders/clinical-order.models';
 import { ClinicalOrderService } from '../../clinical-orders/clinical-order.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 
 @Component({
   selector: 'his-emr-orders-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent],
   template: `
     <div class="orders-tab">
       <section class="orders-tab__form">
@@ -46,6 +48,11 @@ import { EncounterService } from '../../encounters/encounter.service';
               <p-select inputId="orders-tab-type" formControlName="orderType" [options]="orderTypeOptions" />
             </label>
 
+            @if (orderableSource(); as source) {
+              <his-emr-clinical-lookup [source]="source" label="Orderable Item" [required]="true"
+                [item]="orderableItem()" (itemChange)="orderableItem.set($event)" />
+            }
+
             <label class="orders-tab__field" for="orders-tab-priority">
               Priority
               <p-select inputId="orders-tab-priority" formControlName="priority" [options]="priorityOptions" />
@@ -54,7 +61,7 @@ import { EncounterService } from '../../encounters/encounter.service';
             <gl-input label="Clinical Indication" formControlName="clinicalIndication" />
             <gl-input label="Instructions" formControlName="instructions" />
 
-            <gl-button [loading]="placing()" [disabled]="form.invalid" (pressed)="place()">Place Order</gl-button>
+            <gl-button [loading]="placing()" [disabled]="!canPlace()" (pressed)="place()">Place Order</gl-button>
           </form>
         }
       </section>
@@ -68,12 +75,13 @@ import { EncounterService } from '../../encounters/encounter.service';
         } @else {
           <p-table [value]="orders()">
             <ng-template #header>
-              <tr><th>Date</th><th>Type</th><th>Priority</th><th>Indication</th><th>Status</th><th>Actions</th></tr>
+              <tr><th>Date</th><th>Type</th><th>Item</th><th>Priority</th><th>Indication</th><th>Status</th><th>Actions</th></tr>
             </ng-template>
             <ng-template #body let-order>
               <tr>
                 <td>{{ order.orderedAt | slice: 0 : 10 }}</td>
                 <td>{{ order.orderType }}</td>
+                <td>{{ order.orderableName ?? '—' }}</td>
                 <td>{{ order.priority }}</td>
                 <td>{{ order.clinicalIndication }}</td>
                 <td>{{ order.status }}</td>
@@ -110,8 +118,12 @@ import { EncounterService } from '../../encounters/encounter.service';
         <section class="orders-tab__inline-form">
           <h3>Cancel Order</h3>
           <form [formGroup]="cancelForm" (ngSubmit)="submitCancel(order.id)">
-            <gl-input label="Reason" formControlName="reason" />
-            <gl-button [loading]="transitioning()" [disabled]="cancelForm.invalid" (pressed)="submitCancel(order.id)">Submit</gl-button>
+            <his-emr-clinical-lookup [source]="cancelReasonSource" label="Reason" [required]="true"
+              [item]="cancelReasonItem()" (itemChange)="cancelReasonItem.set($event)" />
+            @if (!cancelReasonItem()) {
+              <gl-input label="Reason (other — free text)" formControlName="reason" />
+            }
+            <gl-button [loading]="transitioning()" [disabled]="!canCancel()" (pressed)="submitCancel(order.id)">Submit</gl-button>
             <gl-button variant="secondary" (pressed)="cancellingOrder.set(null)">Cancel</gl-button>
           </form>
         </section>
@@ -138,6 +150,25 @@ export class OrdersTabComponent implements OnInit {
   protected readonly cancellingOrder = signal<ClinicalOrder | null>(null);
 
   protected readonly orderTypeOptions = ORDER_TYPE_OPTIONS;
+
+  protected readonly cancelReasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-cancellation' };
+  protected readonly orderableItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly cancelReasonItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly selectedOrderType = signal<OrderType>('Laboratory');
+
+  /** The orderable master matching the selected order type (policy §12); null when the type has no catalog. */
+  protected readonly orderableSource = computed<ClinicalLookupSource | null>(() => {
+    switch (this.selectedOrderType()) {
+      case 'Laboratory':
+        return { kind: 'lab-tests' };
+      case 'Imaging':
+        return { kind: 'radiology-studies' };
+      case 'Procedure':
+        return { kind: 'procedures' };
+      default:
+        return null;
+    }
+  });
   protected readonly priorityOptions = ORDER_PRIORITY_OPTIONS;
   protected readonly forwardStatusOptions = ORDER_FORWARD_STATUS_OPTIONS;
 
@@ -160,7 +191,7 @@ export class OrdersTabComponent implements OnInit {
   });
 
   protected readonly cancelForm = this.formBuilder.nonNullable.group({
-    reason: ['', Validators.required],
+    reason: [''],
   });
 
   ngOnInit(): void {
@@ -168,6 +199,11 @@ export class OrdersTabComponent implements OnInit {
 
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
       this.encounters.set([...page.items]);
+    });
+
+    this.form.controls.orderType.valueChanges.subscribe((orderType) => {
+      this.selectedOrderType.set(orderType);
+      this.orderableItem.set(null);
     });
   }
 
@@ -179,8 +215,18 @@ export class OrdersTabComponent implements OnInit {
     return status !== 'Completed' && status !== 'Resulted' && status !== 'Cancelled' && status !== 'Discontinued';
   }
 
+  protected canPlace(): boolean {
+    // An orderable catalog pick is required whenever the order type has a catalog (policy §12).
+    const orderableOk = this.orderableSource() === null || this.orderableItem() !== null;
+    return this.form.valid && orderableOk;
+  }
+
+  protected canCancel(): boolean {
+    return this.cancelReasonItem() !== null || this.cancelForm.getRawValue().reason.trim().length > 0;
+  }
+
   protected place(): void {
-    if (this.form.invalid) {
+    if (!this.canPlace()) {
       return;
     }
 
@@ -202,10 +248,14 @@ export class OrdersTabComponent implements OnInit {
         requestedAt: null,
         instructions: value.instructions || null,
         relatedDiagnosisId: null,
+        labTestDefinitionId: value.orderType === 'Laboratory' ? (this.orderableItem()?.id ?? null) : null,
+        radiologyStudyDefinitionId: value.orderType === 'Imaging' ? (this.orderableItem()?.id ?? null) : null,
+        procedureDefinitionId: value.orderType === 'Procedure' ? (this.orderableItem()?.id ?? null) : null,
       })
       .subscribe({
         next: () => {
           this.toastService.success('Order placed.');
+          this.orderableItem.set(null);
           this.form.reset({ encounterId: null, orderType: 'Laboratory', priority: 'Routine', clinicalIndication: '', instructions: '' });
           this.placing.set(false);
           this.load(true);
@@ -246,18 +296,22 @@ export class OrdersTabComponent implements OnInit {
 
   protected openCancelForm(order: ClinicalOrder): void {
     this.cancelForm.reset({ reason: '' });
+    this.cancelReasonItem.set(null);
     this.cancellingOrder.set(order);
     this.advancingOrder.set(null);
   }
 
   protected submitCancel(id: string): void {
-    if (this.cancelForm.invalid) {
+    if (!this.canCancel()) {
       return;
     }
 
     this.transitioning.set(true);
 
-    this.orderService.cancel(id, this.cancelForm.getRawValue().reason).subscribe({
+    const reasonItem = this.cancelReasonItem();
+    const reason = reasonItem?.nameEn ?? this.cancelForm.getRawValue().reason;
+
+    this.orderService.cancel(id, reason, reasonItem?.id ?? null).subscribe({
       next: () => {
         this.toastService.success('Order cancelled.');
         this.transitioning.set(false);

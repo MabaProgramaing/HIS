@@ -16,11 +16,13 @@ import {
   AllergyVerificationStatus,
 } from '../../allergies/allergy.models';
 import { AllergyService } from '../../allergies/allergy.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 
 @Component({
   selector: 'his-emr-allergies-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent],
   template: `
     <div class="allergies-tab">
       <section class="allergies-tab__form">
@@ -31,8 +33,16 @@ import { AllergyService } from '../../allergies/allergy.service';
             <p-select inputId="allergies-tab-category" formControlName="category" [options]="categoryOptions" />
           </label>
 
-          <gl-input label="Allergen" formControlName="allergen" />
-          <gl-input label="Reaction" formControlName="reactionDescription" />
+          <his-emr-clinical-lookup [source]="allergenSource" label="Allergen" [required]="true"
+            [item]="allergenItem()" (itemChange)="allergenItem.set($event)" />
+          @if (!allergenItem()) {
+            <gl-input label="Allergen (other — not in catalog)" formControlName="allergen" />
+          }
+          <his-emr-clinical-lookup [source]="reactionSource" label="Reaction"
+            [item]="reactionItem()" (itemChange)="reactionItem.set($event)" />
+          @if (!reactionItem()) {
+            <gl-input label="Reaction (other — not in catalog)" formControlName="reactionDescription" />
+          }
 
           <label class="allergies-tab__field" for="allergies-tab-severity">
             Severity
@@ -55,7 +65,7 @@ import { AllergyService } from '../../allergies/allergy.service';
           </label>
 
           <gl-input label="Notes" formControlName="notes" />
-          <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Allergy</gl-button>
+          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Allergy</gl-button>
         </form>
       </section>
 
@@ -109,10 +119,15 @@ export class AllergiesTabComponent implements OnInit {
   protected readonly criticalityOptions = ALLERGY_CRITICALITY_OPTIONS;
   protected readonly verificationOptions = ALLERGY_VERIFICATION_STATUS_OPTIONS;
 
+  protected readonly allergenSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'allergen' };
+  protected readonly reactionSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'allergy-reaction' };
+  protected readonly allergenItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly reactionItem = signal<ClinicalLookupItem | null>(null);
+
   protected readonly form = this.formBuilder.nonNullable.group({
     category: ['Medication' as AllergyCategory, Validators.required],
-    allergen: ['', Validators.required],
-    reactionDescription: ['', Validators.required],
+    allergen: [''],
+    reactionDescription: [''],
     severity: ['Mild' as AllergySeverity, Validators.required],
     criticality: ['Low' as AllergyCriticality, Validators.required],
     verificationStatus: ['Unconfirmed' as AllergyVerificationStatus, Validators.required],
@@ -124,8 +139,15 @@ export class AllergiesTabComponent implements OnInit {
     this.load();
   }
 
+  protected canRecord(): boolean {
+    const value = this.form.getRawValue();
+    const hasAllergen = this.allergenItem() !== null || value.allergen.trim().length > 0;
+    const hasReaction = this.reactionItem() !== null || value.reactionDescription.trim().length > 0;
+    return this.form.valid && hasAllergen && hasReaction;
+  }
+
   protected record(): void {
-    if (this.form.invalid) {
+    if (!this.canRecord()) {
       return;
     }
 
@@ -136,8 +158,10 @@ export class AllergiesTabComponent implements OnInit {
       .record({
         patientId: this.patientId,
         category: value.category,
-        allergen: value.allergen,
-        reactionDescription: value.reactionDescription,
+        allergen: this.allergenItem() ? null : value.allergen,
+        reactionDescription: this.reactionItem() ? null : value.reactionDescription,
+        allergenItemId: this.allergenItem()?.id ?? null,
+        reactionItemId: this.reactionItem()?.id ?? null,
         severity: value.severity,
         criticality: value.criticality,
         verificationStatus: value.verificationStatus,
@@ -147,6 +171,8 @@ export class AllergiesTabComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastService.success('Allergy recorded.');
+          this.allergenItem.set(null);
+          this.reactionItem.set(null);
           this.form.reset({
             category: 'Medication',
             allergen: '',

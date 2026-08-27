@@ -16,9 +16,10 @@ export interface RecordIntakeOutputRequest {
   patientId: string;
   encounterId: string;
   type: IntakeOutputType;
-  category: string;
+  category: string | null;
   amountMl: number;
   notes: string | null;
+  categoryItemId?: string | null;
 }
 
 export interface IntakeOutputTotals {

@@ -6,13 +6,15 @@ import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { DiagnosisStatus, DIAGNOSIS_TYPE_OPTIONS, Diagnosis, DiagnosisType } from '../../diagnoses/diagnosis.models';
 import { DiagnosisService } from '../../diagnoses/diagnosis.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 
 @Component({
   selector: 'his-emr-diagnoses-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent],
   template: `
     <div class="diagnoses-tab">
       <section class="diagnoses-tab__form">
@@ -38,12 +40,16 @@ import { EncounterService } from '../../encounters/encounter.service';
               <p-select inputId="diagnoses-tab-type" formControlName="diagnosisType" [options]="diagnosisTypeOptions" />
             </label>
 
-            <gl-input label="Code System (e.g. ICD-11)" formControlName="codeSystem" />
-            <gl-input label="Code" formControlName="code" />
-            <gl-input label="Code Display" formControlName="codeDisplay" />
+            <his-emr-clinical-lookup [source]="diagnosisSource" label="Diagnosis (ICD)" [required]="true"
+              [item]="diagnosisItem()" (itemChange)="diagnosisItem.set($event)" />
+            @if (!diagnosisItem()) {
+              <gl-input label="Code System (other — e.g. ICD-11)" formControlName="codeSystem" />
+              <gl-input label="Code (other)" formControlName="code" />
+              <gl-input label="Code Display (other)" formControlName="codeDisplay" />
+            }
             <gl-input label="Clinical Text" formControlName="clinicalText" />
 
-            <gl-button [loading]="adding()" [disabled]="form.invalid" (pressed)="addDiagnosis()">
+            <gl-button [loading]="adding()" [disabled]="!canAdd()" (pressed)="addDiagnosis()">
               Add Diagnosis
             </gl-button>
           </form>
@@ -100,6 +106,9 @@ export class DiagnosesTabComponent implements OnInit {
   protected readonly hasMore = signal(false);
 
   protected readonly diagnosisTypeOptions = DIAGNOSIS_TYPE_OPTIONS;
+
+  protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
+  protected readonly diagnosisItem = signal<ClinicalLookupItem | null>(null);
   protected readonly encounterOptions = computed(() =>
     this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
   );
@@ -109,9 +118,9 @@ export class DiagnosesTabComponent implements OnInit {
   protected readonly form = this.formBuilder.nonNullable.group({
     encounterId: [null as string | null, Validators.required],
     diagnosisType: ['Working' as DiagnosisType, Validators.required],
-    codeSystem: ['', Validators.required],
-    code: ['', Validators.required],
-    codeDisplay: ['', Validators.required],
+    codeSystem: [''],
+    code: [''],
+    codeDisplay: [''],
     clinicalText: ['', Validators.required],
   });
 
@@ -137,8 +146,15 @@ export class DiagnosesTabComponent implements OnInit {
     this.load(false);
   }
 
+  protected canAdd(): boolean {
+    const value = this.form.getRawValue();
+    const hasCode = this.diagnosisItem() !== null
+      || (value.codeSystem.trim().length > 0 && value.code.trim().length > 0 && value.codeDisplay.trim().length > 0);
+    return this.form.valid && hasCode;
+  }
+
   protected addDiagnosis(): void {
-    if (this.form.invalid) {
+    if (!this.canAdd()) {
       return;
     }
 
@@ -154,17 +170,19 @@ export class DiagnosesTabComponent implements OnInit {
       .add({
         patientId: this.patientId,
         encounterId: value.encounterId,
-        codeSystem: value.codeSystem,
-        code: value.code,
-        codeDisplay: value.codeDisplay,
+        codeSystem: this.diagnosisItem() ? null : value.codeSystem,
+        code: this.diagnosisItem() ? null : value.code,
+        codeDisplay: this.diagnosisItem() ? null : value.codeDisplay,
         clinicalText: value.clinicalText,
         diagnosisType: value.diagnosisType,
         problemId: null,
         providerId: null,
+        diagnosisDefinitionId: this.diagnosisItem()?.id ?? null,
       })
       .subscribe({
         next: () => {
           this.toastService.success('Diagnosis added.');
+          this.diagnosisItem.set(null);
           this.form.reset({
             encounterId: null,
             diagnosisType: 'Working',

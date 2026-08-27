@@ -27,7 +27,7 @@ export interface WoundAssessment {
 export interface RecordWoundAssessmentRequest {
   patientId: string;
   location: string;
-  woundType: string;
+  woundType: string | null;
   encounterId: string | null;
   anatomicalStructureId: string | null;
   laterality: Laterality;
@@ -43,4 +43,6 @@ export interface RecordWoundAssessmentRequest {
   treatment: string | null;
   dressing: string | null;
   followUpDate: string | null;
+  woundTypeItemId?: string | null;
+  stageItemId?: string | null;
 }
