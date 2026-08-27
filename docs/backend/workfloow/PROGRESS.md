@@ -93,4 +93,27 @@ Reordered deliberately: the unified inbox is the platform's visible value, while
 - Build, lint and tests green across his-workflow / his-shared / his-shell / his-emr; backend
   suite still green (601 + 622).
 
-Next phases: P4 notification templates + email channel + preferences, P6 HR leave onboarding.
+## 2026-08-27 — Phase 6: HR leave onboarding (first real cross-module workflow)
+
+- **Employee ↔ AppUser link**: `Employee.AppUserId` (nullable, unique when set) + HR API
+  `PUT hr/employees/{id}/app-user` + a "System Account" picker on the HR employee-detail page.
+  This is the org-data bridge the DirectManager resolver needed.
+- **DirectManager resolver**: context `employeeId` → Employee.CurrentManagerId → manager's linked
+  active AppUser, read-only (spec §17). Typed failures for missing manager/link.
+- **Seeded definition**: `hr-leave-approval` v1 published on startup (WorkflowDefinitionSeeder,
+  idempotent) — direct-manager approval, SoD self-approval guard, 48h SLA with 50% reminder.
+- **Start seam (spec J.1)**: `LeaveRequestSubmittedDomainEvent` raised on submission →
+  `StartLeaveApprovalWorkflowHandler` starts the instance inside the same transaction (in-process
+  outbox equivalence). Deliberately best-effort: no published definition or unlinked manager chain
+  logs and degrades to HR's own approval screens — enabling the platform can never block a leave.
+- **Outcome seam (spec §44/§45)**: `WorkflowInstanceCompleted/RejectedDomainEvent` raised on
+  terminal transitions → `ApplyLeaveWorkflowOutcomeHandler` revalidates the request is still
+  Pending and applies HR's own Approve/Reject handlers directly (balance consumption, attendance
+  recalc, approval history stay HR-owned; the deciding user's linked employee is the recorded
+  approver). A stale/technical failure is logged for reconciliation instead of rolling back the
+  manager's recorded decision.
+- **Migration**: `AddEmployeeAppUserLink`. **Tests**: +5 integration (start with rendered title to
+  the manager's user, unlinked chain skips quietly, approve→leave Approved with approval row,
+  reject→leave Rejected, stale outcome not applied). Full suite green (601 + 627).
+
+Next phase: P4 notification templates + email channel + preferences.

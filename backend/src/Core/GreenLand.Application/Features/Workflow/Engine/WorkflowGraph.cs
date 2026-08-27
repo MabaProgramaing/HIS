@@ -52,7 +52,14 @@ public static class WorkflowResolverTypes
     public const string Initiator = "Initiator";
     public const string ContextUser = "ContextUser";
 
-    public static readonly IReadOnlyList<string> All = [SpecificUser, Role, Initiator, ContextUser];
+    /// <summary>
+    /// Resolves the requester's direct manager from HR organizational data: the context key
+    /// (default "employeeId") names the source employee, whose CurrentManagerId leads to the
+    /// manager's linked AppUser. Read-only org lookup, per spec §17 "Direct Manager".
+    /// </summary>
+    public const string DirectManager = "DirectManager";
+
+    public static readonly IReadOnlyList<string> All = [SpecificUser, Role, Initiator, ContextUser, DirectManager];
 }
 
 public static class WorkflowConditionOps

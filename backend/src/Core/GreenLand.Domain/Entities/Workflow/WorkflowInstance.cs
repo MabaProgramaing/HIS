@@ -159,6 +159,15 @@ public sealed class WorkflowInstance : AuditableEntity
         TerminalReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         CurrentStepKey = null;
         ActiveBusinessKey = null;
+
+        // The platform's outcome facts (spec §39): source modules subscribe to apply their own
+        // authoritative final transition — the engine never mutates module data itself.
+        if (terminalStatus == WorkflowInstanceStatus.Completed)
+            AddDomainEvent(new Events.WorkflowInstanceCompletedDomainEvent(
+                Id, DefinitionCode, SourceModule, SourceEntityType, SourceEntityId));
+        else if (terminalStatus == WorkflowInstanceStatus.Rejected)
+            AddDomainEvent(new Events.WorkflowInstanceRejectedDomainEvent(
+                Id, DefinitionCode, SourceModule, SourceEntityType, SourceEntityId, TerminalReason));
     }
 
     private void EnsureActive()

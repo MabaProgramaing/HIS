@@ -5216,6 +5216,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<Guid?>("AppUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ArabicFullName")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
@@ -5345,6 +5348,10 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AppUserId")
+                        .IsUnique()
+                        .HasFilter("\"AppUserId\" IS NOT NULL");
 
                     b.HasIndex("CurrentManagerId");
 
@@ -16517,6 +16524,11 @@ namespace GreenLand.Persistence.Migrations
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Hr.Employee", b =>
                 {
+                    b.HasOne("GreenLand.Domain.Entities.Shared.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AppUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Hr.Employee", null)
                         .WithMany()
                         .HasForeignKey("CurrentManagerId")

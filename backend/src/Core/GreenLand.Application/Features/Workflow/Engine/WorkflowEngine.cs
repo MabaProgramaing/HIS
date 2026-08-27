@@ -456,6 +456,42 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
                         $"User '{contextUserId}' from context key '{spec.ContextKey}' is not an active user."));
             }
 
+            case WorkflowResolverTypes.DirectManager:
+            {
+                var context = ReadContext(instance);
+                var employeeKey = spec.ContextKey ?? "employeeId";
+                if (!context.TryGetValue(employeeKey, out var rawEmployeeId) || !Guid.TryParse(rawEmployeeId, out var employeeId))
+                    return Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverMissingContextUser",
+                        $"Context key '{employeeKey}' does not contain an employee id."));
+
+                var managerId = await dbContext.Employees.AsNoTracking()
+                    .Where(e => e.Id == employeeId)
+                    .Select(e => e.CurrentManagerId)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (managerId is null)
+                    return Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverNoEligibleUser",
+                        $"Employee '{employeeId}' has no current manager in the organization data."));
+
+                var managerUserId = await dbContext.Employees.AsNoTracking()
+                    .Where(e => e.Id == managerId && e.IsActive)
+                    .Select(e => e.AppUserId)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (managerUserId is null)
+                    return Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverNoEligibleUser",
+                        $"The manager of employee '{employeeId}' has no linked app user account."));
+
+                var managerActive = await dbContext.AppUsers.AsNoTracking()
+                    .AnyAsync(u => u.Id == managerUserId && u.IsActive, cancellationToken);
+                return managerActive
+                    ? Result.Success(new List<Guid> { managerUserId.Value })
+                    : Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverNoEligibleUser",
+                        $"The manager's app user account '{managerUserId}' is not active."));
+            }
+
             default:
                 return Result.Failure<List<Guid>>(Error.Conflict(
                     "Workflow.UnknownResolver", $"Resolver '{spec.Resolver}' is not supported."));

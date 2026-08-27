@@ -33,4 +33,5 @@ public sealed record EmployeeDto(
     string? CurrentManagerName,
     decimal Fte,
     bool IsActive,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? AppUserId = null);

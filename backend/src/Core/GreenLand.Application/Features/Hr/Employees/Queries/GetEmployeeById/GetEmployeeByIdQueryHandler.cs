@@ -26,7 +26,7 @@ public sealed class GetEmployeeByIdQueryHandler(IApplicationDbContext dbContext)
                 e.AddressLine, e.City, e.Country, e.HireDate, e.OriginalHireDate, e.EmployeeType.ToString(),
                 e.EmploymentStatus.ToString(), e.CurrentPositionId, p.Code, j.Name, e.CurrentManagerId,
                 m != null ? (m.Name.MiddleName == null ? m.Name.FirstName + " " + m.Name.LastName : m.Name.FirstName + " " + m.Name.MiddleName + " " + m.Name.LastName) : null,
-                e.Fte, e.IsActive, e.CreatedAt))
+                e.Fte, e.IsActive, e.CreatedAt, e.AppUserId))
             .FirstOrDefaultAsync(cancellationToken);
 
         return dto is null

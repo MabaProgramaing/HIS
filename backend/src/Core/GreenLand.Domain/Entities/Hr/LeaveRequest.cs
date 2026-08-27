@@ -81,6 +81,8 @@ public sealed class LeaveRequest : AuditableEntity
         if (Status != LeaveRequestStatus.Draft)
             throw new InvalidOperationException("Only a draft request can be submitted for approval.");
 
+        AddDomainEvent(new Events.LeaveRequestSubmittedDomainEvent(Id, EmployeeId));
+
         if (totalDays <= 0)
             throw new ArgumentException("Total days must be greater than zero.", nameof(totalDays));
 
