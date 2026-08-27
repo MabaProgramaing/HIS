@@ -70,7 +70,7 @@ import { ExposureIncidentService } from './exposure-incidents.service';
               <div class="contract-form__section-title">Apply Work Restriction</div>
               <div class="contract-form__row">
                 <gl-input label="Details" [(ngModel)]="restrictionDetailsInput" [ngModelOptions]="{ standalone: true }" />
-                <gl-input label="Start Date" [(ngModel)]="restrictionStartDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Start Date" [(ngModel)]="restrictionStartDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                 <gl-input label="End Date" [(ngModel)]="restrictionEndDateInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
               </div>
             </section>
@@ -109,7 +109,7 @@ import { ExposureIncidentService } from './exposure-incidents.service';
             <div class="contract-form__section-title">Add Follow-up Test</div>
             <div class="contract-form__row">
               <gl-input label="Test Type" [(ngModel)]="newTestTypeInput" [ngModelOptions]="{ standalone: true }" />
-              <gl-input label="Test Date" [(ngModel)]="newTestDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Test Date" [(ngModel)]="newTestDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
               <gl-input label="Notes" [(ngModel)]="newTestNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
             </div>
             <div class="master-data-page__form-actions">

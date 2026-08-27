@@ -20,6 +20,7 @@ public sealed class DisciplinaryActionConfiguration : IEntityTypeConfiguration<D
         builder.Property(a => a.AppealReason).HasMaxLength(2000);
         builder.Property(a => a.AppealOutcome).HasConversion<string>().HasMaxLength(20);
         builder.Property(a => a.AppealNotes).HasMaxLength(2000);
+        builder.Property(a => a.AcknowledgedBy).HasMaxLength(200);
 
         builder.Property(a => a.CreatedAt).IsRequired();
         builder.Property(a => a.RowVersion).IsConcurrencyToken();

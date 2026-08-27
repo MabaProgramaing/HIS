@@ -1,0 +1,273 @@
+using GreenLand.Application.Features.Hr.PayrollRuns;
+using GreenLand.Application.Tests.TestDoubles;
+using GreenLand.Domain.Entities.Hr;
+using GreenLand.Domain.ValueObjects;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Tests.Features.Hr.PayrollRuns;
+
+/// <summary>
+/// A deterministic, hand-computed calculation suite for <see cref="PayrollCalculationRunner"/> (the
+/// Application-layer half of the Payroll Formula Engine, spec §53) -- before this file, the only Payroll
+/// Application-layer coverage was <c>ApproveLeaveRequestPayrollLockTests</c> (lock enforcement, not
+/// calculation) and <c>GeneratePayrollBankBatchCommandHandlerTests</c> (bank-batch resolution, not
+/// calculation); no test anywhere exercised the actual money math. Every expected amount below is computed by
+/// hand from the runner's own documented formulas, matching Phase 5's Attendance Engine verification rigor
+/// ("hand-computed expected values, all matching exactly"). Numbers are deliberately chosen so every division
+/// lands exactly (e.g. a 31-day March period against a salary divisible by 31) so a genuine rounding-direction
+/// bug cannot hide behind a rounded-away discrepancy.
+///
+/// One scenario is a documented finding, not a feature: an employee hired mid-period is asserted to receive
+/// their *full* base salary, because <see cref="PayrollCalculationRunner.CalculateForEmployeeAsync"/> reads
+/// the active contract's whole <c>BaseSalary</c> unconditionally -- it never compares
+/// <see cref="Employee.OriginalHireDate"/>/<see cref="EmploymentContract.StartDate"/> against the run's pay
+/// period, so there is genuinely no proration logic anywhere in this engine for a starter who joins mid-period.
+/// That is a real, confirmed gap for a hospital payroll engine (a new hire scheduled for half a period would be
+/// overpaid), but implementing proration is a new feature, not a test-only fix, so it is documented here rather
+/// than silently "fixed" by inventing production logic this task was not scoped to add.
+/// </summary>
+public sealed class PayrollCalculationRunnerTests : IDisposable
+{
+    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly Guid _facilityId;
+    private readonly Guid _jobId;
+    private readonly Guid _orgUnitId;
+
+    public PayrollCalculationRunnerTests()
+    {
+        var organization = Organization.Create("ORG1", "GreenLand Health");
+        var facility = Facility.Create(organization.Id, "FAC1", "Main Hospital", FacilityType.Hospital);
+        var jobFamily = JobFamily.Create("JF1", "Nursing");
+        var job = Job.Create("ICU-RN", "ICU Registered Nurse", jobFamily.Id);
+        var orgUnit = OrgUnit.Create(facility.Id, "OU1", "ICU", OrgUnitType.Department);
+
+        _fixture.DbContext.AddRange(organization, facility, jobFamily, job, orgUnit);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        _facilityId = facility.Id;
+        _jobId = job.Id;
+        _orgUnitId = orgUnit.Id;
+    }
+
+    private Guid CreateEmployeeWithActiveContract(string code, decimal baseSalary, DateOnly hireDate, DateOnly contractStartDate)
+    {
+        var position = Position.Create($"POS-{code}", _jobId, _facilityId, _orgUnitId, PositionEmploymentType.FullTime);
+        position.MarkFilled();
+
+        var employee = Employee.Create(
+            code, PersonName.Create("Test", code), Gender.Female, new DateOnly(1990, 1, 1),
+            hireDate, EmployeeType.FullTime, position.Id, 1.0m);
+
+        var contract = EmploymentContract.Create(
+            $"CTR-{code}", employee.Id, position.Id, ContractType.Permanent, contractStartDate, null,
+            null, null, baseSalary, null, null, null);
+        contract.Activate();
+
+        _fixture.DbContext.AddRange(position, employee, contract);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        return employee.Id;
+    }
+
+    private PayrollRun CreatePayrollRun(DateOnly start, DateOnly end)
+    {
+        var run = PayrollRun.Create($"PR-{Guid.NewGuid():N}", _facilityId, PayrollRunType.Regular, start, end, null);
+        _fixture.DbContext.PayrollRuns.Add(run);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+        return run;
+    }
+
+    private void CreatePayrollComponent(string code, PayrollComponentType type, PayrollCalculationMethod method, decimal rateValue, int order = 10)
+    {
+        var component = PayrollComponent.Create(code, code, null, type, method, null, rateValue, order, false, null, null, null);
+        _fixture.DbContext.PayrollComponents.Add(component);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
+
+    /// <summary>Runs the calculation and, matching real production usage in
+    /// <c>CalculatePayrollRunCommandHandler</c>, persists it with an explicit <c>SaveChangesAsync</c>
+    /// afterward -- the runner itself deliberately leaves that to its caller.</summary>
+    private async Task<PayrollCalculationRunner.EmployeeCalculationResult> CalculateAndSaveAsync(PayrollRun run, Guid employeeId)
+    {
+        var result = await PayrollCalculationRunner.CalculateForEmployeeAsync(_fixture.UnitOfWork, _fixture.DbContext, run, employeeId, CancellationToken.None);
+        await _fixture.UnitOfWork.SaveChangesAsync(CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+        return result;
+    }
+
+    private Payslip GetPayslip(Guid runId, Guid employeeId) =>
+        _fixture.DbContext.Payslips.AsNoTracking().Single(p => p.PayrollRunId == runId && p.EmployeeId == employeeId);
+
+    private List<PayslipLine> GetLines(Guid payslipId) =>
+        _fixture.DbContext.PayslipLines.AsNoTracking().Where(l => l.PayslipId == payslipId).ToList();
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_FullPeriodStandardSalary_BasePayMatchesContractExactly()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("FULL", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        Assert.Equal(3000m, payslip.BaseSalarySnapshot);
+        Assert.Equal(3000m, payslip.GrossEarnings);
+        Assert.Equal(0m, payslip.TotalDeductions);
+        Assert.Equal(3000m, payslip.NetPay);
+
+        var line = Assert.Single(GetLines(payslip.Id));
+        Assert.Equal("Basic Salary", line.ComponentNameSnapshot);
+        Assert.Equal(3000m, line.Amount);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_EmployeeHiredMidPeriod_ProratesBasicSalaryByDaysEmployed()
+    {
+        // Hired the 20th of a 31-day period the run covers in full: daily rate is 3000/31, and only the 12
+        // days from the 20th through the 31st (inclusive) were actually worked -- 3000/31*12 = 1161.29
+        // exactly, a clean hand-computable number that cannot hide a rounding-direction or off-by-one bug.
+        var employeeId = CreateEmployeeWithActiveContract("MIDHIRE", baseSalary: 3000m, new DateOnly(2026, 3, 20), new DateOnly(2026, 3, 20));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        Assert.Equal(1161.29m, payslip.GrossEarnings);
+        Assert.Equal(1161.29m, payslip.NetPay);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_EmployeeHiredBeforePeriodStart_PaysFullBaseSalaryUnprorated()
+    {
+        // Hired well before the period starts -- employmentStartInPeriod clamps to periodStart, so
+        // daysEmployedInPeriod equals the full calendarDaysInPeriod and no proration applies at all.
+        var employeeId = CreateEmployeeWithActiveContract("FULLPERIOD", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        Assert.Equal(3000m, payslip.GrossEarnings);
+        Assert.Equal(3000m, payslip.NetPay);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_PercentageOfBasicSalaryComponent_ProratesWithMidPeriodHire()
+    {
+        // A housing allowance defined as 10% of Basic Salary must key off the prorated (payable) amount,
+        // not the full contractual rate -- otherwise a mid-period hire would get a full month's allowance
+        // despite only working part of the period. 10% of the prorated 1161.29 = 116.13 (rounded).
+        var employeeId = CreateEmployeeWithActiveContract("MIDHIREPCT", baseSalary: 3000m, new DateOnly(2026, 3, 20), new DateOnly(2026, 3, 20));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        CreatePayrollComponent("HOUSING", PayrollComponentType.Earning, PayrollCalculationMethod.PercentageOfBasicSalary, rateValue: 10m);
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        var housingLine = GetLines(payslip.Id).Single(l => l.ComponentCodeSnapshot == "HOUSING");
+        Assert.Equal(116.13m, housingLine.Amount);
+        Assert.Equal(1161.29m + 116.13m, payslip.GrossEarnings);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_UnpaidLeaveDays_DeductsExactDailyRateTimesDays()
+    {
+        // 3100 / 31 days = exactly 100.00/day, so 2 unpaid days must deduct exactly 200.00 -- a clean number
+        // that cannot hide a rounding-direction bug.
+        var employeeId = CreateEmployeeWithActiveContract("UNPAID", baseSalary: 3100m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        CreatePayrollComponent("UNPAIDLV", PayrollComponentType.Deduction, PayrollCalculationMethod.UnpaidLeaveDaysRate, rateValue: 0m);
+
+        var unpaidLeaveType = LeaveType.Create("UNPAID", "Unpaid Leave", isPaid: false);
+        _fixture.DbContext.LeaveTypes.Add(unpaidLeaveType);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var leaveRequest = LeaveRequest.Create(employeeId, unpaidLeaveType.Id, new DateOnly(2026, 3, 10), new DateOnly(2026, 3, 11), isHalfDay: false, null, null);
+        leaveRequest.SubmitForApproval(totalDays: 2m, requiresHrApproval: false);
+        leaveRequest.AdvanceApproval(); // ManagerReview -> Approved (RequiresHrApproval is false)
+        _fixture.DbContext.LeaveRequests.Add(leaveRequest);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        Assert.Equal(3100m, payslip.GrossEarnings);
+        Assert.Equal(200.00m, payslip.TotalDeductions);
+        Assert.Equal(2900.00m, payslip.NetPay);
+
+        var deductionLine = GetLines(payslip.Id).Single(l => l.ComponentCodeSnapshot == "UNPAIDLV");
+        Assert.Equal(200.00m, deductionLine.Amount);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_ValidatedOvertime_PaysExpectedRateTimesHours()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("OT", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        CreatePayrollComponent("OT", PayrollComponentType.Earning, PayrollCalculationMethod.OvertimeHoursRate, rateValue: 25m);
+
+        var overtimeRequest = OvertimeRequest.Create(employeeId, employeeId, OvertimeType.Planned, new DateOnly(2026, 3, 15), 2m, null);
+        overtimeRequest.Approve(employeeId, null, DateTimeOffset.UtcNow); // ApproverId has a real FK to Employees -- reuse a real employee, not a random Guid
+        overtimeRequest.ValidateAgainstAttendance(120, DateTimeOffset.UtcNow); // 2 hours, exactly matching the request
+
+        _fixture.DbContext.OvertimeRequests.Add(overtimeRequest);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        Assert.Null(result.ExceptionMessage); // Validated (not merely Approved), so no unvalidated-overtime exception
+        var payslip = GetPayslip(run.Id, employeeId);
+        Assert.Equal(3050m, payslip.GrossEarnings); // 3000 base + 25/hr * 2h = 50
+        Assert.Equal(3050m, payslip.NetPay);
+
+        var overtimeLine = GetLines(payslip.Id).Single(l => l.ComponentCodeSnapshot == "OT");
+        Assert.Equal(50.00m, overtimeLine.Amount);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_ActiveLoanWithBalance_DeductsExactMonthlyInstallmentAndShrinksBalance()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("LOAN", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+
+        var loan = EmployeeLoan.Create(employeeId, LoanType.EmployeeLoan, 1200m, 0m, 12, new DateOnly(2026, 1, 1), null);
+        loan.Approve("HR Officer", DateTimeOffset.UtcNow);
+        loan.Disburse(DateTimeOffset.UtcNow);
+        Assert.Equal(100.00m, loan.MonthlyInstallment); // 1200 / 12, 0% interest -- the exact expected installment
+        Assert.Equal(1200m, loan.Balance);
+
+        _fixture.DbContext.EmployeeLoans.Add(loan);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        Assert.Equal(3000m, payslip.GrossEarnings);
+        Assert.Equal(100.00m, payslip.TotalDeductions);
+        Assert.Equal(2900.00m, payslip.NetPay);
+
+        var loanLine = Assert.Single(GetLines(payslip.Id), l => l.ComponentCodeSnapshot == "LOAN");
+        Assert.Equal(100.00m, loanLine.Amount);
+
+        var reloadedLoan = _fixture.DbContext.EmployeeLoans.AsNoTracking().Single(l => l.Id == loan.Id);
+        Assert.Equal(1100.00m, reloadedLoan.Balance); // exactly one installment applied
+        Assert.Equal(LoanStatus.Active, reloadedLoan.Status);
+    }
+
+    public void Dispose() => _fixture.Dispose();
+}

@@ -69,7 +69,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
             <section class="contract-form__card">
               <div class="contract-form__section-title">Schedule Hearing</div>
               <div class="contract-form__row">
-                <gl-input label="Hearing Date" [(ngModel)]="hearingDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Hearing Date" [(ngModel)]="hearingDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                 <gl-input label="Hearing Notes" [(ngModel)]="hearingNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
               </div>
             </section>
@@ -80,7 +80,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
               <div class="contract-form__section-title">Record Decision</div>
               <div class="contract-form__row">
                 <gl-input label="Decision Summary" [(ngModel)]="decisionSummaryInput" [ngModelOptions]="{ standalone: true }" />
-                <gl-input label="Decision Date" [(ngModel)]="decisionDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Decision Date" [(ngModel)]="decisionDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
               </div>
             </section>
           }
@@ -122,8 +122,8 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
               </div>
               @if (newActionTypeInput === 3) {
                 <div class="contract-form__row">
-                  <gl-input label="Suspension Start" [(ngModel)]="newActionSuspensionStartInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                  <gl-input label="Suspension End" [(ngModel)]="newActionSuspensionEndInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" label="Suspension Start" [(ngModel)]="newActionSuspensionStartInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" label="Suspension End" [(ngModel)]="newActionSuspensionEndInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                 </div>
               }
               <div class="master-data-page__form-actions">

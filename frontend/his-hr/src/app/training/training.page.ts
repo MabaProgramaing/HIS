@@ -188,8 +188,8 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
                   />
                 </label>
                 <div class="eval-page__row">
-                  <gl-input label="Start Date" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
-                  <gl-input label="End Date" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" label="Start Date" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" label="End Date" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
                 </div>
                 <gl-input label="Location" formControlName="location" placeholder="optional" />
                 <gl-input label="Instructor Name" formControlName="instructorName" placeholder="optional" />
@@ -292,7 +292,7 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
                 @if (selectedEnrollment(); as en) {
                   <h3 class="master-data-page__card-title">Complete / Fail — {{ en.employeeName }}</h3>
                   <form [formGroup]="enrollmentOutcomeForm" class="master-data-page__form">
-                    <gl-input label="Completion Date" formControlName="completionDate" [required]="true" placeholder="YYYY-MM-DD" />
+                    <gl-input type="date" label="Completion Date" formControlName="completionDate" [required]="true" placeholder="YYYY-MM-DD" />
                     <gl-input label="Score" type="number" formControlName="score" placeholder="optional" />
                     <gl-input label="Certificate Reference (for Complete)" formControlName="certificateReference" placeholder="optional" />
                     <gl-input label="Notes (for Fail)" formControlName="notes" placeholder="optional" />

@@ -41,11 +41,11 @@ public sealed class ListMyWorkflowTasksQueryHandler(
             .OrderByDescending(t => t.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
-            .Join(dbContext.WorkflowInstances.AsNoTracking(),
+            .Join(dbContext.PlatformWorkflowInstances.AsNoTracking(),
                 task => task.WorkflowInstanceId,
                 instance => instance.Id,
                 (task, instance) => new { task, instance.WorkflowDefinitionId })
-            .Join(dbContext.WorkflowDefinitions.AsNoTracking(),
+            .Join(dbContext.PlatformWorkflowDefinitions.AsNoTracking(),
                 x => x.WorkflowDefinitionId,
                 definition => definition.Id,
                 (x, definition) => new { x.task, definition.Name })

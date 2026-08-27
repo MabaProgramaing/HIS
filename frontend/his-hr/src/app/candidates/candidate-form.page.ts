@@ -82,7 +82,7 @@ import { CandidateService } from './candidate.service';
             <gl-input label="Phone" formControlName="phone" />
           </div>
           <div class="contract-form__row">
-            <gl-input label="Date of Birth" type="text" placeholder="YYYY-MM-DD" formControlName="dateOfBirth" />
+            <gl-input label="Date of Birth" type="date" placeholder="YYYY-MM-DD" formControlName="dateOfBirth" />
             <gl-input label="Nationality" formControlName="nationality" />
           </div>
           <div class="contract-form__row">
@@ -102,7 +102,7 @@ import { CandidateService } from './candidate.service';
           </div>
           <div class="contract-form__row">
             <gl-input label="Notice Period (days)" type="number" formControlName="noticePeriodDays" />
-            <gl-input label="Availability Date" type="text" placeholder="YYYY-MM-DD" formControlName="availabilityDate" />
+            <gl-input label="Availability Date" type="date" placeholder="YYYY-MM-DD" formControlName="availabilityDate" />
           </div>
 
           <div class="contract-form__section-title">Profile</div>
@@ -209,8 +209,8 @@ import { CandidateService } from './candidate.service';
                 <gl-input label="Job Title" formControlName="jobTitle" [required]="true" />
               </div>
               <div class="contract-form__row">
-                <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-                <gl-input label="End Date" type="text" placeholder="YYYY-MM-DD (blank if current)" formControlName="endDate" />
+                <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+                <gl-input label="End Date" type="date" placeholder="YYYY-MM-DD (blank if current)" formControlName="endDate" />
               </div>
               <label class="contract-form__field" for="candidate-history-current">
                 <p-checkbox inputId="candidate-history-current" [binary]="true" formControlName="isCurrent" />
@@ -236,6 +236,12 @@ import { CandidateService } from './candidate.service';
                     <gl-button type="button" variant="ghost" (pressed)="download(doc)">Download</gl-button>
                   </div>
                 }
+              </div>
+
+              <div class="contract-form__actions">
+                <gl-button type="button" variant="secondary" [loading]="extractingCv()" (pressed)="extractFromCv()">
+                  Extract Skills from CV with AI
+                </gl-button>
               </div>
             }
 
@@ -282,6 +288,7 @@ export class CandidateFormPage {
   protected readonly education = signal<CandidateEducation[]>([]);
   protected readonly employmentHistory = signal<CandidateEmploymentHistory[]>([]);
   protected readonly documents = signal<CandidateDocument[]>([]);
+  protected readonly extractingCv = signal(false);
   protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);
   protected readonly addingEducation = signal(false);
@@ -603,5 +610,25 @@ export class CandidateFormPage {
 
   protected download(doc: CandidateDocument): void {
     this.candidateService.downloadDocument(doc.id, doc.fileName);
+  }
+
+  protected extractFromCv(): void {
+    if (!this.candidateId) {
+      return;
+    }
+
+    this.extractingCv.set(true);
+
+    this.candidateService.generateCvExtraction(this.candidateId).subscribe({
+      next: (extraction) => {
+        this.form.patchValue(extraction);
+        this.extractingCv.set(false);
+        this.toastService.success('AI extraction complete -- review and edit before saving.');
+      },
+      error: () => {
+        this.toastService.error('Failed to extract skills from CV (make sure a CV document is uploaded).');
+        this.extractingCv.set(false);
+      },
+    });
   }
 }

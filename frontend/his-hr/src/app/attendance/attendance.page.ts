@@ -59,8 +59,8 @@ type AttendanceTab = 'records' | 'raw';
               fluid
             />
           </label>
-          <gl-input label="From" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="dateFromFilter" [ngModelOptions]="{ standalone: true }" />
-          <gl-input label="To" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="dateToFilter" [ngModelOptions]="{ standalone: true }" />
+          <gl-input label="From" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateFromFilter" [ngModelOptions]="{ standalone: true }" />
+          <gl-input label="To" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateToFilter" [ngModelOptions]="{ standalone: true }" />
         </div>
 
         @if (activeTab() === 'records') {

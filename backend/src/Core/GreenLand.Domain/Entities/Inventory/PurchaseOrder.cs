@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Inventory;
 
 namespace GreenLand.Domain.Entities.Inventory;
 
@@ -133,6 +134,7 @@ public sealed class PurchaseOrder : AuditableEntity
             throw new InvalidOperationException("Cannot submit a purchase order with no lines.");
 
         Status = PurchaseOrderStatus.Submitted;
+        AddDomainEvent(new PurchaseOrderSubmittedDomainEvent(Id, Number, SupplierId, WarehouseId));
     }
 
     public void Approve()
@@ -141,6 +143,7 @@ public sealed class PurchaseOrder : AuditableEntity
             throw new InvalidOperationException($"Cannot approve a purchase order in {Status} status.");
 
         Status = PurchaseOrderStatus.Approved;
+        AddDomainEvent(new PurchaseOrderApprovedDomainEvent(Id, Number, SupplierId, WarehouseId));
     }
 
     public void Cancel()

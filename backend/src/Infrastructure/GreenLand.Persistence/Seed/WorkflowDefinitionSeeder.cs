@@ -37,7 +37,8 @@ public static class WorkflowDefinitionSeeder
     {
         await SeedEntityTypesAsync(dbContext, cancellationToken);
 
-        var exists = await dbContext.WorkflowDefinitions.AnyAsync(d => d.Code == "hr-leave-approval", cancellationToken);
+        var exists = await dbContext.PlatformWorkflowDefinitions
+    .AnyAsync(d => d.Code == "hr-leave-approval", cancellationToken);
         if (exists)
             return;
 
@@ -53,7 +54,7 @@ public static class WorkflowDefinitionSeeder
         var definition = WorkflowDefinition.Create(
             "hr-leave-approval", "HR Leave Approval", "hr", "LeaveRequest",
             "Routes a submitted leave request to the requester's direct manager. HR finalizes the request after approval.");
-        dbContext.WorkflowDefinitions.Add(definition);
+        dbContext.PlatformWorkflowDefinitions.Add(definition);
 
         var version = WorkflowDefinitionVersion.Create(definition.Id, 1, HrLeaveApprovalSteps, "Seeded initial version.");
         version.Publish(publisher.Value, DateTimeOffset.UtcNow);

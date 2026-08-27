@@ -41,6 +41,7 @@ export class InventoryNavComponent {
     { key: 'nav.stockValuation', icon: 'pi-wallet', routerLink: '/stock-valuation' },
     { key: 'nav.ledger', icon: 'pi-book', routerLink: '/ledger' },
     { key: 'nav.activityLog', icon: 'pi-history', routerLink: '/audit-log' },
+    { key: 'nav.integration', icon: 'pi-sync', routerLink: '/integration' },
   ];
 
   protected readonly items = computed<ModuleNavItem[]>(() => {

@@ -52,6 +52,10 @@ export interface ApplicationDetail {
   stageHistory: ApplicationStageHistory[];
 }
 
+export interface CandidateMatch {
+  summary: string;
+}
+
 export interface ApplicationComparisonRow {
   applicationId: string;
   applicationNumber: string;

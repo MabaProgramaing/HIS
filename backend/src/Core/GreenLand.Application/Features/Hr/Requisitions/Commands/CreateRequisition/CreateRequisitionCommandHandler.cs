@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Hr.NumberingSequences;
 using GreenLand.Application.Features.Hr.Requisitions.Specifications;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
@@ -19,6 +20,27 @@ public sealed class CreateRequisitionCommandHandler(IUnitOfWork unitOfWork, IApp
 
         if (position.Status != PositionStatus.Vacant)
             return Result.Failure<Guid>(Error.Conflict("Requisition.PositionNotVacant", "A requisition can only be raised for a vacant position."));
+
+        string requisitionNumber;
+
+        if (string.IsNullOrWhiteSpace(request.RequisitionNumber))
+        {
+            var generated = await NumberingSequenceResolver.GenerateNumberAsync(
+                unitOfWork, NumberingSequenceType.RequisitionNumber, position.FacilityId, "Requisition", "requisition number", cancellationToken);
+
+            if (generated.IsFailure)
+                return Result.Failure<Guid>(generated.FirstError);
+
+            requisitionNumber = generated.Value;
+        }
+        else
+        {
+            requisitionNumber = request.RequisitionNumber.Trim();
+        }
+
+        // Normalized here (not just inside RecruitmentRequisition.Create) so the uniqueness check below
+        // compares against exactly what will actually be persisted, for both an explicit and generated number.
+        requisitionNumber = requisitionNumber.ToUpperInvariant();
 
         var hiringManagerExists = await dbContext.Employees.AsNoTracking().AnyAsync(e => e.Id == request.HiringManagerId, cancellationToken);
 
@@ -43,15 +65,13 @@ public sealed class CreateRequisitionCommandHandler(IUnitOfWork unitOfWork, IApp
 
         var repository = unitOfWork.Repository<RecruitmentRequisition>();
 
-        var number = request.RequisitionNumber.Trim().ToUpperInvariant();
-
-        var existing = await repository.FirstOrDefaultAsync(new RequisitionByNumberSpec(number), cancellationToken);
+        var existing = await repository.FirstOrDefaultAsync(new RequisitionByNumberSpec(requisitionNumber), cancellationToken);
 
         if (existing is not null)
-            return Result.Failure<Guid>(Error.Conflict("Requisition.NumberTaken", $"Requisition number '{number}' is already in use."));
+            return Result.Failure<Guid>(Error.Conflict("Requisition.NumberTaken", $"Requisition number '{requisitionNumber}' is already in use."));
 
         var requisition = RecruitmentRequisition.Create(
-            request.RequisitionNumber,
+            requisitionNumber,
             request.PositionId,
             request.RequisitionType,
             request.ReplacementEmployeeId,

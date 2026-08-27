@@ -17,12 +17,22 @@ public sealed class PrivilegeApproval : AuditableEntity
 
     public DateTimeOffset DecidedAt { get; private set; }
 
+    /// <summary>
+    /// Optional link to the real <see cref="CommitteeDecision"/> that actually backed this approval, set
+    /// only when <see cref="Stage"/> is <see cref="PrivilegeApprovalStage.CredentialsCommittee"/> or
+    /// <see cref="PrivilegeApprovalStage.MedicalExecutiveCommittee"/> and the deciding stage was recorded
+    /// through the Committee Management substrate (spec §207/§208) rather than a bare single-approver
+    /// decision -- deployments not yet using real committee tracking keep working with this left null.
+    /// </summary>
+    public Guid? CommitteeDecisionId { get; private set; }
+
     private PrivilegeApproval()
     {
     }
 
     public static PrivilegeApproval Create(
-        Guid privilegeRequestId, PrivilegeApprovalStage stage, Guid approverId, ApprovalDecision decision, string? comments, DateTimeOffset decidedAt)
+        Guid privilegeRequestId, PrivilegeApprovalStage stage, Guid approverId, ApprovalDecision decision, string? comments, DateTimeOffset decidedAt,
+        Guid? committeeDecisionId = null)
     {
         if (privilegeRequestId == Guid.Empty)
             throw new ArgumentException("Privilege request is required.", nameof(privilegeRequestId));
@@ -37,7 +47,8 @@ public sealed class PrivilegeApproval : AuditableEntity
             ApproverId = approverId,
             Decision = decision,
             Comments = string.IsNullOrWhiteSpace(comments) ? null : comments.Trim(),
-            DecidedAt = decidedAt
+            DecidedAt = decidedAt,
+            CommitteeDecisionId = committeeDecisionId
         };
     }
 }

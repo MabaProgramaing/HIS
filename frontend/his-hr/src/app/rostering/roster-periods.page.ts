@@ -57,8 +57,8 @@ import { RosterPeriodService } from './roster.service';
                   fluid
                 />
               </label>
-              <gl-input label="Period Start" type="text" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
-              <gl-input label="Period End" type="text" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
+              <gl-input label="Period Start" type="date" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
+              <gl-input label="Period End" type="date" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
               <div class="master-data-page__form-actions">
                 <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Period</gl-button>
               </div>

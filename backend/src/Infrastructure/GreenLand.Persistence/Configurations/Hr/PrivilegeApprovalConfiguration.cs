@@ -21,6 +21,7 @@ public sealed class PrivilegeApprovalConfiguration : IEntityTypeConfiguration<Pr
 
         builder.HasOne<PrivilegeRequest>().WithMany().HasForeignKey(a => a.PrivilegeRequestId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Employee>().WithMany().HasForeignKey(a => a.ApproverId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CommitteeDecision>().WithMany().HasForeignKey(a => a.CommitteeDecisionId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(a => a.PrivilegeRequestId);
         builder.HasIndex(a => a.IsDeleted).HasFilter("\"IsDeleted\" = false");

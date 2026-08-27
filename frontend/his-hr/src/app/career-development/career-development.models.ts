@@ -35,6 +35,10 @@ export interface CareerDevelopmentGapAnalysis {
   competencies: CompetencyGap[];
 }
 
+export interface GapRecommendations {
+  summary: string;
+}
+
 export interface CreateCareerDevelopmentPlanRequest {
   employeeId: string;
   careerGoal: string;

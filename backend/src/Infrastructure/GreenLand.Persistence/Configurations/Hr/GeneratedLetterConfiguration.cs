@@ -15,6 +15,7 @@ public sealed class GeneratedLetterConfiguration : IEntityTypeConfiguration<Gene
         builder.Property(l => l.LetterNumber).HasMaxLength(64).IsRequired();
         builder.Property(l => l.RenderedContent).HasMaxLength(20000).IsRequired();
         builder.Property(l => l.GeneratedBy).HasMaxLength(256).IsRequired();
+        builder.Property(l => l.SignedBy).HasMaxLength(256);
 
         builder.Property(l => l.CreatedAt).IsRequired();
         builder.Property(l => l.RowVersion).IsConcurrencyToken();

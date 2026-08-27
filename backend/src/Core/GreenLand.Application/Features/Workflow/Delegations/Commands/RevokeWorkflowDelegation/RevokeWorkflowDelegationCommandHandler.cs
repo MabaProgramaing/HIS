@@ -17,7 +17,7 @@ public sealed class RevokeWorkflowDelegationCommandHandler(
         if (currentUser.UserId is null)
             return Result.Failure(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
 
-        var delegation = await dbContext.WorkflowDelegations
+        var delegation = await dbContext.PlatformWorkflowDelegations
             .FirstOrDefaultAsync(d => d.Id == request.DelegationId, cancellationToken);
         if (delegation is null)
             return Result.Failure(Error.NotFound(

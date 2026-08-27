@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Infrastructure.Repositories;
 using GreenLand.Infrastructure.Services;
@@ -27,17 +28,26 @@ public static class DependencyInjection
         services.Configure<SessionSecuritySettings>(configuration.GetSection(SessionSecuritySettings.SectionName));
         services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
         services.Configure<StorageSettings>(configuration.GetSection(StorageSettings.SectionName));
+        services.Configure<OpenAiSettings>(configuration.GetSection(OpenAiSettings.SectionName));
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<ICorrelationContext, CorrelationContext>();
         services.AddScoped<IClientNetworkContextResolver, ClientNetworkContextResolver>();
         services.AddSingleton<ISessionSecurityPolicy, SessionSecurityPolicy>();
         services.AddScoped<ICacheService, CacheService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
+        services.AddScoped<IDocumentTextExtractor, DocumentTextExtractor>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
+
+        services.AddHttpClient<IHrInsightsAiService, OpenAiHrInsightsService>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.openai.com/v1/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
 
         return services;
     }

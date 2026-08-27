@@ -16,4 +16,5 @@ public sealed record WarehouseDto(
     string? ManagerName,
     string? ManagerContact,
     string? CapacityNotes,
-    bool IsDepartmentDestination);
+    bool IsDepartmentDestination,
+    Guid? FacilityId);

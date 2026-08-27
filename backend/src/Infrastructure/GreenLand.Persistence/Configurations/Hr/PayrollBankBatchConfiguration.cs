@@ -21,6 +21,7 @@ public sealed class PayrollBankBatchConfiguration : IEntityTypeConfiguration<Pay
         builder.Property(b => b.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<PayrollRun>().WithMany().HasForeignKey(b => b.PayrollRunId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FacilityBankAccount>().WithMany().HasForeignKey(b => b.FacilityBankAccountId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(b => b.BatchNumber).IsUnique();
         builder.HasIndex(b => b.IsDeleted).HasFilter("\"IsDeleted\" = false");

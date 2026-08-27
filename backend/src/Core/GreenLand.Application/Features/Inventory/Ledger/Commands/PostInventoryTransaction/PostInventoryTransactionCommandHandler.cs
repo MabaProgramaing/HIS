@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
 using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Events.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,7 +28,7 @@ public sealed class PostInventoryTransactionCommandHandler(
         await concurrencyLock.AcquireAsync(request.ItemId, request.WarehouseId, cancellationToken);
 
         var item = await dbContext.Items.AsNoTracking()
-            .Select(i => new { i.Id, i.LotTrackingRequired, i.ExpiryTrackingRequired })
+            .Select(i => new { i.Id, i.LotTrackingRequired, i.ExpiryTrackingRequired, i.MinQuantity })
             .FirstOrDefaultAsync(i => i.Id == request.ItemId, cancellationToken);
 
         if (item is null)
@@ -96,6 +97,20 @@ public sealed class PostInventoryTransactionCommandHandler(
             lotNumber: request.LotNumber,
             expiryDate: request.ExpiryDate,
             destinationWarehouseId: request.DestinationWarehouseId);
+
+        if (request.Type == InventoryTransactionType.Issue)
+            transaction.RaiseIssued();
+
+        // After an outbound movement, flag a reorder-point breach for the future notification
+        // platform + replenishment planning (spec §19.1 / §36 StockLowDetected).
+        if (!InventoryTransaction.IsInbound(request.Type) && item.MinQuantity is { } reorderPoint)
+        {
+            var balanceAfter = await GetStockBalanceQueryHandler.ComputeBalanceAsync(
+                dbContext, request.ItemId, request.WarehouseId, cancellationToken) - request.Quantity;
+
+            if (balanceAfter <= reorderPoint)
+                transaction.RaiseStockLow(balanceAfter, reorderPoint);
+        }
 
         await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -1,4 +1,5 @@
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
@@ -156,6 +157,7 @@ public static class IdentitySeeder
         ("hr:positions:write", "Create, update, freeze/unfreeze, and abolish positions."),
         ("hr:employees:read", "View employee profiles."),
         ("hr:employees:write", "Hire employees and update their profile, assignment, and status."),
+        ("hr:employees:pii:read", "View and edit unmasked National ID, Passport Number, and banking details (spec §176/§124 sensitive data segregation)."),
         ("hr:contracts:read", "View employment contracts."),
         ("hr:contracts:write", "Create, revise, sign, and change the status of employment contracts."),
         ("hr:onboarding:read", "View onboarding templates and an employee's onboarding checklist."),
@@ -252,6 +254,8 @@ public static class IdentitySeeder
         ("hr:performance-improvement-plans:write", "Create PIPs, manage objectives, and close a plan's outcome."),
         ("hr:training:read", "View the training catalog, sessions, and enrollments."),
         ("hr:training:write", "Manage the training catalog, schedule sessions, and enroll/record outcomes."),
+        ("hr:policy-documents:read", "View and download policy documents, and ask the AI policy assistant."),
+        ("hr:policy-documents:write", "Upload, activate, and deactivate policy documents."),
         ("hr:career-development:read", "View career development plans and their activities."),
         ("hr:career-development:write", "Manage career development plans and their activities."),
         ("hr:succession-planning:read", "View succession plans and candidates."),
@@ -260,6 +264,7 @@ public static class IdentitySeeder
         ("hr:promotions:write", "Promote an employee to a higher-graded position, optionally proposing a compensation change."),
         ("hr:disciplinary:read", "View disciplinary cases and their actions."),
         ("hr:disciplinary:write", "Manage disciplinary cases through investigation, hearing, decision, HR-approved actions, appeal, and closure."),
+        ("hr:disciplinary:case-notes:read", "View the free-text notes on a disciplinary case (description, hearing notes, decision summary, closure notes) -- a separate tier from the blanket hr:disciplinary:read (spec §204 case notes security)."),
         ("hr:grievances:read", "View grievances and their investigation notes."),
         ("hr:grievances:write", "File grievances and drive them through investigation, escalation, resolution, dismissal, and appeal."),
         ("hr:occupational-health:read", "View occupational health assessments."),
@@ -269,7 +274,47 @@ public static class IdentitySeeder
         ("hr:exposure-incidents:read", "View exposure incidents and their follow-up tests."),
         ("hr:exposure-incidents:write", "Manage exposure incidents through assessment, work restrictions, follow-up testing, clearance, and closure."),
         ("hr:workplace-safety:read", "View workplace safety incidents."),
-        ("hr:workplace-safety:write", "Manage workplace safety incidents through investigation, corrective/preventive actions, and closure.")
+        ("hr:workplace-safety:write", "Manage workplace safety incidents through investigation, corrective/preventive actions, and closure."),
+        ("hr:staffing:read", "View workload-based staffing standards, workload assessments, and computed required staffing."),
+        ("hr:staffing:write", "Manage workload-based staffing standards and record workload assessments."),
+        ("hr:staffing-pools:read", "View staffing/float pools, their members, eligible departments, and department eligibility results (spec §163)."),
+        ("hr:staffing-pools:write", "Manage staffing/float pools, their members, and their eligible departments."),
+        ("hr:workforce-planning:read", "View the workforce planning summary (headcount, FTE, vacancies, turnover, absence, overtime, retirement risk, labor cost)."),
+        ("hr:workforce-costing:read", "View the workforce costing report (salary, overtime, allowance, insurance, employer contribution, benefit, and training cost)."),
+        ("hr:reports:read", "View standard HR reports (employee, workforce, credentialing, attendance, roster, leave, payroll, performance, training) and export them."),
+        ("hr:dashboards:read", "View HR dashboards (Executive HR, Clinical Workforce, Payroll, Compliance)."),
+        ("hr:analytics:read", "View predictive HR analytics (turnover risk, credential renewal risk, training gap, understaffing risk, payroll anomaly detection)."),
+        ("hr:access-management:read", "View an employee's linked-account (ESS/MSS access) status."),
+        ("hr:access-management:write", "Link, unlink, provision, and revoke an employee's Identity user account."),
+        ("hr:assets:read", "View employee asset assignments."),
+        ("hr:assets:write", "Issue employee assets and record their return."),
+        ("hr:service-desk:read", "View HR service desk tickets and their comments."),
+        ("hr:service-desk:write", "Assign, escalate, resolve, and close HR service desk tickets."),
+        ("hr:ess:access", "Employee Self-Service: view and act on your own HR data."),
+        ("hr:mss:access", "Manager Self-Service: view and act on your direct reports' HR data."),
+        ("hr:offboarding:read", "View offboarding cases, their clearances, and Final Settlement calculations."),
+        ("hr:offboarding:write", "Run the offboarding workflow: acknowledge, review, clearances, Final Settlement, and case closure."),
+        ("hr:compliance-exceptions:read", "View compliance exceptions (documented, time-boxed waivers of a compliance requirement, spec §209)."),
+        ("hr:compliance-exceptions:write", "Create and revoke compliance exceptions."),
+        ("hr:service-breaks:read", "View an employee's recorded service breaks."),
+        ("hr:service-breaks:write", "Record and close an employee's service breaks."),
+        ("hr:workflows:manage", "Configure Generic Workflow Engine definitions, reassign steps, and trigger SLA evaluation."),
+        ("hr:workflows:access", "Decide workflow steps assigned to you, delegate your approvals, and view your pending approvals."),
+        ("hr:business-rules:manage", "Configure Business Rule Engine definitions."),
+        ("hr:integration-hub:read", "View the Integration Hub message log (event-driven HR integration audit trail, spec §137)."),
+        ("hr:facility-bank-accounts:read", "View facility bank accounts (spec §129 multi-hospital bank account variance)."),
+        ("hr:facility-bank-accounts:write", "Create, update, and activate/deactivate facility bank accounts."),
+        ("hr:numbering-sequences:read", "View numbering sequences (spec §129 auto-numbering for employee/requisition/payroll batch numbers)."),
+        ("hr:numbering-sequences:write", "Create, update, and activate/deactivate numbering sequences."),
+        ("hr:end-of-service-policies:read", "View end-of-service policies (spec §130 configurable gratuity days-per-year)."),
+        ("hr:end-of-service-policies:write", "Create, update, and activate/deactivate end-of-service policies."),
+        ("hr:work-authorizations:read", "View work authorizations (visas, work permits, residency permits) for international employees."),
+        ("hr:work-authorizations:write", "Create, renew, and revoke work authorizations."),
+        ("hr:committees:read", "View committees, their members, meetings, and recorded decisions."),
+        ("hr:committees:write", "Manage committees and members, schedule/hold/cancel meetings, record attendance, and record decisions."),
+        ("hr:surveys:read", "View surveys, their questions, and aggregated (and, where not anonymous, individual) results."),
+        ("hr:surveys:write", "Create, publish, and close surveys."),
+        ("hr:surveys:respond", "Submit a response to an open survey.")
     ];
 
     private static readonly (string Code, string Description)[] InventoryPermissions =
@@ -301,7 +346,8 @@ public static class IdentitySeeder
         ("inventory:cycle-counts:read", "View cycle counts."),
         ("inventory:cycle-counts:write", "Create and manage the cycle counting workflow."),
         ("inventory:issues:read", "View the issue/consumption history report."),
-        ("inventory:dashboard:read", "View inventory dashboard analytics (top consumed items, consumption trend, stock movement by warehouse).")
+        ("inventory:dashboard:read", "View inventory dashboard analytics (top consumed items, consumption trend, stock movement by warehouse)."),
+        ("inventory:integration:read", "View the integration diagnostics: outbox backlog, failed events, and external process references.")
     ];
 
     private static readonly (string Code, string Description)[] AuditLogPermissions =
@@ -310,6 +356,20 @@ public static class IdentitySeeder
     ];
 
     private const string AdministratorRoleName = "Administrator";
+
+    /// <summary>
+    /// Baseline self-service roles (spec §90/§91). Kept separate from the single "Administrator"
+    /// role-holds-everything shape used everywhere else in this codebase so ESS/MSS access can be
+    /// granted broadly without also granting the full underlying admin permission for every module
+    /// ESS/MSS composes -- see the Phase 13 roadmap note on why a role (not a bespoke grant mechanism)
+    /// is the cleanest fit for "every authenticated user with a linked employee should have this."
+    /// "Manager" includes every ESS permission too, since a manager is also an employee.
+    /// </summary>
+    private static readonly (string Name, string Description, string[] PermissionCodes)[] BaselineRoles =
+    [
+        ("Employee", "Baseline self-service access for every employee with a linked account.", ["module:hr", "hr:ess:access", "hr:workflows:access"]),
+        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access", "hr:workflows:access"])
+    ];
 
     public static async Task SeedAsync(
         ApplicationDbContext dbContext,
@@ -348,9 +408,63 @@ public static class IdentitySeeder
         foreach (var permission in allPermissions)
             administrator.AddPermission(permission);
 
+        var permissionsByCode = allPermissions.ToDictionary(p => p.Code);
+
+        foreach (var (name, description, permissionCodes) in BaselineRoles)
+        {
+            var role = await dbContext.Roles
+                .Include(r => r.Permissions)
+                .FirstOrDefaultAsync(r => r.Name == name, cancellationToken);
+
+            if (role is null)
+            {
+                role = Role.Create(name, description);
+                dbContext.Roles.Add(role);
+            }
+
+            foreach (var code in permissionCodes)
+            {
+                if (permissionsByCode.TryGetValue(code, out var permission))
+                    role.AddPermission(permission);
+            }
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        await SeedDefaultNumberingSequencesAsync(dbContext, cancellationToken);
+
         await SeedBootstrapAdminAsync(dbContext, passwordHasher, configuration, administrator, logger, cancellationToken);
+    }
+
+    private static readonly (NumberingSequenceType Type, string Prefix, int Padding)[] DefaultNumberingSequences =
+    [
+        (NumberingSequenceType.EmployeeNumber, "EMP-", 5),
+        (NumberingSequenceType.RequisitionNumber, "REQ-", 5),
+        (NumberingSequenceType.PayrollBatchNumber, "BATCH-", 5)
+    ];
+
+    /// <summary>
+    /// Spec §129 "Numbering Sequences" -- a company-wide (FacilityId null) default for each of the three
+    /// numbered fields this phase made optional (Employee/Requisition/PayrollBankBatch), so a fresh dev
+    /// environment doesn't immediately hit "no numbering sequence configured" the first time a caller omits
+    /// the number. Idempotent like every other block in this seeder: only adds what's missing.
+    /// </summary>
+    private static async Task SeedDefaultNumberingSequencesAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var existingTypes = await dbContext.NumberingSequences
+            .Where(s => s.FacilityId == null)
+            .Select(s => s.SequenceType)
+            .ToListAsync(cancellationToken);
+
+        var missing = DefaultNumberingSequences.Where(d => !existingTypes.Contains(d.Type)).ToList();
+
+        if (missing.Count == 0)
+            return;
+
+        foreach (var (type, prefix, padding) in missing)
+            dbContext.NumberingSequences.Add(NumberingSequence.Create(null, type, prefix, padding));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

@@ -1,0 +1,38 @@
+.integration-hub-page__row {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
+.integration-hub-page__detail-row td {
+  white-space: normal;
+  background: var(--gl-color-surface);
+}
+
+.integration-hub-page__payload {
+  margin: 0;
+  padding: var(--gl-space-3);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font-family: var(--gl-font-family-mono, monospace);
+  font-size: var(--gl-font-size-sm);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.integration-hub-page__pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gl-space-4);
+}
+
+.integration-hub-page__pager-label {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}

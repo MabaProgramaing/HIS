@@ -57,8 +57,8 @@ import { PayrollRunService } from './payroll-runs.service';
               </label>
 
               <div class="eval-page__row">
-                <gl-input label="Pay Period Start" type="text" placeholder="YYYY-MM-DD" formControlName="payPeriodStart" [required]="true" />
-                <gl-input label="Pay Period End" type="text" placeholder="YYYY-MM-DD" formControlName="payPeriodEnd" [required]="true" />
+                <gl-input label="Pay Period Start" type="date" placeholder="YYYY-MM-DD" formControlName="payPeriodStart" [required]="true" />
+                <gl-input label="Pay Period End" type="date" placeholder="YYYY-MM-DD" formControlName="payPeriodEnd" [required]="true" />
               </div>
 
               <label class="master-data-page__field" for="run-adjusts">

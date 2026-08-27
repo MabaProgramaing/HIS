@@ -15,7 +15,7 @@ public sealed class CreateWorkflowDefinitionCommandHandler(
     {
         var code = request.Code.Trim().ToLowerInvariant();
 
-        var codeTaken = await dbContext.WorkflowDefinitions.AsNoTracking()
+        var codeTaken = await dbContext.PlatformWorkflowDefinitions.AsNoTracking()
             .AnyAsync(d => d.Code == code, cancellationToken);
         if (codeTaken)
             return Result.Failure<Guid>(Error.Conflict(

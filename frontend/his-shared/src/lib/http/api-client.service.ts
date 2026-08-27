@@ -17,12 +17,13 @@ function toHttpParams(params?: Record<string, ApiParamValue>): HttpParams {
     }
 
     if (Array.isArray(value)) {
-      for (const item of value as readonly string[]) {
+      for (const item of value) {
         httpParams = httpParams.append(key, item);
       }
-    } else {
-      httpParams = httpParams.set(key, value as string | number | boolean);
+      continue;
     }
+
+    httpParams = httpParams.set(key, value as string | number | boolean);
   }
 
   return httpParams;

@@ -29,7 +29,7 @@ public sealed class AddWorkflowTaskCommentCommandHandler(
             task.Id, task.WorkflowInstanceId, currentUser.UserId.Value, request.Text);
         await unitOfWork.Repository<WorkflowTaskComment>().AddAsync(comment, cancellationToken);
 
-        var correlationId = await dbContext.WorkflowInstances.AsNoTracking()
+        var correlationId = await dbContext.PlatformWorkflowInstances.AsNoTracking()
             .Where(i => i.Id == task.WorkflowInstanceId)
             .Select(i => i.CorrelationId)
             .FirstAsync(cancellationToken);

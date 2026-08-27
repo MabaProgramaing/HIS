@@ -78,7 +78,7 @@ import { GoalService } from './goals.service';
                 <gl-input label="Baseline" formControlName="baseline" placeholder="optional" />
                 <gl-input label="Weight" type="number" formControlName="weight" [required]="true" />
               </div>
-              <gl-input label="Due Date" formControlName="dueDate" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Due Date" formControlName="dueDate" [required]="true" placeholder="YYYY-MM-DD" />
 
               <div class="master-data-page__form-actions">
                 <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Goal</gl-button>

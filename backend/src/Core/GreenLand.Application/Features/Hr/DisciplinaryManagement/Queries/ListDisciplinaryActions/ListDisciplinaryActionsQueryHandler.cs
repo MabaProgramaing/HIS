@@ -31,6 +31,8 @@ public sealed class ListDisciplinaryActionsQueryHandler(IApplicationDbContext db
                 a.AppealOutcome == null ? null : a.AppealOutcome.ToString(),
                 a.AppealNotes,
                 a.AppealResolvedAt,
+                a.AcknowledgedBy,
+                a.AcknowledgedAt,
                 a.CreatedAt))
             .ToListAsync(cancellationToken);
 

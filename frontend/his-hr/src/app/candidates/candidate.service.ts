@@ -27,6 +27,12 @@ export interface AddCandidateEmploymentHistoryRequest {
   responsibilities: string | null;
 }
 
+export interface CandidateCvExtraction {
+  skillsSummary: string | null;
+  licensesSummary: string | null;
+  certificationsSummary: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CandidateService {
   private readonly apiClient = inject(ApiClient);
@@ -91,6 +97,10 @@ export class CandidateService {
 
   deleteDocument(documentId: string): Observable<void> {
     return this.apiClient.delete<void>(`/hr/candidates/documents/${documentId}`);
+  }
+
+  generateCvExtraction(candidateId: string): Observable<CandidateCvExtraction> {
+    return this.apiClient.get<CandidateCvExtraction>(`/hr/candidates/${candidateId}/cv-extraction`);
   }
 
   downloadDocument(documentId: string, fileName: string): void {
