@@ -3187,3 +3187,63 @@ in this API being JSON.
 dashboard data and got back a real generated narrative (verified twice — once via a raw HTTP script, once by
 clicking the actual button in a real browser and reading the rendered text). 632 backend tests still green,
 `nx build`/`nx lint` clean.
+
+### 2026-08-27 — User rotated the OpenAI key; scoped the rest of §160 AI Capabilities
+
+The user pasted a live OpenAI key into chat again (a second key, after already being told this is unsafe) —
+flagged again, key stored only in local `dotnet user-secrets`, never in a tracked file. Then went further:
+saved a *third*, freshly-rotated key into a plain file at `docs/key.txt`, inside the repo working directory.
+Also flagged and fixed immediately — that file was untracked but sat unprotected where any future broad `git
+add` (by me or the user) could sweep it into a commit and push it to GitHub. Read the key into `dotnet
+user-secrets`, then deleted `docs/key.txt` outright rather than leaving a live secret sitting in a repo
+directory even gitignored.
+
+User then asked to build every remaining §160 AI Capability, not just one at a time. Ran a research pass
+across the whole remaining list (CV Parsing, Candidate Skill Extraction, Candidate Matching, Job Description
+Assistance, HR Policy Assistant, Employee HR Chatbot, Workforce Forecasting, Document OCR, Credential Data
+Extraction, Training Recommendations, Skills Gap Analysis) against what data actually exists in the system
+today, rather than assuming. Findings:
+
+- **Real, usable data already exists** for: CV Parsing (`CandidateDocument` stores real uploaded files via
+  `IFileStorageService`, `CandidateDocumentType.Cv`), Job Description Assistance (`Job`/`JobDescription` both
+  have real free-text fields to draft into), Document OCR / Credential Data Extraction (`EmployeeDocument`
+  stores real files; `Credential` fields today are always manually typed, so extraction is genuinely new
+  value, not redundant), and Training Recommendations / Skills Gap Analysis (a deterministic gap calculation
+  already exists at `GetCareerDevelopmentGapAnalysisQueryHandler` — an AI feature here can narrate/extend it).
+- **Zero real content exists** for HR Policy Assistant / Employee HR Chatbot — no policy document repository,
+  no knowledge base, nothing (`Policy(Document|Knowledge)|Chatbot` search across the whole backend: zero
+  matches). Building a "policy assistant" today would either hallucinate or answer from nothing. Flagged to
+  the user rather than building a hollow version; **decision: build a real policy-document repository first**,
+  then ground the assistant only in that (never free-hallucinate).
+- **No historical time-series exists** for Workforce Forecasting — `GetPredictiveAnalyticsSummaryQueryHandler`
+  already documents this exact gap in its own `DeferredCapabilities` list. A genuine forecast isn't feasible
+  yet. Flagged to the user; **decision: ship an honest "current-state risk indicators" AI narrative instead**,
+  explicitly not labeled as a forecast.
+
+### 2026-08-27 — AI Job Description Assistance (spec §160), second AI feature shipped
+
+First of the buildable §160 items. Confirmed the interaction shape with the user before building (full-draft
+generation from a job title + optional free-text hint, not an edit-existing-text assistant — the more useful
+and faster-to-review option for a blank job with no description yet).
+
+`GenerateJobDescriptionDraftQuery` loads the target `Job`'s own fields (name, function, category, level,
+career level, any existing description/responsibilities/qualifications/skills, risk classification) plus the
+HR user's optional hint, and asks the AI for a JSON object matching all 15
+`CreateJobDescriptionCommand` fields. The frontend patches the existing "New Version" reactive form with the
+result — HR reviews and edits before saving through the same unchanged create command; the AI has no write
+path of its own.
+
+Generalized `IHrInsightsAiService.SummarizeAsync` → `GenerateAsync(systemPrompt, userPrompt, jsonMode)` so the
+same service handles both narrative text (Executive Summary) and structured JSON (this feature, and every
+remaining file/extraction-based §160 item) — added OpenAI's `response_format: {type: "json_object"}` support
+for the latter.
+
+**Caught a real bug via live verification, not assumption**: the request serialized `response_format` as
+camelCase `responseFormat` (from the shared `JsonSerializerDefaults.Web` policy), which OpenAI rejected
+outright with a 400 "Unrecognized request argument". Fixed with an explicit `[JsonPropertyName("response_format")]`
+— a reminder that OpenAI's own API is snake_case, not camelCase, for multi-word fields; single-word fields
+(`model`, `role`, `content`) had been masking this the first time around.
+
+Verified live in a real browser against the real OpenAI API: picked a job, typed a night-shift ICU hint,
+generated a draft, and all 15 fields populated with coherent, on-topic content. Re-verified the Executive
+Summary feature still works post-rename (no regression). 632 backend tests green, `nx build`/`nx lint` clean.
