@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -24,6 +24,7 @@ import { SupplierService } from './supplier.service';
     MessageModule,
     TagModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -45,7 +46,7 @@ import { SupplierService } from './supplier.service';
         } @else if (scorecard(); as scorecard) {
           <header class="supplier-scorecard__header">
             <div>
-              <h1>{{ scorecard.supplierName }}</h1>
+              <h1>{{ scorecard.supplierName | localizedName: scorecard.supplierArabicName }}</h1>
               <p class="supplier-scorecard__subtitle">{{ scorecard.supplierCode }} — {{ 'supplierScorecard.subtitleSuffix' | translate }}</p>
             </div>
             <div class="supplier-scorecard__overall">

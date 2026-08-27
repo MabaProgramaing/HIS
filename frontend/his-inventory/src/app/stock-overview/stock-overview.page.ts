@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -32,6 +32,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     SelectModule,
     TableModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -88,8 +89,8 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           <ng-template #body let-line>
             <tr>
               <td class="stock-overview__code">{{ line.itemCode }}</td>
-              <td>{{ line.itemName }}</td>
-              <td>{{ line.warehouseCode }} — {{ line.warehouseName }}</td>
+              <td>{{ line.itemName | localizedName: line.itemArabicName }}</td>
+              <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
               <td class="stock-overview__qty-col">{{ line.quantityOnHand }}</td>
             </tr>
           </ng-template>

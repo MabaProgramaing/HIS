@@ -39,7 +39,7 @@ public sealed class ListPurchaseOrdersQueryHandler(IApplicationDbContext dbConte
             .Take(pageSize + 1)
             .Join(dbContext.Suppliers.AsNoTracking(), p => p.SupplierId, s => s.Id, (p, s) => new { p, s })
             .Join(dbContext.Warehouses.AsNoTracking(), x => x.p.WarehouseId, w => w.Id, (x, w) => new PurchaseOrderSummaryDto(
-                x.p.Id, x.p.Number, x.s.Name, w.Name, x.p.Status, x.p.CreatedAt))
+                x.p.Id, x.p.Number, x.s.Name, x.s.ArabicName, w.Name, w.ArabicName, x.p.Status, x.p.CreatedAt))
             .ToListAsync(cancellationToken);
 
         var hasMore = orders.Count > pageSize;

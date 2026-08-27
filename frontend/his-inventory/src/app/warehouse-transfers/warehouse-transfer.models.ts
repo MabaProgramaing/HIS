@@ -5,6 +5,7 @@ export interface WarehouseTransferLine {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   quantity: number;
 }
 
@@ -13,8 +14,10 @@ export interface WarehouseTransfer {
   number: string;
   sourceWarehouseId: string;
   sourceWarehouseName: string;
+  sourceWarehouseArabicName: string | null;
   destinationWarehouseId: string;
   destinationWarehouseName: string;
+  destinationWarehouseArabicName: string | null;
   status: WarehouseTransferStatus;
   referenceNumber: string | null;
   createdAt: string;
@@ -25,7 +28,9 @@ export interface WarehouseTransferSummary {
   id: string;
   number: string;
   sourceWarehouseName: string;
+  sourceWarehouseArabicName: string | null;
   destinationWarehouseName: string;
+  destinationWarehouseArabicName: string | null;
   status: WarehouseTransferStatus;
   referenceNumber: string | null;
   createdAt: string;

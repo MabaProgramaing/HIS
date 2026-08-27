@@ -36,7 +36,7 @@ public sealed class ListWarehouseTransfersQueryHandler(IApplicationDbContext dbC
             .Take(pageSize + 1)
             .Join(dbContext.Warehouses.AsNoTracking(), t => t.SourceWarehouseId, w => w.Id, (t, source) => new { t, source })
             .Join(dbContext.Warehouses.AsNoTracking(), x => x.t.DestinationWarehouseId, w => w.Id, (x, destination) => new WarehouseTransferSummaryDto(
-                x.t.Id, x.t.Number, x.source.Name, destination.Name, x.t.Status, x.t.ReferenceNumber, x.t.CreatedAt))
+                x.t.Id, x.t.Number, x.source.Name, x.source.ArabicName, destination.Name, destination.ArabicName, x.t.Status, x.t.ReferenceNumber, x.t.CreatedAt))
             .ToListAsync(cancellationToken);
 
         var hasMore = transfers.Count > pageSize;

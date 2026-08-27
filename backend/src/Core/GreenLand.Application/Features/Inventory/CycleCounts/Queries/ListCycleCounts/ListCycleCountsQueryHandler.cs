@@ -35,7 +35,7 @@ public sealed class ListCycleCountsQueryHandler(IApplicationDbContext dbContext)
             .OrderByDescending(c => c.Id)
             .Take(pageSize + 1)
             .Join(dbContext.Warehouses.AsNoTracking(), c => c.WarehouseId, w => w.Id, (c, warehouse) => new CycleCountSummaryDto(
-                c.Id, c.Number, c.WarehouseId, warehouse.Name, c.ScheduledDate, c.Status, c.Lines.Count, c.CreatedAt))
+                c.Id, c.Number, c.WarehouseId, warehouse.Name, warehouse.ArabicName, c.ScheduledDate, c.Status, c.Lines.Count, c.CreatedAt))
             .ToListAsync(cancellationToken);
 
         var hasMore = cycleCounts.Count > pageSize;

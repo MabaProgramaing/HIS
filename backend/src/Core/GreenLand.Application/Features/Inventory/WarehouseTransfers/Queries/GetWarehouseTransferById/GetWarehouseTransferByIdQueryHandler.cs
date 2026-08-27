@@ -30,34 +30,36 @@ public sealed class GetWarehouseTransferByIdQueryHandler(IApplicationDbContext d
         if (transfer is null)
             return Result.Failure<WarehouseTransferDto>(Error.NotFound("WarehouseTransfer.NotFound", $"Warehouse transfer '{request.Id}' was not found."));
 
-        var sourceWarehouseName = await dbContext.Warehouses.AsNoTracking()
+        var sourceWarehouse = await dbContext.Warehouses.AsNoTracking()
             .Where(w => w.Id == transfer.SourceWarehouseId)
-            .Select(w => w.Name)
+            .Select(w => new { w.Name, w.ArabicName })
             .FirstAsync(cancellationToken);
 
-        var destinationWarehouseName = await dbContext.Warehouses.AsNoTracking()
+        var destinationWarehouse = await dbContext.Warehouses.AsNoTracking()
             .Where(w => w.Id == transfer.DestinationWarehouseId)
-            .Select(w => w.Name)
+            .Select(w => new { w.Name, w.ArabicName })
             .FirstAsync(cancellationToken);
 
         var itemIds = transfer.Lines.Select(l => l.ItemId).ToList();
 
         var items = await dbContext.Items.AsNoTracking()
             .Where(i => itemIds.Contains(i.Id))
-            .Select(i => new { i.Id, i.Code, i.Name })
+            .Select(i => new { i.Id, i.Code, i.Name, i.ArabicName })
             .ToDictionaryAsync(i => i.Id, cancellationToken);
 
         var lineDtos = transfer.Lines
-            .Select(l => new WarehouseTransferLineDto(l.Id, l.ItemId, items[l.ItemId].Code, items[l.ItemId].Name, l.Quantity))
+            .Select(l => new WarehouseTransferLineDto(l.Id, l.ItemId, items[l.ItemId].Code, items[l.ItemId].Name, items[l.ItemId].ArabicName, l.Quantity))
             .ToList();
 
         var dto = new WarehouseTransferDto(
             transfer.Id,
             transfer.Number,
             transfer.SourceWarehouseId,
-            sourceWarehouseName,
+            sourceWarehouse.Name,
+            sourceWarehouse.ArabicName,
             transfer.DestinationWarehouseId,
-            destinationWarehouseName,
+            destinationWarehouse.Name,
+            destinationWarehouse.ArabicName,
             transfer.Status,
             transfer.ReferenceNumber,
             transfer.CreatedAt,

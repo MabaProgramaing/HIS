@@ -146,5 +146,31 @@ public class GetStockOverviewQueryHandlerTests : IDisposable
         Assert.Equal(25m, result.Value.Single(l => l.WarehouseId == otherWarehouse.Id).QuantityOnHand);
     }
 
+    [Fact]
+    public async Task Handle_ProjectsItemAndWarehouseArabicNames()
+    {
+        var category = ItemCategory.Create("CAT-AR", "Cat AR");
+        var uom = UnitOfMeasure.Create("BX", "Box");
+        var item = Item.Create("ITEM-AR", "Arabic Item", category.Id, uom.Id, arabicName: "الصنف");
+        var warehouse = Warehouse.Create("WH-AR", "Arabic Warehouse", arabicName: "المخزن");
+        _fixture.DbContext.ItemCategories.Add(category);
+        _fixture.DbContext.UnitsOfMeasure.Add(uom);
+        _fixture.DbContext.Items.Add(item);
+        _fixture.DbContext.Warehouses.Add(warehouse);
+        _fixture.DbContext.SaveChanges();
+
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        Assert.True((await handler.Handle(
+            new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, item.Id, warehouse.Id, 3m, null, null, null),
+            CancellationToken.None)).IsSuccess);
+
+        var result = await CreateHandler().Handle(new GetStockOverviewQuery(null, warehouse.Id), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var line = Assert.Single(result.Value);
+        Assert.Equal("الصنف", line.ItemArabicName);
+        Assert.Equal("المخزن", line.WarehouseArabicName);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

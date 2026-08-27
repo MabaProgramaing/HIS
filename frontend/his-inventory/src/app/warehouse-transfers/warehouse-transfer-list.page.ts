@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -35,6 +35,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
     TableModule,
     TagModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -103,8 +104,8 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             <ng-template #body let-transfer>
               <tr (click)="open(transfer)" class="warehouse-transfer-list__row">
                 <td>{{ transfer.number }}</td>
-                <td>{{ transfer.sourceWarehouseName }}</td>
-                <td>{{ transfer.destinationWarehouseName }}</td>
+                <td>{{ transfer.sourceWarehouseName | localizedName: transfer.sourceWarehouseArabicName }}</td>
+                <td>{{ transfer.destinationWarehouseName | localizedName: transfer.destinationWarehouseArabicName }}</td>
                 <td>{{ transfer.referenceNumber || '—' }}</td>
                 <td>
                   <p-tag

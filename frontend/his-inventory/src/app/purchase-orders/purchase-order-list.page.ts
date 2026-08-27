@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -43,6 +43,7 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
     TableModule,
     TagModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -129,8 +130,8 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
             <ng-template #body let-order>
               <tr (click)="open(order)" class="purchase-order-list__row">
                 <td>{{ order.number }}</td>
-                <td>{{ order.supplierName }}</td>
-                <td>{{ order.warehouseName }}</td>
+                <td>{{ order.supplierName | localizedName: order.supplierArabicName }}</td>
+                <td>{{ order.warehouseName | localizedName: order.warehouseArabicName }}</td>
                 <td><p-tag [severity]="severity(order.status)" [value]="statusLabel(order.status)" /></td>
                 <td>{{ order.createdAt | date: 'short' }}</td>
               </tr>

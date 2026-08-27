@@ -51,7 +51,7 @@ public sealed class GetTopConsumedItemsQueryHandler(IApplicationDbContext dbCont
 
         var itemsById = await dbContext.Items.AsNoTracking()
             .Where(i => itemIds.Contains(i.Id))
-            .Select(i => new { i.Id, i.Code, i.Name })
+            .Select(i => new { i.Id, i.Code, i.Name, i.ArabicName })
             .ToDictionaryAsync(i => i.Id, cancellationToken);
 
         var ranked = totalsByItem
@@ -62,7 +62,7 @@ public sealed class GetTopConsumedItemsQueryHandler(IApplicationDbContext dbCont
             .Select((t, index) =>
             {
                 var item = itemsById[t.ItemId];
-                return new TopConsumedItemDto(index + 1, item.Id, item.Code, item.Name, t.TotalQuantityIssued);
+                return new TopConsumedItemDto(index + 1, item.Id, item.Code, item.Name, item.ArabicName, t.TotalQuantityIssued);
             })
             .ToList();
 

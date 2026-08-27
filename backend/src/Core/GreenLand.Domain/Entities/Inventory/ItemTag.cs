@@ -12,13 +12,15 @@ public sealed class ItemTag : AuditableEntity
 {
     public string Name { get; private set; } = null!;
 
+    public string? ArabicName { get; private set; }
+
     public bool IsActive { get; private set; }
 
     private ItemTag()
     {
     }
 
-    public static ItemTag Create(string name)
+    public static ItemTag Create(string name, string? arabicName = null)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Tag name is required.", nameof(name));
@@ -26,16 +28,18 @@ public sealed class ItemTag : AuditableEntity
         return new ItemTag
         {
             Name = name.Trim(),
+            ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim(),
             IsActive = true
         };
     }
 
-    public void Update(string name)
+    public void Update(string name, string? arabicName)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Tag name is required.", nameof(name));
 
         Name = name.Trim();
+        ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim();
     }
 
     public void Deactivate() => IsActive = false;

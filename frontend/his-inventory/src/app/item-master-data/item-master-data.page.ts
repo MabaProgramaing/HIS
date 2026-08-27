@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -38,6 +38,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
     TabsModule,
     TagModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -148,7 +149,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                   <ng-template #body let-category>
                     <tr>
                       <td class="master-data-page__code">{{ category.code }}</td>
-                      <td>{{ category.name }}</td>
+                      <td>{{ category.name | localizedName: category.arabicName }}</td>
                       <td class="master-data-page__arabic gl-rtl-field">{{ category.arabicName || '—' }}</td>
                       <td>
                         <p-tag
@@ -271,7 +272,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                   <ng-template #body let-uom>
                     <tr>
                       <td class="master-data-page__code">{{ uom.code }}</td>
-                      <td>{{ uom.name }}</td>
+                      <td>{{ uom.name | localizedName: uom.arabicName }}</td>
                       <td class="master-data-page__arabic gl-rtl-field">{{ uom.arabicName || '—' }}</td>
                       <td>
                         <p-tag
@@ -330,6 +331,11 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                     <input pInputText formControlName="name" [placeholder]="'itemMasterData.tagNamePlaceholder' | translate" />
                   </label>
 
+                  <label class="master-data-page__field">
+                    {{ 'common.arabicName' | translate }}
+                    <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="مستلزمات جراحية" />
+                  </label>
+
                   <div class="master-data-page__form-actions">
                     @if (editingTagId()) {
                       <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="tagDialogVisible.set(false)" />
@@ -375,6 +381,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                   <ng-template #header>
                     <tr>
                       <th>{{ 'common.name' | translate }}</th>
+                      <th>{{ 'common.arabicName' | translate }}</th>
                       <th>{{ 'common.status' | translate }}</th>
                       <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
@@ -382,6 +389,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                   <ng-template #body let-tag>
                     <tr>
                       <td>{{ tag.name }}</td>
+                      <td class="master-data-page__arabic gl-rtl-field">{{ tag.arabicName || '—' }}</td>
                       <td>
                         <p-tag
                           [severity]="tag.isActive ? 'success' : 'secondary'"
@@ -469,6 +477,7 @@ export class ItemMasterDataPage {
 
   protected readonly tagForm = this.formBuilder.nonNullable.group({
     name: ['', Validators.required],
+    arabicName: [''],
   });
 
   constructor() {
@@ -543,7 +552,7 @@ export class ItemMasterDataPage {
 
   protected startEditTag(tag: ItemTag): void {
     this.editingTagId.set(tag.id);
-    this.tagForm.patchValue({ name: tag.name });
+    this.tagForm.patchValue({ name: tag.name, arabicName: tag.arabicName ?? '' });
     this.tagDialogVisible.set(true);
   }
 
@@ -626,8 +635,8 @@ export class ItemMasterDataPage {
     this.creatingTag.set(true);
 
     const request$: Observable<unknown> = editingId
-      ? this.itemService.updateTag(editingId, { name: value.name })
-      : this.itemService.createTag({ name: value.name }, crypto.randomUUID());
+      ? this.itemService.updateTag(editingId, { name: value.name, arabicName: value.arabicName || null })
+      : this.itemService.createTag({ name: value.name, arabicName: value.arabicName || null }, crypto.randomUUID());
 
     request$.subscribe({
       next: () => {

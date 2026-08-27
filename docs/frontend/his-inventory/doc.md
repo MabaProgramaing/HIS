@@ -1,6 +1,112 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (Third Roadmap Phase 41 closeout)_
+_Last updated: 2026-08-27 (Phase 43: development inventory demo seeder)_
+
+## Session Handoff (2026-08-26) — read this section first, it supersedes the 2026-08-24 one below
+
+A fresh session should read ONLY this section plus whatever it links to — do not re-read the full
+3000+ line history below unless you need a specific past decision's exact reasoning. This section
+exists so a new session can orient itself in under a minute instead of re-deriving context.
+
+**Repo/branch**: `c:\Users\hamza\source\HIS` (Windows), remote `https://github.com/AbdelrhmanFrehat/HIS.git`,
+work branch `7mza`. As of this writing, `7mza` HEAD = `origin/7mza` HEAD = `f49287b` — fully pushed,
+clean working tree. `main` receives frequent unrelated EMR/HR/Billing work from other
+sessions/contributors — **always `git fetch origin && git merge origin/main --no-edit` before
+starting new work**, then verify with a build before pushing. This has been a routine, safe,
+conflict-free merge every time so far (EMR/HR/Billing never touch `backend/**/Inventory/**` or
+`frontend/his-inventory/**`/`frontend/his-shared/**`'s inventory-relevant pieces) — but always
+re-verify, don't assume.
+
+**What exists**: three completed, fully-shipped roadmaps (36 phases total: 1-12, 13-26, 27-41) took
+inventory from MVP to a genuinely deep, hospital-appropriate module — see the three
+"`## N Roadmap`"/"`## N-Phase Roadmap`" sections below for the full phase-by-phase history if you
+need it. The module now has: full CRUD+lifecycle on every entity (Item, Category, UOM, Warehouse,
+Location, Supplier, PurchaseOrder with Draft-only edit, GoodsReceipt with void, WarehouseTransfer
+with void, CycleCount, Issues); barcode, lot/expiry, bonus-qty/carton conversion; warehouses with
+real depth (type/address/manager) and hospital departments as transfer destinations; a structured
+Issue-Stock consumption-tracking workflow (item/qty/source/destination/lot/expiry/timestamp/who,
+all visible and filterable — this was explicitly the user's most-repeated priority, verified twice
+in dedicated checkpoints); a cross-entity audit log; sequential document numbering; browser-native
+print views; client-side permission-gated buttons; proactive shortage/expiry alerts; Item Tags for
+free-form multi-value search; and full Arabic UI translation (RTL layout + real translated text,
+708 keys, switchable live via a combined language/RTL control in the app shell header).
+
+**What just got fixed (2026-08-26, commit `f49287b`)**: the Arabic translation feature (Phases
+39-40) shipped with every automated test green, but a real user screenshot showed every page
+rendering raw translation KEYS (`dashboard.title`, `nav.items`, etc.) instead of actual text —
+tests never caught it because they mock/stub the translate pipe rather than exercising a real HTTP
+fetch of the JSON catalog. **Root cause**: `frontend/his-shared/src/lib/provide-greenland-shared.ts`
+configured the ngx-translate HTTP loader with an absolute path prefix (`/i18n/`), but every module
+app (his-inventory, his-hr, etc.) is deployed under its own `baseHref` (e.g. `/inventory/`) via this
+same shared provider — an absolute path resolves to the domain root and 404s for every app except
+one hypothetically served at `/`. The pipe doesn't throw on a missing dictionary, it just falls back
+to showing the raw key, which is why lint/test/build all stayed green while the feature was
+completely non-functional in a real browser. **Fix**: changed the prefix to relative (`i18n/`, no
+leading slash) so it resolves against each app's actual base href. Verified by inspecting the
+compiled bundle for the literal string and confirming `en.json`/`ar.json` land at the correct
+relative build-output path.
+
+**Follow-up verification (2026-08-27):** re-verified end-to-end at the HTTP layer, which is the
+exact chain that was broken. Fresh `nx build his-inventory` → served `dist/his-inventory/browser`
+under its real `/inventory/` base href via a static server → `GET /inventory/` = 200 and
+`GET /inventory/i18n/ar.json` = 200 returning real Arabic content (`"save": "حفظ"`); the compiled
+bundle contains `prefix:"i18n/"` (relative). Under the old absolute `/i18n/` this same request
+would have hit `/i18n/ar.json` = 404. Added `provide-greenland-shared.spec.ts` — a regression test
+that exercises the real `TranslateHttpLoader` (not a mocked pipe) and asserts it requests a
+non-absolute `i18n/ar.json`, closing the test-coverage gap that let the original bug ship green.
+Still **no true rendered-browser screenshot** (standing sandbox limitation), but every link in the
+failure chain is now positively verified rather than assumed.
+
+**Where NOT to touch without a real reason**:
+- `frontend/his-shared/src/lib/provide-greenland-shared.ts` — shared across every module app; a
+  change here has app-wide blast radius, not just inventory. The `provideTranslateService(...)`
+  block is fragile against ngx-translate's API surface changing between major versions (confirmed:
+  Phase 39's first attempt guessed at an older, wrong `TranslateHttpLoader` constructor API and it
+  compiled fine in isolation but broke the real build — always read the actual installed package's
+  type definitions before touching this file, never assume an API shape from memory/training data).
+- `frontend/package-lock.json` — this session had a real, confirmed CI incident where a lockfile
+  regenerated with the wrong local npm version (11.6.2) produced a lockfile that looked completely
+  valid but failed `npm ci` on GitHub's actual Linux runner (which uses npm 11.17.0 as of this
+  writing — **check `.github/workflows/deploy.yml`'s `setup-node` step and the runner's actual
+  resolved npm version, don't assume this number stays fixed forever**). If you must touch a
+  `package.json` and regenerate the lockfile: confirm your local `npm --version` matches CI's
+  before running `npm install`, and always follow up with a **real `npm ci` from a clean
+  `node_modules`** (not just `npm install`) as your actual proof it works — `npm install` succeeding
+  is a weaker guarantee and this exact class of bug has already happened twice in this repo.
+- **Never spawn nested agents for code-editing work.** This happened once in this session (Phase
+  39's first attempt spawned 5 concurrent sub-agents to parallelize string extraction across pages)
+  and produced a genuinely broken, internally-inconsistent build that had to be caught, killed, and
+  the entire uncommitted diff discarded. A single **read-only** investigation/audit sub-agent is
+  fine; anything that writes code must be done directly, sequentially, by whoever is doing the work.
+- `GenericRepository<T>`'s `GetByIdAsync`/`Update` tracking mismatch — a real, known, pre-existing,
+  repo-wide bug (not written by any inventory work), explicitly out of scope for this module across
+  all three roadmaps. Don't fix it as a drive-by; if you're touching a handler that seems to
+  interact with it, that's worth flagging, not silently patching.
+- Hard delete — never add it. Every entity in this module uses `IsActive`/soft-deactivate by
+  design, confirmed intentional and audit-appropriate (a hospital inventory system should never
+  lose history). `IsDeleted` on `AuditableEntity` exists but is never set by any Inventory command;
+  that's correct, not a bug to fix.
+
+**Known real gaps still open** (see "## Third Roadmap Known Gaps (Phase 41 Closeout)" below for the
+full, itemized list with reasoning): no real PDF library (print is browser-native `@media print`
+only); no bulk operations (CSV import, bulk tag-assignment, bulk deactivate); backend/API error
+messages are English-only (only frontend static UI chrome got translated); Item Tags are a flat,
+unhierarchical vocabulary; the Issue Stock department-destination picker is optional/hybrid, not
+enforced; no local Postgres/Docker in this dev environment so no migration has ever been applied to
+a live database (all migrations are generated + read-back-verified only); no real rendered-browser
+screenshot exists for ANY feature across all three roadmaps (see "Known Gaps / Blocked" below) —
+every visual claim in this entire doc is build/lint/test/compiled-output verification only, and the
+2026-08-26 i18n bug above is the concrete proof that this gap is real and not just a formality.
+
+**Standing working rules** (all three roadmaps followed these, keep following them): full autonomy,
+don't ask before proceeding on already-scoped work; every command/query implements
+`IRequirePermission`; handlers never open a nested `ExecuteInTransactionAsync` (the pipeline
+`TransactionBehavior` already wraps every command); any `GroupBy`/conditional-`Sum` query must
+`.ToListAsync()` before aggregating in C# (the Npgsql-vs-SQLite translation gap — `SqliteInMemoryFixture`
+tests can pass while the same query 500s against real Postgres if this rule is skipped); real
+`SqliteInMemoryFixture` tests per handler, 3 consecutive `dotnet test` runs for anything touching
+aggregation/ordering/concurrency; no fabricated data — an honest "N/A" beats a fake number; commit
+messages explain WHY not WHAT; push after each verified unit of work, don't batch.
 
 **Third Roadmap: COMPLETE (2026-08-26).** All 15 phases (27-41) of the third roadmap have shipped,
 verified, and been pushed to `7mza`. See "## Third Roadmap Known Gaps (Phase 41 Closeout)"
@@ -42,6 +148,8 @@ Closeout)" section below for why each was added. Phases:
 39. Full Arabic UI translation: i18n infrastructure + extraction (mid-roadmap insertion) — **done, see below**.
 40. Full Arabic UI translation: content + language switch (mid-roadmap insertion) — **done, see below**.
 41. Full regression, migration read-back, and roadmap closeout — **done, see below**.
+42. Arabic-name display everywhere (post-roadmap addition) — **done, see below**.
+43. Development inventory demo seeder (post-roadmap addition) — **done, see below**.
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -303,7 +411,12 @@ the one category of check this whole effort was structurally unable to perform):
 
 The section below is a living tracker, kept up to date as work happens. Everything after "## Full Specification (Reference)" is the original master requirements prompt — an aspirational north-star for the complete enterprise platform, not a sprint backlog. We build real vertical slices against it incrementally; sections of the spec get marked done as their functionality actually ships, not before.
 
-## Session Handoff (2026-08-24) — read this first if you're picking this up cold
+## Session Handoff (2026-08-24) — SUPERSEDED, see the 2026-08-26 handoff at the very top of this file
+
+_Kept for history per this doc's own convention of never deleting a prior status entry. The task
+described immediately below (basic CRUD/filtering completeness) was fully completed by the
+12-Phase, Second, and Third Roadmaps that followed — read the 2026-08-26 handoff at the top of this
+file instead of this one for current state._
 
 The user is switching to a different computer, so this is a durable handoff for a fresh Claude Code session with no memory of prior conversation. Read this whole section, then check "Known Gaps / Blocked" and "Next" below for exact current state.
 
@@ -361,6 +474,68 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 43 (post-roadmap addition, 2026-08-27): Development inventory demo seeder.** Until now the
+  repo had no inventory data seeder at all (only `IdentitySeeder` + `AnatomicalStructureSeeder`), so
+  every dev/QA environment started with an empty module — which is also why every "reports read 0"
+  and "no rendered screenshot" note in this doc exists. Added
+  `backend/src/Infrastructure/GreenLand.Persistence/Seed/InventorySeeder.cs`: idempotent-by-code,
+  seeds a realistic small-hospital catalog — 8 UOMs, 6 categories, 5 item tags, 6 warehouses (main +
+  cold + 4 departmental stores, `IsDepartmentDestination` set on the department ones), 4 locations in
+  the main store, 4 suppliers, and 22 items (meds/consumables/PPE/surgical/lab/cleaning) with
+  lot/expiry flags, reorder points, carton factors and tag assignments. Then posts one
+  `OpeningBalance` ledger row per item into the main store (guarded on "any OpeningBalance already
+  exists for this item+warehouse" so re-runs never double-post) — several items are deliberately
+  seeded below their reorder point so the shortage report isn't empty, and 3 expiry-tracked items
+  get a ~40-day expiry so the expiring-stock report isn't empty. **Every named entity carries a real
+  `ArabicName`** (this was the point — the Phase 42 pipe now has real data to render). Wired into
+  `Program.cs` **guarded behind `app.Environment.IsDevelopment()`** — it is demo data, not reference
+  data, so a real deployment still starts empty. Verified with 4 new `InventorySeederTests` against
+  the `SqliteInMemoryFixture` (catalog populated + all Arabic names non-empty; exactly one opening
+  balance per item; idempotent — second run adds zero rows; at least one item below reorder point).
+  Full backend suite 586 + 598 green. **Not verified against real Postgres** — same standing
+  no-local-Postgres constraint; the seeder adds no schema so there is no migration to read back, and
+  the SQLite-fixture run is the same verification standard used for every handler in this module.
+
+- **Phase 42 (post-roadmap addition, 2026-08-27): Arabic-name display everywhere.** Phases 31/38
+  gave several master-data entities a stored `ArabicName` and captured it in their edit forms, but
+  nothing ever *displayed* it — the UI always showed the English `name`, and transactional list/detail
+  DTOs (PO, GR, transfer, cycle count, ledger, issues, dashboard, reports) carried no Arabic name at
+  all. The user asked for: every entity has a backend Arabic name, and in Arabic mode the UI shows it
+  (falling back to English when unset). Delivered:
+  - **Backend**: added `ItemTag.ArabicName` (+ `AddArabicNameToItemTag` migration, read back and
+    confirmed additive — one nullable `character varying(200)` column, model snapshot diff is exactly
+    that one property, `has-pending-model-changes` clean) and wired it through the ItemTag
+    create/update commands + validators + `ItemTagDto`. Added a nullable `*ArabicName` field beside
+    every denormalized name on ~20 read DTOs (`PurchaseOrderDto`/`Summary`, `GoodsReceiptDto`/`Summary`,
+    `WarehouseTransferDto`/`Summary` incl. line `ItemArabicName`, `CycleCountDto`/`Summary` incl. line,
+    `StockOverviewLineDto`, `IssueLineDto` incl. destination warehouse, `ItemDto.CategoryArabicName` +
+    `ItemTagSummaryDto.ArabicName`, `TopConsumedItemDto`, `WarehouseStockMovementDto`,
+    `ExpiringStockLineDto`, `StockValuationLineDto`, `WarehouseShortageLineDto` +
+    `SuggestedSupplierDto`, `ItemMovementAnalysisDto` + warehouse breakdown, `SupplierScorecardDto`),
+    and updated each query handler's projection to `.Select(... x.ArabicName ...)`. No aggregation
+    logic changed — these are all pure additive projections onto existing joins/dictionaries, so the
+    Npgsql-GroupBy rules were not in play; still ran the inventory test subset 3× byte-identical
+    (Domain 142/142, Application 340/340) plus the full suite (586→594 Application, +8 new assertions).
+  - **Frontend**: new `LocalizedNamePipe` in `his-shared`
+    (`services/language/localized-name.pipe.ts`, exported from the barrel, `pure: false` so it
+    re-renders on language toggle — reads `LanguageService.language()` signal). Takes either a
+    `{name, arabicName}` object or `(name, arabicName)` args; returns the Arabic name in `ar` mode,
+    silently falls back to the English name when it's missing. 4 unit tests. Swapped every
+    name-display site across ~17 inventory pages to `{{ x.name | localizedName: x.arabicName }}`.
+    For the PrimeNG `<p-select optionLabel="name">` pickers (PO/transfer/cycle-count/item forms) and
+    the `` `${code} — ${name}` `` label helpers, added `#item`/`#selectedItem` templates and a
+    per-component `localizedName(entity)` helper (same fallback logic, injects `LanguageService`)
+    since a pipe can't run inside `optionLabel`. Added the `arabicName` field to the ItemTag create
+    form + its list column. `nx build/lint/test` clean on `his-inventory` + `his-shared`.
+  - **Known gaps from this phase**: (1) backend/API *error message* text is still English-only —
+    unchanged, out of scope, same as noted in the Phase 41 closeout. (2) PrimeNG multiselect *chip*
+    labels (selected item tags on the item form / item-list filter) still show the English name — the
+    dropdown options are localized but the compact chips keep `optionLabel="name"`; deemed not worth
+    a custom `#selectedItems` template that would fight PrimeNG's chip layout. (3) No live
+    rendered-browser screenshot (standing sandbox limitation) — verification is build/lint/test +
+    reading the compiled templates. (4) The `ar.json`/`en.json` static-UI catalogs are unchanged;
+    this phase is about *data* names, not UI chrome strings.
 
 - **Phase 41 of the third roadmap: Full regression, migration read-back, and roadmap closeout.**
   No new features — a checkpoint/audit phase, matching Second Roadmap Phase 26's role. **No

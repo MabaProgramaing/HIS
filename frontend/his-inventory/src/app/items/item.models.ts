@@ -1,6 +1,7 @@
 export interface ItemTagSummary {
   id: string;
   name: string;
+  arabicName: string | null;
 }
 
 export interface Item {
@@ -12,6 +13,7 @@ export interface Item {
   barcode: string | null;
   categoryId: string;
   categoryName: string;
+  categoryArabicName: string | null;
   baseUomId: string;
   baseUomCode: string;
   lotTrackingRequired: boolean;
@@ -42,6 +44,7 @@ export interface UnitOfMeasure {
 export interface ItemTag {
   id: string;
   name: string;
+  arabicName: string | null;
   isActive: boolean;
 }
 

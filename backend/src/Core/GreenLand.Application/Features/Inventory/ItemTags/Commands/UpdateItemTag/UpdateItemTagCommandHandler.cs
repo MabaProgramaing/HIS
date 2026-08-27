@@ -26,7 +26,7 @@ public sealed class UpdateItemTagCommandHandler(IUnitOfWork unitOfWork, IApplica
         if (nameTaken)
             return Result.Failure(Error.Conflict("ItemTag.NameTaken", $"Tag name '{name}' is already in use."));
 
-        tag.Update(request.Name);
+        tag.Update(request.Name, request.ArabicName);
 
         repository.Update(tag);
         await unitOfWork.SaveChangesAsync(cancellationToken);

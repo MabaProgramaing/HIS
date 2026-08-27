@@ -2,13 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  PermissionService,
-  PrintableDocumentComponent,
-  ToastService,
-} from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -37,6 +31,7 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
     TagModule,
     PrintableDocumentComponent,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -82,8 +77,8 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
               <tr (click)="open(receipt)" class="goods-receipt-list__row">
                 <td>{{ receipt.number }}</td>
                 <td>{{ receipt.purchaseOrderNumber }}</td>
-                <td>{{ receipt.supplierName }}</td>
-                <td>{{ receipt.warehouseName }}</td>
+                <td>{{ receipt.supplierName | localizedName: receipt.supplierArabicName }}</td>
+                <td>{{ receipt.warehouseName | localizedName: receipt.warehouseArabicName }}</td>
                 <td>{{ receipt.referenceNumber || '—' }}</td>
                 <td>{{ receipt.receivedAt | date: 'short' }}</td>
                 <td>
@@ -147,9 +142,9 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
               <dt>{{ 'goodsReceipts.list.purchaseOrder' | translate }}</dt>
               <dd>{{ receipt.purchaseOrderNumber }}</dd>
               <dt>{{ 'common.supplier' | translate }}</dt>
-              <dd>{{ receipt.supplierName }}</dd>
+              <dd>{{ receipt.supplierName | localizedName: receipt.supplierArabicName }}</dd>
               <dt>{{ 'common.warehouse' | translate }}</dt>
-              <dd>{{ receipt.warehouseName }}</dd>
+              <dd>{{ receipt.warehouseName | localizedName: receipt.warehouseArabicName }}</dd>
               <dt>{{ 'goodsReceipts.list.receivedAt' | translate }}</dt>
               <dd>{{ receipt.receivedAt | date: 'medium' }}</dd>
               <dt>{{ 'warehouseTransfers.detail.reference' | translate }}</dt>

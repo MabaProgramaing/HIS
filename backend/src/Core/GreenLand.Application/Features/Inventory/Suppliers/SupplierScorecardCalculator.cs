@@ -25,7 +25,7 @@ public static class SupplierScorecardCalculator
             suppliersQuery = suppliersQuery.Where(s => supplierIds.Contains(s.Id));
 
         var suppliers = await suppliersQuery
-            .Select(s => new { s.Id, s.Code, s.Name })
+            .Select(s => new { s.Id, s.Code, s.Name, s.ArabicName })
             .ToListAsync(cancellationToken);
 
         if (suppliers.Count == 0)
@@ -146,6 +146,7 @@ public static class SupplierScorecardCalculator
                 supplier.Id,
                 supplier.Code,
                 supplier.Name,
+                supplier.ArabicName,
                 hasAnyActivity,
                 delivery,
                 fulfillment,

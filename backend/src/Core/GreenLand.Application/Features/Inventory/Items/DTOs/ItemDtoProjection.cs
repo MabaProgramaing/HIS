@@ -24,6 +24,7 @@ public static class ItemDtoProjection
                 x.i.Barcode,
                 x.i.CategoryId,
                 x.c.Name,
+                x.c.ArabicName,
                 x.i.BaseUomId,
                 u.Code,
                 x.i.LotTrackingRequired,
@@ -32,5 +33,5 @@ public static class ItemDtoProjection
                 x.i.UnitsPerCarton,
                 x.i.IsActive,
                 x.i.CreatedAt,
-                x.i.Tags.Select(t => new ItemTagSummaryDto(t.Id, t.Name)).ToList()));
+                x.i.Tags.Select(t => new ItemTagSummaryDto(t.Id, t.Name, t.ArabicName)).ToList()));
 }

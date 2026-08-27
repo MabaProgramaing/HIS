@@ -13,6 +13,7 @@ public sealed class ItemTagConfiguration : IEntityTypeConfiguration<ItemTag>
         builder.HasKey(t => t.Id);
 
         builder.Property(t => t.Name).HasMaxLength(200).IsRequired();
+        builder.Property(t => t.ArabicName).HasMaxLength(200);
         builder.Property(t => t.IsActive).IsRequired();
 
         builder.Property(t => t.CreatedAt).IsRequired();

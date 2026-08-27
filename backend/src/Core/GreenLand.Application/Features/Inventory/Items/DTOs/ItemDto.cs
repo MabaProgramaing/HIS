@@ -1,6 +1,6 @@
 namespace GreenLand.Application.Features.Inventory.Items.DTOs;
 
-public sealed record ItemTagSummaryDto(Guid Id, string Name);
+public sealed record ItemTagSummaryDto(Guid Id, string Name, string? ArabicName);
 
 public sealed record ItemDto(
     Guid Id,
@@ -11,6 +11,7 @@ public sealed record ItemDto(
     string? Barcode,
     Guid CategoryId,
     string CategoryName,
+    string? CategoryArabicName,
     Guid BaseUomId,
     string BaseUomCode,
     bool LotTrackingRequired,

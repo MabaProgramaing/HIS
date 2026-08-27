@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -32,6 +32,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     SelectModule,
     TableModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -146,9 +147,9 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                 <td>{{ issue.createdAt | date: 'medium' }}</td>
                 <td>
                   <span class="issues-list__code">{{ issue.itemCode }}</span>
-                  <span class="issues-list__item-name">{{ issue.itemName }}</span>
+                  <span class="issues-list__item-name">{{ issue.itemName | localizedName: issue.itemArabicName }}</span>
                 </td>
-                <td>{{ issue.warehouseCode }} — {{ issue.warehouseName }}</td>
+                <td>{{ issue.warehouseCode }} — {{ issue.warehouseName | localizedName: issue.warehouseArabicName }}</td>
                 <td class="issues-list__qty-col">{{ issue.quantity }}</td>
                 <td>{{ destinationLabel(issue) }}</td>
                 <td>
