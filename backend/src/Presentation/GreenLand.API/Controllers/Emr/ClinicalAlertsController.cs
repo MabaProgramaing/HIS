@@ -48,9 +48,9 @@ public sealed class ClinicalAlertsController(ISender sender) : ControllerBase
     [HttpPut("{id:guid}/override")]
     public async Task<IActionResult> Override(Guid id, [FromBody] OverrideClinicalAlertRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new OverrideClinicalAlertCommand(id, request.Reason), cancellationToken);
+        var result = await sender.Send(new OverrideClinicalAlertCommand(id, request.Reason, request.ReasonItemId), cancellationToken);
         return result.ToActionResult(this);
     }
 }
 
-public sealed record OverrideClinicalAlertRequest(string Reason);
+public sealed record OverrideClinicalAlertRequest(string Reason, Guid? ReasonItemId = null);

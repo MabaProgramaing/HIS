@@ -44,7 +44,8 @@ public sealed class ListClinicalOrdersForPatientQueryHandler(IApplicationDbConte
             .Take(pageSize + 1)
             .Select(o => new ClinicalOrderDto(
                 o.Id, o.PatientId, o.EncounterId, o.OrderType.ToString(), o.Priority.ToString(), o.OrderingProviderId,
-                o.OrderedAt, o.RequestedAt, o.ClinicalIndication, o.Instructions, o.Status.ToString(), o.CancellationReason, o.RelatedDiagnosisId))
+                o.OrderedAt, o.RequestedAt, o.ClinicalIndication, o.Instructions, o.Status.ToString(), o.CancellationReason, o.RelatedDiagnosisId,
+                o.LabTestDefinitionId, o.RadiologyStudyDefinitionId, o.ProcedureDefinitionId, o.OrderableName))
             .ToListAsync(cancellationToken);
 
         var hasMore = orders.Count > pageSize;

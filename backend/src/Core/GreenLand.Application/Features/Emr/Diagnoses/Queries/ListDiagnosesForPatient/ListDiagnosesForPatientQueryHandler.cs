@@ -44,7 +44,8 @@ public sealed class ListDiagnosesForPatientQueryHandler(IApplicationDbContext db
                 d.DiagnosisType.ToString(),
                 d.Status.ToString(),
                 d.ProviderId,
-                d.DiagnosedAt))
+                d.DiagnosedAt,
+                d.DiagnosisDefinitionId))
             .ToListAsync(cancellationToken);
 
         var hasMore = diagnoses.Count > pageSize;

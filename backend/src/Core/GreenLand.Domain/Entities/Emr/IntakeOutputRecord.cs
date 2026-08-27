@@ -12,6 +12,9 @@ public sealed class IntakeOutputRecord : AuditableEntity
 
     public IntakeOutputType Type { get; private set; }
 
+    /// <summary>Coded I/O category ("io-category" catalog, policy §16); <see cref="Category"/> keeps the text snapshot.</summary>
+    public Guid? CategoryItemId { get; private set; }
+
     public string Category { get; private set; } = null!;
 
     public decimal AmountMl { get; private set; }
@@ -27,7 +30,7 @@ public sealed class IntakeOutputRecord : AuditableEntity
     }
 
     public static IntakeOutputRecord Create(
-        Guid patientId, Guid encounterId, IntakeOutputType type, string category, decimal amountMl, Guid recordedBy, DateTimeOffset recordedAt, string? notes = null)
+        Guid patientId, Guid encounterId, IntakeOutputType type, string category, decimal amountMl, Guid recordedBy, DateTimeOffset recordedAt, string? notes = null, Guid? categoryItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -49,6 +52,7 @@ public sealed class IntakeOutputRecord : AuditableEntity
             PatientId = patientId,
             EncounterId = encounterId,
             Type = type,
+            CategoryItemId = categoryItemId,
             Category = category.Trim(),
             AmountMl = amountMl,
             RecordedAt = recordedAt,

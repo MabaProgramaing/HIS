@@ -8,7 +8,7 @@ public sealed record RecordLaboratoryResultCommand(
     Guid PatientId,
     Guid ClinicalOrderId,
     LaboratoryDomain Domain,
-    string TestName,
+    string? TestName,
     string? Panel,
     string? SpecimenInfo,
     DateTimeOffset? CollectedAt,
@@ -21,7 +21,8 @@ public sealed record RecordLaboratoryResultCommand(
     bool CriticalFlag,
     string? Interpretation,
     string? PerformingLaboratory,
-    string? Comments) : ICommand<Result<Guid>>, IRequirePermission
+    string? Comments,
+    Guid? LabTestDefinitionId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:lab-results:write";
 }

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,33 @@ public sealed class CreateReferralCommandHandler(IUnitOfWork unitOfWork, IApplic
         if (!encounterExists)
             return Result.Failure<Guid>(Error.Validation("Referral.InvalidEncounter", "The specified encounter does not exist for this patient."));
 
+        // Structured entry (policy §16): coded specialty and reason resolve the text snapshots.
+        var specialty = request.Specialty;
+        if (request.SpecialtyItemId is { } specialtyItemId)
+        {
+            var resolved = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, specialtyItemId, "specialty", cancellationToken);
+            if (resolved.IsFailure)
+                return Result.Failure<Guid>(resolved.FirstError);
+            specialty = resolved.Value;
+        }
+
+        var reason = request.Reason;
+        if (request.ReasonItemId is { } reasonItemId)
+        {
+            var resolved = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, reasonItemId, "reason-referral", cancellationToken);
+            if (resolved.IsFailure)
+                return Result.Failure<Guid>(resolved.FirstError);
+            reason = resolved.Value;
+        }
+
+        if (string.IsNullOrWhiteSpace(specialty))
+            return Result.Failure<Guid>(Error.Validation("Referral.SpecialtyRequired", "Either a specialty reference or a specialty is required."));
+
+        if (string.IsNullOrWhiteSpace(reason))
+            return Result.Failure<Guid>(Error.Validation("Referral.ReasonRequired", "Either a reason reference or a reason is required."));
+
         Referral referral;
 
         try
@@ -28,15 +56,17 @@ public sealed class CreateReferralCommandHandler(IUnitOfWork unitOfWork, IApplic
                 request.PatientId,
                 request.EncounterId,
                 currentUser.UserId.Value,
-                request.Specialty,
-                request.Reason,
+                specialty,
+                reason,
                 request.Urgency,
                 request.ReferralType,
                 request.Direction,
                 dateTimeProvider.UtcNow,
                 request.ReceivingProviderId,
                 request.DiagnosisId,
-                request.SupportingNotes);
+                request.SupportingNotes,
+                request.SpecialtyItemId,
+                request.ReasonItemId);
         }
         catch (ArgumentException ex)
         {

@@ -42,6 +42,11 @@ public sealed class WoundAssessmentConfiguration : IEntityTypeConfiguration<Woun
         builder.HasOne<AnatomicalStructure>().WithMany().HasForeignKey(w => w.AnatomicalStructureId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(w => w.AssessedBy).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.WoundTypeItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.StageItemId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(w => new { w.PatientId, w.AssessedAt });
         builder.HasIndex(w => w.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

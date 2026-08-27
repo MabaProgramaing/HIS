@@ -6,7 +6,7 @@ namespace GreenLand.Application.Features.Emr.Problems.Commands.AddProblem;
 
 public sealed record AddProblemCommand(
     Guid PatientId,
-    string Description,
+    string? Description,
     ProblemChronicity Chronicity,
     ProblemCertainty Certainty,
     Guid? EncounterId,
@@ -14,7 +14,8 @@ public sealed record AddProblemCommand(
     string? Code,
     string? CodeDisplay,
     DateOnly? OnsetDate,
-    string? Notes) : ICommand<Result<Guid>>, IRequirePermission
+    string? Notes,
+    Guid? DiagnosisDefinitionId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:problems:write";
 }

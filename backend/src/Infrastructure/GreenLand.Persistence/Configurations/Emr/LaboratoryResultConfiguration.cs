@@ -41,6 +41,9 @@ public sealed class LaboratoryResultConfiguration : IEntityTypeConfiguration<Lab
         builder.HasOne<AppUser>().WithMany().HasForeignKey(r => r.CriticalAcknowledgedBy).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<LaboratoryResult>().WithMany().HasForeignKey(r => r.CorrectsResultId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<LabTestDefinition>().WithMany()
+            .HasForeignKey(x => x.LabTestDefinitionId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(r => new { r.PatientId, r.Status });
         builder.HasIndex(r => r.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

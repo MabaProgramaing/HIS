@@ -18,6 +18,9 @@ public sealed class LaboratoryResult : AuditableEntity
 
     public LaboratoryDomain Domain { get; private set; }
 
+    /// <summary>Authoritative test reference (LabTestDefinition, policy §12); <see cref="TestName"/> and <see cref="Unit"/> are display snapshots. Legacy rows predate the catalog.</summary>
+    public Guid? LabTestDefinitionId { get; private set; }
+
     public string TestName { get; private set; } = null!;
 
     public string? Panel { get; private set; }
@@ -79,7 +82,8 @@ public sealed class LaboratoryResult : AuditableEntity
         bool criticalFlag = false,
         string? interpretation = null,
         string? performingLaboratory = null,
-        string? comments = null)
+        string? comments = null,
+        Guid? labTestDefinitionId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -95,6 +99,7 @@ public sealed class LaboratoryResult : AuditableEntity
             PatientId = patientId,
             ClinicalOrderId = clinicalOrderId,
             Domain = domain,
+            LabTestDefinitionId = labTestDefinitionId,
             TestName = testName.Trim(),
             Panel = string.IsNullOrWhiteSpace(panel) ? null : panel.Trim(),
             SpecimenInfo = string.IsNullOrWhiteSpace(specimenInfo) ? null : specimenInfo.Trim(),

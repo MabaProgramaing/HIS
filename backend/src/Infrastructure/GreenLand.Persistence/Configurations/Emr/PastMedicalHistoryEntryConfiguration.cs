@@ -35,6 +35,9 @@ public sealed class PastMedicalHistoryEntryConfiguration : IEntityTypeConfigurat
             .HasForeignKey(e => e.PatientId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<DiagnosisDefinition>().WithMany()
+            .HasForeignKey(x => x.DiagnosisDefinitionId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(e => e.PatientId);
         builder.HasIndex(e => e.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

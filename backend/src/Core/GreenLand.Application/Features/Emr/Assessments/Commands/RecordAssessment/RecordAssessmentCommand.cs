@@ -5,12 +5,13 @@ namespace GreenLand.Application.Features.Emr.Assessments.Commands.RecordAssessme
 
 public sealed record RecordAssessmentCommand(
     Guid PatientId,
-    string AssessmentType,
+    string? AssessmentType,
     string Findings,
     Guid? EncounterId,
     decimal? Score,
     string? Interpretation,
-    string? Notes) : ICommand<Result<Guid>>, IRequirePermission
+    string? Notes,
+    Guid? AssessmentTypeItemId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:assessments:write";
 }

@@ -48,6 +48,9 @@ public sealed class VitalSignsConfiguration : IEntityTypeConfiguration<VitalSign
             .HasForeignKey(v => v.RecordedBy)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.ConsciousnessLevelItemId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(v => new { v.PatientId, v.RecordedAt });
         builder.HasIndex(v => v.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

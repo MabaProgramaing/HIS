@@ -52,14 +52,14 @@ public sealed class ConsultationsController(ISender sender) : ControllerBase
     [HttpPut("{id:guid}/decline")]
     public async Task<IActionResult> Decline(Guid id, [FromBody] ConsultationReasonRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new DeclineConsultationCommand(id, request.Reason), cancellationToken);
+        var result = await sender.Send(new DeclineConsultationCommand(id, request.Reason, request.ReasonItemId), cancellationToken);
         return result.ToActionResult(this);
     }
 
     [HttpPut("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, [FromBody] ConsultationReasonRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new CancelConsultationCommand(id, request.Reason), cancellationToken);
+        var result = await sender.Send(new CancelConsultationCommand(id, request.Reason, request.ReasonItemId), cancellationToken);
         return result.ToActionResult(this);
     }
 }
@@ -68,4 +68,4 @@ public sealed record AcceptConsultationRequest(Guid ConsultantId);
 
 public sealed record CompleteConsultationRequest(string Response, string? Recommendations, string? FollowUpInstructions);
 
-public sealed record ConsultationReasonRequest(string Reason);
+public sealed record ConsultationReasonRequest(string Reason, Guid? ReasonItemId = null);
