@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
+        services.AddScoped<IDocumentTextExtractor, DocumentTextExtractor>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
         services.AddHttpClient<IHrInsightsAiService, OpenAiHrInsightsService>(client =>

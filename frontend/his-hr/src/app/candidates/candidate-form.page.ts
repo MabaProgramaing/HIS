@@ -215,6 +215,12 @@ import { CandidateService } from './candidate.service';
                   </div>
                 }
               </div>
+
+              <div class="contract-form__actions">
+                <gl-button type="button" variant="secondary" [loading]="extractingCv()" (pressed)="extractFromCv()">
+                  Extract Skills from CV with AI
+                </gl-button>
+              </div>
             }
 
             <div class="candidate-form__inline-form">
@@ -256,6 +262,7 @@ export class CandidateFormPage {
   protected readonly education = signal<CandidateEducation[]>([]);
   protected readonly employmentHistory = signal<CandidateEmploymentHistory[]>([]);
   protected readonly documents = signal<CandidateDocument[]>([]);
+  protected readonly extractingCv = signal(false);
   protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);
   protected readonly addingEducation = signal(false);
@@ -577,5 +584,25 @@ export class CandidateFormPage {
 
   protected download(doc: CandidateDocument): void {
     this.candidateService.downloadDocument(doc.id, doc.fileName);
+  }
+
+  protected extractFromCv(): void {
+    if (!this.candidateId) {
+      return;
+    }
+
+    this.extractingCv.set(true);
+
+    this.candidateService.generateCvExtraction(this.candidateId).subscribe({
+      next: (extraction) => {
+        this.form.patchValue(extraction);
+        this.extractingCv.set(false);
+        this.toastService.success('AI extraction complete -- review and edit before saving.');
+      },
+      error: () => {
+        this.toastService.error('Failed to extract skills from CV (make sure a CV document is uploaded).');
+        this.extractingCv.set(false);
+      },
+    });
   }
 }
