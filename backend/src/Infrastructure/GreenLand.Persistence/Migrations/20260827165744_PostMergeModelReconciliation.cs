@@ -226,256 +226,67 @@ namespace GreenLand.Persistence.Migrations
                 table: "PlatformWorkflowDefinitions",
                 newName: "IX_PlatformWorkflowDefinitions_Code");
 
-            migrationBuilder.AddColumn<string>(
-                name: "AddressLine1",
-                schema: "inventory",
-                table: "Warehouses",
-                type: "character varying(200)",
-                maxLength: 200,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "AddressLine2",
-                schema: "inventory",
-                table: "Warehouses",
-                type: "character varying(200)",
-                maxLength: 200,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "ArabicName",
-                schema: "inventory",
-                table: "Warehouses",
-                type: "character varying(300)",
-                maxLength: 300,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "CapacityNotes",
-                schema: "inventory",
-                table: "Warehouses",
-                type: "character varying(500)",
-                maxLength: 500,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "City",
-                schema: "inventory",
-                table: "Warehouses",
-                type: "character varying(100)",
-                maxLength: 100,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<bool>(
-                name: "IsDepartmentDestination",
-                schema: "inventory",
-                table: "Warehouses",
-                type: "boolean",
-                nullable: false,
-                defaultValue: false);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "ManagerContact",
-                schema: "inventory",
-                table: "Warehouses",
-                type: "character varying(150)",
-                maxLength: 150,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "ManagerName",
-                schema: "inventory",
-                table: "Warehouses",
-                type: "character varying(150)",
-                maxLength: 150,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "Region",
-                schema: "inventory",
-                table: "Warehouses",
-                type: "character varying(100)",
-                maxLength: 100,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<int>(
-                name: "Type",
-                schema: "inventory",
-                table: "Warehouses",
-                type: "integer",
-                nullable: false,
-                defaultValue: 1);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "ArabicName",
-                schema: "inventory",
-                table: "WarehouseLocations",
-                type: "character varying(300)",
-                maxLength: 300,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "ArabicName",
-                schema: "inventory",
-                table: "Suppliers",
-                type: "character varying(300)",
-                maxLength: 300,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<decimal>(
-                name: "BonusQuantity",
-                schema: "inventory",
-                table: "PurchaseOrderLines",
-                type: "numeric(18,4)",
-                precision: 18,
-                scale: 4,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<decimal>(
-                name: "UnitCost",
-                schema: "inventory",
-                table: "PurchaseOrderLines",
-                type: "numeric(18,4)",
-                precision: 18,
-                scale: 4,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "ConfidentialityLevel",
-                schema: "emr",
-                table: "Patients",
-                type: "character varying(16)",
-                maxLength: 16,
-                nullable: false,
-                defaultValue: "");
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "Barcode",
-                schema: "inventory",
-                table: "Items",
-                type: "character varying(64)",
-                maxLength: 64,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<decimal>(
-                name: "MinQuantity",
-                schema: "inventory",
-                table: "Items",
-                type: "numeric(18,4)",
-                precision: 18,
-                scale: 4,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<decimal>(
-                name: "UnitsPerCarton",
-                schema: "inventory",
-                table: "Items",
-                type: "numeric(18,4)",
-                precision: 18,
-                scale: 4,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<Guid>(
-                name: "DestinationWarehouseId",
-                schema: "inventory",
-                table: "InventoryTransactions",
-                type: "uuid",
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<DateOnly>(
-                name: "ExpiryDate",
-                schema: "inventory",
-                table: "InventoryTransactions",
-                type: "date",
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "LotNumber",
-                schema: "inventory",
-                table: "InventoryTransactions",
-                type: "character varying(100)",
-                maxLength: 100,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "Status",
-                schema: "inventory",
-                table: "GoodsReceipts",
-                type: "character varying(32)",
-                maxLength: 32,
-                nullable: false,
-                defaultValue: "");
+            
 
-            migrationBuilder.AddColumn<decimal>(
-                name: "BonusQuantity",
-                schema: "inventory",
-                table: "GoodsReceiptLines",
-                type: "numeric(18,4)",
-                precision: 18,
-                scale: 4,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<decimal>(
-                name: "UnitCost",
-                schema: "inventory",
-                table: "GoodsReceiptLines",
-                type: "numeric(18,4)",
-                precision: 18,
-                scale: 4,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "Disposition",
-                schema: "emr",
-                table: "Encounters",
-                type: "character varying(32)",
-                maxLength: 32,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "DispositionNotes",
-                schema: "emr",
-                table: "Encounters",
-                type: "character varying(1000)",
-                maxLength: 1000,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<Guid>(
-                name: "AppUserId",
-                schema: "hr",
-                table: "Employees",
-                type: "uuid",
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<Guid>(
-                name: "EntityId",
-                schema: "shared",
-                table: "AuditEvents",
-                type: "uuid",
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "EntityType",
-                schema: "shared",
-                table: "AuditEvents",
-                type: "character varying(100)",
-                maxLength: 100,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<string>(
-                name: "Facility",
-                schema: "shared",
-                table: "AuditEvents",
-                type: "character varying(300)",
-                maxLength: 300,
-                nullable: true);
+            
 
-            migrationBuilder.AddColumn<Guid>(
-                name: "PatientId",
-                schema: "shared",
-                table: "AuditEvents",
-                type: "uuid",
-                nullable: true);
+            
 
             migrationBuilder.AddPrimaryKey(
                 name: "PK_PlatformWorkflowStepInstances",
@@ -501,53 +312,17 @@ namespace GreenLand.Persistence.Migrations
                 table: "PlatformWorkflowDefinitions",
                 column: "Id");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Items_Barcode",
-                schema: "inventory",
-                table: "Items",
-                column: "Barcode",
-                unique: true,
-                filter: "\"Barcode\" IS NOT NULL");
+            
 
-            migrationBuilder.CreateIndex(
-                name: "IX_InventoryTransactions_DestinationWarehouseId",
-                schema: "inventory",
-                table: "InventoryTransactions",
-                column: "DestinationWarehouseId");
+            
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Employees_AppUserId",
-                schema: "hr",
-                table: "Employees",
-                column: "AppUserId",
-                unique: true,
-                filter: "\"AppUserId\" IS NOT NULL");
+            
 
-            migrationBuilder.CreateIndex(
-                name: "IX_AuditEvents_PatientId",
-                schema: "shared",
-                table: "AuditEvents",
-                column: "PatientId");
+            
 
-            migrationBuilder.AddForeignKey(
-                name: "FK_Employees_AppUsers_AppUserId",
-                schema: "hr",
-                table: "Employees",
-                column: "AppUserId",
-                principalSchema: "shared",
-                principalTable: "AppUsers",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.Restrict);
+            
 
-            migrationBuilder.AddForeignKey(
-                name: "FK_InventoryTransactions_Warehouses_DestinationWarehouseId",
-                schema: "inventory",
-                table: "InventoryTransactions",
-                column: "DestinationWarehouseId",
-                principalSchema: "inventory",
-                principalTable: "Warehouses",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.Restrict);
+            
 
             migrationBuilder.AddForeignKey(
                 name: "FK_PlatformWorkflowDelegations_AppUsers_DelegateId",
@@ -703,15 +478,9 @@ namespace GreenLand.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
-                name: "FK_Employees_AppUsers_AppUserId",
-                schema: "hr",
-                table: "Employees");
+            
 
-            migrationBuilder.DropForeignKey(
-                name: "FK_InventoryTransactions_Warehouses_DestinationWarehouseId",
-                schema: "inventory",
-                table: "InventoryTransactions");
+            
 
             migrationBuilder.DropForeignKey(
                 name: "FK_PlatformWorkflowDelegations_AppUsers_DelegateId",
@@ -788,25 +557,13 @@ namespace GreenLand.Persistence.Migrations
                 schema: "workflow",
                 table: "WorkflowTimers");
 
-            migrationBuilder.DropIndex(
-                name: "IX_Items_Barcode",
-                schema: "inventory",
-                table: "Items");
+            
 
-            migrationBuilder.DropIndex(
-                name: "IX_InventoryTransactions_DestinationWarehouseId",
-                schema: "inventory",
-                table: "InventoryTransactions");
+            
 
-            migrationBuilder.DropIndex(
-                name: "IX_Employees_AppUserId",
-                schema: "hr",
-                table: "Employees");
+            
 
-            migrationBuilder.DropIndex(
-                name: "IX_AuditEvents_PatientId",
-                schema: "shared",
-                table: "AuditEvents");
+            
 
             migrationBuilder.DropPrimaryKey(
                 name: "PK_PlatformWorkflowStepInstances",
@@ -828,160 +585,67 @@ namespace GreenLand.Persistence.Migrations
                 schema: "workflow",
                 table: "PlatformWorkflowDefinitions");
 
-            migrationBuilder.DropColumn(
-                name: "AddressLine1",
-                schema: "inventory",
-                table: "Warehouses");
+            
 
-            migrationBuilder.DropColumn(
-                name: "AddressLine2",
-                schema: "inventory",
-                table: "Warehouses");
+            
 
-            migrationBuilder.DropColumn(
-                name: "ArabicName",
-                schema: "inventory",
-                table: "Warehouses");
+            
 
-            migrationBuilder.DropColumn(
-                name: "CapacityNotes",
-                schema: "inventory",
-                table: "Warehouses");
+            
 
-            migrationBuilder.DropColumn(
-                name: "City",
-                schema: "inventory",
-                table: "Warehouses");
+            
 
-            migrationBuilder.DropColumn(
-                name: "IsDepartmentDestination",
-                schema: "inventory",
-                table: "Warehouses");
+            
 
-            migrationBuilder.DropColumn(
-                name: "ManagerContact",
-                schema: "inventory",
-                table: "Warehouses");
+            
 
-            migrationBuilder.DropColumn(
-                name: "ManagerName",
-                schema: "inventory",
-                table: "Warehouses");
+            
 
-            migrationBuilder.DropColumn(
-                name: "Region",
-                schema: "inventory",
-                table: "Warehouses");
+            
 
-            migrationBuilder.DropColumn(
-                name: "Type",
-                schema: "inventory",
-                table: "Warehouses");
+            
 
-            migrationBuilder.DropColumn(
-                name: "ArabicName",
-                schema: "inventory",
-                table: "WarehouseLocations");
+            
 
-            migrationBuilder.DropColumn(
-                name: "ArabicName",
-                schema: "inventory",
-                table: "Suppliers");
+            
 
-            migrationBuilder.DropColumn(
-                name: "BonusQuantity",
-                schema: "inventory",
-                table: "PurchaseOrderLines");
+            
 
-            migrationBuilder.DropColumn(
-                name: "UnitCost",
-                schema: "inventory",
-                table: "PurchaseOrderLines");
+            
 
-            migrationBuilder.DropColumn(
-                name: "ConfidentialityLevel",
-                schema: "emr",
-                table: "Patients");
+            
 
-            migrationBuilder.DropColumn(
-                name: "Barcode",
-                schema: "inventory",
-                table: "Items");
+            
 
-            migrationBuilder.DropColumn(
-                name: "MinQuantity",
-                schema: "inventory",
-                table: "Items");
+            
 
-            migrationBuilder.DropColumn(
-                name: "UnitsPerCarton",
-                schema: "inventory",
-                table: "Items");
+            
 
-            migrationBuilder.DropColumn(
-                name: "DestinationWarehouseId",
-                schema: "inventory",
-                table: "InventoryTransactions");
+            
 
-            migrationBuilder.DropColumn(
-                name: "ExpiryDate",
-                schema: "inventory",
-                table: "InventoryTransactions");
+            
 
-            migrationBuilder.DropColumn(
-                name: "LotNumber",
-                schema: "inventory",
-                table: "InventoryTransactions");
+            
 
-            migrationBuilder.DropColumn(
-                name: "Status",
-                schema: "inventory",
-                table: "GoodsReceipts");
+            
 
-            migrationBuilder.DropColumn(
-                name: "BonusQuantity",
-                schema: "inventory",
-                table: "GoodsReceiptLines");
+            
 
-            migrationBuilder.DropColumn(
-                name: "UnitCost",
-                schema: "inventory",
-                table: "GoodsReceiptLines");
+            
 
-            migrationBuilder.DropColumn(
-                name: "Disposition",
-                schema: "emr",
-                table: "Encounters");
+            
 
-            migrationBuilder.DropColumn(
-                name: "DispositionNotes",
-                schema: "emr",
-                table: "Encounters");
+            
 
-            migrationBuilder.DropColumn(
-                name: "AppUserId",
-                schema: "hr",
-                table: "Employees");
+            
 
-            migrationBuilder.DropColumn(
-                name: "EntityId",
-                schema: "shared",
-                table: "AuditEvents");
+            
 
-            migrationBuilder.DropColumn(
-                name: "EntityType",
-                schema: "shared",
-                table: "AuditEvents");
+            
 
-            migrationBuilder.DropColumn(
-                name: "Facility",
-                schema: "shared",
-                table: "AuditEvents");
+            
 
-            migrationBuilder.DropColumn(
-                name: "PatientId",
-                schema: "shared",
-                table: "AuditEvents");
+            
 
             migrationBuilder.RenameTable(
                 name: "PlatformWorkflowStepInstances",
