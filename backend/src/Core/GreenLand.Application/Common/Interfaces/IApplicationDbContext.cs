@@ -449,6 +449,10 @@ public interface IApplicationDbContext
 
     DbSet<JournalEntryLine> JournalEntryLines { get; }
 
+    DbSet<Budget> Budgets { get; }
+
+    DbSet<BudgetLine> BudgetLines { get; }
+
     DbSet<WorkflowDefinition> WorkflowDefinitions { get; }
 
     DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }
