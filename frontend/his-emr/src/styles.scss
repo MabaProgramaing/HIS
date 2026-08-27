@@ -401,6 +401,14 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   font-weight: 400;
 }
 
+.clinical-notes-tab__filters,
+.clinical-notes-tab__detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
 .clinical-notes-tab__note-text {
   margin: 0;
   white-space: pre-wrap;
@@ -571,6 +579,14 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   display: flex;
   align-items: center;
   gap: var(--gl-space-2);
+}
+
+.orders-tab__gap-notice {
+  margin: 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
 }
 
 .lab-results-tab__gap-notice {
@@ -1221,37 +1237,55 @@ span.patient-banner__chip {
 
 .emr-dashboard__stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--gl-space-5);
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--gl-space-3);
 }
 
+// Compact metric tile -- a number the size of the worklist behind it, not a hero card.
 .emr-dashboard__stat {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-1);
+  gap: 0.1rem;
+  align-items: flex-start;
+  text-align: start;
+  appearance: none;
+  font-family: inherit;
+  color: var(--gl-color-text);
   background: var(--gl-color-bg);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius);
-  padding: var(--gl-space-5);
+  padding: var(--gl-space-3) var(--gl-space-4);
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--gl-color-surface);
+    border-color: var(--gl-color-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
 
   &--attention {
     border-inline-start: 4px solid var(--gl-color-danger);
-  }
 
-  &--link {
-    cursor: pointer;
-    transition: background-color 0.1s ease;
-
-    &:hover {
-      background: var(--gl-color-surface);
+    .emr-dashboard__stat-value {
+      color: var(--gl-color-danger);
     }
   }
 }
 
 .emr-dashboard__stat-value {
-  font-size: var(--gl-font-size-2xl);
+  font-size: var(--gl-font-size-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .emr-dashboard__stat-label {
@@ -1835,5 +1869,58 @@ p-table.gl-dense table {
 }
 
 .gl-row--inactive > td {
+  color: var(--gl-color-text-muted);
+}
+
+
+// --- Cross-patient clinical worklists --------------------------------------
+
+.worklist {
+  @include layout.page;
+  gap: var(--gl-space-4);
+}
+
+.worklist__header {
+  @include layout.page-header;
+}
+
+.worklist__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  max-width: 70ch;
+}
+
+.worklist__row {
+  @include layout.clickable-row;
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: -2px;
+  }
+}
+
+.worklist__code {
+  @include layout.code-cell;
+  white-space: nowrap;
+}
+
+.worklist__strong {
+  font-weight: 600;
+}
+
+.worklist__muted {
+  color: var(--gl-color-text-muted);
+}
+
+.worklist__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.worklist__loading,
+.worklist__empty {
+  padding: var(--gl-space-4);
   color: var(--gl-color-text-muted);
 }

@@ -50,7 +50,7 @@ import { PatientService } from './patient.service';
           }
         </header>
 
-        <div class="patient-search__query" (keyup.enter)="searchNow()">
+        <form class="patient-search__query" (ngSubmit)="searchNow()">
           <gl-input
             label="Search"
             placeholder="MRN, national ID, passport, phone, name, or date of birth (YYYY-MM-DD)"
@@ -60,7 +60,7 @@ import { PatientService } from './patient.service';
           <p class="patient-search__hint">
             Press <kbd>Enter</kbd> to search immediately. Results are ordered by family name.
           </p>
-        </div>
+        </form>
 
         @if (duplicateWarning(); as warning) {
           <p class="patient-search__duplicate-warning" role="status">{{ warning }}</p>
