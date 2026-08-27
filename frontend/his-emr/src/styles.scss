@@ -1924,3 +1924,326 @@ p-table.gl-dense table {
   padding: var(--gl-space-4);
   color: var(--gl-color-text-muted);
 }
+
+
+// --- eMAR grid (spec §34) --------------------------------------------------
+
+.mar-tab__day-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+.mar-tab__date-input {
+  font-family: inherit;
+}
+
+.mar-tab__grid-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.mar-tab__grid {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    border: 1px solid var(--gl-color-border);
+    padding: var(--gl-space-2);
+    text-align: center;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background: var(--gl-color-surface);
+    white-space: nowrap;
+  }
+}
+
+.mar-tab__grid-medication {
+  text-align: start !important;
+  min-width: 14rem;
+  display: table-cell;
+
+  .mar-tab__name {
+    display: block;
+    font-weight: 700;
+  }
+
+  .mar-tab__meta {
+    display: block;
+  }
+}
+
+.mar-tab__grid-time {
+  font-variant-numeric: tabular-nums;
+  min-width: 4rem;
+}
+
+.mar-tab__grid-cell {
+  padding: var(--gl-space-1) !important;
+}
+
+.mar-tab__dose {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--gl-radius-full);
+  width: 1.9rem;
+  height: 1.9rem;
+  font-family: inherit;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 1px;
+  }
+}
+
+.mar-tab__dose--due {
+  background: color-mix(in srgb, #1d4ed8 15%, transparent);
+  border-color: color-mix(in srgb, #1d4ed8 40%, transparent);
+  color: #1d4ed8;
+}
+
+.mar-tab__dose--late {
+  background: color-mix(in srgb, var(--gl-color-danger) 15%, transparent);
+  border-color: color-mix(in srgb, var(--gl-color-danger) 45%, transparent);
+  color: var(--gl-color-danger);
+}
+
+.mar-tab__dose--given {
+  background: color-mix(in srgb, var(--gl-color-success) 15%, transparent);
+  border-color: color-mix(in srgb, var(--gl-color-success) 40%, transparent);
+  color: var(--gl-color-success);
+}
+
+.mar-tab__dose--not-given {
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  border-color: color-mix(in srgb, var(--gl-color-warning) 45%, transparent);
+  color: var(--gl-color-warning);
+}
+
+.mar-tab__legend {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  margin: var(--gl-space-3) 0 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+
+  .mar-tab__dose {
+    cursor: default;
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+}
+
+.mar-tab__detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--gl-space-2) var(--gl-space-5);
+  margin: 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.mar-tab__gap-notice {
+  margin: 0 0 var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+}
+
+
+// --- Clinical timeline (spec §11) ------------------------------------------
+
+.timeline-tab__filters {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+.timeline-tab__summary-button {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+  color: var(--gl-color-text);
+
+  &:hover .timeline-tab__summary {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.timeline-tab__category {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.timeline-tab__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  align-items: flex-start;
+  margin-top: var(--gl-space-2);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.timeline-tab__detail-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--gl-space-2) var(--gl-space-4);
+  margin: 0;
+  width: 100%;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-size: var(--gl-font-size-sm);
+    font-weight: 600;
+    word-break: break-word;
+  }
+}
+
+
+// --- Encounters (spec §15) -------------------------------------------------
+
+.encounters-tab__current {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-inline-start: 3px solid var(--gl-color-primary);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.encounters-tab__current-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.encounters-tab__detail,
+.admissions-tab__detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--gl-space-2) var(--gl-space-4);
+  margin: 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+
+// --- Admission / transfer / discharge readiness (spec §44-§47) -------------
+
+.admissions-tab__transfer-from {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+}
+
+.admissions-tab__gap-notice {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+}
+
+.admissions-tab__readiness {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: var(--gl-space-2);
+    flex-wrap: wrap;
+  }
+}
+
+.admissions-tab__readiness-glyph {
+  color: var(--gl-color-success);
+  font-size: 0.8em;
+}
+
+.admissions-tab__readiness-label {
+  font-weight: 600;
+}
+
+.admissions-tab__readiness--blocked {
+  .admissions-tab__readiness-glyph {
+    color: var(--gl-color-warning);
+  }
+
+  .admissions-tab__readiness-label {
+    color: var(--gl-color-warning);
+  }
+}

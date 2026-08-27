@@ -251,7 +251,7 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
                 <his-emr-medical-history-tab [patientId]="id" />
               }
               @case ('timeline') {
-                <his-emr-timeline-tab [patientId]="id" />
+                <his-emr-timeline-tab [patientId]="id" (openTab)="openTab($event)" />
               }
               @case ('anatomicalMap') {
                 <his-emr-anatomical-map-tab [patientId]="id" />
@@ -314,7 +314,7 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
                 <his-emr-admissions-tab [patientId]="id" />
               }
               @case ('mar') {
-                <his-emr-mar-tab [patientId]="id" />
+                <his-emr-mar-tab [patientId]="id" [patientLabel]="patientLabel()" />
               }
               @case ('procedures') {
                 <his-emr-procedures-tab [patientId]="id" />
@@ -379,6 +379,11 @@ export class PatientChartPage {
       tabs: group.tabs.filter((tab) => this.permissionService.hasPermission(tab.permission)),
     })).filter((group) => group.tabs.length > 0),
   );
+
+  protected readonly patientLabel = computed(() => {
+    const patient = this.patient();
+    return patient ? `${fullName(patient)} (MRN ${patient.mrn})` : 'this patient';
+  });
 
   protected readonly visibleTabs = computed(
     () => this.groups().find((group) => group.key === this.activeGroup())?.tabs ?? [],
