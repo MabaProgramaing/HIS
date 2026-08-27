@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LanguageService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -210,6 +210,7 @@ export class IssuesListPage {
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly languageService = inject(LanguageService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly issues = signal<IssueLine[]>([]);
@@ -299,9 +300,11 @@ export class IssuesListPage {
 
   protected destinationLabel(issue: IssueLine): string {
     if (issue.destinationWarehouseName) {
-      return issue.destinationWarehouseCode
-        ? `${issue.destinationWarehouseCode} — ${issue.destinationWarehouseName}`
-        : issue.destinationWarehouseName;
+      const name =
+        this.languageService.language() === 'ar' && issue.destinationWarehouseArabicName
+          ? issue.destinationWarehouseArabicName
+          : issue.destinationWarehouseName;
+      return issue.destinationWarehouseCode ? `${issue.destinationWarehouseCode} — ${name}` : name;
     }
     return issue.referenceNumber || '—';
   }

@@ -108,6 +108,97 @@ public static class InventorySeeder
         var itemsByCode = await SeedItemsAsync(dbContext, unitsByCode, categoriesByCode, tagsByName, cancellationToken);
 
         await SeedOpeningBalancesAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+        await SeedProcurementHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+    }
+
+    /// <summary>
+    /// (supplier code, PO number, (item code, ordered qty, unit cost)[]). Each PO is fully received
+    /// so the purchase-order list, goods-receipt list, supplier scorecards, and stock-valuation
+    /// report (which needs a recorded GoodsReceiptLine.UnitCost) all have real data. Faithfully
+    /// mirrors CreateGoodsReceiptCommandHandler's sequence: Draft -> Submit -> Approve -> record
+    /// receipt per line + post one Receipt ledger transaction per line.
+    /// </summary>
+    private static readonly (string SupplierCode, string PoNumber, (string ItemCode, decimal Qty, decimal UnitCost)[] Lines)[] PurchaseOrders =
+    [
+        ("SUP-PHARMA", "SEED-PO-0001",
+        [
+            ("ITM-PARA500", 3000m, 0.04m),
+            ("ITM-AMOX250", 1500m, 0.11m),
+            ("ITM-NACL09", 400m, 1.35m),
+        ]),
+        ("SUP-GULF", "SEED-PO-0002",
+        [
+            ("ITM-GLOVE-M", 200m, 4.20m),
+            ("ITM-MASK-SURG", 300m, 2.10m),
+            ("ITM-SYR-5ML", 250m, 3.60m),
+            ("ITM-GAUZE", 400m, 0.90m),
+        ]),
+        ("SUP-LABTEC", "SEED-PO-0003",
+        [
+            ("ITM-CBC-REA", 20m, 145.00m),
+            ("ITM-GLUCOSE", 30m, 22.50m),
+        ]),
+    ];
+
+    private static async Task SeedProcurementHistoryAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        var existingPoNumbers = await dbContext.PurchaseOrders.Select(p => p.Number).ToListAsync(ct);
+        var suppliersByCode = await dbContext.Suppliers.ToDictionaryAsync(s => s.Code, s => s.Id, ct);
+        var procuredItemCodes = PurchaseOrders.SelectMany(po => po.Lines.Select(l => l.ItemCode)).Distinct().ToList();
+        var itemsById = await dbContext.Items
+            .Where(i => procuredItemCodes.Contains(i.Code))
+            .Select(i => new { i.Id, i.Code, i.LotTrackingRequired, i.ExpiryTrackingRequired })
+            .ToDictionaryAsync(i => i.Id, ct);
+
+        var mainWarehouseId = warehousesByCode["MAIN"];
+        var receivedAt = DateTimeOffset.UtcNow.AddDays(-14);
+        var expiryDate = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(1);
+
+        var grNumber = 1;
+
+        foreach (var (supplierCode, poNumber, lines) in PurchaseOrders)
+        {
+            if (existingPoNumbers.Contains(poNumber))
+                continue;
+
+            var po = PurchaseOrder.Create(poNumber, suppliersByCode[supplierCode], mainWarehouseId);
+
+            foreach (var (itemCode, qty, unitCost) in lines)
+                po.AddLine(itemsByCode[itemCode], qty, unitCost: unitCost);
+
+            po.Submit();
+            po.Approve();
+
+            dbContext.PurchaseOrders.Add(po);
+            // Persist so PurchaseOrderLine.Id values are generated before the goods receipt
+            // references them -- the same ordering CreateGoodsReceiptCommandHandler relies on.
+            await dbContext.SaveChangesAsync(ct);
+
+            var receipt = GoodsReceipt.Create(_ => $"SEED-GRN-{grNumber++:0000}", po.Id, receivedAt, poNumber);
+
+            foreach (var poLine in po.Lines)
+            {
+                var flags = itemsById[poLine.ItemId];
+                po.RecordReceipt(poLine.Id, poLine.OrderedQuantity);
+                receipt.AddLine(poLine.Id, poLine.ItemId, poLine.OrderedQuantity, unitCost: poLine.UnitCost);
+
+                dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
+                    InventoryTransactionType.Receipt,
+                    poLine.ItemId,
+                    mainWarehouseId,
+                    poLine.OrderedQuantity,
+                    referenceNumber: receipt.Number,
+                    lotNumber: flags.LotTrackingRequired ? $"LOT-{receivedAt:yyyyMM}-{flags.Code[^4..]}" : null,
+                    expiryDate: flags.ExpiryTrackingRequired ? expiryDate : null));
+            }
+
+            dbContext.GoodsReceipts.Add(receipt);
+            await dbContext.SaveChangesAsync(ct);
+        }
     }
 
     private static async Task<Dictionary<string, Guid>> SeedUnitsAsync(ApplicationDbContext dbContext, CancellationToken ct)

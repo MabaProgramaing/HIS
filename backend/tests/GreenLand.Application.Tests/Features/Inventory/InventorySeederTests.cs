@@ -57,6 +57,26 @@ public class InventorySeederTests : IDisposable
     }
 
     [Fact]
+    public async Task SeedAsync_CreatesFullyReceivedPurchaseOrdersWithCostedReceiptLines()
+    {
+        await InventorySeeder.SeedAsync(_fixture.DbContext);
+
+        var purchaseOrders = await _fixture.DbContext.PurchaseOrders.Include(p => p.Lines).ToListAsync();
+        Assert.NotEmpty(purchaseOrders);
+        Assert.All(purchaseOrders, po => Assert.Equal(PurchaseOrderStatus.Received, po.Status));
+
+        var receiptLines = await _fixture.DbContext.GoodsReceiptLines.ToListAsync();
+        Assert.NotEmpty(receiptLines);
+        Assert.All(receiptLines, l => Assert.NotNull(l.UnitCost));
+
+        // Every receipt line must have a matching Receipt ledger transaction so stock balance and
+        // the valuation report agree.
+        var receiptTxCount = await _fixture.DbContext.InventoryTransactions
+            .CountAsync(t => t.Type == InventoryTransactionType.Receipt);
+        Assert.Equal(receiptLines.Count, receiptTxCount);
+    }
+
+    [Fact]
     public async Task SeedAsync_LeavesSomeItemsBelowReorderPointForTheShortageReport()
     {
         await InventorySeeder.SeedAsync(_fixture.DbContext);
