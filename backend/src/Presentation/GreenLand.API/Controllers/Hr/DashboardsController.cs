@@ -3,6 +3,7 @@ using GreenLand.Application.Features.Hr.Dashboards.Queries.GetClinicalWorkforceD
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetComplianceDashboard;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetDataQualityDashboard;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetExecutiveHrDashboard;
+using GreenLand.Application.Features.Hr.Dashboards.Queries.GetExecutiveHrDashboardSummary;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetPayrollDashboard;
 using GreenLand.Application.Features.Hr.Dashboards.Queries.GetTurnoverAnalytics;
 using MediatR;
@@ -28,6 +29,17 @@ public sealed class DashboardsController(ISender sender) : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetExecutiveHrDashboardQuery(periodStart, periodEnd, facilityId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("executive/summary")]
+    public async Task<IActionResult> GetExecutiveSummary(
+        [FromQuery] DateOnly periodStart,
+        [FromQuery] DateOnly periodEnd,
+        [FromQuery] Guid? facilityId,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetExecutiveHrDashboardSummaryQuery(periodStart, periodEnd, facilityId), cancellationToken);
         return result.ToActionResult(this);
     }
 

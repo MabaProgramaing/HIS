@@ -17,6 +17,10 @@ export interface ExecutiveHrDashboard {
   credentialCompliancePercent: number | null;
 }
 
+export interface HrReportSummary {
+  summary: string;
+}
+
 export interface ClinicalStaffingByFacilityRow {
   facilityId: string;
   facilityName: string;

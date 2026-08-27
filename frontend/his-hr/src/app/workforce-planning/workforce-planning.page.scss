@@ -80,6 +80,23 @@
   }
 }
 
+.dashboard-page__ai-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gl-space-3);
+  margin-top: var(--gl-space-2);
+}
+
+.dashboard-page__ai-summary-text {
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-4);
+  line-height: 1.6;
+  max-width: 60rem;
+}
+
 .dashboard-page__table-wrap {
   overflow-x: auto;
   border: 1px solid var(--gl-color-border);

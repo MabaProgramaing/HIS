@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -20,7 +20,7 @@ function today(): string {
 @Component({
   selector: 'his-hr-executive-hr-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, DecimalPipe],
+  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, DecimalPipe, ButtonComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -113,6 +113,14 @@ function today(): string {
               <span class="dashboard-page__kpi-value">{{ d.credentialCompliancePercent === null ? '—' : (d.credentialCompliancePercent | number: '1.1-1') + '%' }}</span>
             </div>
           </div>
+
+          <div class="dashboard-page__ai-summary">
+            <gl-button variant="secondary" [loading]="aiSummaryLoading()" (pressed)="generateAiSummary()">Generate AI Summary</gl-button>
+
+            @if (aiSummary(); as summary) {
+              <p class="dashboard-page__ai-summary-text">{{ summary }}</p>
+            }
+          </div>
         } @else {
           <p class="dashboard-page__empty">Failed to load executive HR dashboard.</p>
         }
@@ -132,6 +140,8 @@ export class ExecutiveHrDashboardPage {
   protected readonly periodEnd = signal(today());
   protected readonly dashboard = signal<ExecutiveHrDashboard | null>(null);
   protected readonly loading = signal(false);
+  protected readonly aiSummary = signal<string | null>(null);
+  protected readonly aiSummaryLoading = signal(false);
 
   constructor() {
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
@@ -153,8 +163,24 @@ export class ExecutiveHrDashboardPage {
     this.load();
   }
 
+  protected generateAiSummary(): void {
+    this.aiSummaryLoading.set(true);
+
+    this.dashboardsService.getExecutiveSummary(this.periodStart(), this.periodEnd(), this.facilityId()).subscribe({
+      next: (result) => {
+        this.aiSummary.set(result.summary);
+        this.aiSummaryLoading.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to generate AI summary.');
+        this.aiSummaryLoading.set(false);
+      },
+    });
+  }
+
   private load(): void {
     this.loading.set(true);
+    this.aiSummary.set(null);
 
     this.dashboardsService.getExecutive(this.periodStart(), this.periodEnd(), this.facilityId()).subscribe({
       next: (dashboard) => {
