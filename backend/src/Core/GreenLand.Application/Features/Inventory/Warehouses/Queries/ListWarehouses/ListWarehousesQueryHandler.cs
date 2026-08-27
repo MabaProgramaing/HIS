@@ -38,7 +38,8 @@ public sealed class ListWarehousesQueryHandler(IApplicationDbContext dbContext)
                 w.ManagerName,
                 w.ManagerContact,
                 w.CapacityNotes,
-                w.IsDepartmentDestination))
+                w.IsDepartmentDestination,
+                w.FacilityId))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<WarehouseDto>>(warehouses);

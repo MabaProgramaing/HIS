@@ -681,7 +681,11 @@
       "deactivateLocationMessageSuffix": "It will no longer appear in location pickers.",
       "locationActivatedToast": "Location activated.",
       "locationDeactivatedToast": "Location deactivated.",
-      "locationStatusUpdateError": "Failed to update location status."
+      "locationStatusUpdateError": "Failed to update location status.",
+      "locationType": "Location Type",
+      "locationLevel": "Hierarchy Level",
+      "locationCapacity": "Capacity",
+      "facility": "Facility"
     }
   },
   "ledger": {
@@ -814,5 +818,24 @@
     "linkedAt": "Linked At",
     "outcomeAt": "Outcome At",
     "loadError": "Failed to load integration diagnostics."
+  },
+  "storageLocationType": {
+    "Normal": "Normal",
+    "Cold": "Cold / Refrigerated",
+    "Controlled": "Controlled / Restricted",
+    "Quarantine": "Quarantine",
+    "Damaged": "Damaged Stock",
+    "Expired": "Expired Stock",
+    "ReturnsHolding": "Returns Holding",
+    "RecallHolding": "Recall Holding",
+    "InTransit": "In Transit",
+    "Staging": "Staging"
+  },
+  "storageLocationLevel": {
+    "Zone": "Zone",
+    "Rack": "Rack",
+    "Shelf": "Shelf",
+    "Bin": "Bin",
+    "Logical": "Logical"
   }
 }

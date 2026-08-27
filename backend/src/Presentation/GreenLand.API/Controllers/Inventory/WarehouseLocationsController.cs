@@ -3,6 +3,7 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.WarehouseLocations.Commands.CreateWarehouseLocation;
 using GreenLand.Application.Features.Inventory.WarehouseLocations.Commands.SetWarehouseLocationActive;
 using GreenLand.Application.Features.Inventory.WarehouseLocations.Commands.UpdateWarehouseLocation;
+using GreenLand.Application.Features.Inventory.WarehouseLocations.Queries.GetPutawaySuggestion;
 using GreenLand.Application.Features.Inventory.WarehouseLocations.Queries.ListWarehouseLocations;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -34,6 +35,16 @@ public sealed class WarehouseLocationsController(ISender sender) : ControllerBas
         return result.ToActionResult(this);
     }
 
+    /// <summary>Suggests where to put away a quantity of an item, ranked by category match and remaining capacity.</summary>
+    [HttpGet("putaway-suggestion")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPutawaySuggestion(
+        Guid warehouseId, [FromQuery] Guid itemId, [FromQuery] decimal quantity, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPutawaySuggestionQuery(warehouseId, itemId, quantity), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     /// <summary>Creates a new location in a warehouse. Fails if the warehouse does not exist or the code is already in use within that warehouse.</summary>
     [HttpPost]
     [Idempotent]
@@ -42,7 +53,10 @@ public sealed class WarehouseLocationsController(ISender sender) : ControllerBas
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> Create(Guid warehouseId, [FromBody] CreateWarehouseLocationRequest request, CancellationToken cancellationToken)
     {
-        var command = new CreateWarehouseLocationCommand(warehouseId, request.Code, request.Name, request.ArabicName);
+        var command = new CreateWarehouseLocationCommand(
+            warehouseId, request.Code, request.Name, request.ArabicName, request.ParentLocationId,
+            request.LocationType, request.Level, request.Capacity, request.AllowedCategoryId,
+            request.MinTemperatureCelsius, request.MaxTemperatureCelsius, request.SecurityClass);
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
@@ -54,7 +68,9 @@ public sealed class WarehouseLocationsController(ISender sender) : ControllerBas
     public async Task<IActionResult> Update(
         Guid warehouseId, Guid locationId, [FromBody] UpdateWarehouseLocationRequest request, CancellationToken cancellationToken)
     {
-        var command = new UpdateWarehouseLocationCommand(locationId, request.Name, request.ArabicName);
+        var command = new UpdateWarehouseLocationCommand(
+            locationId, request.Name, request.ArabicName, request.LocationType, request.Level, request.Capacity,
+            request.AllowedCategoryId, request.MinTemperatureCelsius, request.MaxTemperatureCelsius, request.SecurityClass);
         var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);
     }
@@ -71,6 +87,26 @@ public sealed class WarehouseLocationsController(ISender sender) : ControllerBas
     }
 }
 
-public sealed record CreateWarehouseLocationRequest(string Code, string Name, string? ArabicName = null);
+public sealed record CreateWarehouseLocationRequest(
+    string Code,
+    string Name,
+    string? ArabicName = null,
+    Guid? ParentLocationId = null,
+    GreenLand.Domain.Entities.Inventory.StorageLocationType LocationType = GreenLand.Domain.Entities.Inventory.StorageLocationType.Normal,
+    GreenLand.Domain.Entities.Inventory.StorageLocationLevel Level = GreenLand.Domain.Entities.Inventory.StorageLocationLevel.Logical,
+    decimal? Capacity = null,
+    Guid? AllowedCategoryId = null,
+    decimal? MinTemperatureCelsius = null,
+    decimal? MaxTemperatureCelsius = null,
+    string? SecurityClass = null);
 
-public sealed record UpdateWarehouseLocationRequest(string Name, string? ArabicName = null);
+public sealed record UpdateWarehouseLocationRequest(
+    string Name,
+    string? ArabicName = null,
+    GreenLand.Domain.Entities.Inventory.StorageLocationType? LocationType = null,
+    GreenLand.Domain.Entities.Inventory.StorageLocationLevel? Level = null,
+    decimal? Capacity = null,
+    Guid? AllowedCategoryId = null,
+    decimal? MinTemperatureCelsius = null,
+    decimal? MaxTemperatureCelsius = null,
+    string? SecurityClass = null);

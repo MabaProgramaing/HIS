@@ -30,7 +30,8 @@ public sealed class CreateWarehouseCommandHandler(IUnitOfWork unitOfWork, IAppli
             request.ManagerName,
             request.ManagerContact,
             request.CapacityNotes,
-            request.IsDepartmentDestination);
+            request.IsDepartmentDestination,
+            request.FacilityId);
 
         await unitOfWork.Repository<Warehouse>().AddAsync(warehouse, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

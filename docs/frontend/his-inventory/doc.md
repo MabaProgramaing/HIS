@@ -1,6 +1,29 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 45: integration readiness — inventory domain events + outbox/inbox + correlation)_
+_Last updated: 2026-08-27 (Phase 46: storage-location hierarchy + facility scope + location types)_
+
+- **P46 (2026-08-27): Storage-location hierarchy + facility scope + location types (spec §8).**
+  The flat `WarehouseLocation` (just code/name/active) gained the Facility → Warehouse → Zone → Rack
+  → Shelf → Bin hierarchy: self-referential `ParentLocationId` (always same-warehouse — validated in
+  the create handler), `StorageLocationType` enum (Normal/Cold/Controlled/Quarantine/Damaged/Expired/
+  ReturnsHolding/RecallHolding/InTransit/Staging — spec §8.2), `StorageLocationLevel` enum
+  (Zone/Rack/Shelf/Bin/Logical), plus capacity, allowed-category, temperature range, security class.
+  Extended in place (not renamed to `StorageLocation`) — 73 references, extend-in-place is far lower
+  risk; existing rows default to `Logical`/`Normal`. `Warehouse.FacilityId` (nullable FK to the
+  HR-owned `Facility` — reference only, not duplicated, spec §32.3). New rule (spec §8.3): a location
+  cannot be deactivated while it still holds stock — `SetWarehouseLocationActive` now sums the
+  location's ledger balance and refuses with `WarehouseLocation.NotEmpty`. New
+  `GetPutawaySuggestion` query (spec §8.3, advisory) — ranks eligible active locations by
+  category-match then remaining capacity. Commands/DTOs/controller/requests extended for all new
+  fields. `AddStorageLocationHierarchyAndFacility` migration (additive columns + 2 indexes;
+  hand-patched the enum-column defaults from `""` to valid `Logical`/`Normal`; read-back-verified,
+  no drift). Frontend: warehouse Locations panel form gains Type/Level/Capacity, the list row shows
+  a location-type tag; `storageLocationType.*` / `storageLocationLevel.*` i18n (both catalogs).
+  Tests: parent-in-another-warehouse rejected, same-warehouse parent accepted, deactivate-non-empty
+  blocked, putaway ranks room-first + excludes wrong category. Inventory backend 144 domain + 363
+  application green 3× consecutive; full suite 603 + 652. Frontend build/lint/test + i18n parity
+  green.
+
 
 ## Full-Spec Roadmap (started 2026-08-27)
 

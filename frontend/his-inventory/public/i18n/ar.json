@@ -681,7 +681,11 @@
       "deactivateLocationMessageSuffix": "لن يظهر بعد ذلك في قوائم اختيار المواقع.",
       "locationActivatedToast": "تم تفعيل الموقع.",
       "locationDeactivatedToast": "تم إلغاء تفعيل الموقع.",
-      "locationStatusUpdateError": "فشل تحديث حالة الموقع."
+      "locationStatusUpdateError": "فشل تحديث حالة الموقع.",
+      "locationType": "نوع الموقع",
+      "locationLevel": "مستوى التسلسل",
+      "locationCapacity": "السعة",
+      "facility": "المنشأة"
     }
   },
   "ledger": {
@@ -814,5 +818,24 @@
     "linkedAt": "وقت الربط",
     "outcomeAt": "وقت النتيجة",
     "loadError": "تعذّر تحميل تشخيص التكامل."
+  },
+  "storageLocationType": {
+    "Normal": "عادي",
+    "Cold": "مبرد / تبريد",
+    "Controlled": "خاضع للرقابة / مقيد",
+    "Quarantine": "حجر",
+    "Damaged": "مخزون تالف",
+    "Expired": "مخزون منتهي الصلاحية",
+    "ReturnsHolding": "حجز المرتجعات",
+    "RecallHolding": "حجز السحب",
+    "InTransit": "قيد النقل",
+    "Staging": "تجهيز"
+  },
+  "storageLocationLevel": {
+    "Zone": "منطقة",
+    "Rack": "رف كبير",
+    "Shelf": "رف",
+    "Bin": "صندوق",
+    "Logical": "منطقي"
   }
 }
