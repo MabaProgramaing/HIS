@@ -407,6 +407,20 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WorkflowEntityType> WorkflowEntityTypes => Set<WorkflowEntityType>();
 
+    public DbSet<ClinicalCatalog> ClinicalCatalogs => Set<ClinicalCatalog>();
+
+    public DbSet<ClinicalCatalogItem> ClinicalCatalogItems => Set<ClinicalCatalogItem>();
+
+    public DbSet<DiagnosisDefinition> DiagnosisDefinitions => Set<DiagnosisDefinition>();
+
+    public DbSet<MedicationDefinition> MedicationDefinitions => Set<MedicationDefinition>();
+
+    public DbSet<ProcedureDefinition> ProcedureDefinitions => Set<ProcedureDefinition>();
+
+    public DbSet<LabTestDefinition> LabTestDefinitions => Set<LabTestDefinition>();
+
+    public DbSet<RadiologyStudyDefinition> RadiologyStudyDefinitions => Set<RadiologyStudyDefinition>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

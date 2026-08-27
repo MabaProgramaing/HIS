@@ -57,6 +57,8 @@ public static class IdentitySeeder
 
     private static readonly (string Code, string Description)[] EmrPermissions =
     [
+        ("emr:reference-data:read", "Use clinical reference lookups (autocomplete) in EMR forms."),
+        ("emr:reference-data:manage", "Administer clinical catalogs and definition masters."),
         ("emr:patients:read", "View patient demographics and search patients."),
         ("emr:patients:write", "Create and update patient demographics."),
         ("emr:encounters:read", "View clinical encounters."),

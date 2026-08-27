@@ -403,5 +403,19 @@ public interface IApplicationDbContext
 
     DbSet<WorkflowEntityType> WorkflowEntityTypes { get; }
 
+    DbSet<ClinicalCatalog> ClinicalCatalogs { get; }
+
+    DbSet<ClinicalCatalogItem> ClinicalCatalogItems { get; }
+
+    DbSet<DiagnosisDefinition> DiagnosisDefinitions { get; }
+
+    DbSet<MedicationDefinition> MedicationDefinitions { get; }
+
+    DbSet<ProcedureDefinition> ProcedureDefinitions { get; }
+
+    DbSet<LabTestDefinition> LabTestDefinitions { get; }
+
+    DbSet<RadiologyStudyDefinition> RadiologyStudyDefinitions { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
