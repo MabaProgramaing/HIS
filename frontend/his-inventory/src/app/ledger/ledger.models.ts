@@ -25,6 +25,15 @@ export interface InventoryTransaction {
   createdBy: string | null;
 }
 
+export interface StockAvailability {
+  itemId: string;
+  warehouseId: string;
+  onHand: number;
+  reserved: number;
+  unavailable: number;
+  available: number;
+}
+
 export interface StockBalance {
   itemId: string;
   warehouseId: string;

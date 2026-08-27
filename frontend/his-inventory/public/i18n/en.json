@@ -736,7 +736,10 @@
       "negativeAdjustment": "Negative Adjustment",
       "transferIn": "Transfer In",
       "transferOut": "Transfer Out"
-    }
+    },
+    "available": "Available",
+    "reserved": "Reserved",
+    "unavailable": "Unavailable"
   },
   "itemMasterData": {
     "title": "Item Master Data",

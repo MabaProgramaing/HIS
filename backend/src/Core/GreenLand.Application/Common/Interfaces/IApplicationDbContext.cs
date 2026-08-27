@@ -68,6 +68,8 @@ public interface IApplicationDbContext
 
     DbSet<StockSerial> StockSerials { get; }
 
+    DbSet<StockBalance> StockBalances { get; }
+
     DbSet<ExternalProcessReference> ExternalProcessReferences { get; }
 
     DbSet<OutboxMessage> OutboxMessages { get; }

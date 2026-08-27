@@ -133,6 +133,7 @@ public sealed class CreateGoodsReceiptCommandHandler(
                 stockLotId: stockLot?.Id);
 
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
+            await GreenLand.Application.Features.Inventory.Common.StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

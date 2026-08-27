@@ -21,6 +21,14 @@ public sealed class InventoryTransaction : AuditableEntity
     /// <summary>Quantity normalized into the item's base UOM. Always positive; direction comes from <see cref="Type"/>.</summary>
     public decimal Quantity { get; private set; }
 
+    /// <summary>
+    /// The stock status this transaction's quantity affects (spec §9). Defaults to
+    /// <see cref="StockStatus.Available"/> so every pre-existing row and every simple receipt/issue
+    /// keeps behaving exactly as before. Status-move types come in Out/In pairs targeting two
+    /// different statuses.
+    /// </summary>
+    public StockStatus StockStatus { get; private set; }
+
     public string? ReferenceNumber { get; private set; }
 
     public string? ReasonCode { get; private set; }
@@ -63,7 +71,8 @@ public sealed class InventoryTransaction : AuditableEntity
         DateOnly? expiryDate = null,
         Guid? destinationWarehouseId = null,
         Guid? stockLotId = null,
-        Guid? stockSerialId = null)
+        Guid? stockSerialId = null,
+        StockStatus stockStatus = StockStatus.Available)
     {
         if (itemId == Guid.Empty)
             throw new ArgumentException("Item is required.", nameof(itemId));
@@ -87,6 +96,7 @@ public sealed class InventoryTransaction : AuditableEntity
             LotNumber = string.IsNullOrWhiteSpace(lotNumber) ? null : lotNumber.Trim(),
             StockLotId = stockLotId,
             StockSerialId = stockSerialId,
+            StockStatus = stockStatus,
             ExpiryDate = expiryDate,
             DestinationWarehouseId = destinationWarehouseId
         };
@@ -118,7 +128,35 @@ public sealed class InventoryTransaction : AuditableEntity
     public void RaiseStockLow(decimal availableQuantity, decimal reorderPoint) =>
         AddDomainEvent(new StockLowDetectedDomainEvent(ItemId, WarehouseId, availableQuantity, reorderPoint));
 
-    public static bool IsInbound(InventoryTransactionType type) =>
-        type is InventoryTransactionType.OpeningBalance or InventoryTransactionType.Receipt
-            or InventoryTransactionType.PositiveAdjustment or InventoryTransactionType.TransferIn;
+    private static readonly HashSet<InventoryTransactionType> InboundTypes =
+    [
+        InventoryTransactionType.OpeningBalance, InventoryTransactionType.Receipt,
+        InventoryTransactionType.PositiveAdjustment, InventoryTransactionType.TransferIn,
+        InventoryTransactionType.StatusChangeIn, InventoryTransactionType.ReservationRelease,
+        InventoryTransactionType.QuarantineRelease, InventoryTransactionType.TransferReceiveIn,
+        InventoryTransactionType.RecallReleaseIn, InventoryTransactionType.ReturnIn,
+    ];
+
+    /// <summary>
+    /// True when this type adds quantity to its <see cref="StockStatus"/> bucket; false when it
+    /// removes quantity. Used both for per-status balance and (via <see cref="IsStatusMove"/>
+    /// filtering) for total on-hand.
+    /// </summary>
+    public static bool IsInbound(InventoryTransactionType type) => InboundTypes.Contains(type);
+
+    /// <summary>Signed effect on this transaction's status bucket: +Quantity inbound, −Quantity outbound.</summary>
+    public decimal SignedQuantity => IsInbound(Type) ? Quantity : -Quantity;
+
+    /// <summary>
+    /// True for the same-warehouse status-swap types that move quantity between two statuses
+    /// without changing total on-hand (Reservation hold/release, Quarantine in/release, Recall
+    /// block/release, generic StatusChange). Excluded when computing total on-hand — they only move
+    /// the per-status split. Disposal, return, and transfer legs are NOT status moves: they change
+    /// total on-hand and are counted normally.
+    /// </summary>
+    public static bool IsStatusMove(InventoryTransactionType type) =>
+        type is InventoryTransactionType.StatusChangeOut or InventoryTransactionType.StatusChangeIn
+            or InventoryTransactionType.ReservationHold or InventoryTransactionType.ReservationRelease
+            or InventoryTransactionType.QuarantineIn or InventoryTransactionType.QuarantineRelease
+            or InventoryTransactionType.RecallBlockOut or InventoryTransactionType.RecallReleaseIn;
 }

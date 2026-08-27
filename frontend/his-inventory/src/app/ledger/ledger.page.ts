@@ -18,7 +18,7 @@ import { ItemService } from '../items/item.service';
 import { Item } from '../items/item.models';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
-import { InventoryTransaction, InventoryTransactionType } from './ledger.models';
+import { InventoryTransaction, InventoryTransactionType, StockAvailability } from './ledger.models';
 import { LedgerService } from './ledger.service';
 
 const TRANSACTION_TYPES: InventoryTransactionType[] = [
@@ -154,6 +154,13 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                 {{ 'ledger.onHandStock' | translate }}
               </span>
               <span class="inventory-kpi-card__value">{{ balance() ?? '—' }}</span>
+              @if (availability(); as a) {
+                <span class="ledger-page__availability">
+                  {{ 'ledger.available' | translate }}: <strong>{{ a.available }}</strong>
+                  · {{ 'ledger.reserved' | translate }}: {{ a.reserved }}
+                  · {{ 'ledger.unavailable' | translate }}: {{ a.unavailable }}
+                </span>
+              }
             </div>
             <div class="inventory-kpi-card">
               <span class="inventory-kpi-card__label">
@@ -418,6 +425,7 @@ export class LedgerPage {
   protected readonly items = signal<Item[]>([]);
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly balance = signal<number | null>(null);
+  protected readonly availability = signal<StockAvailability | null>(null);
   protected readonly transactions = signal<InventoryTransaction[]>([]);
   protected readonly loadingTransactions = signal(false);
   protected readonly posting = signal(false);
@@ -736,6 +744,7 @@ export class LedgerPage {
 
   private refresh(itemId: string, warehouseId: string): void {
     this.ledgerService.getBalance(itemId, warehouseId).subscribe((balance) => this.balance.set(balance.quantityOnHand));
+    this.ledgerService.getAvailability(itemId, warehouseId).subscribe((a) => this.availability.set(a));
 
     this.loadingTransactions.set(true);
 

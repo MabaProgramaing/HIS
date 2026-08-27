@@ -736,7 +736,10 @@
       "negativeAdjustment": "تسوية سالبة",
       "transferIn": "تحويل وارد",
       "transferOut": "تحويل صادر"
-    }
+    },
+    "available": "متاح",
+    "reserved": "محجوز",
+    "unavailable": "غير متاح"
   },
   "itemMasterData": {
     "title": "بيانات الأصناف الرئيسية",

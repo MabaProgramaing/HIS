@@ -72,6 +72,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<StockSerial> StockSerials => Set<StockSerial>();
 
+    public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+
     public DbSet<ExternalProcessReference> ExternalProcessReferences => Set<ExternalProcessReference>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();

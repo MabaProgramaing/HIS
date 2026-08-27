@@ -112,6 +112,9 @@ public sealed class PostInventoryTransactionCommandHandler(
             destinationWarehouseId: request.DestinationWarehouseId,
             stockLotId: stockLot?.Id);
 
+        await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
+        await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+
         if (request.Type == InventoryTransactionType.Issue)
             transaction.RaiseIssued();
 
@@ -126,7 +129,6 @@ public sealed class PostInventoryTransactionCommandHandler(
                 transaction.RaiseStockLow(balanceAfter, reorderPoint);
         }
 
-        await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(transaction.Id);

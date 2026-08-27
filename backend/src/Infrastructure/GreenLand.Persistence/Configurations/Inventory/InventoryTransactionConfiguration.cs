@@ -21,6 +21,8 @@ public sealed class InventoryTransactionConfiguration : IEntityTypeConfiguration
         builder.Property(t => t.LotNumber).HasMaxLength(100);
         builder.Property(t => t.StockLotId);
         builder.Property(t => t.StockSerialId);
+        builder.Property(t => t.StockStatus).HasConversion<string>().HasMaxLength(20).IsRequired()
+            .HasDefaultValue(GreenLand.Domain.Entities.Inventory.StockStatus.Available);
         builder.Property(t => t.ExpiryDate);
 
         builder.Property(t => t.CreatedAt).IsRequired();

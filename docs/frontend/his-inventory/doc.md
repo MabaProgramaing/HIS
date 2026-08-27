@@ -1,6 +1,32 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 47: StockLot/Batch + StockSerial + Manufacturer as first-class entities)_
+_Last updated: 2026-08-27 (Phase 48: materialized StockBalance projection + multi-status stock model)_
+
+- **P48 (2026-08-27): Materialized StockBalance projection + multi-status stock model (spec §9,
+  §16.2, §35, §39).** New `StockStatus` enum (Available/Reserved/Quarantine/PendingInspection/
+  Damaged/Expired/Rejected/InTransit/RecallHold) with an `IsUnavailable()` helper (everything except
+  Available/Reserved). `InventoryTransaction` gained a `StockStatus` (default `Available` so every
+  existing row and every simple receipt/issue is unchanged) + 12 new transaction types for
+  status moves (StatusChangeOut/In, ReservationHold/Release, QuarantineIn/Release, RecallBlock/
+  Release, TransferInTransitOut, TransferReceiveIn, DisposalOut, ReturnIn). New `SignedQuantity`
+  and `IsStatusMove` helpers. New `StockBalance` projection entity keyed by
+  (item, warehouse, location?, lot?, status) → quantity, kept in sync **transactionally** by a
+  shared `StockBalanceProjector.ApplyAsync` wired into all 6 ledger-writing handlers (post, GR
+  create + void, transfer create + void, reverse, cycle-count complete) — NOT the source of truth;
+  `StockBalanceProjector.RebuildAsync` + `RebuildStockBalanceCommand` reconstruct it from the
+  authoritative ledger. New `GetStockAvailability` query → `{onHand, reserved, unavailable,
+  available}` (spec §16.2, `available = onHand − reserved − unavailable`) reading the projection,
+  with `/inventory/ledger/availability` and `/rebuild-stock-balance` endpoints. Frontend: the Stock
+  & Ledger page's On Hand KPI now shows the Available / Reserved / Unavailable breakdown.
+  `AddStockBalanceProjectionAndStatus` migration (1 table + 1 column with `defaultValue: "Available"`;
+  additive, read-back-verified, no drift). Tests: projection total matches a full ledger replay
+  after a mixed movement sequence; `RebuildStockBalance` reproduces the projection exactly after
+  deliberate corruption; `GetStockAvailability` excludes unavailable-status stock from Available.
+  Inventory backend 144 domain + 369 application green 3× consecutive; full suite 744 + 766.
+  Frontend build/lint/test + i18n parity green. **Highest-risk phase of the roadmap — the rebuild
+  command + consistency test are the safety net; `GetStockOverview` and all existing reports still
+  sum the ledger directly, so they stay correct regardless of projection state.**
+
 
 - **P47 (2026-08-27): StockLot/Batch + StockSerial + Manufacturer (spec §7.1, §35).** The bare
   `InventoryTransaction.LotNumber` string becomes a real `StockLot` entity — item, lot number
