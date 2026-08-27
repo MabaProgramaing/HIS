@@ -37,7 +37,7 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
             <section class="contract-form__card">
               <div class="contract-form__section-title">Extend / Close</div>
               <div class="contract-form__row">
-                <gl-input label="New End Date (for Extend)" [(ngModel)]="newEndDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="New End Date (for Extend)" [(ngModel)]="newEndDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                 <gl-input label="Closure Notes (for Close)" [(ngModel)]="closureNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
               </div>
             </section>
@@ -59,7 +59,7 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
               <form [formGroup]="objectiveForm" (ngSubmit)="addObjective(p)" class="master-data-page__form">
                 <div class="contract-form__row">
                   <gl-input label="Description" formControlName="description" [required]="true" />
-                  <gl-input label="Target Date" formControlName="targetDate" [required]="true" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" label="Target Date" formControlName="targetDate" [required]="true" placeholder="YYYY-MM-DD" />
                 </div>
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="addingObjective()" [disabled]="objectiveForm.invalid" (pressed)="addObjective(p)">Add Objective</gl-button>

@@ -37,7 +37,7 @@ import { DisciplinaryCaseService } from './disciplinary-cases.service';
               </label>
 
               <gl-input label="Reported By" formControlName="reportedBy" [required]="true" />
-              <gl-input label="Incident Date" formControlName="incidentDate" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Incident Date" formControlName="incidentDate" [required]="true" placeholder="YYYY-MM-DD" />
               <gl-input label="Description" formControlName="description" [required]="true" />
 
               <label class="master-data-page__field">

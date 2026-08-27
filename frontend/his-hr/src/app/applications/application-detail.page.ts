@@ -100,7 +100,7 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
                     </label>
                   </div>
                   <div class="app-detail__row">
-                    <gl-input label="Hire Date" type="text" placeholder="YYYY-MM-DD" formControlName="hireDate" [required]="true" />
+                    <gl-input label="Hire Date" type="date" placeholder="YYYY-MM-DD" formControlName="hireDate" [required]="true" />
                     <gl-input label="FTE" type="number" formControlName="fte" [required]="true" />
                   </div>
                   <label class="app-detail__field">
@@ -306,12 +306,12 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
                   <gl-input label="Allowances Total" type="number" formControlName="allowancesTotal" />
                 </div>
                 <div class="app-detail__row">
-                  <gl-input label="Joining Date" type="text" placeholder="YYYY-MM-DD" formControlName="joiningDate" [required]="true" />
+                  <gl-input label="Joining Date" type="date" placeholder="YYYY-MM-DD" formControlName="joiningDate" [required]="true" />
                   <gl-input label="Probation (months)" type="number" formControlName="probationMonths" />
                 </div>
                 <gl-input label="Benefits Summary" formControlName="benefitsSummary" />
                 <gl-input label="Conditions" formControlName="conditions" />
-                <gl-input label="Expiry Date" type="text" placeholder="YYYY-MM-DD (optional)" formControlName="expiryDate" />
+                <gl-input label="Expiry Date" type="date" placeholder="YYYY-MM-DD (optional)" formControlName="expiryDate" />
 
                 <div class="app-detail__actions">
                   <gl-button [loading]="actionLoading()" [disabled]="offerForm.invalid" (pressed)="createOffer()">Create Offer</gl-button>

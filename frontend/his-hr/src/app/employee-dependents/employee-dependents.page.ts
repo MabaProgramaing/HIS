@@ -48,7 +48,7 @@ import { EmployeeDependentService } from './employee-dependents.service';
                     }
                   </select>
                 </label>
-                <gl-input label="Date of Birth" type="text" placeholder="YYYY-MM-DD" formControlName="dateOfBirth" />
+                <gl-input label="Date of Birth" type="date" placeholder="YYYY-MM-DD" formControlName="dateOfBirth" />
                 <gl-input label="National ID" formControlName="nationalId" placeholder="optional" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Add Dependent</gl-button>

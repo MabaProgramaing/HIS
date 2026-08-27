@@ -148,7 +148,7 @@ type BenefitsTab = 'plans' | 'enrollments';
                       }
                     </select>
                   </label>
-                  <gl-input label="Effective From" type="text" placeholder="YYYY-MM-DD" formControlName="effectiveFrom" [required]="true" />
+                  <gl-input label="Effective From" type="date" placeholder="YYYY-MM-DD" formControlName="effectiveFrom" [required]="true" />
                   <div class="eval-page__row">
                     <gl-input label="Employer Cost Override" type="number" formControlName="employerCostOverride" placeholder="optional" />
                     <gl-input label="Employee Cost Override" type="number" formControlName="employeeCostOverride" placeholder="optional" />
@@ -199,7 +199,7 @@ type BenefitsTab = 'plans' | 'enrollments';
                   <div class="master-data-page__form">
                     <div class="master-data-page__card-title">Terminate {{ t.benefitPlanName }}</div>
                     <div class="eval-page__row">
-                      <gl-input label="Effective To" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="terminateEffectiveToInput" [ngModelOptions]="{ standalone: true }" />
+                      <gl-input label="Effective To" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="terminateEffectiveToInput" [ngModelOptions]="{ standalone: true }" />
                       <gl-input label="Reason" [(ngModel)]="terminateReasonInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
                     </div>
                     <div class="master-data-page__form-actions">

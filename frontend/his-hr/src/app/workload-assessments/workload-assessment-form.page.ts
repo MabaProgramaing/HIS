@@ -50,8 +50,8 @@ type MetricFormValue = Record<(typeof WORKLOAD_ASSESSMENT_METRIC_FIELDS)[number]
             </div>
 
             <div class="we-form__row">
-              <gl-input label="Period Start" formControlName="periodStart" [required]="true" placeholder="YYYY-MM-DD" />
-              <gl-input label="Period End" formControlName="periodEnd" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Period Start" formControlName="periodStart" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Period End" formControlName="periodEnd" [required]="true" placeholder="YYYY-MM-DD" />
             </div>
           }
 

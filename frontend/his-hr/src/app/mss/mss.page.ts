@@ -117,8 +117,8 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Team Attendance</h2>
             <div class="eval-page__row">
-              <gl-input label="From" [(ngModel)]="attDateFrom" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-              <gl-input label="To" [(ngModel)]="attDateTo" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="From" [(ngModel)]="attDateFrom" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="To" [(ngModel)]="attDateTo" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
             </div>
             <label class="master-data-page__toggle">
               <input type="checkbox" [(ngModel)]="attExceptionsOnly" [ngModelOptions]="{ standalone: true }" />
@@ -412,8 +412,8 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
           <div class="master-data-page__grid">
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
               <div class="eval-page__row">
-                <gl-input label="Period Start" [(ngModel)]="workforcePeriodStart" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                <gl-input label="Period End" [(ngModel)]="workforcePeriodEnd" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Period Start" [(ngModel)]="workforcePeriodStart" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Period End" [(ngModel)]="workforcePeriodEnd" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
               </div>
               <div class="master-data-page__form-actions">
                 <gl-button [disabled]="!workforcePeriodStart || !workforcePeriodEnd" (pressed)="loadWorkforce()">Load</gl-button>

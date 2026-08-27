@@ -48,7 +48,7 @@ import { CareerDevelopmentService } from './career-development.service';
               <form [formGroup]="activityForm" (ngSubmit)="addActivity(p)" class="master-data-page__form">
                 <gl-input label="Description" formControlName="description" [required]="true" />
                 <div class="contract-form__row">
-                  <gl-input label="Target Date" formControlName="targetDate" [required]="true" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" label="Target Date" formControlName="targetDate" [required]="true" placeholder="YYYY-MM-DD" />
                   <label class="master-data-page__field">
                     Training Course (optional)
                     <select class="master-data-page__select" formControlName="trainingCourseId">

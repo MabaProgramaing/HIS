@@ -41,8 +41,8 @@ import { ComplianceExceptionService } from './compliance-exception.service';
               <gl-input label="Risk Description" formControlName="riskDescription" />
               <gl-input label="Compensating Control" formControlName="compensatingControl" />
 
-              <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-              <gl-input label="Expiration Date" type="text" placeholder="YYYY-MM-DD" formControlName="expirationDate" [required]="true" />
+              <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+              <gl-input label="Expiration Date" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" [required]="true" />
 
               <div class="master-data-page__form-actions">
                 <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Add Exception</gl-button>

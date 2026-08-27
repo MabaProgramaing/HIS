@@ -175,7 +175,7 @@ import { RequisitionService } from './requisition.service';
                   }
                 </select>
               </label>
-              <gl-input label="Required Hire Date" type="text" placeholder="YYYY-MM-DD (optional)" formControlName="requiredHireDate" />
+              <gl-input label="Required Hire Date" type="date" placeholder="YYYY-MM-DD (optional)" formControlName="requiredHireDate" />
             </div>
 
             <div class="contract-form__section-title">Budget</div>

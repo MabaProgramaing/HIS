@@ -112,8 +112,8 @@ const ENTITY_DETAIL_ROUTES: Record<string, string> = {
             </label>
 
             <div class="eval-page__row">
-              <gl-input label="Start Date" [(ngModel)]="delegateStartDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-              <gl-input label="End Date" [(ngModel)]="delegateEndDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Start Date" [(ngModel)]="delegateStartDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="End Date" [(ngModel)]="delegateEndDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
             </div>
 
             <gl-input label="Reason" [(ngModel)]="delegateReason" [ngModelOptions]="{ standalone: true }" placeholder="optional" />

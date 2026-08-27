@@ -35,7 +35,7 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
                   }
                 </select>
               </label>
-              <gl-input label="Attendance Date" type="text" placeholder="YYYY-MM-DD" formControlName="attendanceDate" [required]="true" />
+              <gl-input label="Attendance Date" type="date" placeholder="YYYY-MM-DD" formControlName="attendanceDate" [required]="true" />
               <label class="master-data-page__field">
                 Adjustment Type <span aria-hidden="true">*</span>
                 <select class="master-data-page__select" formControlName="adjustmentType">

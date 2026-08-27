@@ -95,8 +95,8 @@ import { WorkAuthorizationService } from './work-authorization.service';
               <gl-input label="Sponsor Name" formControlName="sponsorName" />
             </div>
             <div class="contract-form__row">
-              <gl-input label="Issue Date" type="text" placeholder="YYYY-MM-DD" formControlName="issueDate" />
-              <gl-input label="Expiration Date" type="text" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
+              <gl-input label="Issue Date" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
+              <gl-input label="Expiration Date" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
             </div>
             <gl-input label="Notes" formControlName="notes" />
             <div class="contract-form__actions">
@@ -136,10 +136,10 @@ import { WorkAuthorizationService } from './work-authorization.service';
 
             <div class="contract-form__row">
               <gl-input label="Sponsor Name" formControlName="sponsorName" />
-              <gl-input label="Issue Date" type="text" placeholder="YYYY-MM-DD" formControlName="issueDate" />
+              <gl-input label="Issue Date" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
             </div>
 
-            <gl-input label="Expiration Date" type="text" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
+            <gl-input label="Expiration Date" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
             <gl-input label="Notes" formControlName="notes" />
 
             <div class="contract-form__actions">

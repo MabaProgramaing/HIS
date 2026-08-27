@@ -126,7 +126,7 @@ import { RosterPeriodService } from './roster.service';
               </label>
             </div>
             <div class="eval-page__row">
-              <gl-input label="Entry Date" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="newEntryDateInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input label="Entry Date" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="newEntryDateInput" [ngModelOptions]="{ standalone: true }" />
               <gl-input label="Notes" [(ngModel)]="newEntryNotesInput" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="master-data-page__form-actions">

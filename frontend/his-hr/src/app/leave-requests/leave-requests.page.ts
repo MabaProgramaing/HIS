@@ -46,8 +46,8 @@ import { LeaveRequestService } from './leave-requests.service';
                   }
                 </select>
               </label>
-              <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-              <gl-input label="End Date" type="text" placeholder="YYYY-MM-DD" formControlName="endDate" [required]="true" />
+              <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+              <gl-input label="End Date" type="date" placeholder="YYYY-MM-DD" formControlName="endDate" [required]="true" />
               <label class="master-data-page__toggle">
                 <input type="checkbox" formControlName="isHalfDay" />
                 Half day (start date = end date)

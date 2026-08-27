@@ -42,8 +42,8 @@ import { BusinessRulesService } from './business-rules.service';
           </div>
 
           <div class="contract-form__row">
-            <gl-input label="Effective From" formControlName="effectiveFrom" [required]="true" placeholder="YYYY-MM-DD" />
-            <gl-input label="Effective To" formControlName="effectiveTo" placeholder="YYYY-MM-DD (optional)" />
+            <gl-input type="date" label="Effective From" formControlName="effectiveFrom" [required]="true" placeholder="YYYY-MM-DD" />
+            <gl-input type="date" label="Effective To" formControlName="effectiveTo" placeholder="YYYY-MM-DD (optional)" />
           </div>
 
           <div class="contract-form__section-title">Condition (optional -- applies to every record when left blank)</div>

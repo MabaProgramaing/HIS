@@ -48,7 +48,7 @@ import { ProbationService } from './probation.service';
                 </select>
               </label>
 
-              <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+              <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
               <gl-input label="Period (months)" type="number" formControlName="periodMonths" [required]="true" />
 
               <div class="probation-page__form-actions">

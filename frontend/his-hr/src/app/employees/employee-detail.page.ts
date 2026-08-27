@@ -65,7 +65,7 @@ import { EmployeeService } from './employee.service';
                     }
                   </select>
                 </label>
-                <gl-input label="Date of Birth" formControlName="dateOfBirth" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Date of Birth" formControlName="dateOfBirth" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
               <div class="employee-detail__row">
                 <gl-input label="Preferred Name" formControlName="preferredName" />
@@ -159,7 +159,7 @@ import { EmployeeService } from './employee.service';
               </div>
               <div class="employee-detail__row">
                 <gl-input label="FTE" formControlName="fte" type="number" [required]="true" />
-                <gl-input label="Effective Date" formControlName="effectiveDate" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Effective Date" formControlName="effectiveDate" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
               <div class="employee-detail__row">
                 <gl-input label="Reason" formControlName="reason" placeholder="e.g. Promotion, Department transfer" />

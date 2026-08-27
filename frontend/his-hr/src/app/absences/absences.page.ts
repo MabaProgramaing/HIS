@@ -37,8 +37,8 @@ import { AbsenceService } from './absences.service';
               </select>
             </label>
             <div class="eval-page__row">
-              <gl-input label="From" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="reconcileDateFrom" [ngModelOptions]="{ standalone: true }" />
-              <gl-input label="To" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="reconcileDateTo" [ngModelOptions]="{ standalone: true }" />
+              <gl-input label="From" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="reconcileDateFrom" [ngModelOptions]="{ standalone: true }" />
+              <gl-input label="To" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="reconcileDateTo" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="master-data-page__form-actions">
               <gl-button [loading]="reconciling()" [disabled]="!reconcileEmployeeId || !reconcileDateFrom || !reconcileDateTo" (pressed)="runReconciliation()">

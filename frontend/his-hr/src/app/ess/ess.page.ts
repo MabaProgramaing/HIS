@@ -249,8 +249,8 @@ const TICKET_STATUS_OPTIONS = [
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">My Attendance</h2>
               <div class="eval-page__row">
-                <gl-input label="From" [(ngModel)]="attDateFrom" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                <gl-input label="To" [(ngModel)]="attDateTo" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="From" [(ngModel)]="attDateFrom" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="To" [(ngModel)]="attDateTo" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
               </div>
               <label class="master-data-page__toggle">
                 <input type="checkbox" [(ngModel)]="attExceptionsOnly" [ngModelOptions]="{ standalone: true }" />
@@ -278,7 +278,7 @@ const TICKET_STATUS_OPTIONS = [
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">Submit Attendance Correction</h2>
               <form (ngSubmit)="submitCorrection()" class="master-data-page__form">
-                <gl-input label="Attendance Date" [(ngModel)]="correctionDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Attendance Date" [(ngModel)]="correctionDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                 <label class="master-data-page__field">
                   Adjustment Type
                   <select class="master-data-page__select" [(ngModel)]="correctionType" [ngModelOptions]="{ standalone: true }">
@@ -457,8 +457,8 @@ const TICKET_STATUS_OPTIONS = [
                   </select>
                 </label>
                 <div class="employee-detail__row">
-                  <gl-input label="Start Date" [(ngModel)]="leaveStartDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                  <gl-input label="End Date" [(ngModel)]="leaveEndDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" label="Start Date" [(ngModel)]="leaveStartDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" label="End Date" [(ngModel)]="leaveEndDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                 </div>
                 <label class="master-data-page__toggle">
                   <input type="checkbox" [(ngModel)]="leaveIsHalfDay" [ngModelOptions]="{ standalone: true }" />
@@ -524,7 +524,7 @@ const TICKET_STATUS_OPTIONS = [
                     @for (t of overtimeTypes; track t.value) { <option [ngValue]="t.value">{{ t.label }}</option> }
                   </select>
                 </label>
-                <gl-input label="Overtime Date" [(ngModel)]="overtimeDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Overtime Date" [(ngModel)]="overtimeDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                 <gl-input label="Requested Hours" type="number" [(ngModel)]="overtimeHours" [ngModelOptions]="{ standalone: true }" />
                 <gl-input label="Reason" [(ngModel)]="overtimeReason" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
                 <div class="master-data-page__form-actions">

@@ -58,7 +58,7 @@ import { PromotionService } from './promotions.service';
                 </select>
               </label>
 
-              <gl-input label="Effective Date" formControlName="effectiveDate" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Effective Date" formControlName="effectiveDate" [required]="true" placeholder="YYYY-MM-DD" />
               <gl-input label="Reason" formControlName="reason" placeholder="optional" />
               <gl-input label="Proposed Salary" type="number" formControlName="proposedSalary" placeholder="optional" />
 

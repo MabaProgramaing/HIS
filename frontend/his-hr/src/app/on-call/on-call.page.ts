@@ -76,8 +76,8 @@ import { OnCallService } from './on-call.service';
             <h2 class="master-data-page__card-title">Assignments</h2>
 
             <div class="eval-page__row">
-              <gl-input label="From" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="dateFromFilter" [ngModelOptions]="{ standalone: true }" />
-              <gl-input label="To" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="dateToFilter" [ngModelOptions]="{ standalone: true }" />
+              <gl-input label="From" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateFromFilter" [ngModelOptions]="{ standalone: true }" />
+              <gl-input label="To" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateToFilter" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="master-data-page__form-actions">
               <gl-button variant="secondary" (pressed)="loadAssignments()">Apply Filter</gl-button>

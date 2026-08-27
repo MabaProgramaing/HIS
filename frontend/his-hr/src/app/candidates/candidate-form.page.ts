@@ -67,7 +67,7 @@ import { CandidateService } from './candidate.service';
             <gl-input label="Phone" formControlName="phone" />
           </div>
           <div class="contract-form__row">
-            <gl-input label="Date of Birth" type="text" placeholder="YYYY-MM-DD" formControlName="dateOfBirth" />
+            <gl-input label="Date of Birth" type="date" placeholder="YYYY-MM-DD" formControlName="dateOfBirth" />
             <gl-input label="Nationality" formControlName="nationality" />
           </div>
           <div class="contract-form__row">
@@ -87,7 +87,7 @@ import { CandidateService } from './candidate.service';
           </div>
           <div class="contract-form__row">
             <gl-input label="Notice Period (days)" type="number" formControlName="noticePeriodDays" />
-            <gl-input label="Availability Date" type="text" placeholder="YYYY-MM-DD" formControlName="availabilityDate" />
+            <gl-input label="Availability Date" type="date" placeholder="YYYY-MM-DD" formControlName="availabilityDate" />
           </div>
 
           <div class="contract-form__section-title">Profile</div>
@@ -187,8 +187,8 @@ import { CandidateService } from './candidate.service';
                 <gl-input label="Job Title" formControlName="jobTitle" [required]="true" />
               </div>
               <div class="contract-form__row">
-                <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-                <gl-input label="End Date" type="text" placeholder="YYYY-MM-DD (blank if current)" formControlName="endDate" />
+                <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+                <gl-input label="End Date" type="date" placeholder="YYYY-MM-DD (blank if current)" formControlName="endDate" />
               </div>
               <label class="contract-form__field">
                 <input type="checkbox" formControlName="isCurrent" />

@@ -51,7 +51,7 @@ import { OvertimeService } from './overtime.service';
                   }
                 </select>
               </label>
-              <gl-input label="Overtime Date" type="text" placeholder="YYYY-MM-DD" formControlName="overtimeDate" [required]="true" />
+              <gl-input label="Overtime Date" type="date" placeholder="YYYY-MM-DD" formControlName="overtimeDate" [required]="true" />
               <gl-input label="Requested Hours" type="number" formControlName="requestedHours" [required]="true" />
               <gl-input label="Reason" formControlName="reason" />
               <div class="master-data-page__form-actions">

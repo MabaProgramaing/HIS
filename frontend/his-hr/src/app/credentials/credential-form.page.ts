@@ -102,8 +102,8 @@ import { CredentialService } from './credential.service';
               <gl-input label="Issuing Authority" formControlName="issuingAuthority" [required]="true" />
             </div>
             <div class="contract-form__row">
-              <gl-input label="Issue Date" type="text" placeholder="YYYY-MM-DD" formControlName="issueDate" />
-              <gl-input label="Expiry Date" type="text" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
+              <gl-input label="Issue Date" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
+              <gl-input label="Expiry Date" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
             </div>
             <div class="contract-form__actions">
               <gl-button [loading]="actionLoading()" [disabled]="renewForm.invalid" (pressed)="submitRenewal()">Create Renewal</gl-button>
@@ -142,10 +142,10 @@ import { CredentialService } from './credential.service';
 
             <div class="contract-form__row">
               <gl-input label="Issuing Country" formControlName="issuingCountry" />
-              <gl-input label="Issue Date" type="text" placeholder="YYYY-MM-DD" formControlName="issueDate" />
+              <gl-input label="Issue Date" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
             </div>
 
-            <gl-input label="Expiry Date" type="text" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
+            <gl-input label="Expiry Date" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
             <gl-input label="Notes" formControlName="notes" />
             <gl-input label="Restrictions" formControlName="restrictions" />
 

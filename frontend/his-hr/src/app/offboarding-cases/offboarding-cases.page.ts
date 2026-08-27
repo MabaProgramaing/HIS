@@ -47,8 +47,8 @@ const PAGE_SIZE = 20;
                 </select>
               </label>
 
-              <gl-input label="Notice Date" formControlName="noticeDate" [required]="true" placeholder="YYYY-MM-DD" />
-              <gl-input label="Last Working Date" formControlName="lastWorkingDate" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Notice Date" formControlName="noticeDate" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Last Working Date" formControlName="lastWorkingDate" [required]="true" placeholder="YYYY-MM-DD" />
               <gl-input label="Initiated By" formControlName="initiatedBy" [required]="true" />
 
               <div class="master-data-page__form-actions">

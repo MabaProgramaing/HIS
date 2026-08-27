@@ -55,8 +55,8 @@ import { DocumentService } from './document.service';
               </label>
 
               <gl-input label="Document Number" formControlName="documentNumber" />
-              <gl-input label="Issue Date" type="text" placeholder="YYYY-MM-DD" formControlName="issueDate" />
-              <gl-input label="Expiry Date" type="text" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
+              <gl-input label="Issue Date" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
+              <gl-input label="Expiry Date" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
               <gl-input label="Issuer" formControlName="issuer" />
               <gl-input label="Country" formControlName="country" />
 

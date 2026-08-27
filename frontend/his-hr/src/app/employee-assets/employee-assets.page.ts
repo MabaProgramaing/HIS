@@ -48,7 +48,7 @@ const PAGE_SIZE = 20;
 
               <gl-input label="Asset Name" formControlName="assetName" placeholder="optional" />
               <gl-input label="Serial Number" formControlName="serialNumber" placeholder="optional" />
-              <gl-input label="Issue Date" formControlName="issueDate" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Issue Date" formControlName="issueDate" [required]="true" placeholder="YYYY-MM-DD" />
 
               <label class="master-data-page__field">
                 Condition
@@ -137,7 +137,7 @@ const PAGE_SIZE = 20;
               <div class="master-data-page__form">
                 <div class="master-data-page__card-title">Record Return — {{ r.assetName ?? r.assetType }} ({{ r.employeeName }})</div>
                 <div class="eval-page__row">
-                  <gl-input label="Return Date" [(ngModel)]="returnDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" label="Return Date" [(ngModel)]="returnDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                   <label class="master-data-page__field">
                     Return Condition
                     <select class="master-data-page__select" [(ngModel)]="returnConditionInput" [ngModelOptions]="{ standalone: true }">

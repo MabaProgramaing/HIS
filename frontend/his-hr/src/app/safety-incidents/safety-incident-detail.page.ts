@@ -68,7 +68,7 @@ import { SafetyIncidentService } from './safety-incidents.service';
           @if (i.status === 'ActionTaken' && i.injuredEmployeeId) {
             <section class="contract-form__card">
               <div class="contract-form__section-title">Record Return-to-Work</div>
-              <gl-input label="Return-to-Work Date" [(ngModel)]="returnToWorkDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Return-to-Work Date" [(ngModel)]="returnToWorkDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
             </section>
           }
 

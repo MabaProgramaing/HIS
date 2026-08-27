@@ -214,7 +214,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                       }
                     </select>
                   </label>
-                  <gl-input label="Assessment Date" type="text" placeholder="YYYY-MM-DD" formControlName="assessmentDate" [required]="true" />
+                  <gl-input label="Assessment Date" type="date" placeholder="YYYY-MM-DD" formControlName="assessmentDate" [required]="true" />
                   <gl-input label="Assessment Method" formControlName="assessmentMethod" />
                   <gl-input label="Score (0-100)" type="number" formControlName="score" />
                   <label class="master-data-page__field">
@@ -226,8 +226,8 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                     </select>
                   </label>
                   <gl-input label="Evidence" formControlName="evidence" />
-                  <gl-input label="Expiry Date" type="text" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
-                  <gl-input label="Reassessment Date" type="text" placeholder="YYYY-MM-DD" formControlName="reassessmentDate" />
+                  <gl-input label="Expiry Date" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
+                  <gl-input label="Reassessment Date" type="date" placeholder="YYYY-MM-DD" formControlName="reassessmentDate" />
                   <div class="master-data-page__form-actions">
                     <gl-button [loading]="recordingAssessment()" [disabled]="assessmentForm.invalid" (pressed)="recordAssessment()">
                       Record Assessment
