@@ -23,4 +23,5 @@ public sealed record ImagingStudyDto(
     string? SourceFacility,
     string? StudyInstanceUid,
     string? SeriesInstanceUid,
-    string? SopInstanceUid);
+    string? SopInstanceUid,
+    Guid? RadiologyStudyDefinitionId = null);

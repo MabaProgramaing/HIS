@@ -13,4 +13,8 @@ public sealed record ClinicalOrderDto(
     string? Instructions,
     string Status,
     string? CancellationReason,
-    Guid? RelatedDiagnosisId);
+    Guid? RelatedDiagnosisId,
+    Guid? LabTestDefinitionId = null,
+    Guid? RadiologyStudyDefinitionId = null,
+    Guid? ProcedureDefinitionId = null,
+    string? OrderableName = null);

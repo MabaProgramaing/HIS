@@ -21,4 +21,6 @@ public sealed record WoundAssessmentDto(
     string? Dressing,
     DateOnly? FollowUpDate,
     Guid AssessedBy,
-    DateTimeOffset AssessedAt);
+    DateTimeOffset AssessedAt,
+    Guid? WoundTypeItemId = null,
+    Guid? StageItemId = null);

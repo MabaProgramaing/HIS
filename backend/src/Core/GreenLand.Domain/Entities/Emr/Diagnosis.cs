@@ -13,6 +13,9 @@ public sealed class Diagnosis : AuditableEntity
 
     public Guid? ProblemId { get; private set; }
 
+    /// <summary>Authoritative diagnosis reference (DiagnosisDefinition, policy §12); <see cref="Code"/> keeps the terminology snapshot. Legacy rows predate the catalog.</summary>
+    public Guid? DiagnosisDefinitionId { get; private set; }
+
     public ClinicalCode Code { get; private set; } = null!;
 
     public string ClinicalText { get; private set; } = null!;
@@ -37,7 +40,8 @@ public sealed class Diagnosis : AuditableEntity
         DiagnosisType diagnosisType,
         DateTimeOffset diagnosedAt,
         Guid? problemId = null,
-        Guid? providerId = null)
+        Guid? providerId = null,
+        Guid? diagnosisDefinitionId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -55,6 +59,7 @@ public sealed class Diagnosis : AuditableEntity
             PatientId = patientId,
             EncounterId = encounterId,
             ProblemId = problemId,
+            DiagnosisDefinitionId = diagnosisDefinitionId,
             Code = code,
             ClinicalText = clinicalText.Trim(),
             DiagnosisType = diagnosisType,

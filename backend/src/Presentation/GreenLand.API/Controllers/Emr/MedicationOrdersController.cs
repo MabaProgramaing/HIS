@@ -42,11 +42,11 @@ public sealed class MedicationOrdersController(ISender sender) : ControllerBase
     [HttpPut("{id:guid}/discontinue")]
     public async Task<IActionResult> Discontinue(Guid id, [FromBody] DiscontinueMedicationRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new DiscontinueMedicationOrderCommand(id, request.Reason), cancellationToken);
+        var result = await sender.Send(new DiscontinueMedicationOrderCommand(id, request.Reason, request.ReasonItemId), cancellationToken);
         return result.ToActionResult(this);
     }
 }
 
 public sealed record AdvanceMedicationStatusRequest(MedicationOrderStatus TargetStatus);
 
-public sealed record DiscontinueMedicationRequest(string Reason);
+public sealed record DiscontinueMedicationRequest(string Reason, Guid? ReasonItemId = null);

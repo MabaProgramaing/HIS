@@ -17,7 +17,7 @@ public sealed class CancelConsultationCommandHandler(IUnitOfWork unitOfWork) : I
 
         try
         {
-            consultation.Cancel(request.Reason);
+            consultation.Cancel(request.Reason, request.ReasonItemId);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

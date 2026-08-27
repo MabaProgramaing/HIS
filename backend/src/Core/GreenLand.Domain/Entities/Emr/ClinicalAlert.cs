@@ -43,6 +43,9 @@ public sealed class ClinicalAlert : AuditableEntity
 
     public DateTimeOffset? OverriddenAt { get; private set; }
 
+    /// <summary>Coded override reason ("reason-alert-override" catalog, policy §16); <see cref="OverrideReason"/> keeps the text snapshot.</summary>
+    public Guid? OverrideReasonItemId { get; private set; }
+
     public string? OverrideReason { get; private set; }
 
     private ClinicalAlert()
@@ -102,7 +105,7 @@ public sealed class ClinicalAlert : AuditableEntity
         AddDomainEvent(new ClinicalAlertRespondedDomainEvent(Id, PatientId, Status, null));
     }
 
-    public void Override(Guid overriddenBy, DateTimeOffset overriddenAt, string reason)
+    public void Override(Guid overriddenBy, DateTimeOffset overriddenAt, string reason, Guid? reasonItemId = null)
     {
         if (Status != ClinicalAlertStatus.Active)
             throw new InvalidOperationException($"Cannot override an alert in status '{Status}'.");
@@ -114,6 +117,7 @@ public sealed class ClinicalAlert : AuditableEntity
         OverriddenBy = overriddenBy;
         OverriddenAt = overriddenAt;
         OverrideReason = reason.Trim();
+        OverrideReasonItemId = reasonItemId;
 
         AddDomainEvent(new ClinicalAlertRespondedDomainEvent(Id, PatientId, Status, OverrideReason));
     }

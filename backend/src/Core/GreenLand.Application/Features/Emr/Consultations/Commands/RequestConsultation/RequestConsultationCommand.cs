@@ -7,10 +7,11 @@ namespace GreenLand.Application.Features.Emr.Consultations.Commands.RequestConsu
 public sealed record RequestConsultationCommand(
     Guid PatientId,
     Guid EncounterId,
-    string RequestedSpecialty,
+    string? RequestedSpecialty,
     string ClinicalQuestion,
     OrderPriority Priority,
-    Guid? ReferralId) : ICommand<Result<Guid>>, IRequirePermission
+    Guid? ReferralId,
+    Guid? RequestedSpecialtyItemId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:consultations:write";
 }

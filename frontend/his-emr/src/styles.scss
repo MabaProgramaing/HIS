@@ -25,7 +25,8 @@ p-table {
 
 $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinical-notes, consultations, diagnoses,
   documents, encounters, fhir-export, imaging, intake-output, lab-results, medical-history, medication-reconciliation,
-  medications, orders, overview, pathology, pregnancy, problems, referrals, timeline, vitals, wound-assessments;
+  medications, orders, overview, pathology, pregnancy, problems, referrals, timeline, vitals, wound-assessments,
+  admissions, mar, procedures, immunizations, devices, consents, follow-ups, discharge, triage;
 
 @each $t in $chart-tabs {
   .#{$t}-tab {
@@ -858,4 +859,229 @@ $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinica
   border-radius: var(--gl-radius);
   font-size: var(--gl-font-size-sm);
   overflow-x: auto;
+}
+
+// ---- Clinical reference data (admin + lookup) ----
+
+.reference-data {
+  @include layout.page;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+
+  &__header {
+    @include layout.page-header;
+  }
+
+  &__hint {
+    margin: 0;
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+}
+
+.catalog-admin,
+.definition-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+
+  &__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 1rem;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 16rem;
+  }
+
+  &__field-label {
+    @include forms.field-label;
+  }
+
+  &__checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-bottom: 0.4rem;
+  }
+
+  &__form {
+    border: 1px solid var(--gl-color-border);
+    border-radius: var(--gl-radius);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  &__form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1rem;
+    align-items: end;
+  }
+
+  &__form-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  &__row {
+    @include layout.clickable-row;
+  }
+
+  &__code {
+    @include layout.code-cell;
+  }
+
+  &__empty {
+    @include layout.empty-state;
+  }
+
+  &__actions {
+    @include layout.actions-col;
+  }
+
+  &__pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+  }
+}
+
+.clinical-lookup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+
+  &__label {
+    @include forms.field-label;
+  }
+
+  &__required {
+    color: var(--gl-color-danger, #b91c1c);
+  }
+
+  &__option {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  &__name-ar {
+    color: var(--gl-color-text-muted);
+  }
+
+  &__meta {
+    font-size: var(--gl-font-size-sm);
+    color: var(--gl-color-text-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// ADT structure admin (wards / rooms / beds).
+// ---------------------------------------------------------------------------
+
+.adt-structure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.adt-structure__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--gl-space-5);
+  align-items: start;
+}
+
+.adt-structure__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-5);
+
+  h2 {
+    margin: 0;
+    font-size: var(--gl-font-size-base);
+    font-weight: 700;
+  }
+}
+
+.adt-structure__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.adt-structure__row--selected > td {
+  background: var(--gl-color-surface);
+  font-weight: 600;
+}
+
+.adt-structure__empty {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+}
+
+// Extended demographics / status / duplicates sections on the patient form.
+.patient-form__extended,
+.patient-form__status,
+.patient-form__duplicates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  margin-top: var(--gl-space-6);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-5);
+
+  h2 {
+    margin: 0;
+    font-size: var(--gl-font-size-base);
+    font-weight: 700;
+  }
+
+  h3 {
+    margin: var(--gl-space-2) 0 0;
+    font-size: var(--gl-font-size-sm);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--gl-color-text-muted);
+  }
+}
+
+.admissions-tab__actions,
+.admissions-tab__active .admissions-tab__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+}
+
+.triage-tab__row--critical > td {
+  background: color-mix(in srgb, var(--gl-color-danger) 12%, transparent);
 }

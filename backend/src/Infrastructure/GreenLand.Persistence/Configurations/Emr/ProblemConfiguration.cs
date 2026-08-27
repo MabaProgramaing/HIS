@@ -44,6 +44,9 @@ public sealed class ProblemConfiguration : IEntityTypeConfiguration<Problem>
             .HasForeignKey(p => p.EncounterId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<DiagnosisDefinition>().WithMany()
+            .HasForeignKey(x => x.DiagnosisDefinitionId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(p => new { p.PatientId, p.Status });
         builder.HasIndex(p => p.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

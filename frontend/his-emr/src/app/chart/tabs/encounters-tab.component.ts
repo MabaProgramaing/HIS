@@ -12,11 +12,13 @@ import {
   EncounterType,
 } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 
 @Component({
   selector: 'his-emr-encounters-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent],
   template: `
     <div class="encounters-tab">
       <section class="encounters-tab__form">
@@ -56,7 +58,7 @@ import { EncounterService } from '../../encounters/encounter.service';
                 <td>
                   @if (encounter.status === 'InProgress' || encounter.status === 'Planned') {
                     <gl-button variant="secondary" (pressed)="complete(encounter)">Complete</gl-button>
-                    <gl-button variant="danger" (pressed)="cancel(encounter)">Cancel</gl-button>
+                    <gl-button variant="danger" (pressed)="openCancelForm(encounter)">Cancel</gl-button>
                     @if (encounter.encounterType === 'Inpatient') {
                       <gl-button variant="secondary" (pressed)="openTransferForm(encounter)">Transfer</gl-button>
                     }
@@ -73,6 +75,21 @@ import { EncounterService } from '../../encounters/encounter.service';
           }
         }
       </section>
+
+      @if (cancellingEncounter(); as encounter) {
+        <section class="encounters-tab__inline-form">
+          <h3>Cancel Encounter</h3>
+          <form [formGroup]="cancelForm" (ngSubmit)="submitCancel(encounter.id)">
+            <his-emr-clinical-lookup [source]="cancelReasonSource" label="Reason" [required]="true"
+              [item]="cancelReasonItem()" (itemChange)="cancelReasonItem.set($event)" />
+            @if (!cancelReasonItem()) {
+              <gl-input label="Reason (other — free text)" formControlName="reason" />
+            }
+            <gl-button [loading]="cancelling()" [disabled]="!canCancel()" (pressed)="submitCancel(encounter.id)">Submit</gl-button>
+            <gl-button variant="secondary" (pressed)="cancellingEncounter.set(null)">Close</gl-button>
+          </form>
+        </section>
+      }
 
       @if (transferringEncounter(); as encounter) {
         <section class="encounters-tab__inline-form">
@@ -118,6 +135,10 @@ export class EncountersTabComponent implements OnInit {
   protected readonly opening = signal(false);
   protected readonly hasMore = signal(false);
   protected readonly transferringEncounter = signal<Encounter | null>(null);
+  protected readonly cancellingEncounter = signal<Encounter | null>(null);
+  protected readonly cancelling = signal(false);
+  protected readonly cancelReasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-cancellation' };
+  protected readonly cancelReasonItem = signal<ClinicalLookupItem | null>(null);
   protected readonly transferring = signal(false);
   protected readonly completingEncounter = signal<Encounter | null>(null);
   protected readonly completing = signal(false);
@@ -133,6 +154,10 @@ export class EncountersTabComponent implements OnInit {
     chiefComplaint: [''],
     facility: ['', Validators.required],
     department: [''],
+  });
+
+  protected readonly cancelForm = this.formBuilder.nonNullable.group({
+    reason: [''],
   });
 
   protected readonly transferForm = this.formBuilder.nonNullable.group({
@@ -221,19 +246,37 @@ export class EncountersTabComponent implements OnInit {
     });
   }
 
-  protected cancel(encounter: Encounter): void {
-    const reason = prompt('Cancellation reason:');
+  protected openCancelForm(encounter: Encounter): void {
+    this.cancelForm.reset({ reason: '' });
+    this.cancelReasonItem.set(null);
+    this.cancellingEncounter.set(encounter);
+    this.transferringEncounter.set(null);
+  }
 
-    if (!reason) {
+  protected canCancel(): boolean {
+    return this.cancelReasonItem() !== null || this.cancelForm.getRawValue().reason.trim().length > 0;
+  }
+
+  protected submitCancel(id: string): void {
+    if (!this.canCancel()) {
       return;
     }
 
-    this.encounterService.cancel(encounter.id, reason).subscribe({
+    this.cancelling.set(true);
+
+    const reason = this.cancelReasonItem()?.nameEn ?? this.cancelForm.getRawValue().reason;
+
+    this.encounterService.cancel(id, reason).subscribe({
       next: () => {
         this.toastService.success('Encounter cancelled.');
+        this.cancelling.set(false);
+        this.cancellingEncounter.set(null);
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to cancel encounter.'),
+      error: () => {
+        this.toastService.error('Failed to cancel encounter.');
+        this.cancelling.set(false);
+      },
     });
   }
 

@@ -19,7 +19,8 @@ public sealed record OrderImagingStudyCommand(
     string? SourceFacility,
     string? StudyInstanceUid = null,
     string? SeriesInstanceUid = null,
-    string? SopInstanceUid = null) : ICommand<Result<Guid>>, IRequirePermission
+    string? SopInstanceUid = null,
+    Guid? RadiologyStudyDefinitionId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:imaging:write";
 }

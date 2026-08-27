@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,20 @@ public sealed class RequestConsultationCommandHandler(IUnitOfWork unitOfWork, IA
                 return Result.Failure<Guid>(Error.Validation("Consultation.InvalidReferral", "The specified referral does not exist for this patient."));
         }
 
+        // Structured entry (policy §16): the coded specialty resolves the text snapshot.
+        var requestedSpecialty = request.RequestedSpecialty;
+        if (request.RequestedSpecialtyItemId is { } specialtyItemId)
+        {
+            var resolved = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, specialtyItemId, "specialty", cancellationToken);
+            if (resolved.IsFailure)
+                return Result.Failure<Guid>(resolved.FirstError);
+            requestedSpecialty = resolved.Value;
+        }
+
+        if (string.IsNullOrWhiteSpace(requestedSpecialty))
+            return Result.Failure<Guid>(Error.Validation("Consultation.SpecialtyRequired", "Either a specialty reference or a specialty is required."));
+
         Consultation consultation;
 
         try
@@ -37,11 +52,12 @@ public sealed class RequestConsultationCommandHandler(IUnitOfWork unitOfWork, IA
                 request.PatientId,
                 request.EncounterId,
                 currentUser.UserId.Value,
-                request.RequestedSpecialty,
+                requestedSpecialty,
                 request.ClinicalQuestion,
                 request.Priority,
                 dateTimeProvider.UtcNow,
-                request.ReferralId);
+                request.ReferralId,
+                request.RequestedSpecialtyItemId);
         }
         catch (ArgumentException ex)
         {

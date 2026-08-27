@@ -23,7 +23,7 @@ export class MedicationOrderService {
     return this.apiClient.put<void>(`/emr/medications/${id}/status`, { targetStatus });
   }
 
-  discontinue(id: string, reason: string): Observable<void> {
-    return this.apiClient.put<void>(`/emr/medications/${id}/discontinue`, { reason });
+  discontinue(id: string, reason: string, reasonItemId: string | null = null): Observable<void> {
+    return this.apiClient.put<void>(`/emr/medications/${id}/discontinue`, { reason, reasonItemId });
   }
 }

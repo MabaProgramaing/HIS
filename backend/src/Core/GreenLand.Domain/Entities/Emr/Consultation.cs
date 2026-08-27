@@ -21,6 +21,9 @@ public sealed class Consultation : AuditableEntity
 
     public Guid RequestingProviderId { get; private set; }
 
+    /// <summary>Coded specialty ("specialty" catalog, policy §16); <see cref="RequestedSpecialty"/> keeps the text snapshot.</summary>
+    public Guid? RequestedSpecialtyItemId { get; private set; }
+
     public string RequestedSpecialty { get; private set; } = null!;
 
     public string ClinicalQuestion { get; private set; } = null!;
@@ -41,6 +44,9 @@ public sealed class Consultation : AuditableEntity
 
     public DateTimeOffset? RespondedAt { get; private set; }
 
+    /// <summary>Coded decline/cancel reason ("reason-cancellation" catalog, policy §16); the Response field keeps the text snapshot.</summary>
+    public Guid? DeclineCancelReasonItemId { get; private set; }
+
     private Consultation()
     {
     }
@@ -53,7 +59,8 @@ public sealed class Consultation : AuditableEntity
         string clinicalQuestion,
         OrderPriority priority,
         DateTimeOffset requestedAt,
-        Guid? referralId = null)
+        Guid? referralId = null,
+        Guid? requestedSpecialtyItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -76,6 +83,7 @@ public sealed class Consultation : AuditableEntity
             EncounterId = encounterId,
             ReferralId = referralId,
             RequestingProviderId = requestingProviderId,
+            RequestedSpecialtyItemId = requestedSpecialtyItemId,
             RequestedSpecialty = requestedSpecialty.Trim(),
             ClinicalQuestion = clinicalQuestion.Trim(),
             Priority = priority,
@@ -112,19 +120,21 @@ public sealed class Consultation : AuditableEntity
         TransitionTo(ConsultationStatus.Completed, Response, ConsultationStatus.Requested, ConsultationStatus.Accepted);
     }
 
-    public void Decline(string reason)
+    public void Decline(string reason, Guid? reasonItemId = null)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("A reason is required to decline a consultation.", nameof(reason));
 
+        DeclineCancelReasonItemId = reasonItemId;
         TransitionTo(ConsultationStatus.Declined, reason.Trim(), ConsultationStatus.Requested);
     }
 
-    public void Cancel(string reason)
+    public void Cancel(string reason, Guid? reasonItemId = null)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("A reason is required to cancel a consultation.", nameof(reason));
 
+        DeclineCancelReasonItemId = reasonItemId;
         TransitionTo(ConsultationStatus.Cancelled, reason.Trim(), ConsultationStatus.Requested, ConsultationStatus.Accepted);
     }
 

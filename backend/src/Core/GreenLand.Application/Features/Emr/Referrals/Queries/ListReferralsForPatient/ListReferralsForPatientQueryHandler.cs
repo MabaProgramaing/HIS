@@ -42,7 +42,8 @@ public sealed class ListReferralsForPatientQueryHandler(IApplicationDbContext db
             .Select(r => new ReferralDto(
                 r.Id, r.PatientId, r.EncounterId, r.ReferringProviderId, r.ReceivingProviderId, r.Specialty, r.Reason,
                 r.Urgency.ToString(), r.DiagnosisId, r.SupportingNotes, r.ReferralType.ToString(), r.Direction.ToString(),
-                r.Status.ToString(), r.Outcome, r.ReferredAt, r.CreatedAt))
+                r.Status.ToString(), r.Outcome, r.ReferredAt, r.CreatedAt,
+                r.SpecialtyItemId, r.ReasonItemId, r.OutcomeReasonItemId))
             .ToListAsync(cancellationToken);
 
         var hasMore = referrals.Count > pageSize;

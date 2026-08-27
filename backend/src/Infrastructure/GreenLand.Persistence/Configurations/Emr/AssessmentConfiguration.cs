@@ -41,6 +41,9 @@ public sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessmen
             .HasForeignKey(a => a.AssessedBy)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.AssessmentTypeItemId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(a => new { a.PatientId, a.AssessedAt });
         builder.HasIndex(a => a.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -28,16 +29,31 @@ public sealed class RecordAssessmentCommandHandler(IUnitOfWork unitOfWork, IAppl
                 return Result.Failure<Guid>(Error.Validation("Assessment.InvalidEncounter", "The specified encounter does not exist for this patient."));
         }
 
+        // Structured entry (policy §16): coded values resolve the text snapshots.
+        var assessmentType = request.AssessmentType;
+        if (request.AssessmentTypeItemId is { } assessmentTypeItemId)
+        {
+            var resolved = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, assessmentTypeItemId, "assessment-type", cancellationToken);
+            if (resolved.IsFailure)
+                return Result.Failure<Guid>(resolved.FirstError);
+            assessmentType = resolved.Value;
+        }
+
+        if (string.IsNullOrWhiteSpace(assessmentType))
+            return Result.Failure<Guid>(Error.Validation("Assessment.TypeRequired", "Either an assessment-type reference or an assessment type is required."));
+
         var assessment = Assessment.Create(
             request.PatientId,
-            request.AssessmentType,
+            assessmentType,
             request.Findings,
             currentUser.UserId.Value,
             dateTimeProvider.UtcNow,
             request.EncounterId,
             request.Score,
             request.Interpretation,
-            request.Notes);
+            request.Notes,
+            request.AssessmentTypeItemId);
 
         var repository = unitOfWork.Repository<Assessment>();
         await repository.AddAsync(assessment, cancellationToken);

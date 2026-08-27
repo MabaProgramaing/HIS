@@ -34,6 +34,16 @@ public sealed class ClinicalOrderConfiguration : IEntityTypeConfiguration<Clinic
         builder.HasOne<AppUser>().WithMany().HasForeignKey(o => o.OrderingProviderId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Diagnosis>().WithMany().HasForeignKey(o => o.RelatedDiagnosisId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.Property(x => x.OrderableName).HasMaxLength(300);
+        builder.HasOne<LabTestDefinition>().WithMany()
+            .HasForeignKey(x => x.LabTestDefinitionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<RadiologyStudyDefinition>().WithMany()
+            .HasForeignKey(x => x.RadiologyStudyDefinitionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ProcedureDefinition>().WithMany()
+            .HasForeignKey(x => x.ProcedureDefinitionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.CancellationReasonItemId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(o => new { o.PatientId, o.Status });
         builder.HasIndex(o => o.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

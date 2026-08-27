@@ -16,4 +16,6 @@ public sealed record ConsultationDto(
     string Status,
     DateTimeOffset RequestedAt,
     DateTimeOffset? RespondedAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? RequestedSpecialtyItemId = null,
+    Guid? DeclineCancelReasonItemId = null);

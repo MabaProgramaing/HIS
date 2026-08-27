@@ -14,4 +14,5 @@ public sealed record ProblemDto(
     DateOnly? OnsetDate,
     DateOnly? ResolvedDate,
     string? Notes,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? DiagnosisDefinitionId = null);

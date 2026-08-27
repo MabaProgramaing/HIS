@@ -16,4 +16,7 @@ public sealed record ReferralDto(
     string Status,
     string? Outcome,
     DateTimeOffset ReferredAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? SpecialtyItemId = null,
+    Guid? ReasonItemId = null,
+    Guid? OutcomeReasonItemId = null);

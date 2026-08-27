@@ -29,6 +29,9 @@ public sealed class IntakeOutputRecordConfiguration : IEntityTypeConfiguration<I
         builder.HasOne<Encounter>().WithMany().HasForeignKey(r => r.EncounterId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(r => r.RecordedBy).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.CategoryItemId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(r => new { r.PatientId, r.EncounterId, r.Type });
         builder.HasIndex(r => r.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

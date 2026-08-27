@@ -17,7 +17,7 @@ public sealed class CancelClinicalOrderCommandHandler(IUnitOfWork unitOfWork) : 
 
         try
         {
-            order.Cancel(request.Reason);
+            order.Cancel(request.Reason, request.ReasonItemId);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

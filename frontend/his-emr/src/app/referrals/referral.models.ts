@@ -25,14 +25,16 @@ export interface Referral {
 export interface CreateReferralRequest {
   patientId: string;
   encounterId: string;
-  specialty: string;
-  reason: string;
+  specialty: string | null;
+  reason: string | null;
   urgency: ReferralUrgency;
   referralType: ReferralType;
   direction: ReferralDirection;
   receivingProviderId: string | null;
   diagnosisId: string | null;
   supportingNotes: string | null;
+  specialtyItemId?: string | null;
+  reasonItemId?: string | null;
 }
 
 export const REFERRAL_URGENCY_OPTIONS: ReferralUrgency[] = ['Routine', 'Urgent', 'Stat'];

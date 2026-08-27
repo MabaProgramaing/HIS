@@ -22,6 +22,9 @@ type TrendMetric =
   | 'bloodGlucose'
   | 'painScore';
 
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+
 @Component({
   selector: 'his-emr-vitals-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +38,7 @@ type TrendMetric =
     SelectModule,
     TableModule,
     InputNumberModule,
+    ClinicalLookupComponent,
   ],
   template: `
     <div class="vitals-tab">
@@ -106,7 +110,11 @@ type TrendMetric =
               <p-inputnumber inputId="vitals-tab-glucose" formControlName="bloodGlucose" />
             </label>
 
-            <gl-input label="Consciousness Score (e.g. GCS 15)" formControlName="consciousnessScore" />
+            <his-emr-clinical-lookup [source]="consciousnessSource" label="Consciousness Level"
+              [item]="consciousnessItem()" (itemChange)="consciousnessItem.set($event)" />
+            @if (!consciousnessItem()) {
+              <gl-input label="Consciousness Score (other — e.g. GCS 15)" formControlName="consciousnessScore" />
+            }
             <gl-input label="Notes" formControlName="notes" />
 
             <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Vital Signs</gl-button>
@@ -221,6 +229,9 @@ export class VitalsTabComponent implements OnInit {
 
   private nextCursor: string | null = null;
 
+  protected readonly consciousnessSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'consciousness-level' };
+  protected readonly consciousnessItem = signal<ClinicalLookupItem | null>(null);
+
   protected readonly form = this.formBuilder.nonNullable.group({
     encounterId: [null as string | null, Validators.required],
     temperatureCelsius: [null as number | null],
@@ -276,12 +287,14 @@ export class VitalsTabComponent implements OnInit {
         heightCm: value.heightCm,
         painScore: value.painScore,
         bloodGlucose: value.bloodGlucose,
-        consciousnessScore: value.consciousnessScore || null,
+        consciousnessScore: this.consciousnessItem() ? null : (value.consciousnessScore || null),
+        consciousnessLevelItemId: this.consciousnessItem()?.id ?? null,
         notes: value.notes || null,
       })
       .subscribe({
         next: () => {
           this.toastService.success('Vital signs recorded.');
+          this.consciousnessItem.set(null);
           this.form.reset({
             encounterId: null,
             temperatureCelsius: null,

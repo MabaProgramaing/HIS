@@ -12,7 +12,10 @@ public sealed record PlaceClinicalOrderCommand(
     string ClinicalIndication,
     DateTimeOffset? RequestedAt,
     string? Instructions,
-    Guid? RelatedDiagnosisId) : ICommand<Result<Guid>>, IRequirePermission
+    Guid? RelatedDiagnosisId,
+    Guid? LabTestDefinitionId = null,
+    Guid? RadiologyStudyDefinitionId = null,
+    Guid? ProcedureDefinitionId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:orders:write";
 }

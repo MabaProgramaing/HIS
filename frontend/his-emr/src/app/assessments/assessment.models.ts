@@ -13,7 +13,8 @@ export interface Assessment {
 
 export interface RecordAssessmentRequest {
   patientId: string;
-  assessmentType: string;
+  assessmentType: string | null;
+  assessmentTypeItemId?: string | null;
   findings: string;
   encounterId: string | null;
   score: number | null;

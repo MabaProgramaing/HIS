@@ -499,6 +499,46 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WorkflowEntityType> WorkflowEntityTypes => Set<WorkflowEntityType>();
 
+    public DbSet<ClinicalCatalog> ClinicalCatalogs => Set<ClinicalCatalog>();
+
+    public DbSet<ClinicalCatalogItem> ClinicalCatalogItems => Set<ClinicalCatalogItem>();
+
+    public DbSet<DiagnosisDefinition> DiagnosisDefinitions => Set<DiagnosisDefinition>();
+
+    public DbSet<MedicationDefinition> MedicationDefinitions => Set<MedicationDefinition>();
+
+    public DbSet<ProcedureDefinition> ProcedureDefinitions => Set<ProcedureDefinition>();
+
+    public DbSet<LabTestDefinition> LabTestDefinitions => Set<LabTestDefinition>();
+
+    public DbSet<RadiologyStudyDefinition> RadiologyStudyDefinitions => Set<RadiologyStudyDefinition>();
+
+    public DbSet<Ward> Wards => Set<Ward>();
+
+    public DbSet<Room> Rooms => Set<Room>();
+
+    public DbSet<Bed> Beds => Set<Bed>();
+
+    public DbSet<Admission> Admissions => Set<Admission>();
+
+    public DbSet<AdmissionTransfer> AdmissionTransfers => Set<AdmissionTransfer>();
+
+    public DbSet<MedicationAdministration> MedicationAdministrations => Set<MedicationAdministration>();
+
+    public DbSet<ProcedureRecord> ProcedureRecords => Set<ProcedureRecord>();
+
+    public DbSet<Immunization> Immunizations => Set<Immunization>();
+
+    public DbSet<PatientDevice> PatientDevices => Set<PatientDevice>();
+
+    public DbSet<PatientConsent> PatientConsents => Set<PatientConsent>();
+
+    public DbSet<FollowUp> FollowUps => Set<FollowUp>();
+
+    public DbSet<DischargeSummary> DischargeSummaries => Set<DischargeSummary>();
+
+    public DbSet<TriageAssessment> TriageAssessments => Set<TriageAssessment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

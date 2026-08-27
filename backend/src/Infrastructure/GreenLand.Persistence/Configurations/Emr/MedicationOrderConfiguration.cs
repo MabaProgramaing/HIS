@@ -40,6 +40,17 @@ public sealed class MedicationOrderConfiguration : IEntityTypeConfiguration<Medi
         builder.HasOne<Encounter>().WithMany().HasForeignKey(m => m.EncounterId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(m => m.PrescriberId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<MedicationDefinition>().WithMany()
+            .HasForeignKey(x => x.MedicationDefinitionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.DoseUnitItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.FrequencyItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.DiscontinuationReasonItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Diagnosis>().WithMany()
+            .HasForeignKey(x => x.IndicationDiagnosisId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(m => new { m.PatientId, m.Status });
         builder.HasIndex(m => m.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

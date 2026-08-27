@@ -54,4 +54,12 @@ public static class ClinicalTimelineEventTypes
     public const string ClinicalAlertRaised = "emr.clinical_alert.raised";
     public const string ClinicalAlertResponded = "emr.clinical_alert.responded";
     public const string PatientConfidentialityChanged = "emr.patient.confidentiality_changed";
+    public const string PatientAdmitted = "emr.admission.admitted";
+    public const string PatientTransferred = "emr.admission.transferred";
+    public const string PatientDischarged = "emr.admission.discharged";
+    public const string MedicationAdministrationRecorded = "emr.medication.administration_recorded";
+    public const string ProcedureRecorded = "emr.procedure.recorded";
+    public const string ImmunizationRecorded = "emr.immunization.recorded";
+    public const string TriageRecorded = "emr.triage.recorded";
+    public const string DischargeSummaryFinalized = "emr.discharge_summary.finalized";
 }

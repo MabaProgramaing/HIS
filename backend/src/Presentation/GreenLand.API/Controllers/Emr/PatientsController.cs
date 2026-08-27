@@ -2,7 +2,10 @@ using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Emr.Patients.Commands.ClassifyPatientConfidentiality;
 using GreenLand.Application.Features.Emr.Patients.Commands.CreatePatient;
 using GreenLand.Application.Features.Emr.Patients.Commands.RecordBreakGlassAccess;
+using GreenLand.Application.Features.Emr.Patients.Commands.SetPatientStatus;
 using GreenLand.Application.Features.Emr.Patients.Commands.UpdatePatientDemographics;
+using GreenLand.Application.Features.Emr.Patients.Commands.UpdatePatientExtendedDemographics;
+using GreenLand.Application.Features.Emr.Patients.Queries.FindDuplicateCandidates;
 using GreenLand.Application.Features.Emr.Patients.Queries.GetPatientById;
 using GreenLand.Application.Features.Emr.Patients.Queries.SearchPatients;
 using GreenLand.Domain.Entities.Emr;
@@ -61,6 +64,50 @@ public sealed class PatientsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    [HttpPut("{id:guid}/extended-demographics")]
+    public async Task<IActionResult> UpdateExtendedDemographics(
+        Guid id, [FromBody] UpdatePatientExtendedDemographicsCommand command, CancellationToken cancellationToken)
+    {
+        if (id != command.PatientId)
+            return BadRequest();
+
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/deceased")]
+    public async Task<IActionResult> MarkDeceased(Guid id, [FromBody] MarkDeceasedRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new MarkPatientDeceasedCommand(id, request.DeceasedAt), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/vip")]
+    public async Task<IActionResult> SetVip(Guid id, [FromBody] SetVipRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetPatientVipCommand(id, request.IsVip), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}/duplicate-candidates")]
+    public async Task<IActionResult> FindDuplicateCandidates(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new FindDuplicateCandidatesQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("duplicate-candidates")]
+    public async Task<IActionResult> ProbeDuplicateCandidates(
+        [FromQuery] string? nationalId, [FromQuery] string? passportNumber, [FromQuery] string? firstName,
+        [FromQuery] string? lastName, [FromQuery] DateOnly? dateOfBirth, [FromQuery] string? phoneNumber,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new FindDuplicateCandidatesQuery(null, nationalId, passportNumber, firstName, lastName, dateOfBirth, phoneNumber),
+            cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpPost("{id:guid}/break-glass")]
     public async Task<IActionResult> RecordBreakGlassAccess(Guid id, [FromBody] RecordBreakGlassAccessRequest request, CancellationToken cancellationToken)
     {
@@ -72,3 +119,7 @@ public sealed class PatientsController(ISender sender) : ControllerBase
 public sealed record ClassifyPatientConfidentialityRequest(PatientConfidentialityLevel Level);
 
 public sealed record RecordBreakGlassAccessRequest(string Reason);
+
+public sealed record MarkDeceasedRequest(DateTimeOffset DeceasedAt);
+
+public sealed record SetVipRequest(bool IsVip);

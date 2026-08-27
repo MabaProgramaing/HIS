@@ -5,13 +5,15 @@ import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { CONSULTATION_PRIORITY_OPTIONS, Consultation, ConsultationPriority } from '../../consultations/consultation.models';
 import { ConsultationService } from '../../consultations/consultation.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 
 @Component({
   selector: 'his-emr-consultations-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent],
   template: `
     <div class="consultations-tab">
       <section class="consultations-tab__form">
@@ -32,7 +34,11 @@ import { EncounterService } from '../../encounters/encounter.service';
               />
             </label>
 
-            <gl-input label="Requested Specialty" formControlName="requestedSpecialty" />
+            <his-emr-clinical-lookup [source]="specialtySource" label="Requested Specialty" [required]="true"
+              [item]="specialtyItem()" (itemChange)="specialtyItem.set($event)" />
+            @if (!specialtyItem()) {
+              <gl-input label="Specialty (other — free text)" formControlName="requestedSpecialty" />
+            }
             <gl-input label="Clinical Question" formControlName="clinicalQuestion" />
 
             <label class="consultations-tab__field" for="consultations-tab-priority">
@@ -40,7 +46,7 @@ import { EncounterService } from '../../encounters/encounter.service';
               <p-select inputId="consultations-tab-priority" formControlName="priority" [options]="priorityOptions" />
             </label>
 
-            <gl-button [loading]="requesting()" [disabled]="form.invalid" (pressed)="request()">Request Consultation</gl-button>
+            <gl-button [loading]="requesting()" [disabled]="!canRequest()" (pressed)="request()">Request Consultation</gl-button>
           </form>
         }
       </section>
@@ -65,12 +71,12 @@ import { EncounterService } from '../../encounters/encounter.service';
                 <td>{{ consultation.response ?? '—' }}</td>
                 <td>
                   @if (consultation.status === 'Requested') {
-                    <gl-button variant="secondary" (pressed)="accept(consultation)">Accept</gl-button>
-                    <gl-button variant="danger" (pressed)="decline(consultation)">Decline</gl-button>
+                    <gl-button variant="secondary" (pressed)="openAcceptForm(consultation)">Accept</gl-button>
+                    <gl-button variant="danger" (pressed)="openReasonForm(consultation, 'decline')">Decline</gl-button>
                   }
                   @if (consultation.status === 'Requested' || consultation.status === 'Accepted') {
                     <gl-button variant="secondary" (pressed)="openCompleteForm(consultation)">Complete</gl-button>
-                    <gl-button variant="danger" (pressed)="cancel(consultation)">Cancel</gl-button>
+                    <gl-button variant="danger" (pressed)="openReasonForm(consultation, 'cancel')">Cancel</gl-button>
                   }
                 </td>
               </tr>
@@ -81,6 +87,32 @@ import { EncounterService } from '../../encounters/encounter.service';
           }
         }
       </section>
+
+      @if (acceptingConsultation(); as consultation) {
+        <section class="consultations-tab__inline-form">
+          <h3>Accept Consultation — {{ consultation.requestedSpecialty }}</h3>
+          <form [formGroup]="acceptForm" (ngSubmit)="submitAccept(consultation.id)">
+            <gl-input label="Consultant User ID" formControlName="consultantId" />
+            <gl-button [loading]="accepting()" [disabled]="acceptForm.invalid" (pressed)="submitAccept(consultation.id)">Submit</gl-button>
+            <gl-button variant="secondary" (pressed)="acceptingConsultation.set(null)">Close</gl-button>
+          </form>
+        </section>
+      }
+
+      @if (reasonTarget(); as target) {
+        <section class="consultations-tab__inline-form">
+          <h3>{{ reasonAction() === 'decline' ? 'Decline' : 'Cancel' }} Consultation — {{ target.requestedSpecialty }}</h3>
+          <form [formGroup]="reasonForm" (ngSubmit)="submitReason(target.id)">
+            <his-emr-clinical-lookup [source]="reasonSource" label="Reason" [required]="true"
+              [item]="reasonItem()" (itemChange)="reasonItem.set($event)" />
+            @if (!reasonItem()) {
+              <gl-input label="Reason (other — free text)" formControlName="reason" />
+            }
+            <gl-button [loading]="submittingReason()" [disabled]="!canSubmitReason()" (pressed)="submitReason(target.id)">Submit</gl-button>
+            <gl-button variant="secondary" (pressed)="reasonTarget.set(null)">Close</gl-button>
+          </form>
+        </section>
+      }
 
       @if (completingConsultation(); as consultation) {
         <section class="consultations-tab__inline-form">
@@ -117,6 +149,16 @@ export class ConsultationsTabComponent implements OnInit {
 
   protected readonly priorityOptions = CONSULTATION_PRIORITY_OPTIONS;
 
+  protected readonly specialtySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'specialty' };
+  protected readonly reasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-cancellation' };
+  protected readonly specialtyItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly reasonItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly reasonTarget = signal<Consultation | null>(null);
+  protected readonly reasonAction = signal<'decline' | 'cancel'>('decline');
+  protected readonly submittingReason = signal(false);
+  protected readonly acceptingConsultation = signal<Consultation | null>(null);
+  protected readonly accepting = signal(false);
+
   protected readonly encounterOptions = computed(() =>
     this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
   );
@@ -125,7 +167,7 @@ export class ConsultationsTabComponent implements OnInit {
 
   protected readonly form = this.formBuilder.nonNullable.group({
     encounterId: [null as string | null, Validators.required],
-    requestedSpecialty: ['', Validators.required],
+    requestedSpecialty: [''],
     clinicalQuestion: ['', Validators.required],
     priority: ['Routine' as ConsultationPriority, Validators.required],
   });
@@ -135,6 +177,23 @@ export class ConsultationsTabComponent implements OnInit {
     recommendations: [''],
     followUpInstructions: [''],
   });
+
+  protected readonly reasonForm = this.formBuilder.nonNullable.group({
+    reason: [''],
+  });
+
+  protected readonly acceptForm = this.formBuilder.nonNullable.group({
+    consultantId: ['', Validators.required],
+  });
+
+  protected canRequest(): boolean {
+    const hasSpecialty = this.specialtyItem() !== null || this.form.getRawValue().requestedSpecialty.trim().length > 0;
+    return this.form.valid && hasSpecialty;
+  }
+
+  protected canSubmitReason(): boolean {
+    return this.reasonItem() !== null || this.reasonForm.getRawValue().reason.trim().length > 0;
+  }
 
   ngOnInit(): void {
     this.load(true);
@@ -148,7 +207,7 @@ export class ConsultationsTabComponent implements OnInit {
   }
 
   protected request(): void {
-    if (this.form.invalid) {
+    if (!this.canRequest()) {
       return;
     }
 
@@ -164,14 +223,16 @@ export class ConsultationsTabComponent implements OnInit {
       .request({
         patientId: this.patientId,
         encounterId: value.encounterId,
-        requestedSpecialty: value.requestedSpecialty,
+        requestedSpecialty: this.specialtyItem() ? null : value.requestedSpecialty,
         clinicalQuestion: value.clinicalQuestion,
         priority: value.priority,
         referralId: null,
+        requestedSpecialtyItemId: this.specialtyItem()?.id ?? null,
       })
       .subscribe({
         next: () => {
           this.toastService.success('Consultation requested.');
+          this.specialtyItem.set(null);
           this.form.reset({ encounterId: null, requestedSpecialty: '', clinicalQuestion: '', priority: 'Routine' });
           this.requesting.set(false);
           this.load(true);
@@ -183,51 +244,68 @@ export class ConsultationsTabComponent implements OnInit {
       });
   }
 
-  protected accept(consultation: Consultation): void {
-    const consultantId = prompt('Consultant user ID:');
+  protected openAcceptForm(consultation: Consultation): void {
+    this.acceptForm.reset({ consultantId: '' });
+    this.acceptingConsultation.set(consultation);
+    this.reasonTarget.set(null);
+    this.completingConsultation.set(null);
+  }
 
-    if (!consultantId) {
+  protected submitAccept(id: string): void {
+    if (this.acceptForm.invalid) {
       return;
     }
 
-    this.consultationService.accept(consultation.id, consultantId).subscribe({
+    this.accepting.set(true);
+
+    this.consultationService.accept(id, this.acceptForm.getRawValue().consultantId).subscribe({
       next: () => {
         this.toastService.success('Consultation accepted.');
+        this.accepting.set(false);
+        this.acceptingConsultation.set(null);
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to accept consultation.'),
+      error: () => {
+        this.toastService.error('Failed to accept consultation.');
+        this.accepting.set(false);
+      },
     });
   }
 
-  protected decline(consultation: Consultation): void {
-    const reason = prompt('Decline reason:');
-
-    if (!reason) {
-      return;
-    }
-
-    this.consultationService.decline(consultation.id, reason).subscribe({
-      next: () => {
-        this.toastService.success('Consultation declined.');
-        this.load(true);
-      },
-      error: () => this.toastService.error('Failed to decline consultation.'),
-    });
+  protected openReasonForm(consultation: Consultation, action: 'decline' | 'cancel'): void {
+    this.reasonForm.reset({ reason: '' });
+    this.reasonItem.set(null);
+    this.reasonAction.set(action);
+    this.reasonTarget.set(consultation);
+    this.acceptingConsultation.set(null);
+    this.completingConsultation.set(null);
   }
 
-  protected cancel(consultation: Consultation): void {
-    const reason = prompt('Cancellation reason:');
-
-    if (!reason) {
+  protected submitReason(id: string): void {
+    if (!this.canSubmitReason()) {
       return;
     }
 
-    this.consultationService.cancel(consultation.id, reason).subscribe({
+    this.submittingReason.set(true);
+
+    const item = this.reasonItem();
+    const reason = item?.nameEn ?? this.reasonForm.getRawValue().reason;
+    const action = this.reasonAction();
+    const request = action === 'decline'
+      ? this.consultationService.decline(id, reason, item?.id ?? null)
+      : this.consultationService.cancel(id, reason, item?.id ?? null);
+
+    request.subscribe({
       next: () => {
-        this.toastService.success('Consultation cancelled.');
+        this.toastService.success(action === 'decline' ? 'Consultation declined.' : 'Consultation cancelled.');
+        this.submittingReason.set(false);
+        this.reasonTarget.set(null);
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to cancel consultation.'),
+      error: () => {
+        this.toastService.error(action === 'decline' ? 'Failed to decline consultation.' : 'Failed to cancel consultation.');
+        this.submittingReason.set(false);
+      },
     });
   }
 

@@ -32,11 +32,11 @@ export class ConsultationService {
     return this.apiClient.put<void>(`/emr/consultations/${id}/complete`, { response, recommendations, followUpInstructions });
   }
 
-  decline(id: string, reason: string): Observable<void> {
-    return this.apiClient.put<void>(`/emr/consultations/${id}/decline`, { reason });
+  decline(id: string, reason: string, reasonItemId: string | null = null): Observable<void> {
+    return this.apiClient.put<void>(`/emr/consultations/${id}/decline`, { reason, reasonItemId });
   }
 
-  cancel(id: string, reason: string): Observable<void> {
-    return this.apiClient.put<void>(`/emr/consultations/${id}/cancel`, { reason });
+  cancel(id: string, reason: string, reasonItemId: string | null = null): Observable<void> {
+    return this.apiClient.put<void>(`/emr/consultations/${id}/cancel`, { reason, reasonItemId });
   }
 }

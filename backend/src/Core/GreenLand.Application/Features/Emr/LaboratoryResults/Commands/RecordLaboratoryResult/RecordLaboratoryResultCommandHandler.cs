@@ -17,24 +17,48 @@ public sealed class RecordLaboratoryResultCommandHandler(IUnitOfWork unitOfWork,
         if (!orderExists)
             return Result.Failure<Guid>(Error.Validation("LaboratoryResult.InvalidOrder", "The specified order does not exist for this patient."));
 
+        // Structured entry (policy §12): the lab-test definition resolves the test-name/unit/
+        // reference-range snapshots; the definition id stays the authoritative relationship.
+        var testName = request.TestName;
+        var unit = request.Unit;
+        var referenceRange = request.ReferenceRange;
+        if (request.LabTestDefinitionId is { } labTestDefinitionId)
+        {
+            var definition = await dbContext.LabTestDefinitions.AsNoTracking()
+                .FirstOrDefaultAsync(l => l.Id == labTestDefinitionId && l.IsActive, cancellationToken);
+            if (definition is null)
+                return Result.Failure<Guid>(Error.Validation(
+                    "LaboratoryResult.InvalidTest", "The selected test is not an active catalog entry."));
+
+            testName = definition.NameEn;
+            unit ??= definition.DefaultUnitCode;
+            if (referenceRange is null && (definition.ReferenceRangeLow is not null || definition.ReferenceRangeHigh is not null))
+                referenceRange = $"{definition.ReferenceRangeLow ?? "?"} - {definition.ReferenceRangeHigh ?? "?"}";
+        }
+
+        if (string.IsNullOrWhiteSpace(testName))
+            return Result.Failure<Guid>(Error.Validation(
+                "LaboratoryResult.TestRequired", "Either a lab-test reference or a test name is required."));
+
         var result = LaboratoryResult.Create(
             request.PatientId,
             request.ClinicalOrderId,
             request.Domain,
-            request.TestName,
+            testName,
             request.Panel,
             request.SpecimenInfo,
             request.CollectedAt,
             request.ResultedAt,
             request.NumericResult,
             request.TextResult,
-            request.Unit,
-            request.ReferenceRange,
+            unit,
+            referenceRange,
             request.AbnormalFlag,
             request.CriticalFlag,
             request.Interpretation,
             request.PerformingLaboratory,
-            request.Comments);
+            request.Comments,
+            request.LabTestDefinitionId);
 
         var repository = unitOfWork.Repository<LaboratoryResult>();
         await repository.AddAsync(result, cancellationToken);

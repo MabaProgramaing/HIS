@@ -1,0 +1,78 @@
+# EMR Enterprise Requirements — Implementation Tracker
+
+Source: `EMR_ENTERPRISE_FUNCTIONAL_REQUIREMENTS.md` (§1–107 received; §108+ pending re-send) +
+`docs/global-rules/STRUCTURED_CLINICAL_DATA_ENTRY_POLICY.md` (mandatory everywhere).
+Branch: `feature/emr-structured-data`. Merged to main only when the whole task is done.
+
+Legend: ✅ done in this task · ☑ already existed and compliant · 🔧 existed, upgraded here ·
+➕ built new here · ⏳ in progress · ◻ pending · 🅳 deferred with reason (recorded per item)
+
+## Architecture decisions (policy-driven)
+
+1. **Clinical reference foundation** — two layers:
+   - **Generic catalogs**: one `ClinicalCatalogItem` entity keyed by a catalog code
+     (`allergen`, `allergy-reaction`, `route`, `dose-unit`, `frequency`, `specialty`,
+     `reason:*` families, `wound-type`, `device-type`, `relationship`, `symptom`, …) with the
+     policy §32 shape (Code, NameEn, NameAr, IsActive, DisplayOrder, effective dates) plus
+     ParentId (hierarchy §33), SynonymsCsv (§37), StandardCode + CodingSystem (§8). One admin
+     screen and one server-side-search lookup API serve every catalog; hospitals add whole new
+     catalogs without a deploy.
+   - **Dedicated definitions** for concepts with real domain fields:
+     `DiagnosisDefinition` (coding system/version, chapter), `MedicationDefinition`
+     (generic/brand, form, strength, default route/unit, high-alert), `ProcedureDefinition`
+     (category, specialty, surgical/consent/OR flags, default duration), `LabTestDefinition`
+     (specimen, default unit, reference ranges), `RadiologyStudyDefinition` (modality, body
+     region, contrast). Same §32 base shape.
+2. **Historical safety (§6/§7/§35)**: clinical records store the definition **Id** as the
+   authoritative relationship *plus* code/name snapshots. Existing free-text columns become the
+   snapshot columns — legacy rows stay valid; new rows require the Id. Reference rows deactivate,
+   never delete.
+3. **Frontend**: one reusable `ClinicalLookupComponent` (server-side autocomplete over any
+   catalog/definition endpoint, Arabic+English+code+synonym search, stores the Id) used by every
+   clinical form; a "Reference Data" admin area for catalogs + dedicated definitions.
+
+## Phases
+
+- **P1 — Reference data foundation** ✅ (commits ae08eb38 backend, 551ed708 frontend): 7
+  reference entities + configs + migration + idempotent bilingual seeder (24 catalogs, 45 ICD-10
+  diagnoses, 35 medications, 37 LOINC lab tests, 21 radiology studies, 25 procedures) +
+  lookup/search APIs + admin CRUD APIs + ClinicalLookupComponent + Reference Data admin screens.
+- **P2 — Retrofit existing clinical records to structured entry** ✅ (commits 251ce136 backend,
+  9b346cc9 frontend): 16 entities carry authoritative reference ids + text snapshots with
+  either-reference-or-text validation (allergy, medication order, lab result, clinical order
+  incl. orderable + coded cancel reason, imaging study, diagnosis/problem/past-medical/family
+  history via ClinicalCode resolution, referral, consultation, wound, assessment, I/O, vitals
+  consciousness, alert override); migration AddClinicalReferenceLinks; every chart form uses
+  ClinicalLookupComponent with "Structured + Other" fallback; all 7 window.prompt() sites
+  replaced by inline coded-reason forms; dose/duration numeric. 1257 backend tests green.
+  🅳 care-plan "target" stays free text — it is a descriptive goal (e.g. "HbA1c < 7%"), drives
+  no logic, and the CarePlan entity has no numeric target model.
+- **P3 — Missing clinical domains** ✅ (commit 333589b5): ADT §8 (Ward/Room/Bed + Admission +
+  append-only AdmissionTransfer history, bed occupancy driven only by ADT commands), eMAR §32
+  (scheduled slot → single Given/coded-not-given outcome), procedures §38, immunizations §48,
+  devices/implants §51, consents §55, follow-ups §59, discharge summaries §57-58 (draft→final),
+  triage §44 — 13 tables, 9 controllers, 19 permissions, 8 domain events + timeline handlers.
+  🅳 §39-40 surgery/anesthesia, §28 order sets, §45 ICU, §69 handover — larger dedicated modules,
+  deferred to their own task (ProcedureRecord + consents + ADT give the §39 pre-op skeleton).
+- **P4 — Patient §2 + duplicates §3** ✅ (commit 0fc103cb): full extended demographics (coded
+  marital-status/nationality/language/occupation/city + emergency contact + guardian + passport +
+  Arabic name + VIP + one-way Deceased) and deterministic duplicate scoring (per-patient +
+  pre-registration probe). 🅳 physical merge — governed workflow of its own, detection never
+  destroys history.
+- **P5 — Chart/UX alignment** ✅ (commit 7ae3880c): 9 new chart tabs, Wards & Beds admin page,
+  patient extended-demographics form + status + duplicates panel.
+- **P3 (original numbering) — Missing clinical domains (spec coverage)**: problem list §16, ADT §8, chief
+  complaint/HPI §9–10, histories §11–14, immunizations §48, devices/implants §51, wounds §53,
+  consents §55, documents metadata §54, MAR §32, intake/output §25, care plans §60, order
+  lifecycle/order sets §27–28, consultations §41, triage/ED §43–44, discharge summary §57–58,
+  follow-ups §59, handover §69 — scoped by what the audit shows is missing.
+- **P4 — Chart/UX alignment**: chart tabs per §4, summary dashboard per §5, timeline filters §6,
+  patient lists §66, provider/nurse dashboards §67–68.
+- **P5 — Platform & safety seams**: domain events §81, workflow-platform seams §90 (record
+  correction, co-sign), notifications §91 via shared platform, audit expansion §75, duplicate
+  patient detection §3.
+- **P6 — Finalize**: full build+lint+test, merge to main, single deploy, production verification.
+
+## Section status (§1–107)
+
+Filled in as the audit lands and work proceeds — see the per-phase commits on the branch.
