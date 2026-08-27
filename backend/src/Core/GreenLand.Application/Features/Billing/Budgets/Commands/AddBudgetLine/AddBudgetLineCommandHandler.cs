@@ -1,0 +1,67 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Billing;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Billing.Budgets.Commands.AddBudgetLine;
+
+public sealed class AddBudgetLineCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork)
+    : IRequestHandler<AddBudgetLineCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(AddBudgetLineCommand request, CancellationToken cancellationToken)
+    {
+        var budget = await dbContext.Budgets.Include(b => b.Lines).FirstOrDefaultAsync(b => b.Id == request.BudgetId, cancellationToken);
+
+        if (budget is null)
+            return Result.Failure<Guid>(Error.NotFound("BudgetLine.NotFound", $"Budget '{request.BudgetId}' was not found."));
+
+        var account = await dbContext.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == request.AccountId, cancellationToken);
+
+        if (account is null || !account.IsPostingAccount || !account.IsActive)
+            return Result.Failure<Guid>(Error.Validation(
+                "BudgetLine.InvalidAccount", $"Account must be an active posting account (was {(account is null ? "not found" : account.Code)})."));
+
+        if (request.CostCenterId is { } costCenterId)
+        {
+            var costCenter = await dbContext.BillingCostCenters.AsNoTracking().FirstOrDefaultAsync(c => c.Id == costCenterId, cancellationToken);
+
+            if (costCenter is null || !costCenter.IsActive)
+                return Result.Failure<Guid>(Error.Validation(
+                    "BudgetLine.InvalidCostCenter", $"Cost center must be active (was {(costCenter is null ? "not found" : costCenter.Code)})."));
+        }
+
+        var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
+
+        if (fiscalPeriod is null || fiscalPeriod.FiscalYearId != budget.FiscalYearId)
+            return Result.Failure<Guid>(Error.Validation(
+                "BudgetLine.InvalidFiscalPeriod", "Fiscal period must exist and belong to this budget's own fiscal year."));
+
+        var duplicate = budget.Lines.Any(l => l.AccountId == request.AccountId && l.CostCenterId == request.CostCenterId && l.FiscalPeriodId == request.FiscalPeriodId);
+
+        if (duplicate)
+            return Result.Failure<Guid>(Error.Conflict(
+                "BudgetLine.AlreadyExists", "This budget already has a line for that account, cost center, and fiscal period."));
+
+        BudgetLine line;
+
+        try
+        {
+            line = budget.AddLine(request.AccountId, request.CostCenterId, request.FiscalPeriodId, request.BudgetedAmount);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure<Guid>(Error.Validation("BudgetLine.Invalid", ex.Message));
+        }
+
+        unitOfWork.Repository<Budget>().Update(budget);
+
+        // EF infers a newly-added child of an already-tracked, pre-existing parent as Modified
+        // rather than Added -- see AddPriceListLineCommandHandler's identical line.
+        dbContext.BudgetLines.Add(line);
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(line.Id);
+    }
+}

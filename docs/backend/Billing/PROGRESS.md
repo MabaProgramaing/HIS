@@ -62,7 +62,7 @@ Confirmed by direct codebase inventory:
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | Not Started |
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely (Write-Off only; Sale/Revaluation/Impairment/Transfer/Split/Merge not built) |
-| 16 | Budget | §51-54 | Not Started |
+| 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet won't balance, Cash Flow's `BeginningCash` stays zero, and Statement of Changes in Equity shows Net Income as explicitly unclosed until Period-End Closing/Opening Balances (§116-119, §5) exist; Retained Earnings and all of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
@@ -1615,6 +1615,79 @@ methods, Asset Sale/Revaluation/Impairment/Transfer/Split/Merge disposal types (
 and Asset Categories/Depreciation Schedules as their own entities (spec §36 mentions both; this
 slice tracks everything directly on `FixedAsset` since nothing yet needs the extra indirection).
 
+## Vertical slice done end-to-end: Budget (Planning + Budget vs Actual)
+
+The thirty-first slice -- another fresh, Inventory-write-independent module pivot, chosen for the
+same reason Fixed Assets was: Budgeting has no dependency on Inventory or invoice line items, so it
+sidesteps the ongoing risk-avoidance strategy around that module's write path entirely.
+
+- **Monthly grain, quarterly/annual derived, never stored** -- a `BudgetLine` is always scoped to
+  exactly one `FiscalPeriod` (spec §51's finest-grained "Monthly Budget"); Quarterly and Annual
+  figures are produced by summing the relevant periods' lines at query time in
+  `GetBudgetVsActualQueryHandler`, the same "derive, don't store" rule this session's other
+  roll-up figures (`FixedAsset.AccumulatedDepreciation`, `PettyCashFund`'s balance, etc.) already
+  follow, rather than modeling Monthly/Quarterly/Annual as three different stored shapes.
+- **Only the `Account` + optional `CostCenter` scopes are modeled** -- spec §51 also lists
+  Department, Branch, and Project Budget, but none of those dimensions exist anywhere in this
+  codebase yet (`JournalEntryLine` itself only carries `CostCenterId`/`ProfitCenterId` so far, per
+  its own remarks); adding budget scopes for dimensions that don't exist yet would have nothing
+  real to compare against.
+- **Only the `Original` budget version is modeled** -- spec §52 also lists Revised Budget,
+  Forecast, Latest Estimate, Scenario A, and Scenario B, deliberately left out rather than added as
+  enum values with no working "which version wins" or side-by-side comparison logic behind them,
+  the same reasoning `DepreciationMethod` applied to the three unimplemented depreciation methods.
+- **Budgeted and Actual are both cumulative from the fiscal year's start through the selected
+  period** -- matching the exact convention every other Financial Statement in this system already
+  uses (Trial Balance, Balance Sheet, Income Statement, ...), and matching spec §53's own example
+  figure ("IT Budget $100,000") reading as a to-date total rather than a single month's number.
+  "Period Comparison" (§53) is satisfied by calling the same query again with a different period,
+  not a dedicated side-by-side response shape; "Drill Down" (§53) is satisfied by the query already
+  returning one row per account/cost-center rather than one aggregate total -- no deeper
+  transaction-level drill-down was built.
+- **Budget Control (§54) is explicitly not part of this slice** -- warning/blocking/requiring
+  approval/allowing an authorized override when a transaction would exceed budget would need
+  hooking into every posting-capable command handler across AR, AP, Cash/Bank, and Fixed Assets (or
+  at minimum the generic manual Journal Entry handler), a blast-radius-heavy change touching many
+  already-tested files for a feature this session's own risk-avoidance strategy would rather keep
+  as a separate, deliberately scoped follow-up. This slice is planning and reporting only.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  835/835 (11 new: `BudgetTests` covering `Create` validation and `AddLine` including the
+  cost-center-optional and multiple-lines cases, `BudgetLineTests` covering `AddLine`'s own
+  validation paths), Application 870/870 (6 new: a full lifecycle test creating a budget, adding
+  cumulative January+February lines, posting real Journal Entries for actual spend, and asserting
+  the exact budgeted-to-date/actual-to-date/variance-$/variance-% arithmetic for both a
+  single-period and a cumulative-two-period view; a same-account-different-cost-centers test
+  proving the two lines report independently; duplicate-line, inactive-account, and
+  cross-fiscal-year rejection tests). Migration `AddBudgets` (two new tables, `Budgets` and
+  `BudgetLines`, the latter using two filtered unique indexes -- one for `CostCenterId IS NULL`,
+  one for `IS NOT NULL` -- since Postgres treats NULLs as distinct in a plain unique index, the same
+  reasoning `BankStatementLine.MatchedBankTransactionId` already established) applied to the live
+  database; `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:production`
+  clean, new `budget-list-page` lazy chunk. Live end-to-end against the running API: created a real
+  budget, added three lines (two on the same account across January/February, one on a different
+  account tagged to a real Cost Center), posted two real Journal Entries for actual spend (one
+  untagged, one tagged to that same Cost Center), and confirmed Budget vs Actual returned the exact
+  expected budgeted/actual/variance/variance-% figures for both a single period and the cumulative
+  two-period view, with the Cost Center-tagged line reporting completely separately from the
+  untagged one on the same account. Cross-checked the Trial Balance stayed balanced afterward.
+  Confirmed the same figures rendering correctly in the real browser at
+  `localhost:8090/billing/budgets` after logging in as `admin`.
+- **Found and fixed a second real dev-server bug this session** (distinct from the earlier
+  stale-static-build white screen): after adding the new `/budgets` route to `app.routes.ts`, the
+  already-running `nx run his-billing:serve` process threw `NG04002: Cannot match any routes` for
+  it in the browser -- the dev server's file watcher hadn't picked up the new lazy route into its
+  compiled router config, unlike ordinary component-file edits which hot-reload fine. Restarting
+  the dev server process (not just editing files) resolved it immediately. Worth remembering for
+  future slices: a *new* top-level route specifically, not just new component code, may need an
+  explicit dev-server restart even though the process is still "running" and other changes
+  hot-reload normally.
+
+**Not** part of this slice: Department/Branch/Project Budget scopes, non-Original budget versions
+(Revised/Forecast/Latest Estimate/Scenario A/B) and any "which version wins" comparison logic,
+Budget Control (warnings, blocking, required approval, authorized override at posting time), and a
+dedicated side-by-side multi-period comparison view (achievable today by calling Budget vs Actual
+twice, just not as one response shape).
+
 ## Session log
 
 ### 2026-08-25
@@ -2558,3 +2631,45 @@ slice tracks everything directly on `FixedAsset` since nothing yet needs the ext
   Forecasting, one-to-many bank matching, Bank Statement Import), Purchasing (still Not Started, no
   price-list/commission analog built yet), Fixed Assets' own flagged follow-ups (Sale/Revaluation/
   Impairment disposal types), or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-27 (continued further)
+- Merged 122 commits from `origin/main` into this branch (Workflow platform, EMR worklists, HR/
+  Inventory i18n work, nginx fixes, and more from other actively-developed branches) at the user's
+  request. Resolved 4 conflicts, all additive (both branches adding new DbSets/permissions/
+  navigation entries to the same shared files): `IApplicationDbContext.cs`, `ApplicationDbContext.cs`,
+  `ApplicationDbContextModelSnapshot.cs`, `IdentitySeeder.cs`. Verified the merge itself: `dotnet
+  build` clean, `has-pending-model-changes` confirmed the hand-merged snapshot was correct,
+  `dotnet test` clean (Domain 824/824, Application 864/864 -- both grew from main's own new tests
+  folding in). Frontend needed `npm install` to pick up new dependencies main added
+  (`@ngx-translate/*`, `chart.js`); `nx build his-billing` then built clean.
+- Took Budget (§51-54) next -- a fresh module pivot for the same reason Fixed Assets was: no
+  dependency on Inventory or invoice line items, continuing the running risk-avoidance strategy
+  around Inventory's write path.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Budget" above):
+  `Budget`/`BudgetLine` domain entities (monthly grain, Original version only), EF configuration
+  (two filtered unique indexes for the nullable Cost Center scope), CreateBudget/AddBudgetLine
+  commands, ListBudgets/ListBudgetLines/GetBudgetVsActual queries (the last reusing the existing
+  `PeriodToDateActivity.ResolvePeriodAsync` period-resolution logic other Financial Statements
+  already share), `BudgetsController`, two new permissions, domain + Application test coverage, the
+  `AddBudgets` migration, and a new `budget-list.page` frontend screen wired into routing and nav.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 835/835 -- 11 new; Application
+  870/870 -- 6 new, including a full lifecycle test posting real Journal Entries and proving the
+  exact budgeted-to-date/actual-to-date/variance arithmetic for both a single period and a
+  cumulative two-period view, plus a same-account-different-cost-centers test proving independent
+  reporting). Migration applied to the live database, confirmed clean via
+  `has-pending-model-changes`. `nx run his-billing:build:production` clean. Live end-to-end against
+  the running API: created a real budget with three lines across two periods and two accounts (one
+  Cost-Center-tagged), posted real Journal Entries for actual spend, and confirmed Budget vs Actual
+  returned the exact expected figures -- then confirmed the same numbers rendering correctly in a
+  real browser session at `localhost:8090/billing/budgets` after logging in as `admin`.
+- Hit and fixed a second real (not sandbox-limitation) dev-server bug this session: the already-
+  running `his-billing:serve` process didn't pick up the brand-new `/budgets` route into its
+  compiled router config after an ordinary file edit, throwing `NG04002: Cannot match any routes`
+  in the browser until the dev server process itself was restarted. See the vertical-slice section
+  above for the detail worth remembering next time a new top-level route is added.
+- User asked for a completion-percentage estimate against the full 237-section spec at this point;
+  answered directly in conversation rather than in this tracker, since it's a point-in-time
+  judgment call, not a durable fact about what's built.
+- Next: same open candidates as before this entry -- Sales's own follow-ups, Cash/Bank's remaining
+  pieces, Purchasing (still Not Started), Tax (still Not Started), Fixed Assets' and Budget's own
+  flagged follow-ups, or Step 10 (Inventory) once ownership is resolved.

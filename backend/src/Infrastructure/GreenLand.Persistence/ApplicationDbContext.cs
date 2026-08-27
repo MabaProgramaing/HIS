@@ -560,6 +560,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     // HR one; everything else keeps its plain name since there's no ambiguity.
     public DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDefinition> PlatformWorkflowDefinitions => Set<GreenLand.Domain.Entities.Workflow.WorkflowDefinition>();
 
+    public DbSet<Budget> Budgets => Set<Budget>();
+
+    public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
+
     public DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions => Set<WorkflowDefinitionVersion>();
 
     public DbSet<GreenLand.Domain.Entities.Workflow.WorkflowInstance> PlatformWorkflowInstances => Set<GreenLand.Domain.Entities.Workflow.WorkflowInstance>();

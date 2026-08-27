@@ -564,6 +564,10 @@ public interface IApplicationDbContext
     /// <summary>The generic cross-module workflow platform's own definition, distinct from the HR-specific <see cref="WorkflowDefinitions"/> above -- see the ApplicationDbContext class doc for why both coexist.</summary>
     DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDefinition> PlatformWorkflowDefinitions { get; }
 
+    DbSet<Budget> Budgets { get; }
+
+    DbSet<BudgetLine> BudgetLines { get; }
+
     DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }
 
     DbSet<GreenLand.Domain.Entities.Workflow.WorkflowInstance> PlatformWorkflowInstances { get; }

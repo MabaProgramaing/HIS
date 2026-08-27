@@ -28,6 +28,7 @@ export const appRoutes: Route[] = [
       { path: 'price-lists', loadComponent: () => import('./price-lists/price-list.page').then((m) => m.PriceListPage) },
       { path: 'salespeople', loadComponent: () => import('./salespeople/salesperson-list.page').then((m) => m.SalespersonListPage) },
       { path: 'fixed-assets', loadComponent: () => import('./fixed-assets/fixed-asset-list.page').then((m) => m.FixedAssetListPage) },
+      { path: 'budgets', loadComponent: () => import('./budgets/budget-list.page').then((m) => m.BudgetListPage) },
       { path: 'trial-balance', loadComponent: () => import('./reports/trial-balance.page').then((m) => m.TrialBalancePage) },
       { path: 'balance-sheet', loadComponent: () => import('./reports/balance-sheet.page').then((m) => m.BalanceSheetPage) },
       { path: 'income-statement', loadComponent: () => import('./reports/income-statement.page').then((m) => m.IncomeStatementPage) },

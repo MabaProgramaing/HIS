@@ -422,7 +422,9 @@ public static class IdentitySeeder
         ("billing:salespeople:read", "View salespeople and their revenue/commission performance."),
         ("billing:salespeople:write", "Create salespeople, activate/deactivate them, and assign them to sales invoices."),
         ("billing:fixed-assets:read", "View fixed assets and their depreciation ledger."),
-        ("billing:fixed-assets:write", "Register fixed assets, run periodic depreciation, and dispose of assets.")
+        ("billing:fixed-assets:write", "Register fixed assets, run periodic depreciation, and dispose of assets."),
+        ("billing:budgets:read", "View budgets, their line items, and Budget vs Actual variance."),
+        ("billing:budgets:write", "Create budgets and add budget lines.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
