@@ -3292,3 +3292,43 @@ Four of the buildable §160 items now done. Remaining: CV Parsing + Candidate Sk
 Matching, Document OCR + Credential Data Extraction (both need a new file-reading pattern not yet built), then
 the Policy Document repository + grounded Policy Assistant/Chatbot (the largest remaining piece, by design —
 confirmed with the user this needs real content to ground answers in before it can exist at all).
+
+### 2026-08-27 — Security finding: UglyToad.PdfPig's NuGet identity has been taken over
+
+Before building CV Parsing (needs real PDF text extraction), checked `UglyToad.PdfPig` — the obvious choice —
+on nuget.org first rather than just installing it. Its entire legitimate version history is gone, replaced by
+exactly two listings: an old `0.1.9-alpha001-patch1` and an undocumented `1.7.0-custom-5` with no changelog.
+Confirmed via GitHub and the NuGet package page that the current owner is **"grinay"**, not the real UglyToad
+organization that owns the actual project on GitHub — the NuGet package *id* has been taken over by an
+unrelated, unverified publisher. Never installed. Flagged to the user immediately rather than silently
+swapping to a "similar-looking" package, since this is exactly the kind of thing that's easy to miss (the
+package name and description look identical to the real thing).
+
+Second choice, `PdfSharp` (MIT, verified legitimate, actively maintained), turned out to have no built-in text
+extraction API at all — it's a PDF creation/manipulation library, not an extraction one. Confirmed with the
+user before deciding: use **iText7** instead (verified legitimate publisher, clean version history, real
+working extraction) — flagged that this is the same category of decision as the PrimeNG license gap: iText7
+is AGPL for this open-source use, so a real deployment that isn't itself open-sourced would need a commercial
+iText license.
+
+### 2026-08-27 — AI CV Parsing / Candidate Skill Extraction (spec §160), fifth AI feature
+
+"Extract Skills from CV with AI" on the candidate form: reads the candidate's most recently uploaded real CV
+file via the existing `IFileStorageService` (no new storage infra — `CandidateDocument` already stores real
+files), extracts its text via the new `IDocumentTextExtractor` (PDF via iText7, plain text directly — an
+honest "unsupported format" error for anything else, not a silent empty result), and asks AI to summarize
+skills/licenses/certifications into the same three fields (`SkillsSummary`/`LicensesSummary`/
+`CertificationsSummary`) the candidate edit form already has. Draft patches the form for review; the existing
+`UpdateCandidateCommand` is the only write path, same pattern as Job Description Assistance.
+
+**Verified live end-to-end with a real generated PDF, not a mock**: built a real minimal PDF with known
+skills/license/certification text, uploaded it as an actual `CandidateDocument`, and confirmed via both a raw
+API call and a real browser click that the extracted fields matched the source document's content exactly —
+no hallucinated licenses or skills. Test document deleted afterward. 632 backend tests green, `nx build`/`nx
+lint` clean.
+
+Five of the buildable §160 items now done. Remaining: Candidate Matching (quick — same "compare two things,
+narrate" pattern as Training Recommendations, now that real extracted skills exist to match against a Job's
+RequiredSkills), Document OCR + Credential Data Extraction (reuses the exact same `IDocumentTextExtractor`
+pattern just built, applied to `EmployeeDocument`/`Credential`), then the Policy Document repository +
+grounded Policy Assistant/Chatbot.
