@@ -33,6 +33,10 @@ export const appRoutes: Route[] = [
       },
       { path: 'patients/:id', loadComponent: () => import('./chart/patient-chart.page').then((m) => m.PatientChartPage) },
       {
+        path: 'reference-data',
+        loadComponent: () => import('./clinical-reference/reference-data.page').then((m) => m.ReferenceDataPage),
+      },
+      {
         path: 'note-templates',
         loadComponent: () => import('./clinical-note-templates/note-templates.page').then((m) => m.NoteTemplatesPage),
       },
