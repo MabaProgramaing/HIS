@@ -444,7 +444,8 @@
     "ledger": "دفتر الأستاذ",
     "activityLog": "سجل النشاط",
     "integration": "تشخيص التكامل",
-    "manufacturers": "الشركات المصنّعة"
+    "manufacturers": "الشركات المصنّعة",
+    "adjustments": "التسويات"
   },
   "goodsReceipts": {
     "list": {
@@ -859,5 +860,53 @@
     "deactivatedToast": "تم إلغاء تفعيل الشركة المصنّعة.",
     "activatedToast": "تم تفعيل الشركة المصنّعة.",
     "statusUpdateError": "تعذّر تحديث حالة الشركة المصنّعة."
+  },
+  "adjustments": {
+    "title": "تسويات المخزون",
+    "subtitle": "تصحيحات دفتر أستاذ خاضعة للرقابة — لا يتم تعديل رصيد المخزون مباشرةً أبداً.",
+    "newButton": "تسوية جديدة",
+    "allStatuses": "كل الحالات",
+    "number": "الرقم",
+    "totalDifference": "إجمالي الفرق",
+    "valueImpact": "تأثير القيمة",
+    "backToList": "العودة إلى التسويات",
+    "postedAt": "تاريخ الترحيل",
+    "propose": "اقتراح",
+    "authorize": "اعتماد",
+    "postToLedger": "ترحيل إلى الدفتر",
+    "cancel": "إلغاء",
+    "before": "قبل",
+    "after": "بعد",
+    "difference": "الفرق",
+    "reasonCode": "السبب",
+    "lines": "البنود",
+    "addLine": "إضافة بند",
+    "createDraft": "إنشاء مسودة",
+    "noteLabel": "ملاحظة",
+    "loadError": "تعذّر تحميل التسويات.",
+    "createdToast": "تم إنشاء التسوية.",
+    "createError": "تعذّر إنشاء التسوية.",
+    "actionSuccess": "تم تحديث التسوية.",
+    "actionError": "تعذّر إتمام الإجراء."
+  },
+  "adjustmentStatus": {
+    "Draft": "مسودة",
+    "Proposed": "مقترحة",
+    "PendingExternalApproval": "بانتظار الاعتماد",
+    "Authorized": "معتمدة",
+    "Posted": "مُرحّلة",
+    "Rejected": "مرفوضة",
+    "Cancelled": "ملغاة"
+  },
+  "adjustmentReason": {
+    "COUNT_VARIANCE": "فرق جرد",
+    "DAMAGE_FOUND": "تلف مكتشف",
+    "EXPIRY_WRITE_OFF": "شطب انتهاء صلاحية",
+    "SYSTEM_CORRECTION": "تصحيح نظام",
+    "THEFT_LOSS": "سرقة / فقدان",
+    "FOUND_STOCK": "مخزون مكتشف",
+    "REPACKAGING": "إعادة تعبئة",
+    "SAMPLE_CONSUMED": "عيّنة مستهلكة",
+    "OTHER": "أخرى"
   }
 }

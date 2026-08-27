@@ -127,6 +127,18 @@ export const appRoutes: Route[] = [
         path: 'manufacturers',
         loadComponent: () => import('./manufacturers/manufacturer-list.page').then((m) => m.ManufacturerListPage),
       },
+      {
+        path: 'adjustments',
+        loadComponent: () => import('./adjustments/adjustment-list.page').then((m) => m.AdjustmentListPage),
+      },
+      {
+        path: 'adjustments/new',
+        loadComponent: () => import('./adjustments/adjustment-form.page').then((m) => m.AdjustmentFormPage),
+      },
+      {
+        path: 'adjustments/:id',
+        loadComponent: () => import('./adjustments/adjustment-detail.page').then((m) => m.AdjustmentDetailPage),
+      },
     ],
   },
 ];

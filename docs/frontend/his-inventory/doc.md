@@ -1,6 +1,39 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 48: materialized StockBalance projection + multi-status stock model)_
+_Last updated: 2026-08-27 (Phase 49: explicit InventoryAdjustment document + workflow approval seam — SPEC PHASE 1 FOUNDATION COMPLETE)_
+
+- **P49 (2026-08-27): Explicit InventoryAdjustment document + first workflow approval seam
+  (spec §24, §37). Completes Spec Phase 1 (Foundation).** New `InventoryAdjustment` + `InventoryAdjustmentLine`
+  entities with the full §24.1 mandatory data (before/after quantity + status, difference, value
+  impact, reason code, source count ref, note) and a Draft → Proposed → PendingExternalApproval →
+  Authorized → Posted / Rejected / Cancelled lifecycle (spec Appendix A). **NO DIRECT BALANCE
+  EDITS** (spec §24.2) — `PostInventoryAdjustment` appends the PositiveAdjustment/NegativeAdjustment
+  ledger transactions + updates the projection only after authorization; `Post` before `Authorize`
+  fails. Configurable `AdjustmentReasonCodes` (COUNT_VARIANCE, DAMAGE_FOUND, EXPIRY_WRITE_OFF, …).
+  Commands: Create/Propose/Authorize/Post/Cancel + List/GetById queries + full controller. Permissions
+  `inventory:adjustments:read|write|authorize` (authorize distinct — SoD §31.2).
+  **First shared-workflow integration seam** (`Features/Workflow/Integration/InventoryAdjustment/`,
+  copying the HrLeave pattern exactly): `StartInventoryAdjustmentWorkflowHandler` reacts to
+  `InventoryAdjustmentProposedDomainEvent` — best-effort, starts one platform instance +
+  `ExternalProcessReference` (carrying the row version for stale-outcome detection), degrades to
+  inline authorization when no definition is published; `ApplyInventoryAdjustmentOutcomeHandler`
+  reacts to the two terminal workflow events, idempotently authorizes/rejects, technical failure
+  logged not rolled back. `WorkflowDefinitionSeeder` refactored to seed 2 definitions and now
+  publishes `inventory-adjustment-approval` (ContextUser resolver — the module supplies the approver
+  id). Workflow entity-type catalog gained InventoryAdjustment + the 4 other inventory approval
+  entity types for later phases. Frontend: adjustments list + detail (with propose/authorize/post/
+  cancel lifecycle buttons, permission-gated) + create form, nav-wired, Arabic/RTL, full i18n.
+  `AddInventoryAdjustments` migration (2 tables, additive, read-back-verified, no drift). Tests:
+  unknown reason code rejected, full propose→authorize→post flow appends the right ledger
+  transaction + updates the projection + moves to Posted, post-before-authorize fails with no ledger
+  write. Inventory backend 144 domain + 372 application green 3× consecutive; workflow 15 + 58
+  green; full suite 744 + 769. Frontend build/lint/test + i18n parity clean.
+
+  **Note / deferred:** `CompleteCycleCount` still posts variance transactions directly rather than
+  creating a Proposed `InventoryAdjustment` (spec §23.2) — the existing behaviour is well-tested and
+  the standalone adjustment document covers the primary §24 manual-correction requirement; routing
+  cycle-count variances through an adjustment is a follow-up when P65 (full stock count) lands.
+
 
 - **P48 (2026-08-27): Materialized StockBalance projection + multi-status stock model (spec §9,
   §16.2, §35, §39).** New `StockStatus` enum (Available/Reserved/Quarantine/PendingInspection/

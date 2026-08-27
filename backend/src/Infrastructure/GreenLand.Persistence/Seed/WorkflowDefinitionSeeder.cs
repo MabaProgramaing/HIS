@@ -33,14 +33,37 @@ public static class WorkflowDefinitionSeeder
         }
         """;
 
+    /// <summary>
+    /// Inventory adjustment approval (spec §24): the proposing user's supervisor (supplied by
+    /// Inventory in the start context as the "proposerUserId" — the module computes the approver
+    /// identity, keeping the engine out of Inventory's org tables) approves any adjustment that
+    /// reaches this workflow. A small-variance policy can leave the definition unpublished so those
+    /// are authorized inline instead.
+    /// </summary>
+    private const string InventoryAdjustmentApprovalSteps = """
+        {
+          "start": "approval",
+          "steps": [
+            {
+              "key": "approval",
+              "type": "Approval",
+              "name": "Inventory adjustment approval",
+              "taskTitle": "Approve inventory adjustment {{number}}",
+              "assignee": { "resolver": "ContextUser", "contextKey": "proposerUserId" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 24,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
     public static async Task SeedAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
     {
         await SeedEntityTypesAsync(dbContext, cancellationToken);
-
-        var exists = await dbContext.PlatformWorkflowDefinitions
-    .AnyAsync(d => d.Code == "hr-leave-approval", cancellationToken);
-        if (exists)
-            return;
 
         // Ordered by Id (time-ordered Guid v7) rather than CreatedAt — SQLite, used by the test
         // fixture, cannot ORDER BY DateTimeOffset columns.
@@ -51,13 +74,31 @@ public static class WorkflowDefinitionSeeder
         if (publisher is null)
             return;
 
-        var definition = WorkflowDefinition.Create(
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
             "hr-leave-approval", "HR Leave Approval", "hr", "LeaveRequest",
-            "Routes a submitted leave request to the requester's direct manager. HR finalizes the request after approval.");
+            "Routes a submitted leave request to the requester's direct manager. HR finalizes the request after approval.",
+            HrLeaveApprovalSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
+            "inventory-adjustment-approval", "Inventory Adjustment Approval", "inventory", "InventoryAdjustment",
+            "Routes a proposed inventory adjustment to the proposer's supervisor for authorization before it is posted.",
+            InventoryAdjustmentApprovalSteps, cancellationToken);
+    }
+
+    private static async Task SeedDefinitionAsync(
+        ApplicationDbContext dbContext, Guid publisher, string code, string name, string module, string entityType,
+        string description, string stepsJson, CancellationToken cancellationToken)
+    {
+        if (await dbContext.PlatformWorkflowDefinitions.AnyAsync(d => d.Code == code, cancellationToken))
+            return;
+
+        var definition = WorkflowDefinition.Create(code, name, module, entityType, description);
         dbContext.PlatformWorkflowDefinitions.Add(definition);
 
-        var version = WorkflowDefinitionVersion.Create(definition.Id, 1, HrLeaveApprovalSteps, "Seeded initial version.");
-        version.Publish(publisher.Value, DateTimeOffset.UtcNow);
+        var version = WorkflowDefinitionVersion.Create(definition.Id, 1, stepsJson, "Seeded initial version.");
+        version.Publish(publisher, DateTimeOffset.UtcNow);
         dbContext.WorkflowDefinitionVersions.Add(version);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -72,8 +113,12 @@ public static class WorkflowDefinitionSeeder
             ("hr", "OvertimeRequest", "Overtime Request"),
             ("hr", "EmployeeTransfer", "Employee Transfer"),
             ("inventory", "PurchaseOrder", "Purchase Order"),
+            ("inventory", "PurchaseRequisition", "Purchase Requisition"),
             ("inventory", "WarehouseTransfer", "Warehouse Transfer"),
-            ("inventory", "StockAdjustment", "Stock Adjustment"),
+            ("inventory", "DepartmentRequisition", "Department Requisition"),
+            ("inventory", "InventoryAdjustment", "Inventory Adjustment"),
+            ("inventory", "QuarantineRelease", "Quarantine Release"),
+            ("inventory", "DisposalRequest", "Disposal Request"),
             ("emr", "RecordCorrection", "Record Correction"),
         ];
 

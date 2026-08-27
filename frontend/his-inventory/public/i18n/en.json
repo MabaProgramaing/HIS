@@ -444,7 +444,8 @@
     "ledger": "Ledger",
     "activityLog": "Activity Log",
     "integration": "Integration Diagnostics",
-    "manufacturers": "Manufacturers"
+    "manufacturers": "Manufacturers",
+    "adjustments": "Adjustments"
   },
   "goodsReceipts": {
     "list": {
@@ -859,5 +860,53 @@
     "deactivatedToast": "Manufacturer deactivated.",
     "activatedToast": "Manufacturer activated.",
     "statusUpdateError": "Failed to update the manufacturer status."
+  },
+  "adjustments": {
+    "title": "Inventory Adjustments",
+    "subtitle": "Controlled ledger corrections — no stock balance is ever edited directly.",
+    "newButton": "New Adjustment",
+    "allStatuses": "All statuses",
+    "number": "Number",
+    "totalDifference": "Total Difference",
+    "valueImpact": "Value Impact",
+    "backToList": "Back to Adjustments",
+    "postedAt": "Posted At",
+    "propose": "Propose",
+    "authorize": "Authorize",
+    "postToLedger": "Post to Ledger",
+    "cancel": "Cancel",
+    "before": "Before",
+    "after": "After",
+    "difference": "Difference",
+    "reasonCode": "Reason",
+    "lines": "Lines",
+    "addLine": "Add Line",
+    "createDraft": "Create Draft",
+    "noteLabel": "Note",
+    "loadError": "Failed to load adjustments.",
+    "createdToast": "Adjustment created.",
+    "createError": "Failed to create the adjustment.",
+    "actionSuccess": "Adjustment updated.",
+    "actionError": "The action could not be completed."
+  },
+  "adjustmentStatus": {
+    "Draft": "Draft",
+    "Proposed": "Proposed",
+    "PendingExternalApproval": "Pending Approval",
+    "Authorized": "Authorized",
+    "Posted": "Posted",
+    "Rejected": "Rejected",
+    "Cancelled": "Cancelled"
+  },
+  "adjustmentReason": {
+    "COUNT_VARIANCE": "Count Variance",
+    "DAMAGE_FOUND": "Damage Found",
+    "EXPIRY_WRITE_OFF": "Expiry Write-Off",
+    "SYSTEM_CORRECTION": "System Correction",
+    "THEFT_LOSS": "Theft / Loss",
+    "FOUND_STOCK": "Found Stock",
+    "REPACKAGING": "Repackaging",
+    "SAMPLE_CONSUMED": "Sample Consumed",
+    "OTHER": "Other"
   }
 }

@@ -70,6 +70,10 @@ public interface IApplicationDbContext
 
     DbSet<StockBalance> StockBalances { get; }
 
+    DbSet<InventoryAdjustment> InventoryAdjustments { get; }
+
+    DbSet<InventoryAdjustmentLine> InventoryAdjustmentLines { get; }
+
     DbSet<ExternalProcessReference> ExternalProcessReferences { get; }
 
     DbSet<OutboxMessage> OutboxMessages { get; }

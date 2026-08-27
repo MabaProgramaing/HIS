@@ -329,7 +329,10 @@ public static class IdentitySeeder
         ("inventory:integration:read", "View the integration diagnostics: outbox backlog, failed events, and external process references."),
         ("inventory:manufacturers:read", "View manufacturers."),
         ("inventory:manufacturers:write", "Create, update, and retire manufacturers."),
-        ("inventory:stock-lots:read", "View stock lots/batches and serial-controlled units.")
+        ("inventory:stock-lots:read", "View stock lots/batches and serial-controlled units."),
+        ("inventory:adjustments:read", "View inventory adjustments."),
+        ("inventory:adjustments:write", "Create, propose, and cancel inventory adjustments."),
+        ("inventory:adjustments:authorize", "Authorize and post inventory adjustments to the ledger (distinct from creating them, per segregation of duties).")
     ];
 
     private static readonly (string Code, string Description)[] AuditLogPermissions =
