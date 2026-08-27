@@ -9,7 +9,7 @@ public sealed class WorkflowDelegationConfiguration : IEntityTypeConfiguration<W
 {
     public void Configure(EntityTypeBuilder<WorkflowDelegation> builder)
     {
-        builder.ToTable("WorkflowDelegations", "workflow");
+        builder.ToTable("PlatformWorkflowDelegations", "workflow");
         builder.HasKey(d => d.Id);
 
         builder.Property(d => d.DelegatorId).IsRequired();

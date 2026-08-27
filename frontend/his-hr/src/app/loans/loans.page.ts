@@ -57,7 +57,7 @@ import { LoanService } from './loans.service';
               <gl-input label="Principal" type="number" formControlName="principal" [required]="true" />
               <gl-input label="Interest Rate (%)" type="number" formControlName="interestRate" placeholder="optional" />
               <gl-input label="Number of Installments" type="number" formControlName="numberOfInstallments" [required]="true" />
-              <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+              <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
               <gl-input label="Reason" formControlName="reason" placeholder="optional" />
 
               <div class="master-data-page__form-actions">

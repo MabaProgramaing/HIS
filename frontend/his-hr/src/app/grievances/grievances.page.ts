@@ -78,7 +78,7 @@ import { GrievanceService } from './grievances.service';
               </label>
 
               <gl-input label="Description" formControlName="description" [required]="true" />
-              <gl-input label="Filed Date" formControlName="filedDate" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" label="Filed Date" formControlName="filedDate" [required]="true" placeholder="YYYY-MM-DD" />
 
               <label class="master-data-page__field" for="grievance-confidentiality-level">
                 Confidentiality Level

@@ -17,4 +17,6 @@ public sealed record DisciplinaryActionDto(
     string? AppealOutcome,
     string? AppealNotes,
     DateTimeOffset? AppealResolvedAt,
+    string? AcknowledgedBy,
+    DateTimeOffset? AcknowledgedAt,
     DateTimeOffset CreatedAt);

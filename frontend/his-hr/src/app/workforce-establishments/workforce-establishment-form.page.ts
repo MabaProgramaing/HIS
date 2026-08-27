@@ -77,8 +77,8 @@ import { WorkforceEstablishmentService } from './workforce-establishment.service
           </div>
 
           <div class="we-form__row">
-            <gl-input label="Effective From" formControlName="effectiveFrom" [required]="true" placeholder="YYYY-MM-DD" />
-            <gl-input label="Effective To" formControlName="effectiveTo" placeholder="YYYY-MM-DD (optional)" />
+            <gl-input type="date" label="Effective From" formControlName="effectiveFrom" [required]="true" placeholder="YYYY-MM-DD" />
+            <gl-input type="date" label="Effective To" formControlName="effectiveTo" placeholder="YYYY-MM-DD (optional)" />
           </div>
 
           <div class="we-form__actions">

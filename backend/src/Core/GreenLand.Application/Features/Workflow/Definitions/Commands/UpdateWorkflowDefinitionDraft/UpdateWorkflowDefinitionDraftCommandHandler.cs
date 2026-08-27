@@ -13,7 +13,7 @@ public sealed class UpdateWorkflowDefinitionDraftCommandHandler(
 {
     public async Task<Result<Guid>> Handle(UpdateWorkflowDefinitionDraftCommand request, CancellationToken cancellationToken)
     {
-        var definitionExists = await dbContext.WorkflowDefinitions.AsNoTracking()
+        var definitionExists = await dbContext.PlatformWorkflowDefinitions.AsNoTracking()
             .AnyAsync(d => d.Id == request.DefinitionId, cancellationToken);
         if (!definitionExists)
             return Result.Failure<Guid>(Error.NotFound(

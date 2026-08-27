@@ -19,47 +19,53 @@ public class CompensationChangeRequestTests
     }
 
     [Fact]
-    public void SubmitForApproval_MovesToPendingAtHrReview()
+    public void SubmitForApproval_MovesToPending()
     {
         var request = CreateValidRequest();
 
         request.SubmitForApproval();
 
         Assert.Equal(CompensationRequestStatus.Pending, request.Status);
-        Assert.Equal(CompensationApprovalStage.HrReview, request.CurrentStage);
     }
 
     [Fact]
-    public void AdvanceApproval_FromHrReview_MovesToFinanceReview()
+    public void SubmitForApproval_FromReturnedForModification_MovesToPending()
     {
         var request = CreateValidRequest();
         request.SubmitForApproval();
+        request.MarkReturnedForModification("Please add more justification");
 
-        request.AdvanceApproval();
+        request.SubmitForApproval();
 
         Assert.Equal(CompensationRequestStatus.Pending, request.Status);
-        Assert.Equal(CompensationApprovalStage.FinanceReview, request.CurrentStage);
     }
 
     [Fact]
-    public void AdvanceApproval_FromFinanceReview_ApprovesTheRequest()
+    public void SubmitForApproval_WhenNotDraftOrReturned_Throws()
     {
         var request = CreateValidRequest();
         request.SubmitForApproval();
-        request.AdvanceApproval();
 
-        request.AdvanceApproval();
+        Assert.Throws<InvalidOperationException>(() => request.SubmitForApproval());
+    }
+
+    [Fact]
+    public void MarkApproved_WhilePending_ApprovesTheRequest()
+    {
+        var request = CreateValidRequest();
+        request.SubmitForApproval();
+
+        request.MarkApproved();
 
         Assert.Equal(CompensationRequestStatus.Approved, request.Status);
-        Assert.Null(request.CurrentStage);
     }
 
     [Fact]
-    public void AdvanceApproval_WhenNotPending_Throws()
+    public void MarkApproved_WhenNotPending_Throws()
     {
         var request = CreateValidRequest();
 
-        Assert.Throws<InvalidOperationException>(() => request.AdvanceApproval());
+        Assert.Throws<InvalidOperationException>(() => request.MarkApproved());
     }
 
     [Fact]
@@ -76,8 +82,7 @@ public class CompensationChangeRequestTests
     {
         var request = CreateValidRequest();
         request.SubmitForApproval();
-        request.AdvanceApproval();
-        request.AdvanceApproval();
+        request.MarkApproved();
 
         var contractId = Guid.NewGuid();
         request.LinkResultingContract(contractId);
@@ -86,16 +91,50 @@ public class CompensationChangeRequestTests
     }
 
     [Fact]
-    public void Reject_WhilePending_SetsRejectionReason()
+    public void MarkRejected_WhilePending_SetsRejectionReason()
     {
         var request = CreateValidRequest();
         request.SubmitForApproval();
 
-        request.Reject("Over budget");
+        request.MarkRejected("Over budget");
 
         Assert.Equal(CompensationRequestStatus.Rejected, request.Status);
         Assert.Equal("Over budget", request.RejectionReason);
-        Assert.Null(request.CurrentStage);
+    }
+
+    [Fact]
+    public void MarkReturnedForModification_WhilePending_SetsStatusAndReason()
+    {
+        var request = CreateValidRequest();
+        request.SubmitForApproval();
+
+        request.MarkReturnedForModification("Please revise the justification");
+
+        Assert.Equal(CompensationRequestStatus.ReturnedForModification, request.Status);
+        Assert.Equal("Please revise the justification", request.RejectionReason);
+    }
+
+    [Fact]
+    public void Revise_WhileReturnedForModification_ResetsToDraft()
+    {
+        var request = CreateValidRequest();
+        request.SubmitForApproval();
+        request.MarkReturnedForModification("Please revise the justification");
+
+        request.Revise(3400m, DateOnly.FromDateTime(DateTime.UtcNow), "Updated justification", 90m, null);
+
+        Assert.Equal(CompensationRequestStatus.Draft, request.Status);
+        Assert.Equal(3400m, request.ProposedSalary);
+        Assert.Null(request.RejectionReason);
+    }
+
+    [Fact]
+    public void Revise_WhenPending_Throws()
+    {
+        var request = CreateValidRequest();
+        request.SubmitForApproval();
+
+        Assert.Throws<InvalidOperationException>(() => request.Revise(3400m, DateOnly.FromDateTime(DateTime.UtcNow), null, null, null));
     }
 
     [Fact]
@@ -113,8 +152,7 @@ public class CompensationChangeRequestTests
     {
         var request = CreateValidRequest();
         request.SubmitForApproval();
-        request.AdvanceApproval();
-        request.AdvanceApproval();
+        request.MarkApproved();
 
         Assert.Throws<InvalidOperationException>(() => request.Cancel(null));
     }

@@ -24,6 +24,9 @@ public sealed class ApproveOvertimeRequestCommandHandler(IUnitOfWork unitOfWork,
         if (!approverExists)
             return Result.Failure(Error.Validation("OvertimeRequest.InvalidApprover", "The specified approver does not exist."));
 
+        if (request.ApproverId == overtimeRequest.EmployeeId)
+            return Result.Failure(Error.Forbidden("OvertimeRequest.CannotApproveOwnRequest", "You cannot approve your own overtime request."));
+
         overtimeRequest.Approve(request.ApproverId, request.Comments, dateTimeProvider.UtcNow);
 
         repository.Update(overtimeRequest);

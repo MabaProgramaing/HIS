@@ -19,7 +19,7 @@ const routes = [
   // with a "configured with a public base URL of /x" error. Keeping the prefix also matches how
   // a real path-based Nginx reverse proxy behaves in production (it forwards the full path, it
   // doesn't rewrite it), which is the whole point of this proxy per the file-level comment above.
-  { prefix: '/api', target: 'http://localhost:5080', stripPrefix: false },
+  { prefix: '/api', target: 'http://localhost:5185', stripPrefix: false }, // matches API launchSettings.json's "http" profile
   { prefix: '/emr', target: 'http://localhost:4201', stripPrefix: false },
   { prefix: '/billing', target: 'http://localhost:4202', stripPrefix: false },
   { prefix: '/pharmacy', target: 'http://localhost:4203', stripPrefix: false },

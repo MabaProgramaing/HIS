@@ -237,7 +237,7 @@ type ShiftsTab = 'templates' | 'assignments';
                     fluid
                   />
                 </label>
-                <gl-input label="Effective From" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="assignEffectiveFromInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input label="Effective From" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="assignEffectiveFromInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="master-data-page__form-actions">
                 <gl-button [disabled]="!assignShiftIdInput || !assignEffectiveFromInput" [loading]="assigning()" (pressed)="assignShift()">

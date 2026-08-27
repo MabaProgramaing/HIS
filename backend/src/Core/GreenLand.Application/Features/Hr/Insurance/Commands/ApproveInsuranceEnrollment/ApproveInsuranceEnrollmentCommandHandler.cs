@@ -24,6 +24,9 @@ public sealed class ApproveInsuranceEnrollmentCommandHandler(IUnitOfWork unitOfW
         if (approver is null)
             return Result.Failure(Error.Validation("InsuranceEnrollment.InvalidApprover", "The specified approver does not exist."));
 
+        if (request.ApproverId == enrollment.EmployeeId)
+            return Result.Failure(Error.Forbidden("InsuranceEnrollment.CannotApproveOwnRequest", "You cannot approve your own insurance enrollment."));
+
         enrollment.Approve($"{approver.Name.FirstName} {approver.Name.LastName}", dateTimeProvider.UtcNow, request.CardNumber);
 
         repository.Update(enrollment);

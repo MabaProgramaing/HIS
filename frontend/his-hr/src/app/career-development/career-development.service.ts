@@ -5,6 +5,7 @@ import {
   CareerDevelopmentGapAnalysis,
   CareerDevelopmentPlan,
   CreateCareerDevelopmentPlanRequest,
+  GapRecommendations,
   UpdateCareerDevelopmentPlanRequest,
 } from './career-development.models';
 
@@ -27,6 +28,13 @@ export class CareerDevelopmentService {
 
   gapAnalysis(employeeId: string, targetPositionId: string): Observable<CareerDevelopmentGapAnalysis> {
     return this.apiClient.get<CareerDevelopmentGapAnalysis>('/hr/career-development-plans/gap-analysis', { employeeId, targetPositionId });
+  }
+
+  gapRecommendations(employeeId: string, targetPositionId: string): Observable<GapRecommendations> {
+    return this.apiClient.get<GapRecommendations>('/hr/career-development-plans/gap-analysis/recommendations', {
+      employeeId,
+      targetPositionId,
+    });
   }
 
   create(request: CreateCareerDevelopmentPlanRequest, idempotencyKey: string): Observable<string> {

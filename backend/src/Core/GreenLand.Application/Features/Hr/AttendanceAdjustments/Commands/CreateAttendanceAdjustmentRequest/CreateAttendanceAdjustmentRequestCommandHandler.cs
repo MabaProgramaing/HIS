@@ -15,6 +15,12 @@ public sealed class CreateAttendanceAdjustmentRequestCommandHandler(IUnitOfWork 
         if (employee is null)
             return Result.Failure<Guid>(Error.NotFound("Employee.NotFound", $"Employee '{request.EmployeeId}' was not found."));
 
+        if (request.RequestedCheckInAt is null && request.RequestedCheckOutAt is null)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "AttendanceAdjustmentRequest.NoRequestedTime", "At least one of the requested check-in or check-out time is required."));
+        }
+
         var adjustment = AttendanceAdjustmentRequest.Create(
             request.EmployeeId,
             request.AttendanceDate,

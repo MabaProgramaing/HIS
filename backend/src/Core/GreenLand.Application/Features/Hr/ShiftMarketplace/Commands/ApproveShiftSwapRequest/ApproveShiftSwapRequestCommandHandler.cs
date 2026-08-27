@@ -29,6 +29,9 @@ public sealed class ApproveShiftSwapRequestCommandHandler(IUnitOfWork unitOfWork
         if (!approverExists)
             return Result.Failure(Error.Validation("ShiftSwapRequest.InvalidApprover", "The specified approver does not exist."));
 
+        if (request.DecidedByEmployeeId == swapRequest.RequesterEmployeeId || request.DecidedByEmployeeId == swapRequest.TargetEmployeeId)
+            return Result.Failure(Error.Forbidden("ShiftSwapRequest.CannotApproveOwnRequest", "You cannot approve a shift swap request you are a party to."));
+
         var entryRepository = unitOfWork.Repository<RosterEntry>();
         var requesterEntry = await entryRepository.GetByIdAsync(swapRequest.RequesterEntryId, cancellationToken);
 

@@ -45,16 +45,21 @@ public sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.Property(e => e.EmploymentStatus).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(e => e.Fte).HasPrecision(4, 2).IsRequired();
         builder.Property(e => e.IsActive).IsRequired();
+        builder.Property(e => e.UserId);
+        builder.Property(e => e.RehireOfEmployeeId);
 
         builder.Property(e => e.CreatedAt).IsRequired();
         builder.Property(e => e.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<Position>().WithMany().HasForeignKey(e => e.CurrentPositionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Employee>().WithMany().HasForeignKey(e => e.CurrentManagerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Employee>().WithMany().HasForeignKey(e => e.RehireOfEmployeeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<GreenLand.Domain.Entities.Shared.AppUser>().WithMany().HasForeignKey(e => e.AppUserId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(e => e.EmployeeNumber).IsUnique();
         builder.HasIndex(e => e.NationalId).IsUnique().HasFilter("\"NationalId\" IS NOT NULL");
+        builder.HasIndex(e => e.UserId).IsUnique().HasFilter("\"UserId\" IS NOT NULL");
+        builder.HasIndex(e => e.RehireOfEmployeeId);
         builder.HasIndex(e => e.AppUserId).IsUnique().HasFilter("\"AppUserId\" IS NOT NULL");
         builder.HasIndex(e => e.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

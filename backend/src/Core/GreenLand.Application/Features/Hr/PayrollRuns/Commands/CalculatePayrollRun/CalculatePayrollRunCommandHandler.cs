@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Hr.Reports;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,11 @@ namespace GreenLand.Application.Features.Hr.PayrollRuns.Commands.CalculatePayrol
 public sealed class CalculatePayrollRunCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
     : IRequestHandler<CalculatePayrollRunCommand, Result<int>>
 {
+    /// <summary>Spec §179 payroll variance control: a first, honest, fixed review threshold -- not a
+    /// tuned or admin-configurable business rule, since this codebase has no such mechanism yet and
+    /// building one is out of scope for wiring the gate itself.</summary>
+    private const decimal GrossVarianceExceptionThresholdPercent = 15m;
+
     public async Task<Result<int>> Handle(CalculatePayrollRunCommand request, CancellationToken cancellationToken)
     {
         var repository = unitOfWork.Repository<PayrollRun>();
@@ -48,6 +54,22 @@ public sealed class CalculatePayrollRunCommandHandler(IUnitOfWork unitOfWork, IA
 
             if (result.ExceptionMessage is not null)
                 exceptionMessages.Add(result.ExceptionMessage);
+        }
+
+        // Persist every payslip/line write first -- the variance check below reads this run's totals back
+        // via PayrollRunAggregator's own fresh dbContext query, which cannot see this pass's still-unsaved
+        // changes (the same save-before-reread discipline ApproveLeaveRequestCommandHandler already applies
+        // before its own post-approval recalculation).
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var currentTotals = await PayrollRunAggregator.GetRunTotalsAsync(dbContext, run.Id, cancellationToken);
+        var previousTotals = await PayrollRunAggregator.GetPreviousRunTotalsAsync(dbContext, run.FacilityId, run.PayPeriodStart, cancellationToken);
+        var grossVariancePercent = PayrollRunAggregator.CalculateVariancePercent(currentTotals?.GrossEarnings ?? 0, previousTotals?.GrossEarnings);
+
+        if (grossVariancePercent is { } percent && Math.Abs(percent) > GrossVarianceExceptionThresholdPercent)
+        {
+            exceptionMessages.Add(
+                $"Gross payroll changed {percent:0.0}% versus the immediately preceding run for this facility, exceeding the {GrossVarianceExceptionThresholdPercent:0}% review threshold.");
         }
 
         run.Calculate(exceptionMessages.Count > 0, string.Join(" | ", exceptionMessages));

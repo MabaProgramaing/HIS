@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events;
 using GreenLand.Domain.ValueObjects;
 
 namespace GreenLand.Domain.Entities.Hr;
@@ -70,6 +71,26 @@ public sealed class Employee : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>
+    /// The Identity <c>AppUser</c> this employee logs in as, when one has been provisioned/linked
+    /// (spec §96 Access Management). Null for employees with no self-service account -- a normal,
+    /// expected state, not an error. Set only via <see cref="LinkUserAccount"/>/<see cref="UnlinkUserAccount"/>
+    /// so every ESS/MSS handler can resolve "which employee is the caller" without ever trusting a
+    /// client-supplied employeeId.
+    /// </summary>
+    public Guid? UserId { get; private set; }
+
+    /// <summary>
+    /// Set only via <see cref="Create"/>'s <c>rehireOfEmployeeId</c> parameter, itself only ever passed by
+    /// <c>RehireEmployeeCommand</c> (spec §186) -- points at the previous (terminated) <see cref="Employee"/>
+    /// row this one continues. A rehire is deliberately a brand-new row (new <see cref="Id"/>,
+    /// <see cref="HireDate"/>/<see cref="OriginalHireDate"/> both reset to the new stint's start) rather than
+    /// reopening the old one -- each row is a distinct legal employment period. Cross-stint continuity is
+    /// this link plus the <see cref="ServiceBreak"/> row <c>RehireEmployeeCommand</c> auto-creates for the
+    /// gap, not a carried-forward <see cref="OriginalHireDate"/>; see the Phase 14 roadmap note for why.
+    /// </summary>
+    public Guid? RehireOfEmployeeId { get; private set; }
+
     private Employee()
     {
     }
@@ -96,7 +117,8 @@ public sealed class Employee : AuditableEntity
         string? workEmail = null,
         string? addressLine = null,
         string? city = null,
-        string? country = null)
+        string? country = null,
+        Guid? rehireOfEmployeeId = null)
     {
         if (string.IsNullOrWhiteSpace(employeeNumber))
             throw new ArgumentException("Employee number is required.", nameof(employeeNumber));
@@ -112,7 +134,7 @@ public sealed class Employee : AuditableEntity
         if (fte is <= 0 or > 1)
             throw new ArgumentException("FTE must be greater than 0 and no more than 1.", nameof(fte));
 
-        return new Employee
+        var employee = new Employee
         {
             EmployeeNumber = employeeNumber.Trim().ToUpperInvariant(),
             Name = name,
@@ -138,8 +160,13 @@ public sealed class Employee : AuditableEntity
             CurrentPositionId = currentPositionId,
             CurrentManagerId = currentManagerId,
             Fte = fte,
-            IsActive = true
+            IsActive = true,
+            RehireOfEmployeeId = rehireOfEmployeeId
         };
+
+        employee.AddDomainEvent(new EmployeeCreatedDomainEvent(employee.Id, employee.EmployeeNumber, currentPositionId, hireDate));
+
+        return employee;
     }
 
     public void UpdatePersonalInfo(
@@ -194,7 +221,10 @@ public sealed class Employee : AuditableEntity
         Iban = string.IsNullOrWhiteSpace(iban) ? null : iban.Trim().ToUpperInvariant();
     }
 
-    /// <summary>Moves the employee onto a new position/manager/FTE. The handler is responsible for closing the old <see cref="EmploymentAssignment"/> period, opening a new one, and updating old/new Position fill status.</summary>
+    /// <summary>Moves the employee onto a new position/manager/FTE. The handler is responsible for closing the old <see cref="EmploymentAssignment"/> period, opening a new one, and updating old/new Position fill status.
+    /// Raises <see cref="EmployeePositionChangedDomainEvent"/> only when the position actually changes -- a
+    /// purely technical "this field changed" signal. Called directly by <c>PromoteEmployeeCommandHandler</c>;
+    /// <see cref="Transfer"/> is the business-semantic wrapper <c>TransferEmployeeCommandHandler</c> uses instead.</summary>
     public void AssignTo(Guid positionId, Guid? managerId, decimal fte)
     {
         if (positionId == Guid.Empty)
@@ -203,12 +233,41 @@ public sealed class Employee : AuditableEntity
         if (fte is <= 0 or > 1)
             throw new ArgumentException("FTE must be greater than 0 and no more than 1.", nameof(fte));
 
+        var oldPositionId = CurrentPositionId;
+
         CurrentPositionId = positionId;
         CurrentManagerId = managerId;
         Fte = fte;
+
+        if (oldPositionId != positionId)
+            AddDomainEvent(new EmployeePositionChangedDomainEvent(Id, oldPositionId, positionId));
     }
 
-    public void ChangeStatus(EmploymentStatus status) => EmploymentStatus = status;
+    /// <summary>The business-semantic counterpart to <see cref="AssignTo"/>, used exclusively by
+    /// <c>TransferEmployeeCommandHandler</c> so a real employee transfer raises <see cref="EmployeeTransferredDomainEvent"/>
+    /// -- unlike a promotion (which calls <see cref="AssignTo"/> directly and never raises it) -- always,
+    /// even for a transfer that only changes manager/FTE without the position value itself changing.</summary>
+    public void Transfer(Guid positionId, Guid? managerId, decimal fte)
+    {
+        var oldPositionId = CurrentPositionId;
+        var oldManagerId = CurrentManagerId;
+
+        AssignTo(positionId, managerId, fte);
+
+        AddDomainEvent(new EmployeeTransferredDomainEvent(Id, oldPositionId, positionId, oldManagerId, managerId));
+    }
+
+    /// <summary>Raises <see cref="EmployeeTerminatedDomainEvent"/> only on the transition that actually
+    /// lands on <see cref="EmploymentStatus.Terminated"/> from a non-Terminated status -- never on a
+    /// no-op re-set of an already-terminated employee, and never on any other transition.</summary>
+    public void ChangeStatus(EmploymentStatus status)
+    {
+        var previousStatus = EmploymentStatus;
+        EmploymentStatus = status;
+
+        if (previousStatus is not EmploymentStatus.Terminated && status is EmploymentStatus.Terminated)
+            AddDomainEvent(new EmployeeTerminatedDomainEvent(Id, previousStatus));
+    }
 
     /// <summary>
     /// Links this employee to their login identity. Optional by design — not every HR record has a
@@ -217,7 +276,36 @@ public sealed class Employee : AuditableEntity
     /// </summary>
     public void LinkAppUser(Guid? appUserId) => AppUserId = appUserId;
 
-    public void Activate() => IsActive = true;
+    /// <summary>Raises <see cref="EmployeeActivatedDomainEvent"/> only when this actually flips
+    /// <see cref="IsActive"/> from false to true -- a no-op re-activate stays silent.</summary>
+    public void Activate()
+    {
+        var wasActive = IsActive;
+        IsActive = true;
+
+        if (!wasActive)
+            AddDomainEvent(new EmployeeActivatedDomainEvent(Id));
+    }
 
     public void Deactivate() => IsActive = false;
+
+    /// <summary>Links this employee to an Identity user account. Refuses to relink an employee already linked to a different account -- unlink first.</summary>
+    public void LinkUserAccount(Guid userId)
+    {
+        if (userId == Guid.Empty)
+            throw new ArgumentException("User is required.", nameof(userId));
+
+        if (UserId is { } existing && existing != userId)
+            throw new InvalidOperationException("This employee is already linked to a different user account. Unlink it first.");
+
+        UserId = userId;
+    }
+
+    public void UnlinkUserAccount()
+    {
+        if (UserId is null)
+            throw new InvalidOperationException("This employee has no linked user account.");
+
+        UserId = null;
+    }
 }

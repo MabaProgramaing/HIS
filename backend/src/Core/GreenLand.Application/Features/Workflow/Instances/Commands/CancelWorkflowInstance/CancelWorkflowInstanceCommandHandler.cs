@@ -19,7 +19,7 @@ public sealed class CancelWorkflowInstanceCommandHandler(
         if (currentUser.UserId is null)
             return Result.Failure(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
 
-        var instance = await dbContext.WorkflowInstances
+        var instance = await dbContext.PlatformWorkflowInstances
             .FirstOrDefaultAsync(i => i.Id == request.InstanceId, cancellationToken);
         if (instance is null)
             return Result.Failure(Error.NotFound(
@@ -38,7 +38,7 @@ public sealed class CancelWorkflowInstanceCommandHandler(
         foreach (var task in openTasks)
             task.Cancel(now);
 
-        var openSteps = await dbContext.WorkflowStepInstances
+        var openSteps = await dbContext.PlatformWorkflowStepInstances
             .Where(s => s.WorkflowInstanceId == instance.Id && s.Status == WorkflowStepStatus.Active)
             .ToListAsync(cancellationToken);
         foreach (var step in openSteps)

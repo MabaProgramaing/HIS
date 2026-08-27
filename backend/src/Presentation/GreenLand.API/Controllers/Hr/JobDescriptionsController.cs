@@ -3,6 +3,7 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.JobDescriptions.Commands.AcknowledgeJobDescription;
 using GreenLand.Application.Features.Hr.JobDescriptions.Commands.ActivateJobDescription;
 using GreenLand.Application.Features.Hr.JobDescriptions.Commands.CreateJobDescription;
+using GreenLand.Application.Features.Hr.JobDescriptions.Queries.GenerateJobDescriptionDraft;
 using GreenLand.Application.Features.Hr.JobDescriptions.Queries.GetJobDescriptionById;
 using GreenLand.Application.Features.Hr.JobDescriptions.Queries.ListAcknowledgements;
 using GreenLand.Application.Features.Hr.JobDescriptions.Queries.ListJobDescriptions;
@@ -38,6 +39,15 @@ public sealed class JobDescriptionsController(ISender sender) : ControllerBase
     public async Task<IActionResult> Acknowledgements(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new ListAcknowledgementsQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record GenerateDraftRequest(Guid JobId, string? AdditionalContext);
+
+    [HttpPost("draft")]
+    public async Task<IActionResult> GenerateDraft(GenerateDraftRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GenerateJobDescriptionDraftQuery(request.JobId, request.AdditionalContext), cancellationToken);
         return result.ToActionResult(this);
     }
 

@@ -3,6 +3,7 @@ using GreenLand.Application.Features.Hr.Documents.Commands.DeleteEmployeeDocumen
 using GreenLand.Application.Features.Hr.Documents.Commands.UploadEmployeeDocument;
 using GreenLand.Application.Features.Hr.Documents.Commands.VerifyEmployeeDocument;
 using GreenLand.Application.Features.Hr.Documents.Queries.DownloadEmployeeDocument;
+using GreenLand.Application.Features.Hr.Documents.Queries.GenerateDocumentOcrExtraction;
 using GreenLand.Application.Features.Hr.Documents.Queries.GetEmployeeDocumentById;
 using GreenLand.Application.Features.Hr.Documents.Queries.GetExpiringDocuments;
 using GreenLand.Application.Features.Hr.Documents.Queries.ListEmployeeDocuments;
@@ -62,6 +63,20 @@ public sealed class EmployeeDocumentsController(ISender sender) : ControllerBase
         return result.IsSuccess
             ? File(result.Value.Content, result.Value.ContentType, result.Value.FileName)
             : result.ToActionResult(this);
+    }
+
+    [HttpPost("ocr-extract")]
+    [RequestSizeLimit(MaxUploadSizeBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadSizeBytes)]
+    public async Task<IActionResult> GenerateOcrExtraction(IFormFile file, CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { error = "A non-empty file is required." });
+
+        await using var content = file.OpenReadStream();
+
+        var result = await sender.Send(new GenerateDocumentOcrExtractionQuery(content, file.ContentType), cancellationToken);
+        return result.ToActionResult(this);
     }
 
     [HttpPost]
