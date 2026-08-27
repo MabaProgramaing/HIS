@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -406,6 +406,11 @@ export class LedgerPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
+  private readonly languageService = inject(LanguageService);
+
+  private localizedName(entity: { name: string; arabicName?: string | null }): string {
+    return this.languageService.language() === 'ar' && entity.arabicName ? entity.arabicName : entity.name;
+  }
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly transactionTypes = TRANSACTION_TYPES;
@@ -520,11 +525,11 @@ export class LedgerPage {
   }
 
   protected itemLabel(item: Item | undefined): string {
-    return item ? `${item.code} — ${item.name}` : '';
+    return item ? `${item.code} — ${this.localizedName(item)}` : '';
   }
 
   protected warehouseLabel(warehouse: Warehouse | undefined): string {
-    return warehouse ? `${warehouse.code} — ${warehouse.name}` : '';
+    return warehouse ? `${warehouse.code} — ${this.localizedName(warehouse)}` : '';
   }
 
   protected direction(type: InventoryTransactionType): 'Inbound' | 'Outbound' {

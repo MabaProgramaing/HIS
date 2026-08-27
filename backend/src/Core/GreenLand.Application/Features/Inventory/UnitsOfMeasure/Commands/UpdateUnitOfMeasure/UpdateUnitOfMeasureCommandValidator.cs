@@ -7,7 +7,7 @@ public sealed class UpdateUnitOfMeasureCommandValidator : AbstractValidator<Upda
     public UpdateUnitOfMeasureCommandValidator()
     {
         RuleFor(x => x.Id).NotEmpty();
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.ArabicName).MaximumLength(200);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.ArabicName).MaximumLength(100);
     }
 }
