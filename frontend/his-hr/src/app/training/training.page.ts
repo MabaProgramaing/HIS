@@ -1,6 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { CheckboxModule } from 'primeng/checkbox';
+import { TabsModule } from 'primeng/tabs';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -24,7 +29,7 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
 @Component({
   selector: 'his-hr-training-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, CheckboxModule, TabsModule, TagModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -34,17 +39,13 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
       <div class="master-data-page">
         <h1>Training</h1>
 
-        <div class="master-data-page__tabs" role="tablist">
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'courses'" (click)="activeTab.set('courses')">
-            Courses
-          </button>
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'sessions'" (click)="activeTab.set('sessions')">
-            Sessions
-          </button>
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'compliance'" (click)="activeTab.set('compliance')">
-            Compliance
-          </button>
-        </div>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+          <p-tablist>
+            <p-tab value="courses">Courses</p-tab>
+            <p-tab value="sessions">Sessions</p-tab>
+            <p-tab value="compliance">Compliance</p-tab>
+          </p-tablist>
+        </p-tabs>
 
         @if (activeTab() === 'courses') {
           <div class="master-data-page__grid">
@@ -54,40 +55,51 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
               <form [formGroup]="courseForm" (ngSubmit)="saveCourse()" class="master-data-page__form">
                 <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. BLS-101" />
                 <gl-input label="Name" formControlName="name" [required]="true" />
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="training-category">
                   Category <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="category">
-                    @for (c of categories; track c.value) {
-                      <option [ngValue]="c.value">{{ c.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="training-category"
+                    formControlName="category"
+                    [options]="categories"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Description" formControlName="description" placeholder="optional" />
                 <div class="eval-page__row">
                   <gl-input label="Duration (hours)" type="number" formControlName="durationHours" placeholder="optional" />
                   <gl-input label="Validity (months)" type="number" formControlName="validityMonths" placeholder="optional" />
                 </div>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" formControlName="isMandatory" />
+                <label class="master-data-page__toggle" for="training-is-mandatory">
+                  <p-checkbox inputId="training-is-mandatory" [binary]="true" formControlName="isMandatory" />
                   Mandatory
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="training-facility-id">
                   Facility (blank = all facilities)
-                  <select class="master-data-page__select" formControlName="facilityId">
-                    <option [ngValue]="null">All facilities</option>
-                    @for (f of facilities(); track f.id) {
-                      <option [ngValue]="f.id">{{ f.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="training-facility-id"
+                    formControlName="facilityId"
+                    [options]="facilities()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="All facilities"
+                    [showClear]="true"
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="training-org-unit-id">
                   Org Unit (blank = all org units)
-                  <select class="master-data-page__select" formControlName="orgUnitId">
-                    <option [ngValue]="null">All org units</option>
-                    @for (u of courseOrgUnits(); track u.id) {
-                      <option [ngValue]="u.id">{{ u.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="training-org-unit-id"
+                    formControlName="orgUnitId"
+                    [options]="courseOrgUnits()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="All org units"
+                    [showClear]="true"
+                    fluid
+                  />
                 </label>
                 <div class="master-data-page__form-actions">
                   @if (editingCourseId()) {
@@ -103,44 +115,44 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Courses</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveCourses()" (change)="toggleShowInactiveCourses()" />
+                <label class="master-data-page__toggle" for="training-show-inactive-courses">
+                  <p-checkbox
+                    inputId="training-show-inactive-courses"
+                    [binary]="true"
+                    [ngModel]="showInactiveCourses()"
+                    (onChange)="toggleShowInactiveCourses()"
+                  />
                   Show inactive
                 </label>
               </div>
 
-              @if (courses().length === 0) {
-                <p class="master-data-page__empty">No training courses yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name</th>
-                        <th>Category</th>
-                        <th>Mandatory</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (c of courses(); track c.id) {
-                        <tr>
-                          <td class="master-data-page__code">{{ c.code }}</td>
-                          <td (click)="editCourse(c)" class="master-data-page__row">{{ c.name }}</td>
-                          <td>{{ c.category }}</td>
-                          <td>{{ c.isMandatory ? 'Yes' : 'No' }}</td>
-                          <td>{{ c.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleCourseActive(c)">{{ c.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="courses()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Mandatory</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-c>
+                  <tr>
+                    <td class="master-data-page__code">{{ c.code }}</td>
+                    <td (click)="editCourse(c)" class="master-data-page__row">{{ c.name }}</td>
+                    <td>{{ c.category }}</td>
+                    <td>{{ c.isMandatory ? 'Yes' : 'No' }}</td>
+                    <td><p-tag [severity]="c.isActive ? 'success' : 'secondary'" [value]="c.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="toggleCourseActive(c)">{{ c.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="6" class="master-data-page__empty">No training courses yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
@@ -151,22 +163,29 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
               <h2 class="master-data-page__card-title">New Session</h2>
 
               <form [formGroup]="sessionForm" (ngSubmit)="createSession()" class="master-data-page__form">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="training-course-id">
                   Course <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="courseId">
-                    <option [ngValue]="null">Select course...</option>
-                    @for (c of courses(); track c.id) {
-                      <option [ngValue]="c.id">{{ c.code }} — {{ c.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="training-course-id"
+                    formControlName="courseId"
+                    [options]="courseOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select course..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="training-delivery-mode">
                   Delivery Mode
-                  <select class="master-data-page__select" formControlName="deliveryMode">
-                    @for (m of deliveryModes; track m.value) {
-                      <option [ngValue]="m.value">{{ m.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="training-delivery-mode"
+                    formControlName="deliveryMode"
+                    [options]="deliveryModes"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
                 <div class="eval-page__row">
                   <gl-input label="Start Date" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
@@ -187,94 +206,88 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">Sessions</h2>
 
-              @if (sessions().length === 0) {
-                <p class="master-data-page__empty">No training sessions yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Course</th>
-                        <th>Mode</th>
-                        <th>Period</th>
-                        <th>Enrolled</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (s of sessions(); track s.id) {
-                        <tr>
-                          <td (click)="selectSession(s)" class="master-data-page__row">{{ s.courseCode }} — {{ s.courseName }}</td>
-                          <td>{{ s.deliveryMode }}</td>
-                          <td>{{ s.startDate }} – {{ s.endDate }}</td>
-                          <td>{{ s.enrolledCount }}@if (s.capacity) { / {{ s.capacity }} }</td>
-                          <td>{{ s.status }}</td>
-                          <td class="master-data-page__actions-col">
-                            @if (s.status === 'Scheduled') {
-                              <gl-button variant="ghost" (pressed)="completeSession(s)">Complete</gl-button>
-                              <gl-button variant="ghost" (pressed)="cancelSession(s)">Cancel</gl-button>
-                            }
-                          </td>
-                        </tr>
+              <p-table [value]="sessions()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Course</th>
+                    <th>Mode</th>
+                    <th>Period</th>
+                    <th>Enrolled</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-s>
+                  <tr>
+                    <td (click)="selectSession(s)" class="master-data-page__row">{{ s.courseCode }} — {{ s.courseName }}</td>
+                    <td>{{ s.deliveryMode }}</td>
+                    <td>{{ s.startDate }} – {{ s.endDate }}</td>
+                    <td>{{ s.enrolledCount }}@if (s.capacity) { / {{ s.capacity }} }</td>
+                    <td>{{ s.status }}</td>
+                    <td class="master-data-page__actions-col">
+                      @if (s.status === 'Scheduled') {
+                        <gl-button variant="ghost" (pressed)="completeSession(s)">Complete</gl-button>
+                        <gl-button variant="ghost" (pressed)="cancelSession(s)">Cancel</gl-button>
                       }
-                    </tbody>
-                  </table>
-                </div>
-              }
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="6" class="master-data-page__empty">No training sessions yet.</td></tr>
+                </ng-template>
+              </p-table>
 
               @if (selectedSessionId()) {
                 <h3 class="master-data-page__card-title">Enrollments</h3>
 
                 <form [formGroup]="enrollForm" (ngSubmit)="enrollEmployee()" class="master-data-page__form">
                   <div class="eval-page__row">
-                    <label class="master-data-page__field">
+                    <label class="master-data-page__field" for="training-employee-id">
                       Employee <span aria-hidden="true">*</span>
-                      <select class="master-data-page__select" formControlName="employeeId">
-                        <option [ngValue]="null">Select employee...</option>
-                        @for (e of employees(); track e.id) {
-                          <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                        }
-                      </select>
+                      <p-select
+                        inputId="training-employee-id"
+                        formControlName="employeeId"
+                        [options]="employeeOptions()"
+                        optionLabel="label"
+                        optionValue="value"
+                        placeholder="Select employee..."
+                        [filter]="true"
+                        fluid
+                      />
                     </label>
                     <gl-button [loading]="enrolling()" [disabled]="enrollForm.invalid" (pressed)="enrollEmployee()">Enroll Employee</gl-button>
                   </div>
                 </form>
 
-                @if (enrollments().length === 0) {
-                  <p class="master-data-page__empty">No enrollments yet.</p>
-                } @else {
-                  <div class="master-data-page__table-wrap">
-                    <table class="master-data-page__table">
-                      <thead>
-                        <tr>
-                          <th>Employee</th>
-                          <th>Status</th>
-                          <th>Completion</th>
-                          <th>Score</th>
-                          <th class="master-data-page__actions-col">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (en of enrollments(); track en.id) {
-                          <tr>
-                            <td>{{ en.employeeNumber }} — {{ en.employeeName }}</td>
-                            <td>{{ en.status }}</td>
-                            <td>{{ en.completionDate ?? '—' }}</td>
-                            <td>{{ en.score ?? '—' }}</td>
-                            <td class="master-data-page__actions-col">
-                              @if (en.status === 'Enrolled') {
-                                <gl-button variant="ghost" (pressed)="selectEnrollment(en)">Complete/Fail</gl-button>
-                                <gl-button variant="ghost" (pressed)="markNoShow(en)">No-Show</gl-button>
-                                <gl-button variant="ghost" (pressed)="cancelEnrollment(en)">Cancel</gl-button>
-                              }
-                            </td>
-                          </tr>
+                <p-table [value]="enrollments()" [rowHover]="true">
+                  <ng-template #header>
+                    <tr>
+                      <th>Employee</th>
+                      <th>Status</th>
+                      <th>Completion</th>
+                      <th>Score</th>
+                      <th class="master-data-page__actions-col">Actions</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-en>
+                    <tr>
+                      <td>{{ en.employeeNumber }} — {{ en.employeeName }}</td>
+                      <td>{{ en.status }}</td>
+                      <td>{{ en.completionDate ?? '—' }}</td>
+                      <td>{{ en.score ?? '—' }}</td>
+                      <td class="master-data-page__actions-col">
+                        @if (en.status === 'Enrolled') {
+                          <gl-button variant="ghost" (pressed)="selectEnrollment(en)">Complete/Fail</gl-button>
+                          <gl-button variant="ghost" (pressed)="markNoShow(en)">No-Show</gl-button>
+                          <gl-button variant="ghost" (pressed)="cancelEnrollment(en)">Cancel</gl-button>
                         }
-                      </tbody>
-                    </table>
-                  </div>
-                }
+                      </td>
+                    </tr>
+                  </ng-template>
+                  <ng-template #emptymessage>
+                    <tr><td colspan="5" class="master-data-page__empty">No enrollments yet.</td></tr>
+                  </ng-template>
+                </p-table>
 
                 @if (selectedEnrollment(); as en) {
                   <h3 class="master-data-page__card-title">Complete / Fail — {{ en.employeeName }}</h3>
@@ -303,83 +316,85 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
                 <gl-button (pressed)="loadExpiring()">Refresh</gl-button>
               </div>
 
-              @if (expiring().length === 0) {
-                <p class="master-data-page__empty">No expiring mandatory training found.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Employee</th>
-                        <th>Course</th>
-                        <th>Last Completed</th>
-                        <th>Expires</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (x of expiring(); track x.employeeId + x.courseId) {
-                        <tr>
-                          <td>{{ x.employeeNumber }} — {{ x.employeeName }}</td>
-                          <td>{{ x.courseCode }} — {{ x.courseName }}</td>
-                          <td>{{ x.lastCompletedDate }}</td>
-                          <td>{{ x.expiryDate }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="expiring()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Course</th>
+                    <th>Last Completed</th>
+                    <th>Expires</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-x>
+                  <tr>
+                    <td>{{ x.employeeNumber }} — {{ x.employeeName }}</td>
+                    <td>{{ x.courseCode }} — {{ x.courseName }}</td>
+                    <td>{{ x.lastCompletedDate }}</td>
+                    <td>{{ x.expiryDate }}</td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="4" class="master-data-page__empty">No expiring mandatory training found.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
 
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">Compliance Matrix</h2>
               <div class="eval-page__row">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="training-matrix-facility-id">
                   Facility
-                  <select class="master-data-page__select" [(ngModel)]="matrixFacilityId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onMatrixFacilityChange($event)">
-                    <option [ngValue]="null">All facilities</option>
-                    @for (f of facilities(); track f.id) {
-                      <option [ngValue]="f.id">{{ f.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="training-matrix-facility-id"
+                    [(ngModel)]="matrixFacilityId"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="onMatrixFacilityChange($event)"
+                    [options]="facilities()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="All facilities"
+                    [showClear]="true"
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="training-matrix-org-unit-id">
                   Org Unit
-                  <select class="master-data-page__select" [(ngModel)]="matrixOrgUnitId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="loadMatrix()">
-                    <option [ngValue]="null">All org units</option>
-                    @for (u of matrixOrgUnits(); track u.id) {
-                      <option [ngValue]="u.id">{{ u.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="training-matrix-org-unit-id"
+                    [(ngModel)]="matrixOrgUnitId"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="loadMatrix()"
+                    [options]="matrixOrgUnits()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="All org units"
+                    [showClear]="true"
+                    fluid
+                  />
                 </label>
               </div>
 
-              @if (matrix().length === 0) {
-                <p class="master-data-page__empty">No compliance data found.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Employee</th>
-                        <th>Courses</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (row of matrix(); track row.employeeId) {
-                        <tr>
-                          <td>{{ row.employeeNumber }} — {{ row.employeeName }}</td>
-                          <td>
-                            @for (c of row.courses; track c.courseId) {
-                              <div>{{ c.courseCode }}: {{ c.status }}</div>
-                            }
-                          </td>
-                        </tr>
+              <p-table [value]="matrix()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Courses</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-row>
+                  <tr>
+                    <td>{{ row.employeeNumber }} — {{ row.employeeName }}</td>
+                    <td>
+                      @for (c of row.courses; track c.courseId) {
+                        <div>{{ c.courseCode }}: {{ c.status }}</div>
                       }
-                    </tbody>
-                  </table>
-                </div>
-              }
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="2" class="master-data-page__empty">No compliance data found.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
@@ -399,13 +414,15 @@ export class TrainingPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly activeTab = signal<TrainingTab>('courses');
-  protected readonly categories = TRAINING_CATEGORIES;
-  protected readonly deliveryModes = TRAINING_DELIVERY_MODES;
+  protected readonly categories = [...TRAINING_CATEGORIES];
+  protected readonly deliveryModes = [...TRAINING_DELIVERY_MODES];
 
   protected readonly courses = signal<TrainingCourse[]>([]);
+  protected readonly courseOptions = computed(() => this.courses().map((x) => ({ label: `${x.code} — ${x.name}`, value: x.id })));
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly courseOrgUnits = signal<OrgUnit[]>([]);
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly showInactiveCourses = signal(false);
   protected readonly savingCourse = signal(false);
   protected readonly editingCourseId = signal<string | null>(null);
@@ -578,6 +595,12 @@ export class TrainingPage {
 
   private loadCourses(): void {
     this.courseService.list(null, null, this.showInactiveCourses() ? null : true).subscribe((page) => this.courses.set([...page.items]));
+  }
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as TrainingTab);
+    }
   }
 
   protected createSession(): void {

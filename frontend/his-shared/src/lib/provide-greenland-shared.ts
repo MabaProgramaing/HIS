@@ -3,6 +3,8 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { providePrimeNG } from 'primeng/config';
 import { ConfirmationService, MessageService } from 'primeng/api';
+import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { GREENLAND_APP_CONFIG } from './config/api-config.token';
 import type { GreenLandAppConfig } from './config/api-config.model';
 import { authInterceptor } from './auth/auth.interceptor';
@@ -36,5 +38,25 @@ export function provideGreenLandShared(config: GreenLandAppConfig): EnvironmentP
     }),
     MessageService,
     ConfirmationService,
+    // Runtime-switchable translation (not @angular/localize's build-time i18n) so one build can
+    // serve both languages, switched live -- matching how DirectionService's LTR/RTL toggle
+    // already works. `useHttpBackend: true` fetches the JSON catalogs via a plain HttpBackend
+    // client, bypassing the auth/correlation-id/error interceptor chain above -- these are
+    // static assets, not API calls, and shouldn't carry an Authorization header or get
+    // reinterpreted by the API error normalizer.
+    // The prefix is deliberately relative (no leading slash): each module app is deployed under
+    // its own baseHref (e.g. /inventory/, /hr/), and every app shares this same provider function,
+    // so a hardcoded absolute "/i18n/" 404s for every app except one served at the domain root --
+    // it resolved to the wrong path in production, causing the translate pipe to silently fall
+    // back to rendering raw translation keys instead of resolved text.
+    provideTranslateService({
+      lang: 'en',
+      fallbackLang: 'en',
+      loader: provideTranslateHttpLoader({
+        prefix: 'i18n/',
+        suffix: '.json',
+        useHttpBackend: true,
+      }),
+    }),
   ]);
 }

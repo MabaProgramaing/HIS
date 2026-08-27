@@ -1,3 +1,9 @@
+export interface ItemTagSummary {
+  id: string;
+  name: string;
+  arabicName: string | null;
+}
+
 export interface Item {
   id: string;
   code: string;
@@ -7,13 +13,16 @@ export interface Item {
   barcode: string | null;
   categoryId: string;
   categoryName: string;
+  categoryArabicName: string | null;
   baseUomId: string;
   baseUomCode: string;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
   minQuantity: number | null;
+  unitsPerCarton: number | null;
   isActive: boolean;
   createdAt: string;
+  tags: ItemTagSummary[];
 }
 
 export interface ItemCategory {
@@ -32,6 +41,13 @@ export interface UnitOfMeasure {
   isActive: boolean;
 }
 
+export interface ItemTag {
+  id: string;
+  name: string;
+  arabicName: string | null;
+  isActive: boolean;
+}
+
 export interface CreateItemRequest {
   code: string;
   name: string;
@@ -43,6 +59,7 @@ export interface CreateItemRequest {
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
   minQuantity: number | null;
+  unitsPerCarton: number | null;
 }
 
 export interface UpdateItemRequest {
@@ -56,4 +73,5 @@ export interface UpdateItemRequest {
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
   minQuantity: number | null;
+  unitsPerCarton: number | null;
 }

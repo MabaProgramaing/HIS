@@ -1,6 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
+import { TagModule } from 'primeng/tag';
+import { TextareaModule } from 'primeng/textarea';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +18,20 @@ type LettersTab = 'templates' | 'generated';
 @Component({
   selector: 'his-hr-letters-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    TableModule,
+    TabsModule,
+    TagModule,
+    TextareaModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,28 +41,12 @@ type LettersTab = 'templates' | 'generated';
       <div class="master-data-page">
         <h1>HR Letter Generation</h1>
 
-        <div class="master-data-page__tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            class="master-data-page__tab"
-            [class.master-data-page__tab--active]="activeTab() === 'templates'"
-            [attr.aria-selected]="activeTab() === 'templates'"
-            (click)="activeTab.set('templates')"
-          >
-            Templates
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="master-data-page__tab"
-            [class.master-data-page__tab--active]="activeTab() === 'generated'"
-            [attr.aria-selected]="activeTab() === 'generated'"
-            (click)="activeTab.set('generated')"
-          >
-            Generated Letters
-          </button>
-        </div>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+          <p-tablist>
+            <p-tab value="templates">Templates</p-tab>
+            <p-tab value="generated">Generated Letters</p-tab>
+          </p-tablist>
+        </p-tabs>
 
         @if (activeTab() === 'templates') {
           <div class="master-data-page__grid">
@@ -54,18 +57,21 @@ type LettersTab = 'templates' | 'generated';
                 <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. EMP-CERT" />
                 <gl-input label="Name" formControlName="name" [required]="true" />
 
-                <label class="letters-page__field">
+                <label class="letters-page__field" for="letter-type">
                   Letter Type <span class="letters-page__required" aria-hidden="true">*</span>
-                  <select class="letters-page__select" formControlName="letterType">
-                    @for (type of letterTypes; track type.value) {
-                      <option [ngValue]="type.value">{{ type.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="letter-type"
+                    formControlName="letterType"
+                    [options]="letterTypes"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
 
-                <label class="letters-page__field">
+                <label class="letters-page__field" for="letter-body-template">
                   Body Template <span class="letters-page__required" aria-hidden="true">*</span>
-                  <textarea class="letters-page__textarea" formControlName="bodyTemplate" rows="8"></textarea>
+                  <textarea pTextarea id="letter-body-template" class="letters-page__textarea" formControlName="bodyTemplate" rows="8"></textarea>
                 </label>
 
                 <p class="letters-page__hint">
@@ -86,44 +92,44 @@ type LettersTab = 'templates' | 'generated';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Letter Templates</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveTemplates()" (change)="toggleShowInactiveTemplates()" />
+                <label class="master-data-page__toggle" for="letter-templates-show-inactive">
+                  <p-checkbox
+                    inputId="letter-templates-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactiveTemplates()"
+                    (onChange)="toggleShowInactiveTemplates()"
+                  />
                   Show inactive
                 </label>
               </div>
 
-              @if (templates().length === 0) {
-                <p class="master-data-page__empty">No letter templates yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (template of templates(); track template.id) {
-                        <tr (click)="editTemplate(template)" class="master-data-page__row">
-                          <td class="master-data-page__code">{{ template.code }}</td>
-                          <td>{{ template.name }}</td>
-                          <td>{{ template.letterType }}</td>
-                          <td>{{ template.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
-                            <gl-button variant="ghost" (pressed)="toggleTemplateActive(template)">
-                              {{ template.isActive ? 'Deactivate' : 'Activate' }}
-                            </gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="templates()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-template>
+                  <tr (click)="editTemplate(template)" class="master-data-page__row">
+                    <td class="master-data-page__code">{{ template.code }}</td>
+                    <td>{{ template.name }}</td>
+                    <td>{{ template.letterType }}</td>
+                    <td><p-tag [severity]="template.isActive ? 'success' : 'secondary'" [value]="template.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
+                      <gl-button variant="ghost" (pressed)="toggleTemplateActive(template)">
+                        {{ template.isActive ? 'Deactivate' : 'Activate' }}
+                      </gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="5" class="master-data-page__empty">No letter templates yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
@@ -134,24 +140,31 @@ type LettersTab = 'templates' | 'generated';
               <h2 class="master-data-page__card-title">Generate Letter</h2>
 
               <form [formGroup]="generateForm" (ngSubmit)="generateLetter()" class="master-data-page__form">
-                <label class="letters-page__field">
+                <label class="letters-page__field" for="letter-employee">
                   Employee <span class="letters-page__required" aria-hidden="true">*</span>
-                  <select class="letters-page__select" formControlName="employeeId">
-                    <option [ngValue]="null">Select employee...</option>
-                    @for (employee of employees(); track employee.id) {
-                      <option [ngValue]="employee.id">{{ employee.fullName }} ({{ employee.employeeNumber }})</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="letter-employee"
+                    formControlName="employeeId"
+                    [options]="employeeOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select employee..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
 
-                <label class="letters-page__field">
+                <label class="letters-page__field" for="letter-template">
                   Template <span class="letters-page__required" aria-hidden="true">*</span>
-                  <select class="letters-page__select" formControlName="templateId">
-                    <option [ngValue]="null">Select template...</option>
-                    @for (template of activeTemplates(); track template.id) {
-                      <option [ngValue]="template.id">{{ template.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="letter-template"
+                    formControlName="templateId"
+                    [options]="activeTemplates()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="Select template..."
+                    fluid
+                  />
                 </label>
 
                 <div class="master-data-page__form-actions">
@@ -196,11 +209,15 @@ export class LettersPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly letterTypes = LETTER_TYPES;
+  protected readonly letterTypes = [...LETTER_TYPES];
   protected readonly placeholders = LETTER_PLACEHOLDERS;
   protected readonly activeTab = signal<LettersTab>('templates');
   protected readonly templates = signal<LetterTemplate[]>([]);
+  protected readonly activeTemplates = computed(() => this.templates().filter((t) => t.isActive));
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() =>
+    this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
+  );
   protected readonly generatedLetters = signal<GeneratedLetter[]>([]);
   protected readonly showInactiveTemplates = signal(false);
   protected readonly savingTemplate = signal(false);
@@ -226,8 +243,10 @@ export class LettersPage {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
   }
 
-  protected get activeTemplates(): () => LetterTemplate[] {
-    return () => this.templates().filter((t) => t.isActive);
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as LettersTab);
+    }
   }
 
   protected toggleShowInactiveTemplates(): void {

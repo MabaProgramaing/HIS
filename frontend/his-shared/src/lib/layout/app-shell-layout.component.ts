@@ -1,15 +1,17 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { UpperCasePipe } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
+import { TooltipModule } from 'primeng/tooltip';
 import { AuthService } from '../auth/auth.service';
 import { ApiConfigService } from '../config/api-config.service';
 import { ToastContainerComponent } from '../ui/toast/toast-container.component';
 import { ConfirmDialogComponent } from '../ui/confirm-dialog/confirm-dialog.component';
+import { LanguageService } from '../services/language/language.service';
 
 @Component({
   selector: 'gl-app-shell-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UpperCasePipe, ButtonModule, ToastContainerComponent, ConfirmDialogComponent],
+  imports: [UpperCasePipe, ButtonModule, TooltipModule, ToastContainerComponent, ConfirmDialogComponent],
   template: `
     <div class="gl-shell">
       <header class="gl-shell__header">
@@ -19,6 +21,16 @@ import { ConfirmDialogComponent } from '../ui/confirm-dialog/confirm-dialog.comp
         </a>
         <span class="gl-shell__module">{{ apiConfig.moduleCode | uppercase }}</span>
         <div class="gl-shell__user">
+          <p-button
+            [label]="languageService.language() === 'ar' ? 'English' : 'عربي'"
+            icon="pi pi-language"
+            severity="secondary"
+            [text]="true"
+            size="small"
+            [attr.aria-label]="'Switch language'"
+            [pTooltip]="languageService.language() === 'ar' ? 'Switch to English (LTR)' : 'التبديل إلى العربية (RTL)'"
+            (onClick)="languageService.toggle()"
+          />
           @if (authService.currentUser(); as user) {
             <span>{{ user.username }}</span>
             <p-button
@@ -52,6 +64,7 @@ import { ConfirmDialogComponent } from '../ui/confirm-dialog/confirm-dialog.comp
 export class AppShellLayoutComponent {
   protected readonly authService = inject(AuthService);
   protected readonly apiConfig = inject(ApiConfigService);
+  protected readonly languageService = inject(LanguageService);
 
   protected logout(): void {
     this.authService.logout().subscribe(() => this.authService.redirectToLogin());

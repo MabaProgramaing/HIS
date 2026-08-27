@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { Router, RouterLink } from '@angular/router';
+import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -13,6 +14,8 @@ import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { ShortageSeverity, WarehouseShortageLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
+import { SupplierScorecard } from '../suppliers/supplier.models';
+import { SupplierService } from '../suppliers/supplier.service';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 
@@ -39,6 +42,8 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -49,40 +54,40 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
       <div class="warehouse-shortages">
         <header class="warehouse-shortages__header">
           <div>
-            <h1>Warehouse Shortages</h1>
+            <h1>{{ 'nav.warehouseShortages' | translate }}</h1>
             <p class="warehouse-shortages__subtitle">
-              Items at or below their reorder point, with suggested suppliers drawn from purchase history.
+              {{ 'warehouseShortages.subtitle' | translate }}
             </p>
           </div>
-          <p-button severity="secondary" [outlined]="true" label="Set Reorder Points" routerLink="/items" />
+          <p-button severity="secondary" [outlined]="true" [label]="'warehouseShortages.setReorderPoints' | translate" routerLink="/items" />
         </header>
 
         <div class="inventory-kpi-grid">
           <div class="inventory-kpi-card inventory-kpi-card--danger">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-circle" aria-hidden="true"></i></span>
-              Critical
+              {{ 'warehouseShortages.critical' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ report()?.summary?.criticalCount ?? 0 }}</span>
           </div>
           <div class="inventory-kpi-card inventory-kpi-card--warning">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
-              High
+              {{ 'warehouseShortages.high' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ report()?.summary?.highCount ?? 0 }}</span>
           </div>
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-list" aria-hidden="true"></i></span>
-              Total Shortages
+              {{ 'warehouseShortages.totalShortages' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ report()?.summary?.totalRows ?? 0 }}</span>
           </div>
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-              Total Shortage Qty
+              {{ 'warehouseShortages.totalShortageQty' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ report()?.summary?.totalShortageQuantity ?? 0 }}</span>
           </div>
@@ -93,7 +98,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
             <p-inputicon styleClass="pi pi-search" />
             <input
               pInputText
-              placeholder="Search by item code or name..."
+              [placeholder]="'stockValuation.searchPlaceholder' | translate"
               [ngModel]="search()"
               (ngModelChange)="onSearchChange($event)"
             />
@@ -105,7 +110,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
             optionValue="value"
             [ngModel]="warehouseId()"
             (ngModelChange)="onWarehouseChange($event)"
-            placeholder="All warehouses"
+            [placeholder]="'stockOverview.allWarehouses' | translate"
           />
         </div>
 
@@ -113,22 +118,23 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
           <p-table [value]="report()?.lines ?? []" [loading]="loading()" dataKey="itemId" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Item</th>
-                <th>Warehouse</th>
-                <th>Severity</th>
-                <th class="warehouse-shortages__qty-col">On Hand / Min</th>
-                <th>Stock Fill</th>
-                <th>Suggested Supplier</th>
+                <th>{{ 'common.item' | translate }}</th>
+                <th>{{ 'common.warehouse' | translate }}</th>
+                <th>{{ 'warehouseShortages.severity' | translate }}</th>
+                <th class="warehouse-shortages__qty-col">{{ 'warehouseShortages.onHandOverMin' | translate }}</th>
+                <th>{{ 'warehouseShortages.stockFill' | translate }}</th>
+                <th>{{ 'warehouseShortages.suggestedSupplier' | translate }}</th>
+                <th></th>
               </tr>
             </ng-template>
             <ng-template #body let-line>
               <tr>
                 <td>
                   <span class="warehouse-shortages__code">{{ line.itemCode }}</span>
-                  <span class="warehouse-shortages__item-name">{{ line.itemName }}</span>
+                  <span class="warehouse-shortages__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
                 </td>
-                <td>{{ line.warehouseCode }} — {{ line.warehouseName }}</td>
-                <td><p-tag [severity]="severity(line.severity)" [value]="line.severity" /></td>
+                <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
+                <td><p-tag [severity]="severity(line.severity)" [value]="severityLabel(line.severity)" /></td>
                 <td class="warehouse-shortages__qty-col">{{ line.quantityOnHand }} / {{ line.minQuantity }}</td>
                 <td>
                   <div class="warehouse-shortages__fill-track">
@@ -143,26 +149,46 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                   @if (line.suggestedSuppliers.length > 0) {
                     <span class="warehouse-shortages__supplier-chip">
                       <i class="pi pi-star-fill" aria-hidden="true"></i>
-                      {{ line.suggestedSuppliers[0].supplierName }}
+                      {{ line.suggestedSuppliers[0].supplierName | localizedName: line.suggestedSuppliers[0].supplierArabicName }}
                     </span>
+                    @if (scorecardFor(line.suggestedSuppliers[0].supplierId); as scorecard) {
+                      @if (scorecard.fulfillmentCompleteness.hasSufficientData) {
+                        <p-tag
+                          class="warehouse-shortages__supplier-score"
+                          [severity]="scorecard.fulfillmentCompleteness.fulfillmentPercent! >= 90 ? 'success' : 'warn'"
+                          [value]="fulfillmentLabel(scorecard.fulfillmentCompleteness.fulfillmentPercent)"
+                        />
+                      }
+                    }
                     <span class="warehouse-shortages__supplier-meta">
-                      last ordered {{ line.suggestedSuppliers[0].lastOrderedAt | date: 'mediumDate' }}
+                      {{ 'warehouseShortages.lastOrdered' | translate }} {{ line.suggestedSuppliers[0].lastOrderedAt | date: 'mediumDate' }}
                     </span>
                   } @else {
-                    <span class="warehouse-shortages__no-supplier">No purchase history</span>
+                    <span class="warehouse-shortages__no-supplier">{{ 'warehouseShortages.noPurchaseHistory' | translate }}</span>
+                  }
+                </td>
+                <td>
+                  @if (line.suggestedSuppliers.length > 0) {
+                    <p-button
+                      severity="secondary"
+                      [outlined]="true"
+                      size="small"
+                      icon="pi pi-shopping-cart"
+                      [label]="'warehouseShortages.reorder' | translate"
+                      (onClick)="reorder(line)"
+                    />
                   }
                 </td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="6">
+                <td colspan="7">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">No shortages right now</p>
+                    <p class="inventory-empty__title">{{ 'warehouseShortages.emptyTitle' | translate }}</p>
                     <p class="inventory-empty__subtitle">
-                      Every item with a reorder point set is above its minimum quantity. Set a reorder point on
-                      more items to track them here.
+                      {{ 'warehouseShortages.emptySubtitle' | translate }}
                     </p>
                   </div>
                 </td>
@@ -178,7 +204,10 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
 export class WarehouseShortagesPage {
   private readonly ledgerService = inject(LedgerService);
   private readonly warehouseService = inject(WarehouseService);
+  private readonly supplierService = inject(SupplierService);
   private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly report = signal<{
     summary: { totalRows: number; criticalCount: number; highCount: number; totalShortageQuantity: number };
@@ -188,24 +217,70 @@ export class WarehouseShortagesPage {
   protected readonly search = signal('');
   protected readonly warehouseId = signal<string | null>(null);
   protected readonly warehouseOptions = signal<{ label: string; value: string | null }[]>([
-    { label: 'All warehouses', value: null },
+    { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
   ]);
+
+  private readonly scorecardsById = signal<Map<string, SupplierScorecard>>(new Map());
+
+  private readonly severityLabelKeyByValue: Record<ShortageSeverity, string> = {
+    Critical: 'warehouseShortages.severityCritical',
+    High: 'warehouseShortages.severityHigh',
+    Medium: 'warehouseShortages.severityMedium',
+    Low: 'warehouseShortages.severityLow',
+  };
 
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {
       this.warehouseOptions.set([
-        { label: 'All warehouses', value: null },
+        { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
         ...warehouses.map((w) => ({ label: `${w.code} — ${w.name}`, value: w.id })),
       ]);
+    });
+
+    // Ranking scorecards are cheap to compute in one pass server-side (see SupplierScorecardCalculator);
+    // loading them once here lets each shortage row's suggested-supplier chip show a fulfillment badge
+    // without an extra round trip per row.
+    this.supplierService.listScorecards().subscribe((scorecards) => {
+      this.scorecardsById.set(new Map(scorecards.map((s) => [s.supplierId, s])));
     });
 
     this.load();
   }
 
+  protected reorder(line: WarehouseShortageLine): void {
+    const primarySupplier = line.suggestedSuppliers.find((s) => s.isPrimary) ?? line.suggestedSuppliers[0];
+
+    if (!primarySupplier) {
+      return;
+    }
+
+    this.router.navigate(['/purchase-orders/new'], {
+      queryParams: {
+        supplierId: primarySupplier.supplierId,
+        warehouseId: line.warehouseId,
+        itemId: line.itemId,
+        quantity: line.shortageQuantity,
+      },
+    });
+  }
+
+  protected scorecardFor(supplierId: string): SupplierScorecard | undefined {
+    return this.scorecardsById().get(supplierId);
+  }
+
   protected severity(value: ShortageSeverity): 'danger' | 'warn' | 'info' | 'secondary' {
     return SEVERITY_SEVERITY[value];
+  }
+
+  protected severityLabel(value: ShortageSeverity): string {
+    return this.translate.instant(this.severityLabelKeyByValue[value]);
+  }
+
+  protected fulfillmentLabel(fulfillmentPercent: number | null): string {
+    const rounded = fulfillmentPercent !== null ? Math.round(fulfillmentPercent) : 0;
+    return `${rounded}% ${this.translate.instant('warehouseShortages.fulfilled')}`;
   }
 
   protected fillPercent(line: WarehouseShortageLine): number {
@@ -236,7 +311,7 @@ export class WarehouseShortagesPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load warehouse shortages.');
+        this.toastService.error(this.translate.instant('warehouseShortages.loadError'));
         this.loading.set(false);
       },
     });

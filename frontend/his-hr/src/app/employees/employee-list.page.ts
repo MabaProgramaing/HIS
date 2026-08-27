@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -15,7 +17,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-employee-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -36,61 +38,64 @@ const PAGE_SIZE = 20;
             (ngModelChange)="onSearchChange($event)"
           />
 
-          <label class="employee-list__field">
+          <label class="employee-list__field" for="emp-sel-1">
             Facility
-            <select class="employee-list__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
-              @for (facility of facilities(); track facility.id) {
-                <option [ngValue]="facility.id">{{ facility.name }}</option>
-              }
-            </select>
-          </label>
+            <p-select
+                inputId="emp-sel-1"
+                [ngModel]="facilityId()"
+                (ngModelChange)="onFacilityChange($event)"
+                [options]="facilities()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="All facilities"
+                [showClear]="true"
+                fluid
+              />
+            </label>
 
           @if (facilityId()) {
-            <label class="employee-list__field">
+            <label class="employee-list__field" for="emp-sel-2">
               Org Unit
-              <select class="employee-list__select" [ngModel]="orgUnitId()" (ngModelChange)="onOrgUnitChange($event)">
-                <option [ngValue]="null">All org units</option>
-                @for (unit of orgUnits(); track unit.id) {
-                  <option [ngValue]="unit.id">{{ unit.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="emp-sel-2"
+                [ngModel]="orgUnitId()"
+                (ngModelChange)="onOrgUnitChange($event)"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="All org units"
+                [showClear]="true"
+                fluid
+              />
             </label>
           }
         </div>
 
-        <div class="employee-list__table-wrap">
-          <table class="employee-list__table">
-            <thead>
-              <tr>
-                <th>Employee #</th>
-                <th>Name</th>
-                <th>Position</th>
-                <th>Job</th>
-                <th>Manager</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (loading()) {
-                <tr><td colspan="6" class="employee-list__loading">Loading...</td></tr>
-              } @else if (employees().length === 0) {
-                <tr><td colspan="6" class="employee-list__loading">No employees found.</td></tr>
-              } @else {
-                @for (employee of employees(); track employee.id) {
-                  <tr (click)="edit(employee)" class="employee-list__row">
-                    <td class="employee-list__code">{{ employee.employeeNumber }}</td>
-                    <td>{{ employee.fullName }}</td>
-                    <td>{{ employee.currentPositionCode }}</td>
-                    <td>{{ employee.currentJobName }}</td>
-                    <td>{{ employee.currentManagerName || '—' }}</td>
-                    <td>{{ employee.employmentStatus }}</td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
+        <p-table [value]="employees()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Employee #</th>
+              <th>Name</th>
+              <th>Position</th>
+              <th>Job</th>
+              <th>Manager</th>
+              <th>Status</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-employee>
+            <tr (click)="edit(employee)" class="employee-list__row">
+              <td class="employee-list__code">{{ employee.employeeNumber }}</td>
+              <td>{{ employee.fullName }}</td>
+              <td>{{ employee.currentPositionCode }}</td>
+              <td>{{ employee.currentJobName }}</td>
+              <td>{{ employee.currentManagerName || '—' }}</td>
+              <td>{{ employee.employmentStatus }}</td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="6" class="employee-list__loading">No employees found.</td></tr>
+          </ng-template>
+        </p-table>
 
         @if (totalCount() > 0) {
           <div class="employee-list__pager">
@@ -138,8 +143,8 @@ export class EmployeeListPage {
     }, 300);
   }
 
-  protected onFacilityChange(value: string | null): void {
-    this.facilityId.set(value);
+  protected onFacilityChange(value: string | null | undefined): void {
+    this.facilityId.set(value ?? null);
     this.orgUnitId.set(null);
     this.orgUnits.set([]);
     this.pageNumber.set(1);
@@ -151,8 +156,8 @@ export class EmployeeListPage {
     this.load();
   }
 
-  protected onOrgUnitChange(value: string | null): void {
-    this.orgUnitId.set(value);
+  protected onOrgUnitChange(value: string | null | undefined): void {
+    this.orgUnitId.set(value ?? null);
     this.pageNumber.set(1);
     this.load();
   }

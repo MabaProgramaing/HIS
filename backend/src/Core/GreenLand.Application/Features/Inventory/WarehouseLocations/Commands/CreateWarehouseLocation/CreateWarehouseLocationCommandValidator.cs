@@ -9,5 +9,6 @@ public sealed class CreateWarehouseLocationCommandValidator : AbstractValidator<
         RuleFor(x => x.WarehouseId).NotEmpty();
         RuleFor(x => x.Code).NotEmpty().MaximumLength(32);
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.ArabicName).MaximumLength(300);
     }
 }

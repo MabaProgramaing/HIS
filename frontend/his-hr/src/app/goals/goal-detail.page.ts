@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +13,7 @@ import { GoalService } from './goals.service';
 @Component({
   selector: 'his-hr-goal-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -44,14 +45,18 @@ import { GoalService } from './goals.service';
               <form [formGroup]="progressForm" (ngSubmit)="recordProgress()" class="master-data-page__form">
                 <gl-input label="Progress Percent" type="number" formControlName="progressPercent" [required]="true" />
                 <gl-input label="Evidence" formControlName="evidence" placeholder="optional" />
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="goal-updated-by-id">
                   Updated By <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="updatedById">
-                    <option [ngValue]="null">Select employee...</option>
-                    @for (e of employees(); track e.id) {
-                      <option [ngValue]="e.id">{{ e.fullName }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="goal-updated-by-id"
+                    formControlName="updatedById"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    placeholder="Select employee..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="recordingProgress()" [disabled]="progressForm.invalid" (pressed)="recordProgress()">Record Progress</gl-button>

@@ -38,10 +38,6 @@
   margin-left: 0.15em;
 }
 
-.cost-center-form__select {
-  @include forms.select-control;
-}
-
 .cost-center-form__actions {
   display: flex;
   justify-content: flex-end;

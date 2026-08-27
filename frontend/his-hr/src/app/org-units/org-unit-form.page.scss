@@ -38,10 +38,6 @@
   margin-left: 0.15em;
 }
 
-.org-unit-form__select {
-  @include forms.select-control;
-}
-
 .org-unit-form__actions {
   display: flex;
   justify-content: flex-end;

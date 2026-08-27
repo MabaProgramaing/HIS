@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -14,7 +15,7 @@ import { WorkforceEstablishmentService } from './workforce-establishment.service
 @Component({
   selector: 'his-hr-workforce-establishment-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -27,37 +28,46 @@ import { WorkforceEstablishmentService } from './workforce-establishment.service
         <form [formGroup]="form" (ngSubmit)="save()" class="we-form__card">
           @if (!isEditMode()) {
             <div class="we-form__row">
-              <label class="we-form__field">
+              <label class="we-form__field" for="we-facilityId-1">
                 Facility <span class="we-form__required" aria-hidden="true">*</span>
-                <select class="we-form__select" formControlName="facilityId">
-                  <option [ngValue]="null">Select facility...</option>
-                  @for (facility of facilities(); track facility.id) {
-                    <option [ngValue]="facility.id">{{ facility.name }}</option>
-                  }
-                </select>
-              </label>
+                <p-select
+                inputId="we-facilityId-1"
+                formControlName="facilityId"
+                [options]="facilities()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select facility..."
+                fluid
+              />
+            </label>
 
-              <label class="we-form__field">
+              <label class="we-form__field" for="we-orgUnitId-2">
                 Org Unit <span class="we-form__required" aria-hidden="true">*</span>
-                <select class="we-form__select" formControlName="orgUnitId">
-                  <option [ngValue]="null">Select org unit...</option>
-                  @for (unit of orgUnits(); track unit.id) {
-                    <option [ngValue]="unit.id">{{ unit.name }}</option>
-                  }
-                </select>
-              </label>
+                <p-select
+                inputId="we-orgUnitId-2"
+                formControlName="orgUnitId"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select org unit..."
+                fluid
+              />
+            </label>
             </div>
 
             <div class="we-form__row">
-              <label class="we-form__field">
+              <label class="we-form__field" for="we-jobId-3">
                 Job <span class="we-form__required" aria-hidden="true">*</span>
-                <select class="we-form__select" formControlName="jobId">
-                  <option [ngValue]="null">Select job...</option>
-                  @for (job of jobs(); track job.id) {
-                    <option [ngValue]="job.id">{{ job.name }}</option>
-                  }
-                </select>
-              </label>
+                <p-select
+                inputId="we-jobId-3"
+                formControlName="jobId"
+                [options]="jobs()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select job..."
+                fluid
+              />
+            </label>
             </div>
           }
 

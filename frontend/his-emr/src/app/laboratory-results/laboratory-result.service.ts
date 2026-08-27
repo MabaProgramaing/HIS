@@ -1,11 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CorrectLaboratoryResultRequest, LaboratoryResult, RecordLaboratoryResultRequest } from './laboratory-result.models';
+import { CriticalLabWorklistItem, CorrectLaboratoryResultRequest, LaboratoryResult, RecordLaboratoryResultRequest } from './laboratory-result.models';
 
 @Injectable({ providedIn: 'root' })
 export class LaboratoryResultService {
   private readonly apiClient = inject(ApiClient);
+
+  getCriticalWorklist(): Observable<CriticalLabWorklistItem[]> {
+    return this.apiClient.get<CriticalLabWorklistItem[]>('/emr/lab-results/critical-worklist');
+  }
 
   listForPatient(patientId: string, afterId: string | null, pageSize = 20): Observable<PaginatedResponse<LaboratoryResult>> {
     return this.apiClient.get<PaginatedResponse<LaboratoryResult>>(`/emr/lab-results/patient/${patientId}`, {

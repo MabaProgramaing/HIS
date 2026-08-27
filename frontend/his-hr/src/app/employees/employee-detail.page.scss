@@ -59,10 +59,6 @@
   margin-left: 0.15em;
 }
 
-.employee-detail__select {
-  @include forms.select-control;
-}
-
 .employee-detail__form-actions {
   display: flex;
   justify-content: flex-end;

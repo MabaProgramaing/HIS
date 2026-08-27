@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -10,7 +11,7 @@ import { OvertimeService } from './overtime.service';
 @Component({
   selector: 'his-hr-overtime-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,31 +26,42 @@ import { OvertimeService } from './overtime.service';
             <h2 class="master-data-page__card-title">New Overtime Request</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="overtime-employee">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="overtime-employee"
+                  formControlName="employeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="overtime-requested-by">
                 Requested By <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="requestedByEmployeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="overtime-requested-by"
+                  formControlName="requestedByEmployeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="overtime-type">
                 Type <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="type">
-                  @for (t of types; track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="overtime-type"
+                  formControlName="type"
+                  [options]="types"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
               <gl-input label="Overtime Date" type="text" placeholder="YYYY-MM-DD" formControlName="overtimeDate" [required]="true" />
               <gl-input label="Requested Hours" type="number" formControlName="requestedHours" [required]="true" />
@@ -84,14 +96,19 @@ import { OvertimeService } from './overtime.service';
 
                         @if (r.status === 'Pending') {
                           <div class="eval-page__row">
-                            <label class="master-data-page__field">
+                            <label class="master-data-page__field" for="overtime-approver">
                               Approver
-                              <select class="master-data-page__select" [(ngModel)]="approverIdInput" [ngModelOptions]="{ standalone: true }">
-                                <option [ngValue]="null">Select employee...</option>
-                                @for (e of employees(); track e.id) {
-                                  <option [ngValue]="e.id">{{ e.fullName }}</option>
-                                }
-                              </select>
+                              <p-select
+                                inputId="overtime-approver"
+                                [(ngModel)]="approverIdInput"
+                                [ngModelOptions]="{ standalone: true }"
+                                [options]="employees()"
+                                optionLabel="fullName"
+                                optionValue="id"
+                                placeholder="Select employee..."
+                                [filter]="true"
+                                fluid
+                              />
                             </label>
                             <gl-input label="Comments" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
                           </div>
@@ -125,7 +142,7 @@ export class OvertimePage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly types = OVERTIME_TYPES;
+  protected readonly types = [...OVERTIME_TYPES];
   protected readonly employees = signal<Employee[]>([]);
   protected readonly requests = signal<OvertimeRequest[]>([]);
   protected readonly creating = signal(false);

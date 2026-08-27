@@ -1,7 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { TabsModule } from 'primeng/tabs';
+import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +18,19 @@ type OnboardingTab = 'templates' | 'instances';
 @Component({
   selector: 'his-hr-onboarding-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, ReactiveFormsModule, RouterLink, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    RouterLink,
+    SelectModule,
+    TableModule,
+    TagModule,
+    TabsModule,
+    CheckboxModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,36 +40,25 @@ type OnboardingTab = 'templates' | 'instances';
       <div class="master-data-page">
         <h1>Onboarding</h1>
 
-        <div class="master-data-page__tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            class="master-data-page__tab"
-            [class.master-data-page__tab--active]="activeTab() === 'templates'"
-            [attr.aria-selected]="activeTab() === 'templates'"
-            (click)="activeTab.set('templates')"
-          >
-            Templates
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="master-data-page__tab"
-            [class.master-data-page__tab--active]="activeTab() === 'instances'"
-            [attr.aria-selected]="activeTab() === 'instances'"
-            (click)="activeTab.set('instances')"
-          >
-            Employee Checklists
-          </button>
-        </div>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+          <p-tablist>
+            <p-tab value="templates">Templates</p-tab>
+            <p-tab value="instances">Employee Checklists</p-tab>
+          </p-tablist>
+        </p-tabs>
 
         @if (activeTab() === 'templates') {
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
               <h2 class="master-data-page__card-title">Onboarding Templates</h2>
               <div class="onboarding-page__header-actions">
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveTemplates()" (change)="toggleShowInactiveTemplates()" />
+                <label class="master-data-page__toggle" for="onboarding-show-inactive">
+                  <p-checkbox
+                    inputId="onboarding-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactiveTemplates()"
+                    (onChange)="toggleShowInactiveTemplates()"
+                  />
                   Show inactive
                 </label>
                 <gl-button routerLink="/onboarding/templates/new">+ New Template</gl-button>
@@ -62,34 +68,30 @@ type OnboardingTab = 'templates' | 'instances';
             @if (templates().length === 0) {
               <p class="master-data-page__empty">No onboarding templates yet.</p>
             } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Scope</th>
-                      <th>Tasks</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (template of templates(); track template.id) {
-                      <tr (click)="editTemplate(template)" class="master-data-page__row">
-                        <td class="master-data-page__code">{{ template.name }}</td>
-                        <td>{{ scopeSummary(template) }}</td>
-                        <td>{{ template.taskCount }}</td>
-                        <td>{{ template.isActive ? 'Active' : 'Inactive' }}</td>
-                        <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
-                          <gl-button variant="ghost" (pressed)="toggleTemplateActive(template)">
-                            {{ template.isActive ? 'Deactivate' : 'Activate' }}
-                          </gl-button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
+              <p-table [value]="templates()">
+                <ng-template #header>
+                  <tr>
+                    <th>Name</th>
+                    <th>Scope</th>
+                    <th>Tasks</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-template>
+                  <tr (click)="editTemplate(template)" class="master-data-page__row">
+                    <td class="master-data-page__code">{{ template.name }}</td>
+                    <td>{{ scopeSummary(template) }}</td>
+                    <td>{{ template.taskCount }}</td>
+                    <td><p-tag [severity]="template.isActive ? 'success' : 'secondary'" [value]="template.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
+                      <gl-button variant="ghost" (pressed)="toggleTemplateActive(template)">
+                        {{ template.isActive ? 'Deactivate' : 'Activate' }}
+                      </gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
             }
           </section>
         }
@@ -100,25 +102,32 @@ type OnboardingTab = 'templates' | 'instances';
               <h2 class="master-data-page__card-title">Start Onboarding</h2>
 
               <form [formGroup]="startForm" (ngSubmit)="startOnboarding()" class="master-data-page__form">
-                <label class="onboarding-page__field">
+                <label class="onboarding-page__field" for="onboarding-employee">
                   Employee
-                  <select class="onboarding-page__select" formControlName="employeeId">
-                    <option [ngValue]="null">Select employee...</option>
-                    @for (employee of employees(); track employee.id) {
-                      <option [ngValue]="employee.id">{{ employee.fullName }} ({{ employee.employeeNumber }})</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="onboarding-employee"
+                    formControlName="employeeId"
+                    [options]="employeeOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select employee..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
 
-                <label class="onboarding-page__field">
+                <label class="onboarding-page__field" for="onboarding-templateId-1">
                   Template (leave blank to auto-match)
-                  <select class="onboarding-page__select" formControlName="templateId">
-                    <option [ngValue]="null">Auto-select best match</option>
-                    @for (template of activeTemplates(); track template.id) {
-                      <option [ngValue]="template.id">{{ template.name }}</option>
-                    }
-                  </select>
-                </label>
+                  <p-select
+                inputId="onboarding-templateId-1"
+                formControlName="templateId"
+                [options]="activeTemplates()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Auto-select best match"
+                fluid
+              />
+            </label>
 
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="starting()" [disabled]="startForm.invalid" (pressed)="startOnboarding()">
@@ -134,28 +143,24 @@ type OnboardingTab = 'templates' | 'instances';
               @if (instances().length === 0) {
                 <p class="master-data-page__empty">No onboarding checklists started yet.</p>
               } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Employee</th>
-                        <th>Template</th>
-                        <th>Progress</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (instance of instances(); track instance.id) {
-                        <tr (click)="openInstance(instance)" class="master-data-page__row">
-                          <td class="master-data-page__code">{{ instance.employeeName }} ({{ instance.employeeNumber }})</td>
-                          <td>{{ instance.templateName }}</td>
-                          <td>{{ instance.completedTaskCount }} / {{ instance.totalTaskCount }}</td>
-                          <td>{{ instance.status }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
+                <p-table [value]="instances()">
+                  <ng-template #header>
+                    <tr>
+                      <th>Employee</th>
+                      <th>Template</th>
+                      <th>Progress</th>
+                      <th>Status</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-instance>
+                    <tr (click)="openInstance(instance)" class="master-data-page__row">
+                      <td class="master-data-page__code">{{ instance.employeeName }} ({{ instance.employeeNumber }})</td>
+                      <td>{{ instance.templateName }}</td>
+                      <td>{{ instance.completedTaskCount }} / {{ instance.totalTaskCount }}</td>
+                      <td>{{ instance.status }}</td>
+                    </tr>
+                  </ng-template>
+                </p-table>
               }
             </section>
           </div>
@@ -173,9 +178,18 @@ export class OnboardingPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly activeTab = signal<OnboardingTab>('templates');
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as OnboardingTab);
+    }
+  }
   protected readonly templates = signal<OnboardingTemplateSummary[]>([]);
   protected readonly instances = signal<OnboardingInstanceSummary[]>([]);
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() =>
+    this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
+  );
   protected readonly showInactiveTemplates = signal(false);
   protected readonly starting = signal(false);
 

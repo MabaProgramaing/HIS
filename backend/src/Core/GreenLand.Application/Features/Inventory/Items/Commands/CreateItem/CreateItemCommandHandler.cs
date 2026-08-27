@@ -52,7 +52,8 @@ public sealed class CreateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
             request.LotTrackingRequired,
             request.ExpiryTrackingRequired,
             request.MinQuantity,
-            request.Barcode);
+            request.Barcode,
+            request.UnitsPerCarton);
 
         await repository.AddAsync(item, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

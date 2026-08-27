@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -15,7 +16,7 @@ import { EmployeeService } from './employee.service';
 @Component({
   selector: 'his-hr-employee-hire-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -30,13 +31,16 @@ import { EmployeeService } from './employee.service';
 
           <div class="employee-hire__row">
             <gl-input label="Employee Number" formControlName="employeeNumber" [required]="true" placeholder="e.g. EMP-000123" />
-            <label class="employee-hire__field">
+            <label class="employee-hire__field" for="emp-gender-1">
               Gender <span class="employee-hire__required" aria-hidden="true">*</span>
-              <select class="employee-hire__select" formControlName="gender">
-                @for (g of genders; track g.value) {
-                  <option [ngValue]="g.value">{{ g.label }}</option>
-                }
-              </select>
+              <p-select
+                inputId="emp-gender-1"
+                formControlName="gender"
+                [options]="genders"
+                optionLabel="label"
+                optionValue="value"
+                fluid
+              />
             </label>
           </div>
 
@@ -90,59 +94,76 @@ import { EmployeeService } from './employee.service';
 
           <div class="employee-hire__row">
             <gl-input label="Hire Date" formControlName="hireDate" [required]="true" placeholder="YYYY-MM-DD" />
-            <label class="employee-hire__field">
+            <label class="employee-hire__field" for="emp-employeeType-2">
               Employee Type <span class="employee-hire__required" aria-hidden="true">*</span>
-              <select class="employee-hire__select" formControlName="employeeType">
-                @for (t of employeeTypes; track t.value) {
-                  <option [ngValue]="t.value">{{ t.label }}</option>
-                }
-              </select>
+              <p-select
+                inputId="emp-employeeType-2"
+                formControlName="employeeType"
+                [options]="employeeTypes"
+                optionLabel="label"
+                optionValue="value"
+                fluid
+              />
             </label>
           </div>
 
           <div class="employee-hire__row">
-            <label class="employee-hire__field">
+            <label class="employee-hire__field" for="emp-facilityId-3">
               Facility <span class="employee-hire__required" aria-hidden="true">*</span>
-              <select class="employee-hire__select" formControlName="facilityId">
-                <option [ngValue]="null">Select facility...</option>
-                @for (facility of facilities(); track facility.id) {
-                  <option [ngValue]="facility.id">{{ facility.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="emp-facilityId-3"
+                formControlName="facilityId"
+                [options]="facilities()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select facility..."
+                fluid
+              />
             </label>
-            <label class="employee-hire__field">
+            <label class="employee-hire__field" for="emp-orgUnitId-4">
               Org Unit <span class="employee-hire__required" aria-hidden="true">*</span>
-              <select class="employee-hire__select" formControlName="orgUnitId">
-                <option [ngValue]="null">Select org unit...</option>
-                @for (unit of orgUnits(); track unit.id) {
-                  <option [ngValue]="unit.id">{{ unit.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="emp-orgUnitId-4"
+                formControlName="orgUnitId"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select org unit..."
+                fluid
+              />
             </label>
           </div>
 
           <div class="employee-hire__row">
-            <label class="employee-hire__field">
+            <label class="employee-hire__field" for="employee-hire-position">
               Position (vacant) <span class="employee-hire__required" aria-hidden="true">*</span>
-              <select class="employee-hire__select" formControlName="positionId">
-                <option [ngValue]="null">Select position...</option>
-                @for (position of vacantPositions(); track position.id) {
-                  <option [ngValue]="position.id">{{ position.code }} — {{ position.jobName }}</option>
-                }
-              </select>
+              <p-select
+                inputId="employee-hire-position"
+                formControlName="positionId"
+                [options]="positionOptions()"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Select position..."
+                [filter]="true"
+                fluid
+              />
             </label>
             <gl-input label="FTE" formControlName="fte" type="number" [required]="true" placeholder="1.0" />
           </div>
 
           <div class="employee-hire__row">
-            <label class="employee-hire__field">
+            <label class="employee-hire__field" for="emp-managerId-5">
               Manager
-              <select class="employee-hire__select" formControlName="managerId">
-                <option [ngValue]="null">— (none)</option>
-                @for (employee of managers(); track employee.id) {
-                  <option [ngValue]="employee.id">{{ employee.fullName }}</option>
-                }
-              </select>
+              <p-select
+                inputId="emp-managerId-5"
+                formControlName="managerId"
+                [options]="managers()"
+                optionLabel="fullName"
+                optionValue="id"
+                placeholder="— (none)"
+                [showClear]="true"
+                fluid
+              />
             </label>
           </div>
 
@@ -165,11 +186,14 @@ export class EmployeeHirePage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly genders = GENDERS;
-  protected readonly employeeTypes = EMPLOYEE_TYPES;
+  protected readonly genders = [...GENDERS];
+  protected readonly employeeTypes = [...EMPLOYEE_TYPES];
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly vacantPositions = signal<Position[]>([]);
+  protected readonly positionOptions = computed(() =>
+    this.vacantPositions().map((p) => ({ label: `${p.code} — ${p.jobName}`, value: p.id })),
+  );
   protected readonly managers = signal<Employee[]>([]);
   protected readonly saving = signal(false);
 

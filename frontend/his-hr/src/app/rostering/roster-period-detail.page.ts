@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +16,7 @@ import { RosterPeriodService } from './roster.service';
 @Component({
   selector: 'his-hr-roster-period-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, CheckboxModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -53,48 +56,49 @@ import { RosterPeriodService } from './roster.service';
           <section class="contract-form__card">
             <div class="contract-form__section-title">Roster Entries</div>
 
-            @if (entries().length === 0) {
-              <p class="privilege-detail__empty">No entries scheduled yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Shift</th>
-                      <th>Employee</th>
-                      <th>Notes</th>
-                      <th class="master-data-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (e of entries(); track e.id) {
-                      <tr>
-                        <td>{{ e.entryDate }}</td>
-                        <td>{{ e.shiftCode }} — {{ e.shiftName }}</td>
-                        <td>{{ e.employeeName ?? '— (open)' }}</td>
-                        <td>{{ e.notes ?? '—' }}</td>
-                        <td class="master-data-page__actions-col">
-                          <gl-button variant="ghost" (pressed)="startReassign(e)">Reassign</gl-button>
-                          <gl-button variant="ghost" (pressed)="removeEntry(e)">Remove</gl-button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="entries()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Date</th>
+                  <th>Shift</th>
+                  <th>Employee</th>
+                  <th>Notes</th>
+                  <th class="master-data-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-e>
+                <tr>
+                  <td>{{ e.entryDate }}</td>
+                  <td>{{ e.shiftCode }} — {{ e.shiftName }}</td>
+                  <td>{{ e.employeeName ?? '— (open)' }}</td>
+                  <td>{{ e.notes ?? '—' }}</td>
+                  <td class="master-data-page__actions-col">
+                    <gl-button variant="ghost" (pressed)="startReassign(e)">Reassign</gl-button>
+                    <gl-button variant="ghost" (pressed)="removeEntry(e)">Remove</gl-button>
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="privilege-detail__empty">No entries scheduled yet.</td></tr>
+              </ng-template>
+            </p-table>
 
             @if (reassigningEntryId()) {
               <div class="eval-page__row">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="roster-reassign-employee">
                   New Employee (blank = open shift)
-                  <select class="master-data-page__select" [(ngModel)]="reassignEmployeeIdInput" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">— (open)</option>
-                    @for (e of employees(); track e.id) {
-                      <option [ngValue]="e.id">{{ e.fullName }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="roster-reassign-employee"
+                    [(ngModel)]="reassignEmployeeIdInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    placeholder="— (open)"
+                    [showClear]="true"
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Reason" [(ngModel)]="reassignReasonInput" [ngModelOptions]="{ standalone: true }" />
               </div>
@@ -106,23 +110,34 @@ import { RosterPeriodService } from './roster.service';
 
             <div class="contract-form__section-title">Add Entry</div>
             <div class="eval-page__row">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="roster-entry-employee">
                 Employee (blank = open shift)
-                <select class="master-data-page__select" [(ngModel)]="newEntryEmployeeIdInput" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">— (open)</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="roster-entry-employee"
+                  [(ngModel)]="newEntryEmployeeIdInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="— (open)"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="roster-entry-shift">
                 Shift <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" [(ngModel)]="newEntryShiftIdInput" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select shift...</option>
-                  @for (s of shifts(); track s.id) {
-                    <option [ngValue]="s.id">{{ s.code }} — {{ s.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="roster-entry-shift"
+                  [(ngModel)]="newEntryShiftIdInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="shiftOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select shift..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
             </div>
             <div class="eval-page__row">
@@ -140,8 +155,13 @@ import { RosterPeriodService } from './roster.service';
             <div class="contract-form__section-title">Conflicts</div>
             <div class="eval-page__actions">
               <gl-button [loading]="detecting()" (pressed)="detectConflicts()">Detect Conflicts</gl-button>
-              <label class="master-data-page__toggle">
-                <input type="checkbox" [checked]="showResolvedConflicts()" (change)="toggleShowResolvedConflicts()" />
+              <label class="master-data-page__toggle" for="roster-show-resolved">
+                <p-checkbox
+                  inputId="roster-show-resolved"
+                  [binary]="true"
+                  [ngModel]="showResolvedConflicts()"
+                  (onChange)="toggleShowResolvedConflicts()"
+                />
                 Show resolved
               </label>
             </div>
@@ -183,6 +203,7 @@ export class RosterPeriodDetailPage {
   protected readonly conflicts = signal<RosterConflict[]>([]);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly shifts = signal<Shift[]>([]);
+  protected readonly shiftOptions = computed(() => this.shifts().map((s) => ({ label: `${s.code} — ${s.name}`, value: s.id })));
   protected readonly actionLoading = signal(false);
   protected readonly addingEntry = signal(false);
   protected readonly detecting = signal(false);

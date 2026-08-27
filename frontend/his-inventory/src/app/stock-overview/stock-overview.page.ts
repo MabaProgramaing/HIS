@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -30,6 +31,8 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     InputTextModule,
     SelectModule,
     TableModule,
+    TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -39,8 +42,8 @@ import { WarehouseService } from '../warehouses/warehouse.service';
 
       <div class="stock-overview">
         <header class="stock-overview__header">
-          <h1>Stock Overview</h1>
-          <p-button severity="secondary" [outlined]="true" label="Post / Reverse Transaction" routerLink="/ledger" />
+          <h1>{{ 'stockOverview.title' | translate }}</h1>
+          <p-button severity="secondary" [outlined]="true" [label]="'stockOverview.postReverseTransaction' | translate" routerLink="/ledger" />
         </header>
 
         <div class="stock-overview__filters">
@@ -48,7 +51,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             <p-inputicon styleClass="pi pi-search" />
             <input
               pInputText
-              placeholder="Search by item code or name..."
+              [placeholder]="'stockOverview.searchPlaceholder' | translate"
               [ngModel]="search()"
               (ngModelChange)="onSearchChange($event)"
             />
@@ -60,7 +63,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             optionValue="value"
             [ngModel]="warehouseId()"
             (ngModelChange)="onWarehouseChange($event)"
-            placeholder="All warehouses"
+            [placeholder]="'stockOverview.allWarehouses' | translate"
           />
 
           <label class="stock-overview__toggle" for="stock-overview-show-zero">
@@ -70,24 +73,24 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               (ngModelChange)="onShowZeroChange($event)"
               [binary]="true"
             />
-            Show zero balances
+            {{ 'stockOverview.showZeroBalances' | translate }}
           </label>
         </div>
 
         <p-table [value]="lines()" [loading]="loading()" dataKey="itemId" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Item Code</th>
-              <th>Item Name</th>
-              <th>Warehouse</th>
-              <th class="stock-overview__qty-col">On Hand</th>
+              <th>{{ 'stockOverview.columnItemCode' | translate }}</th>
+              <th>{{ 'stockOverview.columnItemName' | translate }}</th>
+              <th>{{ 'common.warehouse' | translate }}</th>
+              <th class="stock-overview__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-line>
             <tr>
               <td class="stock-overview__code">{{ line.itemCode }}</td>
-              <td>{{ line.itemName }}</td>
-              <td>{{ line.warehouseCode }} — {{ line.warehouseName }}</td>
+              <td>{{ line.itemName | localizedName: line.itemArabicName }}</td>
+              <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
               <td class="stock-overview__qty-col">{{ line.quantityOnHand }}</td>
             </tr>
           </ng-template>
@@ -96,9 +99,9 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <td colspan="4">
                 <div class="stock-overview__empty">
                   <i class="pi pi-chart-bar stock-overview__empty-icon" aria-hidden="true"></i>
-                  <p class="stock-overview__empty-title">No stock found</p>
+                  <p class="stock-overview__empty-title">{{ 'stockOverview.emptyTitle' | translate }}</p>
                   <p class="stock-overview__empty-subtitle">
-                    Post inventory transactions on the Ledger page to see balances here.
+                    {{ 'stockOverview.emptySubtitle' | translate }}
                   </p>
                 </div>
               </td>
@@ -114,6 +117,7 @@ export class StockOverviewPage {
   private readonly ledgerService = inject(LedgerService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly lines = signal<StockOverviewLine[]>([]);
   protected readonly loading = signal(false);
@@ -121,7 +125,7 @@ export class StockOverviewPage {
   protected readonly warehouseId = signal<string | null>(null);
   protected readonly excludeZeroBalance = signal(true);
   protected readonly warehouseOptions = signal<{ label: string; value: string | null }[]>([
-    { label: 'All warehouses', value: null },
+    { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
   ]);
 
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
@@ -129,7 +133,7 @@ export class StockOverviewPage {
   constructor() {
     this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {
       this.warehouseOptions.set([
-        { label: 'All warehouses', value: null },
+        { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
         ...warehouses.map((w) => ({ label: `${w.code} — ${w.name}`, value: w.id })),
       ]);
     });
@@ -162,7 +166,7 @@ export class StockOverviewPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load stock overview.');
+        this.toastService.error(this.translate.instant('stockOverview.loadError'));
         this.loading.set(false);
       },
     });

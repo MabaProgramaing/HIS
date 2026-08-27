@@ -17,39 +17,6 @@
   @include forms.field-label;
 }
 
-.job-list__select {
-  @include forms.select-control;
-}
-
-.job-list__table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-}
-
-.job-list__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
-
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3) var(--gl-space-4);
-    border-bottom: 1px solid var(--gl-color-border);
-  }
-
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-    background: var(--gl-color-surface);
-  }
-
-  tbody tr:last-child td {
-    border-bottom: none;
-  }
-}
-
 .job-list__row {
   @include layout.clickable-row;
 }

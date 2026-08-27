@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +16,17 @@ import { ProbationService } from './probation.service';
 @Component({
   selector: 'his-hr-probation-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    TableModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,24 +41,32 @@ import { ProbationService } from './probation.service';
             <h2 class="probation-page__card-title">Start Probation</h2>
 
             <form [formGroup]="startForm" (ngSubmit)="startProbation()" class="probation-page__form">
-              <label class="probation-page__field">
+              <label class="probation-page__field" for="probation-employee">
                 Employee <span class="probation-page__required" aria-hidden="true">*</span>
-                <select class="probation-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (employee of employees(); track employee.id) {
-                    <option [ngValue]="employee.id">{{ employee.fullName }} ({{ employee.employeeNumber }})</option>
-                  }
-                </select>
+                <p-select
+                  inputId="probation-employee"
+                  formControlName="employeeId"
+                  [options]="employeeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="probation-page__field">
+              <label class="probation-page__field" for="probation-contract">
                 Contract (optional)
-                <select class="probation-page__select" formControlName="contractId">
-                  <option [ngValue]="null">— (none)</option>
-                  @for (contract of contracts(); track contract.id) {
-                    <option [ngValue]="contract.id">{{ contract.contractNumber }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="probation-contract"
+                  formControlName="contractId"
+                  [options]="contracts()"
+                  optionLabel="contractNumber"
+                  optionValue="id"
+                  placeholder="— (none)"
+                  [showClear]="true"
+                  fluid
+                />
               </label>
 
               <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
@@ -60,42 +81,37 @@ import { ProbationService } from './probation.service';
           <section class="probation-page__card">
             <div class="probation-page__card-header">
               <h2 class="probation-page__card-title">Probation Records</h2>
-              <label class="probation-page__toggle">
-                <input type="checkbox" [checked]="openOnly()" (change)="toggleOpenOnly()" />
+              <label class="probation-page__toggle" for="probation-open-only">
+                <p-checkbox inputId="probation-open-only" [binary]="true" [ngModel]="openOnly()" (onChange)="toggleOpenOnly()" />
                 Open only
               </label>
             </div>
 
-            @if (records().length === 0) {
-              <p class="probation-page__empty">No probation records found.</p>
-            } @else {
-              <div class="probation-page__table-wrap">
-                <table class="probation-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Start</th>
-                      <th>Current End</th>
-                      <th>Extensions</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (record of records(); track record.id) {
-                      <tr (click)="openRecord(record)" class="probation-page__row">
-                        <td class="probation-page__code">{{ record.employeeName }} ({{ record.employeeNumber }})</td>
-                        <td>{{ record.startDate }}</td>
-                        <td>{{ record.currentEndDate }}</td>
-                        <td>{{ record.extensionCount }}</td>
-                        <td>
-                          <span class="probation-page__status" [attr.data-status]="record.status">{{ record.status }}</span>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="records()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Start</th>
+                  <th>Current End</th>
+                  <th>Extensions</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-record>
+                <tr (click)="openRecord(record)" class="probation-page__row">
+                  <td class="probation-page__code">{{ record.employeeName }} ({{ record.employeeNumber }})</td>
+                  <td>{{ record.startDate }}</td>
+                  <td>{{ record.currentEndDate }}</td>
+                  <td>{{ record.extensionCount }}</td>
+                  <td>
+                    <span class="probation-page__status" [attr.data-status]="record.status">{{ record.status }}</span>
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="probation-page__empty">No probation records found.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -112,6 +128,9 @@ export class ProbationListPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() =>
+    this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
+  );
   protected readonly contracts = signal<Contract[]>([]);
   protected readonly records = signal<ProbationRecordSummary[]>([]);
   protected readonly starting = signal(false);

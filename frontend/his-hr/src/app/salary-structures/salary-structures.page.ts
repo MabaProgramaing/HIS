@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -14,7 +17,7 @@ import { SalaryStructuresService } from './salary-structures.service';
 @Component({
   selector: 'his-hr-salary-structures-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, TagModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,14 +29,20 @@ import { SalaryStructuresService } from './salary-structures.service';
 
         <section class="master-data-page__card">
           <h2 class="master-data-page__card-title">Job Grade</h2>
-          <label class="master-data-page__field">
+          <label class="master-data-page__field" for="salary-job-grade">
             Job Grade
-            <select class="master-data-page__select" [(ngModel)]="selectedJobGradeIdInput" [ngModelOptions]="{ standalone: true }" (change)="onJobGradeChange()">
-              <option [ngValue]="null">Select job grade...</option>
-              @for (g of jobGrades(); track g.id) {
-                <option [ngValue]="g.id">{{ g.code }} — {{ g.name }}</option>
-              }
-            </select>
+            <p-select
+              inputId="salary-job-grade"
+              [(ngModel)]="selectedJobGradeIdInput"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="onJobGradeChange()"
+              [options]="jobGradeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="Select job grade..."
+              [showClear]="true"
+              fluid
+            />
           </label>
         </section>
 
@@ -43,14 +52,18 @@ import { SalaryStructuresService } from './salary-structures.service';
               <h2 class="master-data-page__card-title">New Salary Band</h2>
 
               <form [formGroup]="bandForm" (ngSubmit)="createBand()" class="master-data-page__form">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="band-facility">
                   Facility (blank = all facilities)
-                  <select class="master-data-page__select" formControlName="facilityId">
-                    <option [ngValue]="null">All facilities</option>
-                    @for (f of facilities(); track f.id) {
-                      <option [ngValue]="f.id">{{ f.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="band-facility"
+                    formControlName="facilityId"
+                    [options]="facilities()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="All facilities"
+                    [showClear]="true"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Min Salary" type="number" formControlName="minSalary" [required]="true" />
                 <gl-input label="Mid Salary" type="number" formControlName="midSalary" [required]="true" />
@@ -63,40 +76,35 @@ import { SalaryStructuresService } from './salary-structures.service';
 
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">Bands</h2>
-              @if (bands().length === 0) {
-                <p class="master-data-page__empty">No salary bands for this job grade yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Facility</th>
-                        <th>Min</th>
-                        <th>Mid</th>
-                        <th>Max</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (b of bands(); track b.id) {
-                        <tr [class.master-data-page__row]="true" (click)="selectBand(b)">
-                          <td>{{ b.facilityName ?? 'All facilities' }}</td>
-                          <td>{{ b.minSalary }}</td>
-                          <td>{{ b.midSalary }}</td>
-                          <td>{{ b.maxSalary }}</td>
-                          <td>{{ b.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
-                            <gl-button variant="ghost" (pressed)="toggleBandActive(b)">
-                              {{ b.isActive ? 'Deactivate' : 'Activate' }}
-                            </gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="bands()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Facility</th>
+                    <th>Min</th>
+                    <th>Mid</th>
+                    <th>Max</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-b>
+                  <tr class="master-data-page__row" (click)="selectBand(b)">
+                    <td>{{ b.facilityName ?? 'All facilities' }}</td>
+                    <td>{{ b.minSalary }}</td>
+                    <td>{{ b.midSalary }}</td>
+                    <td>{{ b.maxSalary }}</td>
+                    <td><p-tag [severity]="b.isActive ? 'success' : 'secondary'" [value]="b.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
+                      <gl-button variant="ghost" (pressed)="toggleBandActive(b)">
+                        {{ b.isActive ? 'Deactivate' : 'Activate' }}
+                      </gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="6" class="master-data-page__empty">No salary bands for this job grade yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
@@ -117,48 +125,50 @@ import { SalaryStructuresService } from './salary-structures.service';
 
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">Steps</h2>
-              @if (steps().length === 0) {
-                <p class="master-data-page__empty">No salary steps for this band yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Step</th>
-                        <th>Amount</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (s of steps(); track s.id) {
-                        <tr>
-                          <td>{{ s.stepNumber }}</td>
-                          <td>{{ s.amount }}</td>
-                          <td>{{ s.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleStepActive(s)">{{ s.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="steps()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Step</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-s>
+                  <tr>
+                    <td>{{ s.stepNumber }}</td>
+                    <td>{{ s.amount }}</td>
+                    <td><p-tag [severity]="s.isActive ? 'success' : 'secondary'" [value]="s.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="toggleStepActive(s)">{{ s.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="4" class="master-data-page__empty">No salary steps for this band yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
 
         <section class="master-data-page__card">
           <h2 class="master-data-page__card-title">Employee Compensation</h2>
-          <label class="master-data-page__field">
+          <label class="master-data-page__field" for="salary-employee">
             Employee
-            <select class="master-data-page__select" [(ngModel)]="selectedEmployeeIdInput" [ngModelOptions]="{ standalone: true }" (change)="onEmployeeChange()">
-              <option [ngValue]="null">Select employee...</option>
-              @for (e of employees(); track e.id) {
-                <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-              }
-            </select>
+            <p-select
+              inputId="salary-employee"
+              [(ngModel)]="selectedEmployeeIdInput"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="onEmployeeChange()"
+              [options]="employeeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="Select employee..."
+              [showClear]="true"
+              [filter]="true"
+              fluid
+            />
           </label>
 
           @if (summary(); as s) {
@@ -196,8 +206,10 @@ export class SalaryStructuresPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly jobGrades = signal<JobGrade[]>([]);
+  protected readonly jobGradeOptions = computed(() => this.jobGrades().map((g) => ({ label: `${g.code} — ${g.name}`, value: g.id })));
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly bands = signal<SalaryBand[]>([]);
   protected readonly steps = signal<SalaryStep[]>([]);
   protected readonly selectedBandId = signal<string | null>(null);

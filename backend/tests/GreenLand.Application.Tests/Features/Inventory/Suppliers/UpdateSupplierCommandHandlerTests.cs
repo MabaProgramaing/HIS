@@ -56,6 +56,36 @@ public class UpdateSupplierCommandHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_WithArabicName_PersistsIt()
+    {
+        var command = new UpdateSupplierCommand(_supplierId, "New Name", null, null, " اسم عربي ");
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var supplier = await _fixture.DbContext.Suppliers.FindAsync(_supplierId);
+        Assert.Equal("اسم عربي", supplier!.ArabicName);
+    }
+
+    [Fact]
+    public async Task Handle_OmittingArabicName_ClearsIt()
+    {
+        var supplier = await _fixture.DbContext.Suppliers.FindAsync(_supplierId);
+        supplier!.Update("Original Name", null, null, "اسم عربي");
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var command = new UpdateSupplierCommand(_supplierId, "Original Name", null, null);
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var updated = await _fixture.DbContext.Suppliers.FindAsync(_supplierId);
+        Assert.Null(updated!.ArabicName);
+    }
+
+    [Fact]
     public async Task Handle_NonExistentSupplier_FailsNotFound()
     {
         var command = new UpdateSupplierCommand(Guid.NewGuid(), "Name", null, null);

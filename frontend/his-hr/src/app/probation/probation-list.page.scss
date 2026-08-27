@@ -62,10 +62,6 @@
   @include forms.field-label;
 }
 
-.probation-page__select {
-  @include forms.select-control;
-}
-
 .probation-page__required {
   color: var(--gl-color-danger);
   margin-left: 0.15em;
@@ -73,28 +69,6 @@
 
 .probation-page__empty {
   @include layout.empty-note;
-}
-
-.probation-page__table-wrap {
-  overflow-x: auto;
-}
-
-.probation-page__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
-
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3);
-    border-bottom: 1px solid var(--gl-color-border);
-  }
-
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-  }
 }
 
 .probation-page__row {

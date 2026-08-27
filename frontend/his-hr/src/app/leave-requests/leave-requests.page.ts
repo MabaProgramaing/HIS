@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +16,7 @@ import { LeaveRequestService } from './leave-requests.service';
 @Component({
   selector: 'his-hr-leave-requests-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, CheckboxModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,28 +31,35 @@ import { LeaveRequestService } from './leave-requests.service';
             <h2 class="master-data-page__card-title">New Leave Request</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="leave-request-employee">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="leave-request-employee"
+                  formControlName="employeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="leave-request-type">
                 Leave Type <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="leaveTypeId">
-                  <option [ngValue]="null">Select leave type...</option>
-                  @for (t of leaveTypes(); track t.id) {
-                    <option [ngValue]="t.id">{{ t.name }} ({{ t.isPaid ? 'Paid' : 'Unpaid' }})</option>
-                  }
-                </select>
+                <p-select
+                  inputId="leave-request-type"
+                  formControlName="leaveTypeId"
+                  [options]="leaveTypeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select leave type..."
+                  fluid
+                />
               </label>
               <gl-input label="Start Date" type="text" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
               <gl-input label="End Date" type="text" placeholder="YYYY-MM-DD" formControlName="endDate" [required]="true" />
-              <label class="master-data-page__toggle">
-                <input type="checkbox" formControlName="isHalfDay" />
+              <label class="master-data-page__toggle" for="leave-request-half-day">
+                <p-checkbox inputId="leave-request-half-day" [binary]="true" formControlName="isHalfDay" />
                 Half day (start date = end date)
               </label>
               <gl-input label="Reason" formControlName="reason" />
@@ -63,36 +73,31 @@ import { LeaveRequestService } from './leave-requests.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Requests</h2>
 
-            @if (requests().length === 0) {
-              <p class="master-data-page__empty">No leave requests yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Leave Type</th>
-                      <th>Dates</th>
-                      <th>Days</th>
-                      <th>Status</th>
-                      <th>Stage</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (r of requests(); track r.id) {
-                      <tr (click)="open(r)" class="master-data-page__row">
-                        <td>{{ r.employeeName }}</td>
-                        <td>{{ r.leaveTypeName }}</td>
-                        <td>{{ r.startDate }} – {{ r.endDate }}</td>
-                        <td>{{ r.totalDays }}</td>
-                        <td>{{ r.status }}</td>
-                        <td>{{ r.currentStage ?? '—' }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="requests()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Leave Type</th>
+                  <th>Dates</th>
+                  <th>Days</th>
+                  <th>Status</th>
+                  <th>Stage</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-r>
+                <tr (click)="open(r)" class="master-data-page__row">
+                  <td>{{ r.employeeName }}</td>
+                  <td>{{ r.leaveTypeName }}</td>
+                  <td>{{ r.startDate }} – {{ r.endDate }}</td>
+                  <td>{{ r.totalDays }}</td>
+                  <td>{{ r.status }}</td>
+                  <td>{{ r.currentStage ?? '—' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="6" class="master-data-page__empty">No leave requests yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -110,6 +115,9 @@ export class LeaveRequestsPage {
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly leaveTypes = signal<LeaveType[]>([]);
+  protected readonly leaveTypeOptions = computed(() =>
+    this.leaveTypes().map((t) => ({ label: `${t.name} (${t.isPaid ? 'Paid' : 'Unpaid'})`, value: t.id })),
+  );
   protected readonly requests = signal<LeaveRequest[]>([]);
   protected readonly creating = signal(false);
 

@@ -14,5 +14,6 @@ export const environment: ShellEnvironment = {
     lab: 'http://localhost:8090/lab',
     inventory: 'http://localhost:8090/inventory',
     hr: 'http://localhost:8090/hr',
+    workflow: 'http://localhost:8090/workflow',
   },
 };

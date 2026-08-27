@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -14,7 +15,7 @@ import { OnCallService } from './on-call.service';
 @Component({
   selector: 'his-hr-on-call-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -29,40 +30,56 @@ import { OnCallService } from './on-call.service';
             <h2 class="master-data-page__card-title">New On-Call Assignment</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="on-call-employee">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="on-call-employee"
+                  formControlName="employeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="on-call-facility">
                 Facility
-                <select class="master-data-page__select" [ngModel]="selectedFacilityId()" (ngModelChange)="onFacilityChange($event)" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select facility...</option>
-                  @for (f of facilities(); track f.id) {
-                    <option [ngValue]="f.id">{{ f.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="on-call-facility"
+                  [options]="facilities()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [ngModel]="selectedFacilityId()"
+                  (ngModelChange)="onFacilityChange($event)"
+                  [ngModelOptions]="{ standalone: true }"
+                  placeholder="Select facility..."
+                  [showClear]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="on-call-org-unit">
                 Org Unit <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="orgUnitId">
-                  <option [ngValue]="null">Select org unit...</option>
-                  @for (u of orgUnits(); track u.id) {
-                    <option [ngValue]="u.id">{{ u.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="on-call-org-unit"
+                  formControlName="orgUnitId"
+                  [options]="orgUnits()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select org unit..."
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="on-call-type">
                 Type <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="type">
-                  @for (t of types; track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="on-call-type"
+                  formControlName="type"
+                  [options]="types"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
               <gl-input label="Scheduled Start (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ" formControlName="scheduledStart" [required]="true" />
               <gl-input label="Scheduled End (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ" formControlName="scheduledEnd" [required]="true" />
@@ -155,7 +172,7 @@ export class OnCallPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly types = ON_CALL_TYPES;
+  protected readonly types = [...ON_CALL_TYPES];
   protected readonly employees = signal<Employee[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -195,7 +212,8 @@ export class OnCallPage {
     this.loadAssignments();
   }
 
-  protected onFacilityChange(facilityId: string | null): void {
+  protected onFacilityChange(facilityId: string | null | undefined): void {
+    facilityId = facilityId ?? null;
     this.selectedFacilityId.set(facilityId);
     this.form.controls.orgUnitId.setValue(null);
 

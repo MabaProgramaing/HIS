@@ -6,6 +6,7 @@ using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
+using GreenLand.Domain.Entities.Workflow;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Persistence;
@@ -23,6 +24,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
+
     public DbSet<MfaRecoveryCode> MfaRecoveryCodes => Set<MfaRecoveryCode>();
 
     public DbSet<WebAuthnCredential> WebAuthnCredentials => Set<WebAuthnCredential>();
@@ -32,6 +37,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Item> Items => Set<Item>();
 
     public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
+
+    public DbSet<ItemTag> ItemTags => Set<ItemTag>();
 
     public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
 
@@ -50,6 +57,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
 
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
+
+    public DbSet<WarehouseTransfer> WarehouseTransfers => Set<WarehouseTransfer>();
+
+    public DbSet<WarehouseTransferLine> WarehouseTransferLines => Set<WarehouseTransferLine>();
+
+    public DbSet<CycleCount> CycleCounts => Set<CycleCount>();
+
+    public DbSet<CycleCountLine> CycleCountLines => Set<CycleCountLine>();
 
     public DbSet<Patient> Patients => Set<Patient>();
 
@@ -430,6 +445,36 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
 
     public DbSet<JournalEntryLine> JournalEntryLines => Set<JournalEntryLine>();
+
+    public DbSet<WorkflowDefinition> WorkflowDefinitions => Set<WorkflowDefinition>();
+
+    public DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions => Set<WorkflowDefinitionVersion>();
+
+    public DbSet<WorkflowInstance> WorkflowInstances => Set<WorkflowInstance>();
+
+    public DbSet<WorkflowStepInstance> WorkflowStepInstances => Set<WorkflowStepInstance>();
+
+    public DbSet<WorkflowTask> WorkflowTasks => Set<WorkflowTask>();
+
+    public DbSet<WorkflowApprovalDecision> WorkflowApprovalDecisions => Set<WorkflowApprovalDecision>();
+
+    public DbSet<WorkflowAuditEvent> WorkflowAuditEvents => Set<WorkflowAuditEvent>();
+
+    public DbSet<WorkflowNotification> WorkflowNotifications => Set<WorkflowNotification>();
+
+    public DbSet<WorkflowTimer> WorkflowTimers => Set<WorkflowTimer>();
+
+    public DbSet<WorkflowTaskComment> WorkflowTaskComments => Set<WorkflowTaskComment>();
+
+    public DbSet<WorkflowDelegation> WorkflowDelegations => Set<WorkflowDelegation>();
+
+    public DbSet<WorkflowNotificationTemplate> WorkflowNotificationTemplates => Set<WorkflowNotificationTemplate>();
+
+    public DbSet<WorkflowNotificationTemplateVersion> WorkflowNotificationTemplateVersions => Set<WorkflowNotificationTemplateVersion>();
+
+    public DbSet<WorkflowNotificationDelivery> WorkflowNotificationDeliveries => Set<WorkflowNotificationDelivery>();
+
+    public DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences => Set<WorkflowNotificationPreference>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -10,7 +11,7 @@ import { OppeService } from './oppe.service';
 @Component({
   selector: 'his-hr-oppe-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,14 +26,18 @@ import { OppeService } from './oppe.service';
             <h2 class="master-data-page__card-title">New Evaluation</h2>
 
             <form [formGroup]="createForm" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="oppe-employee">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="oppe-employee"
+                  formControlName="employeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
               <gl-input label="Period Start" type="text" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
               <gl-input label="Period End" type="text" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
@@ -76,22 +81,31 @@ import { OppeService } from './oppe.service';
                           </div>
 
                           <div class="eval-page__row">
-                            <label class="master-data-page__field">
+                            <label class="master-data-page__field" for="oppe-reviewer">
                               Reviewer
-                              <select class="master-data-page__select" [(ngModel)]="reviewerIdInput" [ngModelOptions]="{ standalone: true }">
-                                <option [ngValue]="null">Select reviewer...</option>
-                                @for (e of employees(); track e.id) {
-                                  <option [ngValue]="e.id">{{ e.fullName }}</option>
-                                }
-                              </select>
+                              <p-select
+                                inputId="oppe-reviewer"
+                                [(ngModel)]="reviewerIdInput"
+                                [ngModelOptions]="{ standalone: true }"
+                                [options]="employees()"
+                                optionLabel="fullName"
+                                optionValue="id"
+                                placeholder="Select reviewer..."
+                                [filter]="true"
+                                fluid
+                              />
                             </label>
-                            <label class="master-data-page__field">
+                            <label class="master-data-page__field" for="oppe-overall-result">
                               Overall Result
-                              <select class="master-data-page__select" [(ngModel)]="overallResultInput" [ngModelOptions]="{ standalone: true }">
-                                @for (r of results; track r.value) {
-                                  <option [ngValue]="r.value">{{ r.label }}</option>
-                                }
-                              </select>
+                              <p-select
+                                inputId="oppe-overall-result"
+                                [(ngModel)]="overallResultInput"
+                                [ngModelOptions]="{ standalone: true }"
+                                [options]="results"
+                                optionLabel="label"
+                                optionValue="value"
+                                fluid
+                              />
                             </label>
                           </div>
                           <div class="eval-page__actions">
@@ -117,7 +131,7 @@ export class OppePage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly results = OPPE_RESULTS;
+  protected readonly results = [...OPPE_RESULTS];
   protected readonly employees = signal<Employee[]>([]);
   protected readonly evaluations = signal<OppeEvaluation[]>([]);
   protected readonly creating = signal(false);

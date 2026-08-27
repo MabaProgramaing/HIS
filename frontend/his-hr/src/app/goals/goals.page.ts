@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +15,7 @@ import { GoalService } from './goals.service';
 @Component({
   selector: 'his-hr-goals-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,33 +30,43 @@ import { GoalService } from './goals.service';
             <h2 class="master-data-page__card-title">New Goal</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="goal-employee-id">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="goal-employee-id"
+                  formControlName="employeeId"
+                  [options]="employeeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="goal-cycle-id">
                 Review Cycle <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="cycleId">
-                  <option [ngValue]="null">Select cycle...</option>
-                  @for (c of cycles(); track c.id) {
-                    <option [ngValue]="c.id">{{ c.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="goal-cycle-id"
+                  formControlName="cycleId"
+                  [options]="cycles()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select cycle..."
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="goal-level">
                 Level
-                <select class="master-data-page__select" formControlName="level">
-                  @for (l of goalLevels; track l.value) {
-                    <option [ngValue]="l.value">{{ l.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="goal-level"
+                  formControlName="level"
+                  [options]="goalLevels"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
 
               <gl-input label="Description" formControlName="description" [required]="true" />
@@ -77,36 +89,31 @@ import { GoalService } from './goals.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Goals</h2>
 
-            @if (goals().length === 0) {
-              <p class="master-data-page__empty">No goals yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Level</th>
-                      <th>Description</th>
-                      <th>Progress</th>
-                      <th>Due</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (g of goals(); track g.id) {
-                      <tr (click)="open(g)" class="master-data-page__row">
-                        <td>{{ g.employeeName }}</td>
-                        <td>{{ g.level }}</td>
-                        <td>{{ g.description }}</td>
-                        <td>{{ g.progressPercent }}%</td>
-                        <td>{{ g.dueDate }}</td>
-                        <td>{{ g.status }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="goals()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Level</th>
+                  <th>Description</th>
+                  <th>Progress</th>
+                  <th>Due</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-g>
+                <tr (click)="open(g)" class="master-data-page__row">
+                  <td>{{ g.employeeName }}</td>
+                  <td>{{ g.level }}</td>
+                  <td>{{ g.description }}</td>
+                  <td>{{ g.progressPercent }}%</td>
+                  <td>{{ g.dueDate }}</td>
+                  <td>{{ g.status }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="6" class="master-data-page__empty">No goals yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -122,8 +129,9 @@ export class GoalsPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly goalLevels = GOAL_LEVELS;
+  protected readonly goalLevels = [...GOAL_LEVELS];
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);
   protected readonly goals = signal<PerformanceGoal[]>([]);
   protected readonly creating = signal(false);

@@ -3,6 +3,7 @@ using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
+using GreenLand.Domain.Entities.Workflow;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Common.Interfaces;
@@ -19,6 +20,10 @@ public interface IApplicationDbContext
 
     DbSet<AuditEvent> AuditEvents { get; }
 
+    DbSet<AuditLog> AuditLogs { get; }
+
+    DbSet<DocumentSequence> DocumentSequences { get; }
+
     DbSet<MfaRecoveryCode> MfaRecoveryCodes { get; }
 
     DbSet<WebAuthnCredential> WebAuthnCredentials { get; }
@@ -28,6 +33,8 @@ public interface IApplicationDbContext
     DbSet<Item> Items { get; }
 
     DbSet<ItemCategory> ItemCategories { get; }
+
+    DbSet<ItemTag> ItemTags { get; }
 
     DbSet<UnitOfMeasure> UnitsOfMeasure { get; }
 
@@ -46,6 +53,14 @@ public interface IApplicationDbContext
     DbSet<GoodsReceipt> GoodsReceipts { get; }
 
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
+
+    DbSet<WarehouseTransfer> WarehouseTransfers { get; }
+
+    DbSet<WarehouseTransferLine> WarehouseTransferLines { get; }
+
+    DbSet<CycleCount> CycleCounts { get; }
+
+    DbSet<CycleCountLine> CycleCountLines { get; }
 
     DbSet<Patient> Patients { get; }
 
@@ -433,6 +448,36 @@ public interface IApplicationDbContext
     DbSet<JournalEntry> JournalEntries { get; }
 
     DbSet<JournalEntryLine> JournalEntryLines { get; }
+
+    DbSet<WorkflowDefinition> WorkflowDefinitions { get; }
+
+    DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }
+
+    DbSet<WorkflowInstance> WorkflowInstances { get; }
+
+    DbSet<WorkflowStepInstance> WorkflowStepInstances { get; }
+
+    DbSet<WorkflowTask> WorkflowTasks { get; }
+
+    DbSet<WorkflowApprovalDecision> WorkflowApprovalDecisions { get; }
+
+    DbSet<WorkflowAuditEvent> WorkflowAuditEvents { get; }
+
+    DbSet<WorkflowNotification> WorkflowNotifications { get; }
+
+    DbSet<WorkflowTimer> WorkflowTimers { get; }
+
+    DbSet<WorkflowTaskComment> WorkflowTaskComments { get; }
+
+    DbSet<WorkflowDelegation> WorkflowDelegations { get; }
+
+    DbSet<WorkflowNotificationTemplate> WorkflowNotificationTemplates { get; }
+
+    DbSet<WorkflowNotificationTemplateVersion> WorkflowNotificationTemplateVersions { get; }
+
+    DbSet<WorkflowNotificationDelivery> WorkflowNotificationDeliveries { get; }
+
+    DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

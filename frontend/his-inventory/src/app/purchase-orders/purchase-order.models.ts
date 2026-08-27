@@ -18,6 +18,8 @@ export interface PurchaseOrderLine {
   itemCode: string;
   orderedQuantity: number;
   receivedQuantity: number;
+  bonusQuantity: number | null;
+  unitCost: number | null;
 }
 
 export interface PurchaseOrder {
@@ -25,8 +27,10 @@ export interface PurchaseOrder {
   number: string;
   supplierId: string;
   supplierName: string;
+  supplierArabicName: string | null;
   warehouseId: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   status: PurchaseOrderStatus;
   createdAt: string;
   lines: PurchaseOrderLine[];
@@ -36,18 +40,52 @@ export interface PurchaseOrderSummary {
   id: string;
   number: string;
   supplierName: string;
+  supplierArabicName: string | null;
   warehouseName: string;
+  warehouseArabicName: string | null;
   status: PurchaseOrderStatus;
   createdAt: string;
 }
 
+/**
+ * Exactly one of orderedQuantity / orderedQuantityInCartons must be set — cartons are converted
+ * server-side using the item's units-per-carton factor and rejected if the item has none defined.
+ */
 export interface CreatePurchaseOrderLineInput {
   itemId: string;
-  orderedQuantity: number;
+  orderedQuantity: number | null;
+  orderedQuantityInCartons: number | null;
+  bonusQuantity: number | null;
 }
 
 export interface CreatePurchaseOrderRequest {
   supplierId: string;
   warehouseId: string;
   lines: CreatePurchaseOrderLineInput[];
+}
+
+export interface UpdatePurchaseOrderRequest {
+  id: string;
+  supplierId: string;
+  warehouseId: string;
+}
+
+/** Exactly one of orderedQuantity / orderedQuantityInCartons must be set, mirroring line creation. */
+export interface PurchaseOrderLineInput {
+  itemId: string;
+  orderedQuantity: number | null;
+  orderedQuantityInCartons: number | null;
+  bonusQuantity: number | null;
+}
+
+export interface AddPurchaseOrderLineRequest extends PurchaseOrderLineInput {
+  purchaseOrderId: string;
+}
+
+export interface UpdatePurchaseOrderLineRequest {
+  purchaseOrderId: string;
+  lineId: string;
+  orderedQuantity: number | null;
+  orderedQuantityInCartons: number | null;
+  bonusQuantity: number | null;
 }

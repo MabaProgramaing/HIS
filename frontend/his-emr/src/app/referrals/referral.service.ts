@@ -1,11 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreateReferralRequest, Referral, ReferralStatus } from './referral.models';
+import { PendingReferralWorklistItem, CreateReferralRequest, Referral, ReferralStatus } from './referral.models';
 
 @Injectable({ providedIn: 'root' })
 export class ReferralService {
   private readonly apiClient = inject(ApiClient);
+
+  getPendingWorklist(): Observable<PendingReferralWorklistItem[]> {
+    return this.apiClient.get<PendingReferralWorklistItem[]>('/emr/referrals/pending-worklist');
+  }
 
   listForPatient(patientId: string, afterId: string | null, pageSize = 20, status?: ReferralStatus): Observable<PaginatedResponse<Referral>> {
     return this.apiClient.get<PaginatedResponse<Referral>>(`/emr/referrals/patient/${patientId}`, {

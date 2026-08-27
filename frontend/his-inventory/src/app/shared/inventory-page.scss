@@ -43,13 +43,24 @@
 
 @mixin filter-bar {
   display: flex;
-  align-items: center;
+  // Bottom-align so a bare control (no label) lines up with the input row of a
+  // labelled field rather than centring against the label+input stack.
+  align-items: end;
   gap: var(--gl-space-3);
   flex-wrap: wrap;
   padding: var(--gl-space-4);
   background: var(--gl-color-surface);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius-lg);
+}
+
+// Small muted helper text under a form field -- clarifies an optional/ambiguous field (e.g. a
+// free-text external reference) without cluttering the field's own label.
+@mixin field-hint {
+  margin: 0;
+  font-size: var(--gl-font-size-xs, 0.75rem);
+  font-weight: 400;
+  color: var(--gl-color-text-muted);
 }
 
 @mixin empty-state {

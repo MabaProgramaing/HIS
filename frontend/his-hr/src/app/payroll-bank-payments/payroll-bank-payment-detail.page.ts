@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PayrollBankBatch, PayrollBankPaymentLine } from './payroll-bank-payments.models';
 import { PayrollBankPaymentService } from './payroll-bank-payments.service';
@@ -9,7 +10,7 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
 @Component({
   selector: 'his-hr-payroll-bank-payment-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -35,39 +36,34 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
           <section class="contract-form__card">
             <div class="contract-form__section-title">Payment Lines</div>
 
-            @if (lines().length === 0) {
-              <p class="privilege-detail__empty">No payment lines yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Amount</th>
-                      <th>Bank Account</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (l of lines(); track l.id) {
-                      <tr>
-                        <td>{{ l.employeeName }}</td>
-                        <td>{{ l.amount }}</td>
-                        <td>{{ l.bankAccountNumberSnapshot ?? '—' }}</td>
-                        <td>{{ l.status }}@if (l.rejectionReason) { — {{ l.rejectionReason }} }</td>
-                        <td class="master-data-page__actions-col">
-                          @if (l.status === 'Pending') {
-                            <gl-button variant="ghost" (pressed)="markPaid(l)">Mark Paid</gl-button>
-                            <gl-button variant="ghost" (pressed)="startReject(l)">Reject</gl-button>
-                          }
-                        </td>
-                      </tr>
+            <p-table [value]="lines()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Amount</th>
+                  <th>Bank Account</th>
+                  <th>Status</th>
+                  <th class="master-data-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-l>
+                <tr>
+                  <td>{{ l.employeeName }}</td>
+                  <td>{{ l.amount }}</td>
+                  <td>{{ l.bankAccountNumberSnapshot ?? '—' }}</td>
+                  <td>{{ l.status }}@if (l.rejectionReason) { — {{ l.rejectionReason }} }</td>
+                  <td class="master-data-page__actions-col">
+                    @if (l.status === 'Pending') {
+                      <gl-button variant="ghost" (pressed)="markPaid(l)">Mark Paid</gl-button>
+                      <gl-button variant="ghost" (pressed)="startReject(l)">Reject</gl-button>
                     }
-                  </tbody>
-                </table>
-              </div>
-            }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="privilege-detail__empty">No payment lines yet.</td></tr>
+              </ng-template>
+            </p-table>
 
             @if (rejectingLineId()) {
               <div class="eval-page__row">

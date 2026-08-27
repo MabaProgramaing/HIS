@@ -49,7 +49,8 @@ public sealed class UpdateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
             request.LotTrackingRequired,
             request.ExpiryTrackingRequired,
             request.MinQuantity,
-            request.Barcode);
+            request.Barcode,
+            request.UnitsPerCarton);
 
         repository.Update(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);

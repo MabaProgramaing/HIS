@@ -24,7 +24,24 @@ public sealed class Item : AuditableEntity
 
     public decimal? MinQuantity { get; private set; }
 
+    /// <summary>
+    /// Conversion factor for entering PO/receipt line quantities "by carton" instead of in
+    /// BaseUomId directly (e.g. 1 carton = 24 each). Null means the item has no defined carton
+    /// packaging -- callers must reject a carton-based quantity for such an item rather than
+    /// guessing a factor.
+    /// </summary>
+    public decimal? UnitsPerCarton { get; private set; }
+
     public bool IsActive { get; private set; }
+
+    private readonly List<ItemTag> _tags = [];
+
+    /// <summary>
+    /// Optional, multi-value labels for search/filter (e.g. "Cold Chain", "High Value") -- distinct
+    /// from and independent of the mandatory <see cref="CategoryId"/> classification. Requires Tags
+    /// to be explicitly loaded/included by the caller.
+    /// </summary>
+    public IReadOnlyCollection<ItemTag> Tags => _tags;
 
     private Item()
     {
@@ -40,7 +57,8 @@ public sealed class Item : AuditableEntity
         bool lotTrackingRequired = false,
         bool expiryTrackingRequired = false,
         decimal? minQuantity = null,
-        string? barcode = null)
+        string? barcode = null,
+        decimal? unitsPerCarton = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Item code is required.", nameof(code));
@@ -57,6 +75,9 @@ public sealed class Item : AuditableEntity
         if (minQuantity is < 0)
             throw new ArgumentException("Item minimum quantity cannot be negative.", nameof(minQuantity));
 
+        if (unitsPerCarton is <= 0)
+            throw new ArgumentException("Item units per carton must be positive.", nameof(unitsPerCarton));
+
         return new Item
         {
             Code = code.Trim().ToUpperInvariant(),
@@ -69,6 +90,7 @@ public sealed class Item : AuditableEntity
             LotTrackingRequired = lotTrackingRequired,
             ExpiryTrackingRequired = expiryTrackingRequired,
             MinQuantity = minQuantity,
+            UnitsPerCarton = unitsPerCarton,
             IsActive = true
         };
     }
@@ -82,7 +104,8 @@ public sealed class Item : AuditableEntity
         bool lotTrackingRequired,
         bool expiryTrackingRequired,
         decimal? minQuantity,
-        string? barcode)
+        string? barcode,
+        decimal? unitsPerCarton)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Item name is required.", nameof(name));
@@ -96,6 +119,9 @@ public sealed class Item : AuditableEntity
         if (minQuantity is < 0)
             throw new ArgumentException("Item minimum quantity cannot be negative.", nameof(minQuantity));
 
+        if (unitsPerCarton is <= 0)
+            throw new ArgumentException("Item units per carton must be positive.", nameof(unitsPerCarton));
+
         Name = name.Trim();
         CategoryId = categoryId;
         BaseUomId = baseUomId;
@@ -105,9 +131,23 @@ public sealed class Item : AuditableEntity
         LotTrackingRequired = lotTrackingRequired;
         ExpiryTrackingRequired = expiryTrackingRequired;
         MinQuantity = minQuantity;
+        UnitsPerCarton = unitsPerCarton;
     }
 
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;
+
+    /// <summary>
+    /// Attaches a tag to this item. Re-attaching an already-attached tag is a no-op rather than an
+    /// error -- a tag is purely a labeling aid, and treating a duplicate attach as a failure would
+    /// be unnecessarily strict for that use case.
+    /// </summary>
+    public void AddTag(ItemTag tag)
+    {
+        if (_tags.All(t => t.Id != tag.Id))
+            _tags.Add(tag);
+    }
+
+    public void RemoveTag(Guid tagId) => _tags.RemoveAll(t => t.Id == tagId);
 }

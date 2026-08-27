@@ -72,3 +72,15 @@ export const ENCOUNTER_DISPOSITION_OPTIONS: EncounterDispositionType[] = [
   'Expired',
   'Other',
 ];
+
+export interface OpenEncounterBoardItem {
+  id: string;
+  patientId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  mrn: string;
+  encounterType: string;
+  reason: string;
+  facility: string;
+  startedAt: string;
+}

@@ -3,6 +3,7 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Suppliers.Commands.CreateSupplier;
 using GreenLand.Application.Features.Inventory.Suppliers.Commands.SetSupplierActive;
 using GreenLand.Application.Features.Inventory.Suppliers.Commands.UpdateSupplier;
+using GreenLand.Application.Features.Inventory.Suppliers.Queries.GetSupplierScorecard;
 using GreenLand.Application.Features.Inventory.Suppliers.Queries.ListSuppliers;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -66,6 +67,21 @@ public sealed class SuppliersController(ISender sender) : ControllerBase
     public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new SetSupplierActiveCommand(id, request.IsActive), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Computes this supplier's data-derived scorecard: delivery timeliness, order fulfillment
+    /// completeness, and price consistency, each computed live from purchase order/goods receipt
+    /// history. Any criterion with no computable data is flagged HasSufficientData=false rather than
+    /// shown as a fabricated score.
+    /// </summary>
+    [HttpGet("{id:guid}/scorecard")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> GetScorecard(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetSupplierScorecardQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 }

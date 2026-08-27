@@ -8,5 +8,6 @@ public sealed class CreateUnitOfMeasureCommandValidator : AbstractValidator<Crea
     {
         RuleFor(x => x.Code).NotEmpty().MaximumLength(16);
         RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.ArabicName).MaximumLength(100);
     }
 }

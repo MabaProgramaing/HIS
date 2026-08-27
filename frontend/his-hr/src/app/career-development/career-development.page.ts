@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TableModule } from 'primeng/table';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +15,7 @@ import { CareerDevelopmentService } from './career-development.service';
 @Component({
   selector: 'his-hr-career-development-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, TableModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,26 +30,35 @@ import { CareerDevelopmentService } from './career-development.service';
             <h2 class="master-data-page__card-title">New Development Plan</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="career-employee-id">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="career-employee-id"
+                  formControlName="employeeId"
+                  [options]="employeeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
               <gl-input label="Career Goal" formControlName="careerGoal" [required]="true" />
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="career-target-position-id">
                 Target Position (optional)
-                <select class="master-data-page__select" formControlName="targetPositionId">
-                  <option [ngValue]="null">— (none)</option>
-                  @for (p of positions(); track p.id) {
-                    <option [ngValue]="p.id">{{ p.code }} — {{ p.jobName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="career-target-position-id"
+                  formControlName="targetPositionId"
+                  [options]="positionOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="— (none)"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
               <gl-input label="Notes" formControlName="notes" placeholder="optional" />
@@ -61,30 +72,25 @@ import { CareerDevelopmentService } from './career-development.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Plans</h2>
 
-            @if (plans().length === 0) {
-              <p class="master-data-page__empty">No development plans yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Career Goal</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (p of plans(); track p.id) {
-                      <tr (click)="open(p)" class="master-data-page__row">
-                        <td>{{ p.employeeName }}</td>
-                        <td>{{ p.careerGoal }}</td>
-                        <td>{{ p.status }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="plans()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Career Goal</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-p>
+                <tr (click)="open(p)" class="master-data-page__row">
+                  <td>{{ p.employeeName }}</td>
+                  <td>{{ p.careerGoal }}</td>
+                  <td>{{ p.status }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="3" class="master-data-page__empty">No development plans yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -101,7 +107,9 @@ export class CareerDevelopmentPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly positions = signal<Position[]>([]);
+  protected readonly positionOptions = computed(() => this.positions().map((x) => ({ label: `${x.code} — ${x.jobName}`, value: x.id })));
   protected readonly plans = signal<CareerDevelopmentPlan[]>([]);
   protected readonly creating = signal(false);
 

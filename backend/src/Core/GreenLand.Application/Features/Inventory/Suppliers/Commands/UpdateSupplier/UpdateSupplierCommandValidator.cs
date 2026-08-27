@@ -10,5 +10,6 @@ public sealed class UpdateSupplierCommandValidator : AbstractValidator<UpdateSup
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
         RuleFor(x => x.ContactEmail).MaximumLength(200).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.ContactEmail));
         RuleFor(x => x.ContactPhone).MaximumLength(50);
+        RuleFor(x => x.ArabicName).MaximumLength(300);
     }
 }

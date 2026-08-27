@@ -21,7 +21,7 @@ public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbCo
     {
         var itemsWithThreshold = await dbContext.Items.AsNoTracking()
             .Where(i => i.IsActive && i.MinQuantity != null)
-            .Select(i => new { i.Id, i.Code, i.Name, MinQuantity = i.MinQuantity!.Value })
+            .Select(i => new { i.Id, i.Code, i.Name, i.ArabicName, MinQuantity = i.MinQuantity!.Value })
             .ToListAsync(cancellationToken);
 
         if (itemsWithThreshold.Count == 0)
@@ -35,7 +35,7 @@ public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbCo
             warehousesQuery = warehousesQuery.Where(w => w.Id == request.WarehouseId);
 
         var warehouses = await warehousesQuery
-            .Select(w => new { w.Id, w.Code, w.Name })
+            .Select(w => new { w.Id, w.Code, w.Name, w.ArabicName })
             .ToDictionaryAsync(w => w.Id, cancellationToken);
 
         var warehouseIds = warehouses.Keys.ToList();
@@ -90,7 +90,7 @@ public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbCo
 
         var suppliersById = await dbContext.Suppliers.AsNoTracking()
             .Where(s => supplierIds.Contains(s.Id))
-            .Select(s => new { s.Id, s.Name })
+            .Select(s => new { s.Id, s.Name, s.ArabicName })
             .ToDictionaryAsync(s => s.Id, cancellationToken);
 
         var lines = shortageScopes.Select(scope =>
@@ -115,6 +115,7 @@ public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbCo
                 .Select((s, index) => new SuggestedSupplierDto(
                     s.SupplierId,
                     suppliersById[s.SupplierId].Name,
+                    suppliersById[s.SupplierId].ArabicName,
                     s.LastOrderedAt,
                     s.OrderCount,
                     s.TotalQuantityOrdered,
@@ -125,9 +126,11 @@ public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbCo
                 item.Id,
                 item.Code,
                 item.Name,
+                item.ArabicName,
                 warehouse.Id,
                 warehouse.Code,
                 warehouse.Name,
+                warehouse.ArabicName,
                 scope.QuantityOnHand,
                 item.MinQuantity,
                 shortageQuantity,

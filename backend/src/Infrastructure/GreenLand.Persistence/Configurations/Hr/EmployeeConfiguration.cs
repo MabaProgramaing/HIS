@@ -51,9 +51,11 @@ public sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
 
         builder.HasOne<Position>().WithMany().HasForeignKey(e => e.CurrentPositionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Employee>().WithMany().HasForeignKey(e => e.CurrentManagerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<GreenLand.Domain.Entities.Shared.AppUser>().WithMany().HasForeignKey(e => e.AppUserId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(e => e.EmployeeNumber).IsUnique();
         builder.HasIndex(e => e.NationalId).IsUnique().HasFilter("\"NationalId\" IS NOT NULL");
+        builder.HasIndex(e => e.AppUserId).IsUnique().HasFilter("\"AppUserId\" IS NOT NULL");
         builder.HasIndex(e => e.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }

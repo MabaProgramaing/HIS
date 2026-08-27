@@ -1,7 +1,8 @@
 # GreenLand HIS -- Frontend
 
 Nx monorepo: one Angular app per module (`his-shell`, `his-emr`, `his-billing`, `his-pharmacy`,
-`his-lab`, `his-inventory`, `his-hr`) plus the shared library `his-shared` every app builds on.
+`his-lab`, `his-inventory`, `his-hr`, `his-workflow`) plus the shared library `his-shared` every
+app builds on.
 
 ## Local development
 

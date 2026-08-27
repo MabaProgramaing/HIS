@@ -24,7 +24,7 @@ public sealed class ListWarehouseLocationsQueryHandler(IApplicationDbContext dbC
 
         var locations = await query
             .OrderBy(l => l.Name)
-            .Select(l => new WarehouseLocationDto(l.Id, l.WarehouseId, l.Code, l.Name, l.IsActive))
+            .Select(l => new WarehouseLocationDto(l.Id, l.WarehouseId, l.Code, l.Name, l.ArabicName, l.IsActive))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<WarehouseLocationDto>>(locations);

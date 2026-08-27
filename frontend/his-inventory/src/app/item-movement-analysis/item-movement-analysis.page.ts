@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -12,13 +13,6 @@ import { LedgerService } from '../ledger/ledger.service';
 
 const MONTH_LABELS = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
-const PERIOD_OPTIONS = [
-  { label: '3 months', value: 3 },
-  { label: '6 months', value: 6 },
-  { label: '12 months', value: 12 },
-  { label: '24 months', value: 24 },
 ];
 
 @Component({
@@ -33,6 +27,8 @@ const PERIOD_OPTIONS = [
     ButtonModule,
     SelectModule,
     TableModule,
+    TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -45,16 +41,16 @@ const PERIOD_OPTIONS = [
           severity="secondary"
           [text]="true"
           icon="pi pi-arrow-left"
-          label="Back to Items"
+          [label]="'items.form.backToItems' | translate"
           routerLink="/items"
         />
 
         @if (analysis(); as analysis) {
           <header class="item-movement-analysis__header">
             <div>
-              <h1>{{ analysis.itemCode }} — {{ analysis.itemName }}</h1>
+              <h1>{{ analysis.itemCode }} — {{ analysis.itemName | localizedName: analysis.itemArabicName }}</h1>
               <p class="item-movement-analysis__subtitle">
-                Demand and stock movement analysis over the last {{ analysis.monthsAnalyzed }} months.
+                {{ 'itemMovementAnalysis.subtitlePrefix' | translate }} {{ analysis.monthsAnalyzed }} {{ 'itemMovementAnalysis.subtitleSuffix' | translate }}
               </p>
             </div>
             <p-select
@@ -70,14 +66,14 @@ const PERIOD_OPTIONS = [
             <div class="inventory-kpi-card inventory-kpi-card--success">
               <span class="inventory-kpi-card__label">
                 <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-                Current Stock
+                {{ 'itemMovementAnalysis.currentStock' | translate }}
               </span>
               <span class="inventory-kpi-card__value">{{ analysis.currentStockOnHand }}</span>
             </div>
             <div class="inventory-kpi-card">
               <span class="inventory-kpi-card__label">
                 <span class="inventory-kpi-card__icon"><i class="pi pi-calendar" aria-hidden="true"></i></span>
-                Days of Stock Remaining
+                {{ 'itemMovementAnalysis.daysOfStockRemaining' | translate }}
               </span>
               <span class="inventory-kpi-card__value">
                 {{ analysis.daysOfStockRemaining !== null ? (analysis.daysOfStockRemaining | number: '1.0-0') : '—' }}
@@ -86,7 +82,7 @@ const PERIOD_OPTIONS = [
             <div class="inventory-kpi-card">
               <span class="inventory-kpi-card__label">
                 <span class="inventory-kpi-card__icon"><i class="pi pi-sync" aria-hidden="true"></i></span>
-                Turnover Rate
+                {{ 'itemMovementAnalysis.turnoverRate' | translate }}
               </span>
               <span class="inventory-kpi-card__value">{{ analysis.turnoverRate | number: '1.1-1' }}×</span>
             </div>
@@ -104,7 +100,7 @@ const PERIOD_OPTIONS = [
                     aria-hidden="true"
                   ></i>
                 </span>
-                Issue Trend vs. Prior Period
+                {{ 'itemMovementAnalysis.issueTrendVsPrior' | translate }}
               </span>
               <span class="inventory-kpi-card__value">
                 {{ analysis.periodOverPeriodIssueTrendPercent > 0 ? '+' : '' }}{{ analysis.periodOverPeriodIssueTrendPercent | number: '1.0-0' }}%
@@ -114,11 +110,11 @@ const PERIOD_OPTIONS = [
 
           <div class="item-movement-analysis__card">
             <div class="item-movement-analysis__card-header">
-              <span class="item-movement-analysis__card-title">Monthly Movement</span>
+              <span class="item-movement-analysis__card-title">{{ 'itemMovementAnalysis.monthlyMovement' | translate }}</span>
               @if (analysis.peakIssueMonth !== null) {
                 <span class="item-movement-analysis__peak">
-                  Peak issue month: {{ monthLabel(analysis.peakIssueMonth) }} {{ analysis.peakIssueYear }}
-                  ({{ analysis.peakIssueQuantity }} issued)
+                  {{ 'itemMovementAnalysis.peakIssueMonth' | translate }}: {{ monthLabel(analysis.peakIssueMonth) }} {{ analysis.peakIssueYear }}
+                  ({{ analysis.peakIssueQuantity }} {{ 'itemMovementAnalysis.issued' | translate }})
                 </span>
               }
             </div>
@@ -138,32 +134,32 @@ const PERIOD_OPTIONS = [
             <div class="item-movement-analysis__legend">
               <span class="item-movement-analysis__legend-item">
                 <span class="item-movement-analysis__legend-swatch item-movement-analysis__legend-swatch--received"></span>
-                Received
+                {{ 'itemMovementAnalysis.received' | translate }}
               </span>
               <span class="item-movement-analysis__legend-item">
                 <span class="item-movement-analysis__legend-swatch item-movement-analysis__legend-swatch--issued"></span>
-                Issued
+                {{ 'itemMovementAnalysis.issued' | translate }}
               </span>
             </div>
           </div>
 
           <div class="item-movement-analysis__card">
             <div class="item-movement-analysis__card-header">
-              <span class="item-movement-analysis__card-title">Stock by Warehouse</span>
+              <span class="item-movement-analysis__card-title">{{ 'itemMovementAnalysis.stockByWarehouse' | translate }}</span>
             </div>
 
             <p-table [value]="analysis.warehouseBreakdown" dataKey="warehouseId" styleClass="inventory-table">
               <ng-template #header>
                 <tr>
-                  <th>Warehouse</th>
-                  <th class="item-movement-analysis__qty-col">On Hand</th>
-                  <th class="item-movement-analysis__qty-col">Received (period)</th>
-                  <th class="item-movement-analysis__qty-col">Issued (period)</th>
+                  <th>{{ 'common.warehouse' | translate }}</th>
+                  <th class="item-movement-analysis__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
+                  <th class="item-movement-analysis__qty-col">{{ 'itemMovementAnalysis.receivedPeriod' | translate }}</th>
+                  <th class="item-movement-analysis__qty-col">{{ 'itemMovementAnalysis.issuedPeriod' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-warehouse>
                 <tr>
-                  <td>{{ warehouse.warehouseCode }} — {{ warehouse.warehouseName }}</td>
+                  <td>{{ warehouse.warehouseCode }} — {{ warehouse.warehouseName | localizedName: warehouse.warehouseArabicName }}</td>
                   <td class="item-movement-analysis__qty-col">{{ warehouse.quantityOnHand }}</td>
                   <td class="item-movement-analysis__qty-col">{{ warehouse.periodReceived }}</td>
                   <td class="item-movement-analysis__qty-col">{{ warehouse.periodIssued }}</td>
@@ -174,8 +170,8 @@ const PERIOD_OPTIONS = [
                   <td colspan="4">
                     <div class="inventory-empty">
                       <span class="inventory-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
-                      <p class="inventory-empty__title">No warehouse activity</p>
-                      <p class="inventory-empty__subtitle">This item has no recorded stock movement yet.</p>
+                      <p class="inventory-empty__title">{{ 'itemMovementAnalysis.emptyTitle' | translate }}</p>
+                      <p class="inventory-empty__subtitle">{{ 'itemMovementAnalysis.emptySubtitle' | translate }}</p>
                     </div>
                   </td>
                 </tr>
@@ -183,7 +179,7 @@ const PERIOD_OPTIONS = [
             </p-table>
           </div>
         } @else if (loading()) {
-          <p class="item-movement-analysis__loading">Loading...</p>
+          <p class="item-movement-analysis__loading">{{ 'common.loading' | translate }}</p>
         }
       </div>
     </gl-app-shell-layout>
@@ -194,8 +190,14 @@ export class ItemMovementAnalysisPage {
   private readonly ledgerService = inject(LedgerService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly periodOptions = PERIOD_OPTIONS;
+  protected readonly periodOptions = [
+    { label: `3 ${this.translate.instant('itemMovementAnalysis.months')}`, value: 3 },
+    { label: `6 ${this.translate.instant('itemMovementAnalysis.months')}`, value: 6 },
+    { label: `12 ${this.translate.instant('itemMovementAnalysis.months')}`, value: 12 },
+    { label: `24 ${this.translate.instant('itemMovementAnalysis.months')}`, value: 24 },
+  ];
   protected readonly analysis = signal<ItemMovementAnalysis | null>(null);
   protected readonly loading = signal(false);
   protected readonly monthsBack = signal(12);
@@ -229,7 +231,10 @@ export class ItemMovementAnalysisPage {
   }
 
   protected barTooltip(month: MonthlyMovement): string {
-    return `${this.monthLabel(month.month)} ${month.year}: received ${month.receivedQuantity}, issued ${month.issuedQuantity}, balance ${month.endOfMonthBalance}`;
+    const received = this.translate.instant('itemMovementAnalysis.tooltipReceived');
+    const issued = this.translate.instant('itemMovementAnalysis.tooltipIssued');
+    const balance = this.translate.instant('itemMovementAnalysis.tooltipBalance');
+    return `${this.monthLabel(month.month)} ${month.year}: ${received} ${month.receivedQuantity}, ${issued} ${month.issuedQuantity}, ${balance} ${month.endOfMonthBalance}`;
   }
 
   protected onPeriodChange(monthsBack: number): void {
@@ -249,7 +254,7 @@ export class ItemMovementAnalysisPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load item movement analysis.');
+        this.toastService.error(this.translate.instant('itemMovementAnalysis.loadError'));
         this.loading.set(false);
       },
     });

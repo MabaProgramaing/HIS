@@ -1,7 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +18,19 @@ type PrivilegesTab = 'catalog' | 'requests';
 @Component({
   selector: 'his-hr-privileges-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    TableModule,
+    TabsModule,
+    TagModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,14 +40,12 @@ type PrivilegesTab = 'catalog' | 'requests';
       <div class="master-data-page">
         <h1>Clinical Privileging</h1>
 
-        <div class="master-data-page__tabs" role="tablist">
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'catalog'" (click)="activeTab.set('catalog')">
-            Privilege Catalog
-          </button>
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'requests'" (click)="activeTab.set('requests')">
-            Privilege Requests
-          </button>
-        </div>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+          <p-tablist>
+            <p-tab value="catalog">Privilege Catalog</p-tab>
+            <p-tab value="requests">Privilege Requests</p-tab>
+          </p-tablist>
+        </p-tabs>
 
         @if (activeTab() === 'catalog') {
           <div class="master-data-page__grid">
@@ -41,14 +56,18 @@ type PrivilegesTab = 'catalog' | 'requests';
                 <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. APPY" />
                 <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. Perform appendectomy" />
                 <gl-input label="Specialty" formControlName="specialty" />
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="privilege-credential-category">
                   Required Credential Category
-                  <select class="master-data-page__select" formControlName="requiredCredentialCategory">
-                    <option [ngValue]="null">— (none)</option>
-                    @for (c of credentialCategories; track c.value) {
-                      <option [ngValue]="c.value">{{ c.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="privilege-credential-category"
+                    formControlName="requiredCredentialCategory"
+                    [options]="credentialCategories"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="— (none)"
+                    [showClear]="true"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Description" formControlName="description" />
                 <div class="master-data-page__form-actions">
@@ -62,44 +81,44 @@ type PrivilegesTab = 'catalog' | 'requests';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Privilege Catalog</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveCatalog()" (change)="toggleShowInactiveCatalog()" />
+                <label class="master-data-page__toggle" for="privilege-catalog-show-inactive">
+                  <p-checkbox
+                    inputId="privilege-catalog-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactiveCatalog()"
+                    (onChange)="toggleShowInactiveCatalog()"
+                  />
                   Show inactive
                 </label>
               </div>
 
-              @if (catalog().length === 0) {
-                <p class="master-data-page__empty">No privileges defined yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name</th>
-                        <th>Specialty</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (p of catalog(); track p.id) {
-                        <tr>
-                          <td class="master-data-page__code">{{ p.code }}</td>
-                          <td>{{ p.name }}</td>
-                          <td>{{ p.specialty ?? '—' }}</td>
-                          <td>{{ p.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleCatalogActive(p)">
-                              {{ p.isActive ? 'Deactivate' : 'Activate' }}
-                            </gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="catalog()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Specialty</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-p>
+                  <tr>
+                    <td class="master-data-page__code">{{ p.code }}</td>
+                    <td>{{ p.name }}</td>
+                    <td>{{ p.specialty ?? '—' }}</td>
+                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="p.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="toggleCatalogActive(p)">
+                        {{ p.isActive ? 'Deactivate' : 'Activate' }}
+                      </gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="5" class="master-data-page__empty">No privileges defined yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
@@ -110,31 +129,42 @@ type PrivilegesTab = 'catalog' | 'requests';
               <h2 class="master-data-page__card-title">New Privilege Request</h2>
 
               <form [formGroup]="requestForm" (ngSubmit)="createRequest()" class="master-data-page__form">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="privilege-request-employee">
                   Employee <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="employeeId">
-                    <option [ngValue]="null">Select employee...</option>
-                    @for (employee of employees(); track employee.id) {
-                      <option [ngValue]="employee.id">{{ employee.fullName }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="privilege-request-employee"
+                    formControlName="employeeId"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    placeholder="Select employee..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="privilege-request-privilege">
                   Privilege <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="clinicalPrivilegeId">
-                    <option [ngValue]="null">Select privilege...</option>
-                    @for (p of activeCatalog(); track p.id) {
-                      <option [ngValue]="p.id">{{ p.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="privilege-request-privilege"
+                    formControlName="clinicalPrivilegeId"
+                    [options]="activeCatalog()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="Select privilege..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="privilege-request-type">
                   Type <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="privilegeType">
-                    @for (t of privilegeTypes; track t.value) {
-                      <option [ngValue]="t.value">{{ t.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="privilege-request-type"
+                    formControlName="privilegeType"
+                    [options]="privilegeTypes"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Justification" formControlName="justification" [required]="true" />
                 <gl-input label="Supporting Evidence" formControlName="supportingEvidence" />
@@ -149,34 +179,29 @@ type PrivilegesTab = 'catalog' | 'requests';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">Privilege Requests</h2>
 
-              @if (requests().length === 0) {
-                <p class="master-data-page__empty">No privilege requests yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Employee</th>
-                        <th>Privilege</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th>Stage</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (r of requests(); track r.id) {
-                        <tr (click)="openRequest(r)" class="master-data-page__row">
-                          <td>{{ r.employeeName }}</td>
-                          <td>{{ r.clinicalPrivilegeName }}</td>
-                          <td>{{ r.privilegeType }}</td>
-                          <td>{{ r.status }}</td>
-                          <td>{{ r.currentApprovalStage ?? '—' }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="requests()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Privilege</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Stage</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-r>
+                  <tr (click)="openRequest(r)" class="master-data-page__row">
+                    <td>{{ r.employeeName }}</td>
+                    <td>{{ r.clinicalPrivilegeName }}</td>
+                    <td>{{ r.privilegeType }}</td>
+                    <td>{{ r.status }}</td>
+                    <td>{{ r.currentApprovalStage ?? '—' }}</td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="5" class="master-data-page__empty">No privilege requests yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
@@ -192,10 +217,11 @@ export class PrivilegesPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly credentialCategories = CREDENTIAL_CATEGORIES;
-  protected readonly privilegeTypes = PRIVILEGE_TYPES;
+  protected readonly credentialCategories = [...CREDENTIAL_CATEGORIES];
+  protected readonly privilegeTypes = [...PRIVILEGE_TYPES];
   protected readonly activeTab = signal<PrivilegesTab>('catalog');
   protected readonly catalog = signal<ClinicalPrivilege[]>([]);
+  protected readonly activeCatalog = computed(() => this.catalog().filter((p) => p.isActive));
   protected readonly requests = signal<PrivilegeRequest[]>([]);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly showInactiveCatalog = signal(false);
@@ -218,8 +244,10 @@ export class PrivilegesPage {
     supportingEvidence: [null as string | null],
   });
 
-  protected get activeCatalog(): () => ClinicalPrivilege[] {
-    return () => this.catalog().filter((p) => p.isActive);
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as PrivilegesTab);
+    }
   }
 
   constructor() {

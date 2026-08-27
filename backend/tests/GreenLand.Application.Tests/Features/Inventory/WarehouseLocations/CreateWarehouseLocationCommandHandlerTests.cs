@@ -43,6 +43,32 @@ public class CreateWarehouseLocationCommandHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_WithArabicName_PersistsIt()
+    {
+        var command = new CreateWarehouseLocationCommand(_warehouseId, "LOC2", "Location Two", " موقع اثنان ");
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var location = await _fixture.DbContext.WarehouseLocations.FindAsync(result.Value);
+        Assert.Equal("موقع اثنان", location!.ArabicName);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutArabicName_PersistsNull()
+    {
+        var command = new CreateWarehouseLocationCommand(_warehouseId, "LOC3", "Location Three");
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var location = await _fixture.DbContext.WarehouseLocations.FindAsync(result.Value);
+        Assert.Null(location!.ArabicName);
+    }
+
+    [Fact]
     public async Task Handle_NonExistentWarehouse_FailsValidation()
     {
         var command = new CreateWarehouseLocationCommand(Guid.NewGuid(), "LOC1", "Location One");

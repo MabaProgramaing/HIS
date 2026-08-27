@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +14,7 @@ import { RequisitionService } from './requisition.service';
 @Component({
   selector: 'his-hr-requisition-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -56,14 +57,19 @@ import { RequisitionService } from './requisition.service';
           <div class="contract-form__card contract-form__actions-card">
             <div class="contract-form__section-title">Approval Decision ({{ currentApprovalStage() }} stage)</div>
             <div class="contract-form__row">
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="requisition-approver">
                 Approver <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" [(ngModel)]="approverIdInput" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select approver...</option>
-                  @for (employee of employees(); track employee.id) {
-                    <option [ngValue]="employee.id">{{ employee.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="requisition-approver"
+                  [(ngModel)]="approverIdInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select approver..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
               <gl-input label="Comments" [(ngModel)]="approvalCommentsInput" [ngModelOptions]="{ standalone: true }" />
             </div>
@@ -93,36 +99,47 @@ import { RequisitionService } from './requisition.service';
             <div class="contract-form__section-title">Position</div>
 
             <div class="contract-form__row">
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="requisition-position">
                 Vacant Position <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="positionId">
-                  <option [ngValue]="null">Select position...</option>
-                  @for (position of positions(); track position.id) {
-                    <option [ngValue]="position.id">{{ position.code }} ({{ position.jobName }})</option>
-                  }
-                </select>
+                <p-select
+                  inputId="requisition-position"
+                  formControlName="positionId"
+                  [options]="positionOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select position..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
               <gl-input label="Requisition Number" formControlName="requisitionNumber" [required]="true" />
             </div>
 
             <div class="contract-form__row">
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="requisition-type">
                 Type <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="requisitionType">
-                  @for (type of requisitionTypes; track type.value) {
-                    <option [ngValue]="type.value">{{ type.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="requisition-type"
+                  formControlName="requisitionType"
+                  [options]="requisitionTypes"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
               @if (form.controls.requisitionType.value === 2) {
-                <label class="contract-form__field">
+                <label class="contract-form__field" for="requisition-replacement-employee">
                   Replacement Employee <span class="contract-form__required" aria-hidden="true">*</span>
-                  <select class="contract-form__select" formControlName="replacementEmployeeId">
-                    <option [ngValue]="null">Select employee...</option>
-                    @for (employee of employees(); track employee.id) {
-                      <option [ngValue]="employee.id">{{ employee.fullName }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="requisition-replacement-employee"
+                    formControlName="replacementEmployeeId"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    placeholder="Select employee..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
               }
             </div>
@@ -132,23 +149,32 @@ import { RequisitionService } from './requisition.service';
             <gl-input label="Justification" formControlName="justification" [required]="true" />
 
             <div class="contract-form__row">
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="requisition-hiring-manager">
                 Hiring Manager <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="hiringManagerId">
-                  <option [ngValue]="null">Select hiring manager...</option>
-                  @for (employee of employees(); track employee.id) {
-                    <option [ngValue]="employee.id">{{ employee.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="requisition-hiring-manager"
+                  formControlName="hiringManagerId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select hiring manager..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="requisition-recruiter">
                 Recruiter
-                <select class="contract-form__select" formControlName="recruiterId">
-                  <option [ngValue]="null">— (unassigned)</option>
-                  @for (employee of employees(); track employee.id) {
-                    <option [ngValue]="employee.id">{{ employee.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="requisition-recruiter"
+                  formControlName="recruiterId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="— (unassigned)"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
             </div>
 
@@ -156,24 +182,30 @@ import { RequisitionService } from './requisition.service';
 
             <div class="contract-form__row">
               <gl-input label="Vacancy Count" type="number" formControlName="vacancyCount" [required]="true" />
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="requisition-priority">
                 Priority <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="priority">
-                  @for (p of priorities; track p.value) {
-                    <option [ngValue]="p.value">{{ p.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="requisition-priority"
+                  formControlName="priority"
+                  [options]="priorities"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
             </div>
 
             <div class="contract-form__row">
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="requisition-channel">
                 Recruitment Channel <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="recruitmentChannel">
-                  @for (c of channels; track c.value) {
-                    <option [ngValue]="c.value">{{ c.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="requisition-channel"
+                  formControlName="recruitmentChannel"
+                  [options]="channels"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
               <gl-input label="Required Hire Date" type="text" placeholder="YYYY-MM-DD (optional)" formControlName="requiredHireDate" />
             </div>
@@ -206,11 +238,12 @@ export class RequisitionFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly requisitionTypes = REQUISITION_TYPES;
-  protected readonly priorities = REQUISITION_PRIORITIES;
-  protected readonly channels = RECRUITMENT_CHANNELS;
+  protected readonly requisitionTypes = [...REQUISITION_TYPES];
+  protected readonly priorities = [...REQUISITION_PRIORITIES];
+  protected readonly channels = [...RECRUITMENT_CHANNELS];
   protected readonly employees = signal<Employee[]>([]);
   protected readonly positions = signal<Position[]>([]);
+  protected readonly positionOptions = computed(() => this.positions().map((p) => ({ label: `${p.code} (${p.jobName})`, value: p.id })));
   protected readonly approvals = signal<RequisitionApproval[]>([]);
   protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);

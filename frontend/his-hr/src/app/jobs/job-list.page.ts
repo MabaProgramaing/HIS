@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { FormsModule } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { JobFamily } from '../job-master-data/job-master-data.models';
 import { JobMasterDataService } from '../job-master-data/job-master-data.service';
@@ -13,7 +16,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-job-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, SelectModule, TableModule, TagModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -34,49 +37,47 @@ const PAGE_SIZE = 20;
             (ngModelChange)="onSearchChange($event)"
           />
 
-          <label class="job-list__field">
+          <label class="job-list__field" for="job-family-filter">
             Job Family
-            <select class="job-list__select" [ngModel]="jobFamilyId()" (ngModelChange)="onJobFamilyChange($event)">
-              <option [ngValue]="null">All job families</option>
-              @for (family of jobFamilies(); track family.id) {
-                <option [ngValue]="family.id">{{ family.name }}</option>
-              }
-            </select>
+            <p-select
+              inputId="job-family-filter"
+              [options]="jobFamilies()"
+              optionLabel="name"
+              optionValue="id"
+              [ngModel]="jobFamilyId()"
+              (ngModelChange)="onJobFamilyChange($event)"
+              placeholder="All job families"
+              [showClear]="true"
+              fluid
+            />
           </label>
         </div>
 
-        <div class="job-list__table-wrap">
-          <table class="job-list__table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Job Family</th>
-                <th>Grade</th>
-                <th>Risk</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (loading()) {
-                <tr><td colspan="6" class="job-list__loading">Loading...</td></tr>
-              } @else if (jobs().length === 0) {
-                <tr><td colspan="6" class="job-list__loading">No jobs found.</td></tr>
-              } @else {
-                @for (job of jobs(); track job.id) {
-                  <tr (click)="edit(job)" class="job-list__row">
-                    <td class="job-list__code">{{ job.code }}</td>
-                    <td>{{ job.name }}</td>
-                    <td>{{ job.jobFamilyName }}</td>
-                    <td>{{ job.jobGradeName || '—' }}</td>
-                    <td>{{ job.riskClassification }}</td>
-                    <td>{{ job.isActive ? 'Active' : 'Inactive' }}</td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
+        <p-table [value]="jobs()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>Job Family</th>
+              <th>Grade</th>
+              <th>Risk</th>
+              <th>Status</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-job>
+            <tr (click)="edit(job)" class="job-list__row">
+              <td class="job-list__code">{{ job.code }}</td>
+              <td>{{ job.name }}</td>
+              <td>{{ job.jobFamilyName }}</td>
+              <td>{{ job.jobGradeName || '—' }}</td>
+              <td>{{ job.riskClassification }}</td>
+              <td><p-tag [severity]="job.isActive ? 'success' : 'secondary'" [value]="job.isActive ? 'Active' : 'Inactive'" /></td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="6" class="job-list__loading">No jobs found.</td></tr>
+          </ng-template>
+        </p-table>
 
         @if (totalCount() > 0) {
           <div class="job-list__pager">
@@ -121,8 +122,8 @@ export class JobListPage {
     }, 300);
   }
 
-  protected onJobFamilyChange(value: string | null): void {
-    this.jobFamilyId.set(value);
+  protected onJobFamilyChange(value: string | null | undefined): void {
+    this.jobFamilyId.set(value ?? null);
     this.pageNumber.set(1);
     this.load();
   }

@@ -1,7 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreatePurchaseOrderRequest, PurchaseOrder, PurchaseOrderStatus, PurchaseOrderSummary } from './purchase-order.models';
+import {
+  AddPurchaseOrderLineRequest,
+  CreatePurchaseOrderRequest,
+  PurchaseOrder,
+  PurchaseOrderStatus,
+  PurchaseOrderSummary,
+  UpdatePurchaseOrderLineRequest,
+  UpdatePurchaseOrderRequest,
+} from './purchase-order.models';
 
 @Injectable({ providedIn: 'root' })
 export class PurchaseOrderService {
@@ -41,5 +49,24 @@ export class PurchaseOrderService {
 
   cancel(id: string, idempotencyKey: string): Observable<void> {
     return this.apiClient.post<void>(`/inventory/purchase-orders/${id}/cancel`, {}, idempotencyKey);
+  }
+
+  update(request: UpdatePurchaseOrderRequest): Observable<void> {
+    return this.apiClient.put<void>(`/inventory/purchase-orders/${request.id}`, request);
+  }
+
+  addLine(request: AddPurchaseOrderLineRequest): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/inventory/purchase-orders/${request.purchaseOrderId}/lines`, request);
+  }
+
+  updateLine(request: UpdatePurchaseOrderLineRequest): Observable<void> {
+    return this.apiClient.put<void>(
+      `/inventory/purchase-orders/${request.purchaseOrderId}/lines/${request.lineId}`,
+      request,
+    );
+  }
+
+  removeLine(purchaseOrderId: string, lineId: string): Observable<void> {
+    return this.apiClient.delete<void>(`/inventory/purchase-orders/${purchaseOrderId}/lines/${lineId}`);
   }
 }

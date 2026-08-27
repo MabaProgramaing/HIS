@@ -18,15 +18,10 @@
   @include page.page-subtitle;
 }
 
-.warehouse-page__grid {
-  display: grid;
-  grid-template-columns: minmax(16rem, 20rem) 1fr;
-  gap: var(--gl-space-6);
-  align-items: start;
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
+.warehouse-page__location-header {
+  display: flex;
+  justify-content: flex-end;
+  margin: var(--gl-space-6) 0 var(--gl-space-4);
 }
 
 .warehouse-page__card-title {
@@ -70,11 +65,34 @@
 
 .warehouse-page__required {
   color: var(--gl-color-danger);
-  margin-left: 0.15em;
+  margin-inline-start: 0.15em;
 }
 
 .warehouse-page__form-actions {
   @include layout.form-actions;
+}
+
+.warehouse-page__section-title {
+  font-size: var(--gl-font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--gl-color-text-muted);
+}
+
+.warehouse-page__grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gl-space-3);
+
+  .warehouse-page__field--span-2 {
+    grid-column: 1 / -1;
+  }
+
+  .warehouse-page__field--checkbox {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--gl-space-2);
+  }
 }
 
 .warehouse-page__list {

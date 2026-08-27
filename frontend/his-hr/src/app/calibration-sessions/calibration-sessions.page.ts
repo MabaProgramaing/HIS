@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -17,7 +19,7 @@ import { CalibrationSessionService } from './calibration-sessions.service';
 @Component({
   selector: 'his-hr-calibration-sessions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -32,46 +34,61 @@ import { CalibrationSessionService } from './calibration-sessions.service';
             <h2 class="master-data-page__card-title">New Calibration Session</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="calibration-cycle-id">
                 Review Cycle <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="cycleId">
-                  <option [ngValue]="null">Select cycle...</option>
-                  @for (c of cycles(); track c.id) {
-                    <option [ngValue]="c.id">{{ c.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="calibration-cycle-id"
+                  formControlName="cycleId"
+                  [options]="cycles()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select cycle..."
+                  fluid
+                />
               </label>
 
               <gl-input label="Name" formControlName="name" [required]="true" />
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="calibration-calibrator-id">
                 Calibrator <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="calibratorId">
-                  <option [ngValue]="null">Select calibrator...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="calibration-calibrator-id"
+                  formControlName="calibratorId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select calibrator..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="calibration-facility-id">
                 Facility (blank = all facilities)
-                <select class="master-data-page__select" formControlName="facilityId">
-                  <option [ngValue]="null">All facilities</option>
-                  @for (f of facilities(); track f.id) {
-                    <option [ngValue]="f.id">{{ f.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="calibration-facility-id"
+                  formControlName="facilityId"
+                  [options]="facilities()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="All facilities"
+                  [showClear]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="calibration-org-unit-id">
                 Org Unit (blank = all org units)
-                <select class="master-data-page__select" formControlName="orgUnitId">
-                  <option [ngValue]="null">All org units</option>
-                  @for (u of orgUnits(); track u.id) {
-                    <option [ngValue]="u.id">{{ u.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="calibration-org-unit-id"
+                  formControlName="orgUnitId"
+                  [options]="orgUnits()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="All org units"
+                  [showClear]="true"
+                  fluid
+                />
               </label>
 
               <div class="master-data-page__form-actions">
@@ -83,32 +100,27 @@ import { CalibrationSessionService } from './calibration-sessions.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Sessions</h2>
 
-            @if (sessions().length === 0) {
-              <p class="master-data-page__empty">No calibration sessions yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Cycle</th>
-                      <th>Calibrator</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (s of sessions(); track s.id) {
-                      <tr (click)="open(s)" class="master-data-page__row">
-                        <td>{{ s.name }}</td>
-                        <td>{{ s.cycleName }}</td>
-                        <td>{{ s.calibratorName }}</td>
-                        <td>{{ s.status }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="sessions()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Name</th>
+                  <th>Cycle</th>
+                  <th>Calibrator</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-s>
+                <tr (click)="open(s)" class="master-data-page__row">
+                  <td>{{ s.name }}</td>
+                  <td>{{ s.cycleName }}</td>
+                  <td>{{ s.calibratorName }}</td>
+                  <td>{{ s.status }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="master-data-page__empty">No calibration sessions yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>

@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -19,17 +22,21 @@ import { SupplierService } from './supplier.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    RouterLink,
     FormsModule,
     ReactiveFormsModule,
     InventoryNavComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     TableModule,
     TagModule,
+    TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -40,52 +47,64 @@ import { SupplierService } from './supplier.service';
       <div class="supplier-page">
         <header class="supplier-page__header">
           <div>
-            <h1>Suppliers</h1>
-            <p class="supplier-page__subtitle">Manage supplier records used on purchase orders.</p>
+            <h1>{{ 'nav.suppliers' | translate }}</h1>
+            <p class="supplier-page__subtitle">{{ 'suppliers.list.subtitle' | translate }}</p>
           </div>
+          @if (permissionService.hasPermission('inventory:suppliers:write')) {
+            <p-button icon="pi pi-plus" [label]="'suppliers.list.newButton' | translate" (onClick)="openNewSupplierDialog()" />
+          }
         </header>
 
-        <div class="supplier-page__grid">
-          <p-card [header]="editingSupplierId() ? 'Edit Supplier' : 'New Supplier'">
-            <p class="supplier-page__hint">Suppliers are the vendors items are purchased from; they appear as choices when creating purchase orders.</p>
-            <form [formGroup]="form" (ngSubmit)="saveSupplier()" class="supplier-page__form">
-              @if (!editingSupplierId()) {
-                <label class="supplier-page__field">
-                  Code <span class="supplier-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="code" />
-                </label>
+        <p-dialog
+          [(visible)]="supplierDialogVisible"
+          (onHide)="cancelEditSupplier()"
+          [modal]="true"
+          [style]="{ width: '28rem' }"
+          [header]="(editingSupplierId() ? 'suppliers.list.editSupplier' : 'suppliers.list.newButton') | translate"
+        >
+          <p class="supplier-page__hint">{{ 'suppliers.list.dialogHint' | translate }}</p>
+          <form [formGroup]="form" (ngSubmit)="saveSupplier()" class="supplier-page__form">
+            @if (!editingSupplierId()) {
+              <label class="supplier-page__field">
+                {{ 'common.code' | translate }} <span class="supplier-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="code" />
+              </label>
+            }
+            <label class="supplier-page__field">
+              {{ 'common.name' | translate }} <span class="supplier-page__required" aria-hidden="true">*</span>
+              <input pInputText formControlName="name" />
+            </label>
+            <label class="supplier-page__field">
+              {{ 'items.form.nameArLabel' | translate }}
+              <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="اسم المورد" />
+            </label>
+            <label class="supplier-page__field">
+              {{ 'suppliers.list.contactEmail' | translate }}
+              <input pInputText type="email" formControlName="contactEmail" />
+            </label>
+            <label class="supplier-page__field">
+              {{ 'suppliers.list.contactPhone' | translate }}
+              <input pInputText formControlName="contactPhone" />
+            </label>
+
+            <div class="supplier-page__form-actions">
+              @if (editingSupplierId()) {
+                <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="supplierDialogVisible.set(false)" />
               }
-              <label class="supplier-page__field">
-                Name <span class="supplier-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
-              </label>
-              <label class="supplier-page__field">
-                Contact Email
-                <input pInputText type="email" formControlName="contactEmail" />
-              </label>
-              <label class="supplier-page__field">
-                Contact Phone
-                <input pInputText formControlName="contactPhone" />
-              </label>
+              <p-button
+                type="submit"
+                [loading]="creating()"
+                [disabled]="form.invalid"
+                [label]="(editingSupplierId() ? 'suppliers.list.saveChanges' : 'suppliers.list.addSupplier') | translate"
+              />
+            </div>
+          </form>
+        </p-dialog>
 
-              <div class="supplier-page__form-actions">
-                @if (editingSupplierId()) {
-                  <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelEditSupplier()" />
-                }
-                <p-button
-                  type="submit"
-                  [loading]="creating()"
-                  [disabled]="form.invalid"
-                  [label]="editingSupplierId() ? 'Save Changes' : 'Add Supplier'"
-                />
-              </div>
-            </form>
-          </p-card>
-
-          <p-card>
+        <p-card>
             <ng-template #header>
               <div class="supplier-page__card-header">
-                <span class="supplier-page__card-title">Suppliers</span>
+                <span class="supplier-page__card-title">{{ 'nav.suppliers' | translate }}</span>
                 <label class="supplier-page__toggle" for="supplier-show-inactive">
                   <p-checkbox
                     inputId="supplier-show-inactive"
@@ -93,7 +112,7 @@ import { SupplierService } from './supplier.service';
                     (ngModelChange)="toggleShowInactive()"
                     [binary]="true"
                   />
-                  Show inactive
+                  {{ 'suppliers.list.showInactive' | translate }}
                 </label>
               </div>
             </ng-template>
@@ -102,7 +121,7 @@ import { SupplierService } from './supplier.service';
               <p-inputicon styleClass="pi pi-search" />
               <input
                 pInputText
-                placeholder="Search suppliers..."
+                [placeholder]="'suppliers.list.searchPlaceholder' | translate"
                 [ngModel]="search()"
                 (ngModelChange)="onSearchChange($event)"
                 [ngModelOptions]="{ standalone: true }"
@@ -112,31 +131,43 @@ import { SupplierService } from './supplier.service';
             <p-table [value]="suppliers()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Phone</th>
-                  <th>Status</th>
-                  <th class="supplier-page__actions-col">Actions</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'suppliers.list.email' | translate }}</th>
+                  <th>{{ 'suppliers.list.phone' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th class="supplier-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-supplier>
                 <tr>
                   <td class="supplier-page__code">{{ supplier.code }}</td>
-                  <td>{{ supplier.name }}</td>
+                  <td>{{ supplier.name | localizedName: supplier.arabicName }}</td>
                   <td>{{ supplier.contactEmail || '—' }}</td>
                   <td>{{ supplier.contactPhone || '—' }}</td>
                   <td>
-                    <p-tag [severity]="supplier.isActive ? 'success' : 'secondary'" [value]="supplier.isActive ? 'Active' : 'Inactive'" />
+                    <p-tag
+                      [severity]="supplier.isActive ? 'success' : 'secondary'"
+                      [value]="supplier.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+                    />
                   </td>
                   <td class="supplier-page__actions-col">
-                    <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditSupplier(supplier)" />
                     <p-button
                       severity="secondary"
                       [text]="true"
-                      [label]="supplier.isActive ? 'Deactivate' : 'Activate'"
-                      (onClick)="toggleActive(supplier)"
+                      icon="pi pi-chart-bar"
+                      [label]="'suppliers.list.scorecard' | translate"
+                      [routerLink]="['/suppliers', supplier.id, 'scorecard']"
                     />
+                    @if (permissionService.hasPermission('inventory:suppliers:write')) {
+                      <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditSupplier(supplier)" />
+                      <p-button
+                        severity="secondary"
+                        [text]="true"
+                        [label]="(supplier.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
+                        (onClick)="toggleActive(supplier)"
+                      />
+                    }
                   </td>
                 </tr>
               </ng-template>
@@ -145,15 +176,14 @@ import { SupplierService } from './supplier.service';
                   <td colspan="6">
                     <div class="supplier-page__empty">
                       <span class="inventory-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-                      <p class="inventory-empty__title">No suppliers yet</p>
-                      <p class="inventory-empty__subtitle">Add one using the form on the left.</p>
+                      <p class="inventory-empty__title">{{ 'suppliers.list.emptyTitle' | translate }}</p>
+                      <p class="inventory-empty__subtitle">{{ 'suppliers.list.emptySubtitle' | translate }}</p>
                     </div>
                   </td>
                 </tr>
               </ng-template>
             </p-table>
           </p-card>
-        </div>
       </div>
     </gl-app-shell-layout>
   `,
@@ -164,18 +194,22 @@ export class SupplierListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
+  protected readonly permissionService = inject(PermissionService);
 
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
   protected readonly search = signal('');
   protected readonly editingSupplierId = signal<string | null>(null);
+  protected readonly supplierDialogVisible = signal(false);
 
   private readonly searchChanged = new Subject<string>();
 
   protected readonly form = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
     name: ['', Validators.required],
+    arabicName: [''],
     contactEmail: [''],
     contactPhone: [''],
   });
@@ -198,14 +232,21 @@ export class SupplierListPage {
     this.load();
   }
 
+  protected openNewSupplierDialog(): void {
+    this.cancelEditSupplier();
+    this.supplierDialogVisible.set(true);
+  }
+
   protected startEditSupplier(supplier: Supplier): void {
     this.editingSupplierId.set(supplier.id);
     this.form.patchValue({
       code: supplier.code,
       name: supplier.name,
+      arabicName: supplier.arabicName ?? '',
       contactEmail: supplier.contactEmail ?? '',
       contactPhone: supplier.contactPhone ?? '',
     });
+    this.supplierDialogVisible.set(true);
   }
 
   protected cancelEditSupplier(): void {
@@ -226,6 +267,7 @@ export class SupplierListPage {
       ? this.supplierService.update({
           id: editingId,
           name: value.name,
+          arabicName: value.arabicName || null,
           contactEmail: value.contactEmail || null,
           contactPhone: value.contactPhone || null,
         })
@@ -233,6 +275,7 @@ export class SupplierListPage {
           {
             code: value.code,
             name: value.name,
+            arabicName: value.arabicName || null,
             contactEmail: value.contactEmail || null,
             contactPhone: value.contactPhone || null,
           },
@@ -241,14 +284,15 @@ export class SupplierListPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(editingId ? 'Supplier updated.' : 'Supplier created.');
+        this.toastService.success(this.translate.instant(editingId ? 'suppliers.list.updatedToast' : 'suppliers.list.createdToast'));
         this.form.reset();
         this.editingSupplierId.set(null);
         this.creating.set(false);
+        this.supplierDialogVisible.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error(editingId ? 'Failed to update supplier.' : 'Failed to create supplier.');
+        this.toastService.error(this.translate.instant(editingId ? 'suppliers.list.updateError' : 'suppliers.list.createError'));
         this.creating.set(false);
       },
     });
@@ -259,9 +303,9 @@ export class SupplierListPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate supplier',
-        message: `Deactivate "${supplier.name}"? It will no longer appear when creating purchase orders.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('suppliers.list.deactivateConfirmTitle'),
+        message: `${this.translate.instant('suppliers.list.deactivateConfirmMessagePrefix')} "${supplier.name}"? ${this.translate.instant('suppliers.list.deactivateConfirmMessageSuffix')}`,
+        confirmLabel: this.translate.instant('items.form.deactivate'),
         variant: 'danger',
       });
 
@@ -272,10 +316,10 @@ export class SupplierListPage {
 
     this.supplierService.setActive(supplier.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Supplier activated.' : 'Supplier deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'suppliers.list.activatedToast' : 'suppliers.list.deactivatedToast'));
         this.load();
       },
-      error: () => this.toastService.error('Failed to update supplier status.'),
+      error: () => this.toastService.error(this.translate.instant('suppliers.list.statusUpdateError')),
     });
   }
 

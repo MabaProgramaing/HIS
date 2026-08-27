@@ -3,6 +3,8 @@ import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -14,7 +16,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
 @Component({
   selector: 'his-hr-disciplinary-case-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -46,14 +48,19 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
           @if (c.status === 'Reported') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">Start Investigation</div>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="disciplinary-investigator-id-input">
                 Investigator <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" [(ngModel)]="investigatorIdInput" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select investigator...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="disciplinary-investigator-id-input"
+                  [(ngModel)]="investigatorIdInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select investigator..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
             </section>
           }
@@ -99,13 +106,17 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
             <section class="contract-form__card">
               <div class="contract-form__section-title">Add Action</div>
               <div class="contract-form__row">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="disciplinary-new-action-type-input">
                   Action Type
-                  <select class="master-data-page__select" [(ngModel)]="newActionTypeInput" [ngModelOptions]="{ standalone: true }">
-                    @for (t of actionTypes; track t.value) {
-                      <option [ngValue]="t.value">{{ t.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="disciplinary-new-action-type-input"
+                    [(ngModel)]="newActionTypeInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [options]="actionTypes"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Description" [(ngModel)]="newActionDescriptionInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
               </div>
@@ -123,86 +134,85 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
 
           <section class="contract-form__card">
             <div class="contract-form__section-title">Actions</div>
-            @if (actions().length === 0) {
-              <p class="privilege-detail__empty">No actions yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Type</th>
-                      <th>Description</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (a of actions(); track a.id) {
-                      <tr>
-                        <td>{{ a.actionType }}</td>
-                        <td>
-                          {{ a.description }}
-                          @if (a.suspensionStartDate) { <br />({{ a.suspensionStartDate }} – {{ a.suspensionEndDate }}) }
-                          @if (a.hrRejectionReason) { <br />Rejected: {{ a.hrRejectionReason }} }
-                          @if (a.appealReason) { <br />Appeal: {{ a.appealReason }} }
-                          @if (a.appealOutcome) { <br />Appeal Outcome: {{ a.appealOutcome }}@if (a.appealNotes) { — {{ a.appealNotes }} } }
-                        </td>
-                        <td>{{ a.status }}</td>
-                        <td class="master-data-page__actions-col">
-                          @if (activeActionRowId() === a.id && activeActionRowKind() === 'approve') {
-                            <div class="contract-form__row">
-                              <gl-input label="Approved By" [(ngModel)]="approvedByInput" [ngModelOptions]="{ standalone: true }" />
-                              <gl-button [loading]="rowActionLoading()" [disabled]="!approvedByInput" (pressed)="approveAction(a)">Confirm</gl-button>
-                              <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
-                            </div>
-                          } @else if (activeActionRowId() === a.id && activeActionRowKind() === 'reject') {
-                            <div class="contract-form__row">
-                              <gl-input label="Reason" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
-                              <gl-button variant="danger" [loading]="rowActionLoading()" [disabled]="!rejectReasonInput" (pressed)="rejectAction(a)">Confirm</gl-button>
-                              <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
-                            </div>
-                          } @else if (activeActionRowId() === a.id && activeActionRowKind() === 'appeal') {
-                            <div class="contract-form__row">
-                              <gl-input label="Appeal Reason" [(ngModel)]="appealReasonInput" [ngModelOptions]="{ standalone: true }" />
-                              <gl-button [loading]="rowActionLoading()" [disabled]="!appealReasonInput" (pressed)="appealAction(a)">Confirm</gl-button>
-                              <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
-                            </div>
-                          } @else if (activeActionRowId() === a.id && activeActionRowKind() === 'resolveAppeal') {
-                            <div class="contract-form__row">
-                              <label class="master-data-page__field">
-                                Outcome
-                                <select class="master-data-page__select" [(ngModel)]="appealOutcomeInput" [ngModelOptions]="{ standalone: true }">
-                                  @for (o of appealOutcomes; track o.value) {
-                                    <option [ngValue]="o.value">{{ o.label }}</option>
-                                  }
-                                </select>
-                              </label>
-                              <gl-input label="Notes" [(ngModel)]="appealNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
-                              <gl-button [loading]="rowActionLoading()" (pressed)="resolveAppeal(a)">Confirm</gl-button>
-                              <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
-                            </div>
-                          } @else {
-                            @if (a.status === 'Proposed') {
-                              <gl-button variant="ghost" (pressed)="startRowAction(a, 'approve')">Approve</gl-button>
-                              <gl-button variant="ghost" (pressed)="startRowAction(a, 'reject')">Reject</gl-button>
-                            }
-                            @if (a.status === 'HrApproved') {
-                              <gl-button variant="ghost" [loading]="issuingActionId() === a.id" (pressed)="issueAction(a)">Issue</gl-button>
-                            }
-                            @if (a.status === 'Issued') {
-                              <gl-button variant="ghost" (pressed)="startRowAction(a, 'appeal')">Appeal</gl-button>
-                            }
-                            @if (a.status === 'Appealed') {
-                              <gl-button variant="ghost" (pressed)="startRowAction(a, 'resolveAppeal')">Resolve Appeal</gl-button>
-                            }
-                          }
-                        </td>
-                      </tr>
+            <p-table [value]="actions()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Type</th>
+                  <th>Description</th>
+                  <th>Status</th>
+                  <th class="master-data-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-a>
+                <tr>
+                  <td>{{ a.actionType }}</td>
+                  <td>
+                    {{ a.description }}
+                    @if (a.suspensionStartDate) { <br />({{ a.suspensionStartDate }} – {{ a.suspensionEndDate }}) }
+                    @if (a.hrRejectionReason) { <br />Rejected: {{ a.hrRejectionReason }} }
+                    @if (a.appealReason) { <br />Appeal: {{ a.appealReason }} }
+                    @if (a.appealOutcome) { <br />Appeal Outcome: {{ a.appealOutcome }}@if (a.appealNotes) { — {{ a.appealNotes }} } }
+                  </td>
+                  <td>{{ a.status }}</td>
+                  <td class="master-data-page__actions-col">
+                    @if (activeActionRowId() === a.id && activeActionRowKind() === 'approve') {
+                      <div class="contract-form__row">
+                        <gl-input label="Approved By" [(ngModel)]="approvedByInput" [ngModelOptions]="{ standalone: true }" />
+                        <gl-button [loading]="rowActionLoading()" [disabled]="!approvedByInput" (pressed)="approveAction(a)">Confirm</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
+                      </div>
+                    } @else if (activeActionRowId() === a.id && activeActionRowKind() === 'reject') {
+                      <div class="contract-form__row">
+                        <gl-input label="Reason" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
+                        <gl-button variant="danger" [loading]="rowActionLoading()" [disabled]="!rejectReasonInput" (pressed)="rejectAction(a)">Confirm</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
+                      </div>
+                    } @else if (activeActionRowId() === a.id && activeActionRowKind() === 'appeal') {
+                      <div class="contract-form__row">
+                        <gl-input label="Appeal Reason" [(ngModel)]="appealReasonInput" [ngModelOptions]="{ standalone: true }" />
+                        <gl-button [loading]="rowActionLoading()" [disabled]="!appealReasonInput" (pressed)="appealAction(a)">Confirm</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
+                      </div>
+                    } @else if (activeActionRowId() === a.id && activeActionRowKind() === 'resolveAppeal') {
+                      <div class="contract-form__row">
+                        <label class="master-data-page__field" for="disciplinary-appeal-outcome-input">
+                          Outcome
+                          <p-select
+                            inputId="disciplinary-appeal-outcome-input"
+                            [(ngModel)]="appealOutcomeInput"
+                            [ngModelOptions]="{ standalone: true }"
+                            [options]="appealOutcomes"
+                            optionLabel="label"
+                            optionValue="value"
+                            fluid
+                          />
+                        </label>
+                        <gl-input label="Notes" [(ngModel)]="appealNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                        <gl-button [loading]="rowActionLoading()" (pressed)="resolveAppeal(a)">Confirm</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
+                      </div>
+                    } @else {
+                      @if (a.status === 'Proposed') {
+                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'approve')">Approve</gl-button>
+                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'reject')">Reject</gl-button>
+                      }
+                      @if (a.status === 'HrApproved') {
+                        <gl-button variant="ghost" [loading]="issuingActionId() === a.id" (pressed)="issueAction(a)">Issue</gl-button>
+                      }
+                      @if (a.status === 'Issued') {
+                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'appeal')">Appeal</gl-button>
+                      }
+                      @if (a.status === 'Appealed') {
+                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'resolveAppeal')">Resolve Appeal</gl-button>
+                      }
                     }
-                  </tbody>
-                </table>
-              </div>
-            }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="privilege-detail__empty">No actions yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       }
@@ -216,8 +226,8 @@ export class DisciplinaryCaseDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
 
-  protected readonly actionTypes = DISCIPLINARY_ACTION_TYPES;
-  protected readonly appealOutcomes = DISCIPLINARY_APPEAL_OUTCOMES;
+  protected readonly actionTypes = [...DISCIPLINARY_ACTION_TYPES];
+  protected readonly appealOutcomes = [...DISCIPLINARY_APPEAL_OUTCOMES];
   protected readonly disciplinaryCase = signal<DisciplinaryCase | null>(null);
   protected readonly actions = signal<DisciplinaryAction[]>([]);
   protected readonly employees = signal<Employee[]>([]);

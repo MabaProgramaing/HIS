@@ -22,7 +22,24 @@ public static class IdentitySeeder
         ("module:hr", "Open the HR module."),
         ("module:inventory", "Open the Inventory module."),
         ("module:lab", "Open the Lab module."),
-        ("module:pharmacy", "Open the Pharmacy module.")
+        ("module:pharmacy", "Open the Pharmacy module."),
+        ("module:workflow", "Open the Workflow module.")
+    ];
+
+    private static readonly (string Code, string Description)[] WorkflowPermissions =
+    [
+        ("workflow:definitions:read", "View workflow definitions, versions and validation results."),
+        ("workflow:definitions:manage", "Create workflow definitions and edit draft versions."),
+        ("workflow:definitions:publish", "Publish or deprecate workflow definition versions."),
+        ("workflow:instances:read", "View workflow instances, their steps, tasks and timeline."),
+        ("workflow:instances:start", "Start workflow instances for published definitions."),
+        ("workflow:instances:cancel", "Administratively cancel a running workflow instance."),
+        ("workflow:tasks:read", "View own workflow tasks and approvals in the unified inbox."),
+        ("workflow:tasks:act", "Decide approvals and complete human tasks assigned to you."),
+        ("workflow:tasks:reassign", "Reassign open workflow tasks to another user."),
+        ("workflow:delegations:manage", "Create and revoke own workflow delegations."),
+        ("workflow:notifications:read", "View and mark own in-app workflow notifications."),
+        ("workflow:templates:manage", "Manage and publish notification templates.")
     ];
 
     private static readonly (string Code, string Description)[] AdminPermissions =
@@ -92,7 +109,8 @@ public static class IdentitySeeder
         ("emr:pregnancy:write", "Create and conclude pregnancy records."),
         ("emr:alerts:read", "View patient clinical decision-support alerts."),
         ("emr:alerts:write", "Acknowledge and override clinical decision-support alerts."),
-        ("emr:patients:break-glass", "Record an explicit, audited emergency break-glass access to a patient record.")
+        ("emr:patients:break-glass", "Record an explicit, audited emergency break-glass access to a patient record."),
+        ("emr:dashboard:read", "View the EMR dashboard's cross-patient operational counts.")
     ];
 
     private static readonly (string Code, string Description)[] HrPermissions =
@@ -239,6 +257,8 @@ public static class IdentitySeeder
         ("inventory:items:write", "Create, update, and retire inventory items."),
         ("inventory:item-categories:read", "View item categories."),
         ("inventory:item-categories:write", "Create, update, and retire item categories."),
+        ("inventory:item-tags:read", "View item tags."),
+        ("inventory:item-tags:write", "Create, update, retire item tags, and attach/detach them on items."),
         ("inventory:units-of-measure:read", "View units of measure."),
         ("inventory:units-of-measure:write", "Create, update, and retire units of measure."),
         ("inventory:warehouses:read", "View warehouses."),
@@ -249,11 +269,23 @@ public static class IdentitySeeder
         ("inventory:suppliers:write", "Create, update, and retire suppliers."),
         ("inventory:purchase-orders:read", "View purchase orders."),
         ("inventory:purchase-orders:write", "Create, submit, approve, and cancel purchase orders."),
+        ("inventory:purchase-orders:update", "Edit a Draft purchase order's header and lines."),
         ("inventory:goods-receipts:read", "View goods receipts."),
         ("inventory:goods-receipts:write", "Confirm goods receipts against purchase orders."),
         ("inventory:ledger:read", "View stock balances and the inventory transaction ledger."),
         ("inventory:ledger:write", "Post and reverse inventory transactions."),
-        ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages).")
+        ("inventory:transfers:read", "View warehouse-to-warehouse transfers."),
+        ("inventory:transfers:write", "Create warehouse-to-warehouse transfers."),
+        ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages)."),
+        ("inventory:cycle-counts:read", "View cycle counts."),
+        ("inventory:cycle-counts:write", "Create and manage the cycle counting workflow."),
+        ("inventory:issues:read", "View the issue/consumption history report."),
+        ("inventory:dashboard:read", "View inventory dashboard analytics (top consumed items, consumption trend, stock movement by warehouse).")
+    ];
+
+    private static readonly (string Code, string Description)[] AuditLogPermissions =
+    [
+        ("audit:log:read", "View the cross-entity activity log (who did what, when) -- Administrator-level by design.")
     ];
 
     private static readonly (string Code, string Description)[] BillingPermissions =
@@ -322,7 +354,8 @@ public static class IdentitySeeder
         CancellationToken cancellationToken = default)
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
-        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions).Concat(BillingPermissions);
+        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
+            .Concat(BillingPermissions).Concat(AuditLogPermissions).Concat(WorkflowPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))

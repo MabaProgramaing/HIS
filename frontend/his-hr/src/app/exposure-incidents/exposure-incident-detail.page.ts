@@ -3,6 +3,8 @@ import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
+import { TableModule } from 'primeng/table';
+import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { ExposureFollowUpTest, ExposureIncident } from './exposure-incidents.models';
 import { ExposureIncidentService } from './exposure-incidents.service';
@@ -10,7 +12,7 @@ import { ExposureIncidentService } from './exposure-incidents.service';
 @Component({
   selector: 'his-hr-exposure-incident-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, TableModule, CheckboxModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -48,8 +50,13 @@ import { ExposureIncidentService } from './exposure-incidents.service';
             <section class="contract-form__card">
               <div class="contract-form__section-title">Assess</div>
               <gl-input label="Assessment Notes" [(ngModel)]="assessmentNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
-              <label class="master-data-page__toggle">
-                <input type="checkbox" [(ngModel)]="prophylaxisGivenInput" [ngModelOptions]="{ standalone: true }" />
+              <label class="master-data-page__toggle" for="exposure-prophylaxis-given-input">
+                <p-checkbox
+                  inputId="exposure-prophylaxis-given-input"
+                  [binary]="true"
+                  [(ngModel)]="prophylaxisGivenInput"
+                  [ngModelOptions]="{ standalone: true }"
+                />
                 Prophylaxis given
               </label>
               @if (prophylaxisGivenInput) {
@@ -112,42 +119,37 @@ import { ExposureIncidentService } from './exposure-incidents.service';
 
           <section class="contract-form__card">
             <div class="contract-form__section-title">Follow-up Tests</div>
-            @if (followUpTests().length === 0) {
-              <p class="privilege-detail__empty">No follow-up tests yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Type</th>
-                      <th>Date</th>
-                      <th>Result</th>
-                      <th class="master-data-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (t of followUpTests(); track t.id) {
-                      <tr>
-                        <td>{{ t.testType }}</td>
-                        <td>{{ t.testDate }}</td>
-                        <td>{{ t.result ?? '—' }}</td>
-                        <td class="master-data-page__actions-col">
-                          @if (recordingResultId() === t.id) {
-                            <div class="contract-form__row">
-                              <gl-input label="Result" [(ngModel)]="resultInput" [ngModelOptions]="{ standalone: true }" />
-                              <gl-button [loading]="savingResult()" [disabled]="!resultInput" (pressed)="recordResult(t)">Save</gl-button>
-                              <gl-button variant="secondary" (pressed)="cancelRecordResult()">Cancel</gl-button>
-                            </div>
-                          } @else if (!t.result) {
-                            <gl-button variant="ghost" (pressed)="startRecordResult(t)">Record Result</gl-button>
-                          }
-                        </td>
-                      </tr>
+            <p-table [value]="followUpTests()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Type</th>
+                  <th>Date</th>
+                  <th>Result</th>
+                  <th class="master-data-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-t>
+                <tr>
+                  <td>{{ t.testType }}</td>
+                  <td>{{ t.testDate }}</td>
+                  <td>{{ t.result ?? '—' }}</td>
+                  <td class="master-data-page__actions-col">
+                    @if (recordingResultId() === t.id) {
+                      <div class="contract-form__row">
+                        <gl-input label="Result" [(ngModel)]="resultInput" [ngModelOptions]="{ standalone: true }" />
+                        <gl-button [loading]="savingResult()" [disabled]="!resultInput" (pressed)="recordResult(t)">Save</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRecordResult()">Cancel</gl-button>
+                      </div>
+                    } @else if (!t.result) {
+                      <gl-button variant="ghost" (pressed)="startRecordResult(t)">Record Result</gl-button>
                     }
-                  </tbody>
-                </table>
-              </div>
-            }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="privilege-detail__empty">No follow-up tests yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       }

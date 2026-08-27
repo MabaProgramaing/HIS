@@ -1,6 +1,7 @@
 using System.Reflection;
 using FluentValidation;
 using GreenLand.Application.Common.Behaviors;
+using GreenLand.Application.Features.Workflow.Engine;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GreenLand.Application;
@@ -21,10 +22,15 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
             cfg.AddOpenBehavior(typeof(AuthorizationBehavior<,>));
             cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
+            cfg.AddOpenBehavior(typeof(AuditLoggingBehavior<,>));
             cfg.AddOpenBehavior(typeof(PerformanceBehavior<,>));
         });
 
         services.AddValidatorsFromAssembly(assembly);
+
+        services.AddScoped<WorkflowEngine>();
+        services.AddScoped<WorkflowTimerProcessor>();
+        services.AddScoped<WorkflowEmailDispatcher>();
 
         return services;
     }

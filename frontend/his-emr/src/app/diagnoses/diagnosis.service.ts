@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { AddDiagnosisRequest, Diagnosis } from './diagnosis.models';
+import { DiagnosisStatus, AddDiagnosisRequest, Diagnosis } from './diagnosis.models';
 
 @Injectable({ providedIn: 'root' })
 export class DiagnosisService {
@@ -16,6 +16,10 @@ export class DiagnosisService {
       afterId: afterId ?? undefined,
       pageSize,
     });
+  }
+
+  updateStatus(id: string, status: DiagnosisStatus): Observable<void> {
+    return this.apiClient.put<void>(`/emr/diagnoses/${id}/status`, { status });
   }
 
   add(request: AddDiagnosisRequest): Observable<{ id: string }> {

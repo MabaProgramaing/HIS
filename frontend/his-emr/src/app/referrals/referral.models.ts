@@ -38,3 +38,16 @@ export interface CreateReferralRequest {
 export const REFERRAL_URGENCY_OPTIONS: ReferralUrgency[] = ['Routine', 'Urgent', 'Stat'];
 export const REFERRAL_TYPE_OPTIONS: ReferralType[] = ['Internal', 'External'];
 export const REFERRAL_DIRECTION_OPTIONS: ReferralDirection[] = ['Outgoing', 'Incoming'];
+
+export interface PendingReferralWorklistItem {
+  id: string;
+  patientId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  mrn: string;
+  specialty: string;
+  reason: string;
+  urgency: string;
+  direction: string;
+  referredAt: string;
+}

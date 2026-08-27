@@ -1,4 +1,11 @@
-export type InventoryTransactionType = 'OpeningBalance' | 'Receipt' | 'Issue' | 'PositiveAdjustment' | 'NegativeAdjustment';
+export type InventoryTransactionType =
+  | 'OpeningBalance'
+  | 'Receipt'
+  | 'Issue'
+  | 'PositiveAdjustment'
+  | 'NegativeAdjustment'
+  | 'TransferOut'
+  | 'TransferIn';
 
 export interface InventoryTransaction {
   id: string;
@@ -12,6 +19,8 @@ export interface InventoryTransaction {
   referenceNumber: string | null;
   reasonCode: string | null;
   reversalOfTransactionId: string | null;
+  lotNumber: string | null;
+  expiryDate: string | null;
   createdAt: string;
   createdBy: string | null;
 }
@@ -26,9 +35,11 @@ export interface StockOverviewLine {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   quantityOnHand: number;
 }
 
@@ -37,6 +48,7 @@ export type ShortageSeverity = 'Critical' | 'High' | 'Medium' | 'Low';
 export interface SuggestedSupplier {
   supplierId: string;
   supplierName: string;
+  supplierArabicName: string | null;
   lastOrderedAt: string;
   orderCount: number;
   totalQuantityOrdered: number;
@@ -47,9 +59,11 @@ export interface WarehouseShortageLine {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   quantityOnHand: number;
   minQuantity: number;
   shortageQuantity: number;
@@ -84,6 +98,7 @@ export interface WarehouseMovementBreakdown {
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   quantityOnHand: number;
   periodReceived: number;
   periodIssued: number;
@@ -93,6 +108,7 @@ export interface ItemMovementAnalysis {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   monthsAnalyzed: number;
   currentStockOnHand: number;
   averageDailyIssueQuantity: number;
@@ -108,6 +124,29 @@ export interface ItemMovementAnalysis {
   warehouseBreakdown: WarehouseMovementBreakdown[];
 }
 
+export interface IssueLine {
+  id: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  itemArabicName: string | null;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  warehouseArabicName: string | null;
+  quantity: number;
+  referenceNumber: string | null;
+  reasonCode: string | null;
+  destinationWarehouseId: string | null;
+  destinationWarehouseCode: string | null;
+  destinationWarehouseName: string | null;
+  destinationWarehouseArabicName: string | null;
+  lotNumber: string | null;
+  expiryDate: string | null;
+  createdAt: string;
+  createdBy: string | null;
+}
+
 export interface PostInventoryTransactionRequest {
   type: InventoryTransactionType;
   itemId: string;
@@ -116,4 +155,61 @@ export interface PostInventoryTransactionRequest {
   locationId: string | null;
   referenceNumber: string | null;
   reasonCode: string | null;
+  lotNumber: string | null;
+  expiryDate: string | null;
+  destinationWarehouseId?: string | null;
+}
+
+export interface ExpiringStockLine {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  itemArabicName: string | null;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  warehouseArabicName: string | null;
+  lotNumber: string | null;
+  expiryDate: string;
+  daysUntilExpiry: number;
+  quantityOnHand: number;
+}
+
+export interface ExpiringStockReport {
+  totalRows: number;
+  lines: ExpiringStockLine[];
+}
+
+export interface StockValuationLine {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  itemArabicName: string | null;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  warehouseArabicName: string | null;
+  quantityOnHand: number;
+  unitCost: number | null;
+  estimatedValue: number | null;
+  hasKnownCost: boolean;
+}
+
+export interface StockValuationSummary {
+  totalRows: number;
+  rowsWithKnownCost: number;
+  rowsWithUnknownCost: number;
+  totalEstimatedValue: number;
+}
+
+/**
+ * IsApproximate is always true and ApproximationNote always populated for this report -- it is not
+ * true FIFO/weighted-average costing, only last-known-cost x on-hand-quantity. Surface both
+ * prominently in the UI rather than treating them as incidental metadata.
+ */
+export interface StockValuationReport {
+  summary: StockValuationSummary;
+  lines: StockValuationLine[];
+  isApproximate: boolean;
+  approximationNote: string;
 }

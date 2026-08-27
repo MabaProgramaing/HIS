@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PerformanceReviewCycle } from './performance-review-cycles.models';
 import { PerformanceReviewCycleService } from './performance-review-cycles.service';
@@ -14,7 +15,7 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
 @Component({
   selector: 'his-hr-performance-review-cycles-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -54,32 +55,27 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Cycles</h2>
 
-            @if (cycles().length === 0) {
-              <p class="master-data-page__empty">No review cycles yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Period</th>
-                      <th>Weights (G/C/B/A)</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (c of cycles(); track c.id) {
-                      <tr (click)="select(c)" class="master-data-page__row">
-                        <td>{{ c.name }}</td>
-                        <td>{{ c.startDate }} – {{ c.endDate }}</td>
-                        <td>{{ c.goalsWeight }} / {{ c.competenciesWeight }} / {{ c.behaviorWeight }} / {{ c.attendanceWeight }}</td>
-                        <td>{{ c.status }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="cycles()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Name</th>
+                  <th>Period</th>
+                  <th>Weights (G/C/B/A)</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-c>
+                <tr (click)="select(c)" class="master-data-page__row">
+                  <td>{{ c.name }}</td>
+                  <td>{{ c.startDate }} – {{ c.endDate }}</td>
+                  <td>{{ c.goalsWeight }} / {{ c.competenciesWeight }} / {{ c.behaviorWeight }} / {{ c.attendanceWeight }}</td>
+                  <td>{{ c.status }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="master-data-page__empty">No review cycles yet.</td></tr>
+              </ng-template>
+            </p-table>
 
             @if (selectedCycle(); as sc) {
               <h3 class="master-data-page__card-title">{{ sc.name }}</h3>

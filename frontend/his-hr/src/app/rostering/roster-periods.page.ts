@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -13,7 +15,7 @@ import { RosterPeriodService } from './roster.service';
 @Component({
   selector: 'his-hr-roster-periods-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,23 +30,32 @@ import { RosterPeriodService } from './roster.service';
             <h2 class="master-data-page__card-title">New Roster Period</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="period-facility">
                 Facility
-                <select class="master-data-page__select" [ngModel]="selectedFacilityId()" (ngModelChange)="onFacilityChange($event)" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select facility...</option>
-                  @for (f of facilities(); track f.id) {
-                    <option [ngValue]="f.id">{{ f.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="period-facility"
+                  [options]="facilities()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [ngModel]="selectedFacilityId()"
+                  (ngModelChange)="onFacilityChange($event)"
+                  [ngModelOptions]="{ standalone: true }"
+                  placeholder="Select facility..."
+                  [showClear]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="period-org-unit">
                 Org Unit <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="orgUnitId">
-                  <option [ngValue]="null">Select org unit...</option>
-                  @for (u of orgUnits(); track u.id) {
-                    <option [ngValue]="u.id">{{ u.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="period-org-unit"
+                  formControlName="orgUnitId"
+                  [options]="orgUnits()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Select org unit..."
+                  fluid
+                />
               </label>
               <gl-input label="Period Start" type="text" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
               <gl-input label="Period End" type="text" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
@@ -57,32 +68,27 @@ import { RosterPeriodService } from './roster.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Periods</h2>
 
-            @if (periods().length === 0) {
-              <p class="master-data-page__empty">No roster periods yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Org Unit</th>
-                      <th>Start</th>
-                      <th>End</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (p of periods(); track p.id) {
-                      <tr (click)="open(p)" class="master-data-page__row">
-                        <td>{{ p.orgUnitName }}</td>
-                        <td>{{ p.periodStart }}</td>
-                        <td>{{ p.periodEnd }}</td>
-                        <td>{{ p.status }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="periods()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Org Unit</th>
+                  <th>Start</th>
+                  <th>End</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-p>
+                <tr (click)="open(p)" class="master-data-page__row">
+                  <td>{{ p.orgUnitName }}</td>
+                  <td>{{ p.periodStart }}</td>
+                  <td>{{ p.periodEnd }}</td>
+                  <td>{{ p.status }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="master-data-page__empty">No roster periods yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -115,7 +121,8 @@ export class RosterPeriodsPage {
     this.loadPeriods();
   }
 
-  protected onFacilityChange(facilityId: string | null): void {
+  protected onFacilityChange(facilityId: string | null | undefined): void {
+    facilityId = facilityId ?? null;
     this.selectedFacilityId.set(facilityId);
     this.form.controls.orgUnitId.setValue(null);
 

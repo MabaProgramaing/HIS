@@ -1,0 +1,103 @@
+using GreenLand.Application.Tests.TestDoubles;
+using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Persistence.Seed;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Tests.Features.Inventory;
+
+public class InventorySeederTests : IDisposable
+{
+    private readonly SqliteInMemoryFixture _fixture = new();
+
+    [Fact]
+    public async Task SeedAsync_PopulatesCatalogWithArabicNames()
+    {
+        await InventorySeeder.SeedAsync(_fixture.DbContext);
+
+        Assert.NotEmpty(await _fixture.DbContext.UnitsOfMeasure.ToListAsync());
+        Assert.NotEmpty(await _fixture.DbContext.ItemCategories.ToListAsync());
+        Assert.NotEmpty(await _fixture.DbContext.ItemTags.ToListAsync());
+        Assert.NotEmpty(await _fixture.DbContext.Suppliers.ToListAsync());
+        Assert.NotEmpty(await _fixture.DbContext.WarehouseLocations.ToListAsync());
+
+        var items = await _fixture.DbContext.Items.ToListAsync();
+        Assert.True(items.Count >= 20);
+        Assert.All(items, i => Assert.False(string.IsNullOrWhiteSpace(i.ArabicName)));
+
+        Assert.All(await _fixture.DbContext.Warehouses.ToListAsync(), w => Assert.False(string.IsNullOrWhiteSpace(w.ArabicName)));
+        Assert.All(await _fixture.DbContext.Suppliers.ToListAsync(), s => Assert.False(string.IsNullOrWhiteSpace(s.ArabicName)));
+    }
+
+    [Fact]
+    public async Task SeedAsync_PostsOneOpeningBalancePerItemInMainStore()
+    {
+        await InventorySeeder.SeedAsync(_fixture.DbContext);
+
+        var mainWarehouseId = await _fixture.DbContext.Warehouses.Where(w => w.Code == "MAIN").Select(w => w.Id).SingleAsync();
+        var openingRows = await _fixture.DbContext.InventoryTransactions
+            .Where(t => t.Type == InventoryTransactionType.OpeningBalance && t.WarehouseId == mainWarehouseId)
+            .ToListAsync();
+
+        var itemCount = await _fixture.DbContext.Items.CountAsync();
+        Assert.Equal(itemCount, openingRows.Count);
+        Assert.All(openingRows, r => Assert.True(r.Quantity > 0));
+    }
+
+    [Fact]
+    public async Task SeedAsync_IsIdempotent()
+    {
+        await InventorySeeder.SeedAsync(_fixture.DbContext);
+        var itemsAfterFirst = await _fixture.DbContext.Items.CountAsync();
+        var txAfterFirst = await _fixture.DbContext.InventoryTransactions.CountAsync();
+
+        await InventorySeeder.SeedAsync(_fixture.DbContext);
+
+        Assert.Equal(itemsAfterFirst, await _fixture.DbContext.Items.CountAsync());
+        Assert.Equal(txAfterFirst, await _fixture.DbContext.InventoryTransactions.CountAsync());
+    }
+
+    [Fact]
+    public async Task SeedAsync_CreatesFullyReceivedPurchaseOrdersWithCostedReceiptLines()
+    {
+        await InventorySeeder.SeedAsync(_fixture.DbContext);
+
+        var purchaseOrders = await _fixture.DbContext.PurchaseOrders.Include(p => p.Lines).ToListAsync();
+        Assert.NotEmpty(purchaseOrders);
+        Assert.All(purchaseOrders, po => Assert.Equal(PurchaseOrderStatus.Received, po.Status));
+
+        var receiptLines = await _fixture.DbContext.GoodsReceiptLines.ToListAsync();
+        Assert.NotEmpty(receiptLines);
+        Assert.All(receiptLines, l => Assert.NotNull(l.UnitCost));
+
+        // Every receipt line must have a matching Receipt ledger transaction so stock balance and
+        // the valuation report agree.
+        var receiptTxCount = await _fixture.DbContext.InventoryTransactions
+            .CountAsync(t => t.Type == InventoryTransactionType.Receipt);
+        Assert.Equal(receiptLines.Count, receiptTxCount);
+    }
+
+    [Fact]
+    public async Task SeedAsync_LeavesSomeItemsBelowReorderPointForTheShortageReport()
+    {
+        await InventorySeeder.SeedAsync(_fixture.DbContext);
+
+        var mainWarehouseId = await _fixture.DbContext.Warehouses.Where(w => w.Code == "MAIN").Select(w => w.Id).SingleAsync();
+
+        var balances = await _fixture.DbContext.InventoryTransactions
+            .Where(t => t.WarehouseId == mainWarehouseId)
+            .GroupBy(t => t.ItemId)
+            .Select(g => new { ItemId = g.Key, OnHand = g.Sum(t => t.Quantity) })
+            .ToListAsync();
+
+        var itemsByThreshold = await _fixture.DbContext.Items
+            .Where(i => i.MinQuantity != null)
+            .ToDictionaryAsync(i => i.Id, i => i.MinQuantity!.Value);
+
+        var belowThreshold = balances.Count(b =>
+            itemsByThreshold.TryGetValue(b.ItemId, out var min) && b.OnHand <= min);
+
+        Assert.True(belowThreshold > 0, "expected at least one seeded item to be at/below its reorder point");
+    }
+
+    public void Dispose() => _fixture.Dispose();
+}

@@ -3,6 +3,7 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Warehouses.Commands.CreateWarehouse;
 using GreenLand.Application.Features.Inventory.Warehouses.Commands.SetWarehouseActive;
 using GreenLand.Application.Features.Inventory.Warehouses.Commands.UpdateWarehouse;
+using GreenLand.Application.Features.Inventory.Warehouses.Commands.UpdateWarehouseManager;
 using GreenLand.Application.Features.Inventory.Warehouses.Queries.ListWarehouses;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -68,4 +69,22 @@ public sealed class WarehousesController(ISender sender) : ControllerBase
         var result = await sender.Send(new SetWarehouseActiveCommand(id, request.IsActive), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>
+    /// Updates only a warehouse's manager name/contact -- a small, targeted alternative to
+    /// <see cref="Update"/> for the common case of fixing a phone number after staff turnover without
+    /// round-tripping every other warehouse field.
+    /// </summary>
+    [HttpPut("{id:guid}/manager")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> UpdateManager(Guid id, [FromBody] UpdateWarehouseManagerRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new UpdateWarehouseManagerCommand(id, request.ManagerName, request.ManagerContact), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }
+
+public sealed record UpdateWarehouseManagerRequest(string? ManagerName, string? ManagerContact);

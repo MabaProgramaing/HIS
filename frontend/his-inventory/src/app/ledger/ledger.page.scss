@@ -1,67 +1,101 @@
-@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
-.ledger-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-6);
-  font-family: var(--gl-font-family);
-  color: var(--gl-color-text);
+@use '../shared/inventory-page' as page;
 
-  h1 {
-    margin: 0;
-    font-size: var(--gl-font-size-xl);
-  }
+.ledger-page {
+  @include page.shell;
 }
 
-.ledger-page__selectors {
+.ledger-page__header {
+  @include page.page-header;
+}
+
+.ledger-page__subtitle {
+  @include page.page-subtitle;
+}
+
+// Filter card: bounded width, never stretches selects full-page. 2-col grid, 1-col on narrow viewports.
+.ledger-page__filter-card {
+  @include page.card;
+  padding: var(--gl-space-5);
+}
+
+.ledger-page__filter-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(14rem, 20rem));
-  gap: var(--gl-space-4);
+  grid-template-columns: repeat(2, minmax(0, 22rem));
+  gap: var(--gl-space-5);
 
   @media (max-width: 640px) {
     grid-template-columns: 1fr;
   }
 }
 
+.ledger-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
 .ledger-page__field {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-1);
+  gap: var(--gl-space-2);
   font-size: var(--gl-font-size-sm);
   font-weight: 600;
   color: var(--gl-color-text);
 
   input,
-  p-select {
+  p-select,
+  p-datepicker {
     width: 100%;
   }
 }
 
-.ledger-page__balance-label {
-  display: block;
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
+.ledger-page__field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+
+  i {
+    color: var(--gl-color-primary);
+  }
 }
 
-.ledger-page__balance-value {
-  display: block;
-  font-size: 2rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.ledger-page__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
 }
 
-.ledger-page__post-form {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+.ledger-page__card {
+  @include page.card;
+  padding: var(--gl-space-5);
+  display: flex;
+  flex-direction: column;
   gap: var(--gl-space-4);
-  align-items: end;
+}
 
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr 1fr;
-  }
+.ledger-page__card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 
-  @media (max-width: 560px) {
-    grid-template-columns: 1fr;
-  }
+.ledger-page__card-title {
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+}
+
+.inventory-kpi-card__value.ledger-page__kpi-date {
+  font-size: var(--gl-font-size-lg);
+}
+
+.ledger-page__qty-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--gl-color-success);
+}
+
+.ledger-page__qty--out {
+  color: var(--gl-color-danger);
 }
 
 .ledger-page__reverse-inline {
@@ -74,14 +108,55 @@
   }
 }
 
+.ledger-page__hint {
+  margin: 0 0 var(--gl-space-4);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.ledger-page__post-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.ledger-page__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+  padding-top: var(--gl-space-2);
+}
+
+.ledger-page__empty-card {
+  @include page.card;
+}
+
 .ledger-page__empty {
-  @include layout.empty-state;
+  @include page.empty-state;
 }
 
-.ledger-page__empty-icon {
-  @include layout.empty-state-icon;
+.ledger-page__empty-illustration {
+  width: 4rem;
+  height: 4rem;
+  color: var(--gl-color-primary);
+  opacity: 0.85;
 }
 
-.ledger-page__empty-title {
-  @include layout.empty-state-title;
+.ledger-page__empty-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  margin-top: var(--gl-space-2);
+  padding: var(--gl-space-2) var(--gl-space-4);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-primary-light);
+  color: var(--gl-color-primary);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--gl-color-primary);
+    color: #fff;
+  }
 }

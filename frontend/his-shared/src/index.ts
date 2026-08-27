@@ -38,6 +38,12 @@ export * from './lib/admin/audit-admin.service';
 // Logging
 export * from './lib/logging/error-logger.service';
 
+// Services
+export * from './lib/services/direction/direction.service';
+export * from './lib/services/language/language.service';
+export * from './lib/services/language/localized-name.pipe';
+export * from './lib/services/permission/permission.service';
+
 // Layout
 export * from './lib/layout/app-shell-layout.component';
 export * from './lib/layout/error-boundary.component';
@@ -57,6 +63,8 @@ export * from './lib/ui/data-table/data-table.component';
 export * from './lib/ui/data-table/data-table.models';
 export * from './lib/ui/logo/logo.component';
 export * from './lib/ui/module-icon/module-icon.component';
+export * from './lib/ui/chart/simple-chart.component';
+export * from './lib/ui/printable-document/printable-document.component';
 
 // Theme
 export * from './lib/theme/prime-ng-license-key';

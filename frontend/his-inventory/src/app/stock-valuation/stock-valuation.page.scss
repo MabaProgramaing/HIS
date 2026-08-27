@@ -1,0 +1,62 @@
+@use '../shared/inventory-page' as page;
+
+.stock-valuation {
+  @include page.shell;
+}
+
+.stock-valuation__header {
+  @include page.page-header;
+}
+
+.stock-valuation__subtitle {
+  @include page.page-subtitle;
+}
+
+.stock-valuation__disclaimer {
+  display: block;
+}
+
+.stock-valuation__filters {
+  @include page.filter-bar;
+}
+
+.stock-valuation__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.stock-valuation__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.stock-valuation__code {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-valuation__item-name {
+  display: block;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.stock-valuation__qty-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stock-valuation__unknown {
+  color: var(--gl-color-text-muted);
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

@@ -43,3 +43,34 @@
   display: flex;
   justify-content: center;
 }
+
+.goods-receipt-list__print-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--gl-space-2) var(--gl-space-4);
+  margin: 0 0 var(--gl-space-4);
+
+  dt {
+    color: #475569;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.goods-receipt-list__print-table {
+  th,
+  td {
+    border: 1px solid #cbd5e1;
+    padding: var(--gl-space-2);
+    text-align: start;
+  }
+}
+
+.goods-receipt-list__print-note {
+  margin-top: var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+  color: #475569;
+}

@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { CostCenter } from '../cost-centers/cost-center.models';
 import { CostCenterService } from '../cost-centers/cost-center.service';
@@ -13,7 +15,7 @@ import { ExpenseClaimService } from './expense-claims.service';
 @Component({
   selector: 'his-hr-expense-claims-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,27 +30,35 @@ import { ExpenseClaimService } from './expense-claims.service';
             <h2 class="master-data-page__card-title">New Expense Claim</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="claim-employee">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="claim-employee"
+                  formControlName="employeeId"
+                  [options]="employeeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
               <gl-input label="Claim Number" formControlName="claimNumber" [required]="true" />
               <gl-input label="Currency" formControlName="currency" [required]="true" placeholder="e.g. USD" />
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="claim-cost-center">
                 Cost Center (optional)
-                <select class="master-data-page__select" formControlName="costCenterId">
-                  <option [ngValue]="null">None</option>
-                  @for (c of costCenters(); track c.id) {
-                    <option [ngValue]="c.id">{{ c.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="claim-cost-center"
+                  formControlName="costCenterId"
+                  [options]="costCenters()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="None"
+                  [showClear]="true"
+                  fluid
+                />
               </label>
 
               <div class="master-data-page__form-actions">
@@ -60,34 +70,29 @@ import { ExpenseClaimService } from './expense-claims.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Claims</h2>
 
-            @if (claims().length === 0) {
-              <p class="master-data-page__empty">No expense claims yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Claim Number</th>
-                      <th>Employee</th>
-                      <th>Total</th>
-                      <th>Status</th>
-                      <th>Reimbursement</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (c of claims(); track c.id) {
-                      <tr (click)="open(c)" class="master-data-page__row">
-                        <td class="master-data-page__code">{{ c.claimNumber }}</td>
-                        <td>{{ c.employeeName }}</td>
-                        <td>{{ c.totalAmount }} {{ c.currency }}</td>
-                        <td>{{ c.status }}</td>
-                        <td>{{ c.reimbursementStatus }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="claims()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Claim Number</th>
+                  <th>Employee</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th>Reimbursement</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-c>
+                <tr (click)="open(c)" class="master-data-page__row">
+                  <td class="master-data-page__code">{{ c.claimNumber }}</td>
+                  <td>{{ c.employeeName }}</td>
+                  <td>{{ c.totalAmount }} {{ c.currency }}</td>
+                  <td>{{ c.status }}</td>
+                  <td>{{ c.reimbursementStatus }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="master-data-page__empty">No expense claims yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -104,6 +109,7 @@ export class ExpenseClaimsPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly costCenters = signal<CostCenter[]>([]);
   protected readonly claims = signal<ExpenseClaim[]>([]);
   protected readonly creating = signal(false);

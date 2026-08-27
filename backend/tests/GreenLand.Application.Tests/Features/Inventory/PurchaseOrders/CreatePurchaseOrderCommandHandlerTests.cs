@@ -35,7 +35,7 @@ public class CreatePurchaseOrderCommandHandlerTests : IDisposable
     }
 
     private CreatePurchaseOrderCommandHandler CreateHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator);
 
     private CreatePurchaseOrderCommand ValidCommand() => new(
         _supplierId, _warehouseId, [new CreatePurchaseOrderLineInput(_itemId, 10m)]);
@@ -58,6 +58,20 @@ public class CreatePurchaseOrderCommandHandlerTests : IDisposable
         Assert.Equal(_itemId, po.Lines.First().ItemId);
         Assert.Equal(10m, po.Lines.First().OrderedQuantity);
         Assert.False(string.IsNullOrWhiteSpace(po.Number));
+    }
+
+    [Fact]
+    public async Task Handle_ValidCommand_GeneratesSequentialNumberInPrefixedFormat()
+    {
+        var firstResult = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+        var secondResult = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        var year = _fixture.DocumentNumberClock.UtcNow.Year;
+        var first = await _fixture.DbContext.PurchaseOrders.FirstAsync(p => p.Id == firstResult.Value);
+        var second = await _fixture.DbContext.PurchaseOrders.FirstAsync(p => p.Id == secondResult.Value);
+
+        Assert.Equal($"PO-{year}-000001", first.Number);
+        Assert.Equal($"PO-{year}-000002", second.Number);
     }
 
     [Fact]
@@ -94,6 +108,49 @@ public class CreatePurchaseOrderCommandHandlerTests : IDisposable
 
         Assert.True(result.IsFailure);
         Assert.Equal("PurchaseOrder.InvalidItem", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_LineWithBonusQuantity_Persists()
+    {
+        var command = new CreatePurchaseOrderCommand(
+            _supplierId, _warehouseId, [new CreatePurchaseOrderLineInput(_itemId, OrderedQuantity: 10m, BonusQuantity: 1m)]);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var po = await _fixture.DbContext.PurchaseOrders.Include(p => p.Lines).FirstAsync(p => p.Id == result.Value);
+        Assert.Equal(1m, po.Lines.First().BonusQuantity);
+    }
+
+    [Fact]
+    public async Task Handle_LineWithQuantityInCartons_ConvertsUsingItemFactor()
+    {
+        var item = Item.Create("ITEM-CTN", "Cartoned Item", _fixture.DbContext.ItemCategories.First().Id, _fixture.DbContext.UnitsOfMeasure.First().Id, unitsPerCarton: 24m);
+        _fixture.DbContext.Items.Add(item);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var command = new CreatePurchaseOrderCommand(
+            _supplierId, _warehouseId, [new CreatePurchaseOrderLineInput(item.Id, OrderedQuantityInCartons: 2m)]);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var po = await _fixture.DbContext.PurchaseOrders.Include(p => p.Lines).FirstAsync(p => p.Id == result.Value);
+        Assert.Equal(48m, po.Lines.First().OrderedQuantity);
+    }
+
+    [Fact]
+    public async Task Handle_LineWithQuantityInCartons_WhenItemHasNoConversionFactor_FailsValidation()
+    {
+        var command = new CreatePurchaseOrderCommand(
+            _supplierId, _warehouseId, [new CreatePurchaseOrderLineInput(_itemId, OrderedQuantityInCartons: 2m)]);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("PurchaseOrder.NoCartonConversion", result.FirstError.Code);
     }
 
     public void Dispose() => _fixture.Dispose();

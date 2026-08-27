@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -15,14 +16,14 @@ import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { PURCHASE_ORDER_STATUS_SEVERITY, PurchaseOrderStatus, PurchaseOrderSummary, TagSeverity } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
 
-const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
-  { label: 'All statuses', value: null },
-  { label: 'Draft', value: 'Draft' },
-  { label: 'Submitted', value: 'Submitted' },
-  { label: 'Approved', value: 'Approved' },
-  { label: 'Partially Received', value: 'PartiallyReceived' },
-  { label: 'Received', value: 'Received' },
-  { label: 'Cancelled', value: 'Cancelled' },
+const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
+  { key: 'purchaseOrders.list.statusAll', value: null },
+  { key: 'purchaseOrders.list.statusDraft', value: 'Draft' },
+  { key: 'purchaseOrders.list.statusSubmitted', value: 'Submitted' },
+  { key: 'purchaseOrders.list.statusApproved', value: 'Approved' },
+  { key: 'purchaseOrders.list.statusPartiallyReceived', value: 'PartiallyReceived' },
+  { key: 'purchaseOrders.list.statusReceived', value: 'Received' },
+  { key: 'purchaseOrders.list.statusCancelled', value: 'Cancelled' },
 ];
 
 @Component({
@@ -41,6 +42,8 @@ const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -51,38 +54,40 @@ const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
       <div class="purchase-order-list">
         <header class="purchase-order-list__header">
           <div>
-            <h1>Purchase Orders</h1>
-            <p class="purchase-order-list__subtitle">Track purchase orders from draft through receipt.</p>
+            <h1>{{ 'purchaseOrders.list.title' | translate }}</h1>
+            <p class="purchase-order-list__subtitle">{{ 'purchaseOrders.list.subtitle' | translate }}</p>
           </div>
-          <p-button icon="pi pi-plus" label="New Purchase Order" routerLink="/purchase-orders/new" />
+          @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
+            <p-button icon="pi pi-plus" [label]="'purchaseOrders.list.newButton' | translate" routerLink="/purchase-orders/new" />
+          }
         </header>
 
         <div class="inventory-kpi-grid">
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-shopping-cart" aria-hidden="true"></i></span>
-              Total Orders
+              {{ 'purchaseOrders.list.totalOrders' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ kpis().total }}</span>
           </div>
           <div class="inventory-kpi-card inventory-kpi-card--warning">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-clock" aria-hidden="true"></i></span>
-              Pending Approval
+              {{ 'purchaseOrders.list.pendingApproval' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ kpis().pendingApproval }}</span>
           </div>
           <div class="inventory-kpi-card inventory-kpi-card--success">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-              Received
+              {{ 'purchaseOrders.list.received' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ kpis().received }}</span>
           </div>
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
-              Total Drafts
+              {{ 'purchaseOrders.list.totalDrafts' | translate }}
             </span>
             <span class="inventory-kpi-card__value">{{ kpis().drafts }}</span>
           </div>
@@ -93,7 +98,7 @@ const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
             <p-inputicon styleClass="pi pi-search" />
             <input
               pInputText
-              placeholder="Search by PO number..."
+              [placeholder]="'purchaseOrders.list.searchPlaceholder' | translate"
               [ngModel]="search()"
               (ngModelChange)="onSearchChange($event)"
               [ngModelOptions]="{ standalone: true }"
@@ -107,7 +112,7 @@ const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
             [ngModel]="status()"
             (ngModelChange)="onStatusChange($event)"
             [ngModelOptions]="{ standalone: true }"
-            placeholder="All statuses"
+            [placeholder]="'purchaseOrders.list.statusAll' | translate"
           />
         </div>
 
@@ -115,19 +120,19 @@ const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
           <p-table [value]="orders()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Number</th>
-                <th>Supplier</th>
-                <th>Warehouse</th>
-                <th>Status</th>
-                <th>Created</th>
+                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
+                <th>{{ 'common.supplier' | translate }}</th>
+                <th>{{ 'common.warehouse' | translate }}</th>
+                <th>{{ 'common.status' | translate }}</th>
+                <th>{{ 'purchaseOrders.list.columnCreated' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-order>
               <tr (click)="open(order)" class="purchase-order-list__row">
                 <td>{{ order.number }}</td>
-                <td>{{ order.supplierName }}</td>
-                <td>{{ order.warehouseName }}</td>
-                <td><p-tag [severity]="severity(order.status)" [value]="order.status" /></td>
+                <td>{{ order.supplierName | localizedName: order.supplierArabicName }}</td>
+                <td>{{ order.warehouseName | localizedName: order.warehouseArabicName }}</td>
+                <td><p-tag [severity]="severity(order.status)" [value]="statusLabel(order.status)" /></td>
                 <td>{{ order.createdAt | date: 'short' }}</td>
               </tr>
             </ng-template>
@@ -136,9 +141,11 @@ const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
                 <td colspan="5">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">No purchase orders found</p>
-                    <p class="inventory-empty__subtitle">Create your first PO to start tracking inventory.</p>
-                    <p-button icon="pi pi-plus" label="Create Purchase Order" routerLink="/purchase-orders/new" />
+                    <p class="inventory-empty__title">{{ 'purchaseOrders.list.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'purchaseOrders.list.emptySubtitle' | translate }}</p>
+                    @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
+                      <p-button icon="pi pi-plus" [label]="'purchaseOrders.list.createButton' | translate" routerLink="/purchase-orders/new" />
+                    }
                   </div>
                 </td>
               </tr>
@@ -152,7 +159,7 @@ const STATUS_OPTIONS: { label: string; value: PurchaseOrderStatus | null }[] = [
               severity="secondary"
               [outlined]="true"
               [loading]="loading()"
-              label="Load more"
+              [label]="'items.list.loadMore' | translate"
               (onClick)="loadMore()"
             />
           </div>
@@ -166,8 +173,26 @@ export class PurchaseOrderListPage {
   private readonly purchaseOrderService = inject(PurchaseOrderService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
+  protected readonly permissionService = inject(PermissionService);
 
-  protected readonly statusOptions = STATUS_OPTIONS;
+  protected readonly statusOptions = STATUS_KEYS.map((option) => ({
+    label: this.translate.instant(option.key),
+    value: option.value,
+  }));
+
+  private readonly statusLabelKeyByValue: Record<PurchaseOrderStatus, string> = {
+    Draft: 'purchaseOrders.list.statusDraft',
+    Submitted: 'purchaseOrders.list.statusSubmitted',
+    Approved: 'purchaseOrders.list.statusApproved',
+    PartiallyReceived: 'purchaseOrders.list.statusPartiallyReceived',
+    Received: 'purchaseOrders.list.statusReceived',
+    Cancelled: 'purchaseOrders.list.statusCancelled',
+  };
+
+  protected statusLabel(status: PurchaseOrderStatus): string {
+    return this.translate.instant(this.statusLabelKeyByValue[status]);
+  }
 
   protected readonly orders = signal<PurchaseOrderSummary[]>([]);
   protected readonly loading = signal(false);
@@ -234,7 +259,7 @@ export class PurchaseOrderListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load purchase orders.');
+        this.toastService.error(this.translate.instant('purchaseOrders.list.loadError'));
         this.loading.set(false);
       },
     });

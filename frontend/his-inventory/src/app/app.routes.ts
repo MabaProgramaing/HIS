@@ -7,7 +7,8 @@ export const appRoutes: Route[] = [
     canActivate: [authGuard, permissionGuard],
     data: { permission: 'module:inventory' },
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'items' },
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'dashboard', loadComponent: () => import('./dashboard/dashboard.page').then((m) => m.DashboardPage) },
       { path: 'items', loadComponent: () => import('./items/item-list.page').then((m) => m.ItemListPage) },
       { path: 'items/new', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
       { path: 'items/:id', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
@@ -25,6 +26,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./warehouses/warehouse-list.page').then((m) => m.WarehouseListPage),
       },
       { path: 'ledger', loadComponent: () => import('./ledger/ledger.page').then((m) => m.LedgerPage) },
+      { path: 'issues', loadComponent: () => import('./issues/issues-list.page').then((m) => m.IssuesListPage) },
+      {
+        path: 'issues/new',
+        loadComponent: () => import('./issues/issue-stock-form.page').then((m) => m.IssueStockFormPage),
+      },
       {
         path: 'stock-overview',
         loadComponent: () => import('./stock-overview/stock-overview.page').then((m) => m.StockOverviewPage),
@@ -35,6 +41,16 @@ export const appRoutes: Route[] = [
           import('./warehouse-shortages/warehouse-shortages.page').then((m) => m.WarehouseShortagesPage),
       },
       {
+        path: 'expiring-stock',
+        loadComponent: () =>
+          import('./expiring-stock/expiring-stock.page').then((m) => m.ExpiringStockPage),
+      },
+      {
+        path: 'stock-valuation',
+        loadComponent: () =>
+          import('./stock-valuation/stock-valuation.page').then((m) => m.StockValuationPage),
+      },
+      {
         path: 'goods-receipts',
         loadComponent: () =>
           import('./goods-receipts/goods-receipt-list.page').then((m) => m.GoodsReceiptListPage),
@@ -42,6 +58,10 @@ export const appRoutes: Route[] = [
       {
         path: 'suppliers',
         loadComponent: () => import('./suppliers/supplier-list.page').then((m) => m.SupplierListPage),
+      },
+      {
+        path: 'suppliers/:id/scorecard',
+        loadComponent: () => import('./suppliers/supplier-scorecard.page').then((m) => m.SupplierScorecardPage),
       },
       {
         path: 'purchase-orders',
@@ -54,9 +74,47 @@ export const appRoutes: Route[] = [
           import('./purchase-orders/purchase-order-form.page').then((m) => m.PurchaseOrderFormPage),
       },
       {
+        path: 'purchase-orders/:id/edit',
+        loadComponent: () =>
+          import('./purchase-orders/purchase-order-form.page').then((m) => m.PurchaseOrderFormPage),
+      },
+      {
         path: 'purchase-orders/:id',
         loadComponent: () =>
           import('./purchase-orders/purchase-order-detail.page').then((m) => m.PurchaseOrderDetailPage),
+      },
+      {
+        path: 'warehouse-transfers',
+        loadComponent: () =>
+          import('./warehouse-transfers/warehouse-transfer-list.page').then((m) => m.WarehouseTransferListPage),
+      },
+      {
+        path: 'warehouse-transfers/new',
+        loadComponent: () =>
+          import('./warehouse-transfers/warehouse-transfer-form.page').then((m) => m.WarehouseTransferFormPage),
+      },
+      {
+        path: 'warehouse-transfers/:id',
+        loadComponent: () =>
+          import('./warehouse-transfers/warehouse-transfer-detail.page').then((m) => m.WarehouseTransferDetailPage),
+      },
+      {
+        path: 'cycle-counts',
+        loadComponent: () => import('./cycle-counts/cycle-count-list.page').then((m) => m.CycleCountListPage),
+      },
+      {
+        path: 'cycle-counts/new',
+        loadComponent: () => import('./cycle-counts/cycle-count-form.page').then((m) => m.CycleCountFormPage),
+      },
+      {
+        path: 'cycle-counts/:id',
+        loadComponent: () => import('./cycle-counts/cycle-count-detail.page').then((m) => m.CycleCountDetailPage),
+      },
+      {
+        path: 'audit-log',
+        canActivate: [permissionGuard],
+        data: { permission: 'audit:log:read' },
+        loadComponent: () => import('./audit-log/audit-log.page').then((m) => m.AuditLogPage),
       },
     ],
   },

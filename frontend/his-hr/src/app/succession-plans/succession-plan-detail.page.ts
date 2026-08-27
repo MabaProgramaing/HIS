@@ -3,6 +3,8 @@ import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +14,7 @@ import { SuccessionPlanService } from './succession-plans.service';
 @Component({
   selector: 'his-hr-succession-plan-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -39,14 +41,20 @@ import { SuccessionPlanService } from './succession-plans.service';
           <section class="contract-form__card">
             <div class="contract-form__section-title">Current Holder</div>
             <div class="contract-form__row">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="succession-current-holder-input">
                 Current Holder
-                <select class="master-data-page__select" [(ngModel)]="currentHolderInput" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">— (vacant)</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="succession-current-holder-input"
+                  [(ngModel)]="currentHolderInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="— (vacant)"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
               <gl-button [loading]="savingHolder()" (pressed)="saveCurrentHolder()">Save Current Holder</gl-button>
             </div>
@@ -55,13 +63,17 @@ import { SuccessionPlanService } from './succession-plans.service';
           <section class="contract-form__card">
             <div class="contract-form__section-title">Risk of Vacancy</div>
             <div class="contract-form__row">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="succession-risk-input">
                 Risk Level
-                <select class="master-data-page__select" [(ngModel)]="riskInput" [ngModelOptions]="{ standalone: true }">
-                  @for (r of riskLevels; track r.value) {
-                    <option [ngValue]="r.value">{{ r.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="succession-risk-input"
+                  [(ngModel)]="riskInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="riskLevels"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
               <gl-input label="Notes" [(ngModel)]="riskNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
             </div>
@@ -73,40 +85,53 @@ import { SuccessionPlanService } from './succession-plans.service';
           <section class="contract-form__card">
             <div class="contract-form__section-title">Add Candidate</div>
             <form [formGroup]="candidateForm" (ngSubmit)="addCandidate(p)" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="succession-employee-id">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="succession-employee-id"
+                  formControlName="employeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
               <div class="contract-form__row">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="succession-readiness-level">
                   Readiness
-                  <select class="master-data-page__select" formControlName="readinessLevel">
-                    @for (r of readinessLevels; track r.value) {
-                      <option [ngValue]="r.value">{{ r.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="succession-readiness-level"
+                    formControlName="readinessLevel"
+                    [options]="readinessLevels"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="succession-potential-rating">
                   Potential
-                  <select class="master-data-page__select" formControlName="potentialRating">
-                    @for (r of potentialRatings; track r.value) {
-                      <option [ngValue]="r.value">{{ r.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="succession-potential-rating"
+                    formControlName="potentialRating"
+                    [options]="potentialRatings"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
               </div>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="succession-retention-risk">
                 Retention Risk
-                <select class="master-data-page__select" formControlName="retentionRisk">
-                  @for (r of riskLevels; track r.value) {
-                    <option [ngValue]="r.value">{{ r.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="succession-retention-risk"
+                  formControlName="retentionRisk"
+                  [options]="riskLevels"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
               <gl-input label="Development Needs" formControlName="developmentNeeds" placeholder="optional" />
               <div class="master-data-page__form-actions">
@@ -117,65 +142,69 @@ import { SuccessionPlanService } from './succession-plans.service';
 
           <section class="contract-form__card">
             <div class="contract-form__section-title">Candidates</div>
-            @if (p.candidates.length === 0) {
-              <p class="privilege-detail__empty">No candidates yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Readiness</th>
-                      <th>Potential</th>
-                      <th>Retention Risk</th>
-                      <th class="master-data-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (c of p.candidates; track c.id) {
-                      <tr>
-                        <td>{{ c.employeeName }}</td>
-                        <td>{{ c.readinessLevel }}</td>
-                        <td>{{ c.potentialRating }}</td>
-                        <td>{{ c.retentionRisk }}</td>
-                        <td class="master-data-page__actions-col">
-                          <gl-button variant="ghost" (pressed)="editCandidate(c)">Edit</gl-button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="p.candidates" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Readiness</th>
+                  <th>Potential</th>
+                  <th>Retention Risk</th>
+                  <th class="master-data-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-c>
+                <tr>
+                  <td>{{ c.employeeName }}</td>
+                  <td>{{ c.readinessLevel }}</td>
+                  <td>{{ c.potentialRating }}</td>
+                  <td>{{ c.retentionRisk }}</td>
+                  <td class="master-data-page__actions-col">
+                    <gl-button variant="ghost" (pressed)="editCandidate(c)">Edit</gl-button>
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="privilege-detail__empty">No candidates yet.</td></tr>
+              </ng-template>
+            </p-table>
 
             @if (editingCandidate(); as ec) {
               <h3 class="master-data-page__card-title">Edit Assessment — {{ ec.employeeName }}</h3>
               <form [formGroup]="editForm" (ngSubmit)="saveCandidateAssessment(ec)" class="master-data-page__form">
                 <div class="contract-form__row">
-                  <label class="master-data-page__field">
+                  <label class="master-data-page__field" for="succession-readiness-level-2">
                     Readiness
-                    <select class="master-data-page__select" formControlName="readinessLevel">
-                      @for (r of readinessLevels; track r.value) {
-                        <option [ngValue]="r.value">{{ r.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="succession-readiness-level-2"
+                      formControlName="readinessLevel"
+                      [options]="readinessLevels"
+                      optionLabel="label"
+                      optionValue="value"
+                      fluid
+                    />
                   </label>
-                  <label class="master-data-page__field">
+                  <label class="master-data-page__field" for="succession-potential-rating-2">
                     Potential
-                    <select class="master-data-page__select" formControlName="potentialRating">
-                      @for (r of potentialRatings; track r.value) {
-                        <option [ngValue]="r.value">{{ r.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="succession-potential-rating-2"
+                      formControlName="potentialRating"
+                      [options]="potentialRatings"
+                      optionLabel="label"
+                      optionValue="value"
+                      fluid
+                    />
                   </label>
                 </div>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="succession-retention-risk-2">
                   Retention Risk
-                  <select class="master-data-page__select" formControlName="retentionRisk">
-                    @for (r of riskLevels; track r.value) {
-                      <option [ngValue]="r.value">{{ r.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="succession-retention-risk-2"
+                    formControlName="retentionRisk"
+                    [options]="riskLevels"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Development Needs" formControlName="developmentNeeds" placeholder="optional" />
                 <div class="master-data-page__form-actions">
@@ -198,9 +227,9 @@ export class SuccessionPlanDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly riskLevels = RISK_LEVELS;
-  protected readonly readinessLevels = READINESS_LEVELS;
-  protected readonly potentialRatings = POTENTIAL_RATINGS;
+  protected readonly riskLevels = [...RISK_LEVELS];
+  protected readonly readinessLevels = [...READINESS_LEVELS];
+  protected readonly potentialRatings = [...POTENTIAL_RATINGS];
 
   protected readonly plan = signal<SuccessionPlan | null>(null);
   protected readonly employees = signal<Employee[]>([]);

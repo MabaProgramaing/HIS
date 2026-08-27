@@ -11,6 +11,8 @@ export interface ModuleNavItem {
   exact?: boolean;
   /** Optional section heading rendered above this item (start of a new group). */
   group?: string;
+  /** Optional count badge (e.g. open alerts). Omitted entirely when 0/undefined -- never renders "0". */
+  badge?: number;
 }
 
 /**
@@ -38,6 +40,9 @@ export interface ModuleNavItem {
         >
           <i class="gl-module-nav__icon pi {{ item.icon }}" aria-hidden="true"></i>
           <span class="gl-module-nav__label">{{ item.label }}</span>
+          @if (item.badge) {
+            <span class="gl-module-nav__badge">{{ item.badge }}</span>
+          }
         </a>
       }
     </nav>

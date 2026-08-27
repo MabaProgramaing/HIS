@@ -22,6 +22,10 @@ public sealed class SqliteInMemoryFixture : IDisposable
 
     public NoOpInventoryConcurrencyLock ConcurrencyLock { get; } = new();
 
+    public MutableDateTimeProvider DocumentNumberClock { get; } = new(DateTimeOffset.UtcNow);
+
+    public DocumentNumberGenerator DocumentNumberGenerator { get; }
+
     public SqliteInMemoryFixture()
     {
         _connection = new SqliteConnection("DataSource=:memory:");
@@ -38,6 +42,7 @@ public sealed class SqliteInMemoryFixture : IDisposable
         DbContext.Database.EnsureCreated();
 
         UnitOfWork = new UnitOfWork(DbContext);
+        DocumentNumberGenerator = new DocumentNumberGenerator(DbContext, DocumentNumberClock);
     }
 
     public void Dispose()

@@ -16,6 +16,7 @@ public sealed class GoodsReceiptConfiguration : IEntityTypeConfiguration<GoodsRe
         builder.Property(g => g.PurchaseOrderId).IsRequired();
         builder.Property(g => g.ReceivedAt).IsRequired();
         builder.Property(g => g.ReferenceNumber).HasMaxLength(64);
+        builder.Property(g => g.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
 
         builder.Property(g => g.CreatedAt).IsRequired();
         builder.Property(g => g.RowVersion).IsConcurrencyToken();

@@ -38,10 +38,6 @@
   margin-left: 0.15em;
 }
 
-.we-form__select {
-  @include forms.select-control;
-}
-
 .we-form__actions {
   display: flex;
   justify-content: flex-end;

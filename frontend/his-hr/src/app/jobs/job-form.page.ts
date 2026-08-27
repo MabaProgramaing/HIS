@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TextareaModule } from 'primeng/textarea';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { JobFamily, JobGrade } from '../job-master-data/job-master-data.models';
@@ -12,7 +14,7 @@ import { JobService } from './job.service';
 @Component({
   selector: 'his-hr-job-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TextareaModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -35,37 +37,47 @@ import { JobService } from './job.service';
           <div class="job-form__row">
             <gl-input label="Name (Arabic)" formControlName="arabicName" dir="rtl" placeholder="ممرض/ة العناية المركزة" />
 
-            <label class="job-form__field">
+            <label class="job-form__field" for="job-family">
               Job Family <span class="job-form__required" aria-hidden="true">*</span>
-              <select class="job-form__select" formControlName="jobFamilyId">
-                <option [ngValue]="null">Select job family...</option>
-                @for (family of jobFamilies(); track family.id) {
-                  <option [ngValue]="family.id">{{ family.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="job-family"
+                formControlName="jobFamilyId"
+                [options]="jobFamilies()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select job family..."
+                fluid
+              />
             </label>
           </div>
 
           <div class="job-form__section-title">Classification</div>
 
           <div class="job-form__row">
-            <label class="job-form__field">
+            <label class="job-form__field" for="job-grade">
               Job Grade
-              <select class="job-form__select" formControlName="jobGradeId">
-                <option [ngValue]="null">— (none)</option>
-                @for (grade of jobGrades(); track grade.id) {
-                  <option [ngValue]="grade.id">{{ grade.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="job-grade"
+                formControlName="jobGradeId"
+                [options]="jobGrades()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="— (none)"
+                [showClear]="true"
+                fluid
+              />
             </label>
 
-            <label class="job-form__field">
+            <label class="job-form__field" for="job-risk">
               Risk Classification
-              <select class="job-form__select" formControlName="riskClassification">
-                @for (risk of riskClassifications; track risk.value) {
-                  <option [ngValue]="risk.value">{{ risk.label }}</option>
-                }
-              </select>
+              <p-select
+                inputId="job-risk"
+                formControlName="riskClassification"
+                [options]="riskClassifications"
+                optionLabel="label"
+                optionValue="value"
+                fluid
+              />
             </label>
           </div>
 
@@ -85,41 +97,41 @@ import { JobService } from './job.service';
 
           <div class="job-form__section-title">Requirements</div>
 
-          <label class="job-form__field job-form__field--full">
+          <label class="job-form__field job-form__field--full" for="job-requiredQualifications">
             Required Qualifications
-            <textarea class="job-form__textarea" formControlName="requiredQualifications" rows="3"></textarea>
+            <textarea pTextarea class="job-form__textarea" formControlName="requiredQualifications" rows="3" id="job-requiredQualifications"></textarea>
           </label>
 
-          <label class="job-form__field job-form__field--full">
+          <label class="job-form__field job-form__field--full" for="job-requiredEducation">
             Required Education
-            <textarea class="job-form__textarea" formControlName="requiredEducation" rows="2"></textarea>
+            <textarea pTextarea class="job-form__textarea" formControlName="requiredEducation" rows="2" id="job-requiredEducation"></textarea>
           </label>
 
-          <label class="job-form__field job-form__field--full">
+          <label class="job-form__field job-form__field--full" for="job-requiredSkills">
             Required Skills
-            <textarea class="job-form__textarea" formControlName="requiredSkills" rows="3"></textarea>
+            <textarea pTextarea class="job-form__textarea" formControlName="requiredSkills" rows="3" id="job-requiredSkills"></textarea>
           </label>
 
           <div class="job-form__section-title">Description</div>
 
-          <label class="job-form__field job-form__field--full">
+          <label class="job-form__field job-form__field--full" for="job-description">
             Description
-            <textarea class="job-form__textarea" formControlName="description" rows="3"></textarea>
+            <textarea pTextarea class="job-form__textarea" formControlName="description" rows="3" id="job-description"></textarea>
           </label>
 
-          <label class="job-form__field job-form__field--full">
+          <label class="job-form__field job-form__field--full" for="job-responsibilities">
             Responsibilities
-            <textarea class="job-form__textarea" formControlName="responsibilities" rows="4"></textarea>
+            <textarea pTextarea class="job-form__textarea" formControlName="responsibilities" rows="4" id="job-responsibilities"></textarea>
           </label>
 
-          <label class="job-form__field job-form__field--full">
+          <label class="job-form__field job-form__field--full" for="job-workingConditions">
             Working Conditions
-            <textarea class="job-form__textarea" formControlName="workingConditions" rows="2"></textarea>
+            <textarea pTextarea class="job-form__textarea" formControlName="workingConditions" rows="2" id="job-workingConditions"></textarea>
           </label>
 
-          <label class="job-form__field job-form__field--full">
+          <label class="job-form__field job-form__field--full" for="job-physicalRequirements">
             Physical Requirements
-            <textarea class="job-form__textarea" formControlName="physicalRequirements" rows="2"></textarea>
+            <textarea pTextarea class="job-form__textarea" formControlName="physicalRequirements" rows="2" id="job-physicalRequirements"></textarea>
           </label>
 
           <div class="job-form__actions">
@@ -145,7 +157,7 @@ export class JobFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly riskClassifications = RISK_CLASSIFICATIONS;
+  protected readonly riskClassifications = [...RISK_CLASSIFICATIONS];
   protected readonly jobFamilies = signal<JobFamily[]>([]);
   protected readonly jobGrades = signal<JobGrade[]>([]);
   protected readonly saving = signal(false);
