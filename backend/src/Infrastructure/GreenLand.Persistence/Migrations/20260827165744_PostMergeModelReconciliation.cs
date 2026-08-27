@@ -226,68 +226,6 @@ namespace GreenLand.Persistence.Migrations
                 table: "PlatformWorkflowDefinitions",
                 newName: "IX_PlatformWorkflowDefinitions_Code");
 
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
             migrationBuilder.AddPrimaryKey(
                 name: "PK_PlatformWorkflowStepInstances",
                 schema: "workflow",
@@ -311,18 +249,6 @@ namespace GreenLand.Persistence.Migrations
                 schema: "workflow",
                 table: "PlatformWorkflowDefinitions",
                 column: "Id");
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
 
             migrationBuilder.AddForeignKey(
                 name: "FK_PlatformWorkflowDelegations_AppUsers_DelegateId",
@@ -478,10 +404,6 @@ namespace GreenLand.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            
-
-            
-
             migrationBuilder.DropForeignKey(
                 name: "FK_PlatformWorkflowDelegations_AppUsers_DelegateId",
                 schema: "workflow",
@@ -557,14 +479,6 @@ namespace GreenLand.Persistence.Migrations
                 schema: "workflow",
                 table: "WorkflowTimers");
 
-            
-
-            
-
-            
-
-            
-
             migrationBuilder.DropPrimaryKey(
                 name: "PK_PlatformWorkflowStepInstances",
                 schema: "workflow",
@@ -584,68 +498,6 @@ namespace GreenLand.Persistence.Migrations
                 name: "PK_PlatformWorkflowDefinitions",
                 schema: "workflow",
                 table: "PlatformWorkflowDefinitions");
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
-
-            
 
             migrationBuilder.RenameTable(
                 name: "PlatformWorkflowStepInstances",
