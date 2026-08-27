@@ -37,6 +37,16 @@ import { JobDescriptionService } from './job-description.service';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">New Version</h2>
 
+              <div class="master-data-page__ai-draft">
+                <gl-input
+                  label="Additional context for AI (optional)"
+                  placeholder="e.g. night-shift ICU role, reports to the Nursing Director"
+                  [(ngModel)]="aiContextInput"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+                <gl-button variant="secondary" [loading]="generatingDraft()" (pressed)="generateDraft()">Generate with AI</gl-button>
+              </div>
+
               <form [formGroup]="createForm" (ngSubmit)="create()" class="master-data-page__form">
                 <gl-input label="Purpose" formControlName="purpose" [required]="true" />
                 <gl-input label="Duties" formControlName="duties" />
@@ -138,9 +148,11 @@ export class JobDescriptionsPage {
   protected readonly selectedJobId = signal<string | null>(null);
   protected readonly creating = signal(false);
   protected readonly expandedId = signal<string | null>(null);
+  protected readonly generatingDraft = signal(false);
 
   protected ackEmployeeIdInput: string | null = null;
   protected ackSignedByInput = '';
+  protected aiContextInput = '';
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
     purpose: ['', Validators.required],
@@ -186,6 +198,26 @@ export class JobDescriptionsPage {
     if (this.expandedId()) {
       this.jobDescriptionService.listAcknowledgements(this.expandedId() as string).subscribe((acks) => this.acknowledgements.set([...acks]));
     }
+  }
+
+  protected generateDraft(): void {
+    if (!this.selectedJobId()) {
+      return;
+    }
+
+    this.generatingDraft.set(true);
+
+    this.jobDescriptionService.generateDraft(this.selectedJobId() as string, this.aiContextInput || null).subscribe({
+      next: (draft) => {
+        this.createForm.patchValue(draft);
+        this.generatingDraft.set(false);
+        this.toastService.success('AI draft generated -- review and edit before creating the version.');
+      },
+      error: () => {
+        this.toastService.error('Failed to generate AI draft.');
+        this.generatingDraft.set(false);
+      },
+    });
   }
 
   protected create(): void {

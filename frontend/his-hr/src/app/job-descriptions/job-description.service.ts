@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreateJobDescriptionRequest, JobDescription, JobDescriptionAcknowledgement } from './job-description.models';
+import { CreateJobDescriptionRequest, JobDescription, JobDescriptionAcknowledgement, JobDescriptionDraft } from './job-description.models';
 
 @Injectable({ providedIn: 'root' })
 export class JobDescriptionService {
@@ -9,6 +9,10 @@ export class JobDescriptionService {
 
   listByJob(jobId: string): Observable<JobDescription[]> {
     return this.apiClient.get<JobDescription[]>('/hr/job-descriptions', { jobId });
+  }
+
+  generateDraft(jobId: string, additionalContext: string | null): Observable<JobDescriptionDraft> {
+    return this.apiClient.post<JobDescriptionDraft>('/hr/job-descriptions/draft', { jobId, additionalContext });
   }
 
   getById(id: string): Observable<JobDescription> {

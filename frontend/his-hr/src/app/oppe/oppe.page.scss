@@ -46,6 +46,19 @@
   gap: var(--gl-space-4);
 }
 
+.master-data-page__ai-draft {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gl-space-3);
+  padding-bottom: var(--gl-space-4);
+  margin-bottom: var(--gl-space-4);
+  border-bottom: 1px solid var(--gl-color-border);
+
+  > gl-input {
+    flex: 1;
+  }
+}
+
 .master-data-page__form-actions {
   display: flex;
   justify-content: flex-end;

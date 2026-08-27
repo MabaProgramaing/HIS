@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using Microsoft.Extensions.Logging;
@@ -10,22 +11,25 @@ namespace GreenLand.Infrastructure.Services;
 public sealed class OpenAiHrInsightsService(
     HttpClient httpClient, IOptions<OpenAiSettings> options, ILogger<OpenAiHrInsightsService> logger) : IHrInsightsAiService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions =
+        new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
-    public async Task<Result<string>> SummarizeAsync(string systemPrompt, string userPrompt, CancellationToken cancellationToken = default)
+    public async Task<Result<string>> GenerateAsync(
+        string systemPrompt, string userPrompt, bool jsonMode = false, CancellationToken cancellationToken = default)
     {
         var settings = options.Value;
 
         if (!settings.IsConfigured)
         {
-            logger.LogWarning("OpenAi:ApiKey is not configured -- cannot generate an AI summary.");
-            return Result.Failure<string>(Error.Failure("OpenAi.NotConfigured", "AI summaries are not configured on this environment."));
+            logger.LogWarning("OpenAi:ApiKey is not configured -- cannot generate an AI response.");
+            return Result.Failure<string>(Error.Failure("OpenAi.NotConfigured", "AI features are not configured on this environment."));
         }
 
         var request = new ChatCompletionRequest(
             settings.Model,
             [new ChatMessage("system", systemPrompt), new ChatMessage("user", userPrompt)],
-            0.3);
+            0.3,
+            jsonMode ? new ResponseFormat("json_object") : null);
 
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "chat/completions")
         {
@@ -62,7 +66,10 @@ public sealed class OpenAiHrInsightsService(
         }
     }
 
-    private sealed record ChatCompletionRequest(string Model, ChatMessage[] Messages, double Temperature);
+    private sealed record ChatCompletionRequest(
+        string Model, ChatMessage[] Messages, double Temperature, [property: JsonPropertyName("response_format")] ResponseFormat? ResponseFormat);
+
+    private sealed record ResponseFormat(string Type);
 
     private sealed record ChatMessage(string Role, string Content);
 

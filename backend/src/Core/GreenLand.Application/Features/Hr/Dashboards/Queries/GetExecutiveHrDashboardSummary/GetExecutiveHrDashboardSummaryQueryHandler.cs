@@ -36,7 +36,7 @@ public sealed class GetExecutiveHrDashboardSummaryQueryHandler(
 
         var userPrompt = BuildPrompt(dashboardResult.Value);
 
-        var summaryResult = await aiService.SummarizeAsync(SystemPrompt, userPrompt, cancellationToken);
+        var summaryResult = await aiService.GenerateAsync(SystemPrompt, userPrompt, jsonMode: false, cancellationToken);
 
         return summaryResult.IsFailure
             ? Result.Failure<HrReportSummaryDto>(summaryResult.Errors)
