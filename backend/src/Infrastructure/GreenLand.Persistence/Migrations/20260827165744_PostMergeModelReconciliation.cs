@@ -86,9 +86,11 @@ namespace GreenLand.Persistence.Migrations
                 schema: "workflow",
                 table: "WorkflowTimers");
 
-            migrationBuilder.DropTable(
-                name: "CompensationChangeRequestApprovals",
-                schema: "hr");
+            // 20260825235404_AddHrWorkflowAndBusinessRuleEngine already dropped this table on any
+            // database that applied it. This reconciliation was generated from a stale auto-merged
+            // snapshot and repeated the drop, which wedged the production migrator in a 42P01
+            // crash loop (the migration never completed anywhere, so editing it is safe).
+            migrationBuilder.Sql("""DROP TABLE IF EXISTS hr."CompensationChangeRequestApprovals";""");
 
             migrationBuilder.DropPrimaryKey(
                 name: "PK_WorkflowStepInstances",
