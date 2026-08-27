@@ -2548,3 +2548,49 @@ $acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
   background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
   font-size: var(--gl-font-size-sm);
 }
+
+
+// --- Discharge summary editor (spec §48-§49) -------------------------------
+
+.discharge-tab__editor-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.discharge-tab__editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.discharge-tab__fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-4);
+  margin: 0;
+
+  legend {
+    font-weight: 700;
+    font-size: var(--gl-font-size-sm);
+    padding: 0 var(--gl-space-2);
+  }
+}
+
+.discharge-tab__gap-notice {
+  margin: 0 0 var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.documents-tab__filters {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
