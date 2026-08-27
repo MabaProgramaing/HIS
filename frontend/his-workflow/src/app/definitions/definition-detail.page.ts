@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewChild, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -11,6 +11,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
 import { WorkflowApiService } from '../shared/workflow-api.service';
 import { WorkflowDefinitionDetail } from '../shared/workflow.models';
+import { StepsBuilderComponent } from './steps-builder.component';
 
 /**
  * One definition: version history, the draft steps editor, validation feedback and publishing.
@@ -21,7 +22,7 @@ import { WorkflowDefinitionDetail } from '../shared/workflow.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    TableModule, TagModule, TextareaModule, WorkflowNavComponent,
+    TableModule, TagModule, TextareaModule, WorkflowNavComponent, StepsBuilderComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -43,14 +44,27 @@ import { WorkflowDefinitionDetail } from '../shared/workflow.models';
 
           @if (canManage) {
             <section class="definition-detail__editor">
-              <h2 class="definition-detail__section-title">Draft steps</h2>
-              <textarea
-                pTextarea
-                rows="18"
-                class="definition-detail__steps-input"
-                [ngModel]="draftSteps()"
-                (ngModelChange)="draftSteps.set($event)"
-              ></textarea>
+              <div class="definition-detail__editor-header">
+                <h2 class="definition-detail__section-title">Draft steps</h2>
+                <gl-button variant="ghost" (click)="toggleAdvanced()">
+                  {{ advancedMode() ? 'Back to the simple builder' : 'Advanced (JSON)' }}
+                </gl-button>
+              </div>
+              @if (advancedMode()) {
+                <textarea
+                  pTextarea
+                  rows="18"
+                  class="definition-detail__steps-input"
+                  [ngModel]="draftSteps()"
+                  (ngModelChange)="draftSteps.set($event)"
+                ></textarea>
+              } @else {
+                <his-workflow-steps-builder
+                  [stepsJson]="builderSeed()"
+                  (jsonChange)="draftSteps.set($event)"
+                  (loadFailed)="advancedMode.set(true)"
+                />
+              }
               <div class="definition-detail__editor-actions">
                 <gl-button variant="secondary" [loading]="working()" (click)="saveDraft()">Save draft</gl-button>
                 <gl-button variant="ghost" [loading]="working()" (click)="validate()">Validate</gl-button>
@@ -107,10 +121,29 @@ export class DefinitionDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly permissionService = inject(PermissionService);
 
+  @ViewChild(StepsBuilderComponent) private stepsBuilder?: StepsBuilderComponent;
+
   protected readonly definition = signal<WorkflowDefinitionDetail | null>(null);
   protected readonly draftSteps = signal('');
+  protected readonly builderSeed = signal('');
+  protected readonly advancedMode = signal(false);
   protected readonly validationErrors = signal<string[] | null>(null);
   protected readonly working = signal(false);
+
+  protected toggleAdvanced(): void {
+    if (this.advancedMode()) {
+      this.builderSeed.set(this.draftSteps());
+      this.advancedMode.set(false);
+      setTimeout(() => {
+        if (this.stepsBuilder && !this.stepsBuilder.tryLoad(this.draftSteps())) {
+          this.advancedMode.set(true);
+          this.toastService.warning('That graph uses advanced features — keep editing it as JSON.');
+        }
+      });
+    } else {
+      this.advancedMode.set(true);
+    }
+  }
 
   private readonly definitionId: string = this.route.snapshot.paramMap.get('id')!;
 
@@ -134,6 +167,7 @@ export class DefinitionDetailPage {
           definition.versions.find((v) => v.status === 'Draft' || v.status === 'Invalid')
           ?? definition.versions[0];
         this.draftSteps.set(editable?.stepsJson ?? '');
+        this.builderSeed.set(editable?.stepsJson ?? '');
       },
       error: () => this.toastService.error('Failed to load the definition.'),
     });

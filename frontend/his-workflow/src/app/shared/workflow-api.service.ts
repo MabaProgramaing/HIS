@@ -105,6 +105,16 @@ export class WorkflowApiService {
     return this.api.post<void>(`/workflow/instances/${id}/cancel`, { reason });
   }
 
+  // Entity-type catalog
+  listEntityTypes(): Observable<{ id: string; sourceModule: string; code: string; displayName: string }[]> {
+    return this.api.get<{ id: string; sourceModule: string; code: string; displayName: string }[]>(
+      '/workflow/definitions/entity-types');
+  }
+
+  createEntityType(sourceModule: string, code: string, displayName: string): Observable<string> {
+    return this.api.post<string>('/workflow/definitions/entity-types', { sourceModule, code, displayName });
+  }
+
   // Definitions
   listDefinitions(includeArchived: boolean): Observable<WorkflowDefinitionSummary[]> {
     return this.api.get<WorkflowDefinitionSummary[]>(
