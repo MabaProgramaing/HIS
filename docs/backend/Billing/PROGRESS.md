@@ -60,7 +60,7 @@ Confirmed by direct codebase inventory:
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; no Treasury/Cash Forecasting, one-to-many bank matching, or Bank Statement Import (§32, §35) yet |
 | **Phase 3 — Advanced Finance** | | | |
-| 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable), and Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is), and §41's Tax Reconciliation not built |
+| 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely (Write-Off only; Sale/Revaluation/Impairment/Transfer/Split/Merge not built) |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
@@ -1748,12 +1748,45 @@ and this time deliberately no dependency on Sales/Purchase Invoices either (see 
   dev server process restarted, not just a file edit, to be picked up.
 
 **Not** part of this slice: tax on Sales/Purchase Invoice line items (neither invoice has line
-items yet), Multiple/Compound Taxes, Withholding Tax, Reverse Charge, Tax Groups, Tax Rules,
-Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type tax configurability,
-and Tax Reconciliation (comparing this module's own totals against the VAT Payable/Receivable
-accounts' actual GL balance -- everything here already nets to the same numbers by construction
-since each transaction posts its own balanced entry, but a dedicated reconciliation report proving
-that for real, the way AR/AP Reconciliation does for subledgers, was not built).
+items yet), Multiple/Compound Taxes, Withholding Tax, Reverse Charge, Tax Groups, Tax Rules, and
+Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type tax configurability
+(Tax Reconciliation followed immediately after -- see the next section).
+
+## Vertical slice done end-to-end: Tax Reconciliation
+
+A same-day, small follow-up slice closing the one gap the Tax slice above flagged: spec §41's Tax
+Reconciliation, the same "does the subledger match the ledger" internal control AR/AP
+Reconciliation already provides for Customer/Supplier balances.
+
+- **The tax account isn't stored on `TaxTransaction` -- it's derived from its own Journal Entry**
+  each time, the same "derive, don't store" precedent this session's other roll-up figures already
+  follow. Every tax transaction's Journal Entry always has exactly two lines (Dr Offset/Cr
+  TaxAccount for Output, the reverse for Input, per `RecordTaxTransactionCommandHandler`'s own
+  posting logic), so the handler picks the correct line by matching that same Direction convention
+  rather than needing a new column or a migration.
+- **Reuses `AccountReconciliationLineDto`/the exact materialize-then-aggregate handler shape**
+  `GetArReconciliationQueryHandler`/`GetApReconciliationQueryHandler` already established, and the
+  same `billing:journal-entries:read` permission those two use rather than a new Tax-specific one,
+  for consistency -- reconciliation reports are gated by GL read access in this codebase, not by
+  the subledger module's own permission.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Application
+  1037/1037 (2 new: an Output+Input transaction test proving subledger and GL match exactly with
+  zero difference across two different accounts, and a manual-Journal-Entry-bypassing-the-Tax-
+  module test proving a real drift is correctly exposed). No new migration needed (a pure query
+  over existing tables). `nx run his-billing:build:production` clean, new
+  `tax-reconciliation-page` lazy chunk. Live end-to-end against the running API: confirmed the
+  existing live tax transactions (from this session's earlier Tax-slice verification) reconciled
+  with exactly zero difference on both VAT Payable and VAT Receivable, then posted a real manual
+  Journal Entry directly against VAT Payable (bypassing Record Tax Transaction entirely) and
+  confirmed the reconciliation immediately exposed the exact 10.00 discrepancy it caused --
+  reversed that manual entry afterward and confirmed the reconciliation returned to a clean zero
+  difference, rather than leaving a misleading permanent discrepancy in the live demo data.
+  Confirmed the identical figures rendering correctly in a real browser session at
+  `localhost:8090/billing/tax-reconciliation` after logging in as `admin`.
+
+**Not** part of this slice: nothing further flagged -- this closes out every gap the Tax vertical
+slice's own "Not part of this slice" note left open except the tax-configurability and multi-tax
+items already explicitly out of scope there.
 
 ## Session log
 
@@ -2768,4 +2801,45 @@ that for real, the way AR/AP Reconciliation does for subledgers, was not built).
 - Next: no specific slice chosen yet -- candidates remain Sales's own follow-ups, Cash/Bank's
   remaining pieces, Purchasing (still Not Started), Fixed Assets'/Budget's/Tax's own flagged
   follow-ups (Tax Reconciliation in particular, now that a real Tax module exists to reconcile),
+  or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-28 (continued)
+- While pushing the Tax slice, found `origin/billing-financial-core-domain-model` had diverged by
+  108 commits -- someone else had merged `main` into the shared branch in the meantime (bringing in
+  roughly a hundred commits of HR/EMR/Inventory work from other sessions). Merged that into the
+  local branch. Most conflicts were the same additive DbSet-property pattern already handled once
+  this session, but `ApplicationDbContextModelSnapshot.cs` itself hit a much harder one this time --
+  7 separate regions where my Tax entity blocks and origin's own new entity blocks (from its own
+  much larger merge) landed at overlapping insertion points, badly interleaved by git's line-level
+  diff. Rather than risk a bad hand-splice across a 24,000-line generated file, resolved it with an
+  EF-native technique instead: accepted origin's snapshot wholesale as a buildable placeholder,
+  generated a throwaway EF migration to force a full, correct regeneration of the snapshot from the
+  live code model, kept only the regenerated snapshot file, and deleted the throwaway migration's
+  two files (the real `AddTax` migration already covers that same table creation on its own).
+  `has-pending-model-changes` confirmed the result was correct.
+- Caught a mistake of my own right after: the first merge commit had staged the snapshot *before*
+  running that regeneration step, so the commit that was supposed to close out the merge actually
+  shipped the stale, pre-Tax snapshot. `git status` showing an unexpected 160-line diff against a
+  commit that was supposed to be clean is what surfaced it. Fixed with a small follow-up commit and
+  re-verified `has-pending-model-changes` clean before moving on -- worth remembering: after any
+  "regenerate a file via a side-channel tool" fix mid-merge, re-stage and re-diff before trusting
+  the commit, don't assume the first `git add` is still valid.
+- Verified Domain 996/996 and Application 1035/1035 after the full merge (both grew from main's own
+  test additions), applied every newly-arrived migration to the local dev database, and reran a
+  live smoke test confirming the Tax data recorded earlier in the session survived the whole
+  merge/migrate/restart cycle intact.
+- Took Tax Reconciliation next -- the one gap the Tax slice's own "Not part of this slice" note had
+  flagged, and a natural, small, same-day follow-up once a real Tax module existed to reconcile
+  against. See "Vertical slice done end-to-end: Tax Reconciliation" above for the full build.
+- Verified for real: `dotnet build`/`dotnet test` clean (Application 1037/1037 -- 2 new). No
+  migration needed. `nx run his-billing:build:production` clean. Live end-to-end against the
+  running API: confirmed the existing live tax transactions reconciled with exactly zero
+  difference, then deliberately posted a manual Journal Entry straight against VAT Payable
+  (bypassing Record Tax Transaction) and confirmed the reconciliation immediately caught the exact
+  10.00 discrepancy it caused -- reversed that entry afterward and confirmed a clean zero
+  difference again, rather than leaving a misleading permanent-looking error in the live demo data.
+  Proactively restarted both dev servers before verifying (the same new-route lesson from the
+  Budget/Tax slices).
+- Next: no specific slice chosen yet -- candidates remain Sales's own follow-ups, Cash/Bank's
+  remaining pieces, Purchasing (still Not Started), Fixed Assets'/Budget's own flagged follow-ups,
   or Step 10 (Inventory) once ownership is resolved with the team.

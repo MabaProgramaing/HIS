@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.Tax.Commands.RecordTaxTransaction;
+using GreenLand.Application.Features.Billing.Tax.Queries.GetTaxReconciliation;
 using GreenLand.Application.Features.Billing.Tax.Queries.GetTaxSummary;
 using GreenLand.Application.Features.Billing.Tax.Queries.ListTaxTransactions;
 using MediatR;
@@ -49,6 +50,17 @@ public sealed class TaxTransactionsController(ISender sender) : ControllerBase
     public async Task<IActionResult> Summary([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetTaxSummaryQuery(fiscalPeriodId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Compares what the Tax module believes it posted per account against that account's
+    /// actual cumulative GL balance -- a subledger-to-ledger internal control check, unbounded by
+    /// fiscal period.</summary>
+    [HttpGet("reconciliation")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Reconciliation(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetTaxReconciliationQuery(), cancellationToken);
         return result.ToActionResult(this);
     }
 }

@@ -39,6 +39,7 @@ export class BillingNavComponent {
     { label: 'AP Aging', icon: 'pi-truck', routerLink: '/ap-aging' },
     { label: 'AR Reconciliation', icon: 'pi-check-circle', routerLink: '/ar-reconciliation' },
     { label: 'AP Reconciliation', icon: 'pi-check-circle', routerLink: '/ap-reconciliation' },
+    { label: 'Tax Reconciliation', icon: 'pi-check-circle', routerLink: '/tax-reconciliation' },
     { label: 'Changes in Equity', icon: 'pi-chart-line', routerLink: '/statement-of-changes-in-equity' },
   ];
 }
