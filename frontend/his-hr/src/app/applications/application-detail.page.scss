@@ -139,6 +139,15 @@
   font-size: var(--gl-font-size-sm);
 }
 
+.app-detail__ai-summary {
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-4);
+  margin-top: var(--gl-space-3);
+  line-height: 1.6;
+}
+
 .app-detail__status-badge {
   display: inline-block;
   padding: 0.2em 0.6em;

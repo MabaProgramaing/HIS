@@ -48,6 +48,17 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
 
           @if (activeTab() === 'overview') {
             <section class="app-detail__card">
+              <div class="app-detail__section-title">AI Candidate Match</div>
+              <p class="app-detail__empty">Compares the candidate's stated skills/licenses/certifications against the job's requirements. Not a hire/reject recommendation.</p>
+              <div class="app-detail__actions">
+                <gl-button variant="secondary" [loading]="generatingMatch()" (pressed)="generateCandidateMatch()">Generate AI Match Summary</gl-button>
+              </div>
+              @if (candidateMatch(); as match) {
+                <p class="app-detail__ai-summary">{{ match }}</p>
+              }
+            </section>
+
+            <section class="app-detail__card">
               <div class="app-detail__section-title">Stage History</div>
               @if (d.stageHistory.length === 0) {
                 <p class="app-detail__empty">No stage history yet.</p>
@@ -410,6 +421,8 @@ export class ApplicationDetailPage {
   protected readonly actionLoading = signal(false);
   protected readonly scoringInterviewId = signal<string | null>(null);
   protected readonly recordingCheckId = signal<string | null>(null);
+  protected readonly generatingMatch = signal(false);
+  protected readonly candidateMatch = signal<string | null>(null);
 
   protected moveStageValue = 2;
   protected moveStageNotes = '';
@@ -495,6 +508,21 @@ export class ApplicationDetailPage {
 
   private loadChecks(): void {
     this.preEmploymentService.listByApplication(this.applicationId).subscribe((checks) => this.checks.set([...checks]));
+  }
+
+  protected generateCandidateMatch(): void {
+    this.generatingMatch.set(true);
+
+    this.applicationService.generateCandidateMatch(this.applicationId).subscribe({
+      next: (result) => {
+        this.candidateMatch.set(result.summary);
+        this.generatingMatch.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to generate AI candidate match summary.');
+        this.generatingMatch.set(false);
+      },
+    });
   }
 
   protected moveStage(): void {
