@@ -19,7 +19,7 @@ public sealed class GetGeneratedLetterByIdQueryHandler(IApplicationDbContext dbC
             select new GeneratedLetterDto(
                 l.Id, l.LetterNumber, l.TemplateId, t.Name, t.LetterType.ToString(), l.EmployeeId,
                 e.Name.MiddleName == null ? e.Name.FirstName + " " + e.Name.LastName : e.Name.FirstName + " " + e.Name.MiddleName + " " + e.Name.LastName,
-                e.EmployeeNumber, l.RenderedContent, l.GeneratedBy, l.CreatedAt))
+                e.EmployeeNumber, l.RenderedContent, l.GeneratedBy, l.SignedBy, l.SignedAt, l.CreatedAt))
             .FirstOrDefaultAsync(cancellationToken);
 
         return dto is null

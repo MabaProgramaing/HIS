@@ -100,3 +100,11 @@
 .documents-page__actions-col {
   @include layout.actions-col;
 }
+
+.documents-page__ai-answer {
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-4);
+  line-height: 1.6;
+}

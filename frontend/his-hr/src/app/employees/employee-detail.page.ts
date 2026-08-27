@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
@@ -10,13 +10,15 @@ import { OrgUnit } from '../org-units/org-unit.models';
 import { OrgUnitService } from '../org-units/org-unit.service';
 import { Position } from '../positions/position.models';
 import { PositionService } from '../positions/position.service';
+import { AccessManagementService } from '../access-management/access-management.service';
+import { EmployeeAccessStatus } from '../access-management/access-management.models';
 import { EMPLOYEE_TYPES, EMPLOYMENT_STATUSES, Employee, GENDERS, TRANSFER_CHANGE_TYPES } from './employee.models';
 import { EmployeeService } from './employee.service';
 
 @Component({
   selector: 'his-hr-employee-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, RouterLink, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -33,9 +35,14 @@ import { EmployeeService } from './employee.service';
                 <strong>{{ emp.employmentStatus }}</strong>
               </p>
             </div>
-            <gl-button variant="danger" [loading]="togglingActive()" (pressed)="toggleActive()">
-              {{ emp.isActive ? 'Deactivate Record' : 'Activate Record' }}
-            </gl-button>
+            <div class="employee-detail__status-row">
+              @if (emp.employmentStatus === 'Terminated') {
+                <gl-button variant="secondary" [routerLink]="['/employees', emp.id, 'rehire']">Rehire</gl-button>
+              }
+              <gl-button variant="danger" [loading]="togglingActive()" (pressed)="toggleActive()">
+                {{ emp.isActive ? 'Deactivate Record' : 'Activate Record' }}
+              </gl-button>
+            </div>
           </header>
 
           <section class="employee-detail__card">
@@ -54,15 +61,15 @@ import { EmployeeService } from './employee.service';
                 <label class="employee-detail__field" for="emp-gender-1">
                   Gender
                   <p-select
-                inputId="emp-gender-1"
-                formControlName="gender"
-                [options]="genders"
-                optionLabel="label"
-                optionValue="value"
-                fluid
-              />
-            </label>
-                <gl-input label="Date of Birth" formControlName="dateOfBirth" [required]="true" placeholder="YYYY-MM-DD" />
+                    inputId="emp-gender-1"
+                    formControlName="gender"
+                    [options]="genders"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
+                </label>
+                <gl-input type="date" label="Date of Birth" formControlName="dateOfBirth" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
               <div class="employee-detail__row">
                 <gl-input label="Preferred Name" formControlName="preferredName" />
@@ -197,7 +204,7 @@ import { EmployeeService } from './employee.service';
               </div>
               <div class="employee-detail__row">
                 <gl-input label="FTE" formControlName="fte" type="number" [required]="true" />
-                <gl-input label="Effective Date" formControlName="effectiveDate" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" label="Effective Date" formControlName="effectiveDate" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
               <div class="employee-detail__row">
                 <gl-input label="Reason" formControlName="reason" placeholder="e.g. Promotion, Department transfer" />
@@ -242,6 +249,50 @@ import { EmployeeService } from './employee.service';
               <gl-button [loading]="changingStatus()" (pressed)="changeStatus()">Update Status</gl-button>
             </div>
           </section>
+
+          <section class="employee-detail__card">
+            <h2 class="employee-detail__card-title">Access Management</h2>
+
+            @if (accessStatus(); as status) {
+              @if (status.userId) {
+                <p>
+                  Linked to <strong>{{ status.username }}</strong> —
+                  <strong>{{ status.isUserActive ? 'Active' : 'Inactive' }}</strong>
+                </p>
+                <div class="employee-detail__status-row">
+                  <gl-button variant="secondary" [loading]="accessActionLoading()" (pressed)="unlinkAccess()">Unlink</gl-button>
+                  <gl-button variant="danger" [loading]="accessActionLoading()" [disabled]="!status.isUserActive" (pressed)="revokeAccess()">
+                    Revoke Access
+                  </gl-button>
+                </div>
+              } @else {
+                <p class="employee-detail__subtitle">No user account linked to this employee.</p>
+
+                <div class="employee-detail__row">
+                  <gl-input label="Existing User ID" [(ngModel)]="linkUserIdInput" [ngModelOptions]="{ standalone: true }" placeholder="user GUID" />
+                  <div class="employee-detail__status-row">
+                    <gl-button variant="secondary" [loading]="accessActionLoading()" [disabled]="!linkUserIdInput" (pressed)="linkAccess()">
+                      Link Existing Account
+                    </gl-button>
+                  </div>
+                </div>
+
+                <div class="employee-detail__row">
+                  <gl-input label="New Username" [(ngModel)]="provisionUsernameInput" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input label="New Password" type="password" [(ngModel)]="provisionPasswordInput" [ngModelOptions]="{ standalone: true }" />
+                </div>
+                <div class="employee-detail__form-actions">
+                  <gl-button
+                    [loading]="accessActionLoading()"
+                    [disabled]="!provisionUsernameInput || !provisionPasswordInput"
+                    (pressed)="provisionAccess()"
+                  >
+                    Provision New Account
+                  </gl-button>
+                </div>
+              }
+            }
+          </section>
         </div>
       }
     </gl-app-shell-layout>
@@ -253,6 +304,7 @@ export class EmployeeDetailPage {
   private readonly facilityService = inject(FacilityService);
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly positionService = inject(PositionService);
+  private readonly accessManagementService = inject(AccessManagementService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
@@ -279,6 +331,12 @@ export class EmployeeDetailPage {
   protected readonly transferring = signal(false);
   protected readonly changingStatus = signal(false);
   protected readonly togglingActive = signal(false);
+
+  protected readonly accessStatus = signal<EmployeeAccessStatus | null>(null);
+  protected readonly accessActionLoading = signal(false);
+  protected linkUserIdInput = '';
+  protected provisionUsernameInput = '';
+  protected provisionPasswordInput = '';
 
   private employeeId!: string;
 
@@ -331,6 +389,86 @@ export class EmployeeDetailPage {
     this.transferForm.controls.orgUnitId.valueChanges.subscribe((orgUnitId) => this.onTransferOrgUnitChange(orgUnitId));
 
     this.loadEmployee();
+    this.loadAccessStatus();
+  }
+
+  private loadAccessStatus(): void {
+    this.accessManagementService.getStatus(this.employeeId).subscribe((status) => this.accessStatus.set(status));
+  }
+
+  protected linkAccess(): void {
+    if (!this.linkUserIdInput) {
+      return;
+    }
+
+    this.accessActionLoading.set(true);
+
+    this.accessManagementService.link(this.employeeId, this.linkUserIdInput).subscribe({
+      next: () => {
+        this.toastService.success('Account linked.');
+        this.linkUserIdInput = '';
+        this.accessActionLoading.set(false);
+        this.loadAccessStatus();
+      },
+      error: () => {
+        this.toastService.error('Failed to link account.');
+        this.accessActionLoading.set(false);
+      },
+    });
+  }
+
+  protected provisionAccess(): void {
+    if (!this.provisionUsernameInput || !this.provisionPasswordInput) {
+      return;
+    }
+
+    this.accessActionLoading.set(true);
+
+    this.accessManagementService.provision(this.employeeId, this.provisionUsernameInput, this.provisionPasswordInput).subscribe({
+      next: () => {
+        this.toastService.success('Account provisioned and linked.');
+        this.provisionUsernameInput = '';
+        this.provisionPasswordInput = '';
+        this.accessActionLoading.set(false);
+        this.loadAccessStatus();
+      },
+      error: () => {
+        this.toastService.error('Failed to provision account.');
+        this.accessActionLoading.set(false);
+      },
+    });
+  }
+
+  protected unlinkAccess(): void {
+    this.accessActionLoading.set(true);
+
+    this.accessManagementService.unlink(this.employeeId).subscribe({
+      next: () => {
+        this.toastService.success('Account unlinked.');
+        this.accessActionLoading.set(false);
+        this.loadAccessStatus();
+      },
+      error: () => {
+        this.toastService.error('Failed to unlink account.');
+        this.accessActionLoading.set(false);
+      },
+    });
+  }
+
+  protected revokeAccess(): void {
+    this.accessActionLoading.set(true);
+
+    this.accessManagementService.revoke(this.employeeId).subscribe({
+      next: () => {
+        this.toastService.success('Account access revoked.');
+        this.accessActionLoading.set(false);
+        this.loadAccessStatus();
+      },
+      error: () => {
+        this.toastService.error('Failed to revoke account access.');
+        this.accessActionLoading.set(false);
+      },
+    });
   }
 
   protected saveAppUser(): void {

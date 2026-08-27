@@ -6,7 +6,7 @@ public sealed class CreateRequisitionCommandValidator : AbstractValidator<Create
 {
     public CreateRequisitionCommandValidator()
     {
-        RuleFor(x => x.RequisitionNumber).NotEmpty().MaximumLength(64);
+        RuleFor(x => x.RequisitionNumber).MaximumLength(64);
         RuleFor(x => x.PositionId).NotEmpty();
         RuleFor(x => x.RequisitionType).IsInEnum();
         RuleFor(x => x.VacancyCount).GreaterThan(0);

@@ -11,4 +11,6 @@ public sealed record GeneratedLetterDto(
     string EmployeeNumber,
     string RenderedContent,
     string GeneratedBy,
+    string? SignedBy,
+    DateTimeOffset? SignedAt,
     DateTimeOffset CreatedAt);

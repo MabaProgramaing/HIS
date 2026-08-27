@@ -1,0 +1,24 @@
+.required-staffing__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-4);
+}
+
+.required-staffing__badge {
+  display: inline-block;
+  padding: 0.2em 0.6em;
+  border-radius: 999px;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+}
+
+.required-staffing__badge--shortfall {
+  color: var(--gl-color-danger);
+  background: color-mix(in srgb, var(--gl-color-danger) 15%, transparent);
+}
+
+.required-staffing__badge--surplus {
+  color: var(--gl-color-text-muted);
+  background: color-mix(in srgb, var(--gl-color-text-muted) 12%, transparent);
+}

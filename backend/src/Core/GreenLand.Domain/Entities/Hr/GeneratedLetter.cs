@@ -17,6 +17,13 @@ public sealed class GeneratedLetter : AuditableEntity
 
     public string GeneratedBy { get; private set; } = null!;
 
+    /// <summary>Employee acknowledgement of this letter -- signed-by/signed-at metadata, the same honest
+    /// substitute for a real e-signature <see cref="JobDescriptionAcknowledgement"/> already established
+    /// (spec §205). Null until <see cref="Sign"/> is called.</summary>
+    public string? SignedBy { get; private set; }
+
+    public DateTimeOffset? SignedAt { get; private set; }
+
     private GeneratedLetter()
     {
     }
@@ -43,5 +50,17 @@ public sealed class GeneratedLetter : AuditableEntity
             RenderedContent = renderedContent,
             GeneratedBy = string.IsNullOrWhiteSpace(generatedBy) ? "system" : generatedBy.Trim()
         };
+    }
+
+    public void Sign(string signedBy, DateTimeOffset signedAt)
+    {
+        if (SignedAt is not null)
+            throw new InvalidOperationException("This letter has already been signed.");
+
+        if (string.IsNullOrWhiteSpace(signedBy))
+            throw new ArgumentException("Signed-by is required.", nameof(signedBy));
+
+        SignedBy = signedBy.Trim();
+        SignedAt = signedAt;
     }
 }

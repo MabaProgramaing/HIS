@@ -12,13 +12,13 @@ public sealed class GetWorkflowInstanceQueryHandler(IApplicationDbContext dbCont
     public async Task<Result<WorkflowInstanceDetailDto>> Handle(
         GetWorkflowInstanceQuery request, CancellationToken cancellationToken)
     {
-        var instance = await dbContext.WorkflowInstances.AsNoTracking()
+        var instance = await dbContext.PlatformWorkflowInstances.AsNoTracking()
             .FirstOrDefaultAsync(i => i.Id == request.InstanceId, cancellationToken);
         if (instance is null)
             return Result.Failure<WorkflowInstanceDetailDto>(Error.NotFound(
                 "WorkflowInstance.NotFound", $"Workflow instance '{request.InstanceId}' was not found."));
 
-        var definition = await dbContext.WorkflowDefinitions.AsNoTracking()
+        var definition = await dbContext.PlatformWorkflowDefinitions.AsNoTracking()
             .FirstAsync(d => d.Id == instance.WorkflowDefinitionId, cancellationToken);
         var versionNumber = await dbContext.WorkflowDefinitionVersions.AsNoTracking()
             .Where(v => v.Id == instance.WorkflowDefinitionVersionId)
@@ -31,7 +31,7 @@ public sealed class GetWorkflowInstanceQueryHandler(IApplicationDbContext dbCont
 
         // Materialized then ordered client-side: SQLite (used by the test fixture) cannot
         // ORDER BY DateTimeOffset columns.
-        var steps = await dbContext.WorkflowStepInstances.AsNoTracking()
+        var steps = await dbContext.PlatformWorkflowStepInstances.AsNoTracking()
             .Where(s => s.WorkflowInstanceId == instance.Id)
             .ToListAsync(cancellationToken);
         var stepDtos = steps

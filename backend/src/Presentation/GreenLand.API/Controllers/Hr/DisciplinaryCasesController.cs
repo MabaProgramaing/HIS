@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Hr.DisciplinaryManagement.Commands.AcknowledgeDisciplinaryAction;
 using GreenLand.Application.Features.Hr.DisciplinaryManagement.Commands.AddDisciplinaryAction;
 using GreenLand.Application.Features.Hr.DisciplinaryManagement.Commands.ApproveDisciplinaryActionByHr;
 using GreenLand.Application.Features.Hr.DisciplinaryManagement.Commands.CloseDisciplinaryCase;
@@ -44,6 +45,8 @@ public sealed class DisciplinaryCasesController(ISender sender) : ControllerBase
     public sealed record AppealActionRequest(string Reason);
 
     public sealed record ResolveAppealRequest(DisciplinaryAppealOutcome Outcome, string? Notes);
+
+    public sealed record AcknowledgeActionRequest(string AcknowledgedBy);
 
     [HttpGet]
     public async Task<IActionResult> List(
@@ -144,6 +147,13 @@ public sealed class DisciplinaryCasesController(ISender sender) : ControllerBase
     public async Task<IActionResult> ResolveAppeal(Guid actionId, [FromBody] ResolveAppealRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new ResolveDisciplinaryActionAppealCommand(actionId, request.Outcome, request.Notes), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("actions/{actionId:guid}/acknowledge")]
+    public async Task<IActionResult> AcknowledgeAction(Guid actionId, [FromBody] AcknowledgeActionRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AcknowledgeDisciplinaryActionCommand(actionId, request.AcknowledgedBy), cancellationToken);
         return result.ToActionResult(this);
     }
 }

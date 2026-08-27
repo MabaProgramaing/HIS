@@ -37,7 +37,7 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
 
             instance.MoveToStep(currentKey);
             var stepInstance = WorkflowStepInstance.Create(instance.Id, currentKey, step.Type, dateTimeProvider.UtcNow);
-            dbContext.WorkflowStepInstances.Add(stepInstance);
+            dbContext.PlatformWorkflowStepInstances.Add(stepInstance);
             Audit(instance, WorkflowAuditEventTypes.StepActivated, stepKey: currentKey, details: $"type={step.Type}");
 
             switch (step.Type)
@@ -205,7 +205,7 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
                      t => t.Status is WorkflowTimerStatus.Scheduled or WorkflowTimerStatus.Dispatched))
             timer.Cancel();
 
-        var stepInstance = await dbContext.WorkflowStepInstances
+        var stepInstance = await dbContext.PlatformWorkflowStepInstances
             .FirstAsync(s => s.Id == task.StepInstanceId, cancellationToken);
         stepInstance.Complete(now, $"outcome={stepOutcome}; policy={step.Policy}");
         Audit(instance, WorkflowAuditEventTypes.StepCompleted, stepKey: task.StepKey,
@@ -295,7 +295,7 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
 
         // Window filter applied in memory: SQLite (used by the test fixture) cannot translate
         // DateTimeOffset comparisons. The delegator/revoked filters keep the query bounded.
-        var candidateDelegations = await dbContext.WorkflowDelegations.AsNoTracking()
+        var candidateDelegations = await dbContext.PlatformWorkflowDelegations.AsNoTracking()
             .Where(d => !d.IsRevoked
                         && resolved.Contains(d.DelegatorId)
                         && (d.SourceModule == null || d.SourceModule == instance.SourceModule))
@@ -437,7 +437,7 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
 
     private async Task NotifyInitiatorAsync(WorkflowInstance instance, string outcome, CancellationToken cancellationToken)
     {
-        var definitionName = await dbContext.WorkflowDefinitions.AsNoTracking()
+        var definitionName = await dbContext.PlatformWorkflowDefinitions.AsNoTracking()
             .Where(d => d.Id == instance.WorkflowDefinitionId)
             .Select(d => d.Name)
             .FirstOrDefaultAsync(cancellationToken) ?? instance.DefinitionCode;

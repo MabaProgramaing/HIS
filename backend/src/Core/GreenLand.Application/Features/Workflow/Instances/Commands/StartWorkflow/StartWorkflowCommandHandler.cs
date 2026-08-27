@@ -24,7 +24,7 @@ public sealed class StartWorkflowCommandHandler(
 
         var code = request.DefinitionCode.Trim().ToLowerInvariant();
 
-        var definition = await dbContext.WorkflowDefinitions.AsNoTracking()
+        var definition = await dbContext.PlatformWorkflowDefinitions.AsNoTracking()
             .FirstOrDefaultAsync(d => d.Code == code && !d.IsArchived, cancellationToken);
         if (definition is null)
             return Result.Failure<Guid>(Error.NotFound(
@@ -41,7 +41,7 @@ public sealed class StartWorkflowCommandHandler(
         // Idempotent start (SWF duplicate-trigger protection): return the existing active instance.
         var activeBusinessKey = WorkflowInstance.BuildActiveBusinessKey(
             code, definition.SourceModule, request.SourceEntityId.Trim(), request.BusinessKey.Trim());
-        var existingId = await dbContext.WorkflowInstances.AsNoTracking()
+        var existingId = await dbContext.PlatformWorkflowInstances.AsNoTracking()
             .Where(i => i.ActiveBusinessKey == activeBusinessKey)
             .Select(i => (Guid?)i.Id)
             .FirstOrDefaultAsync(cancellationToken);

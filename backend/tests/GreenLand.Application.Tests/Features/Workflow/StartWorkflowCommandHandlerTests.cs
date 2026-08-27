@@ -38,7 +38,7 @@ public class StartWorkflowCommandHandlerTests : IDisposable
         var version = WorkflowDefinitionVersion.Create(definition.Id, 1, stepsJson, null);
         version.Publish(_manager.Id, DateTimeOffset.UtcNow);
 
-        _fixture.DbContext.WorkflowDefinitions.Add(definition);
+        _fixture.DbContext.PlatformWorkflowDefinitions.Add(definition);
         _fixture.DbContext.WorkflowDefinitionVersions.Add(version);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -85,7 +85,7 @@ public class StartWorkflowCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         Assert.True(startResult.IsSuccess);
-        var instance = _fixture.DbContext.WorkflowInstances.Single(i => i.Id == startResult.Value);
+        var instance = _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == startResult.Value);
         Assert.Equal(WorkflowInstanceStatus.Waiting, instance.Status);
         Assert.Equal("managerApproval", instance.CurrentStepKey);
 
@@ -109,7 +109,7 @@ public class StartWorkflowCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         Assert.True(hrDecision.IsSuccess);
-        var finished = _fixture.DbContext.WorkflowInstances.Single(i => i.Id == instance.Id);
+        var finished = _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == instance.Id);
         Assert.Equal(WorkflowInstanceStatus.Completed, finished.Status);
         Assert.Null(finished.ActiveBusinessKey);
         Assert.Equal(2, _fixture.DbContext.WorkflowApprovalDecisions.Count(d => d.WorkflowInstanceId == instance.Id));
@@ -129,7 +129,7 @@ public class StartWorkflowCommandHandlerTests : IDisposable
 
         Assert.True(second.IsSuccess);
         Assert.Equal(first.Value, second.Value);
-        Assert.Equal(1, _fixture.DbContext.WorkflowInstances.Count());
+        Assert.Equal(1, _fixture.DbContext.PlatformWorkflowInstances.Count());
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class StartWorkflowCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         Assert.True(rejection.IsSuccess);
-        var instance = _fixture.DbContext.WorkflowInstances.Single(i => i.Id == startResult.Value);
+        var instance = _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == startResult.Value);
         Assert.Equal(WorkflowInstanceStatus.Rejected, instance.Status);
         var decision = _fixture.DbContext.WorkflowApprovalDecisions.Single(d => d.WorkflowInstanceId == instance.Id);
         Assert.Equal(WorkflowDecision.Rejected, decision.Decision);
@@ -222,7 +222,7 @@ public class StartWorkflowCommandHandlerTests : IDisposable
 
         Assert.True(lowValue.IsSuccess);
         Assert.Equal(WorkflowInstanceStatus.Completed,
-            _fixture.DbContext.WorkflowInstances.Single(i => i.Id == lowValue.Value).Status);
+            _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == lowValue.Value).Status);
 
         var highValue = await StartHandler(_initiator.Id).Handle(
             new StartWorkflowCommand("amount-approval", "req-high", "req-high",
@@ -231,7 +231,7 @@ public class StartWorkflowCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         Assert.True(highValue.IsSuccess);
-        var highInstance = _fixture.DbContext.WorkflowInstances.Single(i => i.Id == highValue.Value);
+        var highInstance = _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.Id == highValue.Value);
         Assert.Equal(WorkflowInstanceStatus.Waiting, highInstance.Status);
         Assert.Equal("managerApproval", highInstance.CurrentStepKey);
     }
@@ -240,7 +240,7 @@ public class StartWorkflowCommandHandlerTests : IDisposable
     public async Task Handle_UnpublishedDefinition_Fails()
     {
         var definition = WorkflowDefinition.Create("draft-only", "Draft workflow", "hr", "LeaveRequest", null);
-        _fixture.DbContext.WorkflowDefinitions.Add(definition);
+        _fixture.DbContext.PlatformWorkflowDefinitions.Add(definition);
         _fixture.DbContext.WorkflowDefinitionVersions.Add(
             WorkflowDefinitionVersion.Create(definition.Id, 1, SequentialApprovalGraph(), null));
         _fixture.DbContext.SaveChanges();

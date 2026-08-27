@@ -37,7 +37,7 @@ public sealed class CompleteWorkflowTaskCommandHandler(
             return Result.Failure(Error.Conflict(
                 "WorkflowTask.NotHumanTask", "This is an approval task; record a decision instead."));
 
-        var instance = await dbContext.WorkflowInstances
+        var instance = await dbContext.PlatformWorkflowInstances
             .FirstAsync(i => i.Id == task.WorkflowInstanceId, cancellationToken);
         if (!instance.IsActive)
             return Result.Failure(Error.Conflict(

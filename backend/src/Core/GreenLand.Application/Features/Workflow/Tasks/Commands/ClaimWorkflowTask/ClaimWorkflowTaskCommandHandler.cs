@@ -35,7 +35,7 @@ public sealed class ClaimWorkflowTaskCommandHandler(
 
         task.Claim(currentUser.UserId.Value, dateTimeProvider.UtcNow);
 
-        var correlationId = await dbContext.WorkflowInstances.AsNoTracking()
+        var correlationId = await dbContext.PlatformWorkflowInstances.AsNoTracking()
             .Where(i => i.Id == task.WorkflowInstanceId)
             .Select(i => i.CorrelationId)
             .FirstAsync(cancellationToken);

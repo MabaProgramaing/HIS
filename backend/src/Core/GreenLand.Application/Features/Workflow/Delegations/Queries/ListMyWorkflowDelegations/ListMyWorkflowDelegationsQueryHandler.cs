@@ -19,7 +19,7 @@ public sealed class ListMyWorkflowDelegationsQueryHandler(
             return Result.Failure<IReadOnlyList<WorkflowDelegationDto>>(
                 Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
 
-        var delegations = await dbContext.WorkflowDelegations.AsNoTracking()
+        var delegations = await dbContext.PlatformWorkflowDelegations.AsNoTracking()
             .Where(d => d.DelegatorId == currentUser.UserId || d.DelegateId == currentUser.UserId)
             .ToListAsync(cancellationToken);
 

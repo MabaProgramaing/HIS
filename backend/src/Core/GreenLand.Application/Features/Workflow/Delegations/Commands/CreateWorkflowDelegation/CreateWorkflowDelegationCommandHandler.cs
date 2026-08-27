@@ -29,7 +29,7 @@ public sealed class CreateWorkflowDelegationCommandHandler(
 
         // Window overlap evaluated in memory: SQLite (used by the test fixture) cannot translate
         // DateTimeOffset comparisons; the delegator filters keep both queries bounded.
-        var relatedDelegations = await dbContext.WorkflowDelegations.AsNoTracking()
+        var relatedDelegations = await dbContext.PlatformWorkflowDelegations.AsNoTracking()
             .Where(d => !d.IsRevoked
                         && (d.DelegatorId == request.DelegateId && d.DelegateId == currentUser.UserId
                             || d.DelegatorId == currentUser.UserId))

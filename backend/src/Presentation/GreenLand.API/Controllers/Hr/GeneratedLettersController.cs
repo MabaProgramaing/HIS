@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Hr.Letters.Commands.AcknowledgeGeneratedLetter;
 using GreenLand.Application.Features.Hr.Letters.Commands.GenerateLetter;
 using GreenLand.Application.Features.Hr.Letters.Queries.GetGeneratedLetterById;
 using GreenLand.Application.Features.Hr.Letters.Queries.ListGeneratedLetters;
@@ -15,6 +16,8 @@ namespace GreenLand.API.Controllers.Hr;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class GeneratedLettersController(ISender sender) : ControllerBase
 {
+    public sealed record AcknowledgeRequest(string SignedBy);
+
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] Guid? employeeId, [FromQuery] int pageNumber, [FromQuery] int pageSize, CancellationToken cancellationToken)
@@ -40,5 +43,12 @@ public sealed class GeneratedLettersController(ISender sender) : ControllerBase
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetById), new { id = result.Value, version = "1" }, new { id = result.Value })
             : result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/acknowledge")]
+    public async Task<IActionResult> Acknowledge(Guid id, [FromBody] AcknowledgeRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AcknowledgeGeneratedLetterCommand(id, request.SignedBy), cancellationToken);
+        return result.ToActionResult(this);
     }
 }

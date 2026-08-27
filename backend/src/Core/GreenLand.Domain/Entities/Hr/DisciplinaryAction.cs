@@ -40,6 +40,13 @@ public sealed class DisciplinaryAction : AuditableEntity
 
     public DateTimeOffset? AppealResolvedAt { get; private set; }
 
+    /// <summary>Employee acknowledgement of this action -- signed-by/signed-at metadata, the same honest
+    /// substitute for a real e-signature <see cref="JobDescriptionAcknowledgement"/> already established
+    /// (spec §205). Null until <see cref="AcknowledgeByEmployee"/> is called.</summary>
+    public string? AcknowledgedBy { get; private set; }
+
+    public DateTimeOffset? AcknowledgedAt { get; private set; }
+
     private DisciplinaryAction()
     {
     }
@@ -138,4 +145,19 @@ public sealed class DisciplinaryAction : AuditableEntity
 
     /// <summary>An action still awaiting HR approval, issuance, or appeal resolution — used by <see cref="DisciplinaryCase.Close"/>'s precheck.</summary>
     public bool IsOpen => Status is DisciplinaryActionStatus.Proposed or DisciplinaryActionStatus.HrApproved or DisciplinaryActionStatus.Appealed;
+
+    public void AcknowledgeByEmployee(string acknowledgedBy, DateTimeOffset acknowledgedAt)
+    {
+        if (IssuedAt is null)
+            throw new InvalidOperationException("Only an issued action can be acknowledged by the employee.");
+
+        if (AcknowledgedAt is not null)
+            throw new InvalidOperationException("This action has already been acknowledged by the employee.");
+
+        if (string.IsNullOrWhiteSpace(acknowledgedBy))
+            throw new ArgumentException("Acknowledged-by is required.", nameof(acknowledgedBy));
+
+        AcknowledgedBy = acknowledgedBy.Trim();
+        AcknowledgedAt = acknowledgedAt;
+    }
 }

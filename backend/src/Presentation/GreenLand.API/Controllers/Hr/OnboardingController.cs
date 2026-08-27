@@ -21,7 +21,11 @@ public sealed class OnboardingController(ISender sender) : ControllerBase
 {
     public sealed record StartRequest(Guid EmployeeId, Guid? TemplateId);
 
-    public sealed record CompleteTaskRequest(string? EvidenceNote);
+    public sealed record CompleteTaskRequest(
+        string? EvidenceNote,
+        bool ProvisionUserAccount = false,
+        string? UserAccountUsername = null,
+        string? UserAccountPassword = null);
 
     public sealed record SkipTaskRequest(string? Reason);
 
@@ -66,7 +70,10 @@ public sealed class OnboardingController(ISender sender) : ControllerBase
     [HttpPut("tasks/{taskId:guid}/complete")]
     public async Task<IActionResult> CompleteTask(Guid taskId, [FromBody] CompleteTaskRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new CompleteOnboardingTaskCommand(taskId, request.EvidenceNote), cancellationToken);
+        var result = await sender.Send(
+            new CompleteOnboardingTaskCommand(
+                taskId, request.EvidenceNote, request.ProvisionUserAccount, request.UserAccountUsername, request.UserAccountPassword),
+            cancellationToken);
         return result.ToActionResult(this);
     }
 
