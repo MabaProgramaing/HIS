@@ -64,6 +64,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./suppliers/supplier-scorecard.page').then((m) => m.SupplierScorecardPage),
       },
       {
+        path: 'suppliers/:id/catalog',
+        loadComponent: () => import('./suppliers/supplier-catalog.page').then((m) => m.SupplierCatalogPage),
+      },
+      {
         path: 'purchase-orders',
         loadComponent: () =>
           import('./purchase-orders/purchase-order-list.page').then((m) => m.PurchaseOrderListPage),
@@ -122,6 +126,34 @@ export const appRoutes: Route[] = [
         data: { permission: 'inventory:integration:read' },
         loadComponent: () =>
           import('./integration/integration-diagnostics.page').then((m) => m.IntegrationDiagnosticsPage),
+      },
+      {
+        path: 'manufacturers',
+        loadComponent: () => import('./manufacturers/manufacturer-list.page').then((m) => m.ManufacturerListPage),
+      },
+      {
+        path: 'adjustments',
+        loadComponent: () => import('./adjustments/adjustment-list.page').then((m) => m.AdjustmentListPage),
+      },
+      {
+        path: 'adjustments/new',
+        loadComponent: () => import('./adjustments/adjustment-form.page').then((m) => m.AdjustmentFormPage),
+      },
+      {
+        path: 'adjustments/:id',
+        loadComponent: () => import('./adjustments/adjustment-detail.page').then((m) => m.AdjustmentDetailPage),
+      },
+      {
+        path: 'requisitions',
+        loadComponent: () => import('./requisitions/requisition-list.page').then((m) => m.RequisitionListPage),
+      },
+      {
+        path: 'requisitions/new',
+        loadComponent: () => import('./requisitions/requisition-form.page').then((m) => m.RequisitionFormPage),
+      },
+      {
+        path: 'requisitions/:id',
+        loadComponent: () => import('./requisitions/requisition-detail.page').then((m) => m.RequisitionDetailPage),
       },
     ],
   },

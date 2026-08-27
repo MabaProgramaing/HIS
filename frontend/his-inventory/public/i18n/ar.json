@@ -422,7 +422,11 @@
       "updatedToast": "تم تحديث الصنف.",
       "createdToast": "تم إنشاء الصنف.",
       "tagsSaveError": "تم حفظ الصنف، لكن فشل تحديث وسومه. يرجى إعادة المحاولة من شاشة التعديل.",
-      "saveError": "فشل حفظ الصنف."
+      "saveError": "فشل حفظ الصنف.",
+      "serialTrackingLabel": "متتبع برقم تسلسلي",
+      "typeLabel": "نوع الصنف",
+      "sectionUnitConversions": "تحويلات الوحدات",
+      "unitConversionsHint": "عرّف كيفية تحويل هذا الصنف بين وحدات الشراء والتخزين والصرف."
     }
   },
   "nav": {
@@ -442,7 +446,10 @@
     "stockValuation": "تقييم المخزون",
     "ledger": "دفتر الأستاذ",
     "activityLog": "سجل النشاط",
-    "integration": "تشخيص التكامل"
+    "integration": "تشخيص التكامل",
+    "manufacturers": "الشركات المصنّعة",
+    "adjustments": "التسويات",
+    "requisitions": "طلبات الشراء"
   },
   "goodsReceipts": {
     "list": {
@@ -734,7 +741,10 @@
       "negativeAdjustment": "تسوية سالبة",
       "transferIn": "تحويل وارد",
       "transferOut": "تحويل صادر"
-    }
+    },
+    "available": "متاح",
+    "reserved": "محجوز",
+    "unavailable": "غير متاح"
   },
   "itemMasterData": {
     "title": "بيانات الأصناف الرئيسية",
@@ -837,5 +847,179 @@
     "Shelf": "رف",
     "Bin": "صندوق",
     "Logical": "منطقي"
+  },
+  "manufacturers": {
+    "title": "الشركات المصنّعة",
+    "subtitle": "سجلات الشركات المصنّعة والعلامات التجارية المستخدمة في الأصناف ودفعات المخزون.",
+    "newButton": "شركة مصنّعة جديدة",
+    "editManufacturer": "تعديل الشركة المصنّعة",
+    "country": "الدولة",
+    "addManufacturer": "إضافة شركة مصنّعة",
+    "searchPlaceholder": "ابحث عن الشركات المصنّعة...",
+    "createdToast": "تم إنشاء الشركة المصنّعة.",
+    "updatedToast": "تم تحديث الشركة المصنّعة.",
+    "createError": "تعذّر إنشاء الشركة المصنّعة.",
+    "updateError": "تعذّر تحديث الشركة المصنّعة.",
+    "loadError": "تعذّر تحميل الشركات المصنّعة.",
+    "deactivatedToast": "تم إلغاء تفعيل الشركة المصنّعة.",
+    "activatedToast": "تم تفعيل الشركة المصنّعة.",
+    "statusUpdateError": "تعذّر تحديث حالة الشركة المصنّعة."
+  },
+  "adjustments": {
+    "title": "تسويات المخزون",
+    "subtitle": "تصحيحات دفتر أستاذ خاضعة للرقابة — لا يتم تعديل رصيد المخزون مباشرةً أبداً.",
+    "newButton": "تسوية جديدة",
+    "allStatuses": "كل الحالات",
+    "number": "الرقم",
+    "totalDifference": "إجمالي الفرق",
+    "valueImpact": "تأثير القيمة",
+    "backToList": "العودة إلى التسويات",
+    "postedAt": "تاريخ الترحيل",
+    "propose": "اقتراح",
+    "authorize": "اعتماد",
+    "postToLedger": "ترحيل إلى الدفتر",
+    "cancel": "إلغاء",
+    "before": "قبل",
+    "after": "بعد",
+    "difference": "الفرق",
+    "reasonCode": "السبب",
+    "lines": "البنود",
+    "addLine": "إضافة بند",
+    "createDraft": "إنشاء مسودة",
+    "noteLabel": "ملاحظة",
+    "loadError": "تعذّر تحميل التسويات.",
+    "createdToast": "تم إنشاء التسوية.",
+    "createError": "تعذّر إنشاء التسوية.",
+    "actionSuccess": "تم تحديث التسوية.",
+    "actionError": "تعذّر إتمام الإجراء."
+  },
+  "adjustmentStatus": {
+    "Draft": "مسودة",
+    "Proposed": "مقترحة",
+    "PendingExternalApproval": "بانتظار الاعتماد",
+    "Authorized": "معتمدة",
+    "Posted": "مُرحّلة",
+    "Rejected": "مرفوضة",
+    "Cancelled": "ملغاة"
+  },
+  "adjustmentReason": {
+    "COUNT_VARIANCE": "فرق جرد",
+    "DAMAGE_FOUND": "تلف مكتشف",
+    "EXPIRY_WRITE_OFF": "شطب انتهاء صلاحية",
+    "SYSTEM_CORRECTION": "تصحيح نظام",
+    "THEFT_LOSS": "سرقة / فقدان",
+    "FOUND_STOCK": "مخزون مكتشف",
+    "REPACKAGING": "إعادة تعبئة",
+    "SAMPLE_CONSUMED": "عيّنة مستهلكة",
+    "OTHER": "أخرى"
+  },
+  "itemType": {
+    "Consumable": "مستهلك",
+    "Drug": "دواء",
+    "Reagent": "كاشف مخبري",
+    "Implant": "غرسة",
+    "DeviceAsset": "جهاز / أصل",
+    "SparePart": "قطعة غيار",
+    "OfficeSupply": "لوازم مكتبية",
+    "Other": "أخرى"
+  },
+  "unitConversionType": {
+    "Purchase": "شراء",
+    "Issue": "صرف",
+    "Dispensing": "صرف دوائي"
+  },
+  "itemUnitConversions": {
+    "from": "من وحدة",
+    "to": "إلى وحدة",
+    "factor": "المعامل",
+    "type": "النوع",
+    "effectiveDate": "تاريخ السريان",
+    "add": "إضافة تحويل",
+    "empty": "لا توجد تحويلات وحدات معرّفة.",
+    "addedToast": "تمت إضافة تحويل الوحدة.",
+    "removedToast": "تم حذف تحويل الوحدة.",
+    "saveError": "تعذّر حفظ تحويل الوحدة."
+  },
+  "supplierItems": {
+    "title": "كتالوج المورّد",
+    "partNumber": "رقم صنف المورّد",
+    "packSize": "حجم العبوة",
+    "leadTimeDays": "مدة التوريد (أيام)",
+    "moq": "أدنى كمية طلب",
+    "lastPrice": "آخر سعر",
+    "currency": "العملة",
+    "approved": "معتمد",
+    "preferred": "مفضّل",
+    "add": "إضافة صنف للكتالوج",
+    "item": "الصنف",
+    "empty": "لا توجد أصناف في كتالوج هذا المورّد.",
+    "addedToast": "تمت إضافة صنف الكتالوج.",
+    "removedToast": "تم حذف صنف الكتالوج.",
+    "saveError": "تعذّر حفظ صنف الكتالوج.",
+    "removeConfirmTitle": "حذف صنف الكتالوج",
+    "removeConfirmMessage": "حذف هذا الصنف من كتالوج المورّد؟"
+  },
+  "requisitionStatus": {
+    "Draft": "مسودة",
+    "Submitted": "مُقدَّم",
+    "PendingExternalApproval": "بانتظار الموافقة",
+    "Approved": "معتمد",
+    "Rejected": "مرفوض",
+    "Returned": "مُعاد",
+    "Sourcing": "قيد التوريد",
+    "Closed": "مغلق",
+    "Cancelled": "ملغى"
+  },
+  "requisitionPriority": {
+    "Routine": "عادي",
+    "Urgent": "عاجل",
+    "Emergency": "طارئ"
+  },
+  "requisitionUrgency": {
+    "Routine": "عادي",
+    "Urgent": "عاجل",
+    "Emergency": "طارئ"
+  },
+  "requisitionLineStatus": {
+    "Open": "مفتوح",
+    "Cancelled": "ملغى",
+    "Reduced": "مُخفَّض",
+    "Substituted": "مُستبدَل",
+    "Split": "مُقسَّم"
+  },
+  "requisitions": {
+    "title": "طلبات الشراء",
+    "subtitle": "طلبات الأقسام لشراء الأصناف. طلب الشراء لا يُحرِّك المخزون.",
+    "newButton": "طلب شراء جديد",
+    "number": "الرقم",
+    "priority": "الأولوية",
+    "controlled": "صنف خاضع للرقابة",
+    "estimatedTotal": "الإجمالي التقديري",
+    "allStatuses": "كل الحالات",
+    "mineOnly": "طلباتي فقط",
+    "departmentWarehouse": "مخزن القسم",
+    "businessPurpose": "الغرض",
+    "lines": "البنود",
+    "addLine": "إضافة بند",
+    "quantity": "الكمية",
+    "estimatedUnitCost": "سعر الوحدة التقديري",
+    "urgency": "مدى الإلحاح",
+    "justification": "المبرر",
+    "requiredBy": "مطلوب بحلول",
+    "createDraft": "إنشاء مسودة",
+    "backToList": "العودة إلى طلبات الشراء",
+    "submit": "تقديم للموافقة",
+    "approve": "اعتماد",
+    "reject": "رفض",
+    "return": "إعادة للمراجعة",
+    "cancel": "إلغاء الطلب",
+    "submittedAt": "وقت التقديم",
+    "approvalNote": "ملاحظة الاعتماد",
+    "noFacilityWarning": "مخزن القسم المحدد غير مرتبط بمنشأة؛ حدِّد منشأته قبل إنشاء طلب شراء.",
+    "createdToast": "تم إنشاء طلب الشراء.",
+    "createError": "تعذّر إنشاء طلب الشراء.",
+    "actionSuccess": "تم.",
+    "actionError": "تعذّر إتمام الإجراء.",
+    "loadError": "تعذّر تحميل طلبات الشراء."
   }
 }

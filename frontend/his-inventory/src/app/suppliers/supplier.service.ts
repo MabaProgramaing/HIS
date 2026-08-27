@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import { CreateSupplierRequest, Supplier, SupplierScorecard, UpdateSupplierRequest } from './supplier.models';
+import { CreateSupplierItemRequest, SupplierItem } from './supplier-item.models';
 
 @Injectable({ providedIn: 'root' })
 export class SupplierService {
@@ -32,5 +33,17 @@ export class SupplierService {
 
   listScorecards(includeInactive = false): Observable<SupplierScorecard[]> {
     return this.apiClient.get<SupplierScorecard[]>('/inventory/ledger/supplier-scorecards', { includeInactive });
+  }
+
+  listCatalog(supplierId: string): Observable<SupplierItem[]> {
+    return this.apiClient.get<SupplierItem[]>('/inventory/supplier-items', { supplierId });
+  }
+
+  addCatalogItem(request: CreateSupplierItemRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/inventory/supplier-items', request, idempotencyKey);
+  }
+
+  removeCatalogItem(id: string): Observable<void> {
+    return this.apiClient.delete<void>(`/inventory/supplier-items/${id}`);
   }
 }

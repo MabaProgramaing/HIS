@@ -160,3 +160,10 @@
     color: #fff;
   }
 }
+
+.ledger-page__availability {
+  display: block;
+  margin-top: var(--gl-space-1);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+  color: var(--gl-color-text-muted);
+}

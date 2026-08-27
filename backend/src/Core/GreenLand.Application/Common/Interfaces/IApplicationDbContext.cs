@@ -62,6 +62,26 @@ public interface IApplicationDbContext
 
     DbSet<CycleCountLine> CycleCountLines { get; }
 
+    DbSet<Manufacturer> Manufacturers { get; }
+
+    DbSet<SupplierItem> SupplierItems { get; }
+
+    DbSet<ItemUnitConversion> ItemUnitConversions { get; }
+
+    DbSet<PurchaseRequisition> PurchaseRequisitions { get; }
+
+    DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines { get; }
+
+    DbSet<StockLot> StockLots { get; }
+
+    DbSet<StockSerial> StockSerials { get; }
+
+    DbSet<StockBalance> StockBalances { get; }
+
+    DbSet<InventoryAdjustment> InventoryAdjustments { get; }
+
+    DbSet<InventoryAdjustmentLine> InventoryAdjustmentLines { get; }
+
     DbSet<ExternalProcessReference> ExternalProcessReferences { get; }
 
     DbSet<OutboxMessage> OutboxMessages { get; }

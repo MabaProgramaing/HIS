@@ -347,7 +347,21 @@ public static class IdentitySeeder
         ("inventory:cycle-counts:write", "Create and manage the cycle counting workflow."),
         ("inventory:issues:read", "View the issue/consumption history report."),
         ("inventory:dashboard:read", "View inventory dashboard analytics (top consumed items, consumption trend, stock movement by warehouse)."),
-        ("inventory:integration:read", "View the integration diagnostics: outbox backlog, failed events, and external process references.")
+        ("inventory:integration:read", "View the integration diagnostics: outbox backlog, failed events, and external process references."),
+        ("inventory:manufacturers:read", "View manufacturers."),
+        ("inventory:manufacturers:write", "Create, update, and retire manufacturers."),
+        ("inventory:stock-lots:read", "View stock lots/batches and serial-controlled units."),
+        ("inventory:adjustments:read", "View inventory adjustments."),
+        ("inventory:adjustments:write", "Create, propose, and cancel inventory adjustments."),
+        ("inventory:adjustments:authorize", "Authorize and post inventory adjustments to the ledger (distinct from creating them, per segregation of duties)."),
+        ("inventory:supplier-items:read", "View the supplier-item catalog (supplier part numbers, pack sizes, lead times, contract prices)."),
+        ("inventory:supplier-items:write", "Maintain the supplier-item catalog."),
+        ("inventory:unit-conversions:read", "View item unit conversions."),
+        ("inventory:unit-conversions:write", "Define and retire item unit conversions."),
+        ("inventory:requisitions:read", "View purchase requisitions."),
+        ("inventory:requisitions:write", "Create, edit, and cancel draft purchase requisitions."),
+        ("inventory:requisitions:submit", "Submit a purchase requisition for approval (distinct from creating it)."),
+        ("inventory:requisitions:approve", "Record the approval decision on a submitted purchase requisition (segregation of duties: not the submitter).")
     ];
 
     private static readonly (string Code, string Description)[] AuditLogPermissions =
