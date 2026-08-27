@@ -209,6 +209,36 @@ public static class ClinicalReferenceSeeder
                 ("RASH", "Rash", "طفح جلدي"), ("PALPITATIONS", "Palpitations", "خفقان"),
                 ("WEAKNESS", "Weakness", "ضعف"),
             }),
+            ("marital-status", "Marital Statuses", "الحالة الاجتماعية", new (string, string, string?)[]
+            {
+                ("SINGLE", "Single", "أعزب"), ("MARRIED", "Married", "متزوج"),
+                ("DIVORCED", "Divorced", "مطلق"), ("WIDOWED", "Widowed", "أرمل"),
+                ("SEPARATED", "Separated", "منفصل"),
+            }),
+            ("nationality", "Nationalities", "الجنسيات", new (string, string, string?)[]
+            {
+                ("JO", "Jordanian", "أردني"), ("PS", "Palestinian", "فلسطيني"),
+                ("SY", "Syrian", "سوري"), ("IQ", "Iraqi", "عراقي"),
+                ("EG", "Egyptian", "مصري"), ("SA", "Saudi", "سعودي"),
+                ("LB", "Lebanese", "لبناني"), ("YE", "Yemeni", "يمني"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("language", "Languages", "اللغات", new (string, string, string?)[]
+            {
+                ("AR", "Arabic", "العربية"), ("EN", "English", "الإنجليزية"),
+                ("FR", "French", "الفرنسية"), ("TR", "Turkish", "التركية"),
+                ("RU", "Russian", "الروسية"), ("UR", "Urdu", "الأردية"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("occupation", "Occupations", "المهن", new (string, string, string?)[]
+            {
+                ("STUDENT", "Student", "طالب"), ("TEACHER", "Teacher", "معلم"),
+                ("ENGINEER", "Engineer", "مهندس"), ("HEALTHCARE", "Healthcare worker", "عامل صحي"),
+                ("DRIVER", "Driver", "سائق"), ("FARMER", "Farmer", "مزارع"),
+                ("MILITARY", "Military / Security", "عسكري / أمن"), ("HOMEMAKER", "Homemaker", "ربة منزل"),
+                ("RETIRED", "Retired", "متقاعد"), ("UNEMPLOYED", "Unemployed", "غير موظف"),
+                ("OTHER", "Other", "أخرى"),
+            }),
             ("city", "Cities", "المدن", new (string, string, string?)[]
             {
                 ("AMMAN", "Amman", "عمّان"), ("ZARQA", "Zarqa", "الزرقاء"), ("IRBID", "Irbid", "إربد"),
