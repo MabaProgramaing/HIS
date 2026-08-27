@@ -21,6 +21,16 @@ public sealed class CreateWorkflowDefinitionCommandHandler(
             return Result.Failure<Guid>(Error.Conflict(
                 "WorkflowDefinition.CodeTaken", $"A workflow definition with code '{code}' already exists."));
 
+        // Module/entity come from the curated catalog, never free text (spec §9).
+        var sourceModule = request.SourceModule.Trim().ToLowerInvariant();
+        var entityType = request.EntityType.Trim();
+        var entityTypeKnown = await dbContext.WorkflowEntityTypes.AsNoTracking()
+            .AnyAsync(t => t.IsActive && t.SourceModule == sourceModule && t.Code == entityType, cancellationToken);
+        if (!entityTypeKnown)
+            return Result.Failure<Guid>(Error.Validation(
+                "WorkflowDefinition.UnknownEntityType",
+                $"'{sourceModule}/{entityType}' is not a registered workflow entity type."));
+
         var definition = WorkflowDefinition.Create(
             request.Code, request.Name, request.SourceModule, request.EntityType, request.Description);
         await unitOfWork.Repository<WorkflowDefinition>().AddAsync(definition, cancellationToken);

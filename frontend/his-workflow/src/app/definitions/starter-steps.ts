@@ -1,15 +1,15 @@
-/** Seed content for the steps editor so authors start from a valid, self-explanatory graph. */
+/** Seed content for the steps editor: one direct-manager approval, which the builder can represent. */
 export const STARTER_STEPS_JSON = `{
-  "start": "managerApproval",
+  "start": "step1",
   "steps": [
     {
-      "key": "managerApproval",
+      "key": "step1",
       "type": "Approval",
-      "taskTitle": "Approve request from {{requesterName}}",
-      "assignee": { "resolver": "ContextUser", "contextKey": "managerUserId" },
+      "taskTitle": "Approve the request",
+      "assignee": { "resolver": "DirectManager" },
       "policy": "Any",
       "disallowSelfApproval": true,
-      "slaHours": 24,
+      "slaHours": 48,
       "next": "done"
     },
     { "key": "done", "type": "Terminal", "outcome": "Completed" }

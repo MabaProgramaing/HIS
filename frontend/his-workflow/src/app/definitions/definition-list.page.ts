@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -6,19 +6,32 @@ import {
 } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
 import { WorkflowApiService } from '../shared/workflow-api.service';
 import { WorkflowDefinitionSummary } from '../shared/workflow.models';
+import { StepsBuilderComponent } from './steps-builder.component';
 import { STARTER_STEPS_JSON } from './starter-steps';
 
-/** Workflow definitions admin: list with version state, plus a create form for a new draft definition. */
+interface EntityTypeOption {
+  id: string;
+  sourceModule: string;
+  code: string;
+  displayName: string;
+}
+
+/**
+ * Workflow definitions admin. Module and entity type come from the curated entity-type catalog
+ * (autocomplete, never free text), and steps are authored in the visual builder — the JSON editor
+ * is an explicit advanced mode.
+ */
 @Component({
   selector: 'his-workflow-definition-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule,
-    TableModule, TagModule, TextareaModule, WorkflowNavComponent,
+    TableModule, TagModule, SelectModule, TextareaModule, WorkflowNavComponent, StepsBuilderComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -41,25 +54,98 @@ import { STARTER_STEPS_JSON } from './starter-steps';
             <div class="definition-list__create-grid">
               <gl-input label="Code (e.g. hr-leave-approval)" [(ngModel)]="code" />
               <gl-input label="Name" [(ngModel)]="name" />
-              <gl-input label="Source module (e.g. hr)" [(ngModel)]="sourceModule" />
-              <gl-input label="Entity type (e.g. LeaveRequest)" [(ngModel)]="entityType" />
+              <label class="definition-list__field" for="newModule">
+                <span class="definition-list__field-label">Module</span>
+                <p-select
+                  inputId="newModule"
+                  [options]="moduleOptions()"
+                  [filter]="true"
+                  placeholder="Choose a module"
+                  [ngModel]="sourceModule()"
+                  (ngModelChange)="sourceModule.set($event); entityType.set(null)"
+                  fluid
+                />
+              </label>
+              <label class="definition-list__field" for="newEntityType">
+                <span class="definition-list__field-label">Entity type</span>
+                <p-select
+                  inputId="newEntityType"
+                  [options]="entityOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [filter]="true"
+                  [disabled]="!sourceModule()"
+                  placeholder="Choose what this workflow approves"
+                  [ngModel]="entityType()"
+                  (ngModelChange)="entityType.set($event)"
+                  fluid
+                />
+              </label>
             </div>
-            <label class="definition-list__steps-label" for="newStepsJson">
-              <span>Steps JSON</span>
-              <textarea
-                pTextarea
-                id="newStepsJson"
-                rows="14"
-                class="definition-list__steps-input"
-                [(ngModel)]="stepsJson"
-              ></textarea>
-            </label>
+
+            <div class="definition-list__steps-editor">
+              <div class="definition-list__steps-header">
+                <span class="definition-list__field-label">Steps</span>
+                <gl-button variant="ghost" (click)="toggleAdvanced()">
+                  {{ advancedMode() ? 'Back to the simple builder' : 'Advanced (JSON)' }}
+                </gl-button>
+              </div>
+              @if (advancedMode()) {
+                <textarea
+                  pTextarea
+                  id="newStepsJson"
+                  rows="14"
+                  class="definition-list__steps-input"
+                  [ngModel]="stepsJson()"
+                  (ngModelChange)="stepsJson.set($event)"
+                ></textarea>
+              } @else {
+                <his-workflow-steps-builder
+                  [stepsJson]="builderSeed"
+                  (jsonChange)="stepsJson.set($event)"
+                  (loadFailed)="advancedMode.set(true)"
+                />
+              }
+            </div>
+
             <div class="definition-list__create-actions">
-              <gl-button [loading]="saving()" [disabled]="!code || !name || !sourceModule || !entityType" (click)="create()">
+              <gl-button [loading]="saving()" [disabled]="!code || !name || !sourceModule() || !entityType()" (click)="create()">
                 Create draft
               </gl-button>
             </div>
           </section>
+
+          @if (canManage) {
+            <section class="definition-list__entity-admin">
+              <h2 class="definition-list__section-title">Entity type catalog</h2>
+              <p class="definition-list__hint">
+                The list the "Entity type" picker offers. Add one when a module gains a new request
+                type that needs approvals.
+              </p>
+              <div class="definition-list__entity-row">
+                <label class="definition-list__field" for="etModule">
+                  <span class="definition-list__field-label">Module</span>
+                  <p-select
+                    inputId="etModule"
+                    [options]="knownModules"
+                    [ngModel]="newEntityModule()"
+                    (ngModelChange)="newEntityModule.set($event)"
+                    placeholder="Module"
+                    fluid
+                  />
+                </label>
+                <gl-input label="Technical code (e.g. ExpenseClaim)" [(ngModel)]="newEntityCode" />
+                <gl-input label="Display name" [(ngModel)]="newEntityName" />
+                <gl-button
+                  variant="secondary"
+                  [disabled]="!newEntityModule() || !newEntityCode || !newEntityName"
+                  (click)="addEntityType()"
+                >
+                  Add entity type
+                </gl-button>
+              </div>
+            </section>
+          }
         }
 
         <p-table [value]="definitions()" [loading]="loading()" [rowHover]="true">
@@ -78,7 +164,7 @@ import { STARTER_STEPS_JSON } from './starter-steps';
               <td class="definition-list__code">{{ definition.code }}</td>
               <td>{{ definition.name }}</td>
               <td>{{ definition.sourceModule }}</td>
-              <td>{{ definition.entityType }}</td>
+              <td>{{ entityDisplayName(definition) }}</td>
               <td>
                 @if (definition.publishedVersionNumber !== null) {
                   <p-tag severity="success" [value]="'v' + definition.publishedVersionNumber" />
@@ -103,16 +189,34 @@ export class DefinitionListPage {
   private readonly router = inject(Router);
   private readonly permissionService = inject(PermissionService);
 
+  @ViewChild(StepsBuilderComponent) private stepsBuilder?: StepsBuilderComponent;
+
   protected readonly definitions = signal<WorkflowDefinitionSummary[]>([]);
+  protected readonly entityTypes = signal<EntityTypeOption[]>([]);
   protected readonly loading = signal(true);
   protected readonly creating = signal(false);
   protected readonly saving = signal(false);
+  protected readonly advancedMode = signal(false);
 
   protected code = '';
   protected name = '';
-  protected sourceModule = '';
-  protected entityType = '';
-  protected stepsJson = STARTER_STEPS_JSON;
+  protected readonly sourceModule = signal<string | null>(null);
+  protected readonly entityType = signal<string | null>(null);
+  protected readonly stepsJson = signal(STARTER_STEPS_JSON);
+  protected readonly builderSeed = STARTER_STEPS_JSON;
+
+  protected readonly knownModules = ['hr', 'inventory', 'emr', 'billing', 'pharmacy', 'lab'];
+  protected readonly newEntityModule = signal<string | null>(null);
+  protected newEntityCode = '';
+  protected newEntityName = '';
+
+  protected readonly moduleOptions = computed(() =>
+    [...new Set(this.entityTypes().map((t) => t.sourceModule))].sort());
+
+  protected readonly entityOptions = computed(() =>
+    this.entityTypes()
+      .filter((t) => t.sourceModule === this.sourceModule())
+      .map((t) => ({ label: t.displayName, value: t.code })));
 
   protected get canManage(): boolean {
     return this.permissionService.hasPermission('workflow:definitions:manage');
@@ -120,6 +224,7 @@ export class DefinitionListPage {
 
   constructor() {
     this.reload();
+    this.reloadEntityTypes();
   }
 
   private reload(): void {
@@ -135,16 +240,38 @@ export class DefinitionListPage {
     });
   }
 
+  private reloadEntityTypes(): void {
+    this.workflowApi.listEntityTypes().subscribe({
+      next: (entityTypes) => this.entityTypes.set(entityTypes),
+      error: () => this.toastService.error('Failed to load the entity type catalog.'),
+    });
+  }
+
+  protected toggleAdvanced(): void {
+    if (this.advancedMode()) {
+      // Returning to the builder only works when the edited JSON is still a simple chain.
+      this.advancedMode.set(false);
+      setTimeout(() => {
+        if (this.stepsBuilder && !this.stepsBuilder.tryLoad(this.stepsJson())) {
+          this.advancedMode.set(true);
+          this.toastService.warning('That graph uses advanced features — keep editing it as JSON.');
+        }
+      });
+    } else {
+      this.advancedMode.set(true);
+    }
+  }
+
   protected create(): void {
     this.saving.set(true);
     this.workflowApi
       .createDefinition({
         code: this.code.trim(),
         name: this.name.trim(),
-        sourceModule: this.sourceModule.trim(),
-        entityType: this.entityType.trim(),
+        sourceModule: this.sourceModule()!,
+        entityType: this.entityType()!,
         description: null,
-        stepsJson: this.stepsJson,
+        stepsJson: this.stepsJson(),
       })
       .subscribe({
         next: (created) => {
@@ -156,6 +283,26 @@ export class DefinitionListPage {
           this.saving.set(false);
         },
       });
+  }
+
+  protected addEntityType(): void {
+    this.workflowApi
+      .createEntityType(this.newEntityModule()!, this.newEntityCode.trim(), this.newEntityName.trim())
+      .subscribe({
+        next: () => {
+          this.toastService.success('Entity type added.');
+          this.newEntityCode = '';
+          this.newEntityName = '';
+          this.reloadEntityTypes();
+        },
+        error: () => this.toastService.error('Failed to add the entity type — it may already exist.'),
+      });
+  }
+
+  protected entityDisplayName(definition: WorkflowDefinitionSummary): string {
+    return this.entityTypes()
+      .find((t) => t.sourceModule === definition.sourceModule && t.code === definition.entityType)
+      ?.displayName ?? definition.entityType;
   }
 
   protected openDefinition(definition: WorkflowDefinitionSummary): void {

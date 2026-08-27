@@ -401,5 +401,7 @@ public interface IApplicationDbContext
 
     DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences { get; }
 
+    DbSet<WorkflowEntityType> WorkflowEntityTypes { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

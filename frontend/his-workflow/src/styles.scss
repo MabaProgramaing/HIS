@@ -375,3 +375,140 @@ p-table {
   align-items: center;
   gap: 0.5rem;
 }
+
+// Visual steps builder.
+.steps-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.steps-builder__empty {
+  margin: 0;
+  color: var(--gl-color-text-muted, #64748b);
+}
+
+.steps-builder__step {
+  border: 1px solid var(--gl-color-border, #e2e8f0);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.steps-builder__step-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.steps-builder__step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--gl-color-primary, #2563eb);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.steps-builder__step-actions {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.steps-builder__step-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.steps-builder__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+
+  &--wide {
+    grid-column: 1 / -1;
+  }
+
+  textarea {
+    width: 100%;
+  }
+}
+
+.steps-builder__field-label {
+  @include forms.field-label;
+}
+
+.steps-builder__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.4rem;
+}
+
+.steps-builder__add {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.steps-builder__add-label {
+  @include forms.field-label;
+}
+
+.steps-builder__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted, #64748b);
+  font-size: 0.85rem;
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+}
+
+.definition-list__steps-editor,
+.definition-list__entity-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.definition-list__steps-header,
+.definition-detail__editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.definition-list__section-title {
+  @include layout.card-title;
+}
+
+.definition-list__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted, #64748b);
+  font-size: 0.9rem;
+}
+
+.definition-list__entity-admin {
+  border: 1px solid var(--gl-color-border, #e2e8f0);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.definition-list__entity-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+  align-items: end;
+}
