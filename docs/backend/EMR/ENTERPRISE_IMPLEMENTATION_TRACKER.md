@@ -47,7 +47,21 @@ Legend: ✅ done in this task · ☑ already existed and compliant · 🔧 exist
   replaced by inline coded-reason forms; dose/duration numeric. 1257 backend tests green.
   🅳 care-plan "target" stays free text — it is a descriptive goal (e.g. "HbA1c < 7%"), drives
   no logic, and the CarePlan entity has no numeric target model.
-- **P3 — Missing clinical domains (spec coverage)**: problem list §16, ADT §8, chief
+- **P3 — Missing clinical domains** ✅ (commit 333589b5): ADT §8 (Ward/Room/Bed + Admission +
+  append-only AdmissionTransfer history, bed occupancy driven only by ADT commands), eMAR §32
+  (scheduled slot → single Given/coded-not-given outcome), procedures §38, immunizations §48,
+  devices/implants §51, consents §55, follow-ups §59, discharge summaries §57-58 (draft→final),
+  triage §44 — 13 tables, 9 controllers, 19 permissions, 8 domain events + timeline handlers.
+  🅳 §39-40 surgery/anesthesia, §28 order sets, §45 ICU, §69 handover — larger dedicated modules,
+  deferred to their own task (ProcedureRecord + consents + ADT give the §39 pre-op skeleton).
+- **P4 — Patient §2 + duplicates §3** ✅ (commit 0fc103cb): full extended demographics (coded
+  marital-status/nationality/language/occupation/city + emergency contact + guardian + passport +
+  Arabic name + VIP + one-way Deceased) and deterministic duplicate scoring (per-patient +
+  pre-registration probe). 🅳 physical merge — governed workflow of its own, detection never
+  destroys history.
+- **P5 — Chart/UX alignment** ✅ (commit 7ae3880c): 9 new chart tabs, Wards & Beds admin page,
+  patient extended-demographics form + status + duplicates panel.
+- **P3 (original numbering) — Missing clinical domains (spec coverage)**: problem list §16, ADT §8, chief
   complaint/HPI §9–10, histories §11–14, immunizations §48, devices/implants §51, wounds §53,
   consents §55, documents metadata §54, MAR §32, intake/output §25, care plans §60, order
   lifecycle/order sets §27–28, consultations §41, triage/ED §43–44, discharge summary §57–58,
