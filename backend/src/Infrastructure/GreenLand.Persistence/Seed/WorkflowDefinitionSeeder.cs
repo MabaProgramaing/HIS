@@ -35,7 +35,10 @@ public static class WorkflowDefinitionSeeder
 
     public static async Task SeedAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
     {
-        var exists = await dbContext.PlatformWorkflowDefinitions.AnyAsync(d => d.Code == "hr-leave-approval", cancellationToken);
+        await SeedEntityTypesAsync(dbContext, cancellationToken);
+
+        var exists = await dbContext.PlatformWorkflowDefinitions
+    .AnyAsync(d => d.Code == "hr-leave-approval", cancellationToken);
         if (exists)
             return;
 
@@ -58,5 +61,35 @@ public static class WorkflowDefinitionSeeder
         dbContext.WorkflowDefinitionVersions.Add(version);
 
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The starter entity-type catalog (spec §9); admins extend it from the definitions screen.</summary>
+    private static async Task SeedEntityTypesAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        (string Module, string Code, string DisplayName)[] catalog =
+        [
+            ("hr", "LeaveRequest", "Leave Request"),
+            ("hr", "OvertimeRequest", "Overtime Request"),
+            ("hr", "EmployeeTransfer", "Employee Transfer"),
+            ("inventory", "PurchaseOrder", "Purchase Order"),
+            ("inventory", "WarehouseTransfer", "Warehouse Transfer"),
+            ("inventory", "StockAdjustment", "Stock Adjustment"),
+            ("emr", "RecordCorrection", "Record Correction"),
+        ];
+
+        var existing = await dbContext.WorkflowEntityTypes.AsNoTracking()
+            .Select(t => t.SourceModule + "/" + t.Code)
+            .ToListAsync(cancellationToken);
+
+        var missing = catalog
+            .Where(entry => !existing.Contains(entry.Module + "/" + entry.Code))
+            .Select(entry => WorkflowEntityType.Create(entry.Module, entry.Code, entry.DisplayName))
+            .ToList();
+
+        if (missing.Count > 0)
+        {
+            dbContext.WorkflowEntityTypes.AddRange(missing);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
     }
 }
