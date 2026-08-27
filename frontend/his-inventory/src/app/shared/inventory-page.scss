@@ -43,7 +43,9 @@
 
 @mixin filter-bar {
   display: flex;
-  align-items: center;
+  // Bottom-align so a bare control (no label) lines up with the input row of a
+  // labelled field rather than centring against the label+input stack.
+  align-items: end;
   gap: var(--gl-space-3);
   flex-wrap: wrap;
   padding: var(--gl-space-4);

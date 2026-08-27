@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -38,7 +38,6 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
     TabsModule,
     TagModule,
     TranslatePipe,
-    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -149,7 +148,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                   <ng-template #body let-category>
                     <tr>
                       <td class="master-data-page__code">{{ category.code }}</td>
-                      <td>{{ category.name | localizedName: category.arabicName }}</td>
+                      <td>{{ category.name }}</td>
                       <td class="master-data-page__arabic gl-rtl-field">{{ category.arabicName || '—' }}</td>
                       <td>
                         <p-tag
@@ -272,7 +271,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                   <ng-template #body let-uom>
                     <tr>
                       <td class="master-data-page__code">{{ uom.code }}</td>
-                      <td>{{ uom.name | localizedName: uom.arabicName }}</td>
+                      <td>{{ uom.name }}</td>
                       <td class="master-data-page__arabic gl-rtl-field">{{ uom.arabicName || '—' }}</td>
                       <td>
                         <p-tag

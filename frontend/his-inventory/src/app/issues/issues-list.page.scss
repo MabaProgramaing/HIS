@@ -21,6 +21,13 @@
   flex-direction: column;
   gap: var(--gl-space-1);
   font-size: var(--gl-font-size-sm);
+  min-width: 12rem;
+
+  p-datepicker,
+  p-select,
+  input {
+    width: 100%;
+  }
 }
 
 .issues-list__filter-label {
