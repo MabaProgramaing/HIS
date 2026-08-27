@@ -1,0 +1,54 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+.stock-overview {
+  @include layout.page;
+}
+
+.stock-overview__header {
+  @include layout.page-header;
+}
+
+.stock-overview__filters {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.stock-overview__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.stock-overview__toggle {
+  @include layout.toggle-label;
+}
+
+.stock-overview__code {
+  @include layout.code-cell;
+}
+
+.stock-overview__qty-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.stock-overview__empty {
+  @include layout.empty-state;
+}
+
+.stock-overview__empty-icon {
+  @include layout.empty-state-icon;
+}
+
+.stock-overview__empty-title {
+  @include layout.empty-state-title;
+}
+
+.stock-overview__empty-subtitle {
+  @include layout.empty-state-subtitle;
+}

@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Candidate } from '../candidates/candidate.models';
 import { CandidateService } from '../candidates/candidate.service';
@@ -16,7 +18,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-application-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, ReactiveFormsModule, HrNavComponent, DecimalPipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, DecimalPipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -63,23 +65,31 @@ const PAGE_SIZE = 20;
             <h2 class="master-data-page__card-title">New Application</h2>
 
             <form [formGroup]="createForm" (ngSubmit)="createApplication()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="application-candidate">
                 Candidate <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="candidateId">
-                  <option [ngValue]="null">Select candidate...</option>
-                  @for (candidate of candidates(); track candidate.id) {
-                    <option [ngValue]="candidate.id">{{ candidate.fullName }} ({{ candidate.candidateNumber }})</option>
-                  }
-                </select>
+                <p-select
+                  inputId="application-candidate"
+                  formControlName="candidateId"
+                  [options]="candidateOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select candidate..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="application-requisition">
                 Requisition (published) <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="requisitionId">
-                  <option [ngValue]="null">Select requisition...</option>
-                  @for (req of publishedRequisitions(); track req.id) {
-                    <option [ngValue]="req.id">{{ req.requisitionNumber }} — {{ req.jobName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="application-requisition"
+                  formControlName="requisitionId"
+                  [options]="requisitionOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select requisition..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
               <div class="master-data-page__form-actions">
                 <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="createApplication()">Create Application</gl-button>
@@ -90,41 +100,36 @@ const PAGE_SIZE = 20;
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Applications</h2>
 
-            @if (applications().length === 0) {
-              <p class="master-data-page__empty">No applications found.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Application #</th>
-                      <th>Candidate</th>
-                      <th>Requisition</th>
-                      <th>Stage</th>
-                      <th>Applied</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (app of applications(); track app.id) {
-                      <tr (click)="open(app)" class="master-data-page__row">
-                        <td>{{ app.applicationNumber }}</td>
-                        <td>{{ app.candidateName }}</td>
-                        <td>{{ app.requisitionNumber }}</td>
-                        <td>{{ app.stage }}</td>
-                        <td>{{ app.appliedAt.substring(0, 10) }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
+            <p-table [value]="applications()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Application #</th>
+                  <th>Candidate</th>
+                  <th>Requisition</th>
+                  <th>Stage</th>
+                  <th>Applied</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-app>
+                <tr (click)="open(app)" class="master-data-page__row">
+                  <td>{{ app.applicationNumber }}</td>
+                  <td>{{ app.candidateName }}</td>
+                  <td>{{ app.requisitionNumber }}</td>
+                  <td>{{ app.stage }}</td>
+                  <td>{{ app.appliedAt.substring(0, 10) }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="master-data-page__empty">No applications found.</td></tr>
+              </ng-template>
+            </p-table>
 
-              @if (totalCount() > 0) {
-                <div class="master-data-page__form-actions">
-                  <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-                  <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
-                  <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
-                </div>
-              }
+            @if (totalCount() > 0) {
+              <div class="master-data-page__form-actions">
+                <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
+                <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
+                <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+              </div>
             }
           </section>
         </div>
@@ -143,7 +148,13 @@ export class ApplicationListPage {
 
   protected readonly stages = APPLICATION_STAGES;
   protected readonly candidates = signal<Candidate[]>([]);
+  protected readonly candidateOptions = computed(() =>
+    this.candidates().map((c) => ({ label: `${c.fullName} (${c.candidateNumber})`, value: c.id })),
+  );
   protected readonly publishedRequisitions = signal<Requisition[]>([]);
+  protected readonly requisitionOptions = computed(() =>
+    this.publishedRequisitions().map((r) => ({ label: `${r.requisitionNumber} — ${r.jobName}`, value: r.id })),
+  );
   protected readonly applications = signal<JobApplication[]>([]);
   protected readonly analytics = signal<RecruitmentAnalytics | null>(null);
   protected readonly creating = signal(false);

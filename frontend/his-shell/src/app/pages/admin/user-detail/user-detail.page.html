@@ -2,7 +2,7 @@
   @if (loading()) {
     <p>Loading...</p>
   } @else if (user(); as user) {
-    <section class="user-detail-card">
+    <p-card class="user-detail-card">
       <h2>{{ user.firstName }} {{ user.lastName }}</h2>
       <dl class="user-detail-card__fields">
         <dt>Username</dt>
@@ -13,31 +13,33 @@
       <gl-button [variant]="user.isActive ? 'danger' : 'primary'" [disabled]="busy()" (pressed)="toggleActiveStatus()">
         {{ user.isActive ? 'Deactivate' : 'Activate' }}
       </gl-button>
-    </section>
+    </p-card>
 
-    <form class="admin-form" [formGroup]="profileForm" (ngSubmit)="saveProfile()">
-      <h2>Profile</h2>
-      <div class="admin-form__row">
-        <gl-input label="First name" formControlName="firstName" />
-        <gl-input label="Last name" formControlName="lastName" />
-      </div>
-      <div class="admin-form__row">
-        <gl-input label="Email" type="email" formControlName="email" />
-        <gl-input label="Phone number" formControlName="phoneNumber" />
-      </div>
-      <gl-button variant="primary" [loading]="savingProfile()" [disabled]="profileForm.invalid" (pressed)="saveProfile()">
-        Save profile
-      </gl-button>
-    </form>
+    <p-card class="admin-form">
+      <form class="admin-form__form" [formGroup]="profileForm" (ngSubmit)="saveProfile()">
+        <h2>Profile</h2>
+        <div class="admin-form__row">
+          <gl-input label="First name" formControlName="firstName" />
+          <gl-input label="Last name" formControlName="lastName" />
+        </div>
+        <div class="admin-form__row">
+          <gl-input label="Email" type="email" formControlName="email" />
+          <gl-input label="Phone number" formControlName="phoneNumber" />
+        </div>
+        <gl-button variant="primary" [loading]="savingProfile()" [disabled]="profileForm.invalid" (pressed)="saveProfile()">
+          Save profile
+        </gl-button>
+      </form>
+    </p-card>
 
-    <section class="user-detail-card">
+    <p-card class="user-detail-card">
       <h2>Roles</h2>
 
       @if (user.roles.length > 0) {
         <ul class="user-detail-card__roles">
           @for (roleName of user.roles; track roleName) {
             <li>
-              <span>{{ roleName }}</span>
+              <p-tag [value]="roleName" />
               <gl-button variant="danger" [disabled]="busy()" (pressed)="removeRole(roleName)">Remove</gl-button>
             </li>
           }
@@ -48,21 +50,20 @@
 
       @if (assignableRoles().length > 0) {
         <div class="user-detail-card__assign">
-          <select
+          <p-select
             class="user-detail-card__select"
-            [value]="selectedRoleToAdd()"
-            (change)="selectedRoleToAdd.set($any($event.target).value)"
-          >
-            <option value="" disabled>Select a role...</option>
-            @for (role of assignableRoles(); track role.id) {
-              <option [value]="role.name">{{ role.name }}</option>
-            }
-          </select>
+            [options]="assignableRoles()"
+            optionLabel="name"
+            optionValue="name"
+            placeholder="Select a role..."
+            [ngModel]="selectedRoleToAdd()"
+            (ngModelChange)="selectedRoleToAdd.set($event)"
+          />
           <gl-button variant="primary" [disabled]="!selectedRoleToAdd() || busy()" (pressed)="assignRole()">
             Assign
           </gl-button>
         </div>
       }
-    </section>
+    </p-card>
   }
 </gl-admin-page-layout>

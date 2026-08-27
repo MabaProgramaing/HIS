@@ -1,7 +1,8 @@
 # GreenLand HIS -- Frontend
 
 Nx monorepo: one Angular app per module (`his-shell`, `his-emr`, `his-billing`, `his-pharmacy`,
-`his-lab`, `his-inventory`, `his-hr`) plus the shared library `his-shared` every app builds on.
+`his-lab`, `his-inventory`, `his-hr`, `his-workflow`) plus the shared library `his-shared` every
+app builds on.
 
 ## Local development
 
@@ -28,6 +29,31 @@ Then open `http://localhost:8090`. The backend (`../backend`) must be running on
 
 For quick iteration on a single app without the proxy, `nx serve his-emr` still works, but that
 app will be on its own origin and SSO against a session started elsewhere won't apply.
+
+## UI conventions
+
+- **PrimeNG everywhere.** No raw `<table>`, `<select>`, `<button>`, checkbox, or date input in
+  templates -- use PrimeNG components (or the `gl-*` wrappers in `his-shared/src/lib/ui`, which
+  wrap PrimeNG). Icons are PrimeIcons (`pi pi-*`), never emoji.
+- **One sidebar menu.** Every module's nav renders through `gl-module-nav` from `his-shared`
+  (items = label + PrimeIcons name + routerLink, optional `group` headings). Don't hand-roll nav
+  markup.
+- **Page layout comes from the shared grid system.** `his-shared/src/lib/ui/styles/layout.scss`
+  holds the layout mixins every page is built from (`page`, `page-header`, `sidebar-grid`,
+  `form-row`, `form-stack`, `card-header`, `empty-state`, table-cell helpers...), and
+  `forms.scss` the form-control ones. Page SCSS keeps its BEM class names and `@include`s the
+  shape instead of restating it:
+
+  ```scss
+  @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+
+  .my-page { @include layout.page; }
+  .my-page__header { @include layout.page-header; }
+  .my-page__grid { @include layout.sidebar-grid; }
+  ```
+
+  Add a new mixin there when a layout shape repeats across pages; don't copy rule blocks between
+  page files.
 
 ## Verifying the SSO loop for real
 

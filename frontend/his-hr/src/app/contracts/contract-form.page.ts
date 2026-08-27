@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TextareaModule } from 'primeng/textarea';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -11,7 +13,7 @@ import { ContractService } from './contract.service';
 @Component({
   selector: 'his-hr-contract-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TextareaModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -89,23 +91,29 @@ import { ContractService } from './contract.service';
                 <form [formGroup]="reviseForm" (ngSubmit)="submitRevision()" class="contract-form__revise">
                   <div class="contract-form__row">
                     <gl-input label="New Contract Number" formControlName="newContractNumber" [required]="true" />
-                    <label class="contract-form__field">
+                    <label class="contract-form__field" for="contract-revisionType-1">
                       Revision Type <span class="contract-form__required" aria-hidden="true">*</span>
-                      <select class="contract-form__select" formControlName="revisionType">
-                        @for (type of revisionTypes; track type.value) {
-                          <option [ngValue]="type.value">{{ type.label }}</option>
-                        }
-                      </select>
-                    </label>
+                      <p-select
+                inputId="contract-revisionType-1"
+                formControlName="revisionType"
+                [options]="revisionTypes"
+                optionLabel="label"
+                optionValue="value"
+                fluid
+              />
+            </label>
                   </div>
                   <div class="contract-form__row">
-                    <label class="contract-form__field">
+                    <label class="contract-form__field" for="contract-contractType-2">
                       Contract Type <span class="contract-form__required" aria-hidden="true">*</span>
-                      <select class="contract-form__select" formControlName="contractType">
-                        @for (type of contractTypes; track type.value) {
-                          <option [ngValue]="type.value">{{ type.label }}</option>
-                        }
-                      </select>
+                      <p-select
+                        inputId="contract-contractType-2"
+                        formControlName="contractType"
+                        [options]="contractTypes"
+                        optionLabel="label"
+                        optionValue="value"
+                        fluid
+                      />
                     </label>
                     <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
                   </div>
@@ -125,14 +133,18 @@ import { ContractService } from './contract.service';
             <div class="contract-form__section-title">Parties</div>
 
             <div class="contract-form__row">
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="contract-employee">
                 Employee <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (employee of employees(); track employee.id) {
-                    <option [ngValue]="employee.id">{{ employee.fullName }} ({{ employee.employeeNumber }})</option>
-                  }
-                </select>
+                <p-select
+                  inputId="contract-employee"
+                  formControlName="employeeId"
+                  [options]="employeeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
               <gl-input label="Contract Number" formControlName="contractNumber" [required]="true" />
             </div>
@@ -140,13 +152,16 @@ import { ContractService } from './contract.service';
             <div class="contract-form__section-title">Terms</div>
 
             <div class="contract-form__row">
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="contract-contractType-3">
                 Contract Type <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="contractType">
-                  @for (type of contractTypes; track type.value) {
-                    <option [ngValue]="type.value">{{ type.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="contract-contractType-3"
+                  formControlName="contractType"
+                  [options]="contractTypes"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
               <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
             </div>
@@ -169,7 +184,7 @@ import { ContractService } from './contract.service';
             </div>
 
             <div class="contract-form__section-title">Clauses</div>
-            <textarea class="contract-form__textarea" formControlName="clauses" rows="4" placeholder="Standard clauses / notes..."></textarea>
+            <textarea pTextarea class="contract-form__textarea" formControlName="clauses" rows="4" placeholder="Standard clauses / notes..." id="contract-clauses"></textarea>
 
             <div class="contract-form__actions">
               <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
@@ -190,9 +205,12 @@ export class ContractFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly contractTypes = CONTRACT_TYPES;
-  protected readonly revisionTypes = CONTRACT_REVISION_TYPES;
+  protected readonly contractTypes = [...CONTRACT_TYPES];
+  protected readonly revisionTypes = [...CONTRACT_REVISION_TYPES];
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() =>
+    this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
+  );
   protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);
   protected readonly isEditMode = signal(false);

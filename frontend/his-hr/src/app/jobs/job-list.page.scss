@@ -1,100 +1,36 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .job-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-6);
-  font-family: var(--gl-font-family);
-  color: var(--gl-color-text);
+  @include layout.page;
 }
 
 .job-list__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-4);
-
-  h1 {
-    margin: 0;
-    font-size: var(--gl-font-size-xl);
-  }
+  @include layout.page-header;
 }
 
 .job-list__filters {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--gl-space-4);
-  flex-wrap: wrap;
-
-  > * {
-    max-width: 24rem;
-    flex: 1;
-    min-width: 16rem;
-  }
+  @include layout.filters-row;
 }
 
 .job-list__field {
   @include forms.field-label;
 }
 
-.job-list__select {
-  @include forms.select-control;
-}
-
-.job-list__table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-}
-
-.job-list__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
-
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3) var(--gl-space-4);
-    border-bottom: 1px solid var(--gl-color-border);
-  }
-
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-    background: var(--gl-color-surface);
-  }
-
-  tbody tr:last-child td {
-    border-bottom: none;
-  }
-}
-
 .job-list__row {
-  cursor: pointer;
-  transition: background-color 0.1s ease;
-
-  &:hover {
-    background: var(--gl-color-surface);
-  }
+  @include layout.clickable-row;
 }
 
 .job-list__code {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  @include layout.code-cell;
 }
 
 .job-list__loading {
-  text-align: center;
-  color: var(--gl-color-text-muted);
-  padding: var(--gl-space-6);
+  @include layout.loading-cell;
 }
 
 .job-list__pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--gl-space-4);
+  @include layout.pager;
 }
 
 .job-list__pager-label {

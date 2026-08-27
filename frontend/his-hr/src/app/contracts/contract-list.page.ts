@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Contract } from './contract.models';
@@ -12,7 +14,7 @@ const STATUSES = ['Draft', 'Active', 'Suspended', 'Terminated', 'Expired', 'Supe
 @Component({
   selector: 'his-hr-contract-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,14 +28,17 @@ const STATUSES = ['Draft', 'Active', 'Suspended', 'Terminated', 'Expired', 'Supe
         </header>
 
         <div class="contract-list__filters">
-          <label class="contract-list__field">
+          <label class="contract-list__field" for="contract-status-filter">
             Status
-            <select class="contract-list__select" [ngModel]="status()" (ngModelChange)="onStatusChange($event)">
-              <option [ngValue]="null">All statuses</option>
-              @for (s of statuses; track s) {
-                <option [ngValue]="s">{{ s }}</option>
-              }
-            </select>
+            <p-select
+              inputId="contract-status-filter"
+              [options]="statuses"
+              [ngModel]="status()"
+              (ngModelChange)="onStatusChange($event)"
+              placeholder="All statuses"
+              [showClear]="true"
+              fluid
+            />
           </label>
 
           <gl-button variant="secondary" (pressed)="loadExpiring()">Show expiring (90 days)</gl-button>
@@ -42,42 +47,35 @@ const STATUSES = ['Draft', 'Active', 'Suspended', 'Terminated', 'Expired', 'Supe
           }
         </div>
 
-        <div class="contract-list__table-wrap">
-          <table class="contract-list__table">
-            <thead>
-              <tr>
-                <th>Contract #</th>
-                <th>Employee</th>
-                <th>Type</th>
-                <th>Version</th>
-                <th>Start</th>
-                <th>End</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (loading()) {
-                <tr><td colspan="7" class="contract-list__loading">Loading...</td></tr>
-              } @else if (contracts().length === 0) {
-                <tr><td colspan="7" class="contract-list__loading">No contracts found.</td></tr>
-              } @else {
-                @for (contract of contracts(); track contract.id) {
-                  <tr (click)="edit(contract)" class="contract-list__row">
-                    <td class="contract-list__code">{{ contract.contractNumber }}</td>
-                    <td>{{ contract.employeeName }} ({{ contract.employeeNumber }})</td>
-                    <td>{{ contract.contractType }}</td>
-                    <td>v{{ contract.version }}</td>
-                    <td>{{ contract.startDate }}</td>
-                    <td>{{ contract.endDate ?? '—' }}</td>
-                    <td>
-                      <span class="contract-list__status" [attr.data-status]="contract.status">{{ contract.status }}</span>
-                    </td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
+        <p-table [value]="contracts()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Contract #</th>
+              <th>Employee</th>
+              <th>Type</th>
+              <th>Version</th>
+              <th>Start</th>
+              <th>End</th>
+              <th>Status</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-contract>
+            <tr (click)="edit(contract)" class="contract-list__row">
+              <td class="contract-list__code">{{ contract.contractNumber }}</td>
+              <td>{{ contract.employeeName }} ({{ contract.employeeNumber }})</td>
+              <td>{{ contract.contractType }}</td>
+              <td>v{{ contract.version }}</td>
+              <td>{{ contract.startDate }}</td>
+              <td>{{ contract.endDate ?? '—' }}</td>
+              <td>
+                <span class="contract-list__status" [attr.data-status]="contract.status">{{ contract.status }}</span>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="7" class="contract-list__loading">No contracts found.</td></tr>
+          </ng-template>
+        </p-table>
 
         @if (totalCount() > 0) {
           <div class="contract-list__pager">
@@ -109,8 +107,8 @@ export class ContractListPage {
     this.load();
   }
 
-  protected onStatusChange(value: string | null): void {
-    this.status.set(value);
+  protected onStatusChange(value: string | null | undefined): void {
+    this.status.set(value ?? null);
     this.pageNumber.set(1);
     this.showingExpiring.set(false);
     this.load();

@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { DIAGNOSIS_TYPE_OPTIONS, Diagnosis, DiagnosisType } from '../../diagnoses/diagnosis.models';
+import { DiagnosisStatus, DIAGNOSIS_TYPE_OPTIONS, Diagnosis, DiagnosisType } from '../../diagnoses/diagnosis.models';
 import { DiagnosisService } from '../../diagnoses/diagnosis.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
@@ -10,7 +12,7 @@ import { EncounterService } from '../../encounters/encounter.service';
 @Component({
   selector: 'his-emr-diagnoses-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule],
   template: `
     <div class="diagnoses-tab">
       <section class="diagnoses-tab__form">
@@ -19,25 +21,21 @@ import { EncounterService } from '../../encounters/encounter.service';
           <p class="diagnoses-tab__empty">Open an encounter first before recording a diagnosis.</p>
         } @else {
           <form [formGroup]="form" (ngSubmit)="addDiagnosis()">
-            <label class="diagnoses-tab__field">
+            <label class="diagnoses-tab__field" for="diagnoses-tab-encounter">
               Encounter
-              <select formControlName="encounterId">
-                <option [ngValue]="null">Select encounter...</option>
-                @for (encounter of encounters(); track encounter.id) {
-                  <option [ngValue]="encounter.id">
-                    {{ encounter.startedAt | slice: 0 : 10 }} — {{ encounter.reason }}
-                  </option>
-                }
-              </select>
+              <p-select
+                inputId="diagnoses-tab-encounter"
+                formControlName="encounterId"
+                [options]="encounterOptions()"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Select encounter..."
+              />
             </label>
 
-            <label class="diagnoses-tab__field">
+            <label class="diagnoses-tab__field" for="diagnoses-tab-type">
               Diagnosis Type
-              <select formControlName="diagnosisType">
-                @for (option of diagnosisTypeOptions; track option) {
-                  <option [ngValue]="option">{{ option }}</option>
-                }
-              </select>
+              <p-select inputId="diagnoses-tab-type" formControlName="diagnosisType" [options]="diagnosisTypeOptions" />
             </label>
 
             <gl-input label="Code System (e.g. ICD-11)" formControlName="codeSystem" />
@@ -59,22 +57,26 @@ import { EncounterService } from '../../encounters/encounter.service';
         } @else if (diagnoses().length === 0) {
           <p class="diagnoses-tab__empty">No diagnoses recorded.</p>
         } @else {
-          <table class="diagnoses-tab__table">
-            <thead>
-              <tr><th>Date</th><th>Type</th><th>Code</th><th>Clinical Text</th><th>Status</th></tr>
-            </thead>
-            <tbody>
-              @for (diagnosis of diagnoses(); track diagnosis.id) {
-                <tr>
-                  <td>{{ diagnosis.diagnosedAt | slice: 0 : 10 }}</td>
-                  <td>{{ diagnosis.diagnosisType }}</td>
-                  <td>{{ diagnosis.codeSystem }}:{{ diagnosis.code }}</td>
-                  <td>{{ diagnosis.clinicalText }}</td>
-                  <td>{{ diagnosis.status }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+          <p-table [value]="diagnoses()">
+            <ng-template #header>
+              <tr><th>Date</th><th>Type</th><th>Code</th><th>Clinical Text</th><th>Status</th><th>Actions</th></tr>
+            </ng-template>
+            <ng-template #body let-diagnosis>
+              <tr>
+                <td>{{ diagnosis.diagnosedAt | slice: 0 : 10 }}</td>
+                <td>{{ diagnosis.diagnosisType }}</td>
+                <td>{{ diagnosis.codeSystem }}:{{ diagnosis.code }}</td>
+                <td>{{ diagnosis.clinicalText }}</td>
+                <td>{{ diagnosis.status }}</td>
+                <td>
+                  @if (diagnosis.status === 'Active') {
+                    <gl-button variant="secondary" (pressed)="updateStatus(diagnosis, 'Resolved')">Resolve</gl-button>
+                    <gl-button variant="ghost" (pressed)="updateStatus(diagnosis, 'RuledOut')">Rule Out</gl-button>
+                  }
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
           @if (hasMore()) {
             <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
           }
@@ -98,6 +100,9 @@ export class DiagnosesTabComponent implements OnInit {
   protected readonly hasMore = signal(false);
 
   protected readonly diagnosisTypeOptions = DIAGNOSIS_TYPE_OPTIONS;
+  protected readonly encounterOptions = computed(() =>
+    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+  );
 
   private nextCursor: string | null = null;
 
@@ -115,6 +120,16 @@ export class DiagnosesTabComponent implements OnInit {
 
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
       this.encounters.set([...page.items]);
+    });
+  }
+
+  protected updateStatus(diagnosis: Diagnosis, status: DiagnosisStatus): void {
+    this.diagnosisService.updateStatus(diagnosis.id, status).subscribe({
+      next: () => {
+        this.toastService.success(status === 'Resolved' ? 'Diagnosis resolved.' : 'Diagnosis ruled out.');
+        this.load(true);
+      },
+      error: () => this.toastService.error('Failed to update the diagnosis status.'),
     });
   }
 

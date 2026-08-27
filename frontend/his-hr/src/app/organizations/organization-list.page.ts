@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Organization } from './organization.models';
@@ -11,7 +13,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-organization-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, TableModule, TagModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -33,36 +35,29 @@ const PAGE_SIZE = 20;
           />
         </div>
 
-        <div class="organization-list__table-wrap">
-          <table class="organization-list__table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Legal Name</th>
-                <th>Country</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (loading()) {
-                <tr><td colspan="5" class="organization-list__loading">Loading...</td></tr>
-              } @else if (organizations().length === 0) {
-                <tr><td colspan="5" class="organization-list__loading">No organizations found.</td></tr>
-              } @else {
-                @for (org of organizations(); track org.id) {
-                  <tr (click)="edit(org)" class="organization-list__row">
-                    <td class="organization-list__code">{{ org.code }}</td>
-                    <td>{{ org.name }}</td>
-                    <td>{{ org.legalName || '—' }}</td>
-                    <td>{{ org.country || '—' }}</td>
-                    <td>{{ org.isActive ? 'Active' : 'Inactive' }}</td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
+        <p-table [value]="organizations()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>Legal Name</th>
+              <th>Country</th>
+              <th>Status</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-org>
+            <tr (click)="edit(org)" class="organization-list__row">
+              <td class="organization-list__code">{{ org.code }}</td>
+              <td>{{ org.name }}</td>
+              <td>{{ org.legalName || '—' }}</td>
+              <td>{{ org.country || '—' }}</td>
+              <td><p-tag [severity]="org.isActive ? 'success' : 'secondary'" [value]="org.isActive ? 'Active' : 'Inactive'" /></td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="5" class="organization-list__loading">No organizations found.</td></tr>
+          </ng-template>
+        </p-table>
 
         @if (totalCount() > 0) {
           <div class="organization-list__pager">

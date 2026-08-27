@@ -1,0 +1,45 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+.purchase-order-list {
+  @include page.shell;
+}
+
+.purchase-order-list__header {
+  @include page.page-header;
+}
+
+.purchase-order-list__subtitle {
+  @include page.page-subtitle;
+}
+
+.purchase-order-list__filters {
+  @include page.filter-bar;
+
+  .purchase-order-list__search {
+    flex: 1;
+    min-width: 16rem;
+
+    input {
+      width: 100%;
+    }
+  }
+}
+
+.purchase-order-list__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.purchase-order-list__row {
+  @include layout.clickable-row;
+}
+
+.purchase-order-list__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

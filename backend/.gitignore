@@ -11,6 +11,9 @@ obj/
 ## EF Core
 *.db
 
+## Local file storage (IFileStorageService dev backend -- see LocalDiskFileStorageService)
+src/Presentation/GreenLand.API/storage/
+
 ## Uploaded file storage (local dev default -- see StorageSettings.RootPath)
 src/Presentation/GreenLand.API/App_Data/
 

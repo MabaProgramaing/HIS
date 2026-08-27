@@ -16,9 +16,29 @@ public sealed class ListWarehousesQueryHandler(IApplicationDbContext dbContext)
         if (!request.IncludeInactive)
             query = query.Where(w => w.IsActive);
 
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var search = request.Search.Trim();
+            query = query.Where(w => w.Code.Contains(search) || w.Name.Contains(search));
+        }
+
         var warehouses = await query
             .OrderBy(w => w.Name)
-            .Select(w => new WarehouseDto(w.Id, w.Code, w.Name, w.IsActive))
+            .Select(w => new WarehouseDto(
+                w.Id,
+                w.Code,
+                w.Name,
+                w.ArabicName,
+                w.IsActive,
+                w.Type,
+                w.AddressLine1,
+                w.AddressLine2,
+                w.City,
+                w.Region,
+                w.ManagerName,
+                w.ManagerContact,
+                w.CapacityNotes,
+                w.IsDepartmentDestination))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<WarehouseDto>>(warehouses);

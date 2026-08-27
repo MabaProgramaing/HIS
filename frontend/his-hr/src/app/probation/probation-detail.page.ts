@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -11,7 +12,7 @@ import { ProbationService } from './probation.service';
 @Component({
   selector: 'his-hr-probation-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -66,40 +67,51 @@ import { ProbationService } from './probation.service';
 
               <form [formGroup]="reviewForm" (ngSubmit)="submitReview()" class="probation-detail__form">
                 <div class="probation-detail__row">
-                  <label class="probation-detail__field">
+                  <label class="probation-detail__field" for="probation-review-type">
                     Review Type <span class="probation-detail__required" aria-hidden="true">*</span>
-                    <select class="probation-detail__select" formControlName="reviewType">
-                      @for (type of reviewTypes; track type.value) {
-                        <option [ngValue]="type.value">{{ type.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="probation-review-type"
+                      formControlName="reviewType"
+                      [options]="reviewTypes"
+                      optionLabel="label"
+                      optionValue="value"
+                      fluid
+                    />
                   </label>
                   <gl-input label="Review Date" type="date" placeholder="YYYY-MM-DD" formControlName="reviewDate" [required]="true" />
                 </div>
 
                 <div class="probation-detail__row">
-                  <label class="probation-detail__field">
+                  <label class="probation-detail__field" for="probation-reviewer">
                     Reviewer <span class="probation-detail__required" aria-hidden="true">*</span>
-                    <select class="probation-detail__select" formControlName="reviewerId">
-                      <option [ngValue]="null">Select reviewer...</option>
-                      @for (employee of employees(); track employee.id) {
-                        <option [ngValue]="employee.id">{{ employee.fullName }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="probation-reviewer"
+                      formControlName="reviewerId"
+                      [options]="employees()"
+                      optionLabel="fullName"
+                      optionValue="id"
+                      placeholder="Select reviewer..."
+                      [filter]="true"
+                      fluid
+                    />
                   </label>
                   <gl-input label="Rating (1-5)" type="number" formControlName="rating" />
                 </div>
 
                 <gl-input label="Notes" formControlName="notes" />
 
-                <label class="probation-detail__field">
+                <label class="probation-detail__field" for="probation-outcome">
                   Decision (optional — leave blank for a progress-only checkpoint)
-                  <select class="probation-detail__select" formControlName="outcome">
-                    <option [ngValue]="null">— (no decision yet)</option>
-                    @for (outcome of outcomes; track outcome.value) {
-                      <option [ngValue]="outcome.value">{{ outcome.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="probation-outcome"
+                    formControlName="outcome"
+                    [options]="outcomes"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="— (no decision yet)"
+                    [showClear]="true"
+                    fluid
+                  />
                 </label>
 
                 @if (reviewForm.controls.outcome.value === 1) {
@@ -125,8 +137,8 @@ export class ProbationDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly reviewTypes = PROBATION_REVIEW_TYPES;
-  protected readonly outcomes = PROBATION_OUTCOMES;
+  protected readonly reviewTypes = [...PROBATION_REVIEW_TYPES];
+  protected readonly outcomes = [...PROBATION_OUTCOMES];
   protected readonly employees = signal<Employee[]>([]);
   protected readonly record = signal<ProbationRecordDetail | null>(null);
   protected readonly submitting = signal(false);

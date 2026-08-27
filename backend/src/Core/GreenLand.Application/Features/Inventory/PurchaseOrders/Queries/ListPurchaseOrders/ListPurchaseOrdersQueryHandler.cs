@@ -17,28 +17,29 @@ public sealed class ListPurchaseOrdersQueryHandler(IApplicationDbContext dbConte
         if (request.Status is not null)
             query = query.Where(p => p.Status == request.Status);
 
-        if (request.AfterId is not null)
-        {
-            var afterOrder = await dbContext.PurchaseOrders.AsNoTracking()
-                .Where(p => p.Id == request.AfterId)
-                .Select(p => new { p.CreatedAt, p.Id })
-                .FirstOrDefaultAsync(cancellationToken);
+        if (request.SupplierId is not null)
+            query = query.Where(p => p.SupplierId == request.SupplierId);
 
-            if (afterOrder is not null)
-            {
-                query = query.Where(p => p.CreatedAt < afterOrder.CreatedAt
-                    || (p.CreatedAt == afterOrder.CreatedAt && p.Id.CompareTo(afterOrder.Id) < 0));
-            }
+        if (request.WarehouseId is not null)
+            query = query.Where(p => p.WarehouseId == request.WarehouseId);
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var search = request.Search.Trim();
+            query = query.Where(p => p.Number.Contains(search));
         }
+
+        if (request.AfterId is { } afterId)
+            query = query.Where(p => p.Id.CompareTo(afterId) < 0);
 
         var pageSize = request.PageSize <= 0 ? 20 : request.PageSize;
 
         var orders = await query
-            .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
+            .OrderByDescending(p => p.Id)
             .Take(pageSize + 1)
             .Join(dbContext.Suppliers.AsNoTracking(), p => p.SupplierId, s => s.Id, (p, s) => new { p, s })
             .Join(dbContext.Warehouses.AsNoTracking(), x => x.p.WarehouseId, w => w.Id, (x, w) => new PurchaseOrderSummaryDto(
-                x.p.Id, x.p.Number, x.s.Name, w.Name, x.p.Status, x.p.CreatedAt))
+                x.p.Id, x.p.Number, x.s.Name, x.s.ArabicName, w.Name, w.ArabicName, x.p.Status, x.p.CreatedAt))
             .ToListAsync(cancellationToken);
 
         var hasMore = orders.Count > pageSize;

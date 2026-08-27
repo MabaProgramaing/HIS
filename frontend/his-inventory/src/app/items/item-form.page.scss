@@ -1,27 +1,32 @@
-@use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
 
 .item-form {
+  @include page.shell;
+  max-width: 48rem;
+}
+
+.item-form__header {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-6);
-  font-family: var(--gl-font-family);
-  color: var(--gl-color-text);
-  max-width: 48rem;
+  align-items: flex-start;
+  gap: var(--gl-space-1);
 
   h1 {
     margin: 0;
-    font-size: var(--gl-font-size-xl);
+    font-size: var(--gl-font-size-2xl);
+    font-weight: 700;
   }
 }
 
-.item-form__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-6);
+.item-form__subtitle {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.item-form__form {
+  @include layout.form-stack;
 }
 
 .item-form__section-title {
@@ -38,27 +43,33 @@
   }
 }
 
-.item-form__row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--gl-space-4);
+.item-form__section-hint {
+  margin: -0.25rem 0 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
 
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-  }
+.item-form__row {
+  @include layout.form-row;
 }
 
 .item-form__field {
-  @include forms.field-label;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input,
+  p-select {
+    width: 100%;
+  }
 }
 
 .item-form__required {
   color: var(--gl-color-danger);
   margin-left: 0.15em;
-}
-
-.item-form__select {
-  @include forms.select-control;
 }
 
 .item-form__checkbox-row {
@@ -68,7 +79,14 @@
 }
 
 .item-form__checkbox {
-  @include forms.checkbox-label;
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-base);
+  font-weight: 400;
+  color: var(--gl-color-text);
+  cursor: pointer;
 }
 
 .item-form__actions {

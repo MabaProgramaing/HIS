@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Organization } from '../organizations/organization.models';
 import { OrganizationService } from '../organizations/organization.service';
@@ -13,7 +16,17 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-facility-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    FormsModule,
+    RouterLink,
+    SelectModule,
+    TableModule,
+    TagModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -34,49 +47,47 @@ const PAGE_SIZE = 20;
             (ngModelChange)="onSearchChange($event)"
           />
 
-          <label class="facility-list__field">
+          <label class="facility-list__field" for="facility-org-filter">
             Organization
-            <select class="facility-list__select" [ngModel]="organizationId()" (ngModelChange)="onOrganizationChange($event)">
-              <option [ngValue]="null">All organizations</option>
-              @for (org of organizations(); track org.id) {
-                <option [ngValue]="org.id">{{ org.name }}</option>
-              }
-            </select>
+            <p-select
+              inputId="facility-org-filter"
+              [options]="organizationOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="organizationId()"
+              (ngModelChange)="onOrganizationChange($event)"
+              placeholder="All organizations"
+              [showClear]="true"
+              fluid
+            />
           </label>
         </div>
 
-        <div class="facility-list__table-wrap">
-          <table class="facility-list__table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Organization</th>
-                <th>Type</th>
-                <th>City</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (loading()) {
-                <tr><td colspan="6" class="facility-list__loading">Loading...</td></tr>
-              } @else if (facilities().length === 0) {
-                <tr><td colspan="6" class="facility-list__loading">No facilities found.</td></tr>
-              } @else {
-                @for (facility of facilities(); track facility.id) {
-                  <tr (click)="edit(facility)" class="facility-list__row">
-                    <td class="facility-list__code">{{ facility.code }}</td>
-                    <td>{{ facility.name }}</td>
-                    <td>{{ facility.organizationName }}</td>
-                    <td>{{ facilityTypeLabel(facility.type) }}</td>
-                    <td>{{ facility.city || '—' }}</td>
-                    <td>{{ facility.isActive ? 'Active' : 'Inactive' }}</td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
+        <p-table [value]="facilities()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>Organization</th>
+              <th>Type</th>
+              <th>City</th>
+              <th>Status</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-facility>
+            <tr (click)="edit(facility)" class="facility-list__row">
+              <td class="facility-list__code">{{ facility.code }}</td>
+              <td>{{ facility.name }}</td>
+              <td>{{ facility.organizationName }}</td>
+              <td>{{ facilityTypeLabel(facility.type) }}</td>
+              <td>{{ facility.city || '—' }}</td>
+              <td><p-tag [severity]="facility.isActive ? 'success' : 'secondary'" [value]="facility.isActive ? 'Active' : 'Inactive'" /></td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="6" class="facility-list__loading">No facilities found.</td></tr>
+          </ng-template>
+        </p-table>
 
         @if (totalCount() > 0) {
           <div class="facility-list__pager">
@@ -98,6 +109,7 @@ export class FacilityListPage {
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly organizations = signal<Organization[]>([]);
+  protected readonly organizationOptions = computed(() => this.organizations().map((o) => ({ label: o.name, value: o.id })));
   protected readonly search = signal('');
   protected readonly organizationId = signal<string | null>(null);
   protected readonly loading = signal(false);
@@ -121,8 +133,8 @@ export class FacilityListPage {
     }, 300);
   }
 
-  protected onOrganizationChange(value: string | null): void {
-    this.organizationId.set(value);
+  protected onOrganizationChange(value: string | null | undefined): void {
+    this.organizationId.set(value ?? null);
     this.pageNumber.set(1);
     this.load();
   }

@@ -1,0 +1,189 @@
+// The suite's page-layout grid system. Every module page is built from the same handful of
+// shapes -- page column, header row, sidebar+content grid, two-column form row, card chrome,
+// table cells -- and before this file each page SCSS carried its own copy of them. Pages keep
+// their BEM class names and @include the shape instead, so the layout stays consistent (and
+// changeable in one place) without a utility-class framework.
+//
+// Usage:
+//   @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+//   .my-page { @include layout.page; }
+//   .my-page__header { @include layout.page-header; }
+
+// Root wrapper of every page: one vertical column of sections.
+@mixin page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+// Page title row: h1 left, actions right.
+@mixin page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-4);
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+// Form-beside-list layout: fixed-width form column, list takes the rest; stacks on small screens.
+@mixin sidebar-grid {
+  display: grid;
+  grid-template-columns: minmax(18rem, 22rem) 1fr;
+  gap: var(--gl-space-6);
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// Two equal form fields side by side; stacks on small screens.
+@mixin form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gl-space-4);
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// Vertical stack of form fields.
+@mixin form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+@mixin form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-3);
+  margin-top: var(--gl-space-2);
+}
+
+// Filter controls row above a list.
+@mixin filters-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gl-space-4);
+  flex-wrap: wrap;
+
+  > * {
+    max-width: 24rem;
+    flex: 1;
+    min-width: 16rem;
+  }
+}
+
+@mixin card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+}
+
+@mixin card-title {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+}
+
+// "Show inactive"-style checkbox label in a card header. The nested rule covers pages still on a
+// native checkbox; it is inert once the page moves to p-checkbox.
+@mixin toggle-label {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+
+  input[type='checkbox'] {
+    accent-color: var(--gl-color-primary);
+    cursor: pointer;
+  }
+}
+
+// Code/number table cell.
+@mixin code-cell {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+// Right-aligned actions column in a table.
+@mixin actions-col {
+  text-align: end;
+  white-space: nowrap;
+}
+
+@mixin clickable-row {
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
+@mixin loading-cell {
+  text-align: center;
+  color: var(--gl-color-text-muted);
+  padding: var(--gl-space-6);
+}
+
+@mixin pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gl-space-4);
+}
+
+@mixin pager-label {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+// Centered icon + title + subtitle empty state.
+@mixin empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-8) var(--gl-space-4);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}
+
+@mixin empty-state-icon {
+  font-size: 2.25rem;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+@mixin empty-state-title {
+  margin: 0;
+  font-size: var(--gl-font-size-base);
+  font-weight: 600;
+  color: var(--gl-color-text);
+}
+
+@mixin empty-state-subtitle {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  max-width: 24rem;
+}
+
+// One-line muted empty message.
+@mixin empty-note {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}

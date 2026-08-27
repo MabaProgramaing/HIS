@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreatePatientRequest, Patient, UpdatePatientDemographicsRequest } from './patient.models';
+import { CreatePatientRequest, Patient, PatientConfidentialityLevel, UpdatePatientDemographicsRequest } from './patient.models';
 
 @Injectable({ providedIn: 'root' })
 export class PatientService {
@@ -25,5 +25,13 @@ export class PatientService {
 
   updateDemographics(request: UpdatePatientDemographicsRequest): Observable<void> {
     return this.apiClient.put<void>(`/emr/patients/${request.id}`, request);
+  }
+
+  classifyConfidentiality(id: string, level: PatientConfidentialityLevel): Observable<void> {
+    return this.apiClient.put<void>(`/emr/patients/${id}/confidentiality`, { level });
+  }
+
+  recordBreakGlassAccess(id: string, reason: string): Observable<void> {
+    return this.apiClient.post<void>(`/emr/patients/${id}/break-glass`, { reason });
   }
 }

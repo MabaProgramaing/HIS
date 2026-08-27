@@ -27,6 +27,8 @@ public sealed class GetEncounterByIdQueryHandler(IApplicationDbContext dbContext
                 e.Department,
                 e.ProviderId,
                 e.Location,
+                e.Disposition == null ? null : e.Disposition.ToString(),
+                e.DispositionNotes,
                 e.CreatedAt))
             .FirstOrDefaultAsync(cancellationToken);
 

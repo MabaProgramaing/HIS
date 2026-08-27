@@ -7,4 +7,6 @@ public enum InventoryTransactionType
     Issue = 3,
     PositiveAdjustment = 4,
     NegativeAdjustment = 5,
+    TransferOut = 6,
+    TransferIn = 7,
 }

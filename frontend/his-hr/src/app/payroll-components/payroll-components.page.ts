@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { FormsModule } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EMPLOYEE_TYPES } from '../employees/employee.models';
 import { Facility } from '../facilities/facility.models';
@@ -17,7 +22,18 @@ import { PayrollComponentService } from './payroll-components.service';
 @Component({
   selector: 'his-hr-payroll-components-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    TableModule,
+    TagModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -37,33 +53,42 @@ import { PayrollComponentService } from './payroll-components.service';
               <gl-input label="Name (Arabic)" formControlName="arabicName" dir="rtl" />
 
               <div class="eval-page__row">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="component-type">
                   Component Type <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="componentType">
-                    @for (t of componentTypes; track t.value) {
-                      <option [ngValue]="t.value">{{ t.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="component-type"
+                    formControlName="componentType"
+                    [options]="componentTypes"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="component-calculation-method">
                   Calculation Method <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="calculationMethod">
-                    @for (m of calculationMethods; track m.value) {
-                      <option [ngValue]="m.value">{{ m.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="component-calculation-method"
+                    formControlName="calculationMethod"
+                    [options]="calculationMethods"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
               </div>
 
               @if (form.controls.calculationMethod.value === sourceEventAmountMethod) {
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="component-source-event">
                   Source Event Type <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="sourceEventType">
-                    <option [ngValue]="null">Select source event...</option>
-                    @for (s of sourceEventTypes; track s.value) {
-                      <option [ngValue]="s.value">{{ s.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="component-source-event"
+                    formControlName="sourceEventType"
+                    [options]="sourceEventTypes"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select source event..."
+                    fluid
+                  />
                 </label>
               }
 
@@ -72,30 +97,38 @@ import { PayrollComponentService } from './payroll-components.service';
                 <gl-input label="Calculation Order" type="number" formControlName="calculationOrder" [required]="true" />
               </div>
 
-              <label class="master-data-page__toggle">
-                <input type="checkbox" formControlName="requiresManualAmountPerRun" />
+              <label class="master-data-page__toggle" for="component-manual-amount">
+                <p-checkbox inputId="component-manual-amount" [binary]="true" formControlName="requiresManualAmountPerRun" />
                 Requires manual amount per run
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="component-facility">
                 Facility (blank = all facilities)
-                <select class="master-data-page__select" formControlName="facilityId">
-                  <option [ngValue]="null">All facilities</option>
-                  @for (f of facilities(); track f.id) {
-                    <option [ngValue]="f.id">{{ f.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="component-facility"
+                  formControlName="facilityId"
+                  [options]="facilities()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="All facilities"
+                  [showClear]="true"
+                  fluid
+                />
               </label>
 
               <div class="eval-page__row">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="component-employee-type">
                   Employee Type (blank = all)
-                  <select class="master-data-page__select" formControlName="employeeType">
-                    <option [ngValue]="null">All employee types</option>
-                    @for (et of employeeTypes; track et.value) {
-                      <option [ngValue]="et.value">{{ et.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="component-employee-type"
+                    formControlName="employeeType"
+                    [options]="employeeTypes"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="All employee types"
+                    [showClear]="true"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Min Job Grade Level" type="number" formControlName="minJobGradeLevel" placeholder="optional" />
               </div>
@@ -109,46 +142,46 @@ import { PayrollComponentService } from './payroll-components.service';
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
               <h2 class="master-data-page__card-title">Components</h2>
-              <label class="master-data-page__toggle">
-                <input type="checkbox" [checked]="showInactive()" (change)="toggleShowInactive()" />
+              <label class="master-data-page__toggle" for="components-show-inactive">
+                <p-checkbox
+                  inputId="components-show-inactive"
+                  [binary]="true"
+                  [ngModel]="showInactive()"
+                  (onChange)="toggleShowInactive()"
+                />
                 Show inactive
               </label>
             </div>
 
-            @if (components().length === 0) {
-              <p class="master-data-page__empty">No payroll components yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Name</th>
-                      <th>Type</th>
-                      <th>Calculation</th>
-                      <th>Scope</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (c of components(); track c.id) {
-                      <tr>
-                        <td class="master-data-page__code">{{ c.code }}</td>
-                        <td>{{ c.name }}</td>
-                        <td>{{ c.componentType }}</td>
-                        <td>{{ c.calculationMethod }}@if (c.sourceEventType) { ({{ c.sourceEventType }}) }</td>
-                        <td>{{ c.facilityName ?? 'All facilities' }}@if (c.employeeType) { / {{ c.employeeType }} }</td>
-                        <td>{{ c.isActive ? 'Active' : 'Inactive' }}</td>
-                        <td class="master-data-page__actions-col">
-                          <gl-button variant="ghost" (pressed)="toggleActive(c)">{{ c.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="components()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Code</th>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th>Calculation</th>
+                  <th>Scope</th>
+                  <th>Status</th>
+                  <th class="master-data-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-c>
+                <tr>
+                  <td class="master-data-page__code">{{ c.code }}</td>
+                  <td>{{ c.name }}</td>
+                  <td>{{ c.componentType }}</td>
+                  <td>{{ c.calculationMethod }}@if (c.sourceEventType) { ({{ c.sourceEventType }}) }</td>
+                  <td>{{ c.facilityName ?? 'All facilities' }}@if (c.employeeType) { / {{ c.employeeType }} }</td>
+                  <td><p-tag [severity]="c.isActive ? 'success' : 'secondary'" [value]="c.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td class="master-data-page__actions-col">
+                    <gl-button variant="ghost" (pressed)="toggleActive(c)">{{ c.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="7" class="master-data-page__empty">No payroll components yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -162,11 +195,11 @@ export class PayrollComponentsPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly componentTypes = PAYROLL_COMPONENT_TYPES;
-  protected readonly calculationMethods = PAYROLL_CALCULATION_METHODS;
-  protected readonly sourceEventTypes = PAYROLL_SOURCE_EVENT_TYPES;
+  protected readonly componentTypes = [...PAYROLL_COMPONENT_TYPES];
+  protected readonly calculationMethods = [...PAYROLL_CALCULATION_METHODS];
+  protected readonly sourceEventTypes = [...PAYROLL_SOURCE_EVENT_TYPES];
   protected readonly sourceEventAmountMethod = PAYROLL_SOURCE_EVENT_AMOUNT_METHOD;
-  protected readonly employeeTypes = EMPLOYEE_TYPES;
+  protected readonly employeeTypes = [...EMPLOYEE_TYPES];
 
   protected readonly components = signal<PayrollComponent[]>([]);
   protected readonly facilities = signal<Facility[]>([]);

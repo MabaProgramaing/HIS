@@ -24,7 +24,20 @@ public sealed class InventoryTransaction : AuditableEntity
 
     public string? ReasonCode { get; private set; }
 
+    /// <summary>
+    /// Structured destination for outbound (typically Issue) transactions -- e.g. the department/ward
+    /// warehouse stock was issued to. Additive to <see cref="ReferenceNumber"/>, which remains a free-text
+    /// fallback/notes field; older rows posted before this field existed keep it null and continue to rely
+    /// on ReferenceNumber alone.
+    /// </summary>
+    public Guid? DestinationWarehouseId { get; private set; }
+
     public Guid? ReversalOfTransactionId { get; private set; }
+
+    /// <summary>Lot/batch number this transaction's quantity belongs to. Captured, not yet used for FEFO picking.</summary>
+    public string? LotNumber { get; private set; }
+
+    public DateOnly? ExpiryDate { get; private set; }
 
     private InventoryTransaction()
     {
@@ -38,7 +51,10 @@ public sealed class InventoryTransaction : AuditableEntity
         Guid? locationId = null,
         string? referenceNumber = null,
         string? reasonCode = null,
-        Guid? reversalOfTransactionId = null)
+        Guid? reversalOfTransactionId = null,
+        string? lotNumber = null,
+        DateOnly? expiryDate = null,
+        Guid? destinationWarehouseId = null)
     {
         if (itemId == Guid.Empty)
             throw new ArgumentException("Item is required.", nameof(itemId));
@@ -58,10 +74,28 @@ public sealed class InventoryTransaction : AuditableEntity
             Quantity = quantity,
             ReferenceNumber = string.IsNullOrWhiteSpace(referenceNumber) ? null : referenceNumber.Trim(),
             ReasonCode = string.IsNullOrWhiteSpace(reasonCode) ? null : reasonCode.Trim(),
-            ReversalOfTransactionId = reversalOfTransactionId
+            ReversalOfTransactionId = reversalOfTransactionId,
+            LotNumber = string.IsNullOrWhiteSpace(lotNumber) ? null : lotNumber.Trim(),
+            ExpiryDate = expiryDate,
+            DestinationWarehouseId = destinationWarehouseId
         };
     }
 
+    /// <summary>
+    /// Deliberate, narrow exception to this entity's append-only immutability: corrects only the free-text
+    /// ReferenceNumber/ReasonCode metadata fields (e.g. a typo in a requisition slip number). Quantity,
+    /// Type, ItemId, WarehouseId, and every other field that affects stock balance or the ledger's
+    /// historical shape remain permanently fixed at creation -- this method cannot touch them. Because
+    /// these two fields are pure documentation of "why"/"what paperwork," not "how much moved," correcting
+    /// a typo here does not require a reversal-and-repost the way a quantity or type error would.
+    /// </summary>
+    public void CorrectReference(string? newReferenceNumber, string? newReasonCode)
+    {
+        ReferenceNumber = string.IsNullOrWhiteSpace(newReferenceNumber) ? null : newReferenceNumber.Trim();
+        ReasonCode = string.IsNullOrWhiteSpace(newReasonCode) ? null : newReasonCode.Trim();
+    }
+
     public static bool IsInbound(InventoryTransactionType type) =>
-        type is InventoryTransactionType.OpeningBalance or InventoryTransactionType.Receipt or InventoryTransactionType.PositiveAdjustment;
+        type is InventoryTransactionType.OpeningBalance or InventoryTransactionType.Receipt
+            or InventoryTransactionType.PositiveAdjustment or InventoryTransactionType.TransferIn;
 }

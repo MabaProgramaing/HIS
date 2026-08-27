@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -10,7 +11,7 @@ import { AbsenceService } from './absences.service';
 @Component({
   selector: 'his-hr-absences-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -27,14 +28,19 @@ import { AbsenceService } from './absences.service';
               Classifies every absent/exception attendance day in range against approved leave and roster
               schedules. Safe to re-run -- never overwrites an existing record.
             </p>
-            <label class="master-data-page__field">
+            <label class="master-data-page__field" for="reconcile-employee">
               Employee <span aria-hidden="true">*</span>
-              <select class="master-data-page__select" [(ngModel)]="reconcileEmployeeId" [ngModelOptions]="{ standalone: true }">
-                <option [ngValue]="null">Select employee...</option>
-                @for (e of employees(); track e.id) {
-                  <option [ngValue]="e.id">{{ e.fullName }}</option>
-                }
-              </select>
+              <p-select
+                inputId="reconcile-employee"
+                [(ngModel)]="reconcileEmployeeId"
+                [ngModelOptions]="{ standalone: true }"
+                [options]="employees()"
+                optionLabel="fullName"
+                optionValue="id"
+                placeholder="Select employee..."
+                [filter]="true"
+                fluid
+              />
             </label>
             <div class="eval-page__row">
               <gl-input label="From" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="reconcileDateFrom" [ngModelOptions]="{ standalone: true }" />
@@ -53,23 +59,36 @@ import { AbsenceService } from './absences.service';
             </div>
 
             <div class="eval-page__row">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="absence-filter-employee">
                 Employee
-                <select class="master-data-page__select" [(ngModel)]="filterEmployeeId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="loadRecords()">
-                  <option [ngValue]="null">All employees</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="absence-filter-employee"
+                  [(ngModel)]="filterEmployeeId"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="loadRecords()"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="All employees"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="absence-filter-type">
                 Type
-                <select class="master-data-page__select" [(ngModel)]="filterAbsenceType" [ngModelOptions]="{ standalone: true }" (ngModelChange)="loadRecords()">
-                  <option [ngValue]="null">All types</option>
-                  @for (t of absenceTypes; track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="absence-filter-type"
+                  [(ngModel)]="filterAbsenceType"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="loadRecords()"
+                  [options]="absenceTypes"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="All types"
+                  [showClear]="true"
+                  fluid
+                />
               </label>
             </div>
 
@@ -94,13 +113,17 @@ import { AbsenceService } from './absences.service';
                         }
 
                         <div class="eval-page__row">
-                          <label class="master-data-page__field">
+                          <label class="master-data-page__field" for="absence-reclassify-type">
                             Reclassify As
-                            <select class="master-data-page__select" [(ngModel)]="reclassifyTypeInput" [ngModelOptions]="{ standalone: true }">
-                              @for (t of absenceTypes; track t.value) {
-                                <option [ngValue]="t.value">{{ t.label }}</option>
-                              }
-                            </select>
+                            <p-select
+                              inputId="absence-reclassify-type"
+                              [(ngModel)]="reclassifyTypeInput"
+                              [ngModelOptions]="{ standalone: true }"
+                              [options]="absenceTypes"
+                              optionLabel="label"
+                              optionValue="value"
+                              fluid
+                            />
                           </label>
                           <gl-input label="Reclassify Notes" [(ngModel)]="reclassifyNotesInput" [ngModelOptions]="{ standalone: true }" />
                         </div>
@@ -110,14 +133,19 @@ import { AbsenceService } from './absences.service';
 
                         @if (!r.isEscalated) {
                           <div class="eval-page__row">
-                            <label class="master-data-page__field">
+                            <label class="master-data-page__field" for="absence-escalated-by">
                               Escalated By
-                              <select class="master-data-page__select" [(ngModel)]="escalatedByInput" [ngModelOptions]="{ standalone: true }">
-                                <option [ngValue]="null">Select employee...</option>
-                                @for (e of employees(); track e.id) {
-                                  <option [ngValue]="e.id">{{ e.fullName }}</option>
-                                }
-                              </select>
+                              <p-select
+                                inputId="absence-escalated-by"
+                                [(ngModel)]="escalatedByInput"
+                                [ngModelOptions]="{ standalone: true }"
+                                [options]="employees()"
+                                optionLabel="fullName"
+                                optionValue="id"
+                                placeholder="Select employee..."
+                                [filter]="true"
+                                fluid
+                              />
                             </label>
                             <gl-input label="Escalation Notes" [(ngModel)]="escalationNotesInput" [ngModelOptions]="{ standalone: true }" />
                           </div>
@@ -143,7 +171,7 @@ export class AbsencesPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
 
-  protected readonly absenceTypes = ABSENCE_TYPES;
+  protected readonly absenceTypes = [...ABSENCE_TYPES];
   protected readonly employees = signal<Employee[]>([]);
   protected readonly records = signal<AbsenceRecord[]>([]);
   protected readonly expandedId = signal<string | null>(null);

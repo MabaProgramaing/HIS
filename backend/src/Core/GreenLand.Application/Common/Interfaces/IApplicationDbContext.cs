@@ -2,6 +2,7 @@ using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
+using GreenLand.Domain.Entities.Workflow;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Common.Interfaces;
@@ -18,6 +19,10 @@ public interface IApplicationDbContext
 
     DbSet<AuditEvent> AuditEvents { get; }
 
+    DbSet<AuditLog> AuditLogs { get; }
+
+    DbSet<DocumentSequence> DocumentSequences { get; }
+
     DbSet<MfaRecoveryCode> MfaRecoveryCodes { get; }
 
     DbSet<WebAuthnCredential> WebAuthnCredentials { get; }
@@ -27,6 +32,8 @@ public interface IApplicationDbContext
     DbSet<Item> Items { get; }
 
     DbSet<ItemCategory> ItemCategories { get; }
+
+    DbSet<ItemTag> ItemTags { get; }
 
     DbSet<UnitOfMeasure> UnitsOfMeasure { get; }
 
@@ -46,6 +53,14 @@ public interface IApplicationDbContext
 
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
+    DbSet<WarehouseTransfer> WarehouseTransfers { get; }
+
+    DbSet<WarehouseTransferLine> WarehouseTransferLines { get; }
+
+    DbSet<CycleCount> CycleCounts { get; }
+
+    DbSet<CycleCountLine> CycleCountLines { get; }
+
     DbSet<Patient> Patients { get; }
 
     DbSet<Encounter> Encounters { get; }
@@ -61,6 +76,56 @@ public interface IApplicationDbContext
     DbSet<SocialHistoryEntry> SocialHistoryEntries { get; }
 
     DbSet<ClinicalTimelineEvent> ClinicalTimelineEvents { get; }
+
+    DbSet<AnatomicalStructure> AnatomicalStructures { get; }
+
+    DbSet<AnatomicalFinding> AnatomicalFindings { get; }
+
+    DbSet<AnatomicalAnnotation> AnatomicalAnnotations { get; }
+
+    DbSet<ClinicalNoteTemplate> ClinicalNoteTemplates { get; }
+
+    DbSet<ClinicalNoteTemplateVersion> ClinicalNoteTemplateVersions { get; }
+
+    DbSet<ClinicalNote> ClinicalNotes { get; }
+
+    DbSet<ClinicalNoteAmendment> ClinicalNoteAmendments { get; }
+
+    DbSet<Allergy> Allergies { get; }
+
+    DbSet<VitalSigns> VitalSigns { get; }
+
+    DbSet<Assessment> Assessments { get; }
+
+    DbSet<ClinicalOrder> ClinicalOrders { get; }
+
+    DbSet<LaboratoryResult> LaboratoryResults { get; }
+
+    DbSet<ImagingStudy> ImagingStudies { get; }
+
+    DbSet<PathologyReport> PathologyReports { get; }
+
+    DbSet<PathologyReportAmendment> PathologyReportAmendments { get; }
+
+    DbSet<MedicationOrder> MedicationOrders { get; }
+
+    DbSet<MedicationReconciliation> MedicationReconciliations { get; }
+
+    DbSet<CarePlan> CarePlans { get; }
+
+    DbSet<IntakeOutputRecord> IntakeOutputRecords { get; }
+
+    DbSet<WoundAssessment> WoundAssessments { get; }
+
+    DbSet<Referral> Referrals { get; }
+
+    DbSet<Consultation> Consultations { get; }
+
+    DbSet<ClinicalDocument> ClinicalDocuments { get; }
+
+    DbSet<PregnancyRecord> PregnancyRecords { get; }
+
+    DbSet<ClinicalAlert> ClinicalAlerts { get; }
 
     DbSet<Organization> Organizations { get; }
 
@@ -326,17 +391,22 @@ public interface IApplicationDbContext
 
     DbSet<ServiceBreak> ServiceBreaks { get; }
 
-    DbSet<WorkflowDefinition> WorkflowDefinitions { get; }
+    /// <summary>HR's own maker-checker/approval-routing engine (spec §Automation) -- pre-dates and is
+    /// independent of the generic cross-module platform under <see cref="GreenLand.Domain.Entities.Workflow"/>
+    /// (see <see cref="PlatformWorkflowDefinitions"/> etc. below). Both are kept: this one backs the
+    /// existing HR Workflow Definitions/Business Rules screens and Compensation retrofit, the platform
+    /// one backs the newer cross-module task/notification engine (e.g. HR leave approval routing).</summary>
+    DbSet<GreenLand.Domain.Entities.Hr.WorkflowDefinition> WorkflowDefinitions { get; }
 
     DbSet<WorkflowStepDefinition> WorkflowStepDefinitions { get; }
 
-    DbSet<WorkflowInstance> WorkflowInstances { get; }
+    DbSet<GreenLand.Domain.Entities.Hr.WorkflowInstance> WorkflowInstances { get; }
 
-    DbSet<WorkflowStepInstance> WorkflowStepInstances { get; }
+    DbSet<GreenLand.Domain.Entities.Hr.WorkflowStepInstance> WorkflowStepInstances { get; }
 
     DbSet<WorkflowStepDecision> WorkflowStepDecisions { get; }
 
-    DbSet<WorkflowDelegation> WorkflowDelegations { get; }
+    DbSet<GreenLand.Domain.Entities.Hr.WorkflowDelegation> WorkflowDelegations { get; }
 
     DbSet<WorkflowEscalationEvent> WorkflowEscalationEvents { get; }
 
@@ -385,6 +455,37 @@ public interface IApplicationDbContext
     DbSet<StaffingPoolMember> StaffingPoolMembers { get; }
 
     DbSet<StaffingPoolEligibleDepartment> StaffingPoolEligibleDepartments { get; }
+
+    /// <summary>The generic cross-module workflow platform's own definition, distinct from the HR-specific <see cref="WorkflowDefinitions"/> above -- see the ApplicationDbContext class doc for why both coexist.</summary>
+    DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDefinition> PlatformWorkflowDefinitions { get; }
+
+    DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }
+
+    DbSet<GreenLand.Domain.Entities.Workflow.WorkflowInstance> PlatformWorkflowInstances { get; }
+
+    DbSet<GreenLand.Domain.Entities.Workflow.WorkflowStepInstance> PlatformWorkflowStepInstances { get; }
+
+    DbSet<WorkflowTask> WorkflowTasks { get; }
+
+    DbSet<WorkflowApprovalDecision> WorkflowApprovalDecisions { get; }
+
+    DbSet<WorkflowAuditEvent> WorkflowAuditEvents { get; }
+
+    DbSet<WorkflowNotification> WorkflowNotifications { get; }
+
+    DbSet<WorkflowTimer> WorkflowTimers { get; }
+
+    DbSet<WorkflowTaskComment> WorkflowTaskComments { get; }
+
+    DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDelegation> PlatformWorkflowDelegations { get; }
+
+    DbSet<WorkflowNotificationTemplate> WorkflowNotificationTemplates { get; }
+
+    DbSet<WorkflowNotificationTemplateVersion> WorkflowNotificationTemplateVersions { get; }
+
+    DbSet<WorkflowNotificationDelivery> WorkflowNotificationDeliveries { get; }
+
+    DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

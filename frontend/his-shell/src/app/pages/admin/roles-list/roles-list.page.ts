@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { CardModule } from 'primeng/card';
+import { CheckboxModule } from 'primeng/checkbox';
+import { MessageModule } from 'primeng/message';
 import {
   AdminPageLayoutComponent,
   ButtonComponent,
@@ -19,7 +22,17 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-shell-roles-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, AdminPageLayoutComponent, ButtonComponent, InputComponent, DataTableComponent],
+  imports: [
+    ReactiveFormsModule,
+    FormsModule,
+    AdminPageLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    DataTableComponent,
+    CardModule,
+    CheckboxModule,
+    MessageModule,
+  ],
   templateUrl: './roles-list.page.html',
   styleUrl: './roles-list.page.scss',
 })

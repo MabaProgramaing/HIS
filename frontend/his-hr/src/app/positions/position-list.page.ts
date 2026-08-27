@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -16,7 +18,7 @@ const STATUSES = ['Vacant', 'Filled', 'Frozen', 'Abolished'];
 @Component({
   selector: 'his-hr-position-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -37,73 +39,79 @@ const STATUSES = ['Vacant', 'Filled', 'Frozen', 'Abolished'];
             (ngModelChange)="onSearchChange($event)"
           />
 
-          <label class="position-list__field">
+          <label class="position-list__field" for="position-list-sel-1">
             Facility
-            <select class="position-list__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
-              @for (facility of facilities(); track facility.id) {
-                <option [ngValue]="facility.id">{{ facility.name }}</option>
-              }
-            </select>
-          </label>
+            <p-select
+                inputId="position-list-sel-1"
+                [ngModel]="facilityId()"
+                (ngModelChange)="onFacilityChange($event)"
+                [options]="facilities()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="All facilities"
+                [showClear]="true"
+                fluid
+              />
+            </label>
 
           @if (facilityId()) {
-            <label class="position-list__field">
+            <label class="position-list__field" for="position-list-sel-2">
               Org Unit
-              <select class="position-list__select" [ngModel]="orgUnitId()" (ngModelChange)="onOrgUnitChange($event)">
-                <option [ngValue]="null">All org units</option>
-                @for (unit of orgUnits(); track unit.id) {
-                  <option [ngValue]="unit.id">{{ unit.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="position-list-sel-2"
+                [ngModel]="orgUnitId()"
+                (ngModelChange)="onOrgUnitChange($event)"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="All org units"
+                [showClear]="true"
+                fluid
+              />
             </label>
           }
 
-          <label class="position-list__field">
+          <label class="position-list__field" for="position-status-filter">
             Status
-            <select class="position-list__select" [ngModel]="status()" (ngModelChange)="onStatusChange($event)">
-              <option [ngValue]="null">All statuses</option>
-              @for (s of statuses; track s) {
-                <option [ngValue]="s">{{ s }}</option>
-              }
-            </select>
+            <p-select
+              inputId="position-status-filter"
+              [options]="statuses"
+              [ngModel]="status()"
+              (ngModelChange)="onStatusChange($event)"
+              placeholder="All statuses"
+              [showClear]="true"
+              fluid
+            />
           </label>
         </div>
 
-        <div class="position-list__table-wrap">
-          <table class="position-list__table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Job</th>
-                <th>Org Unit</th>
-                <th>FTE</th>
-                <th>Type</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (loading()) {
-                <tr><td colspan="6" class="position-list__loading">Loading...</td></tr>
-              } @else if (positions().length === 0) {
-                <tr><td colspan="6" class="position-list__loading">No positions found.</td></tr>
-              } @else {
-                @for (position of positions(); track position.id) {
-                  <tr (click)="edit(position)" class="position-list__row">
-                    <td class="position-list__code">{{ position.code }}</td>
-                    <td>{{ position.jobName }}</td>
-                    <td>{{ position.orgUnitName }}</td>
-                    <td>{{ position.fte }}</td>
-                    <td>{{ position.employmentType }}</td>
-                    <td>
-                      <span class="position-list__status" [attr.data-status]="position.status">{{ position.status }}</span>
-                    </td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
+        <p-table [value]="positions()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Code</th>
+              <th>Job</th>
+              <th>Org Unit</th>
+              <th>FTE</th>
+              <th>Type</th>
+              <th>Status</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-position>
+            <tr (click)="edit(position)" class="position-list__row">
+              <td class="position-list__code">{{ position.code }}</td>
+              <td>{{ position.jobName }}</td>
+              <td>{{ position.orgUnitName }}</td>
+              <td>{{ position.fte }}</td>
+              <td>{{ position.employmentType }}</td>
+              <td>
+                <span class="position-list__status" [attr.data-status]="position.status">{{ position.status }}</span>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="6" class="position-list__loading">No positions found.</td></tr>
+          </ng-template>
+        </p-table>
 
         @if (totalCount() > 0) {
           <div class="position-list__pager">

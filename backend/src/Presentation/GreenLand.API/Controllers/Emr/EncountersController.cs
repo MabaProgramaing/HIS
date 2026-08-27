@@ -3,8 +3,11 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Emr.Encounters.Commands.CancelEncounter;
 using GreenLand.Application.Features.Emr.Encounters.Commands.CompleteEncounter;
 using GreenLand.Application.Features.Emr.Encounters.Commands.OpenEncounter;
+using GreenLand.Application.Features.Emr.Encounters.Commands.TransferEncounter;
+using GreenLand.Application.Features.Emr.Encounters.Queries.GetOpenEncounterBoard;
 using GreenLand.Application.Features.Emr.Encounters.Queries.GetEncounterById;
 using GreenLand.Application.Features.Emr.Encounters.Queries.ListEncountersForPatient;
+using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +20,13 @@ namespace GreenLand.API.Controllers.Emr;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class EncountersController(ISender sender) : ControllerBase
 {
+    [HttpGet("open-board")]
+    public async Task<IActionResult> GetOpenBoard(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetOpenEncounterBoardQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
@@ -50,9 +60,9 @@ public sealed class EncountersController(ISender sender) : ControllerBase
     }
 
     [HttpPut("{id:guid}/complete")]
-    public async Task<IActionResult> Complete(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Complete(Guid id, [FromBody] CompleteEncounterRequest? request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new CompleteEncounterCommand(id), cancellationToken);
+        var result = await sender.Send(new CompleteEncounterCommand(id, request?.Disposition, request?.DispositionNotes), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -62,6 +72,17 @@ public sealed class EncountersController(ISender sender) : ControllerBase
         var result = await sender.Send(new CancelEncounterCommand(id, request.Reason), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    [HttpPut("{id:guid}/transfer")]
+    public async Task<IActionResult> Transfer(Guid id, [FromBody] TransferEncounterRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new TransferEncounterCommand(id, request.Department, request.Location, request.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }
 
 public sealed record CancelEncounterRequest(string Reason);
+
+public sealed record CompleteEncounterRequest(EncounterDispositionType? Disposition, string? DispositionNotes);
+
+public sealed record TransferEncounterRequest(string? Department, string? Location, string Reason);

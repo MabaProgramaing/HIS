@@ -1,8 +1,11 @@
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Emr.Patients.Commands.ClassifyPatientConfidentiality;
 using GreenLand.Application.Features.Emr.Patients.Commands.CreatePatient;
+using GreenLand.Application.Features.Emr.Patients.Commands.RecordBreakGlassAccess;
 using GreenLand.Application.Features.Emr.Patients.Commands.UpdatePatientDemographics;
 using GreenLand.Application.Features.Emr.Patients.Queries.GetPatientById;
 using GreenLand.Application.Features.Emr.Patients.Queries.SearchPatients;
+using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -50,4 +53,22 @@ public sealed class PatientsController(ISender sender) : ControllerBase
         var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);
     }
+
+    [HttpPut("{id:guid}/confidentiality")]
+    public async Task<IActionResult> ClassifyConfidentiality(Guid id, [FromBody] ClassifyPatientConfidentialityRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ClassifyPatientConfidentialityCommand(id, request.Level), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("{id:guid}/break-glass")]
+    public async Task<IActionResult> RecordBreakGlassAccess(Guid id, [FromBody] RecordBreakGlassAccessRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RecordBreakGlassAccessCommand(id, request.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }
+
+public sealed record ClassifyPatientConfidentialityRequest(PatientConfidentialityLevel Level);
+
+public sealed record RecordBreakGlassAccessRequest(string Reason);

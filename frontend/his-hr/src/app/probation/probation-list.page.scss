@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .probation-page {
@@ -14,14 +15,7 @@
 }
 
 .probation-page__grid {
-  display: grid;
-  grid-template-columns: minmax(18rem, 22rem) 1fr;
-  gap: var(--gl-space-6);
-  align-items: start;
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
+  @include layout.sidebar-grid;
 }
 
 .probation-page__card {
@@ -35,16 +29,11 @@
 }
 
 .probation-page__card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-3);
+  @include layout.card-header;
 }
 
 .probation-page__card-title {
-  margin: 0;
-  font-size: var(--gl-font-size-lg);
-  font-weight: 700;
+  @include layout.card-title;
 }
 
 .probation-page__toggle {
@@ -62,23 +51,15 @@
 }
 
 .probation-page__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .probation-page__form-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--gl-space-2);
+  @include layout.form-actions;
 }
 
 .probation-page__field {
   @include forms.field-label;
-}
-
-.probation-page__select {
-  @include forms.select-control;
 }
 
 .probation-page__required {
@@ -87,30 +68,7 @@
 }
 
 .probation-page__empty {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-.probation-page__table-wrap {
-  overflow-x: auto;
-}
-
-.probation-page__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
-
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3);
-    border-bottom: 1px solid var(--gl-color-border);
-  }
-
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-  }
+  @include layout.empty-note;
 }
 
 .probation-page__row {

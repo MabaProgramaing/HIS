@@ -1,0 +1,162 @@
+@use '../shared/inventory-page' as page;
+
+.dashboard {
+  @include page.shell;
+}
+
+.dashboard__header {
+  @include page.page-header;
+}
+
+.dashboard__subtitle {
+  @include page.page-subtitle;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}
+
+.dashboard__section-title {
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gl-color-text-muted);
+}
+
+.dashboard__links-grid,
+.dashboard__actions-grid,
+.dashboard__chart-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
+.dashboard__link-card,
+.dashboard__action-tile {
+  @include page.card;
+  display: flex;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-5);
+  text-decoration: none;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+
+  &:hover {
+    box-shadow: var(--gl-shadow-md, 0 4px 12px rgb(0 0 0 / 0.08));
+    transform: translateY(-1px);
+  }
+}
+
+.dashboard__link-card {
+  flex-direction: column;
+  color: inherit;
+}
+
+.dashboard__link-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-primary-light);
+  color: var(--gl-color-primary);
+  font-size: 1.1rem;
+}
+
+.dashboard__link-label {
+  font-weight: 700;
+  font-size: var(--gl-font-size-md, 1rem);
+}
+
+.dashboard__link-description {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+// Quick Actions: filled primary background + trailing arrow reads as "starts a workflow",
+// distinct from the plain outlined nav links below ("opens a list").
+.dashboard__action-tile {
+  align-items: center;
+  color: #fff;
+  background: var(--gl-color-primary);
+  border-color: transparent;
+}
+
+.dashboard__action-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--gl-radius);
+  background: rgb(255 255 255 / 0.18);
+  font-size: 1.35rem;
+}
+
+.dashboard__action-label {
+  display: block;
+  font-weight: 700;
+}
+
+.dashboard__action-description {
+  display: block;
+  font-size: var(--gl-font-size-sm);
+  opacity: 0.85;
+}
+
+.dashboard__action-arrow {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.dashboard__charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
+.dashboard__chart-card {
+  @include page.card;
+  padding: var(--gl-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+
+  &--wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.dashboard__chart-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.dashboard__chart-caption {
+  margin: calc(var(--gl-space-1) * -1) 0 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.dashboard__chart-subcaption {
+  margin: 0 0 var(--gl-space-2);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.dashboard__chart-canvas-wrap {
+  height: 18rem;
+}
+
+.dashboard__chart-canvas-wrap--split {
+  height: 14rem;
+}
+
+.inventory-empty--compact {
+  padding: var(--gl-space-6) var(--gl-space-4);
+}

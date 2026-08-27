@@ -1,6 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -21,7 +26,19 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
 @Component({
   selector: 'his-hr-competencies-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    TableModule,
+    TabsModule,
+    TagModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -31,17 +48,13 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
       <div class="master-data-page">
         <h1>Competency Management</h1>
 
-        <div class="master-data-page__tabs" role="tablist">
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'catalog'" (click)="activeTab.set('catalog')">
-            Catalog
-          </button>
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'positions'" (click)="activeTab.set('positions')">
-            Position Requirements
-          </button>
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'assessments'" (click)="activeTab.set('assessments')">
-            Employee Assessments
-          </button>
-        </div>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+          <p-tablist>
+            <p-tab value="catalog">Catalog</p-tab>
+            <p-tab value="positions">Position Requirements</p-tab>
+            <p-tab value="assessments">Employee Assessments</p-tab>
+          </p-tablist>
+        </p-tabs>
 
         @if (activeTab() === 'catalog') {
           <div class="master-data-page__grid">
@@ -51,13 +64,16 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
               <form [formGroup]="catalogForm" (ngSubmit)="createCatalogEntry()" class="master-data-page__form">
                 <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. VENT-MGMT" />
                 <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. Ventilator management" />
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="competency-type">
                   Type <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="type">
-                    @for (t of types; track t.value) {
-                      <option [ngValue]="t.value">{{ t.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="competency-type"
+                    formControlName="type"
+                    [options]="types"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Description" formControlName="description" />
                 <div class="master-data-page__form-actions">
@@ -71,104 +87,116 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Competencies</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveCatalog()" (change)="toggleShowInactiveCatalog()" />
+                <label class="master-data-page__toggle" for="competency-show-inactive">
+                  <p-checkbox
+                    inputId="competency-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactiveCatalog()"
+                    (onChange)="toggleShowInactiveCatalog()"
+                  />
                   Show inactive
                 </label>
               </div>
 
-              @if (catalog().length === 0) {
-                <p class="master-data-page__empty">No competencies defined yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (c of catalog(); track c.id) {
-                        <tr>
-                          <td class="master-data-page__code">{{ c.code }}</td>
-                          <td>{{ c.name }}</td>
-                          <td>{{ c.type }}</td>
-                          <td>{{ c.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleCatalogActive(c)">
-                              {{ c.isActive ? 'Deactivate' : 'Activate' }}
-                            </gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="catalog()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-c>
+                  <tr>
+                    <td class="master-data-page__code">{{ c.code }}</td>
+                    <td>{{ c.name }}</td>
+                    <td>{{ c.type }}</td>
+                    <td><p-tag [severity]="c.isActive ? 'success' : 'secondary'" [value]="c.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="toggleCatalogActive(c)">
+                        {{ c.isActive ? 'Deactivate' : 'Activate' }}
+                      </gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="5" class="master-data-page__empty">No competencies defined yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
 
         @if (activeTab() === 'positions') {
-          <label class="master-data-page__field">
+          <label class="master-data-page__field" for="competency-position">
             Position
-            <select class="master-data-page__select" [ngModel]="selectedPositionId()" (ngModelChange)="onPositionChange($event)" [ngModelOptions]="{ standalone: true }">
-              <option [ngValue]="null">Select a position...</option>
-              @for (p of positions(); track p.id) {
-                <option [ngValue]="p.id">{{ p.code }} ({{ p.jobName }})</option>
-              }
-            </select>
+            <p-select
+              inputId="competency-position"
+              [options]="positionOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="selectedPositionId()"
+              (ngModelChange)="onPositionChange($event)"
+              [ngModelOptions]="{ standalone: true }"
+              placeholder="Select a position..."
+              [showClear]="true"
+              [filter]="true"
+              fluid
+            />
           </label>
 
           @if (selectedPositionId()) {
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">Required Competencies</h2>
 
-              @if (positionCompetencies().length === 0) {
-                <p class="master-data-page__empty">No competencies linked to this position yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Competency</th>
-                        <th>Type</th>
-                        <th>Mandatory</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (pc of positionCompetencies(); track pc.id) {
-                        <tr>
-                          <td>{{ pc.competencyName }}</td>
-                          <td>{{ pc.competencyType }}</td>
-                          <td>{{ pc.isMandatory ? 'Yes' : 'No' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="unlink(pc)">Remove</gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="positionCompetencies()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Competency</th>
+                    <th>Type</th>
+                    <th>Mandatory</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-pc>
+                  <tr>
+                    <td>{{ pc.competencyName }}</td>
+                    <td>{{ pc.competencyType }}</td>
+                    <td>{{ pc.isMandatory ? 'Yes' : 'No' }}</td>
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="unlink(pc)">Remove</gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="4" class="master-data-page__empty">No competencies linked to this position yet.</td></tr>
+                </ng-template>
+              </p-table>
 
               <div class="eval-page__row">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="competency-link-competency">
                   Competency
-                  <select class="master-data-page__select" [(ngModel)]="linkCompetencyIdInput" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select competency...</option>
-                    @for (c of activeCatalog(); track c.id) {
-                      <option [ngValue]="c.id">{{ c.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="competency-link-competency"
+                    [(ngModel)]="linkCompetencyIdInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [options]="activeCatalog()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="Select competency..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
-                  <input type="checkbox" [(ngModel)]="linkIsMandatoryInput" [ngModelOptions]="{ standalone: true }" />
+                <label class="master-data-page__field" for="competency-link-mandatory">
+                  <p-checkbox
+                    inputId="competency-link-mandatory"
+                    [binary]="true"
+                    [(ngModel)]="linkIsMandatoryInput"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
                   Mandatory
                 </label>
               </div>
@@ -180,14 +208,21 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
         }
 
         @if (activeTab() === 'assessments') {
-          <label class="master-data-page__field">
+          <label class="master-data-page__field" for="competency-employee">
             Employee
-            <select class="master-data-page__select" [ngModel]="selectedEmployeeId()" (ngModelChange)="onEmployeeChange($event)" [ngModelOptions]="{ standalone: true }">
-              <option [ngValue]="null">Select an employee...</option>
-              @for (e of employees(); track e.id) {
-                <option [ngValue]="e.id">{{ e.fullName }}</option>
-              }
-            </select>
+            <p-select
+              inputId="competency-employee"
+              [options]="employees()"
+              optionLabel="fullName"
+              optionValue="id"
+              [ngModel]="selectedEmployeeId()"
+              (ngModelChange)="onEmployeeChange($event)"
+              [ngModelOptions]="{ standalone: true }"
+              placeholder="Select an employee..."
+              [showClear]="true"
+              [filter]="true"
+              fluid
+            />
           </label>
 
           @if (selectedEmployeeId()) {
@@ -196,34 +231,45 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                 <h2 class="master-data-page__card-title">Record Assessment</h2>
 
                 <form [formGroup]="assessmentForm" (ngSubmit)="recordAssessment()" class="master-data-page__form">
-                  <label class="master-data-page__field">
+                  <label class="master-data-page__field" for="assessment-competency">
                     Competency <span aria-hidden="true">*</span>
-                    <select class="master-data-page__select" formControlName="competencyId">
-                      <option [ngValue]="null">Select competency...</option>
-                      @for (c of activeCatalog(); track c.id) {
-                        <option [ngValue]="c.id">{{ c.name }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="assessment-competency"
+                      formControlName="competencyId"
+                      [options]="activeCatalog()"
+                      optionLabel="name"
+                      optionValue="id"
+                      placeholder="Select competency..."
+                      [filter]="true"
+                      fluid
+                    />
                   </label>
-                  <label class="master-data-page__field">
+                  <label class="master-data-page__field" for="assessment-assessor">
                     Assessor <span aria-hidden="true">*</span>
-                    <select class="master-data-page__select" formControlName="assessorId">
-                      <option [ngValue]="null">Select assessor...</option>
-                      @for (e of employees(); track e.id) {
-                        <option [ngValue]="e.id">{{ e.fullName }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="assessment-assessor"
+                      formControlName="assessorId"
+                      [options]="employees()"
+                      optionLabel="fullName"
+                      optionValue="id"
+                      placeholder="Select assessor..."
+                      [filter]="true"
+                      fluid
+                    />
                   </label>
                   <gl-input label="Assessment Date" type="date" placeholder="YYYY-MM-DD" formControlName="assessmentDate" [required]="true" />
                   <gl-input label="Assessment Method" formControlName="assessmentMethod" />
                   <gl-input label="Score (0-100)" type="number" formControlName="score" />
-                  <label class="master-data-page__field">
+                  <label class="master-data-page__field" for="assessment-result">
                     Result <span aria-hidden="true">*</span>
-                    <select class="master-data-page__select" formControlName="result">
-                      @for (r of results; track r.value) {
-                        <option [ngValue]="r.value">{{ r.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="assessment-result"
+                      formControlName="result"
+                      [options]="results"
+                      optionLabel="label"
+                      optionValue="value"
+                      fluid
+                    />
                   </label>
                   <gl-input label="Evidence" formControlName="evidence" />
                   <gl-input label="Expiry Date" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
@@ -239,32 +285,27 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
               <section class="master-data-page__card">
                 <h2 class="master-data-page__card-title">Current Competencies</h2>
 
-                @if (employeeCompetencies().length === 0) {
-                  <p class="master-data-page__empty">No competencies assessed yet.</p>
-                } @else {
-                  <div class="master-data-page__table-wrap">
-                    <table class="master-data-page__table">
-                      <thead>
-                        <tr>
-                          <th>Competency</th>
-                          <th>Status</th>
-                          <th>Last Assessed</th>
-                          <th>Expiry</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (ec of employeeCompetencies(); track ec.id) {
-                          <tr>
-                            <td>{{ ec.competencyName }}</td>
-                            <td>{{ ec.status }}</td>
-                            <td>{{ ec.lastAssessedAt ? ec.lastAssessedAt.substring(0, 10) : '—' }}</td>
-                            <td>{{ ec.expiryDate ?? '—' }}</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
-                  </div>
-                }
+                <p-table [value]="employeeCompetencies()" [rowHover]="true">
+                  <ng-template #header>
+                    <tr>
+                      <th>Competency</th>
+                      <th>Status</th>
+                      <th>Last Assessed</th>
+                      <th>Expiry</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-ec>
+                    <tr>
+                      <td>{{ ec.competencyName }}</td>
+                      <td>{{ ec.status }}</td>
+                      <td>{{ ec.lastAssessedAt ? ec.lastAssessedAt.substring(0, 10) : '—' }}</td>
+                      <td>{{ ec.expiryDate ?? '—' }}</td>
+                    </tr>
+                  </ng-template>
+                  <ng-template #emptymessage>
+                    <tr><td colspan="4" class="master-data-page__empty">No competencies assessed yet.</td></tr>
+                  </ng-template>
+                </p-table>
               </section>
             </div>
           }
@@ -281,11 +322,13 @@ export class CompetenciesPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly types = COMPETENCY_TYPES;
-  protected readonly results = COMPETENCY_ASSESSMENT_RESULTS;
+  protected readonly types = [...COMPETENCY_TYPES];
+  protected readonly results = [...COMPETENCY_ASSESSMENT_RESULTS];
   protected readonly activeTab = signal<CompetenciesTab>('catalog');
   protected readonly catalog = signal<Competency[]>([]);
+  protected readonly activeCatalog = computed(() => this.catalog().filter((c) => c.isActive));
   protected readonly positions = signal<Position[]>([]);
+  protected readonly positionOptions = computed(() => this.positions().map((p) => ({ label: `${p.code} (${p.jobName})`, value: p.id })));
   protected readonly employees = signal<Employee[]>([]);
   protected readonly positionCompetencies = signal<PositionCompetency[]>([]);
   protected readonly employeeCompetencies = signal<EmployeeCompetency[]>([]);
@@ -318,8 +361,10 @@ export class CompetenciesPage {
     reassessmentDate: [null as string | null],
   });
 
-  protected get activeCatalog(): () => Competency[] {
-    return () => this.catalog().filter((c) => c.isActive);
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as CompetenciesTab);
+    }
   }
 
   constructor() {
@@ -367,7 +412,8 @@ export class CompetenciesPage {
     });
   }
 
-  protected onPositionChange(positionId: string | null): void {
+  protected onPositionChange(positionId: string | null | undefined): void {
+    positionId = positionId ?? null;
     this.selectedPositionId.set(positionId);
     this.linkCompetencyIdInput = null;
 
@@ -405,7 +451,8 @@ export class CompetenciesPage {
     });
   }
 
-  protected onEmployeeChange(employeeId: string | null): void {
+  protected onEmployeeChange(employeeId: string | null | undefined): void {
+    employeeId = employeeId ?? null;
     this.selectedEmployeeId.set(employeeId);
 
     if (employeeId) {

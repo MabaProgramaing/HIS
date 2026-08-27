@@ -18,7 +18,19 @@ public sealed class CreateWarehouseCommandHandler(IUnitOfWork unitOfWork, IAppli
         if (exists)
             return Result.Failure<Guid>(Error.Conflict("Warehouse.CodeTaken", $"Warehouse code '{code}' is already in use."));
 
-        var warehouse = Warehouse.Create(request.Code, request.Name);
+        var warehouse = Warehouse.Create(
+            request.Code,
+            request.Name,
+            request.Type,
+            request.ArabicName,
+            request.AddressLine1,
+            request.AddressLine2,
+            request.City,
+            request.Region,
+            request.ManagerName,
+            request.ManagerContact,
+            request.CapacityNotes,
+            request.IsDepartmentDestination);
 
         await unitOfWork.Repository<Warehouse>().AddAsync(warehouse, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

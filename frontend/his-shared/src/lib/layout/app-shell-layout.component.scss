@@ -17,6 +17,9 @@
 }
 
 .gl-shell__switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
   font-weight: 700;
   color: var(--gl-color-text);
   text-decoration: none;
@@ -33,19 +36,11 @@
 }
 
 .gl-shell__user {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: var(--gl-space-3);
   font-size: var(--gl-font-size-sm);
-}
-
-.gl-shell__logout {
-  border: 1px solid var(--gl-color-border);
-  background: var(--gl-color-bg);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-1) var(--gl-space-3);
-  cursor: pointer;
 }
 
 .gl-shell__body {
@@ -56,7 +51,7 @@
 .gl-shell__sidebar {
   width: 16rem;
   flex: none;
-  border-right: 1px solid var(--gl-color-border);
+  border-inline-end: 1px solid var(--gl-color-border);
   padding: var(--gl-space-4);
   background: var(--gl-color-surface);
 }
@@ -64,4 +59,24 @@
 .gl-shell__main {
   flex: 1;
   padding: var(--gl-space-6);
+}
+
+// Printing a page (e.g. a Purchase Order or Cycle Count sheet) should show only that page's own
+// printable content, not the app chrome wrapped around it -- every page is nested inside
+// <gl-app-shell-layout>, so hiding the header/sidebar here covers every page in one place instead
+// of needing print rules duplicated per-page.
+@media print {
+  .gl-shell__header,
+  .gl-shell__sidebar {
+    display: none;
+  }
+
+  .gl-shell__main {
+    padding: 0;
+  }
+
+  gl-toast-container,
+  gl-confirm-dialog {
+    display: none;
+  }
 }

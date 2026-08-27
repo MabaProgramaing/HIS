@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +14,7 @@ import { LeaveBalanceService } from './leave-balances.service';
 @Component({
   selector: 'his-hr-leave-balances-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,14 +28,19 @@ import { LeaveBalanceService } from './leave-balances.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Run Accrual</h2>
             <p class="master-data-page__empty">Posts any owed accrual (per the matched policy) for one employee, up to a given date.</p>
-            <label class="master-data-page__field">
+            <label class="master-data-page__field" for="accrue-employee">
               Employee <span aria-hidden="true">*</span>
-              <select class="master-data-page__select" [(ngModel)]="accrueEmployeeId" [ngModelOptions]="{ standalone: true }">
-                <option [ngValue]="null">Select employee...</option>
-                @for (e of employees(); track e.id) {
-                  <option [ngValue]="e.id">{{ e.fullName }}</option>
-                }
-              </select>
+              <p-select
+                inputId="accrue-employee"
+                [(ngModel)]="accrueEmployeeId"
+                [ngModelOptions]="{ standalone: true }"
+                [options]="employees()"
+                optionLabel="fullName"
+                optionValue="id"
+                placeholder="Select employee..."
+                [filter]="true"
+                fluid
+              />
             </label>
             <gl-input label="As Of Date" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="accrueAsOfDate" [ngModelOptions]="{ standalone: true }" />
             <div class="master-data-page__form-actions">
@@ -41,23 +48,32 @@ import { LeaveBalanceService } from './leave-balances.service';
             </div>
 
             <h2 class="master-data-page__card-title">Manual Adjustment</h2>
-            <label class="master-data-page__field">
+            <label class="master-data-page__field" for="adjust-employee">
               Employee <span aria-hidden="true">*</span>
-              <select class="master-data-page__select" [(ngModel)]="adjustEmployeeId" [ngModelOptions]="{ standalone: true }">
-                <option [ngValue]="null">Select employee...</option>
-                @for (e of employees(); track e.id) {
-                  <option [ngValue]="e.id">{{ e.fullName }}</option>
-                }
-              </select>
+              <p-select
+                inputId="adjust-employee"
+                [(ngModel)]="adjustEmployeeId"
+                [ngModelOptions]="{ standalone: true }"
+                [options]="employees()"
+                optionLabel="fullName"
+                optionValue="id"
+                placeholder="Select employee..."
+                [filter]="true"
+                fluid
+              />
             </label>
-            <label class="master-data-page__field">
+            <label class="master-data-page__field" for="adjust-leave-type">
               Leave Type <span aria-hidden="true">*</span>
-              <select class="master-data-page__select" [(ngModel)]="adjustLeaveTypeId" [ngModelOptions]="{ standalone: true }">
-                <option [ngValue]="null">Select leave type...</option>
-                @for (t of leaveTypes(); track t.id) {
-                  <option [ngValue]="t.id">{{ t.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="adjust-leave-type"
+                [(ngModel)]="adjustLeaveTypeId"
+                [ngModelOptions]="{ standalone: true }"
+                [options]="leaveTypes()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select leave type..."
+                fluid
+              />
             </label>
             <div class="eval-page__row">
               <gl-input label="Policy Year" type="number" [(ngModel)]="adjustPolicyYear" [ngModelOptions]="{ standalone: true }" />
@@ -75,14 +91,21 @@ import { LeaveBalanceService } from './leave-balances.service';
             <h2 class="master-data-page__card-title">Balances</h2>
 
             <div class="eval-page__row">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="balance-filter-employee">
                 Employee
-                <select class="master-data-page__select" [(ngModel)]="filterEmployeeId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="loadBalances()">
-                  <option [ngValue]="null">All employees</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="balance-filter-employee"
+                  [(ngModel)]="filterEmployeeId"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="loadBalances()"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="All employees"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
               <gl-input label="Policy Year" type="number" [(ngModel)]="filterPolicyYear" [ngModelOptions]="{ standalone: true }" (ngModelChange)="loadBalances()" />
             </div>
@@ -109,34 +132,29 @@ import { LeaveBalanceService } from './leave-balances.service';
                         </p>
 
                         <h3>Ledger</h3>
-                        @if (ledgerEntries().length === 0) {
-                          <p class="master-data-page__empty">No ledger entries.</p>
-                        } @else {
-                          <div class="master-data-page__table-wrap">
-                            <table class="master-data-page__table">
-                              <thead>
-                                <tr>
-                                  <th>Date</th>
-                                  <th>Type</th>
-                                  <th>Amount</th>
-                                  <th>Reference</th>
-                                  <th>Notes</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                @for (entry of ledgerEntries(); track entry.id) {
-                                  <tr>
-                                    <td>{{ entry.effectiveDate }}</td>
-                                    <td>{{ entry.entryType }}</td>
-                                    <td>{{ entry.amount }}</td>
-                                    <td>{{ entry.referenceType ?? '—' }}</td>
-                                    <td>{{ entry.notes ?? '—' }}</td>
-                                  </tr>
-                                }
-                              </tbody>
-                            </table>
-                          </div>
-                        }
+                        <p-table [value]="ledgerEntries()" [rowHover]="true">
+                          <ng-template #header>
+                            <tr>
+                              <th>Date</th>
+                              <th>Type</th>
+                              <th>Amount</th>
+                              <th>Reference</th>
+                              <th>Notes</th>
+                            </tr>
+                          </ng-template>
+                          <ng-template #body let-entry>
+                            <tr>
+                              <td>{{ entry.effectiveDate }}</td>
+                              <td>{{ entry.entryType }}</td>
+                              <td>{{ entry.amount }}</td>
+                              <td>{{ entry.referenceType ?? '—' }}</td>
+                              <td>{{ entry.notes ?? '—' }}</td>
+                            </tr>
+                          </ng-template>
+                          <ng-template #emptymessage>
+                            <tr><td colspan="5" class="master-data-page__empty">No ledger entries.</td></tr>
+                          </ng-template>
+                        </p-table>
                       </div>
                     }
                   </div>

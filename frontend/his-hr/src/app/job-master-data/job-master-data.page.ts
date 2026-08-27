@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TabsModule } from 'primeng/tabs';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { JobFamily, JobGrade } from './job-master-data.models';
 import { JobMasterDataService } from './job-master-data.service';
@@ -10,7 +14,18 @@ type MasterDataTab = 'families' | 'grades';
 @Component({
   selector: 'his-hr-job-master-data-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    TabsModule,
+    TableModule,
+    TagModule,
+    CheckboxModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -20,28 +35,12 @@ type MasterDataTab = 'families' | 'grades';
       <div class="master-data-page">
         <h1>Job Master Data</h1>
 
-        <div class="master-data-page__tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            class="master-data-page__tab"
-            [class.master-data-page__tab--active]="activeTab() === 'families'"
-            [attr.aria-selected]="activeTab() === 'families'"
-            (click)="activeTab.set('families')"
-          >
-            Job Families
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="master-data-page__tab"
-            [class.master-data-page__tab--active]="activeTab() === 'grades'"
-            [attr.aria-selected]="activeTab() === 'grades'"
-            (click)="activeTab.set('grades')"
-          >
-            Job Grades
-          </button>
-        </div>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+          <p-tablist>
+            <p-tab value="families">Job Families</p-tab>
+            <p-tab value="grades">Job Grades</p-tab>
+          </p-tablist>
+        </p-tabs>
 
         @if (activeTab() === 'families') {
           <div class="master-data-page__grid">
@@ -64,8 +63,13 @@ type MasterDataTab = 'families' | 'grades';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Job Families</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveFamilies()" (change)="toggleShowInactiveFamilies()" />
+                <label class="master-data-page__toggle" for="job-families-show-inactive">
+                  <p-checkbox
+                    inputId="job-families-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactiveFamilies()"
+                    (onChange)="toggleShowInactiveFamilies()"
+                  />
                   Show inactive
                 </label>
               </div>
@@ -73,34 +77,30 @@ type MasterDataTab = 'families' | 'grades';
               @if (jobFamilies().length === 0) {
                 <p class="master-data-page__empty">No job families yet.</p>
               } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name (EN)</th>
-                        <th>Name (AR)</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (family of jobFamilies(); track family.id) {
-                        <tr>
-                          <td class="master-data-page__code">{{ family.code }}</td>
-                          <td>{{ family.name }}</td>
-                          <td dir="rtl" class="master-data-page__arabic">{{ family.arabicName || '—' }}</td>
-                          <td>{{ family.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleFamilyActive(family)">
-                              {{ family.isActive ? 'Deactivate' : 'Activate' }}
-                            </gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
+                <p-table [value]="jobFamilies()">
+                  <ng-template #header>
+                    <tr>
+                      <th>Code</th>
+                      <th>Name (EN)</th>
+                      <th>Name (AR)</th>
+                      <th>Status</th>
+                      <th class="master-data-page__actions-col">Actions</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-family>
+                    <tr>
+                      <td class="master-data-page__code">{{ family.code }}</td>
+                      <td>{{ family.name }}</td>
+                      <td class="master-data-page__arabic gl-rtl-field">{{ family.arabicName || '—' }}</td>
+                      <td><p-tag [severity]="family.isActive ? 'success' : 'secondary'" [value]="family.isActive ? 'Active' : 'Inactive'" /></td>
+                      <td class="master-data-page__actions-col">
+                        <gl-button variant="ghost" (pressed)="toggleFamilyActive(family)">
+                          {{ family.isActive ? 'Deactivate' : 'Activate' }}
+                        </gl-button>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
               }
             </section>
           </div>
@@ -128,8 +128,13 @@ type MasterDataTab = 'families' | 'grades';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Job Grades</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveGrades()" (change)="toggleShowInactiveGrades()" />
+                <label class="master-data-page__toggle" for="job-grades-show-inactive">
+                  <p-checkbox
+                    inputId="job-grades-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactiveGrades()"
+                    (onChange)="toggleShowInactiveGrades()"
+                  />
                   Show inactive
                 </label>
               </div>
@@ -137,36 +142,32 @@ type MasterDataTab = 'families' | 'grades';
               @if (jobGrades().length === 0) {
                 <p class="master-data-page__empty">No job grades yet.</p>
               } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name (EN)</th>
-                        <th>Level</th>
-                        <th>Name (AR)</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (grade of jobGrades(); track grade.id) {
-                        <tr>
-                          <td class="master-data-page__code">{{ grade.code }}</td>
-                          <td>{{ grade.name }}</td>
-                          <td>{{ grade.level }}</td>
-                          <td dir="rtl" class="master-data-page__arabic">{{ grade.arabicName || '—' }}</td>
-                          <td>{{ grade.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleGradeActive(grade)">
-                              {{ grade.isActive ? 'Deactivate' : 'Activate' }}
-                            </gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
+                <p-table [value]="jobGrades()">
+                  <ng-template #header>
+                    <tr>
+                      <th>Code</th>
+                      <th>Name (EN)</th>
+                      <th>Level</th>
+                      <th>Name (AR)</th>
+                      <th>Status</th>
+                      <th class="master-data-page__actions-col">Actions</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-grade>
+                    <tr>
+                      <td class="master-data-page__code">{{ grade.code }}</td>
+                      <td>{{ grade.name }}</td>
+                      <td>{{ grade.level }}</td>
+                      <td class="master-data-page__arabic gl-rtl-field">{{ grade.arabicName || '—' }}</td>
+                      <td><p-tag [severity]="grade.isActive ? 'success' : 'secondary'" [value]="grade.isActive ? 'Active' : 'Inactive'" /></td>
+                      <td class="master-data-page__actions-col">
+                        <gl-button variant="ghost" (pressed)="toggleGradeActive(grade)">
+                          {{ grade.isActive ? 'Deactivate' : 'Activate' }}
+                        </gl-button>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
               }
             </section>
           </div>
@@ -182,6 +183,12 @@ export class JobMasterDataPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly activeTab = signal<MasterDataTab>('families');
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as MasterDataTab);
+    }
+  }
 
   protected readonly jobFamilies = signal<JobFamily[]>([]);
   protected readonly jobGrades = signal<JobGrade[]>([]);

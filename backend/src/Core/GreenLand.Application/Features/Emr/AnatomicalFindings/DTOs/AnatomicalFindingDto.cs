@@ -1,0 +1,28 @@
+namespace GreenLand.Application.Features.Emr.AnatomicalFindings.DTOs;
+
+public sealed record AnatomicalFindingDto(
+    Guid Id,
+    Guid PatientId,
+    Guid? EncounterId,
+    Guid AnatomicalStructureId,
+    string AnatomicalStructureName,
+    string Laterality,
+    string? Position,
+    string? Surface,
+    string? Depth,
+    string FindingCategory,
+    string FindingType,
+    string Description,
+    string? ClinicianNotes,
+    string Severity,
+    string ClinicalStatus,
+    string VerificationStatus,
+    string? CodeSystem,
+    string? Code,
+    string? CodeDisplay,
+    Guid? SuspectedDiagnosisId,
+    Guid? ConfirmedDiagnosisId,
+    DateOnly? OnsetDate,
+    DateOnly? ResolutionDate,
+    Guid? Author,
+    DateTimeOffset CreatedAt);

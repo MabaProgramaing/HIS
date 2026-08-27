@@ -39,7 +39,8 @@ public sealed record EmployeeDto(
     DateTimeOffset CreatedAt,
     string? BankName = null,
     string? BankAccountNumber = null,
-    string? Iban = null)
+    string? Iban = null,
+    Guid? AppUserId = null)
 {
     /// <summary>Permission required to view or edit unmasked National ID, Passport Number, Bank Account
     /// Number, and IBAN (spec §176/§124) -- a separate tier from the blanket <c>hr:employees:read</c>/

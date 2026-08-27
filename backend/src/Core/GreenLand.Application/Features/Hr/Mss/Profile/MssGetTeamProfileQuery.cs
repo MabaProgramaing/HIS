@@ -49,7 +49,7 @@ public sealed class MssGetTeamProfileQueryHandler(ICurrentEmployeeResolver emplo
                 e.AddressLine, e.City, e.Country, e.HireDate, e.OriginalHireDate, e.EmployeeType.ToString(),
                 e.EmploymentStatus.ToString(), e.CurrentPositionId, p.Code, j.Name, e.CurrentManagerId,
                 m != null ? (m.Name.MiddleName == null ? m.Name.FirstName + " " + m.Name.LastName : m.Name.FirstName + " " + m.Name.MiddleName + " " + m.Name.LastName) : null,
-                e.Fte, e.IsActive, e.RehireOfEmployeeId, e.CreatedAt, e.BankName, e.BankAccountNumber, e.Iban))
+                e.Fte, e.IsActive, e.RehireOfEmployeeId, e.CreatedAt, e.BankName, e.BankAccountNumber, e.Iban, e.AppUserId))
             .ToListAsync(cancellationToken);
 
         if (!currentUser.HasPermission(EmployeeDto.PiiPermissionCode))

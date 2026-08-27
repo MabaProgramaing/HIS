@@ -70,6 +70,7 @@ export interface Employee {
   isActive: boolean;
   rehireOfEmployeeId: string | null;
   createdAt: string;
+  appUserId: string | null;
 }
 
 export interface HireEmployeeRequest {

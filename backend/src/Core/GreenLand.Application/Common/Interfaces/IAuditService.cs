@@ -16,5 +16,9 @@ public interface IAuditService
         Guid? subjectUserId = null,
         string? ipAddress = null,
         string? metadata = null,
+        Guid? patientId = null,
+        string? entityType = null,
+        Guid? entityId = null,
+        string? facility = null,
         CancellationToken cancellationToken = default);
 }

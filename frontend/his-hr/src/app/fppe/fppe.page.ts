@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -10,7 +11,7 @@ import { FppeService } from './fppe.service';
 @Component({
   selector: 'his-hr-fppe-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,31 +26,42 @@ import { FppeService } from './fppe.service';
             <h2 class="master-data-page__card-title">New Evaluation</h2>
 
             <form [formGroup]="createForm" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="fppe-employee">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="fppe-employee"
+                  formControlName="employeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="fppe-reason">
                 Reason <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="reason">
-                  @for (r of reasons; track r.value) {
-                    <option [ngValue]="r.value">{{ r.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="fppe-reason"
+                  formControlName="reason"
+                  [options]="reasons"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="fppe-reviewer">
                 Reviewer <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="reviewerId">
-                  <option [ngValue]="null">Select reviewer...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="fppe-reviewer"
+                  formControlName="reviewerId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select reviewer..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
               <gl-input label="Period Start" type="date" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
               <gl-input label="Period End" type="date" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
@@ -88,13 +100,17 @@ import { FppeService } from './fppe.service';
                             <gl-button variant="secondary" (pressed)="recordProgress(evaluation)">Record Progress</gl-button>
                           </div>
 
-                          <label class="master-data-page__field">
+                          <label class="master-data-page__field" for="fppe-final-decision">
                             Final Decision
-                            <select class="master-data-page__select" [(ngModel)]="finalDecisionInput" [ngModelOptions]="{ standalone: true }">
-                              @for (d of finalDecisions; track d.value) {
-                                <option [ngValue]="d.value">{{ d.label }}</option>
-                              }
-                            </select>
+                            <p-select
+                              inputId="fppe-final-decision"
+                              [(ngModel)]="finalDecisionInput"
+                              [ngModelOptions]="{ standalone: true }"
+                              [options]="finalDecisions"
+                              optionLabel="label"
+                              optionValue="value"
+                              fluid
+                            />
                           </label>
                           <div class="eval-page__actions">
                             <gl-button (pressed)="complete(evaluation)">Complete Evaluation</gl-button>
@@ -126,8 +142,8 @@ export class FppePage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly reasons = FPPE_REASONS;
-  protected readonly finalDecisions = FPPE_FINAL_DECISIONS;
+  protected readonly reasons = [...FPPE_REASONS];
+  protected readonly finalDecisions = [...FPPE_FINAL_DECISIONS];
   protected readonly employees = signal<Employee[]>([]);
   protected readonly evaluations = signal<FppeEvaluation[]>([]);
   protected readonly creating = signal(false);

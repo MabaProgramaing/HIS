@@ -17,7 +17,9 @@ public sealed class SetUnitOfMeasureActiveCommandHandler(IUnitOfWork unitOfWork)
         if (uom is null)
             return Result.Failure(Error.NotFound("UnitOfMeasure.NotFound", $"Unit of measure '{request.Id}' was not found."));
 
-        if (!request.IsActive)
+        if (request.IsActive)
+            uom.Activate();
+        else
             uom.Deactivate();
 
         repository.Update(uom);

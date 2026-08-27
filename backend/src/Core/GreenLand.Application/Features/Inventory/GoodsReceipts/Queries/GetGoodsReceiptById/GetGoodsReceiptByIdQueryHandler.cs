@@ -21,16 +21,27 @@ public sealed class GetGoodsReceiptByIdQueryHandler(IApplicationDbContext dbCont
                 g.PurchaseOrderId,
                 g.ReceivedAt,
                 g.ReferenceNumber,
-                Lines = g.Lines.Select(l => new { l.Id, l.PurchaseOrderLineId, l.ItemId, l.Quantity }).ToList()
+                g.Status,
+                Lines = g.Lines.Select(l => new { l.Id, l.PurchaseOrderLineId, l.ItemId, l.Quantity, l.BonusQuantity, l.UnitCost }).ToList()
             })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (goodsReceipt is null)
             return Result.Failure<GoodsReceiptDto>(Error.NotFound("GoodsReceipt.NotFound", $"Goods receipt '{request.Id}' was not found."));
 
-        var purchaseOrderNumber = await dbContext.PurchaseOrders.AsNoTracking()
+        var purchaseOrder = await dbContext.PurchaseOrders.AsNoTracking()
             .Where(p => p.Id == goodsReceipt.PurchaseOrderId)
-            .Select(p => p.Number)
+            .Select(p => new { p.Number, p.SupplierId, p.WarehouseId })
+            .FirstAsync(cancellationToken);
+
+        var supplier = await dbContext.Suppliers.AsNoTracking()
+            .Where(s => s.Id == purchaseOrder.SupplierId)
+            .Select(s => new { s.Name, s.ArabicName })
+            .FirstAsync(cancellationToken);
+
+        var warehouse = await dbContext.Warehouses.AsNoTracking()
+            .Where(w => w.Id == purchaseOrder.WarehouseId)
+            .Select(w => new { w.Name, w.ArabicName })
             .FirstAsync(cancellationToken);
 
         var itemIds = goodsReceipt.Lines.Select(l => l.ItemId).ToList();
@@ -41,16 +52,21 @@ public sealed class GetGoodsReceiptByIdQueryHandler(IApplicationDbContext dbCont
             .ToDictionaryAsync(i => i.Id, i => i.Code, cancellationToken);
 
         var lineDtos = goodsReceipt.Lines
-            .Select(l => new GoodsReceiptLineDto(l.Id, l.PurchaseOrderLineId, l.ItemId, itemCodes[l.ItemId], l.Quantity))
+            .Select(l => new GoodsReceiptLineDto(l.Id, l.PurchaseOrderLineId, l.ItemId, itemCodes[l.ItemId], l.Quantity, l.BonusQuantity, l.UnitCost))
             .ToList();
 
         var dto = new GoodsReceiptDto(
             goodsReceipt.Id,
             goodsReceipt.Number,
             goodsReceipt.PurchaseOrderId,
-            purchaseOrderNumber,
+            purchaseOrder.Number,
+            supplier.Name,
+            supplier.ArabicName,
+            warehouse.Name,
+            warehouse.ArabicName,
             goodsReceipt.ReceivedAt,
             goodsReceipt.ReferenceNumber,
+            goodsReceipt.Status,
             lineDtos);
 
         return Result.Success(dto);

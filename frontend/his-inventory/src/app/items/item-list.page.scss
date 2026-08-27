@@ -1,74 +1,71 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
 .item-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-6);
-  font-family: var(--gl-font-family);
-  color: var(--gl-color-text);
+  @include page.shell;
 }
 
 .item-list__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-4);
+  @include page.page-header;
+}
 
-  h1 {
-    margin: 0;
-    font-size: var(--gl-font-size-xl);
-  }
+.item-list__subtitle {
+  @include page.page-subtitle;
+}
+
+.item-list__toolbar {
+  @include page.filter-bar;
 }
 
 .item-list__search {
-  max-width: 24rem;
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
 }
 
-.item-list__table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
+.item-list__tag-filter {
+  min-width: 14rem;
 }
 
-.item-list__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
+.item-list__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
 
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3) var(--gl-space-4);
-    border-bottom: 1px solid var(--gl-color-border);
-  }
+.item-list__no-tags {
+  color: var(--gl-color-text-muted);
+}
 
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-    background: var(--gl-color-surface);
-  }
-
-  tbody tr:last-child td {
-    border-bottom: none;
-  }
+.item-list__card {
+  @include page.card;
+  overflow: hidden;
 }
 
 .item-list__row {
-  cursor: pointer;
-  transition: background-color 0.1s ease;
-
-  &:hover {
-    background: var(--gl-color-surface);
-  }
+  @include layout.clickable-row;
 }
 
 .item-list__code {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text);
 }
 
-.item-list__loading {
-  text-align: center;
+.item-list__meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-xs);
   color: var(--gl-color-text-muted);
-  padding: var(--gl-space-6);
+  margin-top: var(--gl-space-1);
+}
+
+.item-list__empty {
+  @include page.empty-state;
 }
 
 .item-list__load-more {

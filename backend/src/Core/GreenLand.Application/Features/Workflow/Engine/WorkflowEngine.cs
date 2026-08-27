@@ -1,0 +1,627 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using GreenLand.Application.Common.Constants;
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Workflow;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Workflow.Engine;
+
+/// <summary>
+/// Advances one workflow instance through its pinned step graph. Automatic steps (Condition,
+/// Notification, Terminal) run synchronously inside the calling command's transaction; waiting
+/// steps (Approval, HumanTask) create tasks and stop. Every transition is appended to the
+/// workflow audit trail (spec §51). The engine never touches module business data (SWF-GOV-003).
+/// </summary>
+public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+{
+    // Bounds a single synchronous advance so a mis-published graph cannot spin (validator also
+    // rejects automatic cycles; this is defense in depth).
+    private const int MaxAutomaticSteps = 100;
+
+    private readonly WorkflowNotifier notifier = new(dbContext);
+
+    public async Task<Result> RunAsync(
+        WorkflowInstance instance,
+        WorkflowGraph graph,
+        string stepKey,
+        CancellationToken cancellationToken)
+    {
+        var currentKey = stepKey;
+
+        for (var iteration = 0; iteration < MaxAutomaticSteps; iteration++)
+        {
+            if (!graph.Steps.TryGetValue(currentKey, out var step))
+                return FailInstance(instance, $"Step '{currentKey}' does not exist in the published graph.");
+
+            instance.MoveToStep(currentKey);
+            var stepInstance = WorkflowStepInstance.Create(instance.Id, currentKey, step.Type, dateTimeProvider.UtcNow);
+            dbContext.PlatformWorkflowStepInstances.Add(stepInstance);
+            Audit(instance, WorkflowAuditEventTypes.StepActivated, stepKey: currentKey, details: $"type={step.Type}");
+
+            switch (step.Type)
+            {
+                case WorkflowStepType.Terminal:
+                {
+                    stepInstance.Complete(dateTimeProvider.UtcNow);
+                    var terminalResult = CompleteTerminal(instance, step);
+                    if (terminalResult.IsFailure)
+                        return terminalResult;
+
+                    await NotifyInitiatorAsync(instance, step.Outcome!.ToLowerInvariant(), cancellationToken);
+                    return Result.Success();
+                }
+
+                case WorkflowStepType.Condition:
+                {
+                    var evaluation = EvaluateCondition(instance, step);
+                    if (evaluation.IsFailure)
+                    {
+                        stepInstance.Fail(dateTimeProvider.UtcNow, evaluation.FirstError.Message);
+                        return FailInstance(instance, evaluation.FirstError.Message);
+                    }
+
+                    var branch = evaluation.Value ? step.WhenTrue! : step.WhenFalse!;
+                    stepInstance.Complete(dateTimeProvider.UtcNow, $"result={evaluation.Value}; branch={branch}");
+                    Audit(instance, WorkflowAuditEventTypes.StepCompleted, stepKey: currentKey,
+                        details: $"condition {step.Condition!.Left} {step.Condition.Op} {step.Condition.Right} => {evaluation.Value}");
+                    currentKey = branch;
+                    continue;
+                }
+
+                case WorkflowStepType.Notification:
+                {
+                    var result = await CreateStepNotificationsAsync(instance, step, cancellationToken);
+                    if (result.IsFailure)
+                    {
+                        stepInstance.Fail(dateTimeProvider.UtcNow, result.FirstError.Message);
+                        return FailInstance(instance, result.FirstError.Message);
+                    }
+
+                    stepInstance.Complete(dateTimeProvider.UtcNow);
+                    currentKey = step.Next!;
+                    continue;
+                }
+
+                case WorkflowStepType.Approval:
+                case WorkflowStepType.HumanTask:
+                {
+                    var result = await CreateTasksAsync(instance, step, stepInstance, cancellationToken);
+                    if (result.IsFailure)
+                    {
+                        stepInstance.Fail(dateTimeProvider.UtcNow, result.FirstError.Message);
+                        return FailInstance(instance, result.FirstError.Message);
+                    }
+
+                    instance.MarkWaiting();
+                    return Result.Success();
+                }
+
+                case WorkflowStepType.Timer:
+                {
+                    dbContext.WorkflowTimers.Add(WorkflowTimer.Create(
+                        instance.Id, WorkflowTimerType.StepDelay,
+                        dateTimeProvider.UtcNow.AddMinutes(step.DelayMinutes!.Value),
+                        stepInstanceId: stepInstance.Id));
+                    Audit(instance, WorkflowAuditEventTypes.TimerScheduled, stepKey: step.Key,
+                        details: $"delayMinutes={step.DelayMinutes}");
+                    instance.MarkWaiting();
+                    return Result.Success();
+                }
+
+                default:
+                    stepInstance.Fail(dateTimeProvider.UtcNow, $"Unsupported step type '{step.Type}'.");
+                    return FailInstance(instance, $"Unsupported step type '{step.Type}'.");
+            }
+        }
+
+        return FailInstance(instance, "The workflow exceeded the maximum number of automatic steps.");
+    }
+
+    /// <summary>
+    /// Records one actor's decision on an approval/human task, closes sibling tasks (ANY policy),
+    /// completes the step and advances the instance. The caller has already verified the task is
+    /// actionable and assigned to the actor; duplicate submissions are blocked structurally by the
+    /// task status guard plus the unique decision-per-task index (AC-09).
+    /// </summary>
+    public async Task<Result> ApplyDecisionAsync(
+        WorkflowInstance instance,
+        WorkflowGraph graph,
+        WorkflowTask task,
+        WorkflowDecision? decision,
+        Guid actorId,
+        string? comment,
+        CancellationToken cancellationToken)
+    {
+        if (!graph.Steps.TryGetValue(task.StepKey, out var step))
+            return FailInstance(instance, $"Step '{task.StepKey}' does not exist in the published graph.");
+
+        // Defense in depth for SoD (SWF-SOD-001): assignment-time exclusion prevents this normally,
+        // but a reassignment could reintroduce the requester.
+        if (step.DisallowSelfApproval && actorId == instance.InitiatorId)
+            return Result.Failure(Error.Forbidden(
+                "Workflow.SodViolation", "The requester may not approve their own request."));
+
+        var now = dateTimeProvider.UtcNow;
+        task.Complete(actorId, decision, comment, now);
+
+        if (task.TaskType == WorkflowTaskType.Approval)
+        {
+            dbContext.WorkflowApprovalDecisions.Add(WorkflowApprovalDecision.Create(
+                task.Id, instance.Id, task.StepKey, actorId, task.OnBehalfOfId ?? actorId,
+                decision!.Value, comment, now));
+        }
+
+        Audit(instance, WorkflowAuditEventTypes.DecisionRecorded, stepKey: task.StepKey, taskId: task.Id,
+            actorId: actorId, details: decision is null ? "completed" : $"decision={decision}");
+
+        var pendingTaskTimers = await dbContext.WorkflowTimers
+            .Where(t => t.TaskId == task.Id
+                        && (t.Status == WorkflowTimerStatus.Scheduled || t.Status == WorkflowTimerStatus.Dispatched))
+            .ToListAsync(cancellationToken);
+        foreach (var timer in pendingTaskTimers)
+            timer.Cancel();
+
+        // Aggregate the step outcome under the configured policy (spec §18). All sibling tasks are
+        // loaded tracked inside the command's transaction, so two concurrent decisions serialize on
+        // the instance/task RowVersion tokens rather than double-counting.
+        var stepTasks = await dbContext.WorkflowTasks
+            .Where(t => t.StepInstanceId == task.StepInstanceId)
+            .ToListAsync(cancellationToken);
+
+        WorkflowDecision? stepOutcome;
+        if (task.TaskType == WorkflowTaskType.HumanTask)
+            stepOutcome = WorkflowDecision.Approved;
+        else
+            stepOutcome = step.Policy switch
+            {
+                WorkflowApprovalPolicy.All => decision == WorkflowDecision.Rejected
+                    ? WorkflowDecision.Rejected
+                    : stepTasks.All(t => t.Decision == WorkflowDecision.Approved)
+                        ? WorkflowDecision.Approved
+                        : null,
+                WorkflowApprovalPolicy.Quorum => ComputeQuorumOutcome(stepTasks, step.QuorumCount!.Value),
+                _ => decision,
+            };
+
+        if (stepOutcome is null)
+            return Result.Success();
+
+        foreach (var sibling in stepTasks.Where(t => t.Id != task.Id && t.IsActionable))
+        {
+            sibling.Cancel(now);
+            Audit(instance, WorkflowAuditEventTypes.TaskCancelled, stepKey: task.StepKey, taskId: sibling.Id,
+                details: "Sibling task closed after the step was decided.");
+        }
+
+        // Re-checked in memory: the task-level cancellation above may have already cancelled some
+        // of these tracked rows, while the database still reports them as pending.
+        var pendingStepTimers = await dbContext.WorkflowTimers
+            .Where(t => t.StepInstanceId == task.StepInstanceId
+                        && (t.Status == WorkflowTimerStatus.Scheduled || t.Status == WorkflowTimerStatus.Dispatched))
+            .ToListAsync(cancellationToken);
+        foreach (var timer in pendingStepTimers.Where(
+                     t => t.Status is WorkflowTimerStatus.Scheduled or WorkflowTimerStatus.Dispatched))
+            timer.Cancel();
+
+        var stepInstance = await dbContext.PlatformWorkflowStepInstances
+            .FirstAsync(s => s.Id == task.StepInstanceId, cancellationToken);
+        stepInstance.Complete(now, $"outcome={stepOutcome}; policy={step.Policy}");
+        Audit(instance, WorkflowAuditEventTypes.StepCompleted, stepKey: task.StepKey,
+            details: $"outcome={stepOutcome}; policy={step.Policy}");
+
+        if (stepOutcome == WorkflowDecision.Rejected)
+        {
+            if (step.OnReject is not null)
+                return await RunAsync(instance, graph, step.OnReject, cancellationToken);
+
+            instance.RejectTerminal(now, comment);
+            Audit(instance, WorkflowAuditEventTypes.WorkflowRejected, stepKey: task.StepKey, actorId: actorId);
+            await NotifyInitiatorAsync(instance, "rejected", cancellationToken);
+            return Result.Success();
+        }
+
+        return await RunAsync(instance, graph, step.Next!, cancellationToken);
+    }
+
+    /// <summary>Approved once N approvals exist; Rejected as soon as quorum is arithmetically unreachable.</summary>
+    private static WorkflowDecision? ComputeQuorumOutcome(List<WorkflowTask> stepTasks, int quorumCount)
+    {
+        var approvals = stepTasks.Count(t => t.Decision == WorkflowDecision.Approved);
+        if (approvals >= quorumCount)
+            return WorkflowDecision.Approved;
+
+        var rejections = stepTasks.Count(t => t.Decision == WorkflowDecision.Rejected);
+        return stepTasks.Count - rejections < quorumCount ? WorkflowDecision.Rejected : null;
+    }
+
+    private Result CompleteTerminal(WorkflowInstance instance, WorkflowGraphStep step)
+    {
+        var now = dateTimeProvider.UtcNow;
+
+        switch (step.Outcome)
+        {
+            case WorkflowTerminalOutcomes.Completed:
+                instance.Complete(now);
+                Audit(instance, WorkflowAuditEventTypes.WorkflowCompleted, stepKey: step.Key);
+                break;
+            case WorkflowTerminalOutcomes.Rejected:
+                instance.RejectTerminal(now, null);
+                Audit(instance, WorkflowAuditEventTypes.WorkflowRejected, stepKey: step.Key);
+                break;
+            case WorkflowTerminalOutcomes.Cancelled:
+                instance.Cancel(now, null);
+                Audit(instance, WorkflowAuditEventTypes.WorkflowCancelled, stepKey: step.Key);
+                break;
+            default:
+                return FailInstance(instance, $"Terminal step '{step.Key}' has unknown outcome '{step.Outcome}'.");
+        }
+
+        return Result.Success();
+    }
+
+    private async Task<Result> CreateTasksAsync(
+        WorkflowInstance instance,
+        WorkflowGraphStep step,
+        WorkflowStepInstance stepInstance,
+        CancellationToken cancellationToken)
+    {
+        var resolution = await ResolveUsersAsync(step.Assignee!, instance, cancellationToken);
+        if (resolution.IsFailure)
+            return Result.Failure(resolution.FirstError);
+
+        var resolved = resolution.Value;
+        if (step.DisallowSelfApproval && resolved.Remove(instance.InitiatorId) && resolved.Count == 0)
+            return Result.Failure(Error.Conflict(
+                "Workflow.SodNoEligibleApprover",
+                $"Step '{step.Key}' resolved only the requester, who may not approve their own request."));
+
+        if (step.Policy == WorkflowApprovalPolicy.Quorum && step.QuorumCount > resolved.Count)
+            return Result.Failure(Error.Conflict(
+                "Workflow.QuorumUnreachable",
+                $"Step '{step.Key}' requires {step.QuorumCount} approvals but only {resolved.Count} eligible approvers resolved."));
+
+        Audit(instance, WorkflowAuditEventTypes.ApproverResolved, stepKey: step.Key,
+            details: $"resolver={step.Assignee!.Resolver}; policy={step.Policy}; resolved=[{string.Join(", ", resolved)}]");
+
+        var context = ReadContext(instance);
+        var title = RenderTemplate(step.TaskTitle!, context);
+        var dueAt = step.SlaHours is { } slaHours ? dateTimeProvider.UtcNow.AddHours(slaHours) : (DateTimeOffset?)null;
+        context.TryGetValue("deepLink", out var deepLink);
+        var taskType = step.Type == WorkflowStepType.Approval ? WorkflowTaskType.Approval : WorkflowTaskType.HumanTask;
+
+        var now = dateTimeProvider.UtcNow;
+
+        // Window filter applied in memory: SQLite (used by the test fixture) cannot translate
+        // DateTimeOffset comparisons. The delegator/revoked filters keep the query bounded.
+        var candidateDelegations = await dbContext.PlatformWorkflowDelegations.AsNoTracking()
+            .Where(d => !d.IsRevoked
+                        && resolved.Contains(d.DelegatorId)
+                        && (d.SourceModule == null || d.SourceModule == instance.SourceModule))
+            .ToListAsync(cancellationToken);
+        var activeDelegations = candidateDelegations.Where(d => d.IsActiveAt(now)).ToList();
+
+        List<Guid>? escalationTargets = null;
+        if (step.EscalateTo is not null)
+        {
+            var escalationResolution = await ResolveUsersAsync(step.EscalateTo, instance, cancellationToken);
+            if (escalationResolution.IsFailure)
+                return Result.Failure(escalationResolution.FirstError);
+            escalationTargets = escalationResolution.Value;
+        }
+
+        foreach (var userId in resolved)
+        {
+            // Single-hop delegation at assignment time (SWF-DEL-005); a delegate who is the
+            // requester on a SoD-guarded step keeps the work with the original principal.
+            var assigneeId = userId;
+            Guid? onBehalfOf = null;
+            var delegation = activeDelegations.FirstOrDefault(d => d.DelegatorId == userId);
+            if (delegation is not null
+                && !(step.DisallowSelfApproval && delegation.DelegateId == instance.InitiatorId))
+            {
+                assigneeId = delegation.DelegateId;
+                onBehalfOf = userId;
+            }
+
+            var task = WorkflowTask.Create(
+                instance.Id, stepInstance.Id, step.Key, taskType, title,
+                instance.SourceModule, instance.SourceEntityType, instance.SourceEntityId,
+                assigneeId, step.Priority, dueAt, deepLink, onBehalfOf);
+            dbContext.WorkflowTasks.Add(task);
+            Audit(instance, WorkflowAuditEventTypes.TaskCreated, stepKey: step.Key, taskId: task.Id,
+                details: $"assignee={assigneeId}; type={taskType}");
+
+            if (onBehalfOf is not null)
+                Audit(instance, WorkflowAuditEventTypes.DelegationApplied, stepKey: step.Key, taskId: task.Id,
+                    details: $"delegator={onBehalfOf}; delegate={assigneeId}; delegationId={delegation!.Id}");
+
+            await notifier.NotifyAsync(
+                assigneeId,
+                taskType == WorkflowTaskType.Approval ? "Approval required" : "New task assigned",
+                title,
+                WorkflowNotificationCategories.TaskAssigned,
+                instance.Id,
+                task.Id,
+                deepLink,
+                cancellationToken);
+
+            if (step.SlaHours is { } sla && dueAt is { } due)
+            {
+                var reminderPercent = step.ReminderAtPercent ?? 50;
+                dbContext.WorkflowTimers.Add(WorkflowTimer.Create(
+                    instance.Id, WorkflowTimerType.SlaReminder,
+                    now.AddHours(sla * reminderPercent / 100.0),
+                    stepInstanceId: stepInstance.Id, taskId: task.Id));
+
+                if (escalationTargets is not null)
+                {
+                    dbContext.WorkflowTimers.Add(WorkflowTimer.Create(
+                        instance.Id, WorkflowTimerType.Escalation, due,
+                        stepInstanceId: stepInstance.Id, taskId: task.Id,
+                        payloadJson: JsonSerializer.Serialize(escalationTargets)));
+                }
+            }
+        }
+
+        return Result.Success();
+    }
+
+    private async Task<Result> CreateStepNotificationsAsync(
+        WorkflowInstance instance,
+        WorkflowGraphStep step,
+        CancellationToken cancellationToken)
+    {
+        var resolution = await ResolveUsersAsync(step.Recipient!, instance, cancellationToken);
+        if (resolution.IsFailure)
+            return Result.Failure(resolution.FirstError);
+
+        var context = ReadContext(instance);
+        string title;
+        string body;
+
+        if (step.TemplateCode is not null)
+        {
+            var rendered = await RenderFromTemplateAsync(step.TemplateCode, context, cancellationToken);
+            if (rendered.IsFailure)
+                return Result.Failure(rendered.FirstError);
+            (title, body) = rendered.Value;
+        }
+        else
+        {
+            title = RenderTemplate(step.NotificationTitle!, context);
+            body = RenderTemplate(step.NotificationBody!, context);
+        }
+
+        foreach (var userId in resolution.Value)
+        {
+            await notifier.NotifyAsync(
+                userId, title, body, WorkflowNotificationCategories.WorkflowStep, instance.Id,
+                cancellationToken: cancellationToken);
+        }
+
+        Audit(instance, WorkflowAuditEventTypes.NotificationCreated, stepKey: step.Key,
+            details: $"recipients={resolution.Value.Count}");
+
+        return Result.Success();
+    }
+
+    /// <summary>Renders subject/body from the published version of a template code (in-app channel, "en" locale, NTF-TPL rules).</summary>
+    private async Task<Result<(string Subject, string Body)>> RenderFromTemplateAsync(
+        string templateCode,
+        Dictionary<string, string> context,
+        CancellationToken cancellationToken)
+    {
+        var version = await dbContext.WorkflowNotificationTemplates.AsNoTracking()
+            .Where(t => t.Code == templateCode && t.Channel == WorkflowNotificationChannel.InApp && t.Locale == "en")
+            .Join(dbContext.WorkflowNotificationTemplateVersions.AsNoTracking(),
+                template => template.Id,
+                v => v.TemplateId,
+                (template, v) => v)
+            .Where(v => v.Status == WorkflowTemplateStatus.Published)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (version is null)
+            return Result.Failure<(string, string)>(Error.Conflict(
+                "Workflow.TemplateNotPublished",
+                $"No published in-app template exists for code '{templateCode}' (locale en)."));
+
+        // Only declared variables substitute (NTF-TPL-002); everything else stays literal.
+        var allowed = context
+            .Where(pair => version.AllowedVariables.Contains(pair.Key))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
+
+        return Result.Success((RenderTemplate(version.Subject, allowed), RenderTemplate(version.Body, allowed)));
+    }
+
+    private async Task NotifyInitiatorAsync(WorkflowInstance instance, string outcome, CancellationToken cancellationToken)
+    {
+        var definitionName = await dbContext.PlatformWorkflowDefinitions.AsNoTracking()
+            .Where(d => d.Id == instance.WorkflowDefinitionId)
+            .Select(d => d.Name)
+            .FirstOrDefaultAsync(cancellationToken) ?? instance.DefinitionCode;
+
+        await notifier.NotifyAsync(
+            instance.InitiatorId,
+            $"Workflow {outcome}",
+            $"Your request '{definitionName}' was {outcome}.",
+            WorkflowNotificationCategories.WorkflowOutcome,
+            instance.Id,
+            cancellationToken: cancellationToken);
+    }
+
+    private async Task<Result<List<Guid>>> ResolveUsersAsync(
+        WorkflowAssigneeSpec spec,
+        WorkflowInstance instance,
+        CancellationToken cancellationToken)
+    {
+        switch (spec.Resolver)
+        {
+            case WorkflowResolverTypes.Initiator:
+                return Result.Success(new List<Guid> { instance.InitiatorId });
+
+            case WorkflowResolverTypes.SpecificUser:
+            {
+                var exists = await dbContext.AppUsers.AsNoTracking()
+                    .AnyAsync(u => u.Id == spec.UserId && u.IsActive, cancellationToken);
+                return exists
+                    ? Result.Success(new List<Guid> { spec.UserId!.Value })
+                    : Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverNoEligibleUser",
+                        $"User '{spec.UserId}' is not an active user."));
+            }
+
+            case WorkflowResolverTypes.Role:
+            {
+                var users = await dbContext.AppUsers.AsNoTracking()
+                    .Where(u => u.IsActive && u.Roles.Any(r => r.Name == spec.RoleName))
+                    .Select(u => u.Id)
+                    .ToListAsync(cancellationToken);
+                return users.Count > 0
+                    ? Result.Success(users)
+                    : Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverNoEligibleUser",
+                        $"No active user holds the role '{spec.RoleName}'."));
+            }
+
+            case WorkflowResolverTypes.ContextUser:
+            {
+                var context = ReadContext(instance);
+                if (!context.TryGetValue(spec.ContextKey!, out var rawUserId) || !Guid.TryParse(rawUserId, out var contextUserId))
+                    return Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverMissingContextUser",
+                        $"Context key '{spec.ContextKey}' does not contain a user id."));
+
+                var isActive = await dbContext.AppUsers.AsNoTracking()
+                    .AnyAsync(u => u.Id == contextUserId && u.IsActive, cancellationToken);
+                return isActive
+                    ? Result.Success(new List<Guid> { contextUserId })
+                    : Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverNoEligibleUser",
+                        $"User '{contextUserId}' from context key '{spec.ContextKey}' is not an active user."));
+            }
+
+            case WorkflowResolverTypes.DirectManager:
+            {
+                var context = ReadContext(instance);
+                var employeeKey = spec.ContextKey ?? "employeeId";
+                if (!context.TryGetValue(employeeKey, out var rawEmployeeId) || !Guid.TryParse(rawEmployeeId, out var employeeId))
+                    return Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverMissingContextUser",
+                        $"Context key '{employeeKey}' does not contain an employee id."));
+
+                var managerId = await dbContext.Employees.AsNoTracking()
+                    .Where(e => e.Id == employeeId)
+                    .Select(e => e.CurrentManagerId)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (managerId is null)
+                    return Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverNoEligibleUser",
+                        $"Employee '{employeeId}' has no current manager in the organization data."));
+
+                var managerUserId = await dbContext.Employees.AsNoTracking()
+                    .Where(e => e.Id == managerId && e.IsActive)
+                    .Select(e => e.AppUserId)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (managerUserId is null)
+                    return Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverNoEligibleUser",
+                        $"The manager of employee '{employeeId}' has no linked app user account."));
+
+                var managerActive = await dbContext.AppUsers.AsNoTracking()
+                    .AnyAsync(u => u.Id == managerUserId && u.IsActive, cancellationToken);
+                return managerActive
+                    ? Result.Success(new List<Guid> { managerUserId.Value })
+                    : Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverNoEligibleUser",
+                        $"The manager's app user account '{managerUserId}' is not active."));
+            }
+
+            default:
+                return Result.Failure<List<Guid>>(Error.Conflict(
+                    "Workflow.UnknownResolver", $"Resolver '{spec.Resolver}' is not supported."));
+        }
+    }
+
+    private Result<bool> EvaluateCondition(WorkflowInstance instance, WorkflowGraphStep step)
+    {
+        var condition = step.Condition!;
+        var context = ReadContext(instance);
+
+        // Missing keys are an explicit failure — ambiguous truthiness is prohibited (spec §14).
+        if (!context.TryGetValue(condition.Left, out var leftValue))
+            return Result.Failure<bool>(Error.Conflict(
+                "Workflow.MissingContextKey",
+                $"Condition step '{step.Key}' references context key '{condition.Left}' which was not supplied."));
+
+        var right = condition.Right;
+
+        if (decimal.TryParse(leftValue, out var leftNumber) && decimal.TryParse(right, out var rightNumber))
+        {
+            return condition.Op switch
+            {
+                "Eq" => Result.Success(leftNumber == rightNumber),
+                "Ne" => Result.Success(leftNumber != rightNumber),
+                "Gt" => Result.Success(leftNumber > rightNumber),
+                "Ge" => Result.Success(leftNumber >= rightNumber),
+                "Lt" => Result.Success(leftNumber < rightNumber),
+                "Le" => Result.Success(leftNumber <= rightNumber),
+                _ => UnsupportedOp(step.Key, condition.Op),
+            };
+        }
+
+        return condition.Op switch
+        {
+            "Eq" => Result.Success(string.Equals(leftValue, right, StringComparison.Ordinal)),
+            "Ne" => Result.Success(!string.Equals(leftValue, right, StringComparison.Ordinal)),
+            _ => Result.Failure<bool>(Error.Conflict(
+                "Workflow.NonNumericComparison",
+                $"Condition step '{step.Key}' uses op '{condition.Op}' but '{leftValue}' / '{right}' are not both numeric.")),
+        };
+    }
+
+    private static Result<bool> UnsupportedOp(string stepKey, string op) =>
+        Result.Failure<bool>(Error.Conflict("Workflow.UnsupportedConditionOp",
+            $"Condition step '{stepKey}' uses unsupported op '{op}'."));
+
+    private Result FailInstance(WorkflowInstance instance, string reason)
+    {
+        if (instance.IsActive)
+        {
+            instance.Fail(dateTimeProvider.UtcNow, reason);
+            Audit(instance, WorkflowAuditEventTypes.WorkflowFailed, details: reason);
+        }
+
+        return Result.Failure(Error.Conflict("Workflow.RuntimeFailure", reason));
+    }
+
+    private void Audit(
+        WorkflowInstance instance,
+        string eventType,
+        string? stepKey = null,
+        Guid? taskId = null,
+        Guid? actorId = null,
+        string? details = null)
+    {
+        dbContext.WorkflowAuditEvents.Add(WorkflowAuditEvent.Create(
+            instance.Id, eventType, instance.CorrelationId, dateTimeProvider.UtcNow,
+            stepKey, taskId, actorId, details));
+    }
+
+    private static Dictionary<string, string> ReadContext(WorkflowInstance instance)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<Dictionary<string, string>>(instance.ContextJson) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    private static string RenderTemplate(string template, Dictionary<string, string> context) =>
+        Regex.Replace(template, @"\{\{\s*(\w+)\s*\}\}", match =>
+            context.TryGetValue(match.Groups[1].Value, out var value) ? value : match.Value);
+}

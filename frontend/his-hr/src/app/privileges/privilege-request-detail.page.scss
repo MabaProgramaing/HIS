@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .contract-form {
@@ -80,10 +81,6 @@
   @include forms.field-label;
 }
 
-.contract-form__select {
-  @include forms.select-control;
-}
-
 .privilege-detail__list {
   display: flex;
   flex-direction: column;
@@ -113,66 +110,23 @@
 }
 
 .privilege-detail__empty {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
+  @include layout.empty-note;
 }
 
 .master-data-page__field {
   @include forms.field-label;
 }
 
-.master-data-page__select {
-  @include forms.select-control;
-}
-
 .master-data-page__form-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--gl-space-2);
-}
-
-.master-data-page__table-wrap {
-  overflow-x: auto;
-}
-
-.master-data-page__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
-
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3);
-    border-bottom: 1px solid var(--gl-color-border);
-    vertical-align: middle;
-  }
-
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-    white-space: nowrap;
-  }
+  @include layout.form-actions;
 }
 
 .master-data-page__actions-col {
-  text-align: right;
-  white-space: nowrap;
+  @include layout.actions-col;
 }
 
 .master-data-page__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
-  cursor: pointer;
-  white-space: nowrap;
-
-  input[type='checkbox'] {
-    accent-color: var(--gl-color-primary);
-    cursor: pointer;
-  }
+  @include layout.toggle-label;
 }
 
 .eval-page__row {

@@ -1,16 +1,18 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { BIOLOGICAL_SEX_OPTIONS, BLOOD_TYPE_OPTIONS, BiologicalSex, BloodType } from './patient.models';
+import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
+import { BIOLOGICAL_SEX_OPTIONS, BLOOD_TYPE_OPTIONS, BiologicalSex, BloodType, PATIENT_CONFIDENTIALITY_LEVEL_OPTIONS, PatientConfidentialityLevel } from './patient.models';
 import { PatientService } from './patient.service';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 
 @Component({
   selector: 'his-emr-patient-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, EmrNavComponent],
+  imports: [InputTextModule, AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, EmrNavComponent, SelectModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,29 +30,34 @@ import { EmrNavComponent } from '../shared/emr-nav.component';
           @if (!isEditMode()) {
             <label class="patient-form__field">
               Date of Birth
-              <input type="date" formControlName="dateOfBirth" />
+              <input pInputText type="date" formControlName="dateOfBirth" />
             </label>
           }
 
-          <label class="patient-form__field">
+          <label class="patient-form__field" for="patient-form-biological-sex">
             Biological Sex
-            <select formControlName="biologicalSex">
-              @for (option of biologicalSexOptions; track option) {
-                <option [ngValue]="option">{{ option }}</option>
-              }
-            </select>
+            <p-select inputId="patient-form-biological-sex" formControlName="biologicalSex" [options]="biologicalSexOptions" />
           </label>
 
           <gl-input label="Gender" formControlName="gender" />
 
-          <label class="patient-form__field">
+          <label class="patient-form__field" for="patient-form-blood-type">
             Blood Type
-            <select formControlName="bloodType">
-              @for (option of bloodTypeOptions; track option) {
-                <option [ngValue]="option">{{ option }}</option>
-              }
-            </select>
+            <p-select inputId="patient-form-blood-type" formControlName="bloodType" [options]="bloodTypeOptions" />
           </label>
+
+          @if (isEditMode()) {
+            <label class="patient-form__field" for="patient-form-confidentiality">
+              Confidentiality Level
+              <p-select
+                inputId="patient-form-confidentiality"
+                [ngModel]="confidentialityLevel()"
+                (ngModelChange)="confidentialityLevel.set($event)"
+                [ngModelOptions]="{ standalone: true }"
+                [options]="confidentialityOptions"
+              />
+            </label>
+          }
 
           <gl-input label="Phone Number" formControlName="phoneNumber" />
           <gl-input label="Email" formControlName="email" />
@@ -79,6 +86,9 @@ export class PatientFormPage {
 
   protected readonly biologicalSexOptions = BIOLOGICAL_SEX_OPTIONS;
   protected readonly bloodTypeOptions = BLOOD_TYPE_OPTIONS;
+  protected readonly confidentialityOptions = PATIENT_CONFIDENTIALITY_LEVEL_OPTIONS;
+  protected readonly confidentialityLevel = signal<PatientConfidentialityLevel>('Normal');
+  private originalConfidentialityLevel: PatientConfidentialityLevel = 'Normal';
 
   private patientId: string | null = null;
 
@@ -120,6 +130,8 @@ export class PatientFormPage {
           city: patient.city ?? '',
           nationalId: patient.nationalId ?? '',
         });
+        this.confidentialityLevel.set(patient.confidentialityLevel);
+        this.originalConfidentialityLevel = patient.confidentialityLevel;
       });
     }
   }
@@ -165,6 +177,13 @@ export class PatientFormPage {
           city: value.city || null,
           nationalId: value.nationalId || null,
         });
+
+    if (this.isEditMode() && this.confidentialityLevel() !== this.originalConfidentialityLevel) {
+      this.patientService.classifyConfidentiality(this.patientId as string, this.confidentialityLevel()).subscribe({
+        next: () => this.toastService.success('Confidentiality level updated.'),
+        error: () => this.toastService.error('Failed to update the confidentiality level.'),
+      });
+    }
 
     request$.subscribe({
       next: (result) => {

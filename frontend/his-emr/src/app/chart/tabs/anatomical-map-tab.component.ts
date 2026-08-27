@@ -1,0 +1,312 @@
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
+import { TableModule } from 'primeng/table';
+import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AnatomicalStructure } from '../../anatomical-structures/anatomical-structure.models';
+import { AnatomicalStructureService } from '../../anatomical-structures/anatomical-structure.service';
+import {
+  AnatomicalFinding,
+  FINDING_CATEGORY_OPTIONS,
+  FINDING_SEVERITY_OPTIONS,
+  FINDING_VERIFICATION_STATUS_OPTIONS,
+  FindingCategory,
+  FindingSeverity,
+  FindingVerificationStatus,
+  Laterality,
+} from '../../anatomical-findings/anatomical-finding.models';
+import { AnatomicalFindingService } from '../../anatomical-findings/anatomical-finding.service';
+import { AnatomicalAnnotation } from '../../anatomical-annotations/anatomical-annotation.models';
+import { AnatomicalAnnotationService } from '../../anatomical-annotations/anatomical-annotation.service';
+import { BodyMapComponent } from '../body-map/body-map.component';
+import { BodyRegion } from '../body-map/body-map.models';
+
+/**
+ * v1 simplified body map (blueprint §6): AnteriorBody/PosteriorBody only. The structure
+ * dropdown is the universal fallback covering the full catalog, including internal organs that
+ * have no honest clickable position on the schematic silhouette (liver, heart, brain, etc.).
+ */
+@Component({
+  selector: 'his-emr-anatomical-map-tab',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule],
+  template: `
+    <div class="anatomical-map-tab">
+      <section class="anatomical-map-tab__map">
+        <div class="anatomical-map-tab__view-toggle">
+          <gl-button
+            [variant]="view() === 'AnteriorBody' ? 'primary' : 'secondary'"
+            (pressed)="setView('AnteriorBody')"
+          >
+            Front
+          </gl-button>
+          <gl-button
+            [variant]="view() === 'PosteriorBody' ? 'primary' : 'secondary'"
+            (pressed)="setView('PosteriorBody')"
+          >
+            Back
+          </gl-button>
+        </div>
+
+        <his-emr-body-map
+          [view]="view()"
+          [annotations]="annotations()"
+          [findingStructureCodes]="findingStructureCodes()"
+          [selectedRegion]="selectedRegion()"
+          (regionSelected)="onRegionSelected($event)"
+        />
+
+        <label class="anatomical-map-tab__field" for="anatomical-map-tab-structure-picker">
+          Or search the full structure list
+          <p-select
+            inputId="anatomical-map-tab-structure-picker"
+            [options]="structureOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="structurePickerValue()"
+            (ngModelChange)="onStructurePicked($event)"
+            placeholder="Select structure..."
+          />
+        </label>
+      </section>
+
+      <section class="anatomical-map-tab__detail">
+        @if (selectedStructureId()) {
+          <h2>Record Finding — {{ selectedStructureName() }}</h2>
+          <form [formGroup]="form" (ngSubmit)="recordFinding()">
+            @if (selectedStructureSupportsLaterality()) {
+              <label class="anatomical-map-tab__field" for="anatomical-map-tab-laterality">
+                Laterality
+                <p-select inputId="anatomical-map-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
+              </label>
+            }
+
+            <label class="anatomical-map-tab__field" for="anatomical-map-tab-category">
+              Category
+              <p-select inputId="anatomical-map-tab-category" formControlName="findingCategory" [options]="categoryOptions" />
+            </label>
+
+            <gl-input label="Finding Type" formControlName="findingType" />
+            <gl-input label="Description" formControlName="description" />
+
+            <label class="anatomical-map-tab__field" for="anatomical-map-tab-severity">
+              Severity
+              <p-select inputId="anatomical-map-tab-severity" formControlName="severity" [options]="severityOptions" />
+            </label>
+
+            <label class="anatomical-map-tab__field" for="anatomical-map-tab-verification">
+              Verification
+              <p-select inputId="anatomical-map-tab-verification" formControlName="verificationStatus" [options]="verificationOptions" />
+            </label>
+
+            <label class="anatomical-map-tab__field">
+              Onset Date
+              <input pInputText type="date" formControlName="onsetDate" />
+            </label>
+
+            <gl-input label="Clinician Notes" formControlName="clinicianNotes" />
+
+            <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="recordFinding()">
+              Record Finding
+            </gl-button>
+          </form>
+        } @else {
+          <p class="anatomical-map-tab__empty">Click a region on the body map, or search the structure list, to record a finding.</p>
+        }
+
+        <h2>Findings</h2>
+        @if (loadingFindings()) {
+          <p>Loading...</p>
+        } @else if (findings().length === 0) {
+          <p class="anatomical-map-tab__empty">No anatomical findings recorded.</p>
+        } @else {
+          <p-table [value]="findings()">
+            <ng-template #header>
+              <tr><th>Structure</th><th>Side</th><th>Type</th><th>Severity</th><th>Status</th></tr>
+            </ng-template>
+            <ng-template #body let-finding>
+              <tr>
+                <td>{{ finding.anatomicalStructureName }}</td>
+                <td>{{ finding.laterality }}</td>
+                <td>{{ finding.findingType }}</td>
+                <td>{{ finding.severity }}</td>
+                <td>{{ finding.clinicalStatus }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+      </section>
+    </div>
+  `,
+})
+export class AnatomicalMapTabComponent implements OnInit {
+  @Input({ required: true }) patientId!: string;
+
+  private readonly structureService = inject(AnatomicalStructureService);
+  private readonly findingService = inject(AnatomicalFindingService);
+  private readonly annotationService = inject(AnatomicalAnnotationService);
+  private readonly toastService = inject(ToastService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly view = signal<'AnteriorBody' | 'PosteriorBody'>('AnteriorBody');
+  protected readonly structures = signal<AnatomicalStructure[]>([]);
+  protected readonly findings = signal<AnatomicalFinding[]>([]);
+  protected readonly annotations = signal<AnatomicalAnnotation[]>([]);
+  protected readonly loadingFindings = signal(false);
+  protected readonly recording = signal(false);
+
+  protected readonly selectedRegion = signal<BodyRegion | null>(null);
+  protected readonly selectedStructureId = signal<string | null>(null);
+
+  protected readonly categoryOptions = FINDING_CATEGORY_OPTIONS;
+  protected readonly severityOptions = FINDING_SEVERITY_OPTIONS;
+  protected readonly verificationOptions = FINDING_VERIFICATION_STATUS_OPTIONS;
+  protected readonly lateralityOptions: Laterality[] = ['Left', 'Right', 'Bilateral'];
+
+  protected readonly structurePickerValue = signal<string | null>(null);
+  protected readonly structureOptions = computed(() =>
+    this.structures().map((structure) => ({ label: structure.displayName, value: structure.id })),
+  );
+
+  protected readonly form = this.formBuilder.nonNullable.group({
+    laterality: ['NotApplicable' as Laterality, Validators.required],
+    findingCategory: ['Symptom' as FindingCategory, Validators.required],
+    findingType: ['', Validators.required],
+    description: ['', Validators.required],
+    severity: ['Unknown' as FindingSeverity, Validators.required],
+    verificationStatus: ['Unconfirmed' as FindingVerificationStatus, Validators.required],
+    onsetDate: [''],
+    clinicianNotes: [''],
+  });
+
+  protected findingStructureCodes(): Set<string> {
+    const structureCodeById = new Map(this.structures().map((s) => [s.id, s.code]));
+    const codes = this.findings()
+      .map((f) => structureCodeById.get(f.anatomicalStructureId))
+      .filter((code): code is string => code !== undefined);
+
+    return new Set(codes);
+  }
+
+  protected selectedStructureName(): string {
+    return this.structures().find((s) => s.id === this.selectedStructureId())?.displayName ?? '';
+  }
+
+  protected selectedStructureSupportsLaterality(): boolean {
+    return this.structures().find((s) => s.id === this.selectedStructureId())?.supportsLaterality ?? false;
+  }
+
+  ngOnInit(): void {
+    this.structureService.list().subscribe((structures) => this.structures.set(structures));
+    this.loadFindings();
+    this.loadAnnotations();
+  }
+
+  protected setView(view: 'AnteriorBody' | 'PosteriorBody'): void {
+    this.view.set(view);
+    this.selectedRegion.set(null);
+    this.loadAnnotations();
+  }
+
+  protected onRegionSelected(region: BodyRegion): void {
+    this.selectedRegion.set(region);
+    this.structurePickerValue.set(null);
+
+    const structure = this.structures().find((s) => s.code === region.code);
+
+    if (!structure) {
+      this.toastService.error(`No catalog entry found for "${region.code}" — the seed catalog may be out of date.`);
+      return;
+    }
+
+    this.selectedStructureId.set(structure.id);
+    this.form.patchValue({ laterality: region.laterality });
+  }
+
+  protected onStructurePicked(structureId: string | null): void {
+    if (!structureId) {
+      return;
+    }
+
+    this.structurePickerValue.set(structureId);
+    this.selectedRegion.set(null);
+    this.selectedStructureId.set(structureId);
+    this.form.patchValue({ laterality: 'NotApplicable' });
+  }
+
+  protected recordFinding(): void {
+    const structureId = this.selectedStructureId();
+
+    if (!structureId || this.form.invalid) {
+      return;
+    }
+
+    const value = this.form.getRawValue();
+    this.recording.set(true);
+
+    this.findingService
+      .record({
+        patientId: this.patientId,
+        anatomicalStructureId: structureId,
+        laterality: value.laterality,
+        findingCategory: value.findingCategory,
+        findingType: value.findingType,
+        description: value.description,
+        severity: value.severity,
+        verificationStatus: value.verificationStatus,
+        encounterId: null,
+        position: null,
+        surface: null,
+        depth: null,
+        clinicianNotes: value.clinicianNotes || null,
+        codeSystem: null,
+        code: null,
+        codeDisplay: null,
+        onsetDate: value.onsetDate || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Anatomical finding recorded.');
+          this.form.reset({
+            laterality: 'NotApplicable',
+            findingCategory: 'Symptom',
+            findingType: '',
+            description: '',
+            severity: 'Unknown',
+            verificationStatus: 'Unconfirmed',
+            onsetDate: '',
+            clinicianNotes: '',
+          });
+          this.recording.set(false);
+          this.loadFindings();
+        },
+        error: () => {
+          this.toastService.error('Failed to record anatomical finding.');
+          this.recording.set(false);
+        },
+      });
+  }
+
+  private loadFindings(): void {
+    this.loadingFindings.set(true);
+
+    this.findingService.listForPatient(this.patientId).subscribe({
+      next: (findings) => {
+        this.findings.set(findings);
+        this.loadingFindings.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to load anatomical findings.');
+        this.loadingFindings.set(false);
+      },
+    });
+  }
+
+  private loadAnnotations(): void {
+    this.annotationService.listForView(this.patientId, this.view()).subscribe({
+      next: (annotations) => this.annotations.set(annotations),
+      error: () => this.toastService.error('Failed to load body map annotations.'),
+    });
+  }
+}

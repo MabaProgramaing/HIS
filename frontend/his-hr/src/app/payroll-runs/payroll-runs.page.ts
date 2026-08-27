@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -11,7 +13,7 @@ import { PayrollRunService } from './payroll-runs.service';
 @Component({
   selector: 'his-hr-payroll-runs-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,23 +30,30 @@ import { PayrollRunService } from './payroll-runs.service';
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <gl-input label="Payroll Run Number" formControlName="payrollRunNumber" [required]="true" placeholder="e.g. PR-2026-08" />
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="run-facility">
                 Facility (blank = all facilities)
-                <select class="master-data-page__select" formControlName="facilityId">
-                  <option [ngValue]="null">All facilities</option>
-                  @for (f of facilities(); track f.id) {
-                    <option [ngValue]="f.id">{{ f.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="run-facility"
+                  formControlName="facilityId"
+                  [options]="facilities()"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="All facilities"
+                  [showClear]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="run-type">
                 Run Type <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="runType">
-                  @for (t of runTypes; track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="run-type"
+                  formControlName="runType"
+                  [options]="runTypes"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
 
               <div class="eval-page__row">
@@ -52,14 +61,18 @@ import { PayrollRunService } from './payroll-runs.service';
                 <gl-input label="Pay Period End" type="date" placeholder="YYYY-MM-DD" formControlName="payPeriodEnd" [required]="true" />
               </div>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="run-adjusts">
                 Adjusts Payroll Run (optional)
-                <select class="master-data-page__select" formControlName="adjustsPayrollRunId">
-                  <option [ngValue]="null">None</option>
-                  @for (r of runs(); track r.id) {
-                    <option [ngValue]="r.id">{{ r.payrollRunNumber }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="run-adjusts"
+                  formControlName="adjustsPayrollRunId"
+                  [options]="runs()"
+                  optionLabel="payrollRunNumber"
+                  optionValue="id"
+                  placeholder="None"
+                  [showClear]="true"
+                  fluid
+                />
               </label>
 
               <div class="master-data-page__form-actions">
@@ -71,34 +84,29 @@ import { PayrollRunService } from './payroll-runs.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Runs</h2>
 
-            @if (runs().length === 0) {
-              <p class="master-data-page__empty">No payroll runs yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Run Number</th>
-                      <th>Facility</th>
-                      <th>Type</th>
-                      <th>Period</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (r of runs(); track r.id) {
-                      <tr (click)="open(r)" class="master-data-page__row">
-                        <td class="master-data-page__code">{{ r.payrollRunNumber }}</td>
-                        <td>{{ r.facilityName ?? 'All facilities' }}</td>
-                        <td>{{ r.runType }}</td>
-                        <td>{{ r.payPeriodStart }} – {{ r.payPeriodEnd }}</td>
-                        <td>{{ r.status }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="runs()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Run Number</th>
+                  <th>Facility</th>
+                  <th>Type</th>
+                  <th>Period</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-r>
+                <tr (click)="open(r)" class="master-data-page__row">
+                  <td class="master-data-page__code">{{ r.payrollRunNumber }}</td>
+                  <td>{{ r.facilityName ?? 'All facilities' }}</td>
+                  <td>{{ r.runType }}</td>
+                  <td>{{ r.payPeriodStart }} – {{ r.payPeriodEnd }}</td>
+                  <td>{{ r.status }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="master-data-page__empty">No payroll runs yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -113,7 +121,7 @@ export class PayrollRunsPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly runTypes = PAYROLL_RUN_TYPES;
+  protected readonly runTypes = [...PAYROLL_RUN_TYPES];
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly runs = signal<PayrollRun[]>([]);
   protected readonly creating = signal(false);

@@ -1,6 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -14,7 +19,19 @@ type ShiftsTab = 'templates' | 'assignments';
 @Component({
   selector: 'his-hr-shifts-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    TableModule,
+    TabsModule,
+    TagModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,14 +41,12 @@ type ShiftsTab = 'templates' | 'assignments';
       <div class="master-data-page">
         <h1>Shift Management</h1>
 
-        <div class="master-data-page__tabs" role="tablist">
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'templates'" (click)="activeTab.set('templates')">
-            Shift Templates
-          </button>
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'assignments'" (click)="activeTab.set('assignments')">
-            Employee Assignments
-          </button>
-        </div>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+          <p-tablist>
+            <p-tab value="templates">Shift Templates</p-tab>
+            <p-tab value="assignments">Employee Assignments</p-tab>
+          </p-tablist>
+        </p-tabs>
 
         @if (activeTab() === 'templates') {
           <div class="master-data-page__grid">
@@ -39,31 +54,37 @@ type ShiftsTab = 'templates' | 'assignments';
               <h2 class="master-data-page__card-title">New Shift</h2>
 
               <form [formGroup]="shiftForm" (ngSubmit)="createShift()" class="master-data-page__form">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="shift-facility">
                   Facility <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="facilityId">
-                    <option [ngValue]="null">Select facility...</option>
-                    @for (f of facilities(); track f.id) {
-                      <option [ngValue]="f.id">{{ f.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="shift-facility"
+                    formControlName="facilityId"
+                    [options]="facilities()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="Select facility..."
+                    fluid
+                  />
                 </label>
                 <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. DAY-8" />
                 <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. Day Shift" />
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="shift-type">
                   Type <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="type">
-                    @for (t of types; track t.value) {
-                      <option [ngValue]="t.value">{{ t.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="shift-type"
+                    formControlName="type"
+                    [options]="types"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
                 <div class="eval-page__row">
                   <gl-input label="Start Time" type="text" placeholder="HH:mm:ss" formControlName="startTime" [required]="true" />
                   <gl-input label="End Time" type="text" placeholder="HH:mm:ss" formControlName="endTime" [required]="true" />
                 </div>
-                <label class="master-data-page__field">
-                  <input type="checkbox" formControlName="crossesMidnight" />
+                <label class="master-data-page__field" for="shift-crosses-midnight">
+                  <p-checkbox inputId="shift-crosses-midnight" [binary]="true" formControlName="crossesMidnight" />
                   Crosses midnight
                 </label>
                 <div class="eval-page__row">
@@ -79,23 +100,31 @@ type ShiftsTab = 'templates' | 'assignments';
                   <gl-input label="Night Window End" type="text" placeholder="HH:mm:ss (optional)" formControlName="nightWindowEnd" />
                 </div>
                 <div class="eval-page__row">
-                  <label class="master-data-page__field">
+                  <label class="master-data-page__field" for="shift-weekend-day1">
                     Weekend Day 1
-                    <select class="master-data-page__select" formControlName="weekendDay1">
-                      <option [ngValue]="null">— (none)</option>
-                      @for (d of weekdays; track d.value) {
-                        <option [ngValue]="d.value">{{ d.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="shift-weekend-day1"
+                      formControlName="weekendDay1"
+                      [options]="weekdays"
+                      optionLabel="label"
+                      optionValue="value"
+                      placeholder="— (none)"
+                      [showClear]="true"
+                      fluid
+                    />
                   </label>
-                  <label class="master-data-page__field">
+                  <label class="master-data-page__field" for="shift-weekend-day2">
                     Weekend Day 2
-                    <select class="master-data-page__select" formControlName="weekendDay2">
-                      <option [ngValue]="null">— (none)</option>
-                      @for (d of weekdays; track d.value) {
-                        <option [ngValue]="d.value">{{ d.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="shift-weekend-day2"
+                      formControlName="weekendDay2"
+                      [options]="weekdays"
+                      optionLabel="label"
+                      optionValue="value"
+                      placeholder="— (none)"
+                      [showClear]="true"
+                      fluid
+                    />
                   </label>
                 </div>
                 <div class="master-data-page__form-actions">
@@ -107,99 +136,106 @@ type ShiftsTab = 'templates' | 'assignments';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Shifts</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveShifts()" (change)="toggleShowInactiveShifts()" />
+                <label class="master-data-page__toggle" for="shifts-show-inactive">
+                  <p-checkbox
+                    inputId="shifts-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactiveShifts()"
+                    (onChange)="toggleShowInactiveShifts()"
+                  />
                   Show inactive
                 </label>
               </div>
 
-              @if (shifts().length === 0) {
-                <p class="master-data-page__empty">No shifts defined yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Code</th>
-                        <th>Name</th>
-                        <th>Facility</th>
-                        <th>Hours</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (s of shifts(); track s.id) {
-                        <tr>
-                          <td class="master-data-page__code">{{ s.code }}</td>
-                          <td>{{ s.name }}</td>
-                          <td>{{ s.facilityName }}</td>
-                          <td>{{ s.startTime.substring(0, 5) }}–{{ s.endTime.substring(0, 5) }}</td>
-                          <td>{{ s.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleShiftActive(s)">
-                              {{ s.isActive ? 'Deactivate' : 'Activate' }}
-                            </gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="shifts()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Facility</th>
+                    <th>Hours</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-s>
+                  <tr>
+                    <td class="master-data-page__code">{{ s.code }}</td>
+                    <td>{{ s.name }}</td>
+                    <td>{{ s.facilityName }}</td>
+                    <td>{{ s.startTime.substring(0, 5) }}–{{ s.endTime.substring(0, 5) }}</td>
+                    <td><p-tag [severity]="s.isActive ? 'success' : 'secondary'" [value]="s.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="toggleShiftActive(s)">
+                        {{ s.isActive ? 'Deactivate' : 'Activate' }}
+                      </gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="6" class="master-data-page__empty">No shifts defined yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
 
         @if (activeTab() === 'assignments') {
-          <label class="master-data-page__field">
+          <label class="master-data-page__field" for="shift-assignment-employee">
             Employee
-            <select class="master-data-page__select" [ngModel]="selectedEmployeeId()" (ngModelChange)="onEmployeeChange($event)" [ngModelOptions]="{ standalone: true }">
-              <option [ngValue]="null">Select an employee...</option>
-              @for (e of employees(); track e.id) {
-                <option [ngValue]="e.id">{{ e.fullName }}</option>
-              }
-            </select>
+            <p-select
+              inputId="shift-assignment-employee"
+              [options]="employees()"
+              optionLabel="fullName"
+              optionValue="id"
+              [ngModel]="selectedEmployeeId()"
+              (ngModelChange)="onEmployeeChange($event)"
+              [ngModelOptions]="{ standalone: true }"
+              placeholder="Select an employee..."
+              [showClear]="true"
+              [filter]="true"
+              fluid
+            />
           </label>
 
           @if (selectedEmployeeId()) {
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">Assignment History</h2>
 
-              @if (assignments().length === 0) {
-                <p class="master-data-page__empty">No shift assignments yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Shift</th>
-                        <th>Effective From</th>
-                        <th>Effective To</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (a of assignments(); track a.id) {
-                        <tr>
-                          <td>{{ a.shiftCode }} — {{ a.shiftName }}</td>
-                          <td>{{ a.effectiveFrom }}</td>
-                          <td>{{ a.effectiveTo ?? '— (ongoing)' }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="assignments()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Shift</th>
+                    <th>Effective From</th>
+                    <th>Effective To</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-a>
+                  <tr>
+                    <td>{{ a.shiftCode }} — {{ a.shiftName }}</td>
+                    <td>{{ a.effectiveFrom }}</td>
+                    <td>{{ a.effectiveTo ?? '— (ongoing)' }}</td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="3" class="master-data-page__empty">No shift assignments yet.</td></tr>
+                </ng-template>
+              </p-table>
 
               <div class="eval-page__row">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="shift-assignment-shift">
                   Shift
-                  <select class="master-data-page__select" [(ngModel)]="assignShiftIdInput" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select shift...</option>
-                    @for (s of activeShifts(); track s.id) {
-                      <option [ngValue]="s.id">{{ s.code }} — {{ s.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="shift-assignment-shift"
+                    [(ngModel)]="assignShiftIdInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [options]="activeShiftOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select shift..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Effective From" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="assignEffectiveFromInput" [ngModelOptions]="{ standalone: true }" />
               </div>
@@ -223,12 +259,17 @@ export class ShiftsPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly types = SHIFT_TYPES;
-  protected readonly weekdays = WEEKDAYS;
+  protected readonly types = [...SHIFT_TYPES];
+  protected readonly weekdays = [...WEEKDAYS];
   protected readonly activeTab = signal<ShiftsTab>('templates');
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly shifts = signal<Shift[]>([]);
+  protected readonly activeShiftOptions = computed(() =>
+    this.shifts()
+      .filter((s) => s.isActive)
+      .map((s) => ({ label: `${s.code} — ${s.name}`, value: s.id })),
+  );
   protected readonly assignments = signal<EmployeeShiftAssignment[]>([]);
   protected readonly selectedEmployeeId = signal<string | null>(null);
   protected readonly showInactiveShifts = signal(false);
@@ -256,8 +297,10 @@ export class ShiftsPage {
     weekendDay2: [null as number | null],
   });
 
-  protected get activeShifts(): () => Shift[] {
-    return () => this.shifts().filter((s) => s.isActive);
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as ShiftsTab);
+    }
   }
 
   constructor() {
@@ -331,7 +374,8 @@ export class ShiftsPage {
     });
   }
 
-  protected onEmployeeChange(employeeId: string | null): void {
+  protected onEmployeeChange(employeeId: string | null | undefined): void {
+    employeeId = employeeId ?? null;
     this.selectedEmployeeId.set(employeeId);
     this.assignShiftIdInput = null;
     this.assignEffectiveFromInput = '';

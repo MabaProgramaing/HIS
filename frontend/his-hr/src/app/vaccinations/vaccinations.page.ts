@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +15,7 @@ type VaccinationsTab = 'all' | 'expiring';
 @Component({
   selector: 'his-hr-vaccinations-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, TabsModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -27,14 +30,18 @@ type VaccinationsTab = 'all' | 'expiring';
             <h2 class="master-data-page__card-title">New Vaccination Record</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="vaccination-employee-id">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="vaccination-employee-id"
+                  formControlName="employeeId"
+                  [options]="employeeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
               <gl-input label="Vaccine Name" formControlName="vaccineName" [required]="true" />
@@ -58,25 +65,30 @@ type VaccinationsTab = 'all' | 'expiring';
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
               <h2 class="master-data-page__card-title">Records</h2>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="vaccination-employee-filter-id">
                 Filter by Employee
-                <select class="master-data-page__select" [(ngModel)]="employeeFilterId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="loadRecords()">
-                  <option [ngValue]="null">All employees</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="vaccination-employee-filter-id"
+                  [(ngModel)]="employeeFilterId"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="loadRecords()"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="All employees"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
             </div>
 
-            <div class="master-data-page__tabs" role="tablist">
-              <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'all'" (click)="setTab('all')">
-                All Records
-              </button>
-              <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'expiring'" (click)="setTab('expiring')">
-                Expiring Boosters
-              </button>
-            </div>
+            <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+              <p-tablist>
+                <p-tab value="all">All Records</p-tab>
+                <p-tab value="expiring">Expiring Boosters</p-tab>
+              </p-tablist>
+            </p-tabs>
 
             @if (activeTab() === 'expiring') {
               <div class="eval-page__row">
@@ -84,58 +96,57 @@ type VaccinationsTab = 'all' | 'expiring';
               </div>
             }
 
-            @if (records().length === 0) {
-              <p class="master-data-page__empty">No vaccination records found.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Vaccine</th>
-                      <th>Dose</th>
-                      <th>Administered</th>
-                      <th>Titer Result</th>
-                      <th>Immunity</th>
-                      <th>Booster Due</th>
-                      <th class="master-data-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (r of records(); track r.id) {
-                      <tr>
-                        <td>{{ r.employeeName }}</td>
-                        <td>{{ r.vaccineName }}</td>
-                        <td>{{ r.doseNumber }}</td>
-                        <td>{{ r.dateAdministered }}</td>
-                        <td>{{ r.titerResult ?? '—' }}</td>
-                        <td>{{ r.immunityStatus ?? '—' }}</td>
-                        <td>{{ r.boosterDueDate ?? '—' }}</td>
-                        <td class="master-data-page__actions-col">
-                          @if (editingId() === r.id) {
-                            <div class="contract-form__row">
-                              <gl-input label="Titer Result" [(ngModel)]="titerResultInput" [ngModelOptions]="{ standalone: true }" />
-                              <label class="master-data-page__field">
-                                Immunity Status
-                                <select class="master-data-page__select" [(ngModel)]="immunityStatusInput" [ngModelOptions]="{ standalone: true }">
-                                  @for (s of immunityStatuses; track s.value) {
-                                    <option [ngValue]="s.value">{{ s.label }}</option>
-                                  }
-                                </select>
-                              </label>
-                              <gl-button [loading]="savingTiterResult()" [disabled]="!titerResultInput" (pressed)="saveTiterResult(r)">Save</gl-button>
-                              <gl-button variant="secondary" (pressed)="cancelEdit()">Cancel</gl-button>
-                            </div>
-                          } @else {
-                            <gl-button variant="ghost" (pressed)="startEdit(r)">Record Titer Result</gl-button>
-                          }
-                        </td>
-                      </tr>
+            <p-table [value]="records()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Vaccine</th>
+                  <th>Dose</th>
+                  <th>Administered</th>
+                  <th>Titer Result</th>
+                  <th>Immunity</th>
+                  <th>Booster Due</th>
+                  <th class="master-data-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-r>
+                <tr>
+                  <td>{{ r.employeeName }}</td>
+                  <td>{{ r.vaccineName }}</td>
+                  <td>{{ r.doseNumber }}</td>
+                  <td>{{ r.dateAdministered }}</td>
+                  <td>{{ r.titerResult ?? '—' }}</td>
+                  <td>{{ r.immunityStatus ?? '—' }}</td>
+                  <td>{{ r.boosterDueDate ?? '—' }}</td>
+                  <td class="master-data-page__actions-col">
+                    @if (editingId() === r.id) {
+                      <div class="contract-form__row">
+                        <gl-input label="Titer Result" [(ngModel)]="titerResultInput" [ngModelOptions]="{ standalone: true }" />
+                        <label class="master-data-page__field" for="vaccination-immunity-status-input">
+                          Immunity Status
+                          <p-select
+                            inputId="vaccination-immunity-status-input"
+                            [(ngModel)]="immunityStatusInput"
+                            [ngModelOptions]="{ standalone: true }"
+                            [options]="immunityStatuses"
+                            optionLabel="label"
+                            optionValue="value"
+                            fluid
+                          />
+                        </label>
+                        <gl-button [loading]="savingTiterResult()" [disabled]="!titerResultInput" (pressed)="saveTiterResult(r)">Save</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelEdit()">Cancel</gl-button>
+                      </div>
+                    } @else {
+                      <gl-button variant="ghost" (pressed)="startEdit(r)">Record Titer Result</gl-button>
                     }
-                  </tbody>
-                </table>
-              </div>
-            }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="8" class="master-data-page__empty">No vaccination records found.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -149,8 +160,9 @@ export class VaccinationsPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly immunityStatuses = IMMUNITY_STATUSES;
+  protected readonly immunityStatuses = [...IMMUNITY_STATUSES];
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly records = signal<VaccinationRecord[]>([]);
   protected readonly creating = signal(false);
   protected readonly activeTab = signal<VaccinationsTab>('all');
@@ -176,6 +188,12 @@ export class VaccinationsPage {
   constructor() {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadRecords();
+  }
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.setTab(value as VaccinationsTab);
+    }
   }
 
   protected setTab(tab: VaccinationsTab): void {

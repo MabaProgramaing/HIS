@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .probation-detail {
@@ -37,14 +38,11 @@
 }
 
 .probation-detail__card-title {
-  margin: 0;
-  font-size: var(--gl-font-size-lg);
-  font-weight: 700;
+  @include layout.card-title;
 }
 
 .probation-detail__empty {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
+  @include layout.empty-note;
 }
 
 .probation-detail__reviews {
@@ -88,27 +86,15 @@
 }
 
 .probation-detail__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .probation-detail__row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--gl-space-4);
-
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-  }
+  @include layout.form-row;
 }
 
 .probation-detail__field {
   @include forms.field-label;
-}
-
-.probation-detail__select {
-  @include forms.select-control;
 }
 
 .probation-detail__required {

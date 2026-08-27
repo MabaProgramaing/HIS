@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -11,7 +13,7 @@ import { PerformanceImprovementPlanService } from './performance-improvement-pla
 @Component({
   selector: 'his-hr-performance-improvement-plans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,34 +28,47 @@ import { PerformanceImprovementPlanService } from './performance-improvement-pla
             <h2 class="master-data-page__card-title">New Improvement Plan</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="pip-employee-id">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="pip-employee-id"
+                  formControlName="employeeId"
+                  [options]="employeeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="pip-manager-id">
                 Manager <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="managerId">
-                  <option [ngValue]="null">Select manager...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="pip-manager-id"
+                  formControlName="managerId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select manager..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="pip-hr-representative-id">
                 HR Representative (optional)
-                <select class="master-data-page__select" formControlName="hrRepresentativeId">
-                  <option [ngValue]="null">— (none)</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="pip-hr-representative-id"
+                  formControlName="hrRepresentativeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="— (none)"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
               <gl-input label="Issue" formControlName="issue" [required]="true" />
@@ -74,34 +89,29 @@ import { PerformanceImprovementPlanService } from './performance-improvement-pla
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Plans</h2>
 
-            @if (plans().length === 0) {
-              <p class="master-data-page__empty">No improvement plans yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Manager</th>
-                      <th>Issue</th>
-                      <th>Period</th>
-                      <th>Outcome</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (p of plans(); track p.id) {
-                      <tr (click)="open(p)" class="master-data-page__row">
-                        <td>{{ p.employeeName }}</td>
-                        <td>{{ p.managerName }}</td>
-                        <td>{{ p.issue }}</td>
-                        <td>{{ p.startDate }} – {{ p.endDate }}</td>
-                        <td>{{ p.outcome }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="plans()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Manager</th>
+                  <th>Issue</th>
+                  <th>Period</th>
+                  <th>Outcome</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-p>
+                <tr (click)="open(p)" class="master-data-page__row">
+                  <td>{{ p.employeeName }}</td>
+                  <td>{{ p.managerName }}</td>
+                  <td>{{ p.issue }}</td>
+                  <td>{{ p.startDate }} – {{ p.endDate }}</td>
+                  <td>{{ p.outcome }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="master-data-page__empty">No improvement plans yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -117,6 +127,7 @@ export class PerformanceImprovementPlansPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly plans = signal<PerformanceImprovementPlan[]>([]);
   protected readonly creating = signal(false);
 

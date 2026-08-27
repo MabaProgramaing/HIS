@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .master-data-page {
@@ -35,59 +36,23 @@
 }
 
 .master-data-page__card-title {
-  margin: 0;
-  font-size: var(--gl-font-size-lg);
-  font-weight: 700;
+  @include layout.card-title;
 }
 
 .master-data-page__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .master-data-page__form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--gl-space-3);
-  margin-top: var(--gl-space-2);
+  @include layout.form-actions;
 }
 
 .master-data-page__field {
   @include forms.field-label;
 }
 
-.master-data-page__select {
-  @include forms.select-control;
-}
-
 .master-data-page__empty {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-.master-data-page__table-wrap {
-  overflow-x: auto;
-}
-
-.master-data-page__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
-
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3);
-    border-bottom: 1px solid var(--gl-color-border);
-    vertical-align: middle;
-  }
-
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-    white-space: nowrap;
-  }
+  @include layout.empty-note;
 }
 
 .master-data-page__row {

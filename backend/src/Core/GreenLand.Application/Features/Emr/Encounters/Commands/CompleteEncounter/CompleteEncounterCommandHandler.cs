@@ -19,7 +19,7 @@ public sealed class CompleteEncounterCommandHandler(IUnitOfWork unitOfWork, IDat
 
         try
         {
-            encounter.Complete(dateTimeProvider.UtcNow);
+            encounter.Complete(dateTimeProvider.UtcNow, request.Disposition, request.DispositionNotes);
         }
         catch (InvalidOperationException ex)
         {

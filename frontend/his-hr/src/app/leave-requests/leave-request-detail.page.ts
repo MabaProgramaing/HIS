@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -11,7 +12,7 @@ import { LeaveRequestService } from './leave-requests.service';
 @Component({
   selector: 'his-hr-leave-request-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -40,14 +41,19 @@ import { LeaveRequestService } from './leave-requests.service';
             <section class="contract-form__card">
               <div class="contract-form__section-title">Decision ({{ req.currentStage }})</div>
               <div class="contract-form__row">
-                <label class="contract-form__field">
+                <label class="contract-form__field" for="leave-request-approver">
                   Approver <span aria-hidden="true">*</span>
-                  <select class="contract-form__select" [(ngModel)]="approverIdInput" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select approver...</option>
-                    @for (e of employees(); track e.id) {
-                      <option [ngValue]="e.id">{{ e.fullName }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="leave-request-approver"
+                    [(ngModel)]="approverIdInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    placeholder="Select approver..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Comments / Rejection Reason" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>

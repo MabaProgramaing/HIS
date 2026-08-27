@@ -3,6 +3,8 @@ import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +14,7 @@ import { ExpenseClaimService } from './expense-claims.service';
 @Component({
   selector: 'his-hr-expense-claim-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -46,14 +48,19 @@ import { ExpenseClaimService } from './expense-claims.service';
             <section class="contract-form__card">
               <div class="contract-form__section-title">Decision ({{ c.currentStage }})</div>
               <div class="contract-form__row">
-                <label class="contract-form__field">
+                <label class="contract-form__field" for="claim-approver">
                   Approving As <span aria-hidden="true">*</span>
-                  <select class="contract-form__select" [(ngModel)]="approverIdInput" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select employee...</option>
-                    @for (e of employees(); track e.id) {
-                      <option [ngValue]="e.id">{{ e.fullName }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="claim-approver"
+                    [(ngModel)]="approverIdInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    placeholder="Select employee..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Comments / Rejection Reason" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
@@ -84,49 +91,47 @@ import { ExpenseClaimService } from './expense-claims.service';
           <section class="contract-form__card">
             <div class="contract-form__section-title">Lines</div>
 
-            @if (lines().length === 0) {
-              <p class="privilege-detail__empty">No expense lines yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Category</th>
-                      <th>Amount</th>
-                      <th>Currency</th>
-                      <th>Description</th>
-                      @if (c.status === 'Draft') { <th class="master-data-page__actions-col">Actions</th> }
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (l of lines(); track l.id) {
-                      <tr>
-                        <td>{{ l.category }}</td>
-                        <td>{{ l.amount }}</td>
-                        <td>{{ l.currency }}</td>
-                        <td>{{ l.description ?? '—' }}</td>
-                        @if (c.status === 'Draft') {
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="removeLine(l)">Remove</gl-button>
-                          </td>
-                        }
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="lines()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Category</th>
+                  <th>Amount</th>
+                  <th>Currency</th>
+                  <th>Description</th>
+                  @if (c.status === 'Draft') { <th class="master-data-page__actions-col">Actions</th> }
+                </tr>
+              </ng-template>
+              <ng-template #body let-l>
+                <tr>
+                  <td>{{ l.category }}</td>
+                  <td>{{ l.amount }}</td>
+                  <td>{{ l.currency }}</td>
+                  <td>{{ l.description ?? '—' }}</td>
+                  @if (c.status === 'Draft') {
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="removeLine(l)">Remove</gl-button>
+                    </td>
+                  }
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="privilege-detail__empty">No expense lines yet.</td></tr>
+              </ng-template>
+            </p-table>
 
             @if (c.status === 'Draft') {
               <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="master-data-page__form">
                 <div class="contract-form__section-title">Add Line</div>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="claim-line-category">
                   Category
-                  <select class="master-data-page__select" formControlName="category">
-                    @for (cat of categories; track cat.value) {
-                      <option [ngValue]="cat.value">{{ cat.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="claim-line-category"
+                    formControlName="category"
+                    [options]="categories"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
                 <div class="eval-page__row">
                   <gl-input label="Amount" type="number" formControlName="amount" [required]="true" />
@@ -168,7 +173,7 @@ export class ExpenseClaimDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly categories = EXPENSE_CATEGORIES;
+  protected readonly categories = [...EXPENSE_CATEGORIES];
   protected readonly claim = signal<ExpenseClaim | null>(null);
   protected readonly lines = signal<ExpenseClaimLine[]>([]);
   protected readonly approvals = signal<ExpenseClaimApproval[]>([]);

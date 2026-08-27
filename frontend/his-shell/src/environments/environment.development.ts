@@ -1,6 +1,8 @@
 import type { ShellEnvironment } from './environment.model';
+import { PRIME_NG_LICENSE_KEY } from '@greenland/his-shared';
 
 export const environment: ShellEnvironment = {
+  primeNgLicenseKey: PRIME_NG_LICENSE_KEY,
   apiBaseUrl: 'http://localhost:8090/api/v1',
   shellUrl: 'http://localhost:8090',
   moduleCode: 'shell',
@@ -12,5 +14,6 @@ export const environment: ShellEnvironment = {
     lab: 'http://localhost:8090/lab',
     inventory: 'http://localhost:8090/inventory',
     hr: 'http://localhost:8090/hr',
+    workflow: 'http://localhost:8090/workflow',
   },
 };

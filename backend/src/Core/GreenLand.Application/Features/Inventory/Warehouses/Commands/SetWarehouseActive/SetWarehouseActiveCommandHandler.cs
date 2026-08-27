@@ -17,7 +17,9 @@ public sealed class SetWarehouseActiveCommandHandler(IUnitOfWork unitOfWork)
         if (warehouse is null)
             return Result.Failure(Error.NotFound("Warehouse.NotFound", $"Warehouse '{request.Id}' was not found."));
 
-        if (!request.IsActive)
+        if (request.IsActive)
+            warehouse.Activate();
+        else
             warehouse.Deactivate();
 
         repository.Update(warehouse);

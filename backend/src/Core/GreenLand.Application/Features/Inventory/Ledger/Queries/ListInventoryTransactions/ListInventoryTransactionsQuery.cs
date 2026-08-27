@@ -8,4 +8,7 @@ public sealed record ListInventoryTransactionsQuery(
     Guid? ItemId,
     Guid? WarehouseId,
     Guid? AfterId,
-    int PageSize = 20) : IQuery<Result<CursorPagedResult<InventoryTransactionDto>>>;
+    int PageSize = 20) : IQuery<Result<CursorPagedResult<InventoryTransactionDto>>>, IRequirePermission
+{
+    public string PermissionCode => "inventory:ledger:read";
+}

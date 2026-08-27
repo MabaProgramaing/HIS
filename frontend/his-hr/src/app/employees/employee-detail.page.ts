@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -17,7 +18,7 @@ import { EmployeeService } from './employee.service';
 @Component({
   selector: 'his-hr-employee-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, RouterLink, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -57,13 +58,16 @@ import { EmployeeService } from './employee.service';
                 <gl-input label="Full Name (Arabic)" formControlName="arabicFullName" dir="rtl" />
               </div>
               <div class="employee-detail__row">
-                <label class="employee-detail__field">
+                <label class="employee-detail__field" for="emp-gender-1">
                   Gender
-                  <select class="employee-detail__select" formControlName="gender">
-                    @for (g of genders; track g.value) {
-                      <option [ngValue]="g.value">{{ g.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="emp-gender-1"
+                    formControlName="gender"
+                    [options]="genders"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
                 <gl-input type="date" label="Date of Birth" formControlName="dateOfBirth" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
@@ -114,48 +118,89 @@ import { EmployeeService } from './employee.service';
           </section>
 
           <section class="employee-detail__card">
+            <h2 class="employee-detail__card-title">System Account</h2>
+
+            <p class="employee-detail__subtitle">
+              Linking a login account enables workflow routing for this employee — direct-manager
+              approvals reach the manager only through this link.
+            </p>
+            <div class="employee-detail__status-row">
+              <label class="employee-detail__field" for="emp-appUser">
+                Linked user
+                <p-select
+                inputId="emp-appUser"
+                [ngModel]="appUserId()"
+                (ngModelChange)="appUserId.set($event)"
+                [options]="userOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [filter]="true"
+                [showClear]="true"
+                placeholder="No linked account"
+                fluid
+              />
+            </label>
+              <gl-button [loading]="savingAppUser()" (pressed)="saveAppUser()">Save Account Link</gl-button>
+            </div>
+          </section>
+
+          <section class="employee-detail__card">
             <h2 class="employee-detail__card-title">Transfer</h2>
 
             <div [formGroup]="transferForm" class="employee-detail__form">
               <div class="employee-detail__row">
-                <label class="employee-detail__field">
+                <label class="employee-detail__field" for="emp-facilityId-2">
                   Facility
-                  <select class="employee-detail__select" formControlName="facilityId">
-                    <option [ngValue]="null">Select facility...</option>
-                    @for (facility of facilities(); track facility.id) {
-                      <option [ngValue]="facility.id">{{ facility.name }}</option>
-                    }
-                  </select>
-                </label>
-                <label class="employee-detail__field">
+                  <p-select
+                inputId="emp-facilityId-2"
+                formControlName="facilityId"
+                [options]="facilities()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select facility..."
+                fluid
+              />
+            </label>
+                <label class="employee-detail__field" for="emp-orgUnitId-3">
                   Org Unit
-                  <select class="employee-detail__select" formControlName="orgUnitId">
-                    <option [ngValue]="null">Select org unit...</option>
-                    @for (unit of orgUnits(); track unit.id) {
-                      <option [ngValue]="unit.id">{{ unit.name }}</option>
-                    }
-                  </select>
-                </label>
+                  <p-select
+                inputId="emp-orgUnitId-3"
+                formControlName="orgUnitId"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select org unit..."
+                fluid
+              />
+            </label>
               </div>
               <div class="employee-detail__row">
-                <label class="employee-detail__field">
+                <label class="employee-detail__field" for="employee-detail-new-position">
                   New Position <span class="employee-detail__required" aria-hidden="true">*</span>
-                  <select class="employee-detail__select" formControlName="newPositionId">
-                    <option [ngValue]="null">Select vacant position...</option>
-                    @for (position of vacantPositions(); track position.id) {
-                      <option [ngValue]="position.id">{{ position.code }} — {{ position.jobName }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="employee-detail-new-position"
+                    formControlName="newPositionId"
+                    [options]="positionOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select vacant position..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
-                <label class="employee-detail__field">
+                <label class="employee-detail__field" for="emp-newManagerId-4">
                   New Manager
-                  <select class="employee-detail__select" formControlName="newManagerId">
-                    <option [ngValue]="null">— (none)</option>
-                    @for (m of managers(); track m.id) {
-                      <option [ngValue]="m.id">{{ m.fullName }}</option>
-                    }
-                  </select>
-                </label>
+                  <p-select
+                inputId="emp-newManagerId-4"
+                formControlName="newManagerId"
+                [options]="managers()"
+                optionLabel="fullName"
+                optionValue="id"
+                placeholder="— (none)"
+                [showClear]="true"
+                fluid
+              />
+            </label>
               </div>
               <div class="employee-detail__row">
                 <gl-input label="FTE" formControlName="fte" type="number" [required]="true" />
@@ -163,15 +208,19 @@ import { EmployeeService } from './employee.service';
               </div>
               <div class="employee-detail__row">
                 <gl-input label="Reason" formControlName="reason" placeholder="e.g. Promotion, Department transfer" />
-                <label class="employee-detail__field">
+                <label class="employee-detail__field" for="emp-changeType-5">
                   Change Type (optional)
-                  <select class="employee-detail__select" formControlName="changeType">
-                    <option [ngValue]="null">— (unclassified)</option>
-                    @for (t of changeTypes; track t.value) {
-                      <option [ngValue]="t.value">{{ t.label }}</option>
-                    }
-                  </select>
-                </label>
+                  <p-select
+                inputId="emp-changeType-5"
+                formControlName="changeType"
+                [options]="changeTypes"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="— (unclassified)"
+                [showClear]="true"
+                fluid
+              />
+            </label>
               </div>
               <div class="employee-detail__form-actions">
                 <gl-button [loading]="transferring()" [disabled]="transferForm.invalid" (pressed)="transfer()">
@@ -185,14 +234,18 @@ import { EmployeeService } from './employee.service';
             <h2 class="employee-detail__card-title">Employment Status</h2>
 
             <div class="employee-detail__status-row">
-              <label class="employee-detail__field">
+              <label class="employee-detail__field" for="emp-sel-6">
                 Status
-                <select class="employee-detail__select" [ngModel]="selectedStatus()" (ngModelChange)="selectedStatus.set($event)">
-                  @for (s of employmentStatuses; track s.value) {
-                    <option [ngValue]="s.value">{{ s.label }}</option>
-                  }
-                </select>
-              </label>
+                <p-select
+                inputId="emp-sel-6"
+                [ngModel]="selectedStatus()"
+                (ngModelChange)="selectedStatus.set($event)"
+                [options]="employmentStatuses"
+                optionLabel="label"
+                optionValue="value"
+                fluid
+              />
+            </label>
               <gl-button [loading]="changingStatus()" (pressed)="changeStatus()">Update Status</gl-button>
             </div>
           </section>
@@ -256,16 +309,22 @@ export class EmployeeDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly genders = GENDERS;
-  protected readonly employeeTypes = EMPLOYEE_TYPES;
-  protected readonly employmentStatuses = EMPLOYMENT_STATUSES;
-  protected readonly changeTypes = TRANSFER_CHANGE_TYPES;
+  protected readonly genders = [...GENDERS];
+  protected readonly employeeTypes = [...EMPLOYEE_TYPES];
+  protected readonly employmentStatuses = [...EMPLOYMENT_STATUSES];
+  protected readonly changeTypes = [...TRANSFER_CHANGE_TYPES];
   protected readonly employee = signal<Employee | null>(null);
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly vacantPositions = signal<Position[]>([]);
+  protected readonly positionOptions = computed(() =>
+    this.vacantPositions().map((p) => ({ label: `${p.code} — ${p.jobName}`, value: p.id })),
+  );
   protected readonly managers = signal<Employee[]>([]);
   protected readonly selectedStatus = signal(1);
+  protected readonly userOptions = signal<{ label: string; value: string }[]>([]);
+  protected readonly appUserId = signal<string | null>(null);
+  protected readonly savingAppUser = signal(false);
 
   protected readonly savingPersonal = signal(false);
   protected readonly savingContact = signal(false);
@@ -321,6 +380,10 @@ export class EmployeeDetailPage {
 
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.managers.set([...page.items]));
+    this.employeeService.listAssignableUsers().subscribe({
+      next: (users) => this.userOptions.set(users.map((u) => ({ label: u.username, value: u.id }))),
+      error: () => undefined,
+    });
 
     this.transferForm.controls.facilityId.valueChanges.subscribe((facilityId) => this.onTransferFacilityChange(facilityId));
     this.transferForm.controls.orgUnitId.valueChanges.subscribe((orgUnitId) => this.onTransferOrgUnitChange(orgUnitId));
@@ -408,10 +471,26 @@ export class EmployeeDetailPage {
     });
   }
 
+  protected saveAppUser(): void {
+    this.savingAppUser.set(true);
+    this.employeeService.linkAppUser(this.employeeId, this.appUserId()).subscribe({
+      next: () => {
+        this.toastService.success('Account link saved.');
+        this.savingAppUser.set(false);
+        this.loadEmployee();
+      },
+      error: () => {
+        this.toastService.error('Failed to save the account link — the user may already be linked to another employee.');
+        this.savingAppUser.set(false);
+      },
+    });
+  }
+
   private loadEmployee(): void {
     this.employeeService.getById(this.employeeId).subscribe((employee) => {
       this.employee.set(employee);
       this.selectedStatus.set(this.employmentStatuses.find((s) => s.name === employee.employmentStatus)?.value ?? 1);
+      this.appUserId.set(employee.appUserId);
 
       this.personalForm.patchValue({
         firstName: employee.firstName,

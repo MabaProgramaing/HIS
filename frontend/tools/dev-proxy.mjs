@@ -26,6 +26,7 @@ const routes = [
   { prefix: '/lab', target: 'http://localhost:4204', stripPrefix: false },
   { prefix: '/inventory', target: 'http://localhost:4205', stripPrefix: false },
   { prefix: '/hr', target: 'http://localhost:4206', stripPrefix: false },
+  { prefix: '/workflow', target: 'http://localhost:4207', stripPrefix: false },
   { prefix: '/', target: 'http://localhost:4200', stripPrefix: false }, // his-shell -- must stay last (catch-all)
 ];
 

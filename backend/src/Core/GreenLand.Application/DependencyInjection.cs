@@ -10,6 +10,7 @@ using GreenLand.Application.Features.Hr.Notifications.Jobs;
 using GreenLand.Application.Features.Hr.Privileges;
 using GreenLand.Application.Features.Hr.Workflows.Jobs;
 using GreenLand.Application.Features.Hr.Workflows.Runtime;
+using GreenLand.Application.Features.Workflow.Engine;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GreenLand.Application;
@@ -30,6 +31,7 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
             cfg.AddOpenBehavior(typeof(AuthorizationBehavior<,>));
             cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
+            cfg.AddOpenBehavior(typeof(AuditLoggingBehavior<,>));
             cfg.AddOpenBehavior(typeof(PerformanceBehavior<,>));
         });
 
@@ -50,6 +52,10 @@ public static class DependencyInjection
         services.AddScoped<WorkflowEscalationNotificationJob>();
         services.AddScoped<ComplianceExceptionExpiryJob>();
         services.AddScoped<WorkAuthorizationExpiryNotificationJob>();
+
+        services.AddScoped<WorkflowEngine>();
+        services.AddScoped<WorkflowTimerProcessor>();
+        services.AddScoped<WorkflowEmailDispatcher>();
 
         return services;
     }

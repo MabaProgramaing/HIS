@@ -1,6 +1,6 @@
 <gl-admin-page-layout title="Audit log">
   @if (errorMessage()) {
-    <p class="admin-list-page__error">{{ errorMessage() }}</p>
+    <p-message severity="error">{{ errorMessage() }}</p-message>
   }
 
   <gl-data-table

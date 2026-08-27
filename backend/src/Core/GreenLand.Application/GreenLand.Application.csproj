@@ -16,6 +16,11 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: public member without XML doc. CS1573: some but not all params documented.
+         Both intentional here, where a doc-comment explains the non-obvious params and leaves the
+         self-evident ones (unitOfWork/dbContext/cancellationToken) undocumented. -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
 </Project>

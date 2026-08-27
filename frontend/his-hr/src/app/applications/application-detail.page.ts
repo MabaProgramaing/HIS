@@ -3,6 +3,9 @@ import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TabsModule } from 'primeng/tabs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee, EMPLOYEE_TYPES } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -24,7 +27,18 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
 @Component({
   selector: 'his-hr-application-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, DecimalPipe],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    TabsModule,
+    HrNavComponent,
+    DecimalPipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -39,12 +53,14 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
             <span>{{ d.application.applicationNumber }} &middot; Applied {{ d.application.appliedAt.substring(0, 10) }} &middot; Stage: <strong>{{ d.application.stage }}</strong></span>
           </div>
 
-          <div class="app-detail__tabs" role="tablist">
-            <button type="button" role="tab" class="app-detail__tab" [class.app-detail__tab--active]="activeTab() === 'overview'" (click)="activeTab.set('overview')">Overview</button>
-            <button type="button" role="tab" class="app-detail__tab" [class.app-detail__tab--active]="activeTab() === 'interviews'" (click)="activeTab.set('interviews')">Interviews</button>
-            <button type="button" role="tab" class="app-detail__tab" [class.app-detail__tab--active]="activeTab() === 'offers'" (click)="activeTab.set('offers')">Offers</button>
-            <button type="button" role="tab" class="app-detail__tab" [class.app-detail__tab--active]="activeTab() === 'preemployment'" (click)="activeTab.set('preemployment')">Pre-Employment</button>
-          </div>
+          <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="app-detail__tabs">
+            <p-tablist>
+              <p-tab value="overview">Overview</p-tab>
+              <p-tab value="interviews">Interviews</p-tab>
+              <p-tab value="offers">Offers</p-tab>
+              <p-tab value="preemployment">Pre-Employment</p-tab>
+            </p-tablist>
+          </p-tabs>
 
           @if (activeTab() === 'overview') {
             <section class="app-detail__card">
@@ -75,13 +91,17 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
               @if (d.application.isActive) {
                 <div class="app-detail__section-title">Move Stage</div>
                 <div class="app-detail__row">
-                  <label class="app-detail__field">
+                  <label class="app-detail__field" for="app-move-stage">
                     New Stage
-                    <select class="app-detail__select" [(ngModel)]="moveStageValue" [ngModelOptions]="{ standalone: true }">
-                      @for (s of stages; track s.value) {
-                        <option [ngValue]="s.value">{{ s.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="app-move-stage"
+                      [(ngModel)]="moveStageValue"
+                      [ngModelOptions]="{ standalone: true }"
+                      [options]="stages"
+                      optionLabel="label"
+                      optionValue="value"
+                      fluid
+                    />
                   </label>
                   <gl-input label="Notes" [(ngModel)]="moveStageNotes" [ngModelOptions]="{ standalone: true }" />
                 </div>
@@ -101,27 +121,35 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
                 <form [formGroup]="hireForm" (ngSubmit)="hire()" class="app-detail__sub-form">
                   <div class="app-detail__row">
                     <gl-input label="Employee Number" formControlName="employeeNumber" [required]="true" />
-                    <label class="app-detail__field">
+                    <label class="app-detail__field" for="app-hire-employee-type">
                       Employee Type <span aria-hidden="true">*</span>
-                      <select class="app-detail__select" formControlName="employeeType">
-                        @for (t of employeeTypes; track t.value) {
-                          <option [ngValue]="t.value">{{ t.label }}</option>
-                        }
-                      </select>
+                      <p-select
+                        inputId="app-hire-employee-type"
+                        formControlName="employeeType"
+                        [options]="employeeTypes"
+                        optionLabel="label"
+                        optionValue="value"
+                        fluid
+                      />
                     </label>
                   </div>
                   <div class="app-detail__row">
                     <gl-input label="Hire Date" type="date" placeholder="YYYY-MM-DD" formControlName="hireDate" [required]="true" />
                     <gl-input label="FTE" type="number" formControlName="fte" [required]="true" />
                   </div>
-                  <label class="app-detail__field">
+                  <label class="app-detail__field" for="app-hire-manager">
                     Manager
-                    <select class="app-detail__select" formControlName="managerId">
-                      <option [ngValue]="null">— (none)</option>
-                      @for (e of employees(); track e.id) {
-                        <option [ngValue]="e.id">{{ e.fullName }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="app-hire-manager"
+                      formControlName="managerId"
+                      [options]="employees()"
+                      optionLabel="fullName"
+                      optionValue="id"
+                      placeholder="— (none)"
+                      [showClear]="true"
+                      [filter]="true"
+                      fluid
+                    />
                   </label>
                   <div class="app-detail__actions">
                     <gl-button [loading]="actionLoading()" [disabled]="hireForm.invalid" (pressed)="hire()">Hire Candidate</gl-button>
@@ -163,14 +191,18 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
 
                       @if (scoringInterviewId() === interview.id) {
                         <div class="app-detail__sub-form">
-                          <label class="app-detail__field">
+                          <label class="app-detail__field" for="app-scorecard-panelist">
                             Panelist
-                            <select class="app-detail__select" [(ngModel)]="scorecardEmployeeId" [ngModelOptions]="{ standalone: true }">
-                              <option [ngValue]="null">Select panelist...</option>
-                              @for (p of interview.panelMembers; track p.id) {
-                                <option [ngValue]="p.employeeId">{{ p.employeeName }}</option>
-                              }
-                            </select>
+                            <p-select
+                              inputId="app-scorecard-panelist"
+                              [(ngModel)]="scorecardEmployeeId"
+                              [ngModelOptions]="{ standalone: true }"
+                              [options]="interview.panelMembers"
+                              optionLabel="employeeName"
+                              optionValue="employeeId"
+                              placeholder="Select panelist..."
+                              fluid
+                            />
                           </label>
                           <div class="app-detail__row">
                             <gl-input label="Technical Score" type="number" [(ngModel)]="scorecardTechnical" [ngModelOptions]="{ standalone: true }" />
@@ -181,13 +213,17 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
                             <gl-input label="Overall Score" type="number" [(ngModel)]="scorecardOverall" [ngModelOptions]="{ standalone: true }" />
                           </div>
                           <gl-input label="Comments" [(ngModel)]="scorecardComments" [ngModelOptions]="{ standalone: true }" />
-                          <label class="app-detail__field">
+                          <label class="app-detail__field" for="app-scorecard-recommendation">
                             Recommendation
-                            <select class="app-detail__select" [(ngModel)]="scorecardRecommendation" [ngModelOptions]="{ standalone: true }">
-                              @for (r of recommendations; track r.value) {
-                                <option [ngValue]="r.value">{{ r.label }}</option>
-                              }
-                            </select>
+                            <p-select
+                              inputId="app-scorecard-recommendation"
+                              [(ngModel)]="scorecardRecommendation"
+                              [ngModelOptions]="{ standalone: true }"
+                              [options]="recommendations"
+                              optionLabel="label"
+                              optionValue="value"
+                              fluid
+                            />
                           </label>
                           <div class="app-detail__actions">
                             <gl-button [disabled]="!scorecardEmployeeId" [loading]="actionLoading()" (pressed)="submitScorecard(interview)">Submit Scorecard</gl-button>
@@ -202,13 +238,16 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
               <div class="app-detail__section-title">Schedule Interview</div>
               <form [formGroup]="scheduleForm" (ngSubmit)="scheduleInterview()" class="app-detail__sub-form">
                 <div class="app-detail__row">
-                  <label class="app-detail__field">
+                  <label class="app-detail__field" for="app-interview-type">
                     Type <span aria-hidden="true">*</span>
-                    <select class="app-detail__select" formControlName="interviewType">
-                      @for (t of interviewTypes; track t.value) {
-                        <option [ngValue]="t.value">{{ t.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="app-interview-type"
+                      formControlName="interviewType"
+                      [options]="interviewTypes"
+                      optionLabel="label"
+                      optionValue="value"
+                      fluid
+                    />
                   </label>
                   <gl-input label="Scheduled At" type="text" placeholder="YYYY-MM-DD HH:mm" formControlName="scheduledAt" [required]="true" />
                 </div>
@@ -222,17 +261,21 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
                 <div class="app-detail__section-title">Panel</div>
                 @for (member of panelMembers.controls; track member; let i = $index) {
                   <div [formGroup]="member" class="app-detail__panel-member">
-                    <label class="app-detail__field">
+                    <label class="app-detail__field" for="app-panel-employee-{{ i }}">
                       Employee
-                      <select class="app-detail__select" formControlName="employeeId">
-                        <option [ngValue]="null">Select employee...</option>
-                        @for (e of employees(); track e.id) {
-                          <option [ngValue]="e.id">{{ e.fullName }}</option>
-                        }
-                      </select>
+                      <p-select
+                        inputId="app-panel-employee-{{ i }}"
+                        formControlName="employeeId"
+                        [options]="employees()"
+                        optionLabel="fullName"
+                        optionValue="id"
+                        placeholder="Select employee..."
+                        [filter]="true"
+                        fluid
+                      />
                     </label>
-                    <label class="app-detail__field">
-                      <input type="checkbox" formControlName="isLead" />
+                    <label class="app-detail__field" for="app-panel-lead-{{ i }}">
+                      <p-checkbox inputId="app-panel-lead-{{ i }}" [binary]="true" formControlName="isLead" />
                       Lead
                     </label>
                     <gl-button type="button" variant="ghost" (pressed)="removePanelMember(i)">Remove</gl-button>
@@ -266,12 +309,15 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
                           <gl-button variant="ghost" (pressed)="submitOffer(offer)">Submit for Approval</gl-button>
                         }
                         @if (offer.status === 'PendingApproval') {
-                          <select class="app-detail__select" [(ngModel)]="approverIdInput" [ngModelOptions]="{ standalone: true }">
-                            <option [ngValue]="null">Select approver...</option>
-                            @for (e of employees(); track e.id) {
-                              <option [ngValue]="e.id">{{ e.fullName }}</option>
-                            }
-                          </select>
+                          <p-select
+                            [(ngModel)]="approverIdInput"
+                            [ngModelOptions]="{ standalone: true }"
+                            [options]="employees()"
+                            optionLabel="fullName"
+                            optionValue="id"
+                            placeholder="Select approver..."
+                            [filter]="true"
+                          />
                           <gl-button variant="ghost" [disabled]="!approverIdInput" (pressed)="approveOffer(offer)">Approve</gl-button>
                         }
                         @if (offer.status === 'Approved') {
@@ -294,22 +340,29 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
               <div class="app-detail__section-title">New Offer</div>
               <form [formGroup]="offerForm" (ngSubmit)="createOffer()" class="app-detail__sub-form">
                 <div class="app-detail__row">
-                  <label class="app-detail__field">
+                  <label class="app-detail__field" for="app-offer-position">
                     Position <span aria-hidden="true">*</span>
-                    <select class="app-detail__select" formControlName="positionId">
-                      <option [ngValue]="null">Select position...</option>
-                      @for (p of positions(); track p.id) {
-                        <option [ngValue]="p.id">{{ p.code }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="app-offer-position"
+                      formControlName="positionId"
+                      [options]="positions()"
+                      optionLabel="code"
+                      optionValue="id"
+                      placeholder="Select position..."
+                      [filter]="true"
+                      fluid
+                    />
                   </label>
-                  <label class="app-detail__field">
+                  <label class="app-detail__field" for="app-offer-contract-type">
                     Contract Type <span aria-hidden="true">*</span>
-                    <select class="app-detail__select" formControlName="contractType">
-                      @for (t of contractTypes; track t.value) {
-                        <option [ngValue]="t.value">{{ t.label }}</option>
-                      }
-                    </select>
+                    <p-select
+                      inputId="app-offer-contract-type"
+                      formControlName="contractType"
+                      [options]="contractTypes"
+                      optionLabel="label"
+                      optionValue="value"
+                      fluid
+                    />
                   </label>
                 </div>
                 <div class="app-detail__row">
@@ -357,22 +410,32 @@ type DetailTab = 'overview' | 'interviews' | 'offers' | 'preemployment';
 
                       @if (recordingCheckId() === check.id) {
                         <div class="app-detail__sub-form">
-                          <label class="app-detail__field">
+                          <label class="app-detail__field" for="app-check-status">
                             Status
-                            <select class="app-detail__select" [(ngModel)]="checkStatusInput" [ngModelOptions]="{ standalone: true }">
-                              @for (s of checkStatuses; track s.value) {
-                                <option [ngValue]="s.value">{{ s.label }}</option>
-                              }
-                            </select>
+                            <p-select
+                              inputId="app-check-status"
+                              [(ngModel)]="checkStatusInput"
+                              [ngModelOptions]="{ standalone: true }"
+                              [options]="checkStatuses"
+                              optionLabel="label"
+                              optionValue="value"
+                              fluid
+                            />
                           </label>
-                          <label class="app-detail__field">
+                          <label class="app-detail__field" for="app-check-verified-by">
                             Verified By
-                            <select class="app-detail__select" [(ngModel)]="checkVerifiedByInput" [ngModelOptions]="{ standalone: true }">
-                              <option [ngValue]="null">— (unspecified)</option>
-                              @for (e of employees(); track e.id) {
-                                <option [ngValue]="e.id">{{ e.fullName }}</option>
-                              }
-                            </select>
+                            <p-select
+                              inputId="app-check-verified-by"
+                              [(ngModel)]="checkVerifiedByInput"
+                              [ngModelOptions]="{ standalone: true }"
+                              [options]="employees()"
+                              optionLabel="fullName"
+                              optionValue="id"
+                              placeholder="— (unspecified)"
+                              [showClear]="true"
+                              [filter]="true"
+                              fluid
+                            />
                           </label>
                           <gl-input label="Notes" [(ngModel)]="checkNotesInput" [ngModelOptions]="{ standalone: true }" />
                           <div class="app-detail__actions">
@@ -404,12 +467,12 @@ export class ApplicationDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly stages = APPLICATION_STAGES;
-  protected readonly employeeTypes = EMPLOYEE_TYPES;
-  protected readonly interviewTypes = INTERVIEW_TYPES;
-  protected readonly recommendations = INTERVIEW_RECOMMENDATIONS;
-  protected readonly contractTypes = CONTRACT_TYPES;
-  protected readonly checkStatuses = PRE_EMPLOYMENT_CHECK_STATUSES;
+  protected readonly stages = [...APPLICATION_STAGES];
+  protected readonly employeeTypes = [...EMPLOYEE_TYPES];
+  protected readonly interviewTypes = [...INTERVIEW_TYPES];
+  protected readonly recommendations = [...INTERVIEW_RECOMMENDATIONS];
+  protected readonly contractTypes = [...CONTRACT_TYPES];
+  protected readonly checkStatuses = [...PRE_EMPLOYMENT_CHECK_STATUSES];
 
   protected readonly activeTab = signal<DetailTab>('overview');
   protected readonly detail = signal<ApplicationDetail | null>(null);
@@ -461,6 +524,12 @@ export class ApplicationDetailPage {
 
   protected get panelMembers() {
     return this.scheduleForm.controls.panelMembers;
+  }
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as DetailTab);
+    }
   }
 
   protected readonly offerForm = this.formBuilder.nonNullable.group({

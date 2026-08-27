@@ -1,0 +1,77 @@
+@use '../shared/inventory-page' as page;
+
+.issues-list {
+  @include page.shell;
+}
+
+.issues-list__header {
+  @include page.page-header;
+}
+
+.issues-list__subtitle {
+  @include page.page-subtitle;
+}
+
+.issues-list__filters {
+  @include page.filter-bar;
+}
+
+.issues-list__filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  min-width: 12rem;
+
+  p-datepicker,
+  p-select,
+  input {
+    width: 100%;
+  }
+}
+
+.issues-list__filter-label {
+  font-weight: 600;
+  color: var(--gl-color-text-muted);
+}
+
+.issues-list__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+}
+
+.issues-list__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.issues-list__code {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.issues-list__item-name {
+  display: block;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.issues-list__qty-col {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.issues-list__load-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-border);
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

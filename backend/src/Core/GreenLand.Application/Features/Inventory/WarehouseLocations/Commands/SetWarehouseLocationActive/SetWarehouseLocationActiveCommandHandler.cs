@@ -17,7 +17,9 @@ public sealed class SetWarehouseLocationActiveCommandHandler(IUnitOfWork unitOfW
         if (location is null)
             return Result.Failure(Error.NotFound("WarehouseLocation.NotFound", $"Warehouse location '{request.Id}' was not found."));
 
-        if (!request.IsActive)
+        if (request.IsActive)
+            location.Activate();
+        else
             location.Deactivate();
 
         repository.Update(location);

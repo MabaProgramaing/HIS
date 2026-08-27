@@ -36,6 +36,8 @@ public sealed class Patient : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    public PatientConfidentialityLevel ConfidentialityLevel { get; private set; }
+
     private Patient()
     {
     }
@@ -58,7 +60,8 @@ public sealed class Patient : AuditableEntity
         string? email = null,
         string? addressLine = null,
         string? city = null,
-        string? nationalId = null)
+        string? nationalId = null,
+        PatientConfidentialityLevel confidentialityLevel = PatientConfidentialityLevel.Normal)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -78,6 +81,7 @@ public sealed class Patient : AuditableEntity
             City = string.IsNullOrWhiteSpace(city) ? null : city.Trim(),
             NationalId = string.IsNullOrWhiteSpace(nationalId) ? null : nationalId.Trim(),
             IsActive = true,
+            ConfidentialityLevel = confidentialityLevel,
         };
 
         patient.Mrn = $"MRN-{patient.Id.ToString("N")[^12..].ToUpperInvariant()}";
@@ -116,4 +120,14 @@ public sealed class Patient : AuditableEntity
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;
+
+    public void ClassifyConfidentiality(PatientConfidentialityLevel level)
+    {
+        if (level == ConfidentialityLevel)
+            return;
+
+        ConfidentialityLevel = level;
+
+        AddDomainEvent(new PatientConfidentialityChangedDomainEvent(Id, level));
+    }
 }

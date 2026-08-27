@@ -77,4 +77,40 @@ public class InventoryTransactionTests
 
         Assert.Equal(originalId, reversal.ReversalOfTransactionId);
     }
+
+    [Fact]
+    public void Create_WithLotNumberAndExpiryDate_SetsBothProperties()
+    {
+        var expiryDate = new DateOnly(2027, 6, 30);
+
+        var transaction = InventoryTransaction.Create(
+            InventoryTransactionType.Receipt,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            10m,
+            lotNumber: "  LOT-001  ",
+            expiryDate: expiryDate);
+
+        Assert.Equal("LOT-001", transaction.LotNumber);
+        Assert.Equal(expiryDate, transaction.ExpiryDate);
+    }
+
+    [Fact]
+    public void Create_WithoutLotOrExpiry_LeavesBothNull()
+    {
+        var transaction = InventoryTransaction.Create(
+            InventoryTransactionType.Receipt, Guid.NewGuid(), Guid.NewGuid(), 10m);
+
+        Assert.Null(transaction.LotNumber);
+        Assert.Null(transaction.ExpiryDate);
+    }
+
+    [Fact]
+    public void Create_WithWhitespaceLotNumber_NormalizesToNull()
+    {
+        var transaction = InventoryTransaction.Create(
+            InventoryTransactionType.Receipt, Guid.NewGuid(), Guid.NewGuid(), 10m, lotNumber: "   ");
+
+        Assert.Null(transaction.LotNumber);
+    }
 }

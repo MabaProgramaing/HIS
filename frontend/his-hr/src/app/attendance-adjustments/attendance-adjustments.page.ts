@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -11,7 +13,7 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
 @Component({
   selector: 'his-hr-attendance-adjustments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,23 +28,30 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
             <h2 class="master-data-page__card-title">New Adjustment Request</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="adjustment-employee">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="adjustment-employee"
+                  formControlName="employeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
               <gl-input label="Attendance Date" type="date" placeholder="YYYY-MM-DD" formControlName="attendanceDate" [required]="true" />
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="adjustment-type">
                 Adjustment Type <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="adjustmentType">
-                  @for (t of adjustmentTypes; track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="adjustment-type"
+                  formControlName="adjustmentType"
+                  [options]="adjustmentTypes"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
               <gl-input label="Requested Check-In (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ (optional)" formControlName="requestedCheckInAt" />
               <gl-input label="Requested Check-Out (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ (optional)" formControlName="requestedCheckOutAt" />
@@ -56,34 +65,29 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Requests</h2>
 
-            @if (requests().length === 0) {
-              <p class="master-data-page__empty">No adjustment requests yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Date</th>
-                      <th>Type</th>
-                      <th>Status</th>
-                      <th>Stage</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (r of requests(); track r.id) {
-                      <tr (click)="open(r)" class="master-data-page__row">
-                        <td>{{ r.employeeName }}</td>
-                        <td>{{ r.attendanceDate }}</td>
-                        <td>{{ r.adjustmentType }}</td>
-                        <td>{{ r.status }}</td>
-                        <td>{{ r.currentStage ?? '—' }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="requests()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th>Stage</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-r>
+                <tr (click)="open(r)" class="master-data-page__row">
+                  <td>{{ r.employeeName }}</td>
+                  <td>{{ r.attendanceDate }}</td>
+                  <td>{{ r.adjustmentType }}</td>
+                  <td>{{ r.status }}</td>
+                  <td>{{ r.currentStage ?? '—' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="master-data-page__empty">No adjustment requests yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -98,7 +102,7 @@ export class AttendanceAdjustmentsPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly adjustmentTypes = ADJUSTMENT_TYPES;
+  protected readonly adjustmentTypes = [...ADJUSTMENT_TYPES];
   protected readonly employees = signal<Employee[]>([]);
   protected readonly requests = signal<AttendanceAdjustmentRequest[]>([]);
   protected readonly creating = signal(false);

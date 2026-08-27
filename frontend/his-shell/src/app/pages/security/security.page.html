@@ -1,6 +1,6 @@
 <gl-admin-page-layout title="Security" backLink="/" backLabel="Back to launcher">
   @if (errorMessage()) {
-    <p class="admin-list-page__error">{{ errorMessage() }}</p>
+    <p-message severity="error">{{ errorMessage() }}</p-message>
   }
 
   @switch (step()) {
@@ -10,184 +10,204 @@
 
     @case ('overview') {
       @if (profile(); as profile) {
-        <section class="admin-card">
-          <h2>Multi-factor authentication</h2>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)">
+          <p-tablist>
+            <p-tab value="mfa">Multi-factor authentication</p-tab>
+            <p-tab value="roles">Roles</p-tab>
+            <p-tab value="password">Change password</p-tab>
+            @if (webAuthnSupported) {
+              <p-tab value="passkeys">Passkeys</p-tab>
+            }
+            <p-tab value="sessions">Sessions &amp; devices</p-tab>
+          </p-tablist>
 
-          @if (profile.isMfaEnabled) {
-            <p class="security-card__status security-card__status--enabled">Enabled</p>
-            <p class="admin-card__hint">
-              Your account requires a verification code from your authenticator app at every sign-in.
-            </p>
-            <gl-button variant="danger" (pressed)="startDisable()">Disable MFA</gl-button>
-          } @else {
-            <p class="security-card__status security-card__status--disabled">Not enabled</p>
-            <p class="admin-card__hint">
-              Add an authenticator app (Google Authenticator, Authy, 1Password, ...) as a second sign-in step.
-            </p>
-            <gl-button variant="primary" [loading]="submitting()" (pressed)="startSetup()">Enable MFA</gl-button>
-          }
-        </section>
-
-        <section class="admin-card">
-          <h2>Roles</h2>
-          @if (profile.roles.length > 0) {
-            <ul class="security-card__roles">
-              @for (role of profile.roles; track role) {
-                <li>{{ role }}</li>
-              }
-            </ul>
-          } @else {
-            <p class="admin-card__hint">No roles assigned.</p>
-          }
-        </section>
-
-        <form class="admin-form" [formGroup]="changePasswordForm" (ngSubmit)="submitChangePassword()">
-          <h2>Change password</h2>
-          @if (changePasswordError()) {
-            <p class="admin-list-page__error">{{ changePasswordError() }}</p>
-          }
-          <gl-input label="Current password" type="password" formControlName="currentPassword" />
-          <gl-input label="New password" type="password" formControlName="newPassword" />
-          <gl-button
-            variant="primary"
-            [loading]="changePasswordSubmitting()"
-            [disabled]="changePasswordForm.invalid"
-            (pressed)="submitChangePassword()"
-          >
-            Change password
-          </gl-button>
-        </form>
-
-        @if (webAuthnSupported) {
-          <section class="admin-card">
-            <h2>Passkeys</h2>
-            <p class="admin-card__hint">
-              Sign in without a password using a fingerprint, face, or security key registered on this device.
-            </p>
-
-            @if (passkeys().length > 0) {
-              <ul class="security-card__sessions">
-                @for (passkey of passkeys(); track passkey.id) {
-                  <li>
-                    <div>
-                      <p>{{ passkey.nickname }}</p>
-                      <p class="admin-card__hint">
-                        Added {{ passkey.createdAt | date: 'medium' }}
-                        @if (passkey.lastUsedAt) {
-                          &middot; last used {{ passkey.lastUsedAt | date: 'medium' }}
-                        }
-                      </p>
-                    </div>
-                    <gl-button
-                      variant="danger"
-                      [loading]="deletingPasskeyId() === passkey.id"
-                      (pressed)="deletePasskey(passkey)"
-                    >
-                      Remove
-                    </gl-button>
-                  </li>
+          <p-tabpanels>
+            <p-tabpanel value="mfa">
+              <p-card class="admin-card">
+                @if (profile.isMfaEnabled) {
+                  <p-tag severity="success" value="Enabled" />
+                  <p class="admin-card__hint">
+                    Your account requires a verification code from your authenticator app at every sign-in.
+                  </p>
+                  <gl-button variant="danger" (pressed)="startDisable()">Disable MFA</gl-button>
+                } @else {
+                  <p-tag severity="secondary" value="Not enabled" />
+                  <p class="admin-card__hint">
+                    Add an authenticator app (Google Authenticator, Authy, 1Password, ...) as a second sign-in step.
+                  </p>
+                  <gl-button variant="primary" [loading]="submitting()" (pressed)="startSetup()">Enable MFA</gl-button>
                 }
-              </ul>
-            } @else {
-              <p class="admin-card__hint">No passkeys registered.</p>
+              </p-card>
+            </p-tabpanel>
+
+            <p-tabpanel value="roles">
+              <p-card class="admin-card">
+                @if (profile.roles.length > 0) {
+                  <div class="security-card__roles">
+                    @for (role of profile.roles; track role) {
+                      <p-tag [value]="role" />
+                    }
+                  </div>
+                } @else {
+                  <p class="admin-card__hint">No roles assigned.</p>
+                }
+              </p-card>
+            </p-tabpanel>
+
+            <p-tabpanel value="password">
+              <p-card class="admin-form">
+                <form class="admin-form__form" [formGroup]="changePasswordForm" (ngSubmit)="submitChangePassword()">
+                  @if (changePasswordError()) {
+                    <p-message severity="error">{{ changePasswordError() }}</p-message>
+                  }
+                  <gl-input label="Current password" type="password" formControlName="currentPassword" />
+                  <gl-input label="New password" type="password" formControlName="newPassword" />
+                  <gl-button
+                    variant="primary"
+                    [loading]="changePasswordSubmitting()"
+                    [disabled]="changePasswordForm.invalid"
+                    (pressed)="submitChangePassword()"
+                  >
+                    Change password
+                  </gl-button>
+                </form>
+              </p-card>
+            </p-tabpanel>
+
+            @if (webAuthnSupported) {
+              <p-tabpanel value="passkeys">
+                <p-card class="admin-card">
+                  <p class="admin-card__hint">
+                    Sign in without a password using a fingerprint, face, or security key registered on this device.
+                  </p>
+
+                  @if (passkeys().length > 0) {
+                    <ul class="security-card__sessions">
+                      @for (passkey of passkeys(); track passkey.id) {
+                        <li>
+                          <div>
+                            <p>{{ passkey.nickname }}</p>
+                            <p class="admin-card__hint">
+                              Added {{ passkey.createdAt | date: 'medium' }}
+                              @if (passkey.lastUsedAt) {
+                                &middot; last used {{ passkey.lastUsedAt | date: 'medium' }}
+                              }
+                            </p>
+                          </div>
+                          <gl-button
+                            variant="danger"
+                            [loading]="deletingPasskeyId() === passkey.id"
+                            (pressed)="deletePasskey(passkey)"
+                          >
+                            Remove
+                          </gl-button>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="admin-card__hint">No passkeys registered.</p>
+                  }
+
+                  <form class="security-card__actions" [formGroup]="passkeyForm" (ngSubmit)="registerPasskey()">
+                    <gl-input label="Nickname (e.g. 'MacBook Touch ID')" formControlName="nickname" />
+                    <gl-button
+                      variant="primary"
+                      [loading]="registeringPasskey()"
+                      [disabled]="passkeyForm.invalid"
+                      (pressed)="registerPasskey()"
+                    >
+                      Add a passkey
+                    </gl-button>
+                  </form>
+                </p-card>
+              </p-tabpanel>
             }
 
-            <form class="security-card__actions" [formGroup]="passkeyForm" (ngSubmit)="registerPasskey()">
-              <gl-input label="Nickname (e.g. 'MacBook Touch ID')" formControlName="nickname" />
-              <gl-button
-                variant="primary"
-                [loading]="registeringPasskey()"
-                [disabled]="passkeyForm.invalid"
-                (pressed)="registerPasskey()"
-              >
-                Add a passkey
-              </gl-button>
-            </form>
-          </section>
-        }
+            <p-tabpanel value="sessions">
+              <p-card class="admin-card">
+                <p class="admin-card__hint">
+                  Public IP is the address our servers observed for this session -- it may be a VPN, proxy, or shared
+                  network address rather than your device's own address.
+                </p>
 
-        <section class="admin-card">
-          <h2>Sessions &amp; devices</h2>
-          <p class="admin-card__hint">
-            Public IP is the address our servers observed for this session -- it may be a VPN, proxy, or shared
-            network address rather than your device's own address.
-          </p>
+                @if (sessions().length > 0) {
+                  <ul class="security-card__session-list">
+                    @for (session of sessions(); track session.id) {
+                      <li class="security-card__session" [class.security-card__session--current]="session.isCurrent">
+                        <div class="security-card__session-header">
+                          <p class="security-card__session-device">{{ deviceLabel(session) }}</p>
+                          @if (session.isCurrent) {
+                            <p-tag severity="secondary" value="This device" />
+                          } @else if (isActiveNow(session)) {
+                            <p-tag severity="success" value="Active now" />
+                          }
+                        </div>
 
-          @if (sessions().length > 0) {
-            <ul class="security-card__session-list">
-              @for (session of sessions(); track session.id) {
-                <li class="security-card__session" [class.security-card__session--current]="session.isCurrent">
-                  <div class="security-card__session-header">
-                    <p class="security-card__session-device">{{ deviceLabel(session) }}</p>
-                    @if (session.isCurrent) {
-                      <span class="security-card__badge">This device</span>
-                    } @else if (isActiveNow(session)) {
-                      <span class="security-card__badge security-card__badge--active">Active now</span>
+                        <dl class="security-card__session-details">
+                          <div>
+                            <dt>Public IP</dt>
+                            <dd>{{ session.network.ip ?? 'Unknown' }}</dd>
+                          </div>
+                          <div>
+                            <dt>Signed in</dt>
+                            <dd>{{ session.authenticatedAt | date: 'medium' }}</dd>
+                          </div>
+                          <div>
+                            <dt>Last active</dt>
+                            <dd>{{ isActiveNow(session) ? 'Active now' : (session.lastSeenAt | date: 'medium') }}</dd>
+                          </div>
+                          <div>
+                            <dt>Authentication</dt>
+                            <dd>{{ session.authenticationMethod }}{{ session.mfaCompleted ? ' (MFA)' : '' }}</dd>
+                          </div>
+                        </dl>
+
+                        <div class="security-card__session-actions">
+                          @if (!session.isCurrent) {
+                            <gl-button
+                              variant="danger"
+                              [loading]="revokingSessionId() === session.id"
+                              (pressed)="revokeSession(session)"
+                            >
+                              Sign out
+                            </gl-button>
+                            <gl-button
+                              variant="ghost"
+                              [loading]="markingCompromisedId() === session.id"
+                              (pressed)="markCompromised(session)"
+                            >
+                              This wasn't me
+                            </gl-button>
+                          }
+                        </div>
+                      </li>
                     }
-                  </div>
+                  </ul>
+                } @else {
+                  <p class="admin-card__hint">No active sessions.</p>
+                }
 
-                  <dl class="security-card__session-details">
-                    <div>
-                      <dt>Public IP</dt>
-                      <dd>{{ session.network.ip ?? 'Unknown' }}</dd>
-                    </div>
-                    <div>
-                      <dt>Signed in</dt>
-                      <dd>{{ session.authenticatedAt | date: 'medium' }}</dd>
-                    </div>
-                    <div>
-                      <dt>Last active</dt>
-                      <dd>{{ isActiveNow(session) ? 'Active now' : (session.lastSeenAt | date: 'medium') }}</dd>
-                    </div>
-                    <div>
-                      <dt>Authentication</dt>
-                      <dd>{{ session.authenticationMethod }}{{ session.mfaCompleted ? ' (MFA)' : '' }}</dd>
-                    </div>
-                  </dl>
-
-                  <div class="security-card__session-actions">
-                    @if (!session.isCurrent) {
-                      <gl-button
-                        variant="danger"
-                        [loading]="revokingSessionId() === session.id"
-                        (pressed)="revokeSession(session)"
-                      >
-                        Sign out
-                      </gl-button>
-                      <gl-button
-                        variant="ghost"
-                        [loading]="markingCompromisedId() === session.id"
-                        (pressed)="markCompromised(session)"
-                      >
-                        This wasn't me
+                @if (sessions().length > 0) {
+                  <div class="security-card__actions">
+                    @if (sessions().length > 1) {
+                      <gl-button variant="secondary" [loading]="revokingOthers()" (pressed)="revokeOtherSessions()">
+                        Sign out all other sessions
                       </gl-button>
                     }
+                    <gl-button variant="danger" [loading]="revokingAll()" (pressed)="signOutEverywhere()">
+                      Sign out everywhere
+                    </gl-button>
                   </div>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="admin-card__hint">No active sessions.</p>
-          }
-
-          @if (sessions().length > 0) {
-            <div class="security-card__actions">
-              @if (sessions().length > 1) {
-                <gl-button variant="secondary" [loading]="revokingOthers()" (pressed)="revokeOtherSessions()">
-                  Sign out all other sessions
-                </gl-button>
-              }
-              <gl-button variant="danger" [loading]="revokingAll()" (pressed)="signOutEverywhere()">
-                Sign out everywhere
-              </gl-button>
-            </div>
-          }
-        </section>
+                }
+              </p-card>
+            </p-tabpanel>
+          </p-tabpanels>
+        </p-tabs>
       }
     }
 
     @case ('setup-qr') {
-      <section class="admin-card">
+      <p-card class="admin-card">
         <h2>Scan this QR code</h2>
         <p class="admin-card__hint">
           Scan with your authenticator app, or enter the key manually, then confirm with the 6-digit code it shows.
@@ -211,11 +231,11 @@
             <gl-button variant="ghost" [disabled]="submitting()" (pressed)="cancelSetup()">Cancel</gl-button>
           </div>
         </form>
-      </section>
+      </p-card>
     }
 
     @case ('setup-recovery-codes') {
-      <section class="admin-card">
+      <p-card class="admin-card">
         <h2>Save your recovery codes</h2>
         <p class="admin-card__hint security-card__hint--warning">
           Each code can be used once to sign in if you lose access to your authenticator app. They will not be shown
@@ -229,11 +249,11 @@
         </ul>
 
         <gl-button variant="primary" (pressed)="finishSetup()">I've saved these codes</gl-button>
-      </section>
+      </p-card>
     }
 
     @case ('disable-confirm') {
-      <section class="admin-card">
+      <p-card class="admin-card">
         <h2>Disable MFA</h2>
         <p class="admin-card__hint">Enter your current password to confirm.</p>
 
@@ -247,7 +267,7 @@
             <gl-button variant="ghost" [disabled]="submitting()" (pressed)="cancelDisable()">Cancel</gl-button>
           </div>
         </form>
-      </section>
+      </p-card>
     }
   }
 </gl-admin-page-layout>

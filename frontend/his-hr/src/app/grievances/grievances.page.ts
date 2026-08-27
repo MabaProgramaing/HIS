@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -11,7 +14,7 @@ import { GrievanceService } from './grievances.service';
 @Component({
   selector: 'his-hr-grievances-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, CheckboxModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,52 +29,67 @@ import { GrievanceService } from './grievances.service';
             <h2 class="master-data-page__card-title">File Grievance</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__toggle">
-                <input type="checkbox" formControlName="isAnonymous" />
+              <label class="master-data-page__toggle" for="grievance-is-anonymous">
+                <p-checkbox inputId="grievance-is-anonymous" [binary]="true" formControlName="isAnonymous" />
                 Anonymous
               </label>
 
               @if (!form.controls.isAnonymous.value) {
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="grievance-employee-id">
                   Employee <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="employeeId">
-                    <option [ngValue]="null">Select employee...</option>
-                    @for (e of employees(); track e.id) {
-                      <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="grievance-employee-id"
+                    formControlName="employeeId"
+                    [options]="employeeOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select employee..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
               }
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="grievance-against-employee-id">
                 Against Employee (optional)
-                <select class="master-data-page__select" formControlName="againstEmployeeId">
-                  <option [ngValue]="null">— (none)</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="grievance-against-employee-id"
+                  formControlName="againstEmployeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="— (none)"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="grievance-category">
                 Category
-                <select class="master-data-page__select" formControlName="category">
-                  @for (c of categories; track c.value) {
-                    <option [ngValue]="c.value">{{ c.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="grievance-category"
+                  formControlName="category"
+                  [options]="categories"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
 
               <gl-input label="Description" formControlName="description" [required]="true" />
               <gl-input type="date" label="Filed Date" formControlName="filedDate" [required]="true" placeholder="YYYY-MM-DD" />
 
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="grievance-confidentiality-level">
                 Confidentiality Level
-                <select class="master-data-page__select" formControlName="confidentialityLevel">
-                  @for (l of confidentialityLevels; track l.value) {
-                    <option [ngValue]="l.value">{{ l.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="grievance-confidentiality-level"
+                  formControlName="confidentialityLevel"
+                  [options]="confidentialityLevels"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
 
               <div class="master-data-page__form-actions">
@@ -83,32 +101,27 @@ import { GrievanceService } from './grievances.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Grievances</h2>
 
-            @if (grievances().length === 0) {
-              <p class="master-data-page__empty">No grievances yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Category</th>
-                      <th>Filed Date</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (g of grievances(); track g.id) {
-                      <tr (click)="open(g)" class="master-data-page__row">
-                        <td>{{ g.isAnonymous ? 'Anonymous' : (g.employeeName ?? '—') }}</td>
-                        <td>{{ g.category }}</td>
-                        <td>{{ g.filedDate }}</td>
-                        <td>{{ g.status }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="grievances()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Category</th>
+                  <th>Filed Date</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-g>
+                <tr (click)="open(g)" class="master-data-page__row">
+                  <td>{{ g.isAnonymous ? 'Anonymous' : (g.employeeName ?? '—') }}</td>
+                  <td>{{ g.category }}</td>
+                  <td>{{ g.filedDate }}</td>
+                  <td>{{ g.status }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="master-data-page__empty">No grievances yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -123,9 +136,10 @@ export class GrievancesPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly categories = GRIEVANCE_CATEGORIES;
-  protected readonly confidentialityLevels = CONFIDENTIALITY_LEVELS;
+  protected readonly categories = [...GRIEVANCE_CATEGORIES];
+  protected readonly confidentialityLevels = [...CONFIDENTIALITY_LEVELS];
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly grievances = signal<Grievance[]>([]);
   protected readonly creating = signal(false);
 

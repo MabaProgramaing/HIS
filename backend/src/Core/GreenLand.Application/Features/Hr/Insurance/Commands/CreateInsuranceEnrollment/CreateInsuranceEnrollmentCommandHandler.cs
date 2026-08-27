@@ -2,10 +2,11 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.Insurance.Commands.CreateInsuranceEnrollment;
 
-public sealed class CreateInsuranceEnrollmentCommandHandler(IUnitOfWork unitOfWork) : IRequestHandler<CreateInsuranceEnrollmentCommand, Result<Guid>>
+public sealed class CreateInsuranceEnrollmentCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext) : IRequestHandler<CreateInsuranceEnrollmentCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateInsuranceEnrollmentCommand request, CancellationToken cancellationToken)
     {
@@ -21,14 +22,21 @@ public sealed class CreateInsuranceEnrollmentCommandHandler(IUnitOfWork unitOfWo
             return Result.Failure<Guid>(Error.Conflict("InsurancePlan.Inactive", "This insurance plan is not active."));
 
         var dependentIds = request.DependentIds ?? [];
-        var dependentRepository = unitOfWork.Repository<EmployeeDependent>();
 
-        foreach (var dependentId in dependentIds)
+        if (dependentIds.Count > 0)
         {
-            var dependent = await dependentRepository.GetByIdAsync(dependentId, cancellationToken);
+            // Load the named dependents in one query and confirm each both exists and belongs to
+            // this employee (ownership check -- a caller must not attach another employee's
+            // dependents to this enrollment).
+            var ownedIdSet = await dbContext.EmployeeDependents.AsNoTracking()
+                .Where(d => d.EmployeeId == request.EmployeeId && dependentIds.Contains(d.Id))
+                .Select(d => d.Id)
+                .ToHashSetAsync(cancellationToken);
 
-            if (dependent is null || dependent.EmployeeId != request.EmployeeId)
-                return Result.Failure<Guid>(Error.Validation("EmployeeDependent.Invalid", $"Dependent '{dependentId}' does not belong to this employee."));
+            var invalidId = dependentIds.FirstOrDefault(id => !ownedIdSet.Contains(id));
+
+            if (invalidId != Guid.Empty)
+                return Result.Failure<Guid>(Error.Validation("EmployeeDependent.Invalid", $"Dependent '{invalidId}' does not belong to this employee."));
         }
 
         var enrollment = InsuranceEnrollment.Create(request.EmployeeId, request.InsurancePlanId, request.StartDate, request.EmployeeContribution, request.EmployerContribution);

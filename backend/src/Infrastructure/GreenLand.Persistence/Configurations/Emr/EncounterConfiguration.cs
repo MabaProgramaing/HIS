@@ -21,6 +21,8 @@ public sealed class EncounterConfiguration : IEntityTypeConfiguration<Encounter>
         builder.Property(e => e.Facility).HasMaxLength(200).IsRequired();
         builder.Property(e => e.Department).HasMaxLength(200);
         builder.Property(e => e.Location).HasMaxLength(200);
+        builder.Property(e => e.Disposition).HasConversion<string>().HasMaxLength(32);
+        builder.Property(e => e.DispositionNotes).HasMaxLength(1000);
 
         builder.Property(e => e.CreatedAt).IsRequired();
         builder.Property(e => e.RowVersion).IsConcurrencyToken();

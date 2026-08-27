@@ -1,0 +1,117 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+.warehouse-transfer-form {
+  @include page.shell;
+  max-width: 56rem;
+}
+
+.warehouse-transfer-form__header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gl-space-1);
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-2xl);
+    font-weight: 700;
+  }
+}
+
+.warehouse-transfer-form__subtitle {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.warehouse-transfer-form__form {
+  @include layout.form-stack;
+}
+
+.warehouse-transfer-form__row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(12rem, 18rem));
+  gap: var(--gl-space-4);
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.warehouse-transfer-form__error {
+  margin: -0.5rem 0 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-danger, #dc2626);
+}
+
+.warehouse-transfer-form__section-title {
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gl-color-text-muted);
+
+  &:not(:first-child) {
+    margin-top: var(--gl-space-2);
+    padding-top: var(--gl-space-4);
+    border-top: 1px solid var(--gl-color-border);
+  }
+}
+
+.warehouse-transfer-form__section-hint {
+  margin: -0.25rem 0 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.warehouse-transfer-form__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.warehouse-transfer-form__line {
+  display: grid;
+  grid-template-columns: 2fr 1fr auto;
+  gap: var(--gl-space-3);
+  align-items: end;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.warehouse-transfer-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input,
+  p-select {
+    width: 100%;
+  }
+}
+
+.warehouse-transfer-form__field-hint {
+  @include page.field-hint;
+}
+
+.warehouse-transfer-form__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-2);
+  width: 100%;
+}
+
+.warehouse-transfer-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-3);
+  padding-top: var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-border);
+}

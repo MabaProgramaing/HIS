@@ -48,7 +48,7 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
     }
 
     private CreateGoodsReceiptCommandHandler CreateHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock, _fixture.DocumentNumberGenerator);
 
     [Fact]
     public async Task Handle_FullReceipt_PostsReceiptTransactionAndCompletesPurchaseOrder()
@@ -155,6 +155,233 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
 
         Assert.True(result.IsFailure);
         Assert.Equal("GoodsReceipt.PurchaseOrderNotFound", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_LotTrackedItem_WithoutLotNumber_FailsValidation()
+    {
+        var category = ItemCategory.Create("CAT2", "Category 2");
+        var uom = UnitOfMeasure.Create("EA2", "Each 2");
+        var lotItem = Item.Create("LOTITEM", "Lot Item", category.Id, uom.Id, lotTrackingRequired: true);
+        _fixture.DbContext.ItemCategories.Add(category);
+        _fixture.DbContext.UnitsOfMeasure.Add(uom);
+        _fixture.DbContext.Items.Add(lotItem);
+
+        var supplier = await _fixture.DbContext.Suppliers.FirstAsync();
+        var warehouse = await _fixture.DbContext.Warehouses.FirstAsync();
+        var po = PurchaseOrder.Create("PO-2", supplier.Id, warehouse.Id);
+        po.AddLine(lotItem.Id, 5m);
+        po.Submit();
+        po.Approve();
+        _fixture.DbContext.PurchaseOrders.Add(po);
+        _fixture.DbContext.SaveChanges();
+
+        var lineId = po.Lines.First().Id;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateGoodsReceiptCommand(po.Id, null, [new CreateGoodsReceiptLineInput(lineId, 5m)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("GoodsReceipt.LotNumberRequired", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_ExpiryTrackedItem_WithLotNumberAndExpiryDate_Succeeds()
+    {
+        var category = ItemCategory.Create("CAT3", "Category 3");
+        var uom = UnitOfMeasure.Create("EA3", "Each 3");
+        var expiryItem = Item.Create("EXPITEM", "Expiry Item", category.Id, uom.Id, expiryTrackingRequired: true);
+        _fixture.DbContext.ItemCategories.Add(category);
+        _fixture.DbContext.UnitsOfMeasure.Add(uom);
+        _fixture.DbContext.Items.Add(expiryItem);
+
+        var supplier = await _fixture.DbContext.Suppliers.FirstAsync();
+        var warehouse = await _fixture.DbContext.Warehouses.FirstAsync();
+        var po = PurchaseOrder.Create("PO-3", supplier.Id, warehouse.Id);
+        po.AddLine(expiryItem.Id, 5m);
+        po.Submit();
+        po.Approve();
+        _fixture.DbContext.PurchaseOrders.Add(po);
+        _fixture.DbContext.SaveChanges();
+
+        var lineId = po.Lines.First().Id;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateGoodsReceiptCommand(po.Id, null, [new CreateGoodsReceiptLineInput(lineId, 5m, ExpiryDate: new DateOnly(2027, 3, 1))]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Handle_ExpiryTrackedItem_WithoutExpiryDate_FailsValidation()
+    {
+        var category = ItemCategory.Create("CAT4", "Category 4");
+        var uom = UnitOfMeasure.Create("EA4", "Each 4");
+        var expiryItem = Item.Create("EXPITEM2", "Expiry Item 2", category.Id, uom.Id, expiryTrackingRequired: true);
+        _fixture.DbContext.ItemCategories.Add(category);
+        _fixture.DbContext.UnitsOfMeasure.Add(uom);
+        _fixture.DbContext.Items.Add(expiryItem);
+
+        var supplier = await _fixture.DbContext.Suppliers.FirstAsync();
+        var warehouse = await _fixture.DbContext.Warehouses.FirstAsync();
+        var po = PurchaseOrder.Create("PO-4", supplier.Id, warehouse.Id);
+        po.AddLine(expiryItem.Id, 5m);
+        po.Submit();
+        po.Approve();
+        _fixture.DbContext.PurchaseOrders.Add(po);
+        _fixture.DbContext.SaveChanges();
+
+        var lineId = po.Lines.First().Id;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateGoodsReceiptCommand(po.Id, null, [new CreateGoodsReceiptLineInput(lineId, 5m)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("GoodsReceipt.ExpiryDateRequired", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_LotAndExpiryTrackedItem_WithBothProvided_PostsTransactionCarryingLotAndExpiry()
+    {
+        var category = ItemCategory.Create("CAT5", "Category 5");
+        var uom = UnitOfMeasure.Create("EA5", "Each 5");
+        var item = Item.Create("BOTHITEM", "Both Item", category.Id, uom.Id, lotTrackingRequired: true, expiryTrackingRequired: true);
+        _fixture.DbContext.ItemCategories.Add(category);
+        _fixture.DbContext.UnitsOfMeasure.Add(uom);
+        _fixture.DbContext.Items.Add(item);
+
+        var supplier = await _fixture.DbContext.Suppliers.FirstAsync();
+        var warehouse = await _fixture.DbContext.Warehouses.FirstAsync();
+        var po = PurchaseOrder.Create("PO-5", supplier.Id, warehouse.Id);
+        po.AddLine(item.Id, 5m);
+        po.Submit();
+        po.Approve();
+        _fixture.DbContext.PurchaseOrders.Add(po);
+        _fixture.DbContext.SaveChanges();
+
+        var lineId = po.Lines.First().Id;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateGoodsReceiptCommand(po.Id, null, [new CreateGoodsReceiptLineInput(lineId, 5m, LotNumber: "LOT-42", ExpiryDate: new DateOnly(2027, 3, 15))]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var transaction = await _fixture.DbContext.InventoryTransactions.FirstAsync(t => t.ItemId == item.Id);
+        Assert.Equal("LOT-42", transaction.LotNumber);
+        Assert.Equal(new DateOnly(2027, 3, 15), transaction.ExpiryDate);
+    }
+
+    [Fact]
+    public async Task Handle_ReceivingOrderedPlusBonus_Succeeds()
+    {
+        var supplier = await _fixture.DbContext.Suppliers.FirstAsync();
+        var warehouse = await _fixture.DbContext.Warehouses.FirstAsync();
+
+        var po = PurchaseOrder.Create("PO-BONUS", supplier.Id, warehouse.Id);
+        po.AddLine(_itemId, 10m, bonusQuantity: 1m);
+        po.Submit();
+        po.Approve();
+        _fixture.DbContext.PurchaseOrders.Add(po);
+        _fixture.DbContext.SaveChanges();
+
+        var lineId = po.Lines.First().Id;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(
+            new CreateGoodsReceiptCommand(po.Id, null, [new CreateGoodsReceiptLineInput(lineId, 11m, BonusQuantity: 1m)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var updatedPo = await _fixture.DbContext.PurchaseOrders.Include(p => p.Lines).FirstAsync(p => p.Id == po.Id);
+        Assert.Equal(PurchaseOrderStatus.Received, updatedPo.Status);
+        Assert.Equal(11m, updatedPo.Lines.First().ReceivedQuantity);
+    }
+
+    [Fact]
+    public async Task Handle_ReceivingMoreThanOrderedPlusBonus_FailsOverReceipt()
+    {
+        var supplier = await _fixture.DbContext.Suppliers.FirstAsync();
+        var warehouse = await _fixture.DbContext.Warehouses.FirstAsync();
+
+        var po = PurchaseOrder.Create("PO-BONUS2", supplier.Id, warehouse.Id);
+        po.AddLine(_itemId, 10m, bonusQuantity: 1m);
+        po.Submit();
+        po.Approve();
+        _fixture.DbContext.PurchaseOrders.Add(po);
+        _fixture.DbContext.SaveChanges();
+
+        var lineId = po.Lines.First().Id;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(
+            new CreateGoodsReceiptCommand(po.Id, null, [new CreateGoodsReceiptLineInput(lineId, 12m)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("GoodsReceipt.OverReceipt", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_LineWithQuantityInCartons_ConvertsUsingItemFactor()
+    {
+        var category = await _fixture.DbContext.ItemCategories.FirstAsync();
+        var uom = await _fixture.DbContext.UnitsOfMeasure.FirstAsync();
+        var supplier = await _fixture.DbContext.Suppliers.FirstAsync();
+        var warehouse = await _fixture.DbContext.Warehouses.FirstAsync();
+
+        var item = Item.Create("ITEM-CTN", "Cartoned Item", category.Id, uom.Id, unitsPerCarton: 24m);
+        _fixture.DbContext.Items.Add(item);
+
+        var po = PurchaseOrder.Create("PO-CTN", supplier.Id, warehouse.Id);
+        po.AddLine(item.Id, 48m);
+        po.Submit();
+        po.Approve();
+        _fixture.DbContext.PurchaseOrders.Add(po);
+        _fixture.DbContext.SaveChanges();
+
+        var lineId = po.Lines.First().Id;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(
+            new CreateGoodsReceiptCommand(po.Id, null, [new CreateGoodsReceiptLineInput(lineId, QuantityInCartons: 2m)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var updatedPo = await _fixture.DbContext.PurchaseOrders.Include(p => p.Lines).FirstAsync(p => p.Id == po.Id);
+        Assert.Equal(48m, updatedPo.Lines.First().ReceivedQuantity);
+
+        var balance = await new GetStockBalanceQueryHandler(_fixture.DbContext)
+            .Handle(new GetStockBalanceQuery(item.Id, warehouse.Id), CancellationToken.None);
+        Assert.Equal(48m, balance.Value.QuantityOnHand);
+    }
+
+    [Fact]
+    public async Task Handle_LineWithQuantityInCartons_WhenItemHasNoConversionFactor_FailsValidation()
+    {
+        var result = await CreateHandler().Handle(
+            new CreateGoodsReceiptCommand(_purchaseOrderId, null, [new CreateGoodsReceiptLineInput(_purchaseOrderLineId, QuantityInCartons: 2m)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("GoodsReceipt.NoCartonConversion", result.FirstError.Code);
     }
 
     public void Dispose() => _fixture.Dispose();

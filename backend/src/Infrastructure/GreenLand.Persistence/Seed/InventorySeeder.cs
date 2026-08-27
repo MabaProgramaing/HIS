@@ -1,0 +1,406 @@
+using GreenLand.Domain.Entities.Inventory;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Persistence.Seed;
+
+/// <summary>
+/// Development-only demo data for the inventory module: a realistic small-hospital catalog
+/// (units, categories, tags, ~20 items), a warehouse structure with departmental stores, a few
+/// suppliers, and opening-balance ledger entries so the dashboard/valuation/shortage/expiry
+/// screens render real numbers instead of an empty environment. Unlike IdentitySeeder and
+/// AnatomicalStructureSeeder this is NOT reference data, so Program.cs guards it behind
+/// IsDevelopment().
+///
+/// Idempotent by natural key (code / name): each block skips entities that already exist, so it
+/// is safe to re-run on every dev boot and safe to extend by appending rows. Every named entity
+/// carries an ArabicName so the Arabic-language UI has something real to show.
+/// </summary>
+public static class InventorySeeder
+{
+    private static readonly (string Code, string Name, string ArabicName)[] Units =
+    [
+        ("EA", "Each", "حبة"),
+        ("BOX", "Box", "علبة"),
+        ("PACK", "Pack", "عبوة"),
+        ("VIAL", "Vial", "قارورة"),
+        ("AMP", "Ampoule", "أمبولة"),
+        ("BAG", "Bag", "كيس"),
+        ("BTL", "Bottle", "زجاجة"),
+        ("ROLL", "Roll", "لفة"),
+    ];
+
+    private static readonly (string Code, string Name, string ArabicName)[] Categories =
+    [
+        ("MED", "Medications", "أدوية"),
+        ("CONS", "Medical Consumables", "مستهلكات طبية"),
+        ("SURG", "Surgical Supplies", "مستلزمات جراحية"),
+        ("PPE", "Personal Protective Equipment", "معدات الوقاية الشخصية"),
+        ("LAB", "Laboratory Reagents", "كواشف مخبرية"),
+        ("CLEAN", "Cleaning & Disinfection", "التنظيف والتطهير"),
+    ];
+
+    private static readonly (string Name, string ArabicName)[] Tags =
+    [
+        ("Cold Chain", "سلسلة التبريد"),
+        ("High Value", "عالي القيمة"),
+        ("Controlled Substance", "مادة خاضعة للرقابة"),
+        ("Fast Moving", "سريع الحركة"),
+        ("Sterile", "معقم"),
+    ];
+
+    private static readonly (string Code, string Name, string ArabicName)[] Warehouses =
+    [
+        ("MAIN", "Main Central Store", "المخزن المركزي الرئيسي"),
+        ("PHARM", "Pharmacy Store", "مخزن الصيدلية"),
+        ("COLD", "Cold Storage", "التخزين المبرد"),
+        ("ER", "Emergency Department Store", "مخزن قسم الطوارئ"),
+        ("OR", "Operating Theatre Store", "مخزن غرفة العمليات"),
+        ("ICU", "Intensive Care Unit Store", "مخزن العناية المركزة"),
+    ];
+
+    private static readonly (string Code, string Name, string ArabicName)[] Suppliers =
+    [
+        ("SUP-GULF", "Gulf Medical Supplies Co.", "شركة الخليج للمستلزمات الطبية"),
+        ("SUP-PHARMA", "United Pharmaceuticals", "الاتحاد للأدوية"),
+        ("SUP-LABTEC", "LabTech Diagnostics", "لابتك للتشخيص"),
+        ("SUP-SAFECARE", "SafeCare Distribution", "سيف كير للتوزيع"),
+    ];
+
+    /// <summary>
+    /// (item code, English name, Arabic name, category code, base unit code, min qty, units per
+    /// carton, lot tracked, expiry tracked, opening balance in the main store, tag names).
+    /// </summary>
+    private static readonly (
+        string Code, string Name, string ArabicName, string CategoryCode, string UnitCode,
+        decimal MinQty, decimal? UnitsPerCarton, bool Lot, bool Expiry, decimal OpeningBalance, string[] Tags)[] Items =
+    [
+        ("ITM-PARA500", "Paracetamol 500mg Tablet", "باراسيتامول 500 ملغ قرص", "MED", "EA", 2000m, 1000m, true, true, 5000m, ["Fast Moving"]),
+        ("ITM-AMOX250", "Amoxicillin 250mg Capsule", "أموكسيسيلين 250 ملغ كبسولة", "MED", "EA", 1000m, 500m, true, true, 2400m, ["Fast Moving"]),
+        ("ITM-INSUL", "Insulin Glargine 100IU/mL", "إنسولين جلارجين 100 وحدة/مل", "MED", "VIAL", 50m, 10m, true, true, 120m, ["Cold Chain", "High Value"]),
+        ("ITM-MORPH", "Morphine Sulfate 10mg/mL Ampoule", "مورفين سلفات 10 ملغ/مل أمبولة", "MED", "AMP", 40m, 10m, true, true, 60m, ["Controlled Substance", "High Value"]),
+        ("ITM-ADREN", "Adrenaline 1mg/mL Ampoule", "أدرينالين 1 ملغ/مل أمبولة", "MED", "AMP", 60m, 10m, true, true, 150m, ["Fast Moving"]),
+        ("ITM-NACL09", "Sodium Chloride 0.9% 500mL IV Bag", "كلوريد الصوديوم 0.9% 500 مل كيس وريدي", "MED", "BAG", 300m, 20m, true, true, 800m, ["Fast Moving"]),
+        ("ITM-GLOVE-M", "Nitrile Examination Gloves (Medium)", "قفازات فحص نيتريل (وسط)", "PPE", "BOX", 100m, 10m, false, false, 350m, ["Fast Moving"]),
+        ("ITM-GLOVE-L", "Nitrile Examination Gloves (Large)", "قفازات فحص نيتريل (كبير)", "PPE", "BOX", 100m, 10m, false, false, 90m, ["Fast Moving"]),
+        ("ITM-MASK-N95", "N95 Respirator Mask", "كمامة تنفس N95", "PPE", "BOX", 80m, 20m, false, false, 40m, []),
+        ("ITM-MASK-SURG", "Surgical Face Mask 3-Ply", "كمامة جراحية ثلاثية الطبقات", "PPE", "BOX", 150m, 50m, false, false, 600m, ["Fast Moving"]),
+        ("ITM-GOWN", "Disposable Isolation Gown", "عباءة عزل تستخدم لمرة واحدة", "PPE", "PACK", 60m, 10m, false, false, 45m, []),
+        ("ITM-SYR-5ML", "Disposable Syringe 5mL", "حقنة تستخدم لمرة واحدة 5 مل", "CONS", "BOX", 120m, 100m, false, true, 500m, ["Fast Moving"]),
+        ("ITM-SYR-10ML", "Disposable Syringe 10mL", "حقنة تستخدم لمرة واحدة 10 مل", "CONS", "BOX", 120m, 100m, false, true, 320m, ["Fast Moving"]),
+        ("ITM-IVCANN-20", "IV Cannula 20G", "قنية وريدية 20G", "CONS", "BOX", 80m, 50m, false, true, 200m, []),
+        ("ITM-GAUZE", "Sterile Gauze Swab 10x10cm", "شاش معقم 10×10 سم", "CONS", "PACK", 200m, 25m, false, true, 900m, ["Sterile"]),
+        ("ITM-BANDAGE", "Crepe Bandage 10cm", "ضمادة كريب 10 سم", "CONS", "ROLL", 150m, 12m, false, false, 400m, []),
+        ("ITM-SUTURE-30", "Absorbable Suture 3-0", "خيط جراحي قابل للامتصاص 3-0", "SURG", "BOX", 40m, 36m, true, true, 75m, ["Sterile", "High Value"]),
+        ("ITM-SCALPEL", "Sterile Scalpel Blade No.15", "شفرة مشرط معقمة رقم 15", "SURG", "BOX", 30m, 100m, false, true, 25m, ["Sterile"]),
+        ("ITM-CBC-REA", "CBC Hematology Reagent Kit", "طقم كاشف أمراض الدم CBC", "LAB", "BTL", 15m, 4m, true, true, 30m, ["Cold Chain", "High Value"]),
+        ("ITM-GLUCOSE", "Blood Glucose Test Strips", "شرائط فحص سكر الدم", "LAB", "BOX", 50m, 25m, true, true, 18m, ["Fast Moving"]),
+        ("ITM-CHLORHEX", "Chlorhexidine 2% Solution 500mL", "محلول كلورهيكسيدين 2% 500 مل", "CLEAN", "BTL", 60m, 12m, true, true, 140m, []),
+        ("ITM-ALCOHOL", "Isopropyl Alcohol 70% 1L", "كحول أيزوبروبيل 70% 1 لتر", "CLEAN", "BTL", 40m, 12m, false, true, 12m, []),
+    ];
+
+    public static async Task SeedAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
+    {
+        var unitsByCode = await SeedUnitsAsync(dbContext, cancellationToken);
+        var categoriesByCode = await SeedCategoriesAsync(dbContext, cancellationToken);
+        var tagsByName = await SeedTagsAsync(dbContext, cancellationToken);
+        var warehousesByCode = await SeedWarehousesAsync(dbContext, cancellationToken);
+        await SeedSuppliersAsync(dbContext, cancellationToken);
+        var itemsByCode = await SeedItemsAsync(dbContext, unitsByCode, categoriesByCode, tagsByName, cancellationToken);
+
+        await SeedOpeningBalancesAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+        await SeedProcurementHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+    }
+
+    /// <summary>
+    /// (supplier code, PO number, (item code, ordered qty, unit cost)[]). Each PO is fully received
+    /// so the purchase-order list, goods-receipt list, supplier scorecards, and stock-valuation
+    /// report (which needs a recorded GoodsReceiptLine.UnitCost) all have real data. Faithfully
+    /// mirrors CreateGoodsReceiptCommandHandler's sequence: Draft -> Submit -> Approve -> record
+    /// receipt per line + post one Receipt ledger transaction per line.
+    /// </summary>
+    private static readonly (string SupplierCode, string PoNumber, (string ItemCode, decimal Qty, decimal UnitCost)[] Lines)[] PurchaseOrders =
+    [
+        ("SUP-PHARMA", "SEED-PO-0001",
+        [
+            ("ITM-PARA500", 3000m, 0.04m),
+            ("ITM-AMOX250", 1500m, 0.11m),
+            ("ITM-NACL09", 400m, 1.35m),
+        ]),
+        ("SUP-GULF", "SEED-PO-0002",
+        [
+            ("ITM-GLOVE-M", 200m, 4.20m),
+            ("ITM-MASK-SURG", 300m, 2.10m),
+            ("ITM-SYR-5ML", 250m, 3.60m),
+            ("ITM-GAUZE", 400m, 0.90m),
+        ]),
+        ("SUP-LABTEC", "SEED-PO-0003",
+        [
+            ("ITM-CBC-REA", 20m, 145.00m),
+            ("ITM-GLUCOSE", 30m, 22.50m),
+        ]),
+    ];
+
+    private static async Task SeedProcurementHistoryAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        var existingPoNumbers = await dbContext.PurchaseOrders.Select(p => p.Number).ToListAsync(ct);
+        var suppliersByCode = await dbContext.Suppliers.ToDictionaryAsync(s => s.Code, s => s.Id, ct);
+        var procuredItemCodes = PurchaseOrders.SelectMany(po => po.Lines.Select(l => l.ItemCode)).Distinct().ToList();
+        var itemsById = await dbContext.Items
+            .Where(i => procuredItemCodes.Contains(i.Code))
+            .Select(i => new { i.Id, i.Code, i.LotTrackingRequired, i.ExpiryTrackingRequired })
+            .ToDictionaryAsync(i => i.Id, ct);
+
+        var mainWarehouseId = warehousesByCode["MAIN"];
+        var receivedAt = DateTimeOffset.UtcNow.AddDays(-14);
+        var expiryDate = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(1);
+
+        var grNumber = 1;
+
+        foreach (var (supplierCode, poNumber, lines) in PurchaseOrders)
+        {
+            if (existingPoNumbers.Contains(poNumber))
+                continue;
+
+            var po = PurchaseOrder.Create(poNumber, suppliersByCode[supplierCode], mainWarehouseId);
+
+            foreach (var (itemCode, qty, unitCost) in lines)
+                po.AddLine(itemsByCode[itemCode], qty, unitCost: unitCost);
+
+            po.Submit();
+            po.Approve();
+
+            dbContext.PurchaseOrders.Add(po);
+            // Persist so PurchaseOrderLine.Id values are generated before the goods receipt
+            // references them -- the same ordering CreateGoodsReceiptCommandHandler relies on.
+            await dbContext.SaveChangesAsync(ct);
+
+            var receipt = GoodsReceipt.Create(_ => $"SEED-GRN-{grNumber++:0000}", po.Id, receivedAt, poNumber);
+
+            foreach (var poLine in po.Lines)
+            {
+                var flags = itemsById[poLine.ItemId];
+                po.RecordReceipt(poLine.Id, poLine.OrderedQuantity);
+                receipt.AddLine(poLine.Id, poLine.ItemId, poLine.OrderedQuantity, unitCost: poLine.UnitCost);
+
+                dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
+                    InventoryTransactionType.Receipt,
+                    poLine.ItemId,
+                    mainWarehouseId,
+                    poLine.OrderedQuantity,
+                    referenceNumber: receipt.Number,
+                    lotNumber: flags.LotTrackingRequired ? $"LOT-{receivedAt:yyyyMM}-{flags.Code[^4..]}" : null,
+                    expiryDate: flags.ExpiryTrackingRequired ? expiryDate : null));
+            }
+
+            dbContext.GoodsReceipts.Add(receipt);
+            await dbContext.SaveChangesAsync(ct);
+        }
+    }
+
+    private static async Task<Dictionary<string, Guid>> SeedUnitsAsync(ApplicationDbContext dbContext, CancellationToken ct)
+    {
+        var existing = await dbContext.UnitsOfMeasure.Select(u => u.Code).ToListAsync(ct);
+
+        foreach (var (code, name, arabicName) in Units)
+        {
+            if (existing.Contains(code))
+                continue;
+
+            dbContext.UnitsOfMeasure.Add(UnitOfMeasure.Create(code, name, arabicName));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+        return await dbContext.UnitsOfMeasure.ToDictionaryAsync(u => u.Code, u => u.Id, ct);
+    }
+
+    private static async Task<Dictionary<string, Guid>> SeedCategoriesAsync(ApplicationDbContext dbContext, CancellationToken ct)
+    {
+        var existing = await dbContext.ItemCategories.Select(c => c.Code).ToListAsync(ct);
+
+        foreach (var (code, name, arabicName) in Categories)
+        {
+            if (existing.Contains(code))
+                continue;
+
+            dbContext.ItemCategories.Add(ItemCategory.Create(code, name, arabicName));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+        return await dbContext.ItemCategories.ToDictionaryAsync(c => c.Code, c => c.Id, ct);
+    }
+
+    private static async Task<Dictionary<string, ItemTag>> SeedTagsAsync(ApplicationDbContext dbContext, CancellationToken ct)
+    {
+        var existing = await dbContext.ItemTags.Select(t => t.Name).ToListAsync(ct);
+
+        foreach (var (name, arabicName) in Tags)
+        {
+            if (existing.Contains(name))
+                continue;
+
+            dbContext.ItemTags.Add(ItemTag.Create(name, arabicName));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+        return await dbContext.ItemTags.ToDictionaryAsync(t => t.Name, ct);
+    }
+
+    private static async Task<Dictionary<string, Guid>> SeedWarehousesAsync(ApplicationDbContext dbContext, CancellationToken ct)
+    {
+        var existing = await dbContext.Warehouses.Select(w => w.Code).ToListAsync(ct);
+
+        foreach (var (code, name, arabicName) in Warehouses)
+        {
+            if (existing.Contains(code))
+                continue;
+
+            var (type, isDepartment) = code switch
+            {
+                "MAIN" => (WarehouseType.MainWarehouse, false),
+                "COLD" => (WarehouseType.ColdStorage, false),
+                "PHARM" => (WarehouseType.DepartmentalStore, true),
+                _ => (WarehouseType.DepartmentalStore, true),
+            };
+
+            var warehouse = Warehouse.Create(code, name, type, arabicName, isDepartmentDestination: isDepartment);
+            dbContext.Warehouses.Add(warehouse);
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+
+        var warehousesByCode = await dbContext.Warehouses.ToDictionaryAsync(w => w.Code, w => w.Id, ct);
+        await SeedMainWarehouseLocationsAsync(dbContext, warehousesByCode["MAIN"], ct);
+        return warehousesByCode;
+    }
+
+    private static async Task SeedMainWarehouseLocationsAsync(ApplicationDbContext dbContext, Guid mainWarehouseId, CancellationToken ct)
+    {
+        var existing = await dbContext.WarehouseLocations
+            .Where(l => l.WarehouseId == mainWarehouseId)
+            .Select(l => l.Code)
+            .ToListAsync(ct);
+
+        (string Code, string Name, string ArabicName)[] locations =
+        [
+            ("A1", "Aisle A - Bay 1", "الممر أ - الحيّز 1"),
+            ("A2", "Aisle A - Bay 2", "الممر أ - الحيّز 2"),
+            ("B1", "Aisle B - Bay 1", "الممر ب - الحيّز 1"),
+            ("FRIDGE", "Refrigerated Cabinet", "خزانة مبردة"),
+        ];
+
+        foreach (var (code, name, arabicName) in locations)
+        {
+            if (existing.Contains(code))
+                continue;
+
+            dbContext.WarehouseLocations.Add(WarehouseLocation.Create(mainWarehouseId, code, name, arabicName));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    private static async Task SeedSuppliersAsync(ApplicationDbContext dbContext, CancellationToken ct)
+    {
+        var existing = await dbContext.Suppliers.Select(s => s.Code).ToListAsync(ct);
+
+        foreach (var (code, name, arabicName) in Suppliers)
+        {
+            if (existing.Contains(code))
+                continue;
+
+            dbContext.Suppliers.Add(Supplier.Create(code, name, arabicName: arabicName));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    private static async Task<Dictionary<string, Guid>> SeedItemsAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> unitsByCode,
+        Dictionary<string, Guid> categoriesByCode,
+        Dictionary<string, ItemTag> tagsByName,
+        CancellationToken ct)
+    {
+        var existing = await dbContext.Items.Select(i => i.Code).ToListAsync(ct);
+
+        foreach (var row in Items)
+        {
+            if (existing.Contains(row.Code))
+                continue;
+
+            var item = Item.Create(
+                row.Code,
+                row.Name,
+                categoriesByCode[row.CategoryCode],
+                unitsByCode[row.UnitCode],
+                arabicName: row.ArabicName,
+                lotTrackingRequired: row.Lot,
+                expiryTrackingRequired: row.Expiry,
+                minQuantity: row.MinQty,
+                unitsPerCarton: row.UnitsPerCarton);
+
+            foreach (var tagName in row.Tags)
+                item.AddTag(tagsByName[tagName]);
+
+            dbContext.Items.Add(item);
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+        return await dbContext.Items.ToDictionaryAsync(i => i.Code, i => i.Id, ct);
+    }
+
+    private static async Task SeedOpeningBalancesAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        // One OpeningBalance ledger row per seeded item in the main store. Guard on "any
+        // OpeningBalance transaction already exists for this item+warehouse" so re-running the
+        // seeder never double-posts stock.
+        var mainWarehouseId = warehousesByCode["MAIN"];
+
+        var itemsWithOpeningBalance = await dbContext.InventoryTransactions
+            .Where(t => t.Type == InventoryTransactionType.OpeningBalance && t.WarehouseId == mainWarehouseId)
+            .Select(t => t.ItemId)
+            .ToListAsync(ct);
+
+        var alreadyPosted = itemsWithOpeningBalance.ToHashSet();
+        var openingDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-30);
+
+        foreach (var row in Items)
+        {
+            var itemId = itemsByCode[row.Code];
+
+            if (alreadyPosted.Contains(itemId) || row.OpeningBalance <= 0)
+                continue;
+
+            // A handful of expiry-tracked items get a near-term expiry date so the expiring-stock
+            // report is not empty; the rest get a comfortable shelf life.
+            var nearExpiry = row.Code is "ITM-INSUL" or "ITM-CBC-REA" or "ITM-GLUCOSE";
+            DateOnly? expiry = row.Expiry
+                ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(nearExpiry ? 40 : 300)
+                : null;
+
+            var lotNumber = row.Lot ? $"LOT-{openingDate:yyyyMM}-{row.Code[^4..]}" : null;
+
+            dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
+                InventoryTransactionType.OpeningBalance,
+                itemId,
+                mainWarehouseId,
+                row.OpeningBalance,
+                referenceNumber: "SEED-OPENING",
+                reasonCode: "OPENING_BALANCE",
+                lotNumber: lotNumber,
+                expiryDate: expiry));
+        }
+
+        // A few items are seeded below their reorder point on purpose (ITM-GLOVE-L, ITM-MASK-N95,
+        // ITM-GOWN, ITM-SCALPEL, ITM-GLUCOSE, ITM-ALCOHOL) so the shortage report is not empty.
+        await dbContext.SaveChangesAsync(ct);
+    }
+}

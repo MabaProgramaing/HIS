@@ -8,51 +8,53 @@
   </aside>
 
   <div class="login-page__form-panel">
-    @if (!mfaChallengeToken()) {
-      <form class="login-card" [formGroup]="form" (ngSubmit)="submit()">
-        <h1 class="login-card__title">Welcome back</h1>
-        <p class="login-card__subtitle">Sign in to continue</p>
+    <p-card class="login-card">
+      @if (!mfaChallengeToken()) {
+        <form class="login-card__form" [formGroup]="form" (ngSubmit)="submit()">
+          <h1 class="login-card__title">Welcome back</h1>
+          <p class="login-card__subtitle">Sign in to continue</p>
 
-        <gl-input label="Username" formControlName="username" />
-        <gl-input label="Password" type="password" formControlName="password" />
+          <gl-input label="Username" formControlName="username" />
+          <gl-input label="Password" type="password" formControlName="password" />
 
-        @if (errorMessage()) {
-          <p class="login-card__error">{{ errorMessage() }}</p>
-        }
+          @if (errorMessage()) {
+            <p-message severity="error">{{ errorMessage() }}</p-message>
+          }
 
-        <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
-          Sign in
-        </gl-button>
-
-        @if (webAuthnSupported) {
-          <gl-button
-            variant="ghost"
-            [loading]="passkeySubmitting()"
-            [disabled]="submitting()"
-            (pressed)="loginWithPasskey()"
-          >
-            Sign in with a passkey
+          <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
+            Sign in
           </gl-button>
-        }
 
-        <a class="login-card__hint" routerLink="/forgot-password">Forgot your password?</a>
-      </form>
-    } @else {
-      <form class="login-card" [formGroup]="mfaForm" (ngSubmit)="submitMfa()">
-        <h1 class="login-card__title">Verification required</h1>
-        <p class="login-card__subtitle">Enter the 6-digit code from your authenticator app, or a recovery code.</p>
+          @if (webAuthnSupported) {
+            <gl-button
+              variant="ghost"
+              [loading]="passkeySubmitting()"
+              [disabled]="submitting()"
+              (pressed)="loginWithPasskey()"
+            >
+              Sign in with a passkey
+            </gl-button>
+          }
 
-        <gl-input label="Code" formControlName="code" placeholder="000000" />
+          <a class="login-card__hint" routerLink="/forgot-password">Forgot your password?</a>
+        </form>
+      } @else {
+        <form class="login-card__form" [formGroup]="mfaForm" (ngSubmit)="submitMfa()">
+          <h1 class="login-card__title">Verification required</h1>
+          <p class="login-card__subtitle">Enter the 6-digit code from your authenticator app, or a recovery code.</p>
 
-        @if (errorMessage()) {
-          <p class="login-card__error">{{ errorMessage() }}</p>
-        }
+          <gl-input label="Code" formControlName="code" placeholder="000000" />
 
-        <gl-button variant="primary" [loading]="submitting()" [disabled]="mfaForm.invalid" (pressed)="submitMfa()">
-          Verify
-        </gl-button>
-        <gl-button variant="ghost" [disabled]="submitting()" (pressed)="backToCredentials()"> Back to sign in </gl-button>
-      </form>
-    }
+          @if (errorMessage()) {
+            <p-message severity="error">{{ errorMessage() }}</p-message>
+          }
+
+          <gl-button variant="primary" [loading]="submitting()" [disabled]="mfaForm.invalid" (pressed)="submitMfa()">
+            Verify
+          </gl-button>
+          <gl-button variant="ghost" [disabled]="submitting()" (pressed)="backToCredentials()"> Back to sign in </gl-button>
+        </form>
+      }
+    </p-card>
   </div>
 </div>

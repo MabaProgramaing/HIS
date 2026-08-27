@@ -10,6 +10,11 @@ namespace GreenLand.Infrastructure.Services;
 /// as the rest of the API, since uploaded HR documents can be confidential.</summary>
 public sealed class LocalFileStorageService(IOptions<StorageSettings> options, IHostEnvironment environment) : IFileStorageService
 {
+    // "LocalDisk" matches the StorageProvider value already stamped on clinical documents uploaded
+    // by the previous disk-backed implementation.
+    public string ProviderName => "LocalDisk";
+
+
     private string RootPath
     {
         get

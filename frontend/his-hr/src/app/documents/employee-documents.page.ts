@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -11,7 +13,16 @@ import { DocumentService } from './document.service';
 @Component({
   selector: 'his-hr-employee-documents-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    SelectModule,
+    TableModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,32 +37,42 @@ import { DocumentService } from './document.service';
             <h2 class="documents-page__card-title">Upload Document</h2>
 
             <form [formGroup]="uploadForm" (ngSubmit)="upload()" class="documents-page__form">
-              <label class="documents-page__field">
+              <label class="documents-page__field" for="document-employee">
                 Employee <span class="documents-page__required" aria-hidden="true">*</span>
-                <select class="documents-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (employee of employees(); track employee.id) {
-                    <option [ngValue]="employee.id">{{ employee.fullName }} ({{ employee.employeeNumber }})</option>
-                  }
-                </select>
+                <p-select
+                  inputId="document-employee"
+                  formControlName="employeeId"
+                  [options]="employeeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
 
-              <label class="documents-page__field">
+              <label class="documents-page__field" for="document-type">
                 Document Type <span class="documents-page__required" aria-hidden="true">*</span>
-                <select class="documents-page__select" formControlName="documentType">
-                  @for (type of documentTypes; track type.value) {
-                    <option [ngValue]="type.value">{{ type.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="document-type"
+                  formControlName="documentType"
+                  [options]="documentTypes"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
 
-              <label class="documents-page__field">
+              <label class="documents-page__field" for="document-confidentiality">
                 Confidentiality <span class="documents-page__required" aria-hidden="true">*</span>
-                <select class="documents-page__select" formControlName="confidentialityLevel">
-                  @for (level of confidentialityLevels; track level.value) {
-                    <option [ngValue]="level.value">{{ level.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="document-confidentiality"
+                  formControlName="confidentialityLevel"
+                  [options]="confidentialityLevels"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
 
               <gl-input label="Document Number" formControlName="documentNumber" />
@@ -83,57 +104,58 @@ import { DocumentService } from './document.service';
           <section class="documents-page__card">
             <div class="documents-page__card-header">
               <h2 class="documents-page__card-title">Documents</h2>
-              <label class="documents-page__field documents-page__filter-field">
+              <label class="documents-page__field documents-page__filter-field" for="document-filter-employee">
                 Filter by employee
-                <select class="documents-page__select" [ngModel]="filterEmployeeId()" (ngModelChange)="onFilterEmployeeChange($event)">
-                  <option [ngValue]="null">All employees</option>
-                  @for (employee of employees(); track employee.id) {
-                    <option [ngValue]="employee.id">{{ employee.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="document-filter-employee"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  [ngModel]="filterEmployeeId()"
+                  (ngModelChange)="onFilterEmployeeChange($event)"
+                  placeholder="All employees"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
               </label>
             </div>
 
-            @if (documents().length === 0) {
-              <p class="documents-page__empty">No documents found.</p>
-            } @else {
-              <div class="documents-page__table-wrap">
-                <table class="documents-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Type</th>
-                      <th>File</th>
-                      <th>Version</th>
-                      <th>Expiry</th>
-                      <th>Verification</th>
-                      <th class="documents-page__actions-col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (doc of documents(); track doc.id) {
-                      <tr>
-                        <td>{{ doc.employeeName }} ({{ doc.employeeNumber }})</td>
-                        <td>{{ doc.documentType }}</td>
-                        <td>{{ doc.fileName }}</td>
-                        <td>v{{ doc.version }}{{ doc.isCurrentVersion ? '' : ' (superseded)' }}</td>
-                        <td>{{ doc.expiryDate ?? '—' }}</td>
-                        <td>
-                          <span class="documents-page__status" [attr.data-status]="doc.verificationStatus">{{ doc.verificationStatus }}</span>
-                        </td>
-                        <td class="documents-page__actions-col">
-                          <gl-button variant="ghost" (pressed)="download(doc)">Download</gl-button>
-                          @if (doc.verificationStatus === 'Pending') {
-                            <gl-button variant="ghost" (pressed)="verify(doc, 1)">Verify</gl-button>
-                            <gl-button variant="ghost" (pressed)="verify(doc, 2)">Reject</gl-button>
-                          }
-                        </td>
-                      </tr>
+            <p-table [value]="documents()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Type</th>
+                  <th>File</th>
+                  <th>Version</th>
+                  <th>Expiry</th>
+                  <th>Verification</th>
+                  <th class="documents-page__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-doc>
+                <tr>
+                  <td>{{ doc.employeeName }} ({{ doc.employeeNumber }})</td>
+                  <td>{{ doc.documentType }}</td>
+                  <td>{{ doc.fileName }}</td>
+                  <td>v{{ doc.version }}{{ doc.isCurrentVersion ? '' : ' (superseded)' }}</td>
+                  <td>{{ doc.expiryDate ?? '—' }}</td>
+                  <td>
+                    <span class="documents-page__status" [attr.data-status]="doc.verificationStatus">{{ doc.verificationStatus }}</span>
+                  </td>
+                  <td class="documents-page__actions-col">
+                    <gl-button variant="ghost" (pressed)="download(doc)">Download</gl-button>
+                    @if (doc.verificationStatus === 'Pending') {
+                      <gl-button variant="ghost" (pressed)="verify(doc, 1)">Verify</gl-button>
+                      <gl-button variant="ghost" (pressed)="verify(doc, 2)">Reject</gl-button>
                     }
-                  </tbody>
-                </table>
-              </div>
-            }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="7" class="documents-page__empty">No documents found.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       </div>
@@ -147,9 +169,12 @@ export class EmployeeDocumentsPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly documentTypes = DOCUMENT_TYPES;
-  protected readonly confidentialityLevels = CONFIDENTIALITY_LEVELS;
+  protected readonly documentTypes = [...DOCUMENT_TYPES];
+  protected readonly confidentialityLevels = [...CONFIDENTIALITY_LEVELS];
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() =>
+    this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
+  );
   protected readonly documents = signal<EmployeeDocument[]>([]);
   protected readonly uploading = signal(false);
   protected readonly selectedFile = signal<File | null>(null);
@@ -177,8 +202,8 @@ export class EmployeeDocumentsPage {
     this.selectedFile.set(input.files?.[0] ?? null);
   }
 
-  protected onFilterEmployeeChange(employeeId: string | null): void {
-    this.filterEmployeeId.set(employeeId);
+  protected onFilterEmployeeChange(employeeId: string | null | undefined): void {
+    this.filterEmployeeId.set(employeeId ?? null);
     this.load();
   }
 

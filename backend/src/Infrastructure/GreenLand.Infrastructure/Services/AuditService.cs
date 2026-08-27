@@ -15,9 +15,14 @@ public sealed class AuditService(IDbContextFactory<ApplicationDbContext> context
         Guid? subjectUserId = null,
         string? ipAddress = null,
         string? metadata = null,
+        Guid? patientId = null,
+        string? entityType = null,
+        Guid? entityId = null,
+        string? facility = null,
         CancellationToken cancellationToken = default)
     {
-        var auditEvent = AuditEvent.Create(eventType, result, actorUserId, actorUsername, subjectUserId, ipAddress, metadata);
+        var auditEvent = AuditEvent.Create(
+            eventType, result, actorUserId, actorUsername, subjectUserId, ipAddress, metadata, patientId, entityType, entityId, facility);
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         context.AuditEvents.Add(auditEvent);

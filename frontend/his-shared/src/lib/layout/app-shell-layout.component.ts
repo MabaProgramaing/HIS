@@ -1,23 +1,46 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { UpperCasePipe } from '@angular/common';
+import { ButtonModule } from 'primeng/button';
+import { TooltipModule } from 'primeng/tooltip';
 import { AuthService } from '../auth/auth.service';
 import { ApiConfigService } from '../config/api-config.service';
 import { ToastContainerComponent } from '../ui/toast/toast-container.component';
 import { ConfirmDialogComponent } from '../ui/confirm-dialog/confirm-dialog.component';
+import { LanguageService } from '../services/language/language.service';
 
 @Component({
   selector: 'gl-app-shell-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UpperCasePipe, ToastContainerComponent, ConfirmDialogComponent],
+  imports: [UpperCasePipe, ButtonModule, TooltipModule, ToastContainerComponent, ConfirmDialogComponent],
   template: `
     <div class="gl-shell">
       <header class="gl-shell__header">
-        <a class="gl-shell__switcher" [href]="apiConfig.shellUrl" title="Back to app launcher">⌂ GreenLand HIS</a>
+        <a class="gl-shell__switcher" [href]="apiConfig.shellUrl" title="Back to app launcher">
+          <i class="pi pi-home" aria-hidden="true"></i>
+          GreenLand HIS
+        </a>
         <span class="gl-shell__module">{{ apiConfig.moduleCode | uppercase }}</span>
         <div class="gl-shell__user">
+          <p-button
+            [label]="languageService.language() === 'ar' ? 'English' : 'عربي'"
+            icon="pi pi-language"
+            severity="secondary"
+            [text]="true"
+            size="small"
+            [attr.aria-label]="'Switch language'"
+            [pTooltip]="languageService.language() === 'ar' ? 'Switch to English (LTR)' : 'التبديل إلى العربية (RTL)'"
+            (onClick)="languageService.toggle()"
+          />
           @if (authService.currentUser(); as user) {
             <span>{{ user.username }}</span>
-            <button type="button" class="gl-shell__logout" (click)="logout()">Log out</button>
+            <p-button
+              label="Log out"
+              icon="pi pi-sign-out"
+              severity="secondary"
+              [outlined]="true"
+              size="small"
+              (onClick)="logout()"
+            />
           }
         </div>
       </header>
@@ -41,6 +64,7 @@ import { ConfirmDialogComponent } from '../ui/confirm-dialog/confirm-dialog.comp
 export class AppShellLayoutComponent {
   protected readonly authService = inject(AuthService);
   protected readonly apiConfig = inject(ApiConfigService);
+  protected readonly languageService = inject(LanguageService);
 
   protected logout(): void {
     this.authService.logout().subscribe(() => this.authService.redirectToLogin());

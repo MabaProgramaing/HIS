@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -11,7 +13,7 @@ import { CalibrationSessionService } from './calibration-sessions.service';
 @Component({
   selector: 'his-hr-calibration-session-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -38,14 +40,18 @@ import { CalibrationSessionService } from './calibration-sessions.service';
                 <gl-input label="Performance Review ID" formControlName="performanceReviewId" [required]="true" placeholder="GUID" />
                 <gl-input label="Adjusted Score" type="number" formControlName="adjustedScore" [required]="true" />
                 <gl-input label="Reason" formControlName="reason" [required]="true" />
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="calibration-adjusted-by-id">
                   Adjusted By <span aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="adjustedById">
-                    <option [ngValue]="null">Select employee...</option>
-                    @for (e of employees(); track e.id) {
-                      <option [ngValue]="e.id">{{ e.fullName }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="calibration-adjusted-by-id"
+                    formControlName="adjustedById"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    placeholder="Select employee..."
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="addingAdjustment()" [disabled]="adjustmentForm.invalid" (pressed)="addAdjustment()">Add Adjustment</gl-button>
@@ -63,34 +69,29 @@ import { CalibrationSessionService } from './calibration-sessions.service';
 
           <section class="contract-form__card">
             <div class="contract-form__section-title">Adjustments</div>
-            @if (adjustments().length === 0) {
-              <p class="privilege-detail__empty">No adjustments recorded yet.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Review ID</th>
-                      <th>Original</th>
-                      <th>Adjusted</th>
-                      <th>Reason</th>
-                      <th>Adjusted By</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (a of adjustments(); track a.id) {
-                      <tr>
-                        <td>{{ a.performanceReviewId }}</td>
-                        <td>{{ a.originalScore }}</td>
-                        <td>{{ a.adjustedScore }}</td>
-                        <td>{{ a.reason }}</td>
-                        <td>{{ a.adjustedByName }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="adjustments()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Review ID</th>
+                  <th>Original</th>
+                  <th>Adjusted</th>
+                  <th>Reason</th>
+                  <th>Adjusted By</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-a>
+                <tr>
+                  <td>{{ a.performanceReviewId }}</td>
+                  <td>{{ a.originalScore }}</td>
+                  <td>{{ a.adjustedScore }}</td>
+                  <td>{{ a.reason }}</td>
+                  <td>{{ a.adjustedByName }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="privilege-detail__empty">No adjustments recorded yet.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         </div>
       }

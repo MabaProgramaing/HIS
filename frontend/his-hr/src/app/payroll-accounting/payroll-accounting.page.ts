@@ -1,6 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { CostCenter } from '../cost-centers/cost-center.models';
 import { CostCenterService } from '../cost-centers/cost-center.service';
@@ -16,7 +21,19 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
 @Component({
   selector: 'his-hr-payroll-accounting-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    TableModule,
+    TabsModule,
+    TagModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,26 +43,12 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
       <div class="master-data-page">
         <h1>Payroll Accounting</h1>
 
-        <div class="master-data-page__tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            class="master-data-page__tab"
-            [class.master-data-page__tab--active]="activeTab() === 'mappings'"
-            (click)="activeTab.set('mappings')"
-          >
-            Account Mappings
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="master-data-page__tab"
-            [class.master-data-page__tab--active]="activeTab() === 'journal-entries'"
-            (click)="activeTab.set('journal-entries')"
-          >
-            Journal Entries
-          </button>
-        </div>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+          <p-tablist>
+            <p-tab value="mappings">Account Mappings</p-tab>
+            <p-tab value="journal-entries">Journal Entries</p-tab>
+          </p-tablist>
+        </p-tabs>
 
         @if (activeTab() === 'mappings') {
           <div class="master-data-page__grid">
@@ -53,32 +56,45 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
               <h2 class="master-data-page__card-title">New Account Mapping</h2>
 
               <form [formGroup]="mappingForm" (ngSubmit)="createMapping()" class="master-data-page__form">
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="mapping-component-type">
                   Component Type (blank = applies to a specific component instead)
-                  <select class="master-data-page__select" formControlName="componentType">
-                    <option [ngValue]="null">None</option>
-                    @for (t of componentTypes; track t.value) {
-                      <option [ngValue]="t.value">{{ t.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="mapping-component-type"
+                    formControlName="componentType"
+                    [options]="componentTypes"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="None"
+                    [showClear]="true"
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="mapping-component">
                   Payroll Component (blank = applies to a component type instead)
-                  <select class="master-data-page__select" formControlName="payrollComponentId">
-                    <option [ngValue]="null">None</option>
-                    @for (c of components(); track c.id) {
-                      <option [ngValue]="c.id">{{ c.code }} — {{ c.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="mapping-component"
+                    formControlName="payrollComponentId"
+                    [options]="componentOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="None"
+                    [showClear]="true"
+                    [filter]="true"
+                    fluid
+                  />
                 </label>
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="mapping-cost-center">
                   Cost Center (blank = all cost centers)
-                  <select class="master-data-page__select" formControlName="costCenterId">
-                    <option [ngValue]="null">All cost centers</option>
-                    @for (cc of costCenters(); track cc.id) {
-                      <option [ngValue]="cc.id">{{ cc.name }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="mapping-cost-center"
+                    formControlName="costCenterId"
+                    [options]="costCenters()"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="All cost centers"
+                    [showClear]="true"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Account Code" formControlName="accountCode" [required]="true" />
                 <gl-input label="Account Name" formControlName="accountName" [required]="true" />
@@ -91,42 +107,42 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">Mappings</h2>
-                <label class="master-data-page__toggle">
-                  <input type="checkbox" [checked]="showInactiveMappings()" (change)="toggleShowInactiveMappings()" />
+                <label class="master-data-page__toggle" for="mappings-show-inactive">
+                  <p-checkbox
+                    inputId="mappings-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactiveMappings()"
+                    (onChange)="toggleShowInactiveMappings()"
+                  />
                   Show inactive
                 </label>
               </div>
 
-              @if (mappings().length === 0) {
-                <p class="master-data-page__empty">No account mappings yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Applies To</th>
-                        <th>Cost Center</th>
-                        <th>Account</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (m of mappings(); track m.id) {
-                        <tr>
-                          <td>{{ m.payrollComponentName ?? m.componentType ?? 'All components' }}</td>
-                          <td>{{ m.costCenterName ?? 'All cost centers' }}</td>
-                          <td>{{ m.accountCode }} — {{ m.accountName }}</td>
-                          <td>{{ m.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleMappingActive(m)">{{ m.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="mappings()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Applies To</th>
+                    <th>Cost Center</th>
+                    <th>Account</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-m>
+                  <tr>
+                    <td>{{ m.payrollComponentName ?? m.componentType ?? 'All components' }}</td>
+                    <td>{{ m.costCenterName ?? 'All cost centers' }}</td>
+                    <td>{{ m.accountCode }} — {{ m.accountName }}</td>
+                    <td><p-tag [severity]="m.isActive ? 'success' : 'secondary'" [value]="m.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="toggleMappingActive(m)">{{ m.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="5" class="master-data-page__empty">No account mappings yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
@@ -135,14 +151,18 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">Generate Journal Entry</h2>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="journal-run">
                 Payroll Run <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" [(ngModel)]="generateRunIdInput" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select payroll run...</option>
-                  @for (r of runs(); track r.id) {
-                    <option [ngValue]="r.id">{{ r.payrollRunNumber }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="journal-run"
+                  [(ngModel)]="generateRunIdInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="runs()"
+                  optionLabel="payrollRunNumber"
+                  optionValue="id"
+                  placeholder="Select payroll run..."
+                  fluid
+                />
               </label>
               <div class="master-data-page__form-actions">
                 <gl-button [loading]="generatingEntry()" [disabled]="!generateRunIdInput" (pressed)="generateJournalEntry()">Generate</gl-button>
@@ -151,59 +171,49 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
 
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">Journal Entries</h2>
-              @if (journalEntries().length === 0) {
-                <p class="master-data-page__empty">No journal entries yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Payroll Run</th>
-                        <th>Posted At</th>
-                        <th>Total Debits</th>
-                        <th>Total Credits</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (e of journalEntries(); track e.id) {
-                        <tr (click)="selectEntry(e)" class="master-data-page__row">
-                          <td>{{ e.payrollRunNumber }}</td>
-                          <td>{{ e.postedAt.substring(0, 16) }}</td>
-                          <td>{{ e.totalDebits }}</td>
-                          <td>{{ e.totalCredits }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="journalEntries()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Payroll Run</th>
+                    <th>Posted At</th>
+                    <th>Total Debits</th>
+                    <th>Total Credits</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-e>
+                  <tr (click)="selectEntry(e)" class="master-data-page__row">
+                    <td>{{ e.payrollRunNumber }}</td>
+                    <td>{{ e.postedAt.substring(0, 16) }}</td>
+                    <td>{{ e.totalDebits }}</td>
+                    <td>{{ e.totalCredits }}</td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="4" class="master-data-page__empty">No journal entries yet.</td></tr>
+                </ng-template>
+              </p-table>
 
               @if (selectedEntryId()) {
                 <h3 class="master-data-page__card-title">Lines</h3>
-                @if (journalLines().length === 0) {
-                  <p class="master-data-page__empty">No journal lines.</p>
-                } @else {
-                  <div class="master-data-page__table-wrap">
-                    <table class="master-data-page__table">
-                      <thead>
-                        <tr>
-                          <th>Account</th>
-                          <th>Debit</th>
-                          <th>Credit</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (l of journalLines(); track l.id) {
-                          <tr>
-                            <td>{{ l.accountCode }} — {{ l.accountName }}</td>
-                            <td>{{ l.debitAmount }}</td>
-                            <td>{{ l.creditAmount }}</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
-                  </div>
-                }
+                <p-table [value]="journalLines()" [rowHover]="true">
+                  <ng-template #header>
+                    <tr>
+                      <th>Account</th>
+                      <th>Debit</th>
+                      <th>Credit</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-l>
+                    <tr>
+                      <td>{{ l.accountCode }} — {{ l.accountName }}</td>
+                      <td>{{ l.debitAmount }}</td>
+                      <td>{{ l.creditAmount }}</td>
+                    </tr>
+                  </ng-template>
+                  <ng-template #emptymessage>
+                    <tr><td colspan="3" class="master-data-page__empty">No journal lines.</td></tr>
+                  </ng-template>
+                </p-table>
               }
             </section>
           </div>
@@ -222,10 +232,11 @@ export class PayrollAccountingPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly activeTab = signal<PayrollAccountingTab>('mappings');
-  protected readonly componentTypes = PAYROLL_COMPONENT_TYPES;
+  protected readonly componentTypes = [...PAYROLL_COMPONENT_TYPES];
 
   protected readonly mappings = signal<PayrollAccountMapping[]>([]);
   protected readonly components = signal<PayrollComponent[]>([]);
+  protected readonly componentOptions = computed(() => this.components().map((c) => ({ label: `${c.code} — ${c.name}`, value: c.id })));
   protected readonly costCenters = signal<CostCenter[]>([]);
   protected readonly creatingMapping = signal(false);
   protected readonly showInactiveMappings = signal(false);
@@ -252,6 +263,12 @@ export class PayrollAccountingPage {
     this.runService.list(null, null).subscribe((runs) => this.runs.set([...runs]));
     this.loadMappings();
     this.loadJournalEntries();
+  }
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as PayrollAccountingTab);
+    }
   }
 
   protected createMapping(): void {

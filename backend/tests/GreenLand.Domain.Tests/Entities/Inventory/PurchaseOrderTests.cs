@@ -184,4 +184,116 @@ public class PurchaseOrderTests
 
         Assert.Throws<InvalidOperationException>(() => po.Cancel());
     }
+
+    [Fact]
+    public void UpdateHeader_WhileDraft_Succeeds()
+    {
+        var po = CreateDraftWithOneLine();
+        var newSupplierId = Guid.NewGuid();
+        var newWarehouseId = Guid.NewGuid();
+
+        po.UpdateHeader(newSupplierId, newWarehouseId);
+
+        Assert.Equal(newSupplierId, po.SupplierId);
+        Assert.Equal(newWarehouseId, po.WarehouseId);
+    }
+
+    [Fact]
+    public void UpdateHeader_AfterSubmit_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+        po.Submit();
+
+        Assert.Throws<InvalidOperationException>(() => po.UpdateHeader(Guid.NewGuid(), Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void UpdateHeader_AfterCancel_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+        po.Cancel();
+
+        Assert.Throws<InvalidOperationException>(() => po.UpdateHeader(Guid.NewGuid(), Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void UpdateLine_WhileDraft_Succeeds()
+    {
+        var po = CreateDraftWithOneLine();
+        var lineId = po.Lines.First().Id;
+
+        po.UpdateLine(lineId, 20m, 2m, 5m);
+
+        var line = po.Lines.First();
+        Assert.Equal(20m, line.OrderedQuantity);
+        Assert.Equal(2m, line.BonusQuantity);
+        Assert.Equal(5m, line.UnitCost);
+    }
+
+    [Fact]
+    public void UpdateLine_AfterSubmit_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+        var lineId = po.Lines.First().Id;
+        po.Submit();
+
+        Assert.Throws<InvalidOperationException>(() => po.UpdateLine(lineId, 20m));
+    }
+
+    [Fact]
+    public void UpdateLine_AfterCancel_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+        var lineId = po.Lines.First().Id;
+        po.Cancel();
+
+        Assert.Throws<InvalidOperationException>(() => po.UpdateLine(lineId, 20m));
+    }
+
+    [Fact]
+    public void UpdateLine_NonExistentLine_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+
+        Assert.Throws<InvalidOperationException>(() => po.UpdateLine(Guid.NewGuid(), 20m));
+    }
+
+    [Fact]
+    public void RemoveLine_WhileDraft_Succeeds()
+    {
+        var po = CreateDraftWithOneLine();
+        var lineId = po.Lines.First().Id;
+
+        po.RemoveLine(lineId);
+
+        Assert.Empty(po.Lines);
+    }
+
+    [Fact]
+    public void RemoveLine_AfterSubmit_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+        var lineId = po.Lines.First().Id;
+        po.Submit();
+
+        Assert.Throws<InvalidOperationException>(() => po.RemoveLine(lineId));
+    }
+
+    [Fact]
+    public void RemoveLine_AfterCancel_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+        var lineId = po.Lines.First().Id;
+        po.Cancel();
+
+        Assert.Throws<InvalidOperationException>(() => po.RemoveLine(lineId));
+    }
+
+    [Fact]
+    public void RemoveLine_NonExistentLine_Throws()
+    {
+        var po = CreateDraftWithOneLine();
+
+        Assert.Throws<InvalidOperationException>(() => po.RemoveLine(Guid.NewGuid()));
+    }
 }

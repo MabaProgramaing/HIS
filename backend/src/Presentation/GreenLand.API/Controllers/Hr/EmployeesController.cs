@@ -2,6 +2,7 @@ using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Credentials.Queries.GetEmployeeCredentialCompliance;
 using GreenLand.Application.Features.Hr.Employees.Commands.HireEmployee;
+using GreenLand.Application.Features.Hr.Employees.Commands.LinkEmployeeAppUser;
 using GreenLand.Application.Features.Hr.Employees.Commands.RehireEmployee;
 using GreenLand.Application.Features.Hr.Employees.Commands.SetEmployeeActive;
 using GreenLand.Application.Features.Hr.Employees.Commands.SetEmployeeStatus;
@@ -167,4 +168,13 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
         var result = await sender.Send(new GetEmployee360TimelineQuery(id, fromDate, toDate), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    [HttpPut("{id:guid}/app-user")]
+    public async Task<IActionResult> LinkAppUser(Guid id, [FromBody] LinkAppUserRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new LinkEmployeeAppUserCommand(id, request.AppUserId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record LinkAppUserRequest(Guid? AppUserId);
 }

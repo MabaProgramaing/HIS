@@ -33,6 +33,15 @@ public sealed class CreateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
         if (!uomExists)
             return Result.Failure<Guid>(Error.Validation("Item.InvalidUom", "The specified base unit of measure does not exist."));
 
+        if (!string.IsNullOrWhiteSpace(request.Barcode))
+        {
+            var barcode = request.Barcode.Trim();
+            var barcodeTaken = await dbContext.Items.AsNoTracking().AnyAsync(i => i.Barcode == barcode, cancellationToken);
+
+            if (barcodeTaken)
+                return Result.Failure<Guid>(Error.Conflict("Item.BarcodeTaken", $"Barcode '{barcode}' is already in use."));
+        }
+
         var item = Item.Create(
             request.Code,
             request.Name,
@@ -41,7 +50,10 @@ public sealed class CreateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
             request.ArabicName,
             request.Description,
             request.LotTrackingRequired,
-            request.ExpiryTrackingRequired);
+            request.ExpiryTrackingRequired,
+            request.MinQuantity,
+            request.Barcode,
+            request.UnitsPerCarton);
 
         await repository.AddAsync(item, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

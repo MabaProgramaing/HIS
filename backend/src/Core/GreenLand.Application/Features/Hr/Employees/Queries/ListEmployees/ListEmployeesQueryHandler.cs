@@ -55,7 +55,7 @@ public sealed class ListEmployeesQueryHandler(IApplicationDbContext dbContext, I
                 x.e.AddressLine, x.e.City, x.e.Country, x.e.HireDate, x.e.OriginalHireDate, x.e.EmployeeType.ToString(),
                 x.e.EmploymentStatus.ToString(), x.e.CurrentPositionId, x.p.Code, x.j.Name, x.e.CurrentManagerId,
                 x.m != null ? (x.m.Name.MiddleName == null ? x.m.Name.FirstName + " " + x.m.Name.LastName : x.m.Name.FirstName + " " + x.m.Name.MiddleName + " " + x.m.Name.LastName) : null,
-                x.e.Fte, x.e.IsActive, x.e.RehireOfEmployeeId, x.e.CreatedAt, x.e.BankName, x.e.BankAccountNumber, x.e.Iban))
+                x.e.Fte, x.e.IsActive, x.e.RehireOfEmployeeId, x.e.CreatedAt, x.e.BankName, x.e.BankAccountNumber, x.e.Iban, x.e.AppUserId))
             .ToListAsync(cancellationToken);
 
         if (!currentUser.HasPermission(EmployeeDto.PiiPermissionCode))

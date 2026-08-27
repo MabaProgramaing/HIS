@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -10,7 +13,7 @@ import { EmployeeDependentService } from './employee-dependents.service';
 @Component({
   selector: 'his-hr-employee-dependents-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, TagModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,14 +25,21 @@ import { EmployeeDependentService } from './employee-dependents.service';
 
         <section class="master-data-page__card">
           <h2 class="master-data-page__card-title">Employee</h2>
-          <label class="master-data-page__field">
+          <label class="master-data-page__field" for="dependent-employee">
             Employee
-            <select class="master-data-page__select" [(ngModel)]="selectedEmployeeIdInput" [ngModelOptions]="{ standalone: true }" (change)="onEmployeeChange()">
-              <option [ngValue]="null">Select employee...</option>
-              @for (e of employees(); track e.id) {
-                <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-              }
-            </select>
+            <p-select
+              inputId="dependent-employee"
+              [(ngModel)]="selectedEmployeeIdInput"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="onEmployeeChange()"
+              [options]="employeeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="Select employee..."
+              [showClear]="true"
+              [filter]="true"
+              fluid
+            />
           </label>
         </section>
 
@@ -40,13 +50,16 @@ import { EmployeeDependentService } from './employee-dependents.service';
 
               <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
                 <gl-input label="Full Name" formControlName="fullName" [required]="true" />
-                <label class="master-data-page__field">
+                <label class="master-data-page__field" for="dependent-relationship">
                   Relationship
-                  <select class="master-data-page__select" formControlName="relationship">
-                    @for (r of relationships; track r.value) {
-                      <option [ngValue]="r.value">{{ r.label }}</option>
-                    }
-                  </select>
+                  <p-select
+                    inputId="dependent-relationship"
+                    formControlName="relationship"
+                    [options]="relationships"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
                 </label>
                 <gl-input label="Date of Birth" type="date" placeholder="YYYY-MM-DD" formControlName="dateOfBirth" />
                 <gl-input label="National ID" formControlName="nationalId" placeholder="optional" />
@@ -58,38 +71,33 @@ import { EmployeeDependentService } from './employee-dependents.service';
 
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">Dependents</h2>
-              @if (dependents().length === 0) {
-                <p class="master-data-page__empty">No dependents for this employee yet.</p>
-              } @else {
-                <div class="master-data-page__table-wrap">
-                  <table class="master-data-page__table">
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Relationship</th>
-                        <th>Date of Birth</th>
-                        <th>National ID</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (d of dependents(); track d.id) {
-                        <tr>
-                          <td>{{ d.fullName }}</td>
-                          <td>{{ d.relationship }}</td>
-                          <td>{{ d.dateOfBirth ?? '—' }}</td>
-                          <td>{{ d.nationalId ?? '—' }}</td>
-                          <td>{{ d.isActive ? 'Active' : 'Inactive' }}</td>
-                          <td class="master-data-page__actions-col">
-                            <gl-button variant="ghost" (pressed)="toggleActive(d)">{{ d.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+              <p-table [value]="dependents()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>Name</th>
+                    <th>Relationship</th>
+                    <th>Date of Birth</th>
+                    <th>National ID</th>
+                    <th>Status</th>
+                    <th class="master-data-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-d>
+                  <tr>
+                    <td>{{ d.fullName }}</td>
+                    <td>{{ d.relationship }}</td>
+                    <td>{{ d.dateOfBirth ?? '—' }}</td>
+                    <td>{{ d.nationalId ?? '—' }}</td>
+                    <td><p-tag [severity]="d.isActive ? 'success' : 'secondary'" [value]="d.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="toggleActive(d)">{{ d.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="6" class="master-data-page__empty">No dependents for this employee yet.</td></tr>
+                </ng-template>
+              </p-table>
             </section>
           </div>
         }
@@ -104,8 +112,9 @@ export class EmployeeDependentsPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly relationships = DEPENDENT_RELATIONSHIPS;
+  protected readonly relationships = [...DEPENDENT_RELATIONSHIPS];
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly dependents = signal<EmployeeDependent[]>([]);
   protected readonly creating = signal(false);
 

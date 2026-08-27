@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +16,17 @@ type AttendanceTab = 'records' | 'raw';
 @Component({
   selector: 'his-hr-attendance-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    TableModule,
+    TabsModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,24 +36,28 @@ type AttendanceTab = 'records' | 'raw';
       <div class="master-data-page">
         <h1>Attendance</h1>
 
-        <div class="master-data-page__tabs" role="tablist">
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'records'" (click)="activeTab.set('records')">
-            Attendance Records
-          </button>
-          <button type="button" role="tab" class="master-data-page__tab" [class.master-data-page__tab--active]="activeTab() === 'raw'" (click)="activeTab.set('raw')">
-            Raw Punches
-          </button>
-        </div>
+        <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+          <p-tablist>
+            <p-tab value="records">Attendance Records</p-tab>
+            <p-tab value="raw">Raw Punches</p-tab>
+          </p-tablist>
+        </p-tabs>
 
         <div class="eval-page__row">
-          <label class="master-data-page__field">
+          <label class="master-data-page__field" for="attendance-employee-filter">
             Employee
-            <select class="master-data-page__select" [(ngModel)]="employeeIdFilter" [ngModelOptions]="{ standalone: true }">
-              <option [ngValue]="null">All employees</option>
-              @for (e of employees(); track e.id) {
-                <option [ngValue]="e.id">{{ e.fullName }}</option>
-              }
-            </select>
+            <p-select
+              inputId="attendance-employee-filter"
+              [(ngModel)]="employeeIdFilter"
+              [ngModelOptions]="{ standalone: true }"
+              [options]="employees()"
+              optionLabel="fullName"
+              optionValue="id"
+              placeholder="All employees"
+              [showClear]="true"
+              [filter]="true"
+              fluid
+            />
           </label>
           <gl-input label="From" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateFromFilter" [ngModelOptions]="{ standalone: true }" />
           <gl-input label="To" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateToFilter" [ngModelOptions]="{ standalone: true }" />
@@ -47,8 +65,13 @@ type AttendanceTab = 'records' | 'raw';
 
         @if (activeTab() === 'records') {
           <div class="eval-page__actions">
-            <label class="master-data-page__toggle">
-              <input type="checkbox" [(ngModel)]="exceptionsOnlyFilter" [ngModelOptions]="{ standalone: true }" />
+            <label class="master-data-page__toggle" for="attendance-exceptions-only">
+              <p-checkbox
+                inputId="attendance-exceptions-only"
+                [binary]="true"
+                [(ngModel)]="exceptionsOnlyFilter"
+                [ngModelOptions]="{ standalone: true }"
+              />
               Exceptions only
             </label>
             <gl-button (pressed)="loadRecords()">Apply Filter</gl-button>
@@ -58,47 +81,42 @@ type AttendanceTab = 'records' | 'raw';
           </div>
 
           <section class="master-data-page__card">
-            @if (records().length === 0) {
-              <p class="master-data-page__empty">No attendance records for this range.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Date</th>
-                      <th>Shift</th>
-                      <th>Check In</th>
-                      <th>Check Out</th>
-                      <th>Working</th>
-                      <th>Late</th>
-                      <th>Overtime</th>
-                      <th>Flags</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (r of records(); track r.id) {
-                      <tr>
-                        <td>{{ r.employeeName }}</td>
-                        <td>{{ r.attendanceDate }}</td>
-                        <td>{{ r.shiftName ?? '—' }}</td>
-                        <td>{{ r.checkInAt ? r.checkInAt.substring(11, 16) : '—' }}</td>
-                        <td>{{ r.checkOutAt ? r.checkOutAt.substring(11, 16) : '—' }}</td>
-                        <td>{{ r.workingMinutes }}m</td>
-                        <td>{{ r.lateMinutes }}m</td>
-                        <td>{{ r.overtimeMinutes }}m</td>
-                        <td>
-                          @if (r.isAbsent) { <span class="eval-page__status-badge">Absent</span> }
-                          @if (r.hasMissingPunch) { <span class="eval-page__status-badge">Missing Punch</span> }
-                          @if (r.isWeekend) { <span class="eval-page__status-badge">Weekend</span> }
-                          @if (r.isHoliday) { <span class="eval-page__status-badge">Holiday</span> }
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="records()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Date</th>
+                  <th>Shift</th>
+                  <th>Check In</th>
+                  <th>Check Out</th>
+                  <th>Working</th>
+                  <th>Late</th>
+                  <th>Overtime</th>
+                  <th>Flags</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-r>
+                <tr>
+                  <td>{{ r.employeeName }}</td>
+                  <td>{{ r.attendanceDate }}</td>
+                  <td>{{ r.shiftName ?? '—' }}</td>
+                  <td>{{ r.checkInAt ? r.checkInAt.substring(11, 16) : '—' }}</td>
+                  <td>{{ r.checkOutAt ? r.checkOutAt.substring(11, 16) : '—' }}</td>
+                  <td>{{ r.workingMinutes }}m</td>
+                  <td>{{ r.lateMinutes }}m</td>
+                  <td>{{ r.overtimeMinutes }}m</td>
+                  <td>
+                    @if (r.isAbsent) { <span class="eval-page__status-badge">Absent</span> }
+                    @if (r.hasMissingPunch) { <span class="eval-page__status-badge">Missing Punch</span> }
+                    @if (r.isWeekend) { <span class="eval-page__status-badge">Weekend</span> }
+                    @if (r.isHoliday) { <span class="eval-page__status-badge">Holiday</span> }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="9" class="master-data-page__empty">No attendance records for this range.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         }
 
@@ -106,33 +124,46 @@ type AttendanceTab = 'records' | 'raw';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">Record Manual Punch</h2>
             <div class="eval-page__row">
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="punch-employee">
                 Employee <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" [(ngModel)]="punchEmployeeIdInput" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="punch-employee"
+                  [(ngModel)]="punchEmployeeIdInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="punch-type">
                 Punch Type <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" [(ngModel)]="punchTypeInput" [ngModelOptions]="{ standalone: true }">
-                  @for (t of punchTypes; track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="punch-type"
+                  [(ngModel)]="punchTypeInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="punchTypes"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
             </div>
             <div class="eval-page__row">
               <gl-input label="Punch Timestamp (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ" [(ngModel)]="punchTimestampInput" [ngModelOptions]="{ standalone: true }" />
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="punch-source">
                 Source
-                <select class="master-data-page__select" [(ngModel)]="punchSourceInput" [ngModelOptions]="{ standalone: true }">
-                  @for (s of sources; track s.value) {
-                    <option [ngValue]="s.value">{{ s.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="punch-source"
+                  [(ngModel)]="punchSourceInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="sources"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
             </div>
             <div class="master-data-page__form-actions">
@@ -147,36 +178,31 @@ type AttendanceTab = 'records' | 'raw';
           </div>
 
           <section class="master-data-page__card">
-            @if (rawTransactions().length === 0) {
-              <p class="master-data-page__empty">No raw punches for this range.</p>
-            } @else {
-              <div class="master-data-page__table-wrap">
-                <table class="master-data-page__table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Timestamp (UTC)</th>
-                      <th>Type</th>
-                      <th>Source</th>
-                      <th>Device</th>
-                      <th>Location</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (t of rawTransactions(); track t.id) {
-                      <tr>
-                        <td>{{ t.employeeName }}</td>
-                        <td>{{ t.punchTimestamp }}</td>
-                        <td>{{ t.punchType }}</td>
-                        <td>{{ t.source }}</td>
-                        <td>{{ t.deviceName ?? '—' }}</td>
-                        <td>{{ t.location ?? '—' }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <p-table [value]="rawTransactions()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>Employee</th>
+                  <th>Timestamp (UTC)</th>
+                  <th>Type</th>
+                  <th>Source</th>
+                  <th>Device</th>
+                  <th>Location</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-t>
+                <tr>
+                  <td>{{ t.employeeName }}</td>
+                  <td>{{ t.punchTimestamp }}</td>
+                  <td>{{ t.punchType }}</td>
+                  <td>{{ t.source }}</td>
+                  <td>{{ t.deviceName ?? '—' }}</td>
+                  <td>{{ t.location ?? '—' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="6" class="master-data-page__empty">No raw punches for this range.</td></tr>
+              </ng-template>
+            </p-table>
           </section>
         }
       </div>
@@ -189,8 +215,8 @@ export class AttendancePage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
 
-  protected readonly punchTypes = PUNCH_TYPES;
-  protected readonly sources = MANUAL_ATTENDANCE_SOURCES;
+  protected readonly punchTypes = [...PUNCH_TYPES];
+  protected readonly sources = [...MANUAL_ATTENDANCE_SOURCES];
   protected readonly activeTab = signal<AttendanceTab>('records');
   protected readonly employees = signal<Employee[]>([]);
   protected readonly records = signal<AttendanceRecord[]>([]);
@@ -218,6 +244,12 @@ export class AttendancePage {
 
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadRecords();
+  }
+
+  protected onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(value as AttendanceTab);
+    }
   }
 
   protected loadRecords(): void {

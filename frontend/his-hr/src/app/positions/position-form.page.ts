@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -19,7 +21,7 @@ import { PositionService } from './position.service';
 @Component({
   selector: 'his-hr-position-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, CheckboxModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -51,92 +53,118 @@ import { PositionService } from './position.service';
           <div class="position-form__row">
             @if (!isEditMode()) {
               <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. ICU-RN-017" />
-              <label class="position-form__field">
+              <label class="position-form__field" for="position-facilityId-1">
                 Facility <span class="position-form__required" aria-hidden="true">*</span>
-                <select class="position-form__select" formControlName="facilityId">
-                  <option [ngValue]="null">Select facility...</option>
-                  @for (facility of facilities(); track facility.id) {
-                    <option [ngValue]="facility.id">{{ facility.name }}</option>
-                  }
-                </select>
-              </label>
+                <p-select
+                inputId="position-facilityId-1"
+                formControlName="facilityId"
+                [options]="facilities()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select facility..."
+                fluid
+              />
+            </label>
             } @else {
-              <label class="position-form__field">
+              <label class="position-form__field" for="position-jobId-2">
                 Job <span class="position-form__required" aria-hidden="true">*</span>
-                <select class="position-form__select" formControlName="jobId">
-                  <option [ngValue]="null">Select job...</option>
-                  @for (job of jobs(); track job.id) {
-                    <option [ngValue]="job.id">{{ job.name }}</option>
-                  }
-                </select>
-              </label>
-              <label class="position-form__field">
+                <p-select
+                inputId="position-jobId-2"
+                formControlName="jobId"
+                [options]="jobs()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select job..."
+                fluid
+              />
+            </label>
+              <label class="position-form__field" for="position-orgUnitId-3">
                 Org Unit <span class="position-form__required" aria-hidden="true">*</span>
-                <select class="position-form__select" formControlName="orgUnitId">
-                  <option [ngValue]="null">Select org unit...</option>
-                  @for (unit of orgUnits(); track unit.id) {
-                    <option [ngValue]="unit.id">{{ unit.name }}</option>
-                  }
-                </select>
-              </label>
+                <p-select
+                inputId="position-orgUnitId-3"
+                formControlName="orgUnitId"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select org unit..."
+                fluid
+              />
+            </label>
             }
           </div>
 
           @if (!isEditMode()) {
             <div class="position-form__row">
-              <label class="position-form__field">
+              <label class="position-form__field" for="position-orgUnitId-4">
                 Org Unit <span class="position-form__required" aria-hidden="true">*</span>
-                <select class="position-form__select" formControlName="orgUnitId">
-                  <option [ngValue]="null">Select org unit...</option>
-                  @for (unit of orgUnits(); track unit.id) {
-                    <option [ngValue]="unit.id">{{ unit.name }}</option>
-                  }
-                </select>
-              </label>
-              <label class="position-form__field">
+                <p-select
+                inputId="position-orgUnitId-4"
+                formControlName="orgUnitId"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select org unit..."
+                fluid
+              />
+            </label>
+              <label class="position-form__field" for="position-jobId-5">
                 Job <span class="position-form__required" aria-hidden="true">*</span>
-                <select class="position-form__select" formControlName="jobId">
-                  <option [ngValue]="null">Select job...</option>
-                  @for (job of jobs(); track job.id) {
-                    <option [ngValue]="job.id">{{ job.name }}</option>
-                  }
-                </select>
-              </label>
+                <p-select
+                inputId="position-jobId-5"
+                formControlName="jobId"
+                [options]="jobs()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Select job..."
+                fluid
+              />
+            </label>
             </div>
           }
 
           <div class="position-form__section-title">Classification</div>
 
           <div class="position-form__row">
-            <label class="position-form__field">
+            <label class="position-form__field" for="position-employmentType-6">
               Employment Type <span class="position-form__required" aria-hidden="true">*</span>
-              <select class="position-form__select" formControlName="employmentType">
-                @for (type of employmentTypes; track type.value) {
-                  <option [ngValue]="type.value">{{ type.label }}</option>
-                }
-              </select>
+              <p-select
+                inputId="position-employmentType-6"
+                formControlName="employmentType"
+                [options]="employmentTypes"
+                optionLabel="label"
+                optionValue="value"
+                fluid
+              />
             </label>
             <gl-input label="FTE" formControlName="fte" type="number" [required]="true" placeholder="1.0" />
           </div>
 
           <div class="position-form__row">
-            <label class="position-form__field">
+            <label class="position-form__field" for="position-costCenterId-7">
               Cost Center
-              <select class="position-form__select" formControlName="costCenterId">
-                <option [ngValue]="null">— (none)</option>
-                @for (cc of costCenters(); track cc.id) {
-                  <option [ngValue]="cc.id">{{ cc.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="position-costCenterId-7"
+                formControlName="costCenterId"
+                [options]="costCenters()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="— (none)"
+                [showClear]="true"
+                fluid
+              />
             </label>
-            <label class="position-form__field">
+            <label class="position-form__field" for="position-jobGradeId-8">
               Job Grade
-              <select class="position-form__select" formControlName="jobGradeId">
-                <option [ngValue]="null">— (none)</option>
-                @for (grade of jobGrades(); track grade.id) {
-                  <option [ngValue]="grade.id">{{ grade.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="position-jobGradeId-8"
+                formControlName="jobGradeId"
+                [options]="jobGrades()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="— (none)"
+                [showClear]="true"
+                fluid
+              />
             </label>
           </div>
 
@@ -147,37 +175,45 @@ import { PositionService } from './position.service';
           <div class="position-form__section-title">Reporting</div>
 
           <div class="position-form__row">
-            <label class="position-form__field">
+            <label class="position-form__field" for="position-reportingPositionId-9">
               Reporting Position
-              <select class="position-form__select" formControlName="reportingPositionId">
-                <option [ngValue]="null">— (none)</option>
-                @for (p of allPositions(); track p.id) {
-                  <option [ngValue]="p.id">{{ p.code }}</option>
-                }
-              </select>
+              <p-select
+                inputId="position-reportingPositionId-9"
+                formControlName="reportingPositionId"
+                [options]="allPositions()"
+                optionLabel="code"
+                optionValue="id"
+                placeholder="— (none)"
+                [showClear]="true"
+                fluid
+              />
             </label>
-            <label class="position-form__field">
+            <label class="position-form__field" for="position-functionalManagerPositionId-10">
               Functional Manager Position
-              <select class="position-form__select" formControlName="functionalManagerPositionId">
-                <option [ngValue]="null">— (none)</option>
-                @for (p of allPositions(); track p.id) {
-                  <option [ngValue]="p.id">{{ p.code }}</option>
-                }
-              </select>
+              <p-select
+                inputId="position-functionalManagerPositionId-10"
+                formControlName="functionalManagerPositionId"
+                [options]="allPositions()"
+                optionLabel="code"
+                optionValue="id"
+                placeholder="— (none)"
+                [showClear]="true"
+                fluid
+              />
             </label>
           </div>
 
           <div class="position-form__checkbox-row">
-            <label class="position-form__checkbox">
-              <input type="checkbox" formControlName="isTemporary" />
+            <label class="position-form__checkbox" for="position-isTemporary">
+              <p-checkbox inputId="position-isTemporary" [binary]="true" formControlName="isTemporary" />
               Temporary
             </label>
-            <label class="position-form__checkbox">
-              <input type="checkbox" formControlName="isActingRole" />
+            <label class="position-form__checkbox" for="position-isActingRole">
+              <p-checkbox inputId="position-isActingRole" [binary]="true" formControlName="isActingRole" />
               Acting role
             </label>
-            <label class="position-form__checkbox">
-              <input type="checkbox" formControlName="isBudgeted" />
+            <label class="position-form__checkbox" for="position-isBudgeted">
+              <p-checkbox inputId="position-isBudgeted" [binary]="true" formControlName="isBudgeted" />
               Budgeted
             </label>
           </div>
@@ -209,7 +245,7 @@ export class PositionFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly employmentTypes = POSITION_EMPLOYMENT_TYPES;
+  protected readonly employmentTypes = [...POSITION_EMPLOYMENT_TYPES];
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly costCenters = signal<CostCenter[]>([]);

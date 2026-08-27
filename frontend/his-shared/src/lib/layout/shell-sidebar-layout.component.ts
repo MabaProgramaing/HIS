@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink } from '@angular/router';
+import { AvatarModule } from 'primeng/avatar';
+import { ButtonModule } from 'primeng/button';
 import { AuthService } from '../auth/auth.service';
 import { LogoComponent } from '../ui/logo/logo.component';
+import { ModuleNavComponent, ModuleNavItem } from './module-nav.component';
 
 /**
  * Persistent chrome for every page inside the shell app once a user is signed in (launcher,
@@ -13,7 +16,7 @@ import { LogoComponent } from '../ui/logo/logo.component';
 @Component({
   selector: 'gl-shell-sidebar-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, LogoComponent],
+  imports: [RouterLink, LogoComponent, AvatarModule, ButtonModule, ModuleNavComponent],
   template: `
     <div class="gl-shell-sidebar">
       <aside class="gl-shell-sidebar__nav">
@@ -25,31 +28,27 @@ import { LogoComponent } from '../ui/logo/logo.component';
           </span>
         </a>
 
-        <nav class="gl-shell-sidebar__links">
-          <a class="gl-shell-sidebar__link" routerLink="/" routerLinkActive="gl-shell-sidebar__link--active" [routerLinkActiveOptions]="{ exact: true }">
-            <span class="gl-shell-sidebar__link-icon" aria-hidden="true">⌂</span>
-            Launcher
-          </a>
-          <a class="gl-shell-sidebar__link" routerLink="/security" routerLinkActive="gl-shell-sidebar__link--active">
-            <span class="gl-shell-sidebar__link-icon" aria-hidden="true">🔒</span>
-            Security &amp; sessions
-          </a>
-          @if (showAdminLink()) {
-            <a class="gl-shell-sidebar__link" routerLink="/admin" routerLinkActive="gl-shell-sidebar__link--active">
-              <span class="gl-shell-sidebar__link-icon" aria-hidden="true">🛡</span>
-              Admin
-            </a>
-          }
-        </nav>
+        <div class="gl-shell-sidebar__links">
+          <gl-module-nav [items]="navItems()" />
+        </div>
 
         <div class="gl-shell-sidebar__user">
           @if (authService.currentUser(); as user) {
             <div class="gl-shell-sidebar__user-info">
-              <span class="gl-shell-sidebar__user-avatar">{{ initials(user.username) }}</span>
+              <p-avatar [label]="initials(user.username)" shape="circle" class="gl-shell-sidebar__user-avatar" />
               <span class="gl-shell-sidebar__user-name">{{ user.username }}</span>
             </div>
           }
-          <button type="button" class="gl-shell-sidebar__logout" (click)="logout()">Log out</button>
+          <p-button
+            label="Log out"
+            icon="pi pi-sign-out"
+            severity="secondary"
+            [outlined]="true"
+            size="small"
+            class="gl-shell-sidebar__logout"
+            [fluid]="true"
+            (onClick)="logout()"
+          />
         </div>
       </aside>
 
@@ -63,9 +62,20 @@ import { LogoComponent } from '../ui/logo/logo.component';
 export class ShellSidebarLayoutComponent {
   protected readonly authService = inject(AuthService);
 
-  protected readonly showAdminLink = computed(() =>
-    (this.authService.currentUser()?.permissions ?? []).some((code) => code.startsWith('admin:')),
-  );
+  protected readonly navItems = computed<ModuleNavItem[]>(() => {
+    const items: ModuleNavItem[] = [
+      { label: 'Launcher', icon: 'pi-home', routerLink: '/', exact: true },
+      { label: 'Security & sessions', icon: 'pi-lock', routerLink: '/security' },
+    ];
+
+    const isAdmin = (this.authService.currentUser()?.permissions ?? []).some((code) => code.startsWith('admin:'));
+
+    if (isAdmin) {
+      items.push({ label: 'Admin', icon: 'pi-shield', routerLink: '/admin' });
+    }
+
+    return items;
+  });
 
   protected initials(username: string): string {
     return username.slice(0, 2).toUpperCase();

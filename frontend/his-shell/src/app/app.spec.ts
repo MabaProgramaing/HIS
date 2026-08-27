@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { GREENLAND_APP_CONFIG, type GreenLandAppConfig } from '@greenland/his-shared';
 import { App } from './app';
 
@@ -21,6 +22,8 @@ describe('App', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: GREENLAND_APP_CONFIG, useValue: testConfig },
+        MessageService,
+        ConfirmationService,
       ],
     }).compileComponents();
   });

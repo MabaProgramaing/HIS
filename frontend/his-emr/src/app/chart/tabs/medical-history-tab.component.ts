@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { MedicalHistory, SOCIAL_HISTORY_CATEGORY_OPTIONS, SocialHistoryCategory } from '../../medical-history/medical-history.models';
 import { MedicalHistoryService } from '../../medical-history/medical-history.service';
@@ -7,7 +9,7 @@ import { MedicalHistoryService } from '../../medical-history/medical-history.ser
 @Component({
   selector: 'his-emr-medical-history-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule],
   template: `
     <div class="medical-history-tab">
       <section>
@@ -27,7 +29,7 @@ import { MedicalHistoryService } from '../../medical-history/medical-history.ser
           <gl-input label="Condition" formControlName="condition" />
           <label class="medical-history-tab__field">
             Onset Date
-            <input type="date" formControlName="onsetDate" />
+            <input pInputText type="date" formControlName="onsetDate" />
           </label>
           <gl-button [loading]="addingPastMedical()" [disabled]="pastMedicalForm.invalid" (pressed)="addPastMedical()">
             Add
@@ -69,13 +71,9 @@ import { MedicalHistoryService } from '../../medical-history/medical-history.ser
           }
         }
         <form [formGroup]="socialForm" (ngSubmit)="addSocial()" class="medical-history-tab__form">
-          <label class="medical-history-tab__field">
+          <label class="medical-history-tab__field" for="medical-history-tab-category">
             Category
-            <select formControlName="category">
-              @for (option of socialCategoryOptions; track option) {
-                <option [ngValue]="option">{{ option }}</option>
-              }
-            </select>
+            <p-select inputId="medical-history-tab-category" formControlName="category" [options]="socialCategoryOptions" />
           </label>
           <gl-input label="Detail" formControlName="detail" />
           <gl-button [loading]="addingSocial()" [disabled]="socialForm.invalid" (pressed)="addSocial()">Add</gl-button>

@@ -5,21 +5,34 @@
 }
 
 .admin-home-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-2);
-  padding: var(--gl-space-6);
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
+  display: block;
   text-decoration: none;
   color: var(--gl-color-text);
-  transition: box-shadow 0.15s ease;
+  border-radius: var(--gl-radius);
+  transition: transform 0.15s ease;
 
   &:hover {
-    box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+    transform: translateY(-1px);
+  }
+}
+
+.admin-home-tile__card {
+  border: 1px solid var(--gl-color-border);
+  --p-card-shadow: var(--gl-shadow-sm);
+  --p-card-body-padding: var(--gl-space-6);
+  --p-card-body-gap: var(--gl-space-2);
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+
+  .admin-home-tile:hover & {
+    --p-card-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
     border-color: var(--gl-color-primary);
   }
+}
+
+.admin-home-tile__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
 }
 
 .admin-home-tile__label {

@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 // Shared by every unauthenticated auth page (login, forgot-password, reset-password) -- @use'd,
 // not copy-pasted, so the split brand/form layout is identical everywhere without near-duplicate
 // stylesheets.
@@ -43,15 +44,12 @@
 }
 
 .login-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
   width: 100%;
   max-width: 22rem;
-  padding: var(--gl-space-8);
-  background: var(--gl-color-bg);
-  border-radius: var(--gl-radius-lg);
-  box-shadow: var(--gl-shadow-md);
+}
+
+.login-card__form {
+  @include layout.form-stack;
 }
 
 .login-card__title {
@@ -63,12 +61,6 @@
 .login-card__subtitle {
   margin: 0 0 var(--gl-space-2);
   color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-.login-card__error {
-  margin: 0;
-  color: var(--gl-color-danger);
   font-size: var(--gl-font-size-sm);
 }
 

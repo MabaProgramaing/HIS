@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -15,7 +18,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-workforce-establishment-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule, TableModule, TagModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -29,63 +32,66 @@ const PAGE_SIZE = 20;
         </header>
 
         <div class="we-list__filters">
-          <label class="we-list__field">
+          <label class="we-list__field" for="we-sel-1">
             Facility
-            <select class="we-list__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
-              @for (facility of facilities(); track facility.id) {
-                <option [ngValue]="facility.id">{{ facility.name }}</option>
-              }
-            </select>
-          </label>
+            <p-select
+                inputId="we-sel-1"
+                [ngModel]="facilityId()"
+                (ngModelChange)="onFacilityChange($event)"
+                [options]="facilities()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="All facilities"
+                [showClear]="true"
+                fluid
+              />
+            </label>
 
           @if (facilityId()) {
-            <label class="we-list__field">
+            <label class="we-list__field" for="we-sel-2">
               Org Unit
-              <select class="we-list__select" [ngModel]="orgUnitId()" (ngModelChange)="onOrgUnitChange($event)">
-                <option [ngValue]="null">All org units</option>
-                @for (unit of orgUnits(); track unit.id) {
-                  <option [ngValue]="unit.id">{{ unit.name }}</option>
-                }
-              </select>
+              <p-select
+                inputId="we-sel-2"
+                [ngModel]="orgUnitId()"
+                (ngModelChange)="onOrgUnitChange($event)"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="All org units"
+                [showClear]="true"
+                fluid
+              />
             </label>
           }
         </div>
 
-        <div class="we-list__table-wrap">
-          <table class="we-list__table">
-            <thead>
-              <tr>
-                <th>Job</th>
-                <th>Org Unit</th>
-                <th>Facility</th>
-                <th>Approved</th>
-                <th>Filled</th>
-                <th>Effective From</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (loading()) {
-                <tr><td colspan="7" class="we-list__loading">Loading...</td></tr>
-              } @else if (establishments().length === 0) {
-                <tr><td colspan="7" class="we-list__loading">No workforce establishment plans found.</td></tr>
-              } @else {
-                @for (we of establishments(); track we.id) {
-                  <tr (click)="edit(we)" class="we-list__row">
-                    <td>{{ we.jobName }}</td>
-                    <td>{{ we.orgUnitName }}</td>
-                    <td>{{ we.facilityName }}</td>
-                    <td>{{ we.approvedHeadcount }}</td>
-                    <td [class.we-list__filled--over]="we.filledHeadcount > we.approvedHeadcount">{{ we.filledHeadcount }}</td>
-                    <td>{{ we.effectiveFrom }}</td>
-                    <td>{{ we.isActive ? 'Active' : 'Inactive' }}</td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
+        <p-table [value]="establishments()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Job</th>
+              <th>Org Unit</th>
+              <th>Facility</th>
+              <th>Approved</th>
+              <th>Filled</th>
+              <th>Effective From</th>
+              <th>Status</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-we>
+            <tr (click)="edit(we)" class="we-list__row">
+              <td>{{ we.jobName }}</td>
+              <td>{{ we.orgUnitName }}</td>
+              <td>{{ we.facilityName }}</td>
+              <td>{{ we.approvedHeadcount }}</td>
+              <td [class.we-list__filled--over]="we.filledHeadcount > we.approvedHeadcount">{{ we.filledHeadcount }}</td>
+              <td>{{ we.effectiveFrom }}</td>
+              <td><p-tag [severity]="we.isActive ? 'success' : 'secondary'" [value]="we.isActive ? 'Active' : 'Inactive'" /></td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="7" class="we-list__loading">No workforce establishment plans found.</td></tr>
+          </ng-template>
+        </p-table>
 
         @if (totalCount() > 0) {
           <div class="we-list__pager">

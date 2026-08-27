@@ -1,11 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LanguageService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
-import { EmptyStateComponent } from '../shared/empty-state.component';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
+import { IconFieldModule } from 'primeng/iconfield';
+import { InputIconModule } from 'primeng/inputicon';
+import { InputTextModule } from 'primeng/inputtext';
+import { MultiSelectModule } from 'primeng/multiselect';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { StatusBadgeComponent } from '../shared/status-badge.component';
-import { Item } from './item.models';
+import { Item, ItemTag } from './item.models';
 import { ItemService } from './item.service';
 
 @Component({
@@ -13,13 +19,18 @@ import { ItemService } from './item.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
-    ButtonComponent,
-    InputComponent,
     FormsModule,
     RouterLink,
     InventoryNavComponent,
-    EmptyStateComponent,
-    StatusBadgeComponent,
+    ButtonModule,
+    InputTextModule,
+    IconFieldModule,
+    InputIconModule,
+    MultiSelectModule,
+    TableModule,
+    TagModule,
+    TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -29,60 +40,135 @@ import { ItemService } from './item.service';
 
       <div class="item-list">
         <header class="item-list__header">
-          <h1>Items</h1>
-          <gl-button routerLink="/items/new">+ New Item</gl-button>
+          <div>
+            <h1>{{ 'items.list.title' | translate }}</h1>
+            <p class="item-list__subtitle">{{ 'items.list.subtitle' | translate }}</p>
+          </div>
+          @if (permissionService.hasPermission('inventory:items:write')) {
+            <p-button icon="pi pi-plus" [label]="'items.list.newButton' | translate" routerLink="/items/new" />
+          }
         </header>
 
-        <div class="item-list__search">
-          <gl-input
-            label="Search"
-            placeholder="Search by code or name..."
-            [ngModel]="search()"
-            (ngModelChange)="onSearchChange($event)"
-          />
+        <div class="item-list__toolbar">
+          <p-iconfield class="item-list__search">
+            <p-inputicon styleClass="pi pi-search" />
+            <input
+              pInputText
+              type="text"
+              [placeholder]="'items.list.searchPlaceholder' | translate"
+              [ngModel]="search()"
+              (ngModelChange)="onSearchChange($event)"
+            />
+          </p-iconfield>
+
+          <p-multiselect
+            class="item-list__tag-filter"
+            [options]="tags()"
+            optionLabel="name"
+            optionValue="id"
+            display="chip"
+            [placeholder]="'items.list.tagFilterPlaceholder' | translate"
+            [filter]="true"
+            [ngModel]="selectedTagIds()"
+            (ngModelChange)="onTagFilterChange($event)"
+          >
+            <ng-template #item let-option>{{ option.name | localizedName: option.arabicName }}</ng-template>
+          </p-multiselect>
         </div>
 
-        @if (!loading() && items().length === 0) {
-          <his-inventory-empty-state
-            icon="📦"
-            title="No items found"
-            subtitle="Try a different search, or create a new item to get started."
-          />
-        } @else {
-          <div class="item-list__table-wrap">
-            <table class="item-list__table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Category</th>
-                  <th>UOM</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @if (loading()) {
-                  <tr><td colspan="5" class="item-list__loading">Loading...</td></tr>
-                } @else {
-                  @for (item of items(); track item.id) {
-                    <tr (click)="edit(item)" class="item-list__row">
-                      <td class="item-list__code">{{ item.code }}</td>
-                      <td>{{ item.name }}</td>
-                      <td>{{ item.categoryName }}</td>
-                      <td>{{ item.baseUomCode }}</td>
-                      <td><his-inventory-status-badge [isActive]="item.isActive" /></td>
-                    </tr>
+        <div class="item-list__card">
+          <p-table
+            [value]="items()"
+            [loading]="loading()"
+            dataKey="id"
+            styleClass="inventory-table"
+            [rowHover]="true"
+          >
+            <ng-template #header>
+              <tr>
+                <th>{{ 'items.list.columnCode' | translate }}</th>
+                <th>{{ 'items.list.columnName' | translate }}</th>
+                <th>{{ 'items.list.columnCategory' | translate }}</th>
+                <th>{{ 'items.list.columnUom' | translate }}</th>
+                <th>{{ 'items.list.columnTags' | translate }}</th>
+                <th>{{ 'common.status' | translate }}</th>
+                <th></th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-item>
+              <tr (click)="edit(item)" class="item-list__row">
+                <td class="item-list__code">{{ item.code }}</td>
+                <td>
+                  <div [class.gl-rtl-field]="isArabic()">{{ item.name | localizedName: item.arabicName }}</div>
+                  @if (item.barcode || secondaryName(item)) {
+                    <div class="item-list__meta">
+                      @if (item.barcode) {
+                        <span>{{ 'items.list.barcodeLabel' | translate }} {{ item.barcode }}</span>
+                      }
+                      @if (item.barcode && secondaryName(item)) {
+                        <span aria-hidden="true"> &middot; </span>
+                      }
+                      @if (secondaryName(item); as secondary) {
+                        <span [class.gl-rtl-field]="!isArabic()">{{ secondary }}</span>
+                      }
+                    </div>
                   }
-                }
-              </tbody>
-            </table>
-          </div>
+                </td>
+                <td>{{ item.categoryName | localizedName: item.categoryArabicName }}</td>
+                <td>{{ item.baseUomCode }}</td>
+                <td>
+                  @if (item.tags.length > 0) {
+                    <div class="item-list__tags">
+                      @for (tag of item.tags; track tag.id) {
+                        <span class="inventory-badge inventory-badge--info">{{ tag.name | localizedName: tag.arabicName }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <span class="item-list__no-tags">{{ 'items.list.noTags' | translate }}</span>
+                  }
+                </td>
+                <td>
+                  <p-tag
+                    [severity]="item.isActive ? 'success' : 'secondary'"
+                    [value]="item.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+                  />
+                </td>
+                <td>
+                  <p-button
+                    severity="secondary"
+                    [text]="true"
+                    size="small"
+                    icon="pi pi-sliders-h"
+                    [label]="'items.list.adjustStock' | translate"
+                    (onClick)="adjustStock(item, $event)"
+                  />
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="7">
+                  <div class="item-list__empty">
+                    <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">{{ 'items.list.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'items.list.emptySubtitle' | translate }}</p>
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
 
-          @if (hasMore()) {
-            <div class="item-list__load-more">
-              <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
-            </div>
-          }
+        @if (hasMore()) {
+          <div class="item-list__load-more">
+            <p-button
+              severity="secondary"
+              [outlined]="true"
+              [loading]="loading()"
+              [label]="'items.list.loadMore' | translate"
+              (onClick)="loadMore()"
+            />
+          </div>
         }
       </div>
     </gl-app-shell-layout>
@@ -93,9 +179,24 @@ export class ItemListPage {
   private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
+  private readonly languageService = inject(LanguageService);
+  protected readonly permissionService = inject(PermissionService);
+
+  protected readonly isArabic = computed(() => this.languageService.language() === 'ar');
+
+  /** The name shown as a secondary line: the one the primary line isn't already showing. */
+  protected secondaryName(item: Item): string | null {
+    if (!item.arabicName) {
+      return null;
+    }
+    return this.isArabic() ? item.name : item.arabicName;
+  }
 
   protected readonly items = signal<Item[]>([]);
+  protected readonly tags = signal<ItemTag[]>([]);
   protected readonly search = signal('');
+  protected readonly selectedTagIds = signal<string[]>([]);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
 
@@ -103,6 +204,7 @@ export class ItemListPage {
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    this.itemService.listTags().subscribe((tags) => this.tags.set(tags));
     this.load(true);
   }
 
@@ -110,6 +212,11 @@ export class ItemListPage {
     this.search.set(value);
     clearTimeout(this.searchDebounce);
     this.searchDebounce = setTimeout(() => this.load(true), 300);
+  }
+
+  protected onTagFilterChange(tagIds: string[]): void {
+    this.selectedTagIds.set(tagIds);
+    this.load(true);
   }
 
   protected loadMore(): void {
@@ -120,6 +227,11 @@ export class ItemListPage {
     this.router.navigate(['/items', item.id]);
   }
 
+  protected adjustStock(item: Item, event: Event): void {
+    event.stopPropagation();
+    this.router.navigate(['/ledger'], { queryParams: { itemId: item.id } });
+  }
+
   private load(reset: boolean): void {
     if (reset) {
       this.nextCursor = null;
@@ -128,7 +240,7 @@ export class ItemListPage {
 
     this.loading.set(true);
 
-    this.itemService.list(this.search() || null, this.nextCursor).subscribe({
+    this.itemService.list(this.search() || null, this.nextCursor, 20, this.selectedTagIds()).subscribe({
       next: (page) => {
         this.items.update((current) => [...current, ...page.items]);
         this.nextCursor = page.nextCursor;
@@ -136,7 +248,7 @@ export class ItemListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load items.');
+        this.toastService.error(this.translate.instant('items.list.loadError'));
         this.loading.set(false);
       },
     });

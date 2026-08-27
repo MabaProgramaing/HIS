@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +13,7 @@ import { JobDescriptionService } from './job-description.service';
 @Component({
   selector: 'his-hr-job-descriptions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,14 +23,21 @@ import { JobDescriptionService } from './job-description.service';
       <div class="master-data-page">
         <h1>Job Descriptions</h1>
 
-        <label class="master-data-page__field">
+        <label class="master-data-page__field" for="job-description-job">
           Job
-          <select class="master-data-page__select" [ngModel]="selectedJobId()" (ngModelChange)="onJobChange($event)" [ngModelOptions]="{ standalone: true }">
-            <option [ngValue]="null">Select a job...</option>
-            @for (job of jobs(); track job.id) {
-              <option [ngValue]="job.id">{{ job.name }}</option>
-            }
-          </select>
+          <p-select
+            inputId="job-description-job"
+            [options]="jobs()"
+            optionLabel="name"
+            optionValue="id"
+            [ngModel]="selectedJobId()"
+            (ngModelChange)="onJobChange($event)"
+            [ngModelOptions]="{ standalone: true }"
+            placeholder="Select a job..."
+            [showClear]="true"
+            [filter]="true"
+            fluid
+          />
         </label>
 
         @if (selectedJobId()) {
@@ -98,14 +106,19 @@ import { JobDescriptionService } from './job-description.service';
 
                           @if (d.status === 'Active') {
                             <div class="eval-page__row">
-                              <label class="master-data-page__field">
+                              <label class="master-data-page__field" for="job-description-ack-employee">
                                 Employee
-                                <select class="master-data-page__select" [(ngModel)]="ackEmployeeIdInput" [ngModelOptions]="{ standalone: true }">
-                                  <option [ngValue]="null">Select employee...</option>
-                                  @for (e of employees(); track e.id) {
-                                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                                  }
-                                </select>
+                                <p-select
+                                  inputId="job-description-ack-employee"
+                                  [(ngModel)]="ackEmployeeIdInput"
+                                  [ngModelOptions]="{ standalone: true }"
+                                  [options]="employees()"
+                                  optionLabel="fullName"
+                                  optionValue="id"
+                                  placeholder="Select employee..."
+                                  [filter]="true"
+                                  fluid
+                                />
                               </label>
                               <gl-input label="Signed By" [(ngModel)]="ackSignedByInput" [ngModelOptions]="{ standalone: true }" />
                             </div>
@@ -177,7 +190,8 @@ export class JobDescriptionsPage {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
   }
 
-  protected onJobChange(jobId: string | null): void {
+  protected onJobChange(jobId: string | null | undefined): void {
+    jobId = jobId ?? null;
     this.selectedJobId.set(jobId);
     this.expandedId.set(null);
     this.acknowledgements.set([]);

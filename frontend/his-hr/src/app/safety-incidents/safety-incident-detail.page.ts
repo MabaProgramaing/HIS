@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +13,7 @@ import { SafetyIncidentService } from './safety-incidents.service';
 @Component({
   selector: 'his-hr-safety-incident-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -44,14 +45,19 @@ import { SafetyIncidentService } from './safety-incidents.service';
           @if (i.status === 'Reported') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">Start Investigation</div>
-              <label class="master-data-page__field">
+              <label class="master-data-page__field" for="safety-investigator-id-input">
                 Investigator <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" [(ngModel)]="investigatorIdInput" [ngModelOptions]="{ standalone: true }">
-                  <option [ngValue]="null">Select investigator...</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.fullName }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="safety-investigator-id-input"
+                  [(ngModel)]="investigatorIdInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  placeholder="Select investigator..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
             </section>
           }

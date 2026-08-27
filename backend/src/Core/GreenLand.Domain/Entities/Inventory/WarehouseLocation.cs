@@ -10,13 +10,15 @@ public sealed class WarehouseLocation : AuditableEntity
 
     public string Name { get; private set; } = null!;
 
+    public string? ArabicName { get; private set; }
+
     public bool IsActive { get; private set; }
 
     private WarehouseLocation()
     {
     }
 
-    public static WarehouseLocation Create(Guid warehouseId, string code, string name)
+    public static WarehouseLocation Create(Guid warehouseId, string code, string name, string? arabicName = null)
     {
         if (warehouseId == Guid.Empty)
             throw new ArgumentException("Warehouse is required.", nameof(warehouseId));
@@ -32,9 +34,21 @@ public sealed class WarehouseLocation : AuditableEntity
             WarehouseId = warehouseId,
             Code = code.Trim().ToUpperInvariant(),
             Name = name.Trim(),
+            ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim(),
             IsActive = true
         };
     }
 
+    public void Update(string name, string? arabicName = null)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Location name is required.", nameof(name));
+
+        Name = name.Trim();
+        ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim();
+    }
+
     public void Deactivate() => IsActive = false;
+
+    public void Activate() => IsActive = true;
 }

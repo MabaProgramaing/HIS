@@ -1,0 +1,77 @@
+@use '../shared/inventory-page' as page;
+
+.supplier-scorecard {
+  @include page.shell;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+  max-width: 96rem;
+  margin: 0 auto;
+}
+
+.supplier-scorecard__loading {
+  color: var(--gl-color-text-muted);
+}
+
+.supplier-scorecard__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.supplier-scorecard__subtitle {
+  @include page.page-subtitle;
+}
+
+.supplier-scorecard__overall {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--gl-radius-md, 0.5rem);
+  background: var(--gl-color-surface-alt, var(--gl-color-surface));
+  border: 1px solid var(--gl-color-border);
+}
+
+.supplier-scorecard__overall-label {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.supplier-scorecard__overall-value {
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.supplier-scorecard__overall-value--none {
+  color: var(--gl-color-text-muted);
+  font-size: 1.5rem;
+}
+
+.supplier-scorecard__disclaimer {
+  display: block;
+}
+
+.supplier-scorecard__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.supplier-scorecard__criterion-score {
+  display: block;
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 0.5rem;
+}
+
+.supplier-scorecard__criterion-detail {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  margin: 0.5rem 0 0;
+}

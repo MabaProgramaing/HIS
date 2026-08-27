@@ -1,6 +1,6 @@
 <gl-admin-page-layout title="Users">
   @if (errorMessage()) {
-    <p class="admin-list-page__error">{{ errorMessage() }}</p>
+    <p-message severity="error">{{ errorMessage() }}</p-message>
   }
 
   <div class="admin-list-page__toolbar">
@@ -10,37 +10,41 @@
   </div>
 
   @if (showCreateForm()) {
-    <form class="admin-form" [formGroup]="form" (ngSubmit)="submit()">
-      <div class="admin-form__row">
-        <gl-input label="Username" formControlName="username" />
-        <gl-input label="Password" type="password" formControlName="password" />
-      </div>
-      <div class="admin-form__row">
-        <gl-input label="First name" formControlName="firstName" />
-        <gl-input label="Last name" formControlName="lastName" />
-      </div>
-      <gl-input label="Email" type="email" formControlName="email" />
-
-      <div class="admin-form__field">
-        <span class="admin-form__label">Roles</span>
-        <div class="admin-form__checkbox-list">
-          @for (role of availableRoles(); track role.id) {
-            <label class="admin-form__checkbox">
-              <input
-                type="checkbox"
-                [checked]="selectedRoleNames().has(role.name)"
-                (change)="toggleRole(role.name)"
-              />
-              {{ role.name }}
-            </label>
-          }
+    <p-card class="admin-form">
+      <form class="admin-form__form" [formGroup]="form" (ngSubmit)="submit()">
+        <div class="admin-form__row">
+          <gl-input label="Username" formControlName="username" />
+          <gl-input label="Password" type="password" formControlName="password" />
         </div>
-      </div>
+        <div class="admin-form__row">
+          <gl-input label="First name" formControlName="firstName" />
+          <gl-input label="Last name" formControlName="lastName" />
+        </div>
+        <gl-input label="Email" type="email" formControlName="email" />
 
-      <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
-        Create
-      </gl-button>
-    </form>
+        <div class="admin-form__field">
+          <span class="admin-form__label">Roles</span>
+          <div class="admin-form__checkbox-list">
+            @for (role of availableRoles(); track role.id) {
+              <label class="admin-form__checkbox" [for]="'role-' + role.id">
+                <p-checkbox
+                  [inputId]="'role-' + role.id"
+                  [binary]="true"
+                  [ngModel]="selectedRoleNames().has(role.name)"
+                  [ngModelOptions]="{ standalone: true }"
+                  (onChange)="toggleRole(role.name)"
+                />
+                {{ role.name }}
+              </label>
+            }
+          </div>
+        </div>
+
+        <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
+          Create
+        </gl-button>
+      </form>
+    </p-card>
   }
 
   <gl-data-table

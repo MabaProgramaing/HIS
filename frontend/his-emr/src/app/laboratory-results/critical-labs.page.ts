@@ -1,0 +1,85 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { SlicePipe } from '@angular/common';
+import { Router } from '@angular/router';
+import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TableModule } from 'primeng/table';
+import { EmrNavComponent } from '../shared/emr-nav.component';
+import { CriticalLabWorklistItem } from './laboratory-result.models';
+import { LaboratoryResultService } from './laboratory-result.service';
+
+/**
+ * Cross-patient safety worklist: critical results awaiting acknowledgement, oldest first.
+ * A row opens that patient's chart on the Lab Results tab, where acknowledgement lives.
+ */
+@Component({
+  selector: 'his-emr-critical-labs-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-emr-nav />
+      </div>
+
+      <div class="critical-labs">
+        <header class="critical-labs__header">
+          <h1>Critical Labs Worklist</h1>
+        </header>
+
+        <p class="critical-labs__hint">
+          Critical results no one has acknowledged yet, oldest first. Open a row to acknowledge it on the patient's Lab
+          Results tab.
+        </p>
+
+        <p-table [value]="items()" [loading]="loading()" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>Patient</th>
+              <th>MRN</th>
+              <th>Test</th>
+              <th>Result</th>
+              <th>Resulted At</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-item>
+            <tr (click)="openChart(item)" class="critical-labs__row">
+              <td>{{ item.patientFirstName }} {{ item.patientLastName }}</td>
+              <td class="critical-labs__mrn">{{ item.mrn }}</td>
+              <td>{{ item.testName }}</td>
+              <td>{{ item.numericResult ?? item.textResult ?? '—' }}{{ item.numericResult !== null && item.unit ? ' ' + item.unit : '' }}</td>
+              <td>{{ item.resultedAt ? (item.resultedAt | slice: 0 : 16) : '—' }}</td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="5" class="critical-labs__empty">No unacknowledged critical results. All clear.</td></tr>
+          </ng-template>
+        </p-table>
+      </div>
+    </gl-app-shell-layout>
+  `,
+})
+export class CriticalLabsPage {
+  private readonly labService = inject(LaboratoryResultService);
+  private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
+
+  protected readonly items = signal<CriticalLabWorklistItem[]>([]);
+  protected readonly loading = signal(true);
+
+  constructor() {
+    this.labService.getCriticalWorklist().subscribe({
+      next: (items) => {
+        this.items.set(items);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to load the critical labs worklist.');
+        this.loading.set(false);
+      },
+    });
+  }
+
+  protected openChart(item: CriticalLabWorklistItem): void {
+    this.router.navigate(['/patients', item.patientId], { queryParams: { tab: 'labResults' } });
+  }
+}

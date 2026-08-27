@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +14,16 @@ import { DocumentService } from '../documents/document.service';
 @Component({
   selector: 'his-hr-credential-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    CheckboxModule,
+    SelectModule,
+    HrNavComponent,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -61,17 +72,26 @@ import { DocumentService } from '../documents/document.service';
             }
 
             @if (verification.status === 'InProgress') {
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="credential-psv-result">
                 Result
-                <select class="contract-form__select" [(ngModel)]="verificationResultInput" [ngModelOptions]="{ standalone: true }">
-                  @for (r of psvResults; track r.value) {
-                    <option [ngValue]="r.value">{{ r.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="credential-psv-result"
+                  [(ngModel)]="verificationResultInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [options]="psvResults"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
               <gl-input label="Evidence Notes" [(ngModel)]="evidenceNotesInput" [ngModelOptions]="{ standalone: true }" />
-              <label class="contract-form__field">
-                <input type="checkbox" [(ngModel)]="isPrimarySourceVerifiedInput" [ngModelOptions]="{ standalone: true }" />
+              <label class="contract-form__field" for="credential-psv-verified">
+                <p-checkbox
+                  inputId="credential-psv-verified"
+                  [binary]="true"
+                  [(ngModel)]="isPrimarySourceVerifiedInput"
+                  [ngModelOptions]="{ standalone: true }"
+                />
                 Verified against primary source
               </label>
               <div class="contract-form__status-actions">
@@ -117,22 +137,29 @@ import { DocumentService } from '../documents/document.service';
             <div class="contract-form__section-title">Credential</div>
 
             <div class="contract-form__row">
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="credential-employee">
                 Employee <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
-                  @for (employee of employees(); track employee.id) {
-                    <option [ngValue]="employee.id">{{ employee.fullName }} ({{ employee.employeeNumber }})</option>
-                  }
-                </select>
+                <p-select
+                  inputId="credential-employee"
+                  formControlName="employeeId"
+                  [options]="employeeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select employee..."
+                  [filter]="true"
+                  fluid
+                />
               </label>
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="credential-category">
                 Category <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="category">
-                  @for (c of categories; track c.value) {
-                    <option [ngValue]="c.value">{{ c.label }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="credential-category"
+                  formControlName="category"
+                  [options]="categories"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
               </label>
             </div>
 
@@ -186,9 +213,12 @@ export class CredentialFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly categories = CREDENTIAL_CATEGORIES;
-  protected readonly psvResults = PSV_RESULTS;
+  protected readonly categories = [...CREDENTIAL_CATEGORIES];
+  protected readonly psvResults = [...PSV_RESULTS];
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed(() =>
+    this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
+  );
   protected readonly verificationHistory = signal<CredentialVerification[]>([]);
   protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);
