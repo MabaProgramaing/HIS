@@ -2445,3 +2445,106 @@ $acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
   background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
   font-size: var(--gl-font-size-sm);
 }
+
+
+// --- Care plans (spec §36) -------------------------------------------------
+
+.care-plans-tab__plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-inline-start: 3px solid var(--gl-color-primary);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+
+  + .care-plans-tab__plan {
+    margin-top: var(--gl-space-3);
+  }
+}
+
+.care-plans-tab__plan-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.care-plans-tab__plan-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--gl-space-2) var(--gl-space-4);
+  margin: 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+
+// --- Consultations (spec §31) ----------------------------------------------
+
+.consultations-tab__answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+
+  + .consultations-tab__answer {
+    margin-top: var(--gl-space-3);
+  }
+}
+
+.consultations-tab__answer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.consultations-tab__question {
+  margin: 0;
+  font-style: italic;
+}
+
+.consultations-tab__answer-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  margin: 0;
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+}
+
+.consultations-tab__gap-notice,
+.referrals-tab__gap-notice {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+}

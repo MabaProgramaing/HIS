@@ -46,7 +46,7 @@ export interface WorklistColumn<T> {
               <his-emr-empty [message]="emptyMessage()" [hint]="emptyHint()" />
             </div>
           } @else {
-            <p-table [value]="rows()" styleClass="gl-dense" [rowHover]="true">
+            <p-table [value]="tableRows()" styleClass="gl-dense" [rowHover]="true">
               <ng-template #header>
                 <tr>
                   @for (column of columns(); track column.header) {
@@ -94,6 +94,10 @@ export class WorklistPageComponent<T> {
   readonly rowTone = input<(row: T) => 'critical' | 'warning' | null>(() => null);
 
   readonly rowOpen = output<T>();
+
+  protected tableRows(): T[] {
+    return this.rows() as T[];
+  }
 
   protected cellClass(column: WorklistColumn<T>): string {
     switch (column.kind) {

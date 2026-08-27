@@ -388,8 +388,9 @@ export class OrdersTabComponent implements OnInit {
     }
 
     const value = this.form.getRawValue();
+    const encounterId = value.encounterId;
 
-    if (!value.encounterId) {
+    if (!encounterId) {
       return;
     }
 
@@ -406,7 +407,7 @@ export class OrdersTabComponent implements OnInit {
         instructions: value.instructions || null,
         request: {
           patientId: this.patientId,
-          encounterId: value.encounterId,
+          encounterId,
           orderType: value.orderType,
           priority: value.priority,
           clinicalIndication: value.clinicalIndication,
