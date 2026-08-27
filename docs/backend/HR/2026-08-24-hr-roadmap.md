@@ -3355,3 +3355,20 @@ Six of the buildable §160 items now done. Remaining: Document OCR + Credential 
 exact `IDocumentTextExtractor` pattern already built for CV Parsing, applied to `EmployeeDocument`/
 `Credential`), then the Policy Document repository + grounded Policy Assistant/Chatbot — the largest and last
 remaining piece.
+
+### 2026-08-27 — AI Document OCR / Credential Data Extraction (spec §160), seventh AI feature
+
+"Extract with AI (OCR)" on both the Employee Documents upload form and the Credential create form. One
+generic endpoint (`POST /hr/employee-documents/ocr-extract` — file only, nothing persisted) serves both,
+since `EmployeeDocument` and `Credential` happen to want the exact same five-field shape (number, issue date,
+expiry date, issuer/issuing authority, country). Reused `IDocumentTextExtractor` as-is from CV Parsing — no
+new infra needed, confirming that investment paid off a second time already.
+
+**Verified with a real generated certificate PDF, not a mock**: a BLS certificate with a known certificate
+number, issuer (American Heart Association), country, and two dates. Confirmed via a raw API call and real
+browser clicks on *both* forms that every one of the five fields extracted exactly matched the source
+document — no hallucinated issuer or invented date. 632 backend tests green, `nx build`/`nx lint` clean.
+
+Seven of the eight identified §160 items now done. Only the Policy Document repository + grounded Policy
+Assistant/Chatbot remains — the largest piece, by design (confirmed with the user this needs a real content
+repository built first, not a hallucination-prone shell).
