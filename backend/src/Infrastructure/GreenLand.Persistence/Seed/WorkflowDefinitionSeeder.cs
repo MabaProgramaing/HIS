@@ -61,6 +61,34 @@ public static class WorkflowDefinitionSeeder
         }
         """;
 
+    /// <summary>
+    /// Purchase requisition approval (spec §6.2): the requestor's supervisor (supplied by Inventory
+    /// as "requestorUserId" — the module computes the approver identity) approves any requisition
+    /// that reaches this workflow. Amount / department / controlled-item facts are placed in the
+    /// start context so a future multi-step graph can branch on them; the seeded version keeps a
+    /// single approval step. Leaving the definition unpublished authorizes requisitions inline.
+    /// </summary>
+    private const string PurchaseRequisitionApprovalSteps = """
+        {
+          "start": "approval",
+          "steps": [
+            {
+              "key": "approval",
+              "type": "Approval",
+              "name": "Purchase requisition approval",
+              "taskTitle": "Approve purchase requisition {{number}}",
+              "assignee": { "resolver": "ContextUser", "contextKey": "requestorUserId" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 48,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
     public static async Task SeedAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
     {
         await SeedEntityTypesAsync(dbContext, cancellationToken);
@@ -85,6 +113,12 @@ public static class WorkflowDefinitionSeeder
             "inventory-adjustment-approval", "Inventory Adjustment Approval", "inventory", "InventoryAdjustment",
             "Routes a proposed inventory adjustment to the proposer's supervisor for authorization before it is posted.",
             InventoryAdjustmentApprovalSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
+            "inventory-purchase-requisition-approval", "Purchase Requisition Approval", "inventory", "PurchaseRequisition",
+            "Routes a submitted purchase requisition to the requestor's supervisor for approval before sourcing begins.",
+            PurchaseRequisitionApprovalSteps, cancellationToken);
     }
 
     private static async Task SeedDefinitionAsync(

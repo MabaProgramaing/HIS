@@ -1,6 +1,40 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 50: ItemType + SupplierItem catalog + ItemUnitConversion — SPEC PHASE 2 started)_
+_Last updated: 2026-08-27 (Phase 51: PurchaseRequisition + approval-boundary + workflow integration)_
+
+- **P51 (2026-08-27): PurchaseRequisition + approval-boundary + workflow integration seam
+  (spec §6.1, §6.2, §37).** New `PurchaseRequisition` + `PurchaseRequisitionLine` entities. Header:
+  Number (PR-prefix), FacilityId, DepartmentWarehouseId, RequestorId (the current user),
+  BusinessPurpose, Priority, a Draft → Submitted → PendingExternalApproval → Approved / Rejected /
+  Returned → Sourcing → Closed / Cancelled lifecycle (spec Appendix A), and a `HasControlledItem`
+  routing flag derived from any line whose item is classified `Drug` or `Implant`. Line: ItemId,
+  Quantity + RequestedUomId, EstimatedUnitCost, RequiredByDate, Justification, Urgency, SpecNotes,
+  PreferredSupplierId, CostCenterRef, BudgetRef, a per-line Open/Cancelled/Reduced/Substituted/Split
+  status, and a `ParentLineId` for splits. `EstimatedTotal` sums open + reduced lines. **The
+  requisition never moves stock** — it is purely a demand document.
+  Submit() raises `PurchaseRequisitionSubmittedDomainEvent`; the new
+  `Features/Workflow/Integration/PurchaseRequisition/` seam (Codes + Start handler + Apply-outcome
+  handler, copied from the InventoryAdjustment seam) starts one shared-workflow instance best-effort
+  and records an `ExternalProcessReference`. With no published `inventory-purchase-requisition-approval`
+  definition the requisition simply waits for an inline decision via
+  `RecordPurchaseRequisitionApprovalOutcome` (Approve / Reject / Return) — a **distinct permission**
+  (`inventory:requisitions:approve`) from submitting (`:submit`) which is distinct from creating
+  (`:write`), per SoD §31.2. The outcome command is idempotent (a replay after the requisition
+  left the pending states is a no-op). Seeded `inventory-purchase-requisition-approval` workflow
+  definition (ContextUser resolver keyed on `requestorUserId`, single approval step; amount /
+  department / controlled-item facts placed in the start context for a future branching graph).
+  Frontend: requisitions list (status + "my requisitions" filters, controlled-item tag), detail
+  (lifecycle action buttons, approval note, lines), create form (department-store picker that
+  derives the facility from the warehouse, priority, FormArray of lines). Nav entry
+  `nav.requisitions` before Purchase Orders. Migration `AddPurchaseRequisitions` (2 tables,
+  generated + read-back verified, not applied). Tests: `PurchaseRequisitionTests` — estimated-total
+  math + starts in Draft + no ledger effect, submit→approve-outcome idempotency, reject keeps the
+  requisition visible with the reason, controlled-item sets the routing flag. Suite green with the
+  workflow seam using its no-op path (spec Appendix B "Shared Platform Absent").
+  _Deferred to a later sub-phase: the duplicate-demand warning on submit, and the full
+  on-hand/reserved/available/open-PO availability panel on the request screen (needs the P57
+  reservation model to be meaningful)._
+
 
 - **P50 (2026-08-27): Item profile completion — ItemType, SupplierItem catalog, ItemUnitConversion
   (spec §7.1, §7.2, §35). Opens Spec Phase 2 (Procurement & Receiving).** `Item` gains an `ItemType`

@@ -68,6 +68,10 @@ public interface IApplicationDbContext
 
     DbSet<ItemUnitConversion> ItemUnitConversions { get; }
 
+    DbSet<PurchaseRequisition> PurchaseRequisitions { get; }
+
+    DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines { get; }
+
     DbSet<StockLot> StockLots { get; }
 
     DbSet<StockSerial> StockSerials { get; }

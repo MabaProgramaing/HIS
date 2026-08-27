@@ -72,6 +72,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ItemUnitConversion> ItemUnitConversions => Set<ItemUnitConversion>();
 
+    public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
+
+    public DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines => Set<PurchaseRequisitionLine>();
+
     public DbSet<StockLot> StockLots => Set<StockLot>();
 
     public DbSet<StockSerial> StockSerials => Set<StockSerial>();

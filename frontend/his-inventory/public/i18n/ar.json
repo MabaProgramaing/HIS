@@ -448,7 +448,8 @@
     "activityLog": "سجل النشاط",
     "integration": "تشخيص التكامل",
     "manufacturers": "الشركات المصنّعة",
-    "adjustments": "التسويات"
+    "adjustments": "التسويات",
+    "requisitions": "طلبات الشراء"
   },
   "goodsReceipts": {
     "list": {
@@ -957,5 +958,68 @@
     "saveError": "تعذّر حفظ صنف الكتالوج.",
     "removeConfirmTitle": "حذف صنف الكتالوج",
     "removeConfirmMessage": "حذف هذا الصنف من كتالوج المورّد؟"
+  },
+  "requisitionStatus": {
+    "Draft": "مسودة",
+    "Submitted": "مُقدَّم",
+    "PendingExternalApproval": "بانتظار الموافقة",
+    "Approved": "معتمد",
+    "Rejected": "مرفوض",
+    "Returned": "مُعاد",
+    "Sourcing": "قيد التوريد",
+    "Closed": "مغلق",
+    "Cancelled": "ملغى"
+  },
+  "requisitionPriority": {
+    "Routine": "عادي",
+    "Urgent": "عاجل",
+    "Emergency": "طارئ"
+  },
+  "requisitionUrgency": {
+    "Routine": "عادي",
+    "Urgent": "عاجل",
+    "Emergency": "طارئ"
+  },
+  "requisitionLineStatus": {
+    "Open": "مفتوح",
+    "Cancelled": "ملغى",
+    "Reduced": "مُخفَّض",
+    "Substituted": "مُستبدَل",
+    "Split": "مُقسَّم"
+  },
+  "requisitions": {
+    "title": "طلبات الشراء",
+    "subtitle": "طلبات الأقسام لشراء الأصناف. طلب الشراء لا يُحرِّك المخزون.",
+    "newButton": "طلب شراء جديد",
+    "number": "الرقم",
+    "priority": "الأولوية",
+    "controlled": "صنف خاضع للرقابة",
+    "estimatedTotal": "الإجمالي التقديري",
+    "allStatuses": "كل الحالات",
+    "mineOnly": "طلباتي فقط",
+    "departmentWarehouse": "مخزن القسم",
+    "businessPurpose": "الغرض",
+    "lines": "البنود",
+    "addLine": "إضافة بند",
+    "quantity": "الكمية",
+    "estimatedUnitCost": "سعر الوحدة التقديري",
+    "urgency": "مدى الإلحاح",
+    "justification": "المبرر",
+    "requiredBy": "مطلوب بحلول",
+    "createDraft": "إنشاء مسودة",
+    "backToList": "العودة إلى طلبات الشراء",
+    "submit": "تقديم للموافقة",
+    "approve": "اعتماد",
+    "reject": "رفض",
+    "return": "إعادة للمراجعة",
+    "cancel": "إلغاء الطلب",
+    "submittedAt": "وقت التقديم",
+    "approvalNote": "ملاحظة الاعتماد",
+    "noFacilityWarning": "مخزن القسم المحدد غير مرتبط بمنشأة؛ حدِّد منشأته قبل إنشاء طلب شراء.",
+    "createdToast": "تم إنشاء طلب الشراء.",
+    "createError": "تعذّر إنشاء طلب الشراء.",
+    "actionSuccess": "تم.",
+    "actionError": "تعذّر إتمام الإجراء.",
+    "loadError": "تعذّر تحميل طلبات الشراء."
   }
 }

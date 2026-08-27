@@ -143,6 +143,18 @@ export const appRoutes: Route[] = [
         path: 'adjustments/:id',
         loadComponent: () => import('./adjustments/adjustment-detail.page').then((m) => m.AdjustmentDetailPage),
       },
+      {
+        path: 'requisitions',
+        loadComponent: () => import('./requisitions/requisition-list.page').then((m) => m.RequisitionListPage),
+      },
+      {
+        path: 'requisitions/new',
+        loadComponent: () => import('./requisitions/requisition-form.page').then((m) => m.RequisitionFormPage),
+      },
+      {
+        path: 'requisitions/:id',
+        loadComponent: () => import('./requisitions/requisition-detail.page').then((m) => m.RequisitionDetailPage),
+      },
     ],
   },
 ];
