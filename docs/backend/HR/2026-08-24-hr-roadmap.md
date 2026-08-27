@@ -3332,3 +3332,26 @@ narrate" pattern as Training Recommendations, now that real extracted skills exi
 RequiredSkills), Document OCR + Credential Data Extraction (reuses the exact same `IDocumentTextExtractor`
 pattern just built, applied to `EmployeeDocument`/`Credential`), then the Policy Document repository +
 grounded Policy Assistant/Chatbot.
+
+### 2026-08-27 — AI Candidate Matching (spec §160), sixth AI feature
+
+`GenerateCandidateMatchQuery` resolves the real entity chain (`JobApplication` → `Candidate`, and
+`JobApplication` → `RecruitmentRequisition` → `Position` → `Job`) from one `applicationId`, then narrates
+factual overlaps/gaps between the candidate's stated skills/licenses/certifications and the job's real
+requirements. The spec's own §160 guardrail explicitly forbids AI from automatically making a hiring rejection
+decision, so this was designed from the start to never produce a verdict or a numeric score — both the system
+prompt and the UI copy next to the button say this is one input for a human recruiter to weigh, not a
+recommendation.
+
+**Verified with a scenario built to catch overreach, not just accuracy**: a candidate with a genuinely
+partial match (has the license and one required skill, missing a certification and the required degree)
+against a real job with real requirements, pushed through the actual 4-stage requisition approval chain
+(Department Manager → HR → Finance → Executive) to a real Published state — no shortcuts through the
+workflow. Confirmed via both a raw API call and a real browser click that the AI named the genuine overlaps
+and the genuine gaps with zero verdict language anywhere in the output. Test application rejected afterward.
+632 backend tests green, `nx build`/`nx lint` clean.
+
+Six of the buildable §160 items now done. Remaining: Document OCR + Credential Data Extraction (reuses the
+exact `IDocumentTextExtractor` pattern already built for CV Parsing, applied to `EmployeeDocument`/
+`Credential`), then the Policy Document repository + grounded Policy Assistant/Chatbot — the largest and last
+remaining piece.
