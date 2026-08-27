@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-26 (i18n loader path fix, commit `f49287b`)_
+_Last updated: 2026-08-27 (i18n fix HTTP-layer re-verification + regression test)_
 
 ## Session Handoff (2026-08-26) — read this section first, it supersedes the 2026-08-24 one below
 
@@ -44,12 +44,18 @@ to showing the raw key, which is why lint/test/build all stayed green while the 
 completely non-functional in a real browser. **Fix**: changed the prefix to relative (`i18n/`, no
 leading slash) so it resolves against each app's actual base href. Verified by inspecting the
 compiled bundle for the literal string and confirming `en.json`/`ar.json` land at the correct
-relative build-output path — **not yet re-confirmed with an actual rendered screenshot** (same
-standing sandboxed-browser limitation as every visual claim in this doc — see "Known Gaps /
-Blocked" below). **If you're picking this up next: get an actual screenshot/live check of the
-Arabic toggle before trusting this fix beyond what's stated here** — every other i18n verification
-in Phases 39-41 was build/lint/test-only and is now known to have missed a real breakage once
-already, so extra skepticism here is warranted specifically for this feature.
+relative build-output path.
+
+**Follow-up verification (2026-08-27):** re-verified end-to-end at the HTTP layer, which is the
+exact chain that was broken. Fresh `nx build his-inventory` → served `dist/his-inventory/browser`
+under its real `/inventory/` base href via a static server → `GET /inventory/` = 200 and
+`GET /inventory/i18n/ar.json` = 200 returning real Arabic content (`"save": "حفظ"`); the compiled
+bundle contains `prefix:"i18n/"` (relative). Under the old absolute `/i18n/` this same request
+would have hit `/i18n/ar.json` = 404. Added `provide-greenland-shared.spec.ts` — a regression test
+that exercises the real `TranslateHttpLoader` (not a mocked pipe) and asserts it requests a
+non-absolute `i18n/ar.json`, closing the test-coverage gap that let the original bug ship green.
+Still **no true rendered-browser screenshot** (standing sandbox limitation), but every link in the
+failure chain is now positively verified rather than assumed.
 
 **Where NOT to touch without a real reason**:
 - `frontend/his-shared/src/lib/provide-greenland-shared.ts` — shared across every module app; a
