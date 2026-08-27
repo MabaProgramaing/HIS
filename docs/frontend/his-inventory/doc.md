@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 42: Arabic-name display everywhere)_
+_Last updated: 2026-08-27 (Phase 43: development inventory demo seeder)_
 
 ## Session Handoff (2026-08-26) — read this section first, it supersedes the 2026-08-24 one below
 
@@ -149,6 +149,7 @@ Closeout)" section below for why each was added. Phases:
 40. Full Arabic UI translation: content + language switch (mid-roadmap insertion) — **done, see below**.
 41. Full regression, migration read-back, and roadmap closeout — **done, see below**.
 42. Arabic-name display everywhere (post-roadmap addition) — **done, see below**.
+43. Development inventory demo seeder (post-roadmap addition) — **done, see below**.
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -473,6 +474,28 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 43 (post-roadmap addition, 2026-08-27): Development inventory demo seeder.** Until now the
+  repo had no inventory data seeder at all (only `IdentitySeeder` + `AnatomicalStructureSeeder`), so
+  every dev/QA environment started with an empty module — which is also why every "reports read 0"
+  and "no rendered screenshot" note in this doc exists. Added
+  `backend/src/Infrastructure/GreenLand.Persistence/Seed/InventorySeeder.cs`: idempotent-by-code,
+  seeds a realistic small-hospital catalog — 8 UOMs, 6 categories, 5 item tags, 6 warehouses (main +
+  cold + 4 departmental stores, `IsDepartmentDestination` set on the department ones), 4 locations in
+  the main store, 4 suppliers, and 22 items (meds/consumables/PPE/surgical/lab/cleaning) with
+  lot/expiry flags, reorder points, carton factors and tag assignments. Then posts one
+  `OpeningBalance` ledger row per item into the main store (guarded on "any OpeningBalance already
+  exists for this item+warehouse" so re-runs never double-post) — several items are deliberately
+  seeded below their reorder point so the shortage report isn't empty, and 3 expiry-tracked items
+  get a ~40-day expiry so the expiring-stock report isn't empty. **Every named entity carries a real
+  `ArabicName`** (this was the point — the Phase 42 pipe now has real data to render). Wired into
+  `Program.cs` **guarded behind `app.Environment.IsDevelopment()`** — it is demo data, not reference
+  data, so a real deployment still starts empty. Verified with 4 new `InventorySeederTests` against
+  the `SqliteInMemoryFixture` (catalog populated + all Arabic names non-empty; exactly one opening
+  balance per item; idempotent — second run adds zero rows; at least one item below reorder point).
+  Full backend suite 586 + 598 green. **Not verified against real Postgres** — same standing
+  no-local-Postgres constraint; the seeder adds no schema so there is no migration to read back, and
+  the SQLite-fixture run is the same verification standard used for every handler in this module.
 
 - **Phase 42 (post-roadmap addition, 2026-08-27): Arabic-name display everywhere.** Phases 31/38
   gave several master-data entities a stored `ArabicName` and captured it in their edit forms, but

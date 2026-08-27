@@ -180,6 +180,11 @@ try
             scope.ServiceProvider.GetRequiredService<ILogger<Program>>());
 
         await AnatomicalStructureSeeder.SeedAsync(dbContext);
+
+        // Demo data, not reference data -- Development only, so a real deployment starts with an
+        // empty inventory the hospital populates itself.
+        if (app.Environment.IsDevelopment())
+            await InventorySeeder.SeedAsync(dbContext);
     }
 
     app.UseSerilogRequestLogging();
