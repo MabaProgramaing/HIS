@@ -7,6 +7,7 @@ import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { CREDENTIAL_CATEGORIES, Credential, CredentialVerification, PSV_RESULTS } from './credential.models';
 import { CredentialService } from './credential.service';
+import { DocumentService } from '../documents/document.service';
 
 @Component({
   selector: 'his-hr-credential-form-page',
@@ -136,6 +137,22 @@ import { CredentialService } from './credential.service';
             </div>
 
             <div class="contract-form__row">
+              <label class="contract-form__field">
+                Extract from Document (optional)
+                <input type="file" (change)="onCredentialFileSelected($event)" />
+              </label>
+              <gl-button
+                type="button"
+                variant="secondary"
+                [loading]="extractingCredentialOcr()"
+                [disabled]="!credentialFile()"
+                (pressed)="extractCredentialFromDocument()"
+              >
+                Extract with AI (OCR)
+              </gl-button>
+            </div>
+
+            <div class="contract-form__row">
               <gl-input label="Credential Number" formControlName="credentialNumber" [required]="true" />
               <gl-input label="Issuing Authority" formControlName="issuingAuthority" [required]="true" />
             </div>
@@ -162,6 +179,7 @@ import { CredentialService } from './credential.service';
 })
 export class CredentialFormPage {
   private readonly credentialService = inject(CredentialService);
+  private readonly documentService = inject(DocumentService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
@@ -174,6 +192,8 @@ export class CredentialFormPage {
   protected readonly verificationHistory = signal<CredentialVerification[]>([]);
   protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);
+  protected readonly credentialFile = signal<File | null>(null);
+  protected readonly extractingCredentialOcr = signal(false);
   protected readonly isEditMode = signal(false);
   protected readonly status = signal<string | null>(null);
   protected readonly version = signal(1);
@@ -266,6 +286,39 @@ export class CredentialFormPage {
 
   protected cancel(): void {
     this.router.navigate(['/credentials']);
+  }
+
+  protected onCredentialFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.credentialFile.set(input.files?.[0] ?? null);
+  }
+
+  protected extractCredentialFromDocument(): void {
+    const file = this.credentialFile();
+
+    if (!file) {
+      return;
+    }
+
+    this.extractingCredentialOcr.set(true);
+
+    this.documentService.generateOcrExtraction(file).subscribe({
+      next: (extraction) => {
+        this.form.patchValue({
+          credentialNumber: extraction.documentNumber ?? undefined,
+          issuingAuthority: extraction.issuer ?? undefined,
+          issuingCountry: extraction.country,
+          issueDate: extraction.issueDate,
+          expiryDate: extraction.expiryDate,
+        });
+        this.extractingCredentialOcr.set(false);
+        this.toastService.success('AI extraction complete -- review and edit before saving.');
+      },
+      error: () => {
+        this.toastService.error('Failed to extract credential data with AI.');
+        this.extractingCredentialOcr.set(false);
+      },
+    });
   }
 
   protected save(): void {
