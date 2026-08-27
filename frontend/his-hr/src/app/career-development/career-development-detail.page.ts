@@ -155,6 +155,16 @@ import { CareerDevelopmentService } from './career-development.service';
                     </tbody>
                   </table>
                 </div>
+
+                <div class="master-data-page__form-actions">
+                  <gl-button variant="secondary" [loading]="generatingRecommendations()" (pressed)="generateGapRecommendations()">
+                    Generate AI Recommendations
+                  </gl-button>
+                </div>
+
+                @if (gapRecommendations(); as recommendations) {
+                  <p class="contract-form__ai-recommendations">{{ recommendations }}</p>
+                }
               }
             }
           </section>
@@ -182,6 +192,8 @@ export class CareerDevelopmentDetailPage {
   protected readonly workingActivityId = signal<string | null>(null);
   protected readonly checkingGap = signal(false);
   protected readonly gapAnalysis = signal<CareerDevelopmentGapAnalysis | null>(null);
+  protected readonly generatingRecommendations = signal(false);
+  protected readonly gapRecommendations = signal<string | null>(null);
 
   protected gapEmployeeId: string | null = null;
   protected gapPositionId: string | null = null;
@@ -309,11 +321,31 @@ export class CareerDevelopmentDetailPage {
     this.planService.gapAnalysis(this.gapEmployeeId, this.gapPositionId).subscribe({
       next: (gap) => {
         this.gapAnalysis.set(gap);
+        this.gapRecommendations.set(null);
         this.checkingGap.set(false);
       },
       error: () => {
         this.toastService.error('Failed to run gap analysis.');
         this.checkingGap.set(false);
+      },
+    });
+  }
+
+  protected generateGapRecommendations(): void {
+    if (!this.gapEmployeeId || !this.gapPositionId) {
+      return;
+    }
+
+    this.generatingRecommendations.set(true);
+
+    this.planService.gapRecommendations(this.gapEmployeeId, this.gapPositionId).subscribe({
+      next: (result) => {
+        this.gapRecommendations.set(result.summary);
+        this.generatingRecommendations.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to generate AI recommendations.');
+        this.generatingRecommendations.set(false);
       },
     });
   }
