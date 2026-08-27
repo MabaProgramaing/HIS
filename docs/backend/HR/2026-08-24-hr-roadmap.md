@@ -3152,3 +3152,38 @@ has ever actually set one, so the banner has been live on every single page sinc
 miss as a small corner badge. This is a licensing/cost decision for the user to make (buy a PrimeUI license
 before any real deployment, or migrate off the license-gated components), not something to decide or route
 around unilaterally.
+
+### 2026-08-27 — First real AI capability: Executive HR Dashboard AI Summary (spec §160)
+
+The user provided a real OpenAI API key, unblocking the one deferred-item category that had no path forward
+without it (§160 AI Capabilities). Flagged immediately, before using it: pasting a live billable API key
+directly into chat is not safe (it lands in plaintext in the local session transcript) — recommended revoking
+and rotating it on platform.openai.com. Asked which of the ~13 possible §160 sub-features to start with; user
+picked **HR Report Summaries** as the lowest-risk, most self-contained option.
+
+Built the smallest real version of that: a "Generate AI Summary" button on the Executive HR Dashboard.
+`IHrInsightsAiService` (generic text-in/text-out) / `OpenAiHrInsightsService` follow the exact convention
+already established by `IEmailService`/`SmtpEmailService`/`EmailSettings` — interface in Application, options-
+pattern settings + implementation in Infrastructure, not-configured returns a clear failure instead of
+crashing startup. `GetExecutiveHrDashboardSummaryQuery` composes `GetExecutiveHrDashboardQueryHandler` directly
+(authorization runs once) and hands the AI only the same aggregate numbers the dashboard already renders —
+never raw employee records — with a system prompt that explicitly forbids implying any decision about a
+specific employee, matching the spec's own §160 guardrail verbatim.
+
+**Secret handling**: the real key was never written to any tracked file. `appsettings.json` only gained an
+empty `OpenAi:ApiKey` placeholder (same pattern as `EmailSettings`); the real value lives only in local
+`dotnet user-secrets` (added `UserSecretsId` to `GreenLand.API.csproj` — a non-secret GUID, safe to commit) for
+this developer's machine — a deliberate deviation from this codebase's existing appsettings.Development.json
+convention, since the JWT dev secret already committed there is a harmless fake, while this is a real billable
+external credential.
+
+**Also caught a real bug before it shipped**: `Result<string>` returned bare from the controller meant
+`Ok(result.Value)` triggered ASP.NET Core's default `string` special-case, serializing the response as
+`text/plain` instead of JSON — Angular's `HttpClient` would have thrown a parse error on a 200 response with
+real content. Fixed by wrapping in `HrReportSummaryDto(string Summary)`, consistent with every other endpoint
+in this API being JSON.
+
+**Verified live end-to-end against the real OpenAI API, not mocked**: called the real endpoint with real
+dashboard data and got back a real generated narrative (verified twice — once via a raw HTTP script, once by
+clicking the actual button in a real browser and reading the rendered text). 632 backend tests still green,
+`nx build`/`nx lint` clean.
