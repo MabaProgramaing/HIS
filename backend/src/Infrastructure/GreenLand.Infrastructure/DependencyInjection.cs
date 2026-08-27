@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Infrastructure.Repositories;
 using GreenLand.Infrastructure.Services;
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<ICorrelationContext, CorrelationContext>();
         services.AddScoped<IClientNetworkContextResolver, ClientNetworkContextResolver>();
         services.AddSingleton<ISessionSecurityPolicy, SessionSecurityPolicy>();
         services.AddScoped<ICacheService, CacheService>();

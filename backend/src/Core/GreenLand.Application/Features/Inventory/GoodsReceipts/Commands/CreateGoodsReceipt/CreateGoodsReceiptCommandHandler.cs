@@ -105,6 +105,8 @@ public sealed class CreateGoodsReceiptCommandHandler(
             goodsReceipt.AddLine(lineInput.PurchaseOrderLineId, poLine.ItemId, effectiveQuantity, lineInput.BonusQuantity, lineInput.UnitCost);
         }
 
+        goodsReceipt.MarkReceived(purchaseOrder.WarehouseId);
+
         await unitOfWork.Repository<GoodsReceipt>().AddAsync(goodsReceipt, cancellationToken);
         unitOfWork.Repository<PurchaseOrder>().Update(purchaseOrder);
         await unitOfWork.SaveChangesAsync(cancellationToken);

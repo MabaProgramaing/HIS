@@ -32,7 +32,8 @@
     "retry": "إعادة المحاولة",
     "warehouse": "المستودع",
     "items": "الأصناف",
-    "supplier": "المورّد"
+    "supplier": "المورّد",
+    "refresh": "تحديث"
   },
   "cycleCounts": {
     "form": {
@@ -440,7 +441,8 @@
     "expiringStock": "المخزون قريب الانتهاء",
     "stockValuation": "تقييم المخزون",
     "ledger": "دفتر الأستاذ",
-    "activityLog": "سجل النشاط"
+    "activityLog": "سجل النشاط",
+    "integration": "تشخيص التكامل"
   },
   "goodsReceipts": {
     "list": {
@@ -790,5 +792,27 @@
     "uomCodePlaceholder": "مثال: BOX",
     "uomNamePlaceholder": "صندوق",
     "tagNamePlaceholder": "مثال: سلسلة تبريد"
+  },
+  "integrationDiagnostics": {
+    "title": "تشخيص التكامل",
+    "subtitle": "صندوق الصادر المعاملاتي، والأحداث الفاشلة بانتظار إعادة المحاولة، والروابط بعمليات سير العمل المشتركة.",
+    "pending": "قيد الانتظار",
+    "failed": "فشل",
+    "published": "منشور",
+    "recentOutbox": "الصادر الأخير",
+    "failedOutbox": "الأحداث الفاشلة",
+    "externalProcesses": "العمليات الخارجية",
+    "eventType": "نوع الحدث",
+    "aggregate": "الكيان",
+    "attempts": "المحاولات",
+    "occurredAt": "وقت الحدوث",
+    "lastAttemptAt": "آخر محاولة",
+    "error": "الخطأ",
+    "noFailed": "لا توجد أحداث فاشلة — صندوق الصادر سليم.",
+    "entityType": "نوع الكيان",
+    "processCode": "رمز العملية",
+    "linkedAt": "وقت الربط",
+    "outcomeAt": "وقت النتيجة",
+    "loadError": "تعذّر تحميل تشخيص التكامل."
   }
 }

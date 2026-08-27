@@ -1,6 +1,47 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 44: bug sweep — validator length guards, seeder procurement slice, ledger/issues filter localization)_
+_Last updated: 2026-08-27 (Phase 45: integration readiness — inventory domain events + outbox/inbox + correlation)_
+
+## Full-Spec Roadmap (started 2026-08-27)
+
+The user provided `Hospital_Inventory_System_Requirements_EN_Shared_Platform_Ready.docx` (v2.0,
+1131 lines) — the complete hospital Inventory & Supply Chain spec — and approved a plan
+(`C:\Users\hamza\.claude\plans\c-users-hamza-downloadshospital-inventor-tingly-riddle.md`) to bring
+the module to full conformance in the spec's §44 phase order, full autonomy. 27 sub-phases
+(P45–P71) across Foundation → Procurement → Distribution → Clinical → Controls → Planning/Finance →
+Analytics. Decisions: in-process events + outbox-ready seam (not a real async transport yet);
+cross-module integration = inventory-side contracts + test adapters only (do NOT touch EMR/Pharmacy/
+Billing); full frontend for every new domain. The shared Workflow/Approval/Task/Notification
+platform already exists in-repo (`Features/Workflow`, Phases 1-6) — inventory onboards via the
+`Features/Workflow/Integration/<Doc>/` seam pattern (as HR leave did).
+
+- **P45 (2026-08-27): Integration readiness — domain events, outbox/inbox, correlation, external
+  process references (spec §3.3, §4, §36, §40).** The module had zero integration scaffolding.
+  Added: 8 inventory domain events (`GreenLand.Domain/Events/Inventory/*` — PurchaseOrderSubmitted/
+  Approved, GoodsReceived, StockIssued, StockTransferred, StockLowDetected, CycleCountCompleted)
+  wired into the existing entity methods (`PurchaseOrder.Submit/Approve`, `CycleCount.Complete`) and
+  the GR/Transfer/Issue handlers via new `MarkReceived`/`MarkPosted`/`RaiseIssued`/`RaiseStockLow`
+  methods. `IntegrationEvent` envelope (spec §4.1: EventId/EventType/SchemaVersion/OccurredAt/
+  Aggregate/Facility/CorrelationId/CausationId/ActorId/Payload). `OutboxMessage` entity + `outbox`
+  schema table, written in the caller's transaction by `InProcessIntegrationEventPublisher` and
+  re-published in-process (matching EMR/HR); `OutboxDispatcher` + `OutboxDispatcherHostedService`
+  (30s poll) drain Pending/Failed rows with retry — dark today, becomes the delivery path when a
+  real transport replaces the publisher. `InboxMessage` entity + `inbox` schema + `IInboxGuard`
+  (spec §40.2 inbound idempotency). `ExternalProcessReference` entity (spec §35 — links an inventory
+  doc to a shared workflow instance/task without owning workflow internals, carries the row version
+  for stale-outcome detection). `ICorrelationContext` reads `X-Correlation-Id` (the frontend
+  interceptor already sends it; there was no backend reader). Per-event
+  `INotificationHandler` translators (`InventoryDomainEventToOutboxHandlers.cs`) build the envelope
+  + publish. New `inventory:integration:read` permission; `GetIntegrationDiagnostics` query +
+  `InventoryIntegrationController`; a frontend Integration Diagnostics page (outbox KPIs, recent/
+  failed outbox tables, external-process-reference table) nav-wired + Arabic. `AddInventoryIntegrationReadiness`
+  migration (3 tables, additive, read-back-verified, no drift). Tests: outbox row written
+  atomically (spec Appendix B), failed row stays retriable and re-publishes, subscriber throw →
+  row Failed (spec test "Outbox Failure"), inbox replay = already-processed and scoped by source
+  (spec test "Duplicate Message"), each domain event → correct versioned envelope with correlation
+  + actor, PO Submit/Approve raise their events. Backend 144 domain + 359 application inventory
+  tests green 3× consecutive; full suite 603 + 648. Frontend build/lint/test + i18n parity green.
+
 
 ## Session Handoff (2026-08-26) — read this section first, it supersedes the 2026-08-24 one below
 

@@ -116,6 +116,13 @@ export const appRoutes: Route[] = [
         data: { permission: 'audit:log:read' },
         loadComponent: () => import('./audit-log/audit-log.page').then((m) => m.AuditLogPage),
       },
+      {
+        path: 'integration',
+        canActivate: [permissionGuard],
+        data: { permission: 'inventory:integration:read' },
+        loadComponent: () =>
+          import('./integration/integration-diagnostics.page').then((m) => m.IntegrationDiagnosticsPage),
+      },
     ],
   },
 ];

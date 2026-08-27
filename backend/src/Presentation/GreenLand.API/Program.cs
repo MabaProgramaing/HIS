@@ -140,6 +140,8 @@ try
 
     builder.Services.AddHostedService<GreenLand.API.Services.WorkflowEmailHostedService>();
 
+    builder.Services.AddHostedService<GreenLand.API.Services.OutboxDispatcherHostedService>();
+
     builder.Services.AddOpenTelemetry()
         .ConfigureResource(resource => resource.AddService("GreenLand.API"))
         .WithTracing(tracing => tracing
