@@ -3,6 +3,7 @@ export interface TopConsumedItem {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   totalQuantityIssued: number;
 }
 
@@ -29,6 +30,7 @@ export interface WarehouseStockMovement {
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   totalInboundQuantity: number;
   totalOutboundQuantity: number;
   netChange: number;

@@ -34,14 +34,14 @@ public sealed class GetGoodsReceiptByIdQueryHandler(IApplicationDbContext dbCont
             .Select(p => new { p.Number, p.SupplierId, p.WarehouseId })
             .FirstAsync(cancellationToken);
 
-        var supplierName = await dbContext.Suppliers.AsNoTracking()
+        var supplier = await dbContext.Suppliers.AsNoTracking()
             .Where(s => s.Id == purchaseOrder.SupplierId)
-            .Select(s => s.Name)
+            .Select(s => new { s.Name, s.ArabicName })
             .FirstAsync(cancellationToken);
 
-        var warehouseName = await dbContext.Warehouses.AsNoTracking()
+        var warehouse = await dbContext.Warehouses.AsNoTracking()
             .Where(w => w.Id == purchaseOrder.WarehouseId)
-            .Select(w => w.Name)
+            .Select(w => new { w.Name, w.ArabicName })
             .FirstAsync(cancellationToken);
 
         var itemIds = goodsReceipt.Lines.Select(l => l.ItemId).ToList();
@@ -60,8 +60,10 @@ public sealed class GetGoodsReceiptByIdQueryHandler(IApplicationDbContext dbCont
             goodsReceipt.Number,
             goodsReceipt.PurchaseOrderId,
             purchaseOrder.Number,
-            supplierName,
-            warehouseName,
+            supplier.Name,
+            supplier.ArabicName,
+            warehouse.Name,
+            warehouse.ArabicName,
             goodsReceipt.ReceivedAt,
             goodsReceipt.ReferenceNumber,
             goodsReceipt.Status,

@@ -21,13 +21,22 @@ public class ItemTagTests
     }
 
     [Fact]
+    public void Create_TrimsArabicNameAndTreatsBlankAsNull()
+    {
+        Assert.Equal("سلسلة التبريد", ItemTag.Create("Cold Chain", " سلسلة التبريد ").ArabicName);
+        Assert.Null(ItemTag.Create("Cold Chain", "   ").ArabicName);
+        Assert.Null(ItemTag.Create("Cold Chain").ArabicName);
+    }
+
+    [Fact]
     public void Update_TrimsAndChangesName()
     {
         var tag = ItemTag.Create("Old Name");
 
-        tag.Update(" New Name ");
+        tag.Update(" New Name ", " اسم جديد ");
 
         Assert.Equal("New Name", tag.Name);
+        Assert.Equal("اسم جديد", tag.ArabicName);
     }
 
     [Fact]
@@ -35,7 +44,7 @@ public class ItemTagTests
     {
         var tag = ItemTag.Create("Name");
 
-        Assert.Throws<ArgumentException>(() => tag.Update(""));
+        Assert.Throws<ArgumentException>(() => tag.Update("", null));
     }
 
     [Fact]

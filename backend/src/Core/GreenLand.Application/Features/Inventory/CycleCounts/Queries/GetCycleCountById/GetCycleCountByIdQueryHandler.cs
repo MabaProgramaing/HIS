@@ -30,16 +30,16 @@ public sealed class GetCycleCountByIdQueryHandler(IApplicationDbContext dbContex
         if (cycleCount is null)
             return Result.Failure<CycleCountDto>(Error.NotFound("CycleCount.NotFound", $"Cycle count '{request.Id}' was not found."));
 
-        var warehouseName = await dbContext.Warehouses.AsNoTracking()
+        var warehouse = await dbContext.Warehouses.AsNoTracking()
             .Where(w => w.Id == cycleCount.WarehouseId)
-            .Select(w => w.Name)
+            .Select(w => new { w.Name, w.ArabicName })
             .FirstAsync(cancellationToken);
 
         var itemIds = cycleCount.Lines.Select(l => l.ItemId).ToList();
 
         var items = await dbContext.Items.AsNoTracking()
             .Where(i => itemIds.Contains(i.Id))
-            .Select(i => new { i.Id, i.Code, i.Name })
+            .Select(i => new { i.Id, i.Code, i.Name, i.ArabicName })
             .ToDictionaryAsync(i => i.Id, cancellationToken);
 
         var lineDtos = cycleCount.Lines
@@ -48,6 +48,7 @@ public sealed class GetCycleCountByIdQueryHandler(IApplicationDbContext dbContex
                 l.ItemId,
                 items[l.ItemId].Code,
                 items[l.ItemId].Name,
+                items[l.ItemId].ArabicName,
                 l.ExpectedQuantity,
                 l.CountedQuantity,
                 l.CountedQuantity.HasValue ? l.CountedQuantity.Value - l.ExpectedQuantity : null))
@@ -57,7 +58,8 @@ public sealed class GetCycleCountByIdQueryHandler(IApplicationDbContext dbContex
             cycleCount.Id,
             cycleCount.Number,
             cycleCount.WarehouseId,
-            warehouseName,
+            warehouse.Name,
+            warehouse.ArabicName,
             cycleCount.ScheduledDate,
             cycleCount.Status,
             cycleCount.Notes,

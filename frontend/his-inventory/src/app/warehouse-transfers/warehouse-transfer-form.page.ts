@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -67,9 +67,10 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                   optionValue="id"
                   [placeholder]="'warehouseTransfers.form.sourceWarehousePlaceholder' | translate"
                 >
+                  <ng-template #selectedItem let-option>{{ localizedName(option) }}</ng-template>
                   <ng-template #item let-option>
                     <span class="warehouse-transfer-form__option">
-                      {{ option.name }}
+                      {{ localizedName(option) }}
                       @if (isDepartment(option)) {
                         <p-tag severity="success" [value]="'warehouseTransfers.form.department' | translate" />
                       }
@@ -88,9 +89,10 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                   optionValue="id"
                   [placeholder]="'warehouseTransfers.form.destinationWarehousePlaceholder' | translate"
                 >
+                  <ng-template #selectedItem let-option>{{ localizedName(option) }}</ng-template>
                   <ng-template #item let-option>
                     <span class="warehouse-transfer-form__option">
-                      {{ option.name }}
+                      {{ localizedName(option) }}
                       @if (isDepartment(option)) {
                         <p-tag severity="success" [value]="'warehouseTransfers.form.department' | translate" />
                       }
@@ -185,6 +187,12 @@ export class WarehouseTransferFormPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  private readonly languageService = inject(LanguageService);
+
+  /** Picks the Arabic name in Arabic mode, falling back to the English name. */
+  protected localizedName(entity: { name: string; arabicName?: string | null }): string {
+    return this.languageService.language() === 'ar' && entity.arabicName ? entity.arabicName : entity.name;
+  }
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly warehouses = signal<Warehouse[]>([]);
@@ -208,7 +216,7 @@ export class WarehouseTransferFormPage {
   }
 
   protected itemLabel(item: Item | undefined): string {
-    return item ? `${item.code} — ${item.name}` : '';
+    return item ? `${item.code} — ${this.localizedName(item)}` : '';
   }
 
   protected isDepartment(warehouse: Warehouse | undefined): boolean {

@@ -7,6 +7,7 @@ public sealed record CycleCountSummaryDto(
     string Number,
     Guid WarehouseId,
     string WarehouseName,
+    string? WarehouseArabicName,
     DateOnly ScheduledDate,
     CycleCountStatus Status,
     int LineCount,

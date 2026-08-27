@@ -12,6 +12,7 @@ public sealed record WarehouseMovementBreakdownDto(
     Guid WarehouseId,
     string WarehouseCode,
     string WarehouseName,
+    string? WarehouseArabicName,
     decimal QuantityOnHand,
     decimal PeriodReceived,
     decimal PeriodIssued);
@@ -20,6 +21,7 @@ public sealed record ItemMovementAnalysisDto(
     Guid ItemId,
     string ItemCode,
     string ItemName,
+    string? ItemArabicName,
     int MonthsAnalyzed,
     decimal CurrentStockOnHand,
     decimal AverageDailyIssueQuantity,

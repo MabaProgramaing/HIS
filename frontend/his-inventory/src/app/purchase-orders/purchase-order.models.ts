@@ -27,8 +27,10 @@ export interface PurchaseOrder {
   number: string;
   supplierId: string;
   supplierName: string;
+  supplierArabicName: string | null;
   warehouseId: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   status: PurchaseOrderStatus;
   createdAt: string;
   lines: PurchaseOrderLine[];
@@ -38,7 +40,9 @@ export interface PurchaseOrderSummary {
   id: string;
   number: string;
   supplierName: string;
+  supplierArabicName: string | null;
   warehouseName: string;
+  warehouseArabicName: string | null;
   status: PurchaseOrderStatus;
   createdAt: string;
 }

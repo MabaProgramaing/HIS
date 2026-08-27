@@ -35,9 +35,11 @@ export interface StockOverviewLine {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   quantityOnHand: number;
 }
 
@@ -46,6 +48,7 @@ export type ShortageSeverity = 'Critical' | 'High' | 'Medium' | 'Low';
 export interface SuggestedSupplier {
   supplierId: string;
   supplierName: string;
+  supplierArabicName: string | null;
   lastOrderedAt: string;
   orderCount: number;
   totalQuantityOrdered: number;
@@ -56,9 +59,11 @@ export interface WarehouseShortageLine {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   quantityOnHand: number;
   minQuantity: number;
   shortageQuantity: number;
@@ -93,6 +98,7 @@ export interface WarehouseMovementBreakdown {
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   quantityOnHand: number;
   periodReceived: number;
   periodIssued: number;
@@ -102,6 +108,7 @@ export interface ItemMovementAnalysis {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   monthsAnalyzed: number;
   currentStockOnHand: number;
   averageDailyIssueQuantity: number;
@@ -122,15 +129,18 @@ export interface IssueLine {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   quantity: number;
   referenceNumber: string | null;
   reasonCode: string | null;
   destinationWarehouseId: string | null;
   destinationWarehouseCode: string | null;
   destinationWarehouseName: string | null;
+  destinationWarehouseArabicName: string | null;
   lotNumber: string | null;
   expiryDate: string | null;
   createdAt: string;
@@ -154,9 +164,11 @@ export interface ExpiringStockLine {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   lotNumber: string | null;
   expiryDate: string;
   daysUntilExpiry: number;
@@ -172,9 +184,11 @@ export interface StockValuationLine {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   quantityOnHand: number;
   unitCost: number | null;
   estimatedValue: number | null;

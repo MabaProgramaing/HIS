@@ -7,8 +7,10 @@ public sealed record PurchaseOrderDto(
     string Number,
     Guid SupplierId,
     string SupplierName,
+    string? SupplierArabicName,
     Guid WarehouseId,
     string WarehouseName,
+    string? WarehouseArabicName,
     PurchaseOrderStatus Status,
     DateTimeOffset CreatedAt,
     IReadOnlyList<PurchaseOrderLineDto> Lines);

@@ -56,12 +56,12 @@ public sealed class GetStockValuationQueryHandler(IApplicationDbContext dbContex
 
         var items = await dbContext.Items.AsNoTracking()
             .Where(i => itemIds.Contains(i.Id))
-            .Select(i => new { i.Id, i.Code, i.Name })
+            .Select(i => new { i.Id, i.Code, i.Name, i.ArabicName })
             .ToDictionaryAsync(i => i.Id, cancellationToken);
 
         var warehouses = await dbContext.Warehouses.AsNoTracking()
             .Where(w => warehouseIds.Contains(w.Id))
-            .Select(w => new { w.Id, w.Code, w.Name })
+            .Select(w => new { w.Id, w.Code, w.Name, w.ArabicName })
             .ToDictionaryAsync(w => w.Id, cancellationToken);
 
         // Most recent receipt (by ReceivedAt) with a recorded UnitCost, per item -- materialize first
@@ -93,9 +93,11 @@ public sealed class GetStockValuationQueryHandler(IApplicationDbContext dbContex
                     item.Id,
                     item.Code,
                     item.Name,
+                    item.ArabicName,
                     warehouse.Id,
                     warehouse.Code,
                     warehouse.Name,
+                    warehouse.ArabicName,
                     b.QuantityOnHand,
                     hasKnownCost ? unitCost : null,
                     hasKnownCost ? unitCost * b.QuantityOnHand : null,

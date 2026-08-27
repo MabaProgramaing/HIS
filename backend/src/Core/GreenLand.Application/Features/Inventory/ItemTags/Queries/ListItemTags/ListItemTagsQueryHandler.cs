@@ -24,7 +24,7 @@ public sealed class ListItemTagsQueryHandler(IApplicationDbContext dbContext)
 
         var tags = await query
             .OrderBy(t => t.Name)
-            .Select(t => new ItemTagDto(t.Id, t.Name, t.IsActive))
+            .Select(t => new ItemTagDto(t.Id, t.Name, t.ArabicName, t.IsActive))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<ItemTagDto>>(tags);

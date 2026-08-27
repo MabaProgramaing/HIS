@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
@@ -13,7 +13,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
 @Component({
   selector: 'his-inventory-warehouse-transfer-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, DatePipe, ButtonModule, TableModule, TagModule, TranslatePipe],
+  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, DatePipe, ButtonModule, TableModule, TagModule, TranslatePipe, LocalizedNamePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -38,9 +38,9 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
 
             <dl class="warehouse-transfer-detail__meta">
               <dt>{{ 'warehouseTransfers.detail.sourceWarehouse' | translate }}</dt>
-              <dd>{{ transfer.sourceWarehouseName }}</dd>
+              <dd>{{ transfer.sourceWarehouseName | localizedName: transfer.sourceWarehouseArabicName }}</dd>
               <dt>{{ 'warehouseTransfers.detail.destinationWarehouse' | translate }}</dt>
-              <dd>{{ transfer.destinationWarehouseName }}</dd>
+              <dd>{{ transfer.destinationWarehouseName | localizedName: transfer.destinationWarehouseArabicName }}</dd>
               <dt>{{ 'warehouseTransfers.detail.reference' | translate }}</dt>
               <dd>{{ transfer.referenceNumber || '—' }}</dd>
               <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
@@ -60,7 +60,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
               </ng-template>
               <ng-template #body let-line>
                 <tr>
-                  <td>{{ line.itemCode }} — {{ line.itemName }}</td>
+                  <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
                   <td>{{ line.quantity }}</td>
                 </tr>
               </ng-template>

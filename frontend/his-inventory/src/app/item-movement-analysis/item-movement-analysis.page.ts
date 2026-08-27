@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
@@ -28,6 +28,7 @@ const MONTH_LABELS = [
     SelectModule,
     TableModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -47,7 +48,7 @@ const MONTH_LABELS = [
         @if (analysis(); as analysis) {
           <header class="item-movement-analysis__header">
             <div>
-              <h1>{{ analysis.itemCode }} — {{ analysis.itemName }}</h1>
+              <h1>{{ analysis.itemCode }} — {{ analysis.itemName | localizedName: analysis.itemArabicName }}</h1>
               <p class="item-movement-analysis__subtitle">
                 {{ 'itemMovementAnalysis.subtitlePrefix' | translate }} {{ analysis.monthsAnalyzed }} {{ 'itemMovementAnalysis.subtitleSuffix' | translate }}
               </p>
@@ -158,7 +159,7 @@ const MONTH_LABELS = [
               </ng-template>
               <ng-template #body let-warehouse>
                 <tr>
-                  <td>{{ warehouse.warehouseCode }} — {{ warehouse.warehouseName }}</td>
+                  <td>{{ warehouse.warehouseCode }} — {{ warehouse.warehouseName | localizedName: warehouse.warehouseArabicName }}</td>
                   <td class="item-movement-analysis__qty-col">{{ warehouse.quantityOnHand }}</td>
                   <td class="item-movement-analysis__qty-col">{{ warehouse.periodReceived }}</td>
                   <td class="item-movement-analysis__qty-col">{{ warehouse.periodIssued }}</td>

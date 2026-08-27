@@ -7,6 +7,7 @@ public sealed record CycleCountLineDto(
     Guid ItemId,
     string ItemCode,
     string ItemName,
+    string? ItemArabicName,
     decimal ExpectedQuantity,
     decimal? CountedQuantity,
     decimal? Variance);
@@ -16,6 +17,7 @@ public sealed record CycleCountDto(
     string Number,
     Guid WarehouseId,
     string WarehouseName,
+    string? WarehouseArabicName,
     DateOnly ScheduledDate,
     CycleCountStatus Status,
     string? Notes,

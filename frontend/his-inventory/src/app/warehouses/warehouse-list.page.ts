@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -36,6 +36,7 @@ import { WarehouseService } from './warehouse.service';
     TableModule,
     TagModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -234,7 +235,7 @@ import { WarehouseService } from './warehouse.service';
                 <ng-template #body let-warehouse>
                   <tr [pSelectableRow]="warehouse">
                     <td class="warehouse-page__code">{{ warehouse.code }}</td>
-                    <td>{{ warehouse.name }}</td>
+                    <td>{{ warehouse.name | localizedName: warehouse.arabicName }}</td>
                     <td><p-tag [severity]="warehouseTypeSeverity(warehouse.type)" [value]="warehouseTypeLabel(warehouse.type)" /></td>
                     <td style="display: flex; align-items: center; gap: var(--gl-space-2)">
                       <span>{{ warehouse.managerName || '—' }}{{ warehouse.managerContact ? ' (' + warehouse.managerContact + ')' : '' }}</span>
@@ -318,7 +319,7 @@ import { WarehouseService } from './warehouse.service';
           <p-card>
               <ng-template #header>
                 <div class="warehouse-page__card-header">
-                  <span class="warehouse-page__card-title">{{ 'warehouses.list.locationsIn' | translate }} {{ warehouse.name }}</span>
+                  <span class="warehouse-page__card-title">{{ 'warehouses.list.locationsIn' | translate }} {{ warehouse.name | localizedName: warehouse.arabicName }}</span>
                   <label class="warehouse-page__toggle" for="warehouse-locations-show-inactive">
                     <p-checkbox
                       inputId="warehouse-locations-show-inactive"
@@ -354,7 +355,7 @@ import { WarehouseService } from './warehouse.service';
                     <li class="warehouse-page__list-row">
                       <span class="warehouse-page__location-name">
                         <span class="warehouse-page__code">{{ location.code }}</span>
-                        <span>{{ location.name }}</span>
+                        <span>{{ location.name | localizedName: location.arabicName }}</span>
                         <p-tag
                           [severity]="location.isActive ? 'success' : 'secondary'"
                           [value]="location.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"

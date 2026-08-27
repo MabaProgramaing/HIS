@@ -1,6 +1,6 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (i18n fix HTTP-layer re-verification + regression test)_
+_Last updated: 2026-08-27 (Phase 42: Arabic-name display everywhere)_
 
 ## Session Handoff (2026-08-26) — read this section first, it supersedes the 2026-08-24 one below
 
@@ -148,6 +148,7 @@ Closeout)" section below for why each was added. Phases:
 39. Full Arabic UI translation: i18n infrastructure + extraction (mid-roadmap insertion) — **done, see below**.
 40. Full Arabic UI translation: content + language switch (mid-roadmap insertion) — **done, see below**.
 41. Full regression, migration read-back, and roadmap closeout — **done, see below**.
+42. Arabic-name display everywhere (post-roadmap addition) — **done, see below**.
 
 Each phase gets its own "Done" entry below as it lands, per the plan's working rules.
 
@@ -472,6 +473,46 @@ Deliberately NOT added: "Reserved/Allocated Stock" and "Net Available Stock" KPI
 Verified: `nx lint/test/build --projects=his-inventory` clean, including the `anyComponentStyle` 6kb-per-file budget (no warnings). Not verified via a rendered/screenshotted browser — the dev server serves the route (curl confirms 200), but the app requires auth and this sandboxed environment has no way to complete a real login against a locally-served instance (same standing gap documented in Phase 12).
 
 ## Done
+
+- **Phase 42 (post-roadmap addition, 2026-08-27): Arabic-name display everywhere.** Phases 31/38
+  gave several master-data entities a stored `ArabicName` and captured it in their edit forms, but
+  nothing ever *displayed* it — the UI always showed the English `name`, and transactional list/detail
+  DTOs (PO, GR, transfer, cycle count, ledger, issues, dashboard, reports) carried no Arabic name at
+  all. The user asked for: every entity has a backend Arabic name, and in Arabic mode the UI shows it
+  (falling back to English when unset). Delivered:
+  - **Backend**: added `ItemTag.ArabicName` (+ `AddArabicNameToItemTag` migration, read back and
+    confirmed additive — one nullable `character varying(200)` column, model snapshot diff is exactly
+    that one property, `has-pending-model-changes` clean) and wired it through the ItemTag
+    create/update commands + validators + `ItemTagDto`. Added a nullable `*ArabicName` field beside
+    every denormalized name on ~20 read DTOs (`PurchaseOrderDto`/`Summary`, `GoodsReceiptDto`/`Summary`,
+    `WarehouseTransferDto`/`Summary` incl. line `ItemArabicName`, `CycleCountDto`/`Summary` incl. line,
+    `StockOverviewLineDto`, `IssueLineDto` incl. destination warehouse, `ItemDto.CategoryArabicName` +
+    `ItemTagSummaryDto.ArabicName`, `TopConsumedItemDto`, `WarehouseStockMovementDto`,
+    `ExpiringStockLineDto`, `StockValuationLineDto`, `WarehouseShortageLineDto` +
+    `SuggestedSupplierDto`, `ItemMovementAnalysisDto` + warehouse breakdown, `SupplierScorecardDto`),
+    and updated each query handler's projection to `.Select(... x.ArabicName ...)`. No aggregation
+    logic changed — these are all pure additive projections onto existing joins/dictionaries, so the
+    Npgsql-GroupBy rules were not in play; still ran the inventory test subset 3× byte-identical
+    (Domain 142/142, Application 340/340) plus the full suite (586→594 Application, +8 new assertions).
+  - **Frontend**: new `LocalizedNamePipe` in `his-shared`
+    (`services/language/localized-name.pipe.ts`, exported from the barrel, `pure: false` so it
+    re-renders on language toggle — reads `LanguageService.language()` signal). Takes either a
+    `{name, arabicName}` object or `(name, arabicName)` args; returns the Arabic name in `ar` mode,
+    silently falls back to the English name when it's missing. 4 unit tests. Swapped every
+    name-display site across ~17 inventory pages to `{{ x.name | localizedName: x.arabicName }}`.
+    For the PrimeNG `<p-select optionLabel="name">` pickers (PO/transfer/cycle-count/item forms) and
+    the `` `${code} — ${name}` `` label helpers, added `#item`/`#selectedItem` templates and a
+    per-component `localizedName(entity)` helper (same fallback logic, injects `LanguageService`)
+    since a pipe can't run inside `optionLabel`. Added the `arabicName` field to the ItemTag create
+    form + its list column. `nx build/lint/test` clean on `his-inventory` + `his-shared`.
+  - **Known gaps from this phase**: (1) backend/API *error message* text is still English-only —
+    unchanged, out of scope, same as noted in the Phase 41 closeout. (2) PrimeNG multiselect *chip*
+    labels (selected item tags on the item form / item-list filter) still show the English name — the
+    dropdown options are localized but the compact chips keep `optionLabel="name"`; deemed not worth
+    a custom `#selectedItems` template that would fight PrimeNG's chip layout. (3) No live
+    rendered-browser screenshot (standing sandbox limitation) — verification is build/lint/test +
+    reading the compiled templates. (4) The `ar.json`/`en.json` static-UI catalogs are unchanged;
+    this phase is about *data* names, not UI chrome strings.
 
 - **Phase 41 of the third roadmap: Full regression, migration read-back, and roadmap closeout.**
   No new features — a checkpoint/audit phase, matching Second Roadmap Phase 26's role. **No

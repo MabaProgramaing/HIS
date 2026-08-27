@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LanguageService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -30,6 +30,7 @@ import { ItemService } from './item.service';
     TableModule,
     TagModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -70,7 +71,9 @@ import { ItemService } from './item.service';
             [filter]="true"
             [ngModel]="selectedTagIds()"
             (ngModelChange)="onTagFilterChange($event)"
-          />
+          >
+            <ng-template #item let-option>{{ option.name | localizedName: option.arabicName }}</ng-template>
+          </p-multiselect>
         </div>
 
         <div class="item-list__card">
@@ -96,28 +99,28 @@ import { ItemService } from './item.service';
               <tr (click)="edit(item)" class="item-list__row">
                 <td class="item-list__code">{{ item.code }}</td>
                 <td>
-                  <div>{{ item.name }}</div>
-                  @if (item.barcode || item.arabicName) {
+                  <div [class.gl-rtl-field]="isArabic()">{{ item.name | localizedName: item.arabicName }}</div>
+                  @if (item.barcode || secondaryName(item)) {
                     <div class="item-list__meta">
                       @if (item.barcode) {
                         <span>{{ 'items.list.barcodeLabel' | translate }} {{ item.barcode }}</span>
                       }
-                      @if (item.barcode && item.arabicName) {
+                      @if (item.barcode && secondaryName(item)) {
                         <span aria-hidden="true"> &middot; </span>
                       }
-                      @if (item.arabicName) {
-                        <span class="gl-rtl-field">{{ item.arabicName }}</span>
+                      @if (secondaryName(item); as secondary) {
+                        <span [class.gl-rtl-field]="!isArabic()">{{ secondary }}</span>
                       }
                     </div>
                   }
                 </td>
-                <td>{{ item.categoryName }}</td>
+                <td>{{ item.categoryName | localizedName: item.categoryArabicName }}</td>
                 <td>{{ item.baseUomCode }}</td>
                 <td>
                   @if (item.tags.length > 0) {
                     <div class="item-list__tags">
                       @for (tag of item.tags; track tag.id) {
-                        <span class="inventory-badge inventory-badge--info">{{ tag.name }}</span>
+                        <span class="inventory-badge inventory-badge--info">{{ tag.name | localizedName: tag.arabicName }}</span>
                       }
                     </div>
                   } @else {
@@ -177,7 +180,18 @@ export class ItemListPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly languageService = inject(LanguageService);
   protected readonly permissionService = inject(PermissionService);
+
+  protected readonly isArabic = computed(() => this.languageService.language() === 'ar');
+
+  /** The name shown as a secondary line: the one the primary line isn't already showing. */
+  protected secondaryName(item: Item): string | null {
+    if (!item.arabicName) {
+      return null;
+    }
+    return this.isArabic() ? item.name : item.arabicName;
+  }
 
   protected readonly items = signal<Item[]>([]);
   protected readonly tags = signal<ItemTag[]>([]);

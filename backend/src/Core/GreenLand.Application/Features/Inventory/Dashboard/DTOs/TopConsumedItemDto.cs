@@ -5,6 +5,7 @@ public sealed record TopConsumedItemDto(
     Guid ItemId,
     string ItemCode,
     string ItemName,
+    string? ItemArabicName,
     decimal TotalQuantityIssued);
 
 public sealed record TopConsumedItemsReportDto(

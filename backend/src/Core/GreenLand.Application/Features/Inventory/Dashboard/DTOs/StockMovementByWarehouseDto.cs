@@ -4,6 +4,7 @@ public sealed record WarehouseStockMovementDto(
     Guid WarehouseId,
     string WarehouseCode,
     string WarehouseName,
+    string? WarehouseArabicName,
     decimal TotalInboundQuantity,
     decimal TotalOutboundQuantity,
     decimal NetChange);

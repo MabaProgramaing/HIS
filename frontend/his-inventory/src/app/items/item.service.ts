@@ -88,11 +88,14 @@ export class ItemService {
     });
   }
 
-  createTag(request: { name: string }, idempotencyKey: string): Observable<{ id: string }> {
+  createTag(
+    request: { name: string; arabicName: string | null },
+    idempotencyKey: string,
+  ): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/inventory/item-tags', request, idempotencyKey);
   }
 
-  updateTag(id: string, request: { name: string }): Observable<void> {
+  updateTag(id: string, request: { name: string; arabicName: string | null }): Observable<void> {
     return this.apiClient.put<void>(`/inventory/item-tags/${id}`, { id, ...request });
   }
 

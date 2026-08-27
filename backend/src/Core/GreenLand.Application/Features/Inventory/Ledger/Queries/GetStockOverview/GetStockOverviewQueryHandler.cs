@@ -49,12 +49,12 @@ public sealed class GetStockOverviewQueryHandler(IApplicationDbContext dbContext
 
         var items = await dbContext.Items.AsNoTracking()
             .Where(i => itemIds.Contains(i.Id))
-            .Select(i => new { i.Id, i.Code, i.Name })
+            .Select(i => new { i.Id, i.Code, i.Name, i.ArabicName })
             .ToDictionaryAsync(i => i.Id, cancellationToken);
 
         var warehouses = await dbContext.Warehouses.AsNoTracking()
             .Where(w => warehouseIds.Contains(w.Id))
-            .Select(w => new { w.Id, w.Code, w.Name })
+            .Select(w => new { w.Id, w.Code, w.Name, w.ArabicName })
             .ToDictionaryAsync(w => w.Id, cancellationToken);
 
         var lines = balances
@@ -65,7 +65,7 @@ public sealed class GetStockOverviewQueryHandler(IApplicationDbContext dbContext
                 var warehouse = warehouses[b.WarehouseId];
 
                 return new StockOverviewLineDto(
-                    item.Id, item.Code, item.Name, warehouse.Id, warehouse.Code, warehouse.Name, b.QuantityOnHand);
+                    item.Id, item.Code, item.Name, item.ArabicName, warehouse.Id, warehouse.Code, warehouse.Name, warehouse.ArabicName, b.QuantityOnHand);
             });
 
         if (!string.IsNullOrWhiteSpace(request.Search))

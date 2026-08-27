@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin, Observable, of } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -100,7 +100,10 @@ import { ItemService } from './item.service';
                   optionLabel="name"
                   optionValue="id"
                   [placeholder]="'items.form.categoryPlaceholder' | translate"
-                />
+                >
+                  <ng-template #selectedItem let-option>{{ localizedName(option) }}</ng-template>
+                  <ng-template #item let-option>{{ localizedName(option) }}</ng-template>
+                </p-select>
               </label>
 
               <label class="item-form__field" for="item-form-uom">
@@ -112,7 +115,10 @@ import { ItemService } from './item.service';
                   optionLabel="name"
                   optionValue="id"
                   [placeholder]="'items.form.uomPlaceholder' | translate"
-                />
+                >
+                  <ng-template #selectedItem let-option>{{ localizedName(option) }}</ng-template>
+                  <ng-template #item let-option>{{ localizedName(option) }}</ng-template>
+                </p-select>
               </label>
             </div>
 
@@ -133,7 +139,9 @@ import { ItemService } from './item.service';
                   display="chip"
                   [placeholder]="'items.form.tagsPlaceholder' | translate"
                   [filter]="true"
-                />
+                >
+                  <ng-template #item let-option>{{ localizedName(option) }}</ng-template>
+                </p-multiselect>
               </label>
             </div>
 
@@ -221,6 +229,12 @@ export class ItemFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  private readonly languageService = inject(LanguageService);
+
+  /** Picks the Arabic name in Arabic mode, falling back to the English name. */
+  protected localizedName(entity: { name: string; arabicName?: string | null }): string {
+    return this.languageService.language() === 'ar' && entity.arabicName ? entity.arabicName : entity.name;
+  }
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly categories = signal<ItemCategory[]>([]);

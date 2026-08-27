@@ -18,7 +18,7 @@ public sealed class CreateItemTagCommandHandler(IUnitOfWork unitOfWork, IApplica
         if (exists)
             return Result.Failure<Guid>(Error.Conflict("ItemTag.NameTaken", $"Tag name '{name}' is already in use."));
 
-        var tag = ItemTag.Create(request.Name);
+        var tag = ItemTag.Create(request.Name, request.ArabicName);
 
         await unitOfWork.Repository<ItemTag>().AddAsync(tag, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

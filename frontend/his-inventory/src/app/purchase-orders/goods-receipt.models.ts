@@ -35,7 +35,9 @@ export interface GoodsReceipt {
   purchaseOrderId: string;
   purchaseOrderNumber: string;
   supplierName: string;
+  supplierArabicName: string | null;
   warehouseName: string;
+  warehouseArabicName: string | null;
   receivedAt: string;
   referenceNumber: string | null;
   status: GoodsReceiptStatus;
@@ -48,7 +50,9 @@ export interface GoodsReceiptSummary {
   purchaseOrderId: string;
   purchaseOrderNumber: string;
   supplierName: string;
+  supplierArabicName: string | null;
   warehouseName: string;
+  warehouseArabicName: string | null;
   receivedAt: string;
   referenceNumber: string | null;
   status: GoodsReceiptStatus;

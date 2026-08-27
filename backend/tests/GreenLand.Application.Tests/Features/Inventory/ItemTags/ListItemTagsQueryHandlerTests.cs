@@ -62,5 +62,18 @@ public class ListItemTagsQueryHandlerTests : IDisposable
         Assert.Equal("Cold Chain", result.Value[0].Name);
     }
 
+    [Fact]
+    public async Task Handle_ProjectsArabicName()
+    {
+        _fixture.DbContext.ItemTags.Add(ItemTag.Create("Cold Chain", "سلسلة التبريد"));
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(new ListItemTagsQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("سلسلة التبريد", result.Value[0].ArabicName);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

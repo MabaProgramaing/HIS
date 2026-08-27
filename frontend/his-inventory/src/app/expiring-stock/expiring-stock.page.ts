@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -30,6 +30,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     TableModule,
     TagModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -102,9 +103,9 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <tr>
                 <td>
                   <span class="expiring-stock__code">{{ line.itemCode }}</span>
-                  <span class="expiring-stock__item-name">{{ line.itemName }}</span>
+                  <span class="expiring-stock__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
                 </td>
-                <td>{{ line.warehouseCode }} — {{ line.warehouseName }}</td>
+                <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
                 <td>{{ line.lotNumber || '—' }}</td>
                 <td>{{ line.expiryDate | date: 'mediumDate' }}</td>
                 <td>

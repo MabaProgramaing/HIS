@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -186,6 +186,12 @@ export class IssueStockFormPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly languageService = inject(LanguageService);
+
+  /** Picks the Arabic name in Arabic mode, falling back to the English name. */
+  protected localizedName(entity: { name: string; arabicName?: string | null }): string {
+    return this.languageService.language() === 'ar' && entity.arabicName ? entity.arabicName : entity.name;
+  }
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly items = signal<Item[]>([]);
@@ -222,11 +228,11 @@ export class IssueStockFormPage {
   }
 
   protected itemLabel(item: Item | undefined): string {
-    return item ? `${item.code} — ${item.name}` : '';
+    return item ? `${item.code} — ${this.localizedName(item)}` : '';
   }
 
   protected warehouseLabel(warehouse: Warehouse | undefined): string {
-    return warehouse ? `${warehouse.code} — ${warehouse.name}` : '';
+    return warehouse ? `${warehouse.code} — ${this.localizedName(warehouse)}` : '';
   }
 
   protected onItemOrWarehouseChange(): void {

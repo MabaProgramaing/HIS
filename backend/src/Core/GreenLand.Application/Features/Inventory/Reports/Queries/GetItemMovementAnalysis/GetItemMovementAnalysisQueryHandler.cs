@@ -23,7 +23,7 @@ public sealed class GetItemMovementAnalysisQueryHandler(IApplicationDbContext db
     {
         var item = await dbContext.Items.AsNoTracking()
             .Where(i => i.Id == request.ItemId)
-            .Select(i => new { i.Id, i.Code, i.Name })
+            .Select(i => new { i.Id, i.Code, i.Name, i.ArabicName })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (item is null)
@@ -47,7 +47,7 @@ public sealed class GetItemMovementAnalysisQueryHandler(IApplicationDbContext db
 
         var warehouses = await dbContext.Warehouses.AsNoTracking()
             .Where(w => warehouseIds.Contains(w.Id))
-            .Select(w => new { w.Id, w.Code, w.Name })
+            .Select(w => new { w.Id, w.Code, w.Name, w.ArabicName })
             .ToDictionaryAsync(w => w.Id, cancellationToken);
 
         var periodTransactions = allTransactions.Where(t => t.CreatedAt >= periodStart).ToList();
@@ -97,7 +97,7 @@ public sealed class GetItemMovementAnalysisQueryHandler(IApplicationDbContext db
                 var periodIssued = g.Where(t => t.CreatedAt >= periodStart && t.Type == InventoryTransactionType.Issue).Sum(t => t.Quantity);
 
                 return new WarehouseMovementBreakdownDto(
-                    warehouse.Id, warehouse.Code, warehouse.Name, quantityOnHand, periodReceived, periodIssued);
+                    warehouse.Id, warehouse.Code, warehouse.Name, warehouse.ArabicName, quantityOnHand, periodReceived, periodIssued);
             })
             .OrderByDescending(w => w.QuantityOnHand)
             .ToList();
@@ -106,6 +106,7 @@ public sealed class GetItemMovementAnalysisQueryHandler(IApplicationDbContext db
             item.Id,
             item.Code,
             item.Name,
+            item.ArabicName,
             monthsBack,
             currentStockOnHand,
             averageDailyIssueQuantity,

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -36,6 +36,7 @@ import { SupplierService } from './supplier.service';
     TableModule,
     TagModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -141,7 +142,7 @@ import { SupplierService } from './supplier.service';
               <ng-template #body let-supplier>
                 <tr>
                   <td class="supplier-page__code">{{ supplier.code }}</td>
-                  <td>{{ supplier.name }}</td>
+                  <td>{{ supplier.name | localizedName: supplier.arabicName }}</td>
                   <td>{{ supplier.contactEmail || '—' }}</td>
                   <td>{{ supplier.contactPhone || '—' }}</td>
                   <td>

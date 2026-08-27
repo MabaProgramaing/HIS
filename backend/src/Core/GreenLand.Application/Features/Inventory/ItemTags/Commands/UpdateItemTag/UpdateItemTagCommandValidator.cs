@@ -8,5 +8,6 @@ public sealed class UpdateItemTagCommandValidator : AbstractValidator<UpdateItem
     {
         RuleFor(x => x.Id).NotEmpty();
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.ArabicName).MaximumLength(200).When(x => x.ArabicName is not null);
     }
 }

@@ -56,6 +56,7 @@ export interface SupplierScorecard {
   supplierId: string;
   supplierCode: string;
   supplierName: string;
+  supplierArabicName: string | null;
   hasAnyCompletedActivity: boolean;
   deliveryTimeliness: DeliveryTimeliness;
   fulfillmentCompleteness: FulfillmentCompleteness;

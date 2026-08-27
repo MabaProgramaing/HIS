@@ -63,5 +63,21 @@ public class UpdateItemTagCommandHandlerTests : IDisposable
         Assert.Equal("ItemTag.NameTaken", result.FirstError.Code);
     }
 
+    [Fact]
+    public async Task Handle_UpdatesArabicName()
+    {
+        var tag = ItemTag.Create("Cold Chain");
+        _fixture.DbContext.ItemTags.Add(tag);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(
+            new UpdateItemTagCommand(tag.Id, "Cold Chain", "سلسلة التبريد"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var updated = await _fixture.DbContext.ItemTags.FindAsync(tag.Id);
+        Assert.Equal("سلسلة التبريد", updated!.ArabicName);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

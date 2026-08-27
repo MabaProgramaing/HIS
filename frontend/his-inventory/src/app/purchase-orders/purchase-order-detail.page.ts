@@ -2,13 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  PermissionService,
-  PrintableDocumentComponent,
-  ToastService,
-} from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -43,6 +37,7 @@ import { PurchaseOrderService } from './purchase-order.service';
     TagModule,
     PrintableDocumentComponent,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -68,9 +63,9 @@ import { PurchaseOrderService } from './purchase-order.service';
 
             <dl class="purchase-order-detail__meta">
               <dt>{{ 'common.supplier' | translate }}</dt>
-              <dd>{{ order.supplierName }}</dd>
+              <dd>{{ order.supplierName | localizedName: order.supplierArabicName }}</dd>
               <dt>{{ 'common.warehouse' | translate }}</dt>
-              <dd>{{ order.warehouseName }}</dd>
+              <dd>{{ order.warehouseName | localizedName: order.warehouseArabicName }}</dd>
               <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
               <dd>{{ order.createdAt | date: 'medium' }}</dd>
             </dl>
@@ -214,9 +209,9 @@ import { PurchaseOrderService } from './purchase-order.service';
           <gl-printable-document [title]="printTitle(order)" [subtitle]="statusLabel(order.status)">
             <dl class="purchase-order-detail__print-meta">
               <dt>{{ 'common.supplier' | translate }}</dt>
-              <dd>{{ order.supplierName }}</dd>
+              <dd>{{ order.supplierName | localizedName: order.supplierArabicName }}</dd>
               <dt>{{ 'common.warehouse' | translate }}</dt>
-              <dd>{{ order.warehouseName }}</dd>
+              <dd>{{ order.warehouseName | localizedName: order.warehouseArabicName }}</dd>
               <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
               <dd>{{ order.createdAt | date: 'medium' }}</dd>
             </dl>

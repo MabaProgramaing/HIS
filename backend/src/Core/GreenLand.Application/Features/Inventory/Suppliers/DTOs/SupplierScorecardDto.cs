@@ -52,6 +52,7 @@ public sealed record SupplierScorecardDto(
     Guid SupplierId,
     string SupplierCode,
     string SupplierName,
+    string? SupplierArabicName,
     bool HasAnyCompletedActivity,
     DeliveryTimelinessDto DeliveryTimeliness,
     FulfillmentCompletenessDto FulfillmentCompleteness,

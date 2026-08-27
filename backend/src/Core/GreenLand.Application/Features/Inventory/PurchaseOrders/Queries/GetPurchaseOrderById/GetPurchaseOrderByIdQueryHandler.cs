@@ -29,14 +29,14 @@ public sealed class GetPurchaseOrderByIdQueryHandler(IApplicationDbContext dbCon
         if (purchaseOrder is null)
             return Result.Failure<PurchaseOrderDto>(Error.NotFound("PurchaseOrder.NotFound", $"Purchase order '{request.Id}' was not found."));
 
-        var supplierName = await dbContext.Suppliers.AsNoTracking()
+        var supplier = await dbContext.Suppliers.AsNoTracking()
             .Where(s => s.Id == purchaseOrder.SupplierId)
-            .Select(s => s.Name)
+            .Select(s => new { s.Name, s.ArabicName })
             .FirstAsync(cancellationToken);
 
-        var warehouseName = await dbContext.Warehouses.AsNoTracking()
+        var warehouse = await dbContext.Warehouses.AsNoTracking()
             .Where(w => w.Id == purchaseOrder.WarehouseId)
-            .Select(w => w.Name)
+            .Select(w => new { w.Name, w.ArabicName })
             .FirstAsync(cancellationToken);
 
         var itemIds = purchaseOrder.Lines.Select(l => l.ItemId).ToList();
@@ -54,9 +54,11 @@ public sealed class GetPurchaseOrderByIdQueryHandler(IApplicationDbContext dbCon
             purchaseOrder.Id,
             purchaseOrder.Number,
             purchaseOrder.SupplierId,
-            supplierName,
+            supplier.Name,
+            supplier.ArabicName,
             purchaseOrder.WarehouseId,
-            warehouseName,
+            warehouse.Name,
+            warehouse.ArabicName,
             purchaseOrder.Status,
             purchaseOrder.CreatedAt,
             lineDtos);

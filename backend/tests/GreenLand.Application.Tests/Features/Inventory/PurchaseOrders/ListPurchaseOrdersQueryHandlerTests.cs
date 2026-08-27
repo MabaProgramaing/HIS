@@ -77,6 +77,24 @@ public class ListPurchaseOrdersQueryHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_ProjectsSupplierAndWarehouseArabicNames()
+    {
+        var supplier = Supplier.Create("SUP-AR", "Arabic Supplier", arabicName: "المورد");
+        var warehouse = Warehouse.Create("WH-AR", "Arabic Warehouse", arabicName: "المخزن");
+        _fixture.DbContext.Suppliers.Add(supplier);
+        _fixture.DbContext.Warehouses.Add(warehouse);
+        _fixture.DbContext.SaveChanges();
+        CreatePurchaseOrder("PO-AR", supplier.Id, warehouse.Id);
+
+        var result = await CreateHandler().Handle(new ListPurchaseOrdersQuery(null, null, null, null, null), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var dto = Assert.Single(result.Value.Items);
+        Assert.Equal("المورد", dto.SupplierArabicName);
+        Assert.Equal("المخزن", dto.WarehouseArabicName);
+    }
+
+    [Fact]
     public async Task Handle_FilterByStatus_OnlyReturnsMatchingStatus()
     {
         var draft = CreatePurchaseOrder("PO-DRAFT");

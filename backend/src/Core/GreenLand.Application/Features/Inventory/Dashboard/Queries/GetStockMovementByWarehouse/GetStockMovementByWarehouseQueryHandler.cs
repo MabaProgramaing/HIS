@@ -26,7 +26,7 @@ public sealed class GetStockMovementByWarehouseQueryHandler(IApplicationDbContex
 
         var warehouses = await dbContext.Warehouses.AsNoTracking()
             .Where(w => w.IsActive)
-            .Select(w => new { w.Id, w.Code, w.Name })
+            .Select(w => new { w.Id, w.Code, w.Name, w.ArabicName })
             .ToListAsync(cancellationToken);
 
         if (warehouses.Count == 0)
@@ -61,7 +61,7 @@ public sealed class GetStockMovementByWarehouseQueryHandler(IApplicationDbContex
                 var totalIn = movement?.TotalInboundQuantity ?? 0m;
                 var totalOut = movement?.TotalOutboundQuantity ?? 0m;
 
-                return new WarehouseStockMovementDto(w.Id, w.Code, w.Name, totalIn, totalOut, totalIn - totalOut);
+                return new WarehouseStockMovementDto(w.Id, w.Code, w.Name, w.ArabicName, totalIn, totalOut, totalIn - totalOut);
             })
             .OrderByDescending(w => w.TotalInboundQuantity + w.TotalOutboundQuantity)
             .ToList();

@@ -5,6 +5,7 @@ export interface CycleCountLine {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemArabicName: string | null;
   expectedQuantity: number;
   countedQuantity: number | null;
   variance: number | null;
@@ -15,6 +16,7 @@ export interface CycleCount {
   number: string;
   warehouseId: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   scheduledDate: string;
   status: CycleCountStatus;
   notes: string | null;
@@ -27,6 +29,7 @@ export interface CycleCountSummary {
   number: string;
   warehouseId: string;
   warehouseName: string;
+  warehouseArabicName: string | null;
   scheduledDate: string;
   status: CycleCountStatus;
   lineCount: number;

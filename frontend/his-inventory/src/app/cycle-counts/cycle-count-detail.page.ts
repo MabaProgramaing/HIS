@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -34,6 +34,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
     TagModule,
     PrintableDocumentComponent,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -59,7 +60,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
 
             <dl class="cycle-count-detail__meta">
               <dt>{{ 'common.warehouse' | translate }}</dt>
-              <dd>{{ cycleCount.warehouseName }}</dd>
+              <dd>{{ cycleCount.warehouseName | localizedName: cycleCount.warehouseArabicName }}</dd>
               <dt>{{ 'cycleCounts.form.scheduledDate' | translate }}</dt>
               <dd>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</dd>
               <dt>{{ 'cycleCounts.form.notes' | translate }}</dt>
@@ -119,7 +120,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
               </ng-template>
               <ng-template #body let-line>
                 <tr>
-                  <td>{{ line.itemCode }} — {{ line.itemName }}</td>
+                  <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
                   <td>{{ line.expectedQuantity }}</td>
                   <td>
                     @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
@@ -151,7 +152,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
           >
             <dl class="cycle-count-detail__print-meta">
               <dt>{{ 'common.warehouse' | translate }}</dt>
-              <dd>{{ cycleCount.warehouseName }}</dd>
+              <dd>{{ cycleCount.warehouseName | localizedName: cycleCount.warehouseArabicName }}</dd>
               <dt>{{ 'cycleCounts.form.scheduledDate' | translate }}</dt>
               <dd>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</dd>
             </dl>
@@ -170,7 +171,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
                 @for (line of lineRows(); track line.id) {
                   <tr>
                     <td>{{ line.itemCode }}</td>
-                    <td>{{ line.itemName }}</td>
+                    <td>{{ line.itemName | localizedName: line.itemArabicName }}</td>
                     <td>{{ line.expectedQuantity }}</td>
                     <td class="cycle-count-detail__print-blank"></td>
                     <td class="cycle-count-detail__print-blank"></td>

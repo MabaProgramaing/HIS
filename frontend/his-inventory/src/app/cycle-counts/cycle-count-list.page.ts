@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -49,6 +49,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
     TableModule,
     TagModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -127,7 +128,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             <ng-template #body let-cycleCount>
               <tr (click)="open(cycleCount)" class="cycle-count-list__row">
                 <td>{{ cycleCount.number }}</td>
-                <td>{{ cycleCount.warehouseName }}</td>
+                <td>{{ cycleCount.warehouseName | localizedName: cycleCount.warehouseArabicName }}</td>
                 <td>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</td>
                 <td>{{ cycleCount.lineCount }}</td>
                 <td><p-tag [severity]="statusSeverity(cycleCount.status)" [value]="statusLabel(cycleCount.status)" /></td>

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -43,6 +43,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
     TableModule,
     TagModule,
     TranslatePipe,
+    LocalizedNamePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -130,9 +131,9 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
               <tr>
                 <td>
                   <span class="warehouse-shortages__code">{{ line.itemCode }}</span>
-                  <span class="warehouse-shortages__item-name">{{ line.itemName }}</span>
+                  <span class="warehouse-shortages__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
                 </td>
-                <td>{{ line.warehouseCode }} — {{ line.warehouseName }}</td>
+                <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
                 <td><p-tag [severity]="severity(line.severity)" [value]="severityLabel(line.severity)" /></td>
                 <td class="warehouse-shortages__qty-col">{{ line.quantityOnHand }} / {{ line.minQuantity }}</td>
                 <td>
@@ -148,7 +149,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                   @if (line.suggestedSuppliers.length > 0) {
                     <span class="warehouse-shortages__supplier-chip">
                       <i class="pi pi-star-fill" aria-hidden="true"></i>
-                      {{ line.suggestedSuppliers[0].supplierName }}
+                      {{ line.suggestedSuppliers[0].supplierName | localizedName: line.suggestedSuppliers[0].supplierArabicName }}
                     </span>
                     @if (scorecardFor(line.suggestedSuppliers[0].supplierId); as scorecard) {
                       @if (scorecard.fulfillmentCompleteness.hasSufficientData) {
