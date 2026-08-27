@@ -12,7 +12,19 @@
     "next": "التالي",
     "pageOf": "صفحة {{page}} من {{total}}",
     "deactivate": "إلغاء التفعيل",
-    "activate": "تفعيل"
+    "activate": "تفعيل",
+    "facility": "المرفق",
+    "type": "النوع",
+    "country": "الدولة",
+    "city": "المدينة",
+    "address": "العنوان",
+    "timeZone": "المنطقة الزمنية",
+    "nameEnglish": "الاسم (إنجليزي)",
+    "nameArabic": "الاسم (عربي)",
+    "showInactive": "إظهار غير النشط",
+    "update": "تحديث",
+    "create": "إنشاء",
+    "actions": "إجراءات"
   },
   "navGroup": {
     "selfService": "الخدمة الذاتية",
@@ -161,6 +173,180 @@
       "created": "تم إنشاء المؤسسة.",
       "saveFailed": "فشل حفظ المؤسسة.",
       "loadFailed": "فشل تحميل المؤسسات."
+    }
+  },
+  "facilities": {
+    "list": {
+      "title": "المرافق",
+      "new": "+ مرفق جديد",
+      "searchPlaceholder": "البحث بالرمز أو الاسم...",
+      "organization": "المؤسسة",
+      "allOrganizations": "كل المؤسسات",
+      "noResults": "لا توجد مرافق."
+    },
+    "form": {
+      "editTitle": "تعديل المرفق",
+      "newTitle": "مرفق جديد",
+      "organization": "المؤسسة",
+      "selectOrganization": "اختر المؤسسة...",
+      "sectionIdentification": "بيانات التعريف",
+      "sectionLocation": "الموقع"
+    },
+    "toast": {
+      "activated": "تم تفعيل المرفق.",
+      "deactivated": "تم إلغاء تفعيل المرفق.",
+      "updateStatusFailed": "فشل تحديث حالة المرفق.",
+      "updated": "تم تحديث المرفق.",
+      "created": "تم إنشاء المرفق.",
+      "saveFailed": "فشل حفظ المرفق.",
+      "loadFailed": "فشل تحميل المرافق."
+    },
+    "types": {
+      "hospital": "مستشفى",
+      "clinic": "عيادة",
+      "laboratory": "مختبر",
+      "pharmacy": "صيدلية",
+      "rehabilitationCenter": "مركز تأهيل",
+      "diagnosticCenter": "مركز تشخيص",
+      "longTermCareFacility": "مرفق رعاية طويلة الأمد",
+      "medicalCenter": "مركز طبي",
+      "other": "أخرى"
+    }
+  },
+  "orgUnits": {
+    "list": {
+      "title": "الوحدات التنظيمية",
+      "new": "+ وحدة تنظيمية جديدة",
+      "selectFacility": "اختر المرفق...",
+      "searchPlaceholder": "البحث بالرمز أو الاسم...",
+      "hint": "اختر مرفقًا لعرض شجرة الوحدات التنظيمية الخاصة به.",
+      "parent": "الوحدة الأم",
+      "costCenter": "مركز التكلفة",
+      "rootPlaceholder": "— (جذر)",
+      "noResults": "لا توجد وحدات تنظيمية في هذا المرفق بعد."
+    },
+    "form": {
+      "editTitle": "تعديل الوحدة التنظيمية",
+      "newTitle": "وحدة تنظيمية جديدة",
+      "parent": "الوحدة الأم",
+      "noParent": "— (جذر، بدون وحدة أم)",
+      "costCenter": "مركز التكلفة",
+      "noCostCenter": "— (بدون)"
+    },
+    "toast": {
+      "facilityRequired": "يجب اختيار مرفق قبل إنشاء وحدة تنظيمية.",
+      "activated": "تم تفعيل الوحدة التنظيمية.",
+      "deactivated": "تم إلغاء تفعيل الوحدة التنظيمية.",
+      "updateStatusFailed": "فشل تحديث حالة الوحدة التنظيمية.",
+      "updated": "تم تحديث الوحدة التنظيمية.",
+      "created": "تم إنشاء الوحدة التنظيمية.",
+      "saveFailed": "فشل حفظ الوحدة التنظيمية.",
+      "loadFailed": "فشل تحميل الوحدات التنظيمية."
+    },
+    "types": {
+      "campus": "حرم",
+      "building": "مبنى",
+      "floor": "طابق",
+      "division": "قسم رئيسي",
+      "department": "قسم",
+      "section": "شعبة",
+      "unit": "وحدة",
+      "ward": "جناح",
+      "team": "فريق"
+    }
+  },
+  "costCenters": {
+    "list": {
+      "title": "مراكز التكلفة",
+      "new": "+ مركز تكلفة جديد",
+      "searchPlaceholder": "البحث بالرمز أو الاسم...",
+      "allFacilities": "كل المرافق",
+      "noResults": "لا توجد مراكز تكلفة."
+    },
+    "form": {
+      "editTitle": "تعديل مركز التكلفة",
+      "newTitle": "مركز تكلفة جديد",
+      "selectFacility": "اختر المرفق..."
+    },
+    "toast": {
+      "activated": "تم تفعيل مركز التكلفة.",
+      "deactivated": "تم إلغاء تفعيل مركز التكلفة.",
+      "updateStatusFailed": "فشل تحديث حالة مركز التكلفة.",
+      "updated": "تم تحديث مركز التكلفة.",
+      "created": "تم إنشاء مركز التكلفة.",
+      "saveFailed": "فشل حفظ مركز التكلفة.",
+      "loadFailed": "فشل تحميل مراكز التكلفة."
+    }
+  },
+  "multiHospitalSettings": {
+    "title": "إعدادات تعدد المستشفيات",
+    "tabs": {
+      "bankAccounts": "الحسابات البنكية للمرافق",
+      "sequences": "تسلسلات الترقيم",
+      "eosPolicies": "سياسات نهاية الخدمة"
+    },
+    "bankAccounts": {
+      "newTitle": "حساب بنكي جديد",
+      "editTitle": "تعديل الحساب البنكي",
+      "selectFacility": "اختر المرفق...",
+      "bankName": "اسم البنك",
+      "accountNumber": "رقم الحساب",
+      "iban": "رقم الآيبان",
+      "listTitle": "الحسابات البنكية للمرافق",
+      "empty": "لا توجد حسابات بنكية للمرافق بعد.",
+      "toast": {
+        "activated": "تم تفعيل الحساب البنكي.",
+        "deactivated": "تم إلغاء تفعيل الحساب البنكي.",
+        "updateStatusFailed": "فشل تحديث حالة الحساب البنكي.",
+        "updated": "تم تحديث الحساب البنكي.",
+        "created": "تم إنشاء الحساب البنكي.",
+        "saveFailed": "فشل حفظ الحساب البنكي."
+      }
+    },
+    "sequences": {
+      "newTitle": "تسلسل ترقيم جديد",
+      "facility": "المرفق",
+      "allFacilitiesGlobal": "— كل المرافق (عام) —",
+      "allFacilities": "كل المرافق",
+      "type": "نوع التسلسل",
+      "prefix": "البادئة",
+      "padding": "عدد الخانات",
+      "startingValue": "القيمة الابتدائية",
+      "addButton": "إضافة تسلسل",
+      "listTitle": "تسلسلات الترقيم",
+      "empty": "لا توجد تسلسلات ترقيم بعد.",
+      "columnNextValue": "القيمة التالية",
+      "toast": {
+        "activated": "تم تفعيل تسلسل الترقيم.",
+        "deactivated": "تم إلغاء تفعيل تسلسل الترقيم.",
+        "updateStatusFailed": "فشل تحديث حالة تسلسل الترقيم.",
+        "created": "تم إنشاء تسلسل الترقيم.",
+        "createFailed": "فشل إنشاء تسلسل الترقيم."
+      },
+      "types": {
+        "employeeNumber": "رقم الموظف",
+        "requisitionNumber": "رقم طلب التوظيف",
+        "payrollBatchNumber": "رقم دفعة الرواتب"
+      }
+    },
+    "eosPolicies": {
+      "newTitle": "سياسة نهاية خدمة جديدة",
+      "editTitle": "تعديل سياسة نهاية الخدمة",
+      "facility": "المرفق",
+      "allFacilitiesGlobal": "— كل المرافق (عام) —",
+      "allFacilities": "كل المرافق",
+      "daysPerYear": "عدد الأيام لكل سنة",
+      "listTitle": "سياسات نهاية الخدمة",
+      "empty": "لا توجد سياسات نهاية خدمة بعد.",
+      "columnDaysPerYear": "الأيام / السنة",
+      "toast": {
+        "activated": "تم تفعيل السياسة.",
+        "deactivated": "تم إلغاء تفعيل السياسة.",
+        "updateStatusFailed": "فشل تحديث حالة السياسة.",
+        "updated": "تم تحديث السياسة.",
+        "created": "تم إنشاء السياسة.",
+        "saveFailed": "فشل حفظ السياسة."
+      }
     }
   }
 }

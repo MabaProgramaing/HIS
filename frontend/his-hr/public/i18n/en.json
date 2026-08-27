@@ -12,7 +12,19 @@
     "next": "Next",
     "pageOf": "Page {{page}} of {{total}}",
     "deactivate": "Deactivate",
-    "activate": "Activate"
+    "activate": "Activate",
+    "facility": "Facility",
+    "type": "Type",
+    "country": "Country",
+    "city": "City",
+    "address": "Address",
+    "timeZone": "Time Zone",
+    "nameEnglish": "Name (English)",
+    "nameArabic": "Name (Arabic)",
+    "showInactive": "Show inactive",
+    "update": "Update",
+    "create": "Create",
+    "actions": "Actions"
   },
   "navGroup": {
     "selfService": "Self-Service",
@@ -161,6 +173,180 @@
       "created": "Organization created.",
       "saveFailed": "Failed to save organization.",
       "loadFailed": "Failed to load organizations."
+    }
+  },
+  "facilities": {
+    "list": {
+      "title": "Facilities",
+      "new": "+ New Facility",
+      "searchPlaceholder": "Search by code or name...",
+      "organization": "Organization",
+      "allOrganizations": "All organizations",
+      "noResults": "No facilities found."
+    },
+    "form": {
+      "editTitle": "Edit Facility",
+      "newTitle": "New Facility",
+      "organization": "Organization",
+      "selectOrganization": "Select organization...",
+      "sectionIdentification": "Identification",
+      "sectionLocation": "Location"
+    },
+    "toast": {
+      "activated": "Facility activated.",
+      "deactivated": "Facility deactivated.",
+      "updateStatusFailed": "Failed to update facility status.",
+      "updated": "Facility updated.",
+      "created": "Facility created.",
+      "saveFailed": "Failed to save facility.",
+      "loadFailed": "Failed to load facilities."
+    },
+    "types": {
+      "hospital": "Hospital",
+      "clinic": "Clinic",
+      "laboratory": "Laboratory",
+      "pharmacy": "Pharmacy",
+      "rehabilitationCenter": "Rehabilitation Center",
+      "diagnosticCenter": "Diagnostic Center",
+      "longTermCareFacility": "Long-Term Care Facility",
+      "medicalCenter": "Medical Center",
+      "other": "Other"
+    }
+  },
+  "orgUnits": {
+    "list": {
+      "title": "Org Units",
+      "new": "+ New Org Unit",
+      "selectFacility": "Select facility...",
+      "searchPlaceholder": "Search by code or name...",
+      "hint": "Select a facility to view its org unit tree.",
+      "parent": "Parent",
+      "costCenter": "Cost Center",
+      "rootPlaceholder": "— (root)",
+      "noResults": "No org units found in this facility yet."
+    },
+    "form": {
+      "editTitle": "Edit Org Unit",
+      "newTitle": "New Org Unit",
+      "parent": "Parent",
+      "noParent": "— (root, no parent)",
+      "costCenter": "Cost Center",
+      "noCostCenter": "— (none)"
+    },
+    "toast": {
+      "facilityRequired": "A facility must be selected before creating an org unit.",
+      "activated": "Org unit activated.",
+      "deactivated": "Org unit deactivated.",
+      "updateStatusFailed": "Failed to update org unit status.",
+      "updated": "Org unit updated.",
+      "created": "Org unit created.",
+      "saveFailed": "Failed to save org unit.",
+      "loadFailed": "Failed to load org units."
+    },
+    "types": {
+      "campus": "Campus",
+      "building": "Building",
+      "floor": "Floor",
+      "division": "Division",
+      "department": "Department",
+      "section": "Section",
+      "unit": "Unit",
+      "ward": "Ward",
+      "team": "Team"
+    }
+  },
+  "costCenters": {
+    "list": {
+      "title": "Cost Centers",
+      "new": "+ New Cost Center",
+      "searchPlaceholder": "Search by code or name...",
+      "allFacilities": "All facilities",
+      "noResults": "No cost centers found."
+    },
+    "form": {
+      "editTitle": "Edit Cost Center",
+      "newTitle": "New Cost Center",
+      "selectFacility": "Select facility..."
+    },
+    "toast": {
+      "activated": "Cost center activated.",
+      "deactivated": "Cost center deactivated.",
+      "updateStatusFailed": "Failed to update cost center status.",
+      "updated": "Cost center updated.",
+      "created": "Cost center created.",
+      "saveFailed": "Failed to save cost center.",
+      "loadFailed": "Failed to load cost centers."
+    }
+  },
+  "multiHospitalSettings": {
+    "title": "Multi-Hospital Settings",
+    "tabs": {
+      "bankAccounts": "Facility Bank Accounts",
+      "sequences": "Numbering Sequences",
+      "eosPolicies": "End-of-Service Policies"
+    },
+    "bankAccounts": {
+      "newTitle": "New Bank Account",
+      "editTitle": "Edit Bank Account",
+      "selectFacility": "Select facility...",
+      "bankName": "Bank Name",
+      "accountNumber": "Account Number",
+      "iban": "IBAN",
+      "listTitle": "Facility Bank Accounts",
+      "empty": "No facility bank accounts yet.",
+      "toast": {
+        "activated": "Bank account activated.",
+        "deactivated": "Bank account deactivated.",
+        "updateStatusFailed": "Failed to update bank account status.",
+        "updated": "Bank account updated.",
+        "created": "Bank account created.",
+        "saveFailed": "Failed to save bank account."
+      }
+    },
+    "sequences": {
+      "newTitle": "New Numbering Sequence",
+      "facility": "Facility",
+      "allFacilitiesGlobal": "— All facilities (global) —",
+      "allFacilities": "All facilities",
+      "type": "Sequence Type",
+      "prefix": "Prefix",
+      "padding": "Padding",
+      "startingValue": "Starting Value",
+      "addButton": "Add Sequence",
+      "listTitle": "Numbering Sequences",
+      "empty": "No numbering sequences yet.",
+      "columnNextValue": "Next Value",
+      "toast": {
+        "activated": "Numbering sequence activated.",
+        "deactivated": "Numbering sequence deactivated.",
+        "updateStatusFailed": "Failed to update numbering sequence status.",
+        "created": "Numbering sequence created.",
+        "createFailed": "Failed to create numbering sequence."
+      },
+      "types": {
+        "employeeNumber": "Employee Number",
+        "requisitionNumber": "Requisition Number",
+        "payrollBatchNumber": "Payroll Batch Number"
+      }
+    },
+    "eosPolicies": {
+      "newTitle": "New End-of-Service Policy",
+      "editTitle": "Edit End-of-Service Policy",
+      "facility": "Facility",
+      "allFacilitiesGlobal": "— All facilities (global) —",
+      "allFacilities": "All facilities",
+      "daysPerYear": "Days Per Year",
+      "listTitle": "End-of-Service Policies",
+      "empty": "No end-of-service policies yet.",
+      "columnDaysPerYear": "Days / Year",
+      "toast": {
+        "activated": "Policy activated.",
+        "deactivated": "Policy deactivated.",
+        "updateStatusFailed": "Failed to update policy status.",
+        "updated": "Policy updated.",
+        "created": "Policy created.",
+        "saveFailed": "Failed to save policy."
+      }
     }
   }
 }

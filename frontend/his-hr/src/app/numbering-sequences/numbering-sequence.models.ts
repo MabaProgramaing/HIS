@@ -1,8 +1,9 @@
-/** `value` must match the GreenLand.Domain.Entities.Hr.NumberingSequenceType enum member exactly -- the API returns SequenceType as its raw numeric value (no string conversion). */
+/** `value` must match the GreenLand.Domain.Entities.Hr.NumberingSequenceType enum member exactly -- the API returns SequenceType as its raw numeric value (no string conversion).
+ * `translationKey` maps to `multiHospitalSettings.sequences.types.*` in the i18n catalogs. */
 export const NUMBERING_SEQUENCE_TYPES = [
-  { value: 0, name: 'EmployeeNumber', label: 'Employee Number' },
-  { value: 1, name: 'RequisitionNumber', label: 'Requisition Number' },
-  { value: 2, name: 'PayrollBatchNumber', label: 'Payroll Batch Number' },
+  { value: 0, name: 'EmployeeNumber', translationKey: 'employeeNumber' },
+  { value: 1, name: 'RequisitionNumber', translationKey: 'requisitionNumber' },
+  { value: 2, name: 'PayrollBatchNumber', translationKey: 'payrollBatchNumber' },
 ] as const;
 
 export interface NumberingSequence {

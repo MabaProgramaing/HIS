@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -26,6 +27,7 @@ const PAGE_SIZE = 20;
     TableModule,
     TagModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -35,20 +37,20 @@ const PAGE_SIZE = 20;
 
       <div class="cost-center-list">
         <header class="cost-center-list__header">
-          <h1>Cost Centers</h1>
-          <gl-button routerLink="/cost-centers/new">+ New Cost Center</gl-button>
+          <h1>{{ 'costCenters.list.title' | translate }}</h1>
+          <gl-button routerLink="/cost-centers/new">{{ 'costCenters.list.new' | translate }}</gl-button>
         </header>
 
         <div class="cost-center-list__filters">
           <gl-input
-            label="Search"
-            placeholder="Search by code or name..."
+            [label]="'common.search' | translate"
+            [placeholder]="'costCenters.list.searchPlaceholder' | translate"
             [ngModel]="search()"
             (ngModelChange)="onSearchChange($event)"
           />
 
           <label class="cost-center-list__field" for="cost-center-facility-filter">
-            Facility
+            {{ 'common.facility' | translate }}
             <p-select
               inputId="cost-center-facility-filter"
               [options]="facilityOptions()"
@@ -56,7 +58,7 @@ const PAGE_SIZE = 20;
               optionValue="value"
               [ngModel]="facilityId()"
               (ngModelChange)="onFacilityChange($event)"
-              placeholder="All facilities"
+              [placeholder]="'costCenters.list.allFacilities' | translate"
               [showClear]="true"
               fluid
             />
@@ -66,10 +68,10 @@ const PAGE_SIZE = 20;
         <p-table [value]="costCenters()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Code</th>
-              <th>Name</th>
-              <th>Facility</th>
-              <th>Status</th>
+              <th>{{ 'common.code' | translate }}</th>
+              <th>{{ 'common.name' | translate }}</th>
+              <th>{{ 'common.facility' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-cc>
@@ -77,19 +79,24 @@ const PAGE_SIZE = 20;
               <td class="cost-center-list__code">{{ cc.code }}</td>
               <td>{{ cc.name }}</td>
               <td>{{ cc.facilityName }}</td>
-              <td><p-tag [severity]="cc.isActive ? 'success' : 'secondary'" [value]="cc.isActive ? 'Active' : 'Inactive'" /></td>
+              <td>
+                <p-tag
+                  [severity]="cc.isActive ? 'success' : 'secondary'"
+                  [value]="(cc.isActive ? 'common.active' : 'common.inactive') | translate"
+                />
+              </td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="4" class="cost-center-list__loading">No cost centers found.</td></tr>
+            <tr><td colspan="4" class="cost-center-list__loading">{{ 'costCenters.list.noResults' | translate }}</td></tr>
           </ng-template>
         </p-table>
 
         @if (totalCount() > 0) {
           <div class="cost-center-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-            <span class="cost-center-list__pager-label">Page {{ pageNumber() }} of {{ totalPages() }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+            <span class="cost-center-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
           </div>
         }
       </div>
@@ -102,6 +109,7 @@ export class CostCenterListPage {
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly costCenters = signal<CostCenter[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
@@ -164,7 +172,7 @@ export class CostCenterListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load cost centers.');
+        this.toastService.error(this.translate.instant('costCenters.toast.loadFailed'));
         this.loading.set(false);
       },
     });

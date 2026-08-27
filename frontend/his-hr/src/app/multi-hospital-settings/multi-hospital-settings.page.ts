@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -17,7 +18,7 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
 @Component({
   selector: 'his-hr-multi-hospital-settings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,7 +26,7 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
       </div>
 
       <div class="master-data-page">
-        <h1>Multi-Hospital Settings</h1>
+        <h1>{{ 'multiHospitalSettings.title' | translate }}</h1>
 
         <div class="master-data-page__tabs" role="tablist">
           <button
@@ -36,7 +37,7 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
             [attr.aria-selected]="activeTab() === 'bankAccounts'"
             (click)="activeTab.set('bankAccounts')"
           >
-            Facility Bank Accounts
+            {{ 'multiHospitalSettings.tabs.bankAccounts' | translate }}
           </button>
           <button
             type="button"
@@ -46,7 +47,7 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
             [attr.aria-selected]="activeTab() === 'sequences'"
             (click)="activeTab.set('sequences')"
           >
-            Numbering Sequences
+            {{ 'multiHospitalSettings.tabs.sequences' | translate }}
           </button>
           <button
             type="button"
@@ -56,36 +57,38 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
             [attr.aria-selected]="activeTab() === 'eosPolicies'"
             (click)="activeTab.set('eosPolicies')"
           >
-            End-of-Service Policies
+            {{ 'multiHospitalSettings.tabs.eosPolicies' | translate }}
           </button>
         </div>
 
         @if (activeTab() === 'bankAccounts') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ editingBankAccountId() ? 'Edit Bank Account' : 'New Bank Account' }}</h2>
+              <h2 class="master-data-page__card-title">
+                {{ (editingBankAccountId() ? 'multiHospitalSettings.bankAccounts.editTitle' : 'multiHospitalSettings.bankAccounts.newTitle') | translate }}
+              </h2>
 
               <form [formGroup]="bankAccountForm" (ngSubmit)="saveBankAccount()" class="master-data-page__form">
                 <label class="master-data-page__field">
-                  Facility <span class="master-data-page__required" aria-hidden="true">*</span>
+                  {{ 'common.facility' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
                   <select class="master-data-page__select" formControlName="facilityId">
-                    <option [ngValue]="null">Select facility...</option>
+                    <option [ngValue]="null">{{ 'multiHospitalSettings.bankAccounts.selectFacility' | translate }}</option>
                     @for (facility of facilities(); track facility.id) {
                       <option [ngValue]="facility.id">{{ facility.name }}</option>
                     }
                   </select>
                 </label>
 
-                <gl-input label="Bank Name" formControlName="bankName" [required]="true" placeholder="e.g. National Bank" />
-                <gl-input label="Account Number" formControlName="accountNumber" [required]="true" placeholder="e.g. 1234567890" />
-                <gl-input label="IBAN" formControlName="iban" placeholder="e.g. EG380019000500000000263180002" />
+                <gl-input [label]="'multiHospitalSettings.bankAccounts.bankName' | translate" formControlName="bankName" [required]="true" placeholder="e.g. National Bank" />
+                <gl-input [label]="'multiHospitalSettings.bankAccounts.accountNumber' | translate" formControlName="accountNumber" [required]="true" placeholder="e.g. 1234567890" />
+                <gl-input [label]="'multiHospitalSettings.bankAccounts.iban' | translate" formControlName="iban" placeholder="e.g. EG380019000500000000263180002" />
 
                 <div class="master-data-page__form-actions">
                   @if (editingBankAccountId()) {
-                    <gl-button type="button" variant="secondary" (pressed)="cancelEditBankAccount()">Cancel</gl-button>
+                    <gl-button type="button" variant="secondary" (pressed)="cancelEditBankAccount()">{{ 'common.cancel' | translate }}</gl-button>
                   }
                   <gl-button [loading]="savingBankAccount()" [disabled]="bankAccountForm.invalid" (pressed)="saveBankAccount()">
-                    {{ editingBankAccountId() ? 'Update' : 'Create' }}
+                    {{ (editingBankAccountId() ? 'common.update' : 'common.create') | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -93,26 +96,26 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">Facility Bank Accounts</h2>
+                <h2 class="master-data-page__card-title">{{ 'multiHospitalSettings.bankAccounts.listTitle' | translate }}</h2>
                 <label class="master-data-page__toggle">
                   <input type="checkbox" [checked]="showInactiveBankAccounts()" (change)="toggleShowInactiveBankAccounts()" />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               @if (bankAccounts().length === 0) {
-                <p class="master-data-page__empty">No facility bank accounts yet.</p>
+                <p class="master-data-page__empty">{{ 'multiHospitalSettings.bankAccounts.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
                     <thead>
                       <tr>
-                        <th>Facility</th>
-                        <th>Bank Name</th>
-                        <th>Account Number</th>
-                        <th>IBAN</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
+                        <th>{{ 'common.facility' | translate }}</th>
+                        <th>{{ 'multiHospitalSettings.bankAccounts.bankName' | translate }}</th>
+                        <th>{{ 'multiHospitalSettings.bankAccounts.accountNumber' | translate }}</th>
+                        <th>{{ 'multiHospitalSettings.bankAccounts.iban' | translate }}</th>
+                        <th>{{ 'common.status' | translate }}</th>
+                        <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -122,10 +125,10 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
                           <td>{{ account.bankName }}</td>
                           <td class="master-data-page__code">{{ account.accountNumber }}</td>
                           <td>{{ account.iban || '—' }}</td>
-                          <td>{{ account.isActive ? 'Active' : 'Inactive' }}</td>
+                          <td>{{ (account.isActive ? 'common.active' : 'common.inactive') | translate }}</td>
                           <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
                             <gl-button variant="ghost" (pressed)="toggleBankAccountActive(account)">
-                              {{ account.isActive ? 'Deactivate' : 'Activate' }}
+                              {{ (account.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                             </gl-button>
                           </td>
                         </tr>
@@ -141,13 +144,13 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
         @if (activeTab() === 'sequences') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Numbering Sequence</h2>
+              <h2 class="master-data-page__card-title">{{ 'multiHospitalSettings.sequences.newTitle' | translate }}</h2>
 
               <form [formGroup]="sequenceForm" (ngSubmit)="createSequence()" class="master-data-page__form">
                 <label class="master-data-page__field">
-                  Facility
+                  {{ 'common.facility' | translate }}
                   <select class="master-data-page__select" formControlName="facilityId">
-                    <option [ngValue]="null">— All facilities (global) —</option>
+                    <option [ngValue]="null">{{ 'multiHospitalSettings.sequences.allFacilitiesGlobal' | translate }}</option>
                     @for (facility of facilities(); track facility.id) {
                       <option [ngValue]="facility.id">{{ facility.name }}</option>
                     }
@@ -155,21 +158,21 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
                 </label>
 
                 <label class="master-data-page__field">
-                  Sequence Type <span class="master-data-page__required" aria-hidden="true">*</span>
+                  {{ 'multiHospitalSettings.sequences.type' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
                   <select class="master-data-page__select" formControlName="sequenceType">
-                    @for (t of sequenceTypes; track t.value) {
+                    @for (t of sequenceTypes(); track t.value) {
                       <option [ngValue]="t.value">{{ t.label }}</option>
                     }
                   </select>
                 </label>
 
-                <gl-input label="Prefix" formControlName="prefix" [required]="true" placeholder="e.g. EMP-" />
-                <gl-input label="Padding" type="number" formControlName="padding" [required]="true" placeholder="5" />
-                <gl-input label="Starting Value" type="number" formControlName="startingValue" [required]="true" placeholder="1" />
+                <gl-input [label]="'multiHospitalSettings.sequences.prefix' | translate" formControlName="prefix" [required]="true" placeholder="e.g. EMP-" />
+                <gl-input [label]="'multiHospitalSettings.sequences.padding' | translate" type="number" formControlName="padding" [required]="true" placeholder="5" />
+                <gl-input [label]="'multiHospitalSettings.sequences.startingValue' | translate" type="number" formControlName="startingValue" [required]="true" placeholder="1" />
 
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="creatingSequence()" [disabled]="sequenceForm.invalid" (pressed)="createSequence()">
-                    Add Sequence
+                    {{ 'multiHospitalSettings.sequences.addButton' | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -177,41 +180,41 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">Numbering Sequences</h2>
+                <h2 class="master-data-page__card-title">{{ 'multiHospitalSettings.sequences.listTitle' | translate }}</h2>
                 <label class="master-data-page__toggle">
                   <input type="checkbox" [checked]="showInactiveSequences()" (change)="toggleShowInactiveSequences()" />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               @if (sequences().length === 0) {
-                <p class="master-data-page__empty">No numbering sequences yet.</p>
+                <p class="master-data-page__empty">{{ 'multiHospitalSettings.sequences.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
                     <thead>
                       <tr>
-                        <th>Facility</th>
-                        <th>Type</th>
-                        <th>Prefix</th>
-                        <th>Next Value</th>
-                        <th>Padding</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
+                        <th>{{ 'common.facility' | translate }}</th>
+                        <th>{{ 'common.type' | translate }}</th>
+                        <th>{{ 'multiHospitalSettings.sequences.prefix' | translate }}</th>
+                        <th>{{ 'multiHospitalSettings.sequences.columnNextValue' | translate }}</th>
+                        <th>{{ 'multiHospitalSettings.sequences.padding' | translate }}</th>
+                        <th>{{ 'common.status' | translate }}</th>
+                        <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                       </tr>
                     </thead>
                     <tbody>
                       @for (sequence of sequences(); track sequence.id) {
                         <tr>
-                          <td>{{ sequence.facilityName ?? 'All facilities' }}</td>
+                          <td>{{ sequence.facilityName ?? ('multiHospitalSettings.sequences.allFacilities' | translate) }}</td>
                           <td>{{ sequenceTypeLabel(sequence.sequenceType) }}</td>
                           <td class="master-data-page__code">{{ sequence.prefix }}</td>
                           <td>{{ sequence.nextValue }}</td>
                           <td>{{ sequence.padding }}</td>
-                          <td>{{ sequence.isActive ? 'Active' : 'Inactive' }}</td>
+                          <td>{{ (sequence.isActive ? 'common.active' : 'common.inactive') | translate }}</td>
                           <td class="master-data-page__actions-col">
                             <gl-button variant="ghost" (pressed)="toggleSequenceActive(sequence)">
-                              {{ sequence.isActive ? 'Deactivate' : 'Activate' }}
+                              {{ (sequence.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                             </gl-button>
                           </td>
                         </tr>
@@ -227,27 +230,29 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
         @if (activeTab() === 'eosPolicies') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ editingEosPolicyId() ? 'Edit End-of-Service Policy' : 'New End-of-Service Policy' }}</h2>
+              <h2 class="master-data-page__card-title">
+                {{ (editingEosPolicyId() ? 'multiHospitalSettings.eosPolicies.editTitle' : 'multiHospitalSettings.eosPolicies.newTitle') | translate }}
+              </h2>
 
               <form [formGroup]="eosPolicyForm" (ngSubmit)="saveEosPolicy()" class="master-data-page__form">
                 <label class="master-data-page__field">
-                  Facility
+                  {{ 'common.facility' | translate }}
                   <select class="master-data-page__select" formControlName="facilityId">
-                    <option [ngValue]="null">— All facilities (global) —</option>
+                    <option [ngValue]="null">{{ 'multiHospitalSettings.eosPolicies.allFacilitiesGlobal' | translate }}</option>
                     @for (facility of facilities(); track facility.id) {
                       <option [ngValue]="facility.id">{{ facility.name }}</option>
                     }
                   </select>
                 </label>
 
-                <gl-input label="Days Per Year" type="number" formControlName="daysPerYear" [required]="true" placeholder="e.g. 30" />
+                <gl-input [label]="'multiHospitalSettings.eosPolicies.daysPerYear' | translate" type="number" formControlName="daysPerYear" [required]="true" placeholder="e.g. 30" />
 
                 <div class="master-data-page__form-actions">
                   @if (editingEosPolicyId()) {
-                    <gl-button type="button" variant="secondary" (pressed)="cancelEditEosPolicy()">Cancel</gl-button>
+                    <gl-button type="button" variant="secondary" (pressed)="cancelEditEosPolicy()">{{ 'common.cancel' | translate }}</gl-button>
                   }
                   <gl-button [loading]="savingEosPolicy()" [disabled]="eosPolicyForm.invalid" (pressed)="saveEosPolicy()">
-                    {{ editingEosPolicyId() ? 'Update' : 'Create' }}
+                    {{ (editingEosPolicyId() ? 'common.update' : 'common.create') | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -255,35 +260,35 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">End-of-Service Policies</h2>
+                <h2 class="master-data-page__card-title">{{ 'multiHospitalSettings.eosPolicies.listTitle' | translate }}</h2>
                 <label class="master-data-page__toggle">
                   <input type="checkbox" [checked]="showInactiveEosPolicies()" (change)="toggleShowInactiveEosPolicies()" />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               @if (eosPolicies().length === 0) {
-                <p class="master-data-page__empty">No end-of-service policies yet.</p>
+                <p class="master-data-page__empty">{{ 'multiHospitalSettings.eosPolicies.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
                     <thead>
                       <tr>
-                        <th>Facility</th>
-                        <th>Days / Year</th>
-                        <th>Status</th>
-                        <th class="master-data-page__actions-col">Actions</th>
+                        <th>{{ 'common.facility' | translate }}</th>
+                        <th>{{ 'multiHospitalSettings.eosPolicies.columnDaysPerYear' | translate }}</th>
+                        <th>{{ 'common.status' | translate }}</th>
+                        <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                       </tr>
                     </thead>
                     <tbody>
                       @for (policy of eosPolicies(); track policy.id) {
                         <tr (click)="editEosPolicy(policy)" class="master-data-page__row">
-                          <td>{{ policy.facilityName ?? 'All facilities' }}</td>
+                          <td>{{ policy.facilityName ?? ('multiHospitalSettings.eosPolicies.allFacilities' | translate) }}</td>
                           <td>{{ policy.daysPerYear }}</td>
-                          <td>{{ policy.isActive ? 'Active' : 'Inactive' }}</td>
+                          <td>{{ (policy.isActive ? 'common.active' : 'common.inactive') | translate }}</td>
                           <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
                             <gl-button variant="ghost" (pressed)="toggleEosPolicyActive(policy)">
-                              {{ policy.isActive ? 'Deactivate' : 'Activate' }}
+                              {{ (policy.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                             </gl-button>
                           </td>
                         </tr>
@@ -307,8 +312,15 @@ export class MultiHospitalSettingsPage {
   private readonly endOfServicePolicyService = inject(EndOfServicePolicyService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly sequenceTypes = NUMBERING_SEQUENCE_TYPES;
+  protected readonly sequenceTypes = computed(() => {
+    this.translate.currentLang();
+    return NUMBERING_SEQUENCE_TYPES.map((t) => ({
+      value: t.value,
+      label: this.translate.instant(`multiHospitalSettings.sequences.types.${t.translationKey}`),
+    }));
+  });
   protected readonly activeTab = signal<SettingsTab>('bankAccounts');
   protected readonly facilities = signal<Facility[]>([]);
 
@@ -354,7 +366,7 @@ export class MultiHospitalSettingsPage {
   }
 
   protected sequenceTypeLabel(value: number): string {
-    return this.sequenceTypes.find((t) => t.value === value)?.label ?? String(value);
+    return this.sequenceTypes().find((t) => t.value === value)?.label ?? String(value);
   }
 
   // --- Facility Bank Accounts ---
@@ -386,10 +398,12 @@ export class MultiHospitalSettingsPage {
 
     this.facilityBankAccountService.setActive(account.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Bank account activated.' : 'Bank account deactivated.');
+        this.toastService.success(
+          this.translate.instant(nextActive ? 'multiHospitalSettings.bankAccounts.toast.activated' : 'multiHospitalSettings.bankAccounts.toast.deactivated'),
+        );
         this.loadBankAccounts();
       },
-      error: () => this.toastService.error('Failed to update bank account status.'),
+      error: () => this.toastService.error(this.translate.instant('multiHospitalSettings.bankAccounts.toast.updateStatusFailed')),
     });
   }
 
@@ -426,13 +440,15 @@ export class MultiHospitalSettingsPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(editingId ? 'Bank account updated.' : 'Bank account created.');
+        this.toastService.success(
+          this.translate.instant(editingId ? 'multiHospitalSettings.bankAccounts.toast.updated' : 'multiHospitalSettings.bankAccounts.toast.created'),
+        );
         this.savingBankAccount.set(false);
         this.cancelEditBankAccount();
         this.loadBankAccounts();
       },
       error: () => {
-        this.toastService.error('Failed to save bank account.');
+        this.toastService.error(this.translate.instant('multiHospitalSettings.bankAccounts.toast.saveFailed'));
         this.savingBankAccount.set(false);
       },
     });
@@ -456,10 +472,12 @@ export class MultiHospitalSettingsPage {
 
     this.numberingSequenceService.setActive(sequence.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Numbering sequence activated.' : 'Numbering sequence deactivated.');
+        this.toastService.success(
+          this.translate.instant(nextActive ? 'multiHospitalSettings.sequences.toast.activated' : 'multiHospitalSettings.sequences.toast.deactivated'),
+        );
         this.loadSequences();
       },
-      error: () => this.toastService.error('Failed to update numbering sequence status.'),
+      error: () => this.toastService.error(this.translate.instant('multiHospitalSettings.sequences.toast.updateStatusFailed')),
     });
   }
 
@@ -484,13 +502,13 @@ export class MultiHospitalSettingsPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Numbering sequence created.');
+          this.toastService.success(this.translate.instant('multiHospitalSettings.sequences.toast.created'));
           this.sequenceForm.reset({ facilityId: null, sequenceType: 0, padding: 4, startingValue: 1 });
           this.creatingSequence.set(false);
           this.loadSequences();
         },
         error: () => {
-          this.toastService.error('Failed to create numbering sequence.');
+          this.toastService.error(this.translate.instant('multiHospitalSettings.sequences.toast.createFailed'));
           this.creatingSequence.set(false);
         },
       });
@@ -529,10 +547,12 @@ export class MultiHospitalSettingsPage {
 
     this.endOfServicePolicyService.setActive(policy.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Policy activated.' : 'Policy deactivated.');
+        this.toastService.success(
+          this.translate.instant(nextActive ? 'multiHospitalSettings.eosPolicies.toast.activated' : 'multiHospitalSettings.eosPolicies.toast.deactivated'),
+        );
         this.loadEosPolicies();
       },
-      error: () => this.toastService.error('Failed to update policy status.'),
+      error: () => this.toastService.error(this.translate.instant('multiHospitalSettings.eosPolicies.toast.updateStatusFailed')),
     });
   }
 
@@ -554,13 +574,13 @@ export class MultiHospitalSettingsPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(editingId ? 'Policy updated.' : 'Policy created.');
+        this.toastService.success(this.translate.instant(editingId ? 'multiHospitalSettings.eosPolicies.toast.updated' : 'multiHospitalSettings.eosPolicies.toast.created'));
         this.savingEosPolicy.set(false);
         this.cancelEditEosPolicy();
         this.loadEosPolicies();
       },
       error: () => {
-        this.toastService.error('Failed to save policy.');
+        this.toastService.error(this.translate.instant('multiHospitalSettings.eosPolicies.toast.saveFailed'));
         this.savingEosPolicy.set(false);
       },
     });
