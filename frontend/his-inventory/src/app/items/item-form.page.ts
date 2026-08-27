@@ -158,6 +158,11 @@ import { ItemService } from './item.service';
                 <p-checkbox inputId="item-form-expiry-tracking" formControlName="expiryTrackingRequired" [binary]="true" />
                 {{ 'items.form.expiryTrackingLabel' | translate }}
               </label>
+
+              <label class="item-form__checkbox" for="item-form-serial-tracking">
+                <p-checkbox inputId="item-form-serial-tracking" formControlName="serialTrackingRequired" [binary]="true" />
+                {{ 'items.form.serialTrackingLabel' | translate }}
+              </label>
             </div>
 
             <div class="item-form__section-title">{{ 'items.form.sectionReorderPoint' | translate }}</div>
@@ -257,6 +262,7 @@ export class ItemFormPage {
     categoryId: [null as string | null, Validators.required],
     baseUomId: [null as string | null, Validators.required],
     lotTrackingRequired: [false],
+    serialTrackingRequired: [false],
     expiryTrackingRequired: [false],
     minQuantity: [null as number | null, [Validators.min(0)]],
     unitsPerCarton: [null as number | null, [Validators.min(0.01)]],
@@ -288,6 +294,7 @@ export class ItemFormPage {
           categoryId: item.categoryId,
           baseUomId: item.baseUomId,
           lotTrackingRequired: item.lotTrackingRequired,
+          serialTrackingRequired: item.serialTrackingRequired,
           expiryTrackingRequired: item.expiryTrackingRequired,
           minQuantity: item.minQuantity,
           unitsPerCarton: item.unitsPerCarton,
@@ -351,6 +358,8 @@ export class ItemFormPage {
           description: value.description || null,
           barcode: value.barcode || null,
           lotTrackingRequired: value.lotTrackingRequired,
+          serialTrackingRequired: value.serialTrackingRequired,
+          manufacturerId: null,
           expiryTrackingRequired: value.expiryTrackingRequired,
           minQuantity: value.minQuantity,
           unitsPerCarton: value.unitsPerCarton,
@@ -365,6 +374,8 @@ export class ItemFormPage {
             description: value.description || null,
             barcode: value.barcode || null,
             lotTrackingRequired: value.lotTrackingRequired,
+            serialTrackingRequired: value.serialTrackingRequired,
+            manufacturerId: null,
             expiryTrackingRequired: value.expiryTrackingRequired,
             minQuantity: value.minQuantity,
             unitsPerCarton: value.unitsPerCarton,

@@ -422,7 +422,8 @@
       "updatedToast": "Item updated.",
       "createdToast": "Item created.",
       "tagsSaveError": "Item saved, but updating its tags failed. Please retry from the edit screen.",
-      "saveError": "Failed to save item."
+      "saveError": "Failed to save item.",
+      "serialTrackingLabel": "Serial-number tracked"
     }
   },
   "nav": {
@@ -442,7 +443,8 @@
     "stockValuation": "Stock Valuation",
     "ledger": "Ledger",
     "activityLog": "Activity Log",
-    "integration": "Integration Diagnostics"
+    "integration": "Integration Diagnostics",
+    "manufacturers": "Manufacturers"
   },
   "goodsReceipts": {
     "list": {
@@ -837,5 +839,22 @@
     "Shelf": "Shelf",
     "Bin": "Bin",
     "Logical": "Logical"
+  },
+  "manufacturers": {
+    "title": "Manufacturers",
+    "subtitle": "Manufacturer and brand records used by items and stock lots.",
+    "newButton": "New Manufacturer",
+    "editManufacturer": "Edit Manufacturer",
+    "country": "Country",
+    "addManufacturer": "Add Manufacturer",
+    "searchPlaceholder": "Search manufacturers...",
+    "createdToast": "Manufacturer created.",
+    "updatedToast": "Manufacturer updated.",
+    "createError": "Failed to create the manufacturer.",
+    "updateError": "Failed to update the manufacturer.",
+    "loadError": "Failed to load manufacturers.",
+    "deactivatedToast": "Manufacturer deactivated.",
+    "activatedToast": "Manufacturer activated.",
+    "statusUpdateError": "Failed to update the manufacturer status."
   }
 }

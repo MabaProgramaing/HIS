@@ -8,6 +8,7 @@ using GreenLand.Application.Features.Inventory.Items.Commands.UpdateItem;
 using GreenLand.Application.Features.Inventory.Items.Queries.GetItemByBarcode;
 using GreenLand.Application.Features.Inventory.Items.Queries.GetItemById;
 using GreenLand.Application.Features.Inventory.Items.Queries.ListItems;
+using GreenLand.Application.Features.Inventory.StockLots;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -130,6 +131,24 @@ public sealed class ItemsController(ISender sender) : ControllerBase
     public async Task<IActionResult> RemoveTag(Guid id, Guid tagId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new RemoveItemTagCommand(id, tagId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Lists this item's stock lots/batches with on-hand quantity, expiry and manufacturer.</summary>
+    [HttpGet("{id:guid}/stock-lots")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListStockLots(Guid id, [FromQuery] bool includeEmpty, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListItemStockLotsQuery(id, includeEmpty), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Lists this item's serial-controlled units with their current status and location.</summary>
+    [HttpGet("{id:guid}/stock-serials")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListStockSerials(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListItemStockSerialsQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 }

@@ -1,6 +1,27 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 46: storage-location hierarchy + facility scope + location types)_
+_Last updated: 2026-08-27 (Phase 47: StockLot/Batch + StockSerial + Manufacturer as first-class entities)_
+
+- **P47 (2026-08-27): StockLot/Batch + StockSerial + Manufacturer (spec §7.1, §35).** The bare
+  `InventoryTransaction.LotNumber` string becomes a real `StockLot` entity — item, lot number
+  (unique per item), expiry, manufacturing date, manufacturer, country of origin, source supplier +
+  GRN, recall-block flag. New `StockSerial` (item, serial number unique per item, status, current
+  warehouse/location) for implant/device tracking. New `Manufacturer` master (code/name/arabic/
+  country) with full CRUD (`ManufacturerFeature.cs` — single-file feature) + controller + frontend
+  Manufacturers page (nav-wired, Arabic). `Item` gained `SerialTrackingRequired` + `ManufacturerId`
+  (wired through create/update commands + DTO + item form serial-tracking checkbox).
+  `InventoryTransaction` gained nullable `StockLotId`/`StockSerialId`. New shared `StockLotResolver`
+  — every inbound lotted movement (generic post + goods receipt) resolves-or-creates the lot and
+  links the transaction; a second receipt for the same lot number reuses and enriches it. New
+  `ListItemStockLotsQuery` (on-hand per lot, expiry-ordered) + `ListItemStockSerialsQuery` +
+  `/inventory/items/{id}/stock-lots` and `/stock-serials` endpoints. Permissions
+  `inventory:manufacturers:read|write`, `inventory:stock-lots:read`.
+  `AddStockLotsSerialsAndManufacturers` migration (3 tables + 4 columns, additive, read-back-verified,
+  no drift). Tests: lotted receipt creates the lot and links the transaction, second movement reuses
+  the lot, `ListItemStockLots` reports per-lot balance nearest-expiry-first. Inventory backend 144
+  domain + 366 application green 3× consecutive; full suite 603 + 657. Frontend build/lint/test +
+  i18n parity green.
+
 
 - **P46 (2026-08-27): Storage-location hierarchy + facility scope + location types (spec §8).**
   The flat `WarehouseLocation` (just code/name/active) gained the Facility → Warehouse → Zone → Rack

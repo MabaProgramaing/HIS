@@ -62,6 +62,12 @@ public interface IApplicationDbContext
 
     DbSet<CycleCountLine> CycleCountLines { get; }
 
+    DbSet<Manufacturer> Manufacturers { get; }
+
+    DbSet<StockLot> StockLots { get; }
+
+    DbSet<StockSerial> StockSerials { get; }
+
     DbSet<ExternalProcessReference> ExternalProcessReferences { get; }
 
     DbSet<OutboxMessage> OutboxMessages { get; }

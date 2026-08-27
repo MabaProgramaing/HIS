@@ -422,7 +422,8 @@
       "updatedToast": "تم تحديث الصنف.",
       "createdToast": "تم إنشاء الصنف.",
       "tagsSaveError": "تم حفظ الصنف، لكن فشل تحديث وسومه. يرجى إعادة المحاولة من شاشة التعديل.",
-      "saveError": "فشل حفظ الصنف."
+      "saveError": "فشل حفظ الصنف.",
+      "serialTrackingLabel": "متتبع برقم تسلسلي"
     }
   },
   "nav": {
@@ -442,7 +443,8 @@
     "stockValuation": "تقييم المخزون",
     "ledger": "دفتر الأستاذ",
     "activityLog": "سجل النشاط",
-    "integration": "تشخيص التكامل"
+    "integration": "تشخيص التكامل",
+    "manufacturers": "الشركات المصنّعة"
   },
   "goodsReceipts": {
     "list": {
@@ -837,5 +839,22 @@
     "Shelf": "رف",
     "Bin": "صندوق",
     "Logical": "منطقي"
+  },
+  "manufacturers": {
+    "title": "الشركات المصنّعة",
+    "subtitle": "سجلات الشركات المصنّعة والعلامات التجارية المستخدمة في الأصناف ودفعات المخزون.",
+    "newButton": "شركة مصنّعة جديدة",
+    "editManufacturer": "تعديل الشركة المصنّعة",
+    "country": "الدولة",
+    "addManufacturer": "إضافة شركة مصنّعة",
+    "searchPlaceholder": "ابحث عن الشركات المصنّعة...",
+    "createdToast": "تم إنشاء الشركة المصنّعة.",
+    "updatedToast": "تم تحديث الشركة المصنّعة.",
+    "createError": "تعذّر إنشاء الشركة المصنّعة.",
+    "updateError": "تعذّر تحديث الشركة المصنّعة.",
+    "loadError": "تعذّر تحميل الشركات المصنّعة.",
+    "deactivatedToast": "تم إلغاء تفعيل الشركة المصنّعة.",
+    "activatedToast": "تم تفعيل الشركة المصنّعة.",
+    "statusUpdateError": "تعذّر تحديث حالة الشركة المصنّعة."
   }
 }

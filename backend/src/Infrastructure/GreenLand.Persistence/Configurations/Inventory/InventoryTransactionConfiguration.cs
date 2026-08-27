@@ -19,6 +19,8 @@ public sealed class InventoryTransactionConfiguration : IEntityTypeConfiguration
         builder.Property(t => t.ReferenceNumber).HasMaxLength(64);
         builder.Property(t => t.ReasonCode).HasMaxLength(64);
         builder.Property(t => t.LotNumber).HasMaxLength(100);
+        builder.Property(t => t.StockLotId);
+        builder.Property(t => t.StockSerialId);
         builder.Property(t => t.ExpiryDate);
 
         builder.Property(t => t.CreatedAt).IsRequired();
@@ -35,5 +37,7 @@ public sealed class InventoryTransactionConfiguration : IEntityTypeConfiguration
         builder.HasIndex(t => new { t.ItemId, t.WarehouseId });
         builder.HasIndex(t => t.CreatedAt);
         builder.HasIndex(t => t.DestinationWarehouseId);
+        builder.HasIndex(t => t.StockLotId);
+        builder.HasIndex(t => t.StockSerialId);
     }
 }

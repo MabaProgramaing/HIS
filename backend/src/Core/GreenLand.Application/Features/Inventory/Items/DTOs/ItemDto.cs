@@ -16,6 +16,8 @@ public sealed record ItemDto(
     string BaseUomCode,
     bool LotTrackingRequired,
     bool ExpiryTrackingRequired,
+    bool SerialTrackingRequired,
+    Guid? ManufacturerId,
     decimal? MinQuantity,
     decimal? UnitsPerCarton,
     bool IsActive,

@@ -29,6 +29,8 @@ public static class ItemDtoProjection
                 u.Code,
                 x.i.LotTrackingRequired,
                 x.i.ExpiryTrackingRequired,
+                x.i.SerialTrackingRequired,
+                x.i.ManufacturerId,
                 x.i.MinQuantity,
                 x.i.UnitsPerCarton,
                 x.i.IsActive,

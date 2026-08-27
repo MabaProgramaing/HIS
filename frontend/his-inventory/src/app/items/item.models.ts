@@ -18,6 +18,8 @@ export interface Item {
   baseUomCode: string;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
+  serialTrackingRequired: boolean;
+  manufacturerId: string | null;
   minQuantity: number | null;
   unitsPerCarton: number | null;
   isActive: boolean;
@@ -58,6 +60,8 @@ export interface CreateItemRequest {
   barcode: string | null;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
+  serialTrackingRequired: boolean;
+  manufacturerId: string | null;
   minQuantity: number | null;
   unitsPerCarton: number | null;
 }
@@ -72,6 +76,8 @@ export interface UpdateItemRequest {
   barcode: string | null;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
+  serialTrackingRequired: boolean;
+  manufacturerId: string | null;
   minQuantity: number | null;
   unitsPerCarton: number | null;
 }

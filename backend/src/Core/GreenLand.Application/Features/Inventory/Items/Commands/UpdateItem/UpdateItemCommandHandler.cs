@@ -50,7 +50,9 @@ public sealed class UpdateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
             request.ExpiryTrackingRequired,
             request.MinQuantity,
             request.Barcode,
-            request.UnitsPerCarton);
+            request.UnitsPerCarton,
+            request.SerialTrackingRequired);
+        item.SetManufacturer(request.ManufacturerId);
 
         repository.Update(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);

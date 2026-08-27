@@ -14,7 +14,9 @@ public sealed record CreateItemCommand(
     bool ExpiryTrackingRequired,
     decimal? MinQuantity,
     string? Barcode,
-    decimal? UnitsPerCarton = null) : ICommand<Result<Guid>>, IRequirePermission
+    decimal? UnitsPerCarton = null,
+    bool SerialTrackingRequired = false,
+    Guid? ManufacturerId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "inventory:items:write";
 }

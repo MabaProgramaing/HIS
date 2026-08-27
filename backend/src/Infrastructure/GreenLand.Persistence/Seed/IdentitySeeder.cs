@@ -281,7 +281,10 @@ public static class IdentitySeeder
         ("inventory:cycle-counts:write", "Create and manage the cycle counting workflow."),
         ("inventory:issues:read", "View the issue/consumption history report."),
         ("inventory:dashboard:read", "View inventory dashboard analytics (top consumed items, consumption trend, stock movement by warehouse)."),
-        ("inventory:integration:read", "View the integration diagnostics: outbox backlog, failed events, and external process references.")
+        ("inventory:integration:read", "View the integration diagnostics: outbox backlog, failed events, and external process references."),
+        ("inventory:manufacturers:read", "View manufacturers."),
+        ("inventory:manufacturers:write", "Create, update, and retire manufacturers."),
+        ("inventory:stock-lots:read", "View stock lots/batches and serial-controlled units.")
     ];
 
     private static readonly (string Code, string Description)[] AuditLogPermissions =

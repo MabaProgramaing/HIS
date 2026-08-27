@@ -123,6 +123,10 @@ export const appRoutes: Route[] = [
         loadComponent: () =>
           import('./integration/integration-diagnostics.page').then((m) => m.IntegrationDiagnosticsPage),
       },
+      {
+        path: 'manufacturers',
+        loadComponent: () => import('./manufacturers/manufacturer-list.page').then((m) => m.ManufacturerListPage),
+      },
     ],
   },
 ];

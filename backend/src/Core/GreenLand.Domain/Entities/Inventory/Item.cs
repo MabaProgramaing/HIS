@@ -22,6 +22,12 @@ public sealed class Item : AuditableEntity
 
     public bool ExpiryTrackingRequired { get; private set; }
 
+    /// <summary>Every unit is tracked by a unique serial number — implants, high-value devices (spec §7.1, §35).</summary>
+    public bool SerialTrackingRequired { get; private set; }
+
+    /// <summary>Manufacturer/brand reference (spec §7.1). Set via <see cref="SetManufacturer"/>.</summary>
+    public Guid? ManufacturerId { get; private set; }
+
     public decimal? MinQuantity { get; private set; }
 
     /// <summary>
@@ -58,7 +64,8 @@ public sealed class Item : AuditableEntity
         bool expiryTrackingRequired = false,
         decimal? minQuantity = null,
         string? barcode = null,
-        decimal? unitsPerCarton = null)
+        decimal? unitsPerCarton = null,
+        bool serialTrackingRequired = false)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Item code is required.", nameof(code));
@@ -89,6 +96,7 @@ public sealed class Item : AuditableEntity
             BaseUomId = baseUomId,
             LotTrackingRequired = lotTrackingRequired,
             ExpiryTrackingRequired = expiryTrackingRequired,
+            SerialTrackingRequired = serialTrackingRequired,
             MinQuantity = minQuantity,
             UnitsPerCarton = unitsPerCarton,
             IsActive = true
@@ -105,7 +113,8 @@ public sealed class Item : AuditableEntity
         bool expiryTrackingRequired,
         decimal? minQuantity,
         string? barcode,
-        decimal? unitsPerCarton)
+        decimal? unitsPerCarton,
+        bool serialTrackingRequired = false)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Item name is required.", nameof(name));
@@ -130,9 +139,12 @@ public sealed class Item : AuditableEntity
         Barcode = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim();
         LotTrackingRequired = lotTrackingRequired;
         ExpiryTrackingRequired = expiryTrackingRequired;
+        SerialTrackingRequired = serialTrackingRequired;
         MinQuantity = minQuantity;
         UnitsPerCarton = unitsPerCarton;
     }
+
+    public void SetManufacturer(Guid? manufacturerId) => ManufacturerId = manufacturerId;
 
     public void Deactivate() => IsActive = false;
 

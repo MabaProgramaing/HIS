@@ -35,8 +35,14 @@ public sealed class InventoryTransaction : AuditableEntity
 
     public Guid? ReversalOfTransactionId { get; private set; }
 
-    /// <summary>Lot/batch number this transaction's quantity belongs to. Captured, not yet used for FEFO picking.</summary>
+    /// <summary>Lot/batch number this transaction's quantity belongs to (denormalized for display/search).</summary>
     public string? LotNumber { get; private set; }
+
+    /// <summary>The <see cref="StockLot"/> this movement's quantity belongs to (spec §35). Nullable for non-lot items and legacy rows.</summary>
+    public Guid? StockLotId { get; private set; }
+
+    /// <summary>The <see cref="StockSerial"/> this movement concerns, for serial-controlled items.</summary>
+    public Guid? StockSerialId { get; private set; }
 
     public DateOnly? ExpiryDate { get; private set; }
 
@@ -55,7 +61,9 @@ public sealed class InventoryTransaction : AuditableEntity
         Guid? reversalOfTransactionId = null,
         string? lotNumber = null,
         DateOnly? expiryDate = null,
-        Guid? destinationWarehouseId = null)
+        Guid? destinationWarehouseId = null,
+        Guid? stockLotId = null,
+        Guid? stockSerialId = null)
     {
         if (itemId == Guid.Empty)
             throw new ArgumentException("Item is required.", nameof(itemId));
@@ -77,6 +85,8 @@ public sealed class InventoryTransaction : AuditableEntity
             ReasonCode = string.IsNullOrWhiteSpace(reasonCode) ? null : reasonCode.Trim(),
             ReversalOfTransactionId = reversalOfTransactionId,
             LotNumber = string.IsNullOrWhiteSpace(lotNumber) ? null : lotNumber.Trim(),
+            StockLotId = stockLotId,
+            StockSerialId = stockSerialId,
             ExpiryDate = expiryDate,
             DestinationWarehouseId = destinationWarehouseId
         };
