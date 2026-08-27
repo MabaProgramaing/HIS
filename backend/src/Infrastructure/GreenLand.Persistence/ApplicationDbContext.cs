@@ -393,6 +393,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WorkflowTimer> WorkflowTimers => Set<WorkflowTimer>();
 
+    public DbSet<WorkflowTaskComment> WorkflowTaskComments => Set<WorkflowTaskComment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

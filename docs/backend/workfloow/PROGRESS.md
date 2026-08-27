@@ -29,6 +29,25 @@ Shipped the module-agnostic core in one vertical slice:
   instance; rejection terminal; stale double-decision conflict; non-assignee forbidden; condition
   routing both branches; unpublished definition fails). Full suite: 601 domain + 609 application, green.
 
-Next phases: P2 tasks/approvals depth (All/Quorum, claim/reassign/comments, DirectManager and
-DepartmentHead resolvers), P3 delegation/SLA/escalation + timer hosted service, P4 notification
+## 2026-08-27 — Phase 2: Approval policies & task collaboration (backend)
+
+- **Policies (spec §18)**: Approval steps now take `"policy": "Any" | "All" | "Quorum"`
+  (+ `quorumCount`). Aggregation happens inside the decision transaction over all sibling tasks;
+  quorum rejects as soon as it is arithmetically unreachable. Sibling tasks are cancelled only when
+  the step reaches an outcome.
+- **ContextUser resolver**: assignee/recipient resolved from a user id the source module supplies
+  in the start context (`contextKey`) — the spec's "Entity Owner" pattern. Chosen deliberately over
+  a platform-side DirectManager resolver because HR's Employee has no AppUser link; the owning
+  module computes the manager identity and passes it, keeping the engine out of module org tables
+  (SWF-GOV-003). Revisit if an Employee↔AppUser link ever lands.
+- **SoD (SWF-SOD-001/003)**: `"disallowSelfApproval": true` excludes the requester at resolution
+  time (fails safe if nobody remains), blocks them again at decision time, and reassignment to the
+  requester is refused.
+- **Collaboration**: task claim, supervisory reassign (permission `workflow:tasks:reassign`,
+  mandatory reason, audited from→to, notifies the new assignee), and append-only task comments
+  (add/list). Migration `AddWorkflowTaskCollaboration`.
+- **Tests**: +8 (All approves/rejects, Quorum reaches/unreachable, ContextUser, SoD exclusion,
+  reassign-to-requester blocked, reassign happy path). Full suite green (601 + 617).
+
+Next phases: P3 delegation/SLA/escalation + timer hosted service, P4 notification
 templates/channels, P5 `his-workflow` frontend app, P6 HR leave onboarding.

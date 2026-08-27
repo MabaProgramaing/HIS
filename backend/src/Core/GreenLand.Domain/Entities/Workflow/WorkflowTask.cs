@@ -137,4 +137,17 @@ public sealed class WorkflowTask : AuditableEntity
         Status = WorkflowTaskStatus.Cancelled;
         CompletedAt = cancelledAt;
     }
+
+    public void Reassign(Guid newAssigneeId)
+    {
+        if (!IsActionable)
+            throw new InvalidOperationException("This task has already been completed or closed.");
+
+        if (newAssigneeId == Guid.Empty)
+            throw new ArgumentException("New assignee is required.", nameof(newAssigneeId));
+
+        AssigneeId = newAssigneeId;
+        Status = WorkflowTaskStatus.Assigned;
+        ClaimedAt = null;
+    }
 }

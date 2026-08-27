@@ -389,5 +389,7 @@ public interface IApplicationDbContext
 
     DbSet<WorkflowTimer> WorkflowTimers { get; }
 
+    DbSet<WorkflowTaskComment> WorkflowTaskComments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

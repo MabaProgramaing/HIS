@@ -18,6 +18,9 @@ public sealed record WorkflowGraphStep(
     WorkflowAssigneeSpec? Assignee,
     string? TaskTitle,
     WorkflowTaskPriority Priority,
+    WorkflowApprovalPolicy Policy,
+    int? QuorumCount,
+    bool DisallowSelfApproval,
     int? SlaHours,
     string? OnReject,
     WorkflowConditionSpec? Condition,
@@ -28,8 +31,13 @@ public sealed record WorkflowGraphStep(
     string? NotificationBody,
     string? Outcome);
 
-/// <summary>Approver/recipient resolution rule (spec §17). Resolvers: SpecificUser, Role, Initiator.</summary>
-public sealed record WorkflowAssigneeSpec(string Resolver, Guid? UserId, string? RoleName);
+/// <summary>
+/// Approver/recipient resolution rule (spec §17). Resolvers: SpecificUser, Role, Initiator, and
+/// ContextUser — a user id supplied by the source module in the start context under
+/// <paramref name="ContextKey"/> (the spec's "Entity Owner" pattern), keeping the platform out of
+/// module org tables.
+/// </summary>
+public sealed record WorkflowAssigneeSpec(string Resolver, Guid? UserId, string? RoleName, string? ContextKey);
 
 /// <summary>Deterministic routing rule over context keys (spec §14). Ops: Eq, Ne, Gt, Ge, Lt, Le.</summary>
 public sealed record WorkflowConditionSpec(string Left, string Op, string Right);
@@ -39,8 +47,9 @@ public static class WorkflowResolverTypes
     public const string SpecificUser = "SpecificUser";
     public const string Role = "Role";
     public const string Initiator = "Initiator";
+    public const string ContextUser = "ContextUser";
 
-    public static readonly IReadOnlyList<string> All = [SpecificUser, Role, Initiator];
+    public static readonly IReadOnlyList<string> All = [SpecificUser, Role, Initiator, ContextUser];
 }
 
 public static class WorkflowConditionOps

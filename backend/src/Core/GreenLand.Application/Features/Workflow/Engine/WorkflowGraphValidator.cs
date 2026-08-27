@@ -65,6 +65,15 @@ public static class WorkflowGraphValidator
 
                 if (step.SlaHours is < 1)
                     errors.Add($"Step '{step.Key}': slaHours must be positive.");
+
+                if (step.Type == WorkflowStepType.HumanTask && step.Policy != WorkflowApprovalPolicy.Any)
+                    errors.Add($"Step '{step.Key}': approval policies apply only to Approval steps.");
+
+                if (step.Policy == WorkflowApprovalPolicy.Quorum && step.QuorumCount is null or < 1)
+                    errors.Add($"Step '{step.Key}': a Quorum policy requires a positive quorumCount.");
+
+                if (step.Policy != WorkflowApprovalPolicy.Quorum && step.QuorumCount is not null)
+                    errors.Add($"Step '{step.Key}': quorumCount is only valid with the Quorum policy.");
                 break;
 
             case WorkflowStepType.Condition:
@@ -124,6 +133,9 @@ public static class WorkflowGraphValidator
 
         if (spec.Resolver == WorkflowResolverTypes.Role && string.IsNullOrWhiteSpace(spec.RoleName))
             errors.Add($"Step '{stepKey}': {role} resolver Role requires a roleName.");
+
+        if (spec.Resolver == WorkflowResolverTypes.ContextUser && string.IsNullOrWhiteSpace(spec.ContextKey))
+            errors.Add($"Step '{stepKey}': {role} resolver ContextUser requires a contextKey.");
     }
 
     private static void ValidateReachability(WorkflowGraph graph, List<string> errors)

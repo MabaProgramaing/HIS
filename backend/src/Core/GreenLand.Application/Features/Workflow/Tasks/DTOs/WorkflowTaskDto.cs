@@ -19,3 +19,10 @@ public sealed record WorkflowTaskDto(
     string? Decision,
     string? CompletionComment,
     string? DeepLink);
+
+public sealed record WorkflowTaskCommentDto(
+    Guid Id,
+    Guid WorkflowTaskId,
+    string AuthorUsername,
+    string Text,
+    DateTimeOffset CreatedAt);

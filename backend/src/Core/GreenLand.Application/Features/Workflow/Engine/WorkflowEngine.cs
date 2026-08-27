@@ -123,6 +123,12 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
         if (!graph.Steps.TryGetValue(task.StepKey, out var step))
             return FailInstance(instance, $"Step '{task.StepKey}' does not exist in the published graph.");
 
+        // Defense in depth for SoD (SWF-SOD-001): assignment-time exclusion prevents this normally,
+        // but a reassignment could reintroduce the requester.
+        if (step.DisallowSelfApproval && actorId == instance.InitiatorId)
+            return Result.Failure(Error.Forbidden(
+                "Workflow.SodViolation", "The requester may not approve their own request."));
+
         var now = dateTimeProvider.UtcNow;
         task.Complete(actorId, decision, comment, now);
 
@@ -135,12 +141,32 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
         Audit(instance, WorkflowAuditEventTypes.DecisionRecorded, stepKey: task.StepKey, taskId: task.Id,
             actorId: actorId, details: decision is null ? "completed" : $"decision={decision}");
 
-        var siblings = await dbContext.WorkflowTasks
-            .Where(t => t.StepInstanceId == task.StepInstanceId && t.Id != task.Id
-                        && (t.Status == WorkflowTaskStatus.Assigned || t.Status == WorkflowTaskStatus.Claimed))
+        // Aggregate the step outcome under the configured policy (spec §18). All sibling tasks are
+        // loaded tracked inside the command's transaction, so two concurrent decisions serialize on
+        // the instance/task RowVersion tokens rather than double-counting.
+        var stepTasks = await dbContext.WorkflowTasks
+            .Where(t => t.StepInstanceId == task.StepInstanceId)
             .ToListAsync(cancellationToken);
 
-        foreach (var sibling in siblings)
+        WorkflowDecision? stepOutcome;
+        if (task.TaskType == WorkflowTaskType.HumanTask)
+            stepOutcome = WorkflowDecision.Approved;
+        else
+            stepOutcome = step.Policy switch
+            {
+                WorkflowApprovalPolicy.All => decision == WorkflowDecision.Rejected
+                    ? WorkflowDecision.Rejected
+                    : stepTasks.All(t => t.Decision == WorkflowDecision.Approved)
+                        ? WorkflowDecision.Approved
+                        : null,
+                WorkflowApprovalPolicy.Quorum => ComputeQuorumOutcome(stepTasks, step.QuorumCount!.Value),
+                _ => decision,
+            };
+
+        if (stepOutcome is null)
+            return Result.Success();
+
+        foreach (var sibling in stepTasks.Where(t => t.Id != task.Id && t.IsActionable))
         {
             sibling.Cancel(now);
             Audit(instance, WorkflowAuditEventTypes.TaskCancelled, stepKey: task.StepKey, taskId: sibling.Id,
@@ -149,10 +175,11 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
 
         var stepInstance = await dbContext.WorkflowStepInstances
             .FirstAsync(s => s.Id == task.StepInstanceId, cancellationToken);
-        stepInstance.Complete(now, decision is null ? "completed" : $"decision={decision}");
-        Audit(instance, WorkflowAuditEventTypes.StepCompleted, stepKey: task.StepKey);
+        stepInstance.Complete(now, $"outcome={stepOutcome}; policy={step.Policy}");
+        Audit(instance, WorkflowAuditEventTypes.StepCompleted, stepKey: task.StepKey,
+            details: $"outcome={stepOutcome}; policy={step.Policy}");
 
-        if (decision == WorkflowDecision.Rejected)
+        if (stepOutcome == WorkflowDecision.Rejected)
         {
             if (step.OnReject is not null)
                 return await RunAsync(instance, graph, step.OnReject, cancellationToken);
@@ -164,6 +191,17 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
         }
 
         return await RunAsync(instance, graph, step.Next!, cancellationToken);
+    }
+
+    /// <summary>Approved once N approvals exist; Rejected as soon as quorum is arithmetically unreachable.</summary>
+    private static WorkflowDecision? ComputeQuorumOutcome(List<WorkflowTask> stepTasks, int quorumCount)
+    {
+        var approvals = stepTasks.Count(t => t.Decision == WorkflowDecision.Approved);
+        if (approvals >= quorumCount)
+            return WorkflowDecision.Approved;
+
+        var rejections = stepTasks.Count(t => t.Decision == WorkflowDecision.Rejected);
+        return stepTasks.Count - rejections < quorumCount ? WorkflowDecision.Rejected : null;
     }
 
     private Result CompleteTerminal(WorkflowInstance instance, WorkflowGraphStep step)
@@ -201,8 +239,19 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
         if (resolution.IsFailure)
             return Result.Failure(resolution.FirstError);
 
+        var resolved = resolution.Value;
+        if (step.DisallowSelfApproval && resolved.Remove(instance.InitiatorId) && resolved.Count == 0)
+            return Result.Failure(Error.Conflict(
+                "Workflow.SodNoEligibleApprover",
+                $"Step '{step.Key}' resolved only the requester, who may not approve their own request."));
+
+        if (step.Policy == WorkflowApprovalPolicy.Quorum && step.QuorumCount > resolved.Count)
+            return Result.Failure(Error.Conflict(
+                "Workflow.QuorumUnreachable",
+                $"Step '{step.Key}' requires {step.QuorumCount} approvals but only {resolved.Count} eligible approvers resolved."));
+
         Audit(instance, WorkflowAuditEventTypes.ApproverResolved, stepKey: step.Key,
-            details: $"resolver={step.Assignee!.Resolver}; resolved=[{string.Join(", ", resolution.Value)}]");
+            details: $"resolver={step.Assignee!.Resolver}; policy={step.Policy}; resolved=[{string.Join(", ", resolved)}]");
 
         var context = ReadContext(instance);
         var title = RenderTemplate(step.TaskTitle!, context);
@@ -210,7 +259,7 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
         context.TryGetValue("deepLink", out var deepLink);
         var taskType = step.Type == WorkflowStepType.Approval ? WorkflowTaskType.Approval : WorkflowTaskType.HumanTask;
 
-        foreach (var userId in resolution.Value)
+        foreach (var userId in resolved)
         {
             var task = WorkflowTask.Create(
                 instance.Id, stepInstance.Id, step.Key, taskType, title,
@@ -305,6 +354,23 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
                     : Result.Failure<List<Guid>>(Error.Conflict(
                         "Workflow.ResolverNoEligibleUser",
                         $"No active user holds the role '{spec.RoleName}'."));
+            }
+
+            case WorkflowResolverTypes.ContextUser:
+            {
+                var context = ReadContext(instance);
+                if (!context.TryGetValue(spec.ContextKey!, out var rawUserId) || !Guid.TryParse(rawUserId, out var contextUserId))
+                    return Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverMissingContextUser",
+                        $"Context key '{spec.ContextKey}' does not contain a user id."));
+
+                var isActive = await dbContext.AppUsers.AsNoTracking()
+                    .AnyAsync(u => u.Id == contextUserId && u.IsActive, cancellationToken);
+                return isActive
+                    ? Result.Success(new List<Guid> { contextUserId })
+                    : Result.Failure<List<Guid>>(Error.Conflict(
+                        "Workflow.ResolverNoEligibleUser",
+                        $"User '{contextUserId}' from context key '{spec.ContextKey}' is not an active user."));
             }
 
             default:

@@ -1,8 +1,12 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Workflow.Tasks.Commands.AddWorkflowTaskComment;
+using GreenLand.Application.Features.Workflow.Tasks.Commands.ClaimWorkflowTask;
 using GreenLand.Application.Features.Workflow.Tasks.Commands.CompleteWorkflowTask;
 using GreenLand.Application.Features.Workflow.Tasks.Commands.DecideWorkflowTask;
+using GreenLand.Application.Features.Workflow.Tasks.Commands.ReassignWorkflowTask;
 using GreenLand.Application.Features.Workflow.Tasks.Queries.ListMyWorkflowTasks;
+using GreenLand.Application.Features.Workflow.Tasks.Queries.ListWorkflowTaskComments;
 using GreenLand.Domain.Entities.Workflow;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -58,6 +62,39 @@ public sealed class WorkflowTasksController(ISender sender) : ControllerBase
         var result = await sender.Send(new CompleteWorkflowTaskCommand(id, request.Comment), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    [HttpPost("{id:guid}/claim")]
+    public async Task<IActionResult> Claim(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ClaimWorkflowTaskCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("{id:guid}/reassign")]
+    public async Task<IActionResult> Reassign(Guid id, [FromBody] ReassignWorkflowTaskRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new ReassignWorkflowTaskCommand(id, request.NewAssigneeId, request.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}/comments")]
+    public async Task<IActionResult> ListComments(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListWorkflowTaskCommentsQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("{id:guid}/comments")]
+    public async Task<IActionResult> AddComment(Guid id, [FromBody] AddWorkflowTaskCommentRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AddWorkflowTaskCommentCommand(id, request.Text), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }
 
 public sealed record WorkflowTaskCommentRequest(string? Comment);
+
+public sealed record ReassignWorkflowTaskRequest(Guid NewAssigneeId, string Reason);
+
+public sealed record AddWorkflowTaskCommentRequest(string Text);

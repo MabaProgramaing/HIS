@@ -79,6 +79,13 @@ public static class WorkflowGraphParser
                 continue;
             }
 
+            var policy = WorkflowApprovalPolicy.Any;
+            if (step.Policy is not null && !Enum.TryParse(step.Policy, ignoreCase: false, out policy))
+            {
+                errors.Add($"Step '{key}' has unknown approval policy '{step.Policy}'.");
+                continue;
+            }
+
             steps[key] = new WorkflowGraphStep(
                 key,
                 type,
@@ -87,6 +94,9 @@ public static class WorkflowGraphParser
                 MapAssignee(step.Assignee),
                 Trimmed(step.TaskTitle),
                 priority,
+                policy,
+                step.QuorumCount,
+                step.DisallowSelfApproval ?? false,
                 step.SlaHours,
                 Trimmed(step.OnReject),
                 step.Condition is null ? null : new WorkflowConditionSpec(
@@ -111,7 +121,9 @@ public static class WorkflowGraphParser
     private static WorkflowAssigneeSpec? MapAssignee(AssigneeDocument? assignee) =>
         assignee is null
             ? null
-            : new WorkflowAssigneeSpec(assignee.Resolver?.Trim() ?? string.Empty, assignee.UserId, Trimmed(assignee.RoleName));
+            : new WorkflowAssigneeSpec(
+                assignee.Resolver?.Trim() ?? string.Empty, assignee.UserId,
+                Trimmed(assignee.RoleName), Trimmed(assignee.ContextKey));
 
     private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -127,6 +139,9 @@ public static class WorkflowGraphParser
         AssigneeDocument? Assignee,
         string? TaskTitle,
         string? Priority,
+        string? Policy,
+        int? QuorumCount,
+        bool? DisallowSelfApproval,
         [property: JsonPropertyName("slaHours")] int? SlaHours,
         string? OnReject,
         ConditionDocument? Condition,
@@ -137,7 +152,7 @@ public static class WorkflowGraphParser
         string? NotificationBody,
         string? Outcome);
 
-    private sealed record AssigneeDocument(string? Resolver, Guid? UserId, string? RoleName);
+    private sealed record AssigneeDocument(string? Resolver, Guid? UserId, string? RoleName, string? ContextKey);
 
     private sealed record ConditionDocument(string? Left, string? Op, string? Right);
 }

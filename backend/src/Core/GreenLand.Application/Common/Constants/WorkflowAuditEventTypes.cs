@@ -8,6 +8,9 @@ public static class WorkflowAuditEventTypes
     public const string ApproverResolved = "ApproverResolved";
     public const string TaskCreated = "TaskCreated";
     public const string TaskCancelled = "TaskCancelled";
+    public const string TaskClaimed = "TaskClaimed";
+    public const string TaskReassigned = "TaskReassigned";
+    public const string CommentAdded = "CommentAdded";
     public const string DecisionRecorded = "DecisionRecorded";
     public const string StepCompleted = "StepCompleted";
     public const string NotificationCreated = "NotificationCreated";
