@@ -23,6 +23,9 @@ public sealed class WorkflowTimer : AuditableEntity
 
     public DateTimeOffset? FiredAt { get; private set; }
 
+    /// <summary>Resolution snapshot the dispatcher needs at fire time (e.g. escalation target user ids), as JSON.</summary>
+    public string? PayloadJson { get; private set; }
+
     private WorkflowTimer()
     {
     }
@@ -32,7 +35,8 @@ public sealed class WorkflowTimer : AuditableEntity
         WorkflowTimerType timerType,
         DateTimeOffset dueAt,
         Guid? stepInstanceId = null,
-        Guid? taskId = null)
+        Guid? taskId = null,
+        string? payloadJson = null)
     {
         if (workflowInstanceId == Guid.Empty)
             throw new ArgumentException("Workflow instance id is required.", nameof(workflowInstanceId));
@@ -45,6 +49,7 @@ public sealed class WorkflowTimer : AuditableEntity
             TimerType = timerType,
             Status = WorkflowTimerStatus.Scheduled,
             DueAt = dueAt,
+            PayloadJson = string.IsNullOrWhiteSpace(payloadJson) ? null : payloadJson,
         };
     }
 

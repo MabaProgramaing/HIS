@@ -66,6 +66,15 @@ public static class WorkflowGraphValidator
                 if (step.SlaHours is < 1)
                     errors.Add($"Step '{step.Key}': slaHours must be positive.");
 
+                if (step.ReminderAtPercent is < 1 or > 99)
+                    errors.Add($"Step '{step.Key}': reminderAtPercent must be between 1 and 99.");
+
+                if ((step.ReminderAtPercent is not null || step.EscalateTo is not null) && step.SlaHours is null)
+                    errors.Add($"Step '{step.Key}': reminders and escalation require slaHours.");
+
+                if (step.EscalateTo is not null)
+                    ValidateAssignee(step.Key, "escalateTo", step.EscalateTo, errors);
+
                 if (step.Type == WorkflowStepType.HumanTask && step.Policy != WorkflowApprovalPolicy.Any)
                     errors.Add($"Step '{step.Key}': approval policies apply only to Approval steps.");
 
@@ -111,7 +120,11 @@ public static class WorkflowGraphValidator
                 break;
 
             case WorkflowStepType.Timer:
-                errors.Add($"Step '{step.Key}': Timer steps are not yet supported.");
+                if (step.DelayMinutes is null or < 1)
+                    errors.Add($"Step '{step.Key}': a Timer step requires a positive delayMinutes.");
+
+                if (step.Next is null)
+                    errors.Add($"Step '{step.Key}': 'next' is required.");
                 break;
 
             default:

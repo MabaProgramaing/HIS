@@ -96,6 +96,18 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
                     return Result.Success();
                 }
 
+                case WorkflowStepType.Timer:
+                {
+                    dbContext.WorkflowTimers.Add(WorkflowTimer.Create(
+                        instance.Id, WorkflowTimerType.StepDelay,
+                        dateTimeProvider.UtcNow.AddMinutes(step.DelayMinutes!.Value),
+                        stepInstanceId: stepInstance.Id));
+                    Audit(instance, WorkflowAuditEventTypes.TimerScheduled, stepKey: step.Key,
+                        details: $"delayMinutes={step.DelayMinutes}");
+                    instance.MarkWaiting();
+                    return Result.Success();
+                }
+
                 default:
                     stepInstance.Fail(dateTimeProvider.UtcNow, $"Unsupported step type '{step.Type}'.");
                     return FailInstance(instance, $"Unsupported step type '{step.Type}'.");
@@ -135,11 +147,19 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
         if (task.TaskType == WorkflowTaskType.Approval)
         {
             dbContext.WorkflowApprovalDecisions.Add(WorkflowApprovalDecision.Create(
-                task.Id, instance.Id, task.StepKey, actorId, actorId, decision!.Value, comment, now));
+                task.Id, instance.Id, task.StepKey, actorId, task.OnBehalfOfId ?? actorId,
+                decision!.Value, comment, now));
         }
 
         Audit(instance, WorkflowAuditEventTypes.DecisionRecorded, stepKey: task.StepKey, taskId: task.Id,
             actorId: actorId, details: decision is null ? "completed" : $"decision={decision}");
+
+        var pendingTaskTimers = await dbContext.WorkflowTimers
+            .Where(t => t.TaskId == task.Id
+                        && (t.Status == WorkflowTimerStatus.Scheduled || t.Status == WorkflowTimerStatus.Dispatched))
+            .ToListAsync(cancellationToken);
+        foreach (var timer in pendingTaskTimers)
+            timer.Cancel();
 
         // Aggregate the step outcome under the configured policy (spec §18). All sibling tasks are
         // loaded tracked inside the command's transaction, so two concurrent decisions serialize on
@@ -172,6 +192,16 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
             Audit(instance, WorkflowAuditEventTypes.TaskCancelled, stepKey: task.StepKey, taskId: sibling.Id,
                 details: "Sibling task closed after the step was decided.");
         }
+
+        // Re-checked in memory: the task-level cancellation above may have already cancelled some
+        // of these tracked rows, while the database still reports them as pending.
+        var pendingStepTimers = await dbContext.WorkflowTimers
+            .Where(t => t.StepInstanceId == task.StepInstanceId
+                        && (t.Status == WorkflowTimerStatus.Scheduled || t.Status == WorkflowTimerStatus.Dispatched))
+            .ToListAsync(cancellationToken);
+        foreach (var timer in pendingStepTimers.Where(
+                     t => t.Status is WorkflowTimerStatus.Scheduled or WorkflowTimerStatus.Dispatched))
+            timer.Cancel();
 
         var stepInstance = await dbContext.WorkflowStepInstances
             .FirstAsync(s => s.Id == task.StepInstanceId, cancellationToken);
@@ -259,24 +289,77 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
         context.TryGetValue("deepLink", out var deepLink);
         var taskType = step.Type == WorkflowStepType.Approval ? WorkflowTaskType.Approval : WorkflowTaskType.HumanTask;
 
+        var now = dateTimeProvider.UtcNow;
+
+        // Window filter applied in memory: SQLite (used by the test fixture) cannot translate
+        // DateTimeOffset comparisons. The delegator/revoked filters keep the query bounded.
+        var candidateDelegations = await dbContext.WorkflowDelegations.AsNoTracking()
+            .Where(d => !d.IsRevoked
+                        && resolved.Contains(d.DelegatorId)
+                        && (d.SourceModule == null || d.SourceModule == instance.SourceModule))
+            .ToListAsync(cancellationToken);
+        var activeDelegations = candidateDelegations.Where(d => d.IsActiveAt(now)).ToList();
+
+        List<Guid>? escalationTargets = null;
+        if (step.EscalateTo is not null)
+        {
+            var escalationResolution = await ResolveUsersAsync(step.EscalateTo, instance, cancellationToken);
+            if (escalationResolution.IsFailure)
+                return Result.Failure(escalationResolution.FirstError);
+            escalationTargets = escalationResolution.Value;
+        }
+
         foreach (var userId in resolved)
         {
+            // Single-hop delegation at assignment time (SWF-DEL-005); a delegate who is the
+            // requester on a SoD-guarded step keeps the work with the original principal.
+            var assigneeId = userId;
+            Guid? onBehalfOf = null;
+            var delegation = activeDelegations.FirstOrDefault(d => d.DelegatorId == userId);
+            if (delegation is not null
+                && !(step.DisallowSelfApproval && delegation.DelegateId == instance.InitiatorId))
+            {
+                assigneeId = delegation.DelegateId;
+                onBehalfOf = userId;
+            }
+
             var task = WorkflowTask.Create(
                 instance.Id, stepInstance.Id, step.Key, taskType, title,
                 instance.SourceModule, instance.SourceEntityType, instance.SourceEntityId,
-                userId, step.Priority, dueAt, deepLink);
+                assigneeId, step.Priority, dueAt, deepLink, onBehalfOf);
             dbContext.WorkflowTasks.Add(task);
             Audit(instance, WorkflowAuditEventTypes.TaskCreated, stepKey: step.Key, taskId: task.Id,
-                details: $"assignee={userId}; type={taskType}");
+                details: $"assignee={assigneeId}; type={taskType}");
+
+            if (onBehalfOf is not null)
+                Audit(instance, WorkflowAuditEventTypes.DelegationApplied, stepKey: step.Key, taskId: task.Id,
+                    details: $"delegator={onBehalfOf}; delegate={assigneeId}; delegationId={delegation!.Id}");
 
             dbContext.WorkflowNotifications.Add(WorkflowNotification.Create(
-                userId,
+                assigneeId,
                 taskType == WorkflowTaskType.Approval ? "Approval required" : "New task assigned",
                 title,
                 "task-assigned",
                 instance.Id,
                 task.Id,
                 deepLink));
+
+            if (step.SlaHours is { } sla && dueAt is { } due)
+            {
+                var reminderPercent = step.ReminderAtPercent ?? 50;
+                dbContext.WorkflowTimers.Add(WorkflowTimer.Create(
+                    instance.Id, WorkflowTimerType.SlaReminder,
+                    now.AddHours(sla * reminderPercent / 100.0),
+                    stepInstanceId: stepInstance.Id, taskId: task.Id));
+
+                if (escalationTargets is not null)
+                {
+                    dbContext.WorkflowTimers.Add(WorkflowTimer.Create(
+                        instance.Id, WorkflowTimerType.Escalation, due,
+                        stepInstanceId: stepInstance.Id, taskId: task.Id,
+                        payloadJson: JsonSerializer.Serialize(escalationTargets)));
+                }
+            }
         }
 
         return Result.Success();

@@ -37,6 +37,7 @@ public static class IdentitySeeder
         ("workflow:tasks:read", "View own workflow tasks and approvals in the unified inbox."),
         ("workflow:tasks:act", "Decide approvals and complete human tasks assigned to you."),
         ("workflow:tasks:reassign", "Reassign open workflow tasks to another user."),
+        ("workflow:delegations:manage", "Create and revoke own workflow delegations."),
         ("workflow:notifications:read", "View and mark own in-app workflow notifications.")
     ];
 

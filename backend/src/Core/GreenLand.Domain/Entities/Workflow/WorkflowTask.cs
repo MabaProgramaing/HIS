@@ -28,6 +28,9 @@ public sealed class WorkflowTask : AuditableEntity
 
     public Guid AssigneeId { get; private set; }
 
+    /// <summary>When set, the assignee acts under this principal's delegated authority (SWF-DEL-004).</summary>
+    public Guid? OnBehalfOfId { get; private set; }
+
     public WorkflowTaskStatus Status { get; private set; }
 
     public WorkflowTaskPriority Priority { get; private set; }
@@ -62,7 +65,8 @@ public sealed class WorkflowTask : AuditableEntity
         Guid assigneeId,
         WorkflowTaskPriority priority,
         DateTimeOffset? dueAt,
-        string? deepLink)
+        string? deepLink,
+        Guid? onBehalfOfId = null)
     {
         if (workflowInstanceId == Guid.Empty)
             throw new ArgumentException("Workflow instance id is required.", nameof(workflowInstanceId));
@@ -90,6 +94,7 @@ public sealed class WorkflowTask : AuditableEntity
             SourceEntityType = sourceEntityType.Trim(),
             SourceEntityId = sourceEntityId.Trim(),
             AssigneeId = assigneeId,
+            OnBehalfOfId = onBehalfOfId == assigneeId ? null : onBehalfOfId,
             Status = WorkflowTaskStatus.Assigned,
             Priority = priority,
             DueAt = dueAt,

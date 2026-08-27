@@ -14,6 +14,11 @@ public static class WorkflowAuditEventTypes
     public const string DecisionRecorded = "DecisionRecorded";
     public const string StepCompleted = "StepCompleted";
     public const string NotificationCreated = "NotificationCreated";
+    public const string TimerScheduled = "TimerScheduled";
+    public const string TimerFired = "TimerFired";
+    public const string SlaReminderSent = "SlaReminderSent";
+    public const string EscalationTriggered = "EscalationTriggered";
+    public const string DelegationApplied = "DelegationApplied";
     public const string WorkflowCompleted = "WorkflowCompleted";
     public const string WorkflowRejected = "WorkflowRejected";
     public const string WorkflowCancelled = "WorkflowCancelled";

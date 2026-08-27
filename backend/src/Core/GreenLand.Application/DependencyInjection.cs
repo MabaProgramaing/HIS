@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(assembly);
 
         services.AddScoped<WorkflowEngine>();
+        services.AddScoped<WorkflowTimerProcessor>();
 
         return services;
     }

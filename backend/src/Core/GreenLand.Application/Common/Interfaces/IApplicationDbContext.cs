@@ -391,5 +391,7 @@ public interface IApplicationDbContext
 
     DbSet<WorkflowTaskComment> WorkflowTaskComments { get; }
 
+    DbSet<WorkflowDelegation> WorkflowDelegations { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

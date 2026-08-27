@@ -49,5 +49,28 @@ Shipped the module-agnostic core in one vertical slice:
 - **Tests**: +8 (All approves/rejects, Quorum reaches/unreachable, ContextUser, SoD exclusion,
   reassign-to-requester blocked, reassign happy path). Full suite green (601 + 617).
 
-Next phases: P3 delegation/SLA/escalation + timer hosted service, P4 notification
-templates/channels, P5 `his-workflow` frontend app, P6 HR leave onboarding.
+## 2026-08-27 — Phase 3: Delegation, SLA/escalation & durable timers (backend)
+
+- **Delegation (spec §20)**: `WorkflowDelegation` (time-boxed window, optional source-module
+  scope, revocable, status derived). Applied as a SINGLE hop at task-creation time; the task
+  stores `OnBehalfOfId` and the decision records actor + effective principal (SWF-DEL-004).
+  Loop guard refuses overlapping reverse delegations; a delegate who is the requester on a
+  SoD-guarded step is skipped. Create/revoke/list APIs (`workflow:delegations:manage`).
+- **Timers (spec §21/§24)**: Timer step type enabled (`delayMinutes` → durable suspend/resume);
+  SLA steps schedule an SlaReminder at `reminderAtPercent` (default 50) and, when `escalateTo`
+  is configured, an Escalation at the due time with the resolution snapshot in the timer payload.
+  Deciding a task and closing a step cancel their pending timers.
+- **Dispatch**: `WorkflowTimerProcessor` (Application, testable) claims due rows
+  Scheduled→Dispatched under the RowVersion token, then fires: reminder/escalation notifications
+  or engine resume for step delays. `WorkflowTimerHostedService` (API) polls every 30s — the
+  codebase's first hosted service; registered in Program.cs.
+- **Migration**: `AddWorkflowDelegationAndTimerPayload`.
+- **Tests**: +5 (delegation redirects + records effective principal, revoked delegation ignored,
+  timer step suspends/resumes with a mutable clock, reminder then escalation fire at the right
+  times, decided task cancels its timers). Full suite green (601 + 622).
+- **Convention note**: any query comparing DateTimeOffset columns must materialize first (SQLite
+  fixture cannot translate those comparisons) — engine delegation lookup and delegation-overlap
+  checks do this; the inbox `overdueOnly` filter stays SQL-side deliberately (paging, PG-only path).
+
+Next phases: P4 notification templates/channels, P5 `his-workflow` frontend app, P6 HR leave
+onboarding.

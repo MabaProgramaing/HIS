@@ -136,6 +136,8 @@ try
 
     builder.Services.AddHangfireServer();
 
+    builder.Services.AddHostedService<GreenLand.API.Services.WorkflowTimerHostedService>();
+
     builder.Services.AddOpenTelemetry()
         .ConfigureResource(resource => resource.AddService("GreenLand.API"))
         .WithTracing(tracing => tracing
