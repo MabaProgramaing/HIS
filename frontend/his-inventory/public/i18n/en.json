@@ -32,7 +32,8 @@
     "retry": "Retry",
     "warehouse": "Warehouse",
     "items": "Items",
-    "supplier": "Supplier"
+    "supplier": "Supplier",
+    "refresh": "Refresh"
   },
   "cycleCounts": {
     "form": {
@@ -440,7 +441,8 @@
     "expiringStock": "Expiring Stock",
     "stockValuation": "Stock Valuation",
     "ledger": "Ledger",
-    "activityLog": "Activity Log"
+    "activityLog": "Activity Log",
+    "integration": "Integration Diagnostics"
   },
   "goodsReceipts": {
     "list": {
@@ -679,7 +681,11 @@
       "deactivateLocationMessageSuffix": "It will no longer appear in location pickers.",
       "locationActivatedToast": "Location activated.",
       "locationDeactivatedToast": "Location deactivated.",
-      "locationStatusUpdateError": "Failed to update location status."
+      "locationStatusUpdateError": "Failed to update location status.",
+      "locationType": "Location Type",
+      "locationLevel": "Hierarchy Level",
+      "locationCapacity": "Capacity",
+      "facility": "Facility"
     }
   },
   "ledger": {
@@ -790,5 +796,46 @@
     "uomCodePlaceholder": "e.g. BOX",
     "uomNamePlaceholder": "Box",
     "tagNamePlaceholder": "e.g. Cold Chain"
+  },
+  "integrationDiagnostics": {
+    "title": "Integration Diagnostics",
+    "subtitle": "The transactional outbox, failed events awaiting retry, and links to shared workflow processes.",
+    "pending": "Pending",
+    "failed": "Failed",
+    "published": "Published",
+    "recentOutbox": "Recent Outbox",
+    "failedOutbox": "Failed Events",
+    "externalProcesses": "External Processes",
+    "eventType": "Event Type",
+    "aggregate": "Aggregate",
+    "attempts": "Attempts",
+    "occurredAt": "Occurred At",
+    "lastAttemptAt": "Last Attempt",
+    "error": "Error",
+    "noFailed": "No failed events — the outbox is healthy.",
+    "entityType": "Entity Type",
+    "processCode": "Process Code",
+    "linkedAt": "Linked At",
+    "outcomeAt": "Outcome At",
+    "loadError": "Failed to load integration diagnostics."
+  },
+  "storageLocationType": {
+    "Normal": "Normal",
+    "Cold": "Cold / Refrigerated",
+    "Controlled": "Controlled / Restricted",
+    "Quarantine": "Quarantine",
+    "Damaged": "Damaged Stock",
+    "Expired": "Expired Stock",
+    "ReturnsHolding": "Returns Holding",
+    "RecallHolding": "Recall Holding",
+    "InTransit": "In Transit",
+    "Staging": "Staging"
+  },
+  "storageLocationLevel": {
+    "Zone": "Zone",
+    "Rack": "Rack",
+    "Shelf": "Shelf",
+    "Bin": "Bin",
+    "Logical": "Logical"
   }
 }

@@ -26,7 +26,7 @@ public class SetWarehouseLocationActiveCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_DeactivatingAnActiveLocation_SetsIsActiveFalse()
     {
-        var handler = new SetWarehouseLocationActiveCommandHandler(_fixture.UnitOfWork);
+        var handler = new SetWarehouseLocationActiveCommandHandler(_fixture.UnitOfWork, _fixture.DbContext);
 
         var result = await handler.Handle(new SetWarehouseLocationActiveCommand(_locationId, false), CancellationToken.None);
 
@@ -39,7 +39,7 @@ public class SetWarehouseLocationActiveCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_ReactivatingADeactivatedLocation_SetsIsActiveTrue()
     {
-        var handler = new SetWarehouseLocationActiveCommandHandler(_fixture.UnitOfWork);
+        var handler = new SetWarehouseLocationActiveCommandHandler(_fixture.UnitOfWork, _fixture.DbContext);
 
         await handler.Handle(new SetWarehouseLocationActiveCommand(_locationId, false), CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
@@ -55,7 +55,7 @@ public class SetWarehouseLocationActiveCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WithNonExistentLocation_FailsNotFound()
     {
-        var handler = new SetWarehouseLocationActiveCommandHandler(_fixture.UnitOfWork);
+        var handler = new SetWarehouseLocationActiveCommandHandler(_fixture.UnitOfWork, _fixture.DbContext);
 
         var result = await handler.Handle(new SetWarehouseLocationActiveCommand(Guid.NewGuid(), false), CancellationToken.None);
 

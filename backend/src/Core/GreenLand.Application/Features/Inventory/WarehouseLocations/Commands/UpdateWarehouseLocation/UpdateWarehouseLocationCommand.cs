@@ -1,9 +1,20 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Inventory;
 
 namespace GreenLand.Application.Features.Inventory.WarehouseLocations.Commands.UpdateWarehouseLocation;
 
-public sealed record UpdateWarehouseLocationCommand(Guid Id, string Name, string? ArabicName = null) : ICommand<Result>, IRequirePermission
+public sealed record UpdateWarehouseLocationCommand(
+    Guid Id,
+    string Name,
+    string? ArabicName = null,
+    StorageLocationType? LocationType = null,
+    StorageLocationLevel? Level = null,
+    decimal? Capacity = null,
+    Guid? AllowedCategoryId = null,
+    decimal? MinTemperatureCelsius = null,
+    decimal? MaxTemperatureCelsius = null,
+    string? SecurityClass = null) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "inventory:warehouse-locations:write";
 }

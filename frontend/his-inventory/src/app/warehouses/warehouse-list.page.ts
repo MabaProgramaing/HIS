@@ -14,7 +14,17 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { WAREHOUSE_TYPE_OPTIONS, WAREHOUSE_TYPE_SEVERITY, Warehouse, WarehouseLocation, WarehouseType } from './warehouse.models';
+import {
+  STORAGE_LOCATION_LEVEL_OPTIONS,
+  STORAGE_LOCATION_TYPE_OPTIONS,
+  StorageLocationLevel,
+  StorageLocationType,
+  WAREHOUSE_TYPE_OPTIONS,
+  WAREHOUSE_TYPE_SEVERITY,
+  Warehouse,
+  WarehouseLocation,
+  WarehouseType,
+} from './warehouse.models';
 import { WarehouseService } from './warehouse.service';
 
 @Component({
@@ -302,6 +312,34 @@ import { WarehouseService } from './warehouse.service';
                 {{ 'items.form.nameArLabel' | translate }}
                 <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="اسم الموقع" />
               </label>
+              <label class="warehouse-page__field" for="location-type">
+                {{ 'warehouses.list.locationType' | translate }}
+                <p-select
+                  inputId="location-type"
+                  formControlName="locationType"
+                  [options]="storageLocationTypeOptions"
+                  [placeholder]="'warehouses.list.locationType' | translate"
+                >
+                  <ng-template #selectedItem let-v>{{ 'storageLocationType.' + v | translate }}</ng-template>
+                  <ng-template #item let-v>{{ 'storageLocationType.' + v | translate }}</ng-template>
+                </p-select>
+              </label>
+              <label class="warehouse-page__field" for="location-level">
+                {{ 'warehouses.list.locationLevel' | translate }}
+                <p-select
+                  inputId="location-level"
+                  formControlName="level"
+                  [options]="storageLocationLevelOptions"
+                  [placeholder]="'warehouses.list.locationLevel' | translate"
+                >
+                  <ng-template #selectedItem let-v>{{ 'storageLocationLevel.' + v | translate }}</ng-template>
+                  <ng-template #item let-v>{{ 'storageLocationLevel.' + v | translate }}</ng-template>
+                </p-select>
+              </label>
+              <label class="warehouse-page__field">
+                {{ 'warehouses.list.locationCapacity' | translate }}
+                <input pInputText type="number" formControlName="capacity" />
+              </label>
               <div class="warehouse-page__form-actions">
                 @if (editingLocationId()) {
                   <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="locationDialogVisible.set(false)" />
@@ -356,6 +394,7 @@ import { WarehouseService } from './warehouse.service';
                       <span class="warehouse-page__location-name">
                         <span class="warehouse-page__code">{{ location.code }}</span>
                         <span>{{ location.name | localizedName: location.arabicName }}</span>
+                        <p-tag severity="info" [value]="'storageLocationType.' + location.locationType | translate" />
                         <p-tag
                           [severity]="location.isActive ? 'success' : 'secondary'"
                           [value]="location.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
@@ -447,7 +486,13 @@ export class WarehouseListPage {
     code: ['', Validators.required],
     name: ['', Validators.required],
     arabicName: [''],
+    locationType: ['Normal' as StorageLocationType],
+    level: ['Logical' as StorageLocationLevel],
+    capacity: [null as number | null],
   });
+
+  protected readonly storageLocationTypeOptions = STORAGE_LOCATION_TYPE_OPTIONS;
+  protected readonly storageLocationLevelOptions = STORAGE_LOCATION_LEVEL_OPTIONS;
 
   protected readonly managerForm = this.formBuilder.nonNullable.group({
     managerName: [''],
@@ -538,7 +583,14 @@ export class WarehouseListPage {
 
   protected startEditLocation(location: WarehouseLocation): void {
     this.editingLocationId.set(location.id);
-    this.locationForm.patchValue({ code: location.code, name: location.name, arabicName: location.arabicName ?? '' });
+    this.locationForm.patchValue({
+      code: location.code,
+      name: location.name,
+      arabicName: location.arabicName ?? '',
+      locationType: location.locationType,
+      level: location.level,
+      capacity: location.capacity,
+    });
     this.locationDialogVisible.set(true);
   }
 
@@ -598,11 +650,17 @@ export class WarehouseListPage {
     const editingId = this.editingLocationId();
     this.creatingLocation.set(true);
 
+    const storageFields = {
+      arabicName: value.arabicName || null,
+      locationType: value.locationType,
+      level: value.level,
+      capacity: value.capacity ?? null,
+    };
     const request$: Observable<unknown> = editingId
-      ? this.warehouseService.updateLocation(warehouseId, editingId, { name: value.name, arabicName: value.arabicName || null })
+      ? this.warehouseService.updateLocation(warehouseId, editingId, { name: value.name, ...storageFields })
       : this.warehouseService.createLocation(
           warehouseId,
-          { code: value.code, name: value.name, arabicName: value.arabicName || null },
+          { code: value.code, name: value.name, ...storageFields },
           crypto.randomUUID(),
         );
 

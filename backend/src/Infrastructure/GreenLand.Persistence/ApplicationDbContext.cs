@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Domain.Common;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
+using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
@@ -64,6 +65,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<CycleCount> CycleCounts => Set<CycleCount>();
 
     public DbSet<CycleCountLine> CycleCountLines => Set<CycleCountLine>();
+
+    public DbSet<ExternalProcessReference> ExternalProcessReferences => Set<ExternalProcessReference>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public DbSet<Patient> Patients => Set<Patient>();
 

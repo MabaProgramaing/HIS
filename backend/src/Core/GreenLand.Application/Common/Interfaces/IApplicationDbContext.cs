@@ -1,5 +1,6 @@
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
+using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
@@ -60,6 +61,12 @@ public interface IApplicationDbContext
     DbSet<CycleCount> CycleCounts { get; }
 
     DbSet<CycleCountLine> CycleCountLines { get; }
+
+    DbSet<ExternalProcessReference> ExternalProcessReferences { get; }
+
+    DbSet<OutboxMessage> OutboxMessages { get; }
+
+    DbSet<InboxMessage> InboxMessages { get; }
 
     DbSet<Patient> Patients { get; }
 

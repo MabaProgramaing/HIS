@@ -28,7 +28,8 @@ public sealed class UpdateWarehouseCommandHandler(IUnitOfWork unitOfWork)
             request.ManagerName,
             request.ManagerContact,
             request.CapacityNotes,
-            request.IsDepartmentDestination);
+            request.IsDepartmentDestination,
+            request.FacilityId);
 
         repository.Update(warehouse);
         await unitOfWork.SaveChangesAsync(cancellationToken);

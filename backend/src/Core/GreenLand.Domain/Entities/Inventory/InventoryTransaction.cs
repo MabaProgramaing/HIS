@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Inventory;
 
 namespace GreenLand.Domain.Entities.Inventory;
 
@@ -94,6 +95,18 @@ public sealed class InventoryTransaction : AuditableEntity
         ReferenceNumber = string.IsNullOrWhiteSpace(newReferenceNumber) ? null : newReferenceNumber.Trim();
         ReasonCode = string.IsNullOrWhiteSpace(newReasonCode) ? null : newReasonCode.Trim();
     }
+
+    /// <summary>Raises <see cref="StockIssuedDomainEvent"/> for an Issue transaction (spec §36).</summary>
+    public void RaiseIssued() =>
+        AddDomainEvent(new StockIssuedDomainEvent(Id, ItemId, WarehouseId, Quantity, DestinationWarehouseId));
+
+    /// <summary>
+    /// Raises <see cref="StockLowDetectedDomainEvent"/> when a post-movement available balance sits
+    /// at/below the item's reorder point (spec §19.1). Notification-worthy — no local notification
+    /// engine (spec §37.3).
+    /// </summary>
+    public void RaiseStockLow(decimal availableQuantity, decimal reorderPoint) =>
+        AddDomainEvent(new StockLowDetectedDomainEvent(ItemId, WarehouseId, availableQuantity, reorderPoint));
 
     public static bool IsInbound(InventoryTransactionType type) =>
         type is InventoryTransactionType.OpeningBalance or InventoryTransactionType.Receipt

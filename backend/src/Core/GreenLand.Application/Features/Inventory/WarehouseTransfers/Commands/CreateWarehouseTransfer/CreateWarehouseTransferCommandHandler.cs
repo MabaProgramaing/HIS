@@ -97,6 +97,8 @@ public sealed class CreateWarehouseTransferCommandHandler(
         foreach (var line in request.Lines)
             transfer.AddLine(line.ItemId, line.Quantity);
 
+        transfer.MarkPosted();
+
         await unitOfWork.Repository<WarehouseTransfer>().AddAsync(transfer, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

@@ -1,4 +1,6 @@
+using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Persistence.Integration;
 using GreenLand.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -32,6 +34,8 @@ public static class DependencyInjection
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IInventoryConcurrencyLock, InventoryConcurrencyLock>();
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
+        services.AddScoped<IIntegrationEventPublisher, InProcessIntegrationEventPublisher>();
+        services.AddScoped<IInboxGuard, InboxGuard>();
 
         // Independent of the request-scoped context above and its ambient transaction/interceptors —
         // used by IAuditService so an audit write survives even when the surrounding operation rolls back.
