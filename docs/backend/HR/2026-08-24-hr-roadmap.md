@@ -3247,3 +3247,28 @@ outright with a 400 "Unrecognized request argument". Fixed with an explicit `[Js
 Verified live in a real browser against the real OpenAI API: picked a job, typed a night-shift ICU hint,
 generated a draft, and all 15 fields populated with coherent, on-topic content. Re-verified the Executive
 Summary feature still works post-rename (no regression). 632 backend tests green, `nx build`/`nx lint` clean.
+
+### 2026-08-27 — AI Training Recommendations / Skills Gap narrative (spec §160), third AI feature shipped
+
+`GenerateGapRecommendationsQuery` composes the existing `GetCareerDevelopmentGapAnalysisQueryHandler` (real,
+already-computed competency gaps for an employee against a target position — nothing new computed here),
+cross-references the active training course catalog, and asks the AI to write a short recommendation:
+prioritize mandatory gaps, name a real course from the catalog where one plausibly fits, and say so plainly
+when none does rather than inventing one. Reused the generic `HrReportSummaryDto` from the Executive Summary
+feature instead of adding a near-duplicate DTO.
+
+**Verified with a scenario built to catch hallucination, not just a happy path**: seeded a real mandatory
+competency gap (Advanced Cardiac Life Support, unassessed) on a real employee against a real target position,
+plus one real matching course in the catalog. Confirmed via both a raw API call and a real browser click that
+the AI named that exact competency and that exact course by name — not a fabricated one — which is the actual
+risk this design was meant to prevent. Test data (competency, course, position-competency link, and the
+career development plan created to exercise the UI) deactivated/cancelled afterward, not left in the dev DB.
+632 backend tests green, `nx build`/`nx lint` clean.
+
+Three of the four "real data already exists" §160 items are now done (HR Report Summaries, Job Description
+Assistance, Training Recommendations/Skills Gap). Remaining: CV Parsing + Candidate Skill Extraction +
+Candidate Matching (needs real file reading from `CandidateDocument`, a new pattern not yet built), Document
+OCR + Credential Data Extraction (same file-reading pattern, applied to `EmployeeDocument`/`Credential`), then
+the two decisions already made with the user: a real Policy Document repository before any Policy
+Assistant/Chatbot, and an honest "current-state risk indicators" narrative (not a real forecast) for Workforce
+Forecasting.
