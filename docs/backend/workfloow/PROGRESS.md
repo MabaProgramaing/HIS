@@ -140,3 +140,22 @@ Reordered deliberately: the unified inbox is the platform's visible value, while
 **All planned phases (P1–P6) are complete.** Remaining spec areas deliberately deferred (documented
 for future work): quorum committees UI, business calendars for SLA math, template designer UI,
 SMS/push channels, BPMN import, process analytics dashboards.
+
+## 2026-08-27 — Production incident found during final verification (fixed)
+
+Seeding the workflow permissions pushed the catalog to 246 codes; the Administrator access token
+carries every code as a JWT claim (~8.5KB), which crossed nginx's default 8k request-header buffer
+— every authenticated admin API call returned **400 Request Header Or Cookie Too Large**. Hotfix
+`9768b7d1` raised `large_client_header_buffers` to 32k in `frontend/nginx.conf`.
+
+**Structural debt to schedule**: permissions do not belong in the JWT at this scale. The real fix
+is a server-side permission lookup (cached) plus an `/auth/me`-style endpoint for the frontend's
+permission gating, keeping the token small no matter how the catalog grows.
+
+## 2026-08-27 — Production verification (final)
+
+- `/workflow/` app serves 200; Workflow tile appears for admins (module:workflow in moduleAccess).
+- Admin login → all platform endpoints 200: definitions (returns the seeded published
+  `hr-leave-approval` v1), tasks/mine, instances, notifications/mine, preferences (escalation
+  locked), delegations/mine, assignable-users, templates.
+- Cross-module regression check: emr/patients and hr/employees 200 again (the 400 incident healed).
