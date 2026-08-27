@@ -27,9 +27,11 @@ public sealed class SalesInvoiceConfiguration : IEntityTypeConfiguration<SalesIn
         builder.HasOne<Customer>().WithMany().HasForeignKey(i => i.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.ReceivableAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.RevenueAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Salesperson>().WithMany().HasForeignKey(i => i.SalespersonId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(i => i.Number).IsUnique();
         builder.HasIndex(i => i.CustomerId);
         builder.HasIndex(i => i.FiscalPeriodId);
+        builder.HasIndex(i => i.SalespersonId);
     }
 }

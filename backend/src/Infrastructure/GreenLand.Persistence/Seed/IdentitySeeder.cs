@@ -305,7 +305,9 @@ public static class IdentitySeeder
         ("billing:cheques:read", "View incoming and outgoing cheques."),
         ("billing:cheques:write", "Issue outgoing cheques, record/deposit incoming cheques, and clear/bounce/cancel them."),
         ("billing:price-lists:read", "View price lists, their pricing tiers, and resolve an item's applicable price."),
-        ("billing:price-lists:write", "Create price lists, activate/deactivate them, and add pricing tiers.")
+        ("billing:price-lists:write", "Create price lists, activate/deactivate them, and add pricing tiers."),
+        ("billing:salespeople:read", "View salespeople and their revenue/commission performance."),
+        ("billing:salespeople:write", "Create salespeople, activate/deactivate them, and assign them to sales invoices.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

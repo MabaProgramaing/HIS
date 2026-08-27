@@ -8,6 +8,7 @@ using GreenLand.Application.Features.Billing.SalesInvoices.Commands.PostSalesInv
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.VoidSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesInvoices.Queries.ListCustomerCreditNotes;
 using GreenLand.Application.Features.Billing.SalesInvoices.Queries.ListSalesInvoices;
+using GreenLand.Application.Features.Billing.Salespeople.Commands.AssignSalespersonToSalesInvoice;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -123,4 +124,18 @@ public sealed class SalesInvoicesController(ISender sender) : ControllerBase
     }
 
     public sealed record CancelCustomerCreditNoteRequest(Guid FiscalPeriodId, DateOnly EntryDate, string? Description);
+
+    /// <summary>Tags (or re-tags, or clears with a null id) which salesperson this invoice's
+    /// revenue is attributed to for commission/performance reporting (spec §19).</summary>
+    [HttpPut("{id:guid}/salesperson")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> AssignSalesperson(Guid id, [FromBody] AssignSalespersonRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AssignSalespersonToSalesInvoiceCommand(id, request.SalespersonId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record AssignSalespersonRequest(Guid? SalespersonId);
 }

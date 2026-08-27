@@ -42,6 +42,13 @@ public sealed class SalesInvoice : AuditableEntity
 
     public decimal Balance => Amount - AmountPaid - AmountCredited;
 
+    /// <summary>The salesperson this invoice's revenue is attributed to for commission/performance
+    /// reporting (spec §19) -- null means unattributed. Assigned separately via
+    /// <see cref="AssignSalesperson"/> rather than baked into <see cref="Create"/>'s own parameter
+    /// list, the same reasoning <c>Account.Reclassify</c> already established for a dimension that
+    /// usually gets decided after the fact, not at creation time.</summary>
+    public Guid? SalespersonId { get; private set; }
+
     private SalesInvoice()
     {
     }
@@ -91,6 +98,11 @@ public sealed class SalesInvoice : AuditableEntity
 
         return invoice;
     }
+
+    /// <summary>Retags which salesperson this invoice's revenue is attributed to -- reversible and
+    /// unrestricted by <see cref="Status"/>, the same freedom <c>Account.Reclassify</c> allows for
+    /// its own after-the-fact dimension.</summary>
+    public void AssignSalesperson(Guid? salespersonId) => SalespersonId = salespersonId;
 
     public void MarkPosted(Guid journalEntryId)
     {

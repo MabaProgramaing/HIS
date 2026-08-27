@@ -328,4 +328,46 @@ public class SalesInvoiceTests
         Assert.Equal(SalesInvoiceStatus.PartiallyPaid, invoice.Status);
         Assert.Equal(70m, invoice.Balance);
     }
+
+    [Fact]
+    public void AssignSalesperson_NewDraftInvoice_StartsUnattributed()
+    {
+        var invoice = CreateDraft();
+
+        Assert.Null(invoice.SalespersonId);
+    }
+
+    [Fact]
+    public void AssignSalesperson_ValidId_SetsSalespersonId()
+    {
+        var invoice = CreateDraft();
+        var salespersonId = Guid.NewGuid();
+
+        invoice.AssignSalesperson(salespersonId);
+
+        Assert.Equal(salespersonId, invoice.SalespersonId);
+    }
+
+    [Fact]
+    public void AssignSalesperson_Null_ClearsAPreviousAssignment()
+    {
+        var invoice = CreateDraft();
+        invoice.AssignSalesperson(Guid.NewGuid());
+
+        invoice.AssignSalesperson(null);
+
+        Assert.Null(invoice.SalespersonId);
+    }
+
+    [Fact]
+    public void AssignSalesperson_UnrestrictedByStatus_WorksOnAPostedInvoiceToo()
+    {
+        var invoice = CreateDraft();
+        invoice.MarkPosted(Guid.NewGuid());
+        var salespersonId = Guid.NewGuid();
+
+        invoice.AssignSalesperson(salespersonId);
+
+        Assert.Equal(salespersonId, invoice.SalespersonId);
+    }
 }

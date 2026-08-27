@@ -14,6 +14,8 @@ import { Customer } from '../customers/customer.models';
 import { CustomerService } from '../customers/customer.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { Salesperson } from '../salespeople/salesperson.models';
+import { SalespersonService } from '../salespeople/salesperson.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { CustomerCreditNote, SalesInvoice, SalesInvoiceStatus } from './sales-invoice.models';
 import { SalesInvoiceService } from './sales-invoice.service';
@@ -180,6 +182,7 @@ function today(): string {
                   <th>Amount</th>
                   <th>Balance</th>
                   <th>Status</th>
+                  <th>Salesperson</th>
                   <th class="inv-page__actions-col">Actions</th>
                 </tr>
               </ng-template>
@@ -191,6 +194,18 @@ function today(): string {
                   <td>{{ invoice.amount | number: '1.2-2' }}</td>
                   <td>{{ invoice.balance | number: '1.2-2' }}</td>
                   <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="invoice.status" /></td>
+                  <td>
+                    <p-select
+                      [options]="salespeople()"
+                      optionLabel="code"
+                      optionValue="id"
+                      placeholder="Unassigned"
+                      [showClear]="true"
+                      [ngModel]="invoice.salespersonId"
+                      (ngModelChange)="assignSalesperson(invoice, $event)"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                  </td>
                   <td class="inv-page__actions-col">
                     @if (invoice.status === 'Draft') {
                       <p-button severity="secondary" [text]="true" label="Post" (onClick)="post(invoice)" />
@@ -215,6 +230,7 @@ export class SalesInvoiceListPage {
   private readonly customerService = inject(CustomerService);
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
+  private readonly salespersonService = inject(SalespersonService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
@@ -222,6 +238,7 @@ export class SalesInvoiceListPage {
   protected readonly invoices = signal<SalesInvoice[]>([]);
   protected readonly customers = signal<Customer[]>([]);
   protected readonly accounts = signal<Account[]>([]);
+  protected readonly salespeople = signal<Salesperson[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedFiscalYearId = signal<string | null>(null);
@@ -256,8 +273,19 @@ export class SalesInvoiceListPage {
     this.customerService.list(false).subscribe((customers) => this.customers.set(customers));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+    this.salespersonService.list(false).subscribe((salespeople) => this.salespeople.set(salespeople));
 
     this.creditNoteForm.controls.invoiceId.valueChanges.subscribe((invoiceId) => this.loadCreditNotesFor(invoiceId));
+  }
+
+  protected assignSalesperson(invoice: SalesInvoice, salespersonId: string | null): void {
+    this.salesInvoiceService.assignSalesperson(invoice.id, salespersonId).subscribe({
+      next: () => {
+        this.toastService.success(salespersonId ? 'Salesperson assigned.' : 'Salesperson cleared.');
+        this.loadInvoices();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign salesperson.'),
+    });
   }
 
   private loadCreditNotesFor(invoiceId: string | null): void {

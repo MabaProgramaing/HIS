@@ -420,6 +420,8 @@ public interface IApplicationDbContext
 
     DbSet<PriceListLine> PriceListLines { get; }
 
+    DbSet<Salesperson> Salespeople { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }

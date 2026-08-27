@@ -44,4 +44,8 @@ export class SalesInvoiceService {
   cancelCreditNote(creditNoteId: string, request: CancelCustomerCreditNoteRequest, idempotencyKey: string): Observable<{ reversalJournalEntryId: string }> {
     return this.apiClient.post<{ reversalJournalEntryId: string }>(`/billing/sales-invoices/credit-notes/${creditNoteId}/cancel`, request, idempotencyKey);
   }
+
+  assignSalesperson(id: string, salespersonId: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/billing/sales-invoices/${id}/salesperson`, { salespersonId });
+  }
 }

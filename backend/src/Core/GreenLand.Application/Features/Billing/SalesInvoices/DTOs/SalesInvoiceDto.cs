@@ -19,4 +19,5 @@ public sealed record SalesInvoiceDto(
     decimal Balance,
     SalesInvoiceStatus Status,
     Guid? JournalEntryId,
-    Guid? VoidJournalEntryId);
+    Guid? VoidJournalEntryId,
+    Guid? SalespersonId);

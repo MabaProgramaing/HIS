@@ -26,7 +26,7 @@ public sealed class ListSalesInvoicesQueryHandler(IApplicationDbContext dbContex
             .Join(dbContext.Customers.AsNoTracking(), i => i.CustomerId, c => c.Id, (i, c) => new SalesInvoiceDto(
                 i.Id, i.Number, i.CustomerId, c.Code, c.Name, i.FiscalPeriodId, i.InvoiceDate, i.Description,
                 i.ReceivableAccountId, i.RevenueAccountId, i.Amount, i.AmountPaid, i.AmountCredited, i.Amount - i.AmountPaid - i.AmountCredited,
-                i.Status, i.JournalEntryId, i.VoidJournalEntryId))
+                i.Status, i.JournalEntryId, i.VoidJournalEntryId, i.SalespersonId))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<SalesInvoiceDto>>(invoices);

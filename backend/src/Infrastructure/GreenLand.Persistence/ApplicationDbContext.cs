@@ -417,6 +417,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PriceListLine> PriceListLines => Set<PriceListLine>();
 
+    public DbSet<Salesperson> Salespeople => Set<Salesperson>();
+
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 
     public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();

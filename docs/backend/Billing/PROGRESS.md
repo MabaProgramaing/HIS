@@ -56,7 +56,7 @@ Confirmed by direct codebase inventory:
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
-| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note), Sales Representatives/Commission (§19), or Sales Returns (§16, needs Inventory) yet |
+| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q). No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; no Treasury/Cash Forecasting, one-to-many bank matching, or Bank Statement Import (§32, §35) yet |
 | **Phase 3 — Advanced Finance** | | | |
@@ -1502,6 +1502,46 @@ exists so far, no per-customer override), and removing/updating an existing line
 append-only in this slice, matching how a real price list accumulates tiers over time rather than
 editing history).
 
+## Vertical slice done end-to-end: Sales Representatives (Revenue / Commission by Salesperson)
+
+The twenty-ninth slice, and Sales's second piece -- Price Lists' own "Not part of this slice" note
+flagged §19 as its immediate, unrelated follow-up, and like Price Lists, it needs no Inventory
+write integration (attribution is a pure Billing-side tag on a `SalesInvoice`).
+
+- **A salesperson is assigned after the fact, not baked into invoice creation** -- a new
+  `AssignSalespersonToSalesInvoiceCommand` sets (or clears, with a null id) `SalesInvoice.SalespersonId`,
+  the same after-the-fact-dimension pattern `Account.Reclassify` already established for Cash Flow
+  classification. This kept the blast radius on `SalesInvoice.Create` and its 14 existing call sites
+  at exactly zero -- the alternative (adding a `SalespersonId` parameter to `Create` itself) would
+  have touched every one of them for a dimension that, like cash-flow classification, usually gets
+  decided independently of when the invoice itself is drafted.
+- **Revenue by Salesperson only counts invoices that actually posted** (Posted/PartiallyPaid/Paid)
+  within one fiscal period -- a Draft isn't revenue yet, a Voided/Cancelled one never was. Commission
+  is a flat `CommissionPercentage` of that sum; Gross Profit by Salesperson (spec §19's other named
+  metric) is deliberately not built, since it needs a cost basis per invoice this system doesn't
+  have yet (Inventory Valuation, spec §235.Q's own Final Deliverable, itself blocked on the same
+  Inventory-write concern this whole Sales phase has been navigating around).
+- **Verified for real**: `dotnet build` clean (6 pre-existing warnings, 0 new). `dotnet test` clean
+  -- Domain 684/684 (12 new), Application 611/611 (10 new) including a revenue-arithmetic test that
+  builds a realistic eight-invoice mix (Draft, Posted, PartiallyPaid, Paid, Voided, Cancelled,
+  unattributed, and a different-fiscal-period invoice) and asserts the exact resulting sum (1,000
+  from three real invoices) and commission (100 at a 10% rate), proving every excluded case is
+  excluded for the right reason, not just that a number came back. Hit and fixed the same
+  invoice-number-truncation collision this session already root-caused once before (creating eight
+  `SalesInvoice`s in one test needs the untruncated number factory, not `[..8]`). Migration
+  `AddSalespeople` applied to the live database (a nullable `SalespersonId` column added to the
+  existing `SalesInvoices` table -- safe for existing rows, since null already means exactly
+  "unattributed"). `nx run his-billing:build:development` clean, new `salesperson-list-page` lazy
+  chunk, plus an inline salesperson picker added to the existing Sales Invoices list page. Live
+  end-to-end against the running API: created a salesperson at a 10% rate, assigned them to a real
+  $1,000 invoice, posted it, and confirmed performance showed exactly 1,000 revenue / 100 commission
+  -- then cleared the assignment and confirmed performance dropped back to exactly zero.
+- Browser click-through not attempted, same environment reason as the last eighteen slices.
+
+**Not** part of this slice: Sales Team/Territory rollups, tiered/rule-based Commission Rules (§19
+lists both; this slice is one flat rate per salesperson), Sales Targets/Target Achievement, and
+Gross Profit by Salesperson (needs Inventory Valuation, noted above).
+
 ## Session log
 
 ### 2026-08-25
@@ -2387,3 +2427,35 @@ editing history).
   one-to-many bank matching, Bank Statement Import), Purchasing's own price-list-shaped analog if
   one exists in the spec, or returning to Step 10 (Inventory) once ownership is resolved with the
   team. Final choice deferred to next session.
+
+### 2026-08-27 (continued)
+- Also fixed a real bug reported live (not part of the roadmap): the his-billing dev server on
+  port 4202 turned out to be a leftover static `http-server` pointed at a stale `dist/his-billing`
+  build with no `/billing/` base-path awareness -- every asset request 404'd internally and fell
+  back to serving `index.html`, which is why the app showed a white screen. Not the sandboxed
+  browser tool's already-documented dynamic-import limitation this time; a real, user-facing
+  regression. Fixed by stopping that process and starting the real `nx run his-billing:serve`
+  Angular dev server instead, verified directly with curl (`/billing/main.js` now returns actual
+  JavaScript, not HTML) both hitting the app server directly and through the dev-proxy.
+- Took Sales Representatives (§19) next, per Price Lists' own flagged follow-up -- like Price Lists,
+  reachable without Inventory write integration since attribution is a pure tag on a `SalesInvoice`
+  a Billing feature already owns.
+  Assigned a salesperson to an invoice as a separate command rather than a `SalesInvoice.Create`
+  parameter specifically to avoid touching that constructor's 14 existing call sites -- the same
+  reasoning `Account.Reclassify` already established for Cash Flow classification, reused directly.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 684/684 -- 12 new; Application
+  611/611 -- 10 new, including one that builds a realistic eight-invoice mix across every status and
+  asserts the exact revenue/commission sum, proving each excluded case -- Draft, Voided, Cancelled,
+  unattributed, wrong fiscal period -- is excluded for the right reason). Migration `AddSalespeople`
+  applied to the live database. `nx run his-billing:build:development` clean, new
+  `salesperson-list-page` lazy chunk, plus an inline picker on the existing Sales Invoices page.
+  Live end-to-end against the running API: created a salesperson at 10% commission, assigned and
+  posted a real $1,000 invoice, confirmed performance showed exactly 1,000 revenue / 100 commission,
+  then cleared the assignment and confirmed it dropped back to zero.
+- Browser click-through not attempted, same environment reason as the last eighteen slices.
+- Sales's own remaining candidates (Sales Team/Territory, Commission Rules, Sales Targets, Gross
+  Profit by Salesperson) are each smaller follow-ups rather than foundational gaps, similar to where
+  Cash/Bank ended up after four slices. Also still open: Cash/Bank's own smaller remaining
+  candidates, Purchasing's own price-list-shaped or commission-shaped analogs if the spec has one,
+  or returning to Step 10 (Inventory) once ownership is resolved with the team. Final choice
+  deferred to next session.

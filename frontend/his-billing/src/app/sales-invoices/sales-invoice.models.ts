@@ -18,6 +18,7 @@ export interface SalesInvoice {
   status: SalesInvoiceStatus;
   journalEntryId: string | null;
   voidJournalEntryId: string | null;
+  salespersonId: string | null;
 }
 
 export interface CreateSalesInvoiceRequest {
