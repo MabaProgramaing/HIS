@@ -7,6 +7,7 @@ import {
   IssueLine,
   ItemMovementAnalysis,
   PostInventoryTransactionRequest,
+  StockAvailability,
   StockBalance,
   StockOverviewLine,
   StockValuationReport,
@@ -31,6 +32,10 @@ export class LedgerService {
 
   getBalance(itemId: string, warehouseId: string): Observable<StockBalance> {
     return this.apiClient.get<StockBalance>('/inventory/ledger/balance', { itemId, warehouseId });
+  }
+
+  getAvailability(itemId: string, warehouseId: string): Observable<StockAvailability> {
+    return this.apiClient.get<StockAvailability>('/inventory/ledger/availability', { itemId, warehouseId });
   }
 
   getStockOverview(

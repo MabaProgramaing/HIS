@@ -31,11 +31,11 @@ export class ReferralService {
     return this.apiClient.put<void>(`/emr/referrals/${id}/complete`, { outcome });
   }
 
-  decline(id: string, reason: string): Observable<void> {
-    return this.apiClient.put<void>(`/emr/referrals/${id}/decline`, { reason });
+  decline(id: string, reason: string, reasonItemId: string | null = null): Observable<void> {
+    return this.apiClient.put<void>(`/emr/referrals/${id}/decline`, { reason, reasonItemId });
   }
 
-  cancel(id: string, reason: string): Observable<void> {
-    return this.apiClient.put<void>(`/emr/referrals/${id}/cancel`, { reason });
+  cancel(id: string, reason: string, reasonItemId: string | null = null): Observable<void> {
+    return this.apiClient.put<void>(`/emr/referrals/${id}/cancel`, { reason, reasonItemId });
   }
 }

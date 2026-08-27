@@ -34,6 +34,60 @@ public sealed class Patient : AuditableEntity
 
     public string? NationalId { get; private set; }
 
+    public string? PassportNumber { get; private set; }
+
+    /// <summary>Free-form external identifiers (payer/insurer/legacy MRNs), "system:value" pairs separated by ";".</summary>
+    public string? ExternalIdentifiers { get; private set; }
+
+    public string? ArabicName { get; private set; }
+
+    /// <summary>Coded values (policy §16) with text snapshots; catalogs: marital-status / nationality / language / occupation / city.</summary>
+    public Guid? MaritalStatusItemId { get; private set; }
+
+    public string? MaritalStatus { get; private set; }
+
+    public Guid? NationalityItemId { get; private set; }
+
+    public string? Nationality { get; private set; }
+
+    public Guid? PreferredLanguageItemId { get; private set; }
+
+    public string? PreferredLanguage { get; private set; }
+
+    public Guid? OccupationItemId { get; private set; }
+
+    public string? Occupation { get; private set; }
+
+    public Guid? CityItemId { get; private set; }
+
+    public string? SecondaryPhoneNumber { get; private set; }
+
+    public string? Country { get; private set; }
+
+    public string? EmergencyContactName { get; private set; }
+
+    public Guid? EmergencyContactRelationItemId { get; private set; }
+
+    public string? EmergencyContactRelation { get; private set; }
+
+    public string? EmergencyContactPhone { get; private set; }
+
+    public string? GuardianName { get; private set; }
+
+    public Guid? GuardianRelationItemId { get; private set; }
+
+    public string? GuardianRelation { get; private set; }
+
+    public string? GuardianPhone { get; private set; }
+
+    public string? GuardianAuthorizationInfo { get; private set; }
+
+    public bool IsDeceased { get; private set; }
+
+    public DateTimeOffset? DeceasedAt { get; private set; }
+
+    public bool IsVip { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public PatientConfidentialityLevel ConfidentialityLevel { get; private set; }
@@ -116,6 +170,72 @@ public sealed class Patient : AuditableEntity
 
         AddDomainEvent(new PatientDemographicsUpdatedDomainEvent(Id));
     }
+
+    /// <summary>Spec §2 extended identification/demographics — separate from UpdateDemographics so the registration form and the extended form stay independent.</summary>
+    public void UpdateExtendedDemographics(
+        string? passportNumber,
+        string? externalIdentifiers,
+        string? arabicName,
+        Guid? maritalStatusItemId,
+        string? maritalStatus,
+        Guid? nationalityItemId,
+        string? nationality,
+        Guid? preferredLanguageItemId,
+        string? preferredLanguage,
+        Guid? occupationItemId,
+        string? occupation,
+        Guid? cityItemId,
+        string? secondaryPhoneNumber,
+        string? country)
+    {
+        PassportNumber = Clean(passportNumber);
+        ExternalIdentifiers = Clean(externalIdentifiers);
+        ArabicName = Clean(arabicName);
+        MaritalStatusItemId = maritalStatusItemId;
+        MaritalStatus = Clean(maritalStatus);
+        NationalityItemId = nationalityItemId;
+        Nationality = Clean(nationality);
+        PreferredLanguageItemId = preferredLanguageItemId;
+        PreferredLanguage = Clean(preferredLanguage);
+        OccupationItemId = occupationItemId;
+        Occupation = Clean(occupation);
+        CityItemId = cityItemId;
+        SecondaryPhoneNumber = Clean(secondaryPhoneNumber);
+        Country = Clean(country);
+
+        AddDomainEvent(new PatientDemographicsUpdatedDomainEvent(Id));
+    }
+
+    public void SetEmergencyContact(string? name, Guid? relationItemId, string? relation, string? phone)
+    {
+        EmergencyContactName = Clean(name);
+        EmergencyContactRelationItemId = relationItemId;
+        EmergencyContactRelation = Clean(relation);
+        EmergencyContactPhone = Clean(phone);
+    }
+
+    public void SetGuardian(string? name, Guid? relationItemId, string? relation, string? phone, string? authorizationInfo)
+    {
+        GuardianName = Clean(name);
+        GuardianRelationItemId = relationItemId;
+        GuardianRelation = Clean(relation);
+        GuardianPhone = Clean(phone);
+        GuardianAuthorizationInfo = Clean(authorizationInfo);
+    }
+
+    public void MarkDeceased(DateTimeOffset deceasedAt)
+    {
+        if (IsDeceased)
+            throw new InvalidOperationException("This patient is already marked deceased.");
+
+        IsDeceased = true;
+        DeceasedAt = deceasedAt;
+        IsActive = false;
+    }
+
+    public void SetVip(bool isVip) => IsVip = isVip;
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     public void Deactivate() => IsActive = false;
 

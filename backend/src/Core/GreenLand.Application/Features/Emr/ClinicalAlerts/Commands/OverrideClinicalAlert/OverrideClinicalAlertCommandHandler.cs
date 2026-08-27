@@ -21,7 +21,7 @@ public sealed class OverrideClinicalAlertCommandHandler(IUnitOfWork unitOfWork, 
 
         try
         {
-            alert.Override(currentUser.UserId.Value, dateTimeProvider.UtcNow, request.Reason);
+            alert.Override(currentUser.UserId.Value, dateTimeProvider.UtcNow, request.Reason, request.ReasonItemId);
         }
         catch (InvalidOperationException ex)
         {

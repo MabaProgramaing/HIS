@@ -23,7 +23,7 @@ export class ClinicalAlertService {
     return this.apiClient.put<void>(`/emr/alerts/${id}/acknowledge`, {});
   }
 
-  override(id: string, reason: string): Observable<void> {
-    return this.apiClient.put<void>(`/emr/alerts/${id}/override`, { reason });
+  override(id: string, reason: string, reasonItemId: string | null = null): Observable<void> {
+    return this.apiClient.put<void>(`/emr/alerts/${id}/override`, { reason, reasonItemId });
   }
 }

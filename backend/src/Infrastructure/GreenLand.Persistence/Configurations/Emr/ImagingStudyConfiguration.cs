@@ -45,6 +45,9 @@ public sealed class ImagingStudyConfiguration : IEntityTypeConfiguration<Imaging
         builder.HasOne<AppUser>().WithMany().HasForeignKey(s => s.RadiologistId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Diagnosis>().WithMany().HasForeignKey(s => s.RelatedDiagnosisId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<RadiologyStudyDefinition>().WithMany()
+            .HasForeignKey(x => x.RadiologyStudyDefinitionId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(s => new { s.PatientId, s.Status });
         builder.HasIndex(s => s.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

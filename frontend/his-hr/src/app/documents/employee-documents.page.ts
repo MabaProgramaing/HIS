@@ -76,8 +76,8 @@ import { DocumentService } from './document.service';
               </label>
 
               <gl-input label="Document Number" formControlName="documentNumber" />
-              <gl-input label="Issue Date" type="text" placeholder="YYYY-MM-DD" formControlName="issueDate" />
-              <gl-input label="Expiry Date" type="text" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
+              <gl-input label="Issue Date" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
+              <gl-input label="Expiry Date" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
               <gl-input label="Issuer" formControlName="issuer" />
               <gl-input label="Country" formControlName="country" />
 
@@ -87,6 +87,15 @@ import { DocumentService } from './document.service';
               </label>
 
               <div class="documents-page__form-actions">
+                <gl-button
+                  type="button"
+                  variant="secondary"
+                  [loading]="extractingOcr()"
+                  [disabled]="!selectedFile()"
+                  (pressed)="extractWithAi()"
+                >
+                  Extract with AI (OCR)
+                </gl-button>
                 <gl-button [loading]="uploading()" [disabled]="uploadForm.invalid || !selectedFile()" (pressed)="upload()">Upload</gl-button>
               </div>
             </form>
@@ -170,6 +179,7 @@ export class EmployeeDocumentsPage {
   protected readonly uploading = signal(false);
   protected readonly selectedFile = signal<File | null>(null);
   protected readonly filterEmployeeId = signal<string | null>(null);
+  protected readonly extractingOcr = signal(false);
 
   protected readonly uploadForm = this.formBuilder.nonNullable.group({
     employeeId: [null as string | null, Validators.required],
@@ -195,6 +205,28 @@ export class EmployeeDocumentsPage {
   protected onFilterEmployeeChange(employeeId: string | null | undefined): void {
     this.filterEmployeeId.set(employeeId ?? null);
     this.load();
+  }
+
+  protected extractWithAi(): void {
+    const file = this.selectedFile();
+
+    if (!file) {
+      return;
+    }
+
+    this.extractingOcr.set(true);
+
+    this.documentService.generateOcrExtraction(file).subscribe({
+      next: (extraction) => {
+        this.uploadForm.patchValue(extraction);
+        this.extractingOcr.set(false);
+        this.toastService.success('AI extraction complete -- review and edit before uploading.');
+      },
+      error: () => {
+        this.toastService.error('Failed to extract document data with AI.');
+        this.extractingOcr.set(false);
+      },
+    });
   }
 
   protected upload(): void {

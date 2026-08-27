@@ -7,7 +7,9 @@ public sealed class AddProblemCommandValidator : AbstractValidator<AddProblemCom
     public AddProblemCommandValidator()
     {
         RuleFor(x => x.PatientId).NotEmpty();
-        RuleFor(x => x.Description).NotEmpty().MaximumLength(500);
+        RuleFor(x => x.Description).NotEmpty().When(x => x.DiagnosisDefinitionId is null)
+            .WithMessage("Either a diagnosis reference or a description is required.");
+        RuleFor(x => x.Description).MaximumLength(500);
         RuleFor(x => x.Chronicity).IsInEnum();
         RuleFor(x => x.Certainty).IsInEnum();
         RuleFor(x => x.Notes).MaximumLength(2000);

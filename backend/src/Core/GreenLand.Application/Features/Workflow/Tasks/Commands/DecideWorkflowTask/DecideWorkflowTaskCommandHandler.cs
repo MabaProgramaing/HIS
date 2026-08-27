@@ -38,7 +38,7 @@ public sealed class DecideWorkflowTaskCommandHandler(
             return Result.Failure(Error.Conflict(
                 "WorkflowTask.NotApproval", "This task is not an approval task; complete it instead."));
 
-        var instance = await dbContext.WorkflowInstances
+        var instance = await dbContext.PlatformWorkflowInstances
             .FirstAsync(i => i.Id == task.WorkflowInstanceId, cancellationToken);
         if (!instance.IsActive)
             return Result.Failure(Error.Conflict(

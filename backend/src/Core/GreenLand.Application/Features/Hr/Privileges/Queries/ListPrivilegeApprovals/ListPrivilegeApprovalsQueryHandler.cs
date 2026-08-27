@@ -17,7 +17,8 @@ public sealed class ListPrivilegeApprovalsQueryHandler(IApplicationDbContext dbC
             join e in dbContext.Employees.AsNoTracking() on a.ApproverId equals e.Id
             orderby a.DecidedAt
             select new PrivilegeApprovalDto(
-                a.Id, a.PrivilegeRequestId, a.Stage.ToString(), a.ApproverId, e.Name.FirstName + " " + e.Name.LastName, a.Decision.ToString(), a.Comments, a.DecidedAt))
+                a.Id, a.PrivilegeRequestId, a.Stage.ToString(), a.ApproverId, e.Name.FirstName + " " + e.Name.LastName, a.Decision.ToString(), a.Comments, a.DecidedAt,
+                a.CommitteeDecisionId))
             .ToListAsync(cancellationToken);
 
         return Result.Success(items);

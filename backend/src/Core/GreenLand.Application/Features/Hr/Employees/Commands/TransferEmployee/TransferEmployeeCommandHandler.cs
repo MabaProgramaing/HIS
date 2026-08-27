@@ -80,7 +80,7 @@ public sealed class TransferEmployeeCommandHandler(IUnitOfWork unitOfWork, IAppl
 
         await unitOfWork.Repository<EmploymentAssignment>().AddAsync(newAssignment, cancellationToken);
 
-        employee.AssignTo(request.NewPositionId, request.NewManagerId, request.Fte);
+        employee.Transfer(request.NewPositionId, request.NewManagerId, request.Fte);
         employeeRepository.Update(employee);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

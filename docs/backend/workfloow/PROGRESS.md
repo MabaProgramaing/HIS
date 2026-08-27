@@ -152,6 +152,27 @@ carries every code as a JWT claim (~8.5KB), which crossed nginx's default 8k req
 is a server-side permission lookup (cached) plus an `/auth/me`-style endpoint for the frontend's
 permission gating, keeping the token small no matter how the catalog grows.
 
+## 2026-08-27 — Authoring UX rework (user feedback on /workflow/definitions)
+
+- **Entity-type catalog**: new `WorkflowEntityType` table (module + code + display name, unique,
+  seeded with hr/inventory/emr starters). Definition creation validates against it server-side —
+  module and entity type are never free text again. List/create API under
+  `workflow/definitions/entity-types`; a small catalog-admin section on the definitions page lets
+  authorized users add new entries (module itself picked from the fixed module list).
+- **Module + entity autocomplete**: the create form's Module select derives from the catalog and
+  filters the Entity type select (display names, PrimeNG filter).
+- **Visual steps builder** (`steps-builder.component`): clients author an ordered chain of steps —
+  Approval / Task / Notification / Wait cards with plain-language fields (who approves via
+  friendly resolver labels + user picker, approval rule Any/All/Quorum, self-approval guard, due
+  hours, message text) — no JSON anywhere. The chain compiles to the step graph (auto keys,
+  auto-next, terminal Completed appended; rejection uses the engine default). Existing linear
+  graphs (incl. the seeded hr-leave-approval) round-trip into the builder; branching/conditional
+  graphs auto-fall back to the **Advanced (JSON)** editor, which stays available behind a toggle
+  on both the create form and the draft editor.
+- Migration `AddWorkflowEntityTypeCatalog`; +2 catalog tests. Full suite green (601 + 643);
+  his-workflow build/lint/test green.
+- NOTE: deploy of this work is queued behind the GitHub Actions billing blocker.
+
 ## 2026-08-27 — Production verification (final)
 
 - `/workflow/` app serves 200; Workflow tile appears for admins (module:workflow in moduleAccess).

@@ -36,7 +36,7 @@ public sealed class ListIntakeOutputForPatientQueryHandler(IApplicationDbContext
         var records = await query
             .OrderByDescending(r => r.RecordedAt).ThenBy(r => r.Id)
             .Take(pageSize + 1)
-            .Select(r => new IntakeOutputRecordDto(r.Id, r.PatientId, r.EncounterId, r.Type.ToString(), r.Category, r.AmountMl, r.RecordedAt, r.RecordedBy, r.Notes))
+            .Select(r => new IntakeOutputRecordDto(r.Id, r.PatientId, r.EncounterId, r.Type.ToString(), r.Category, r.AmountMl, r.RecordedAt, r.RecordedBy, r.Notes, r.CategoryItemId))
             .ToListAsync(cancellationToken);
 
         var hasMore = records.Count > pageSize;

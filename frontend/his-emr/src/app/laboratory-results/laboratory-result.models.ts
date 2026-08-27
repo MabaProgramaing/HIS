@@ -33,7 +33,8 @@ export interface RecordLaboratoryResultRequest {
   patientId: string;
   clinicalOrderId: string;
   domain: LaboratoryDomain;
-  testName: string;
+  testName: string | null;
+  labTestDefinitionId?: string | null;
   panel: string | null;
   specimenInfo: string | null;
   collectedAt: string | null;

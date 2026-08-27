@@ -1,6 +1,7 @@
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
+using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
@@ -61,6 +62,32 @@ public interface IApplicationDbContext
     DbSet<CycleCount> CycleCounts { get; }
 
     DbSet<CycleCountLine> CycleCountLines { get; }
+
+    DbSet<Manufacturer> Manufacturers { get; }
+
+    DbSet<SupplierItem> SupplierItems { get; }
+
+    DbSet<ItemUnitConversion> ItemUnitConversions { get; }
+
+    DbSet<PurchaseRequisition> PurchaseRequisitions { get; }
+
+    DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines { get; }
+
+    DbSet<StockLot> StockLots { get; }
+
+    DbSet<StockSerial> StockSerials { get; }
+
+    DbSet<StockBalance> StockBalances { get; }
+
+    DbSet<InventoryAdjustment> InventoryAdjustments { get; }
+
+    DbSet<InventoryAdjustmentLine> InventoryAdjustmentLines { get; }
+
+    DbSet<ExternalProcessReference> ExternalProcessReferences { get; }
+
+    DbSet<OutboxMessage> OutboxMessages { get; }
+
+    DbSet<InboxMessage> InboxMessages { get; }
 
     DbSet<Patient> Patients { get; }
 
@@ -182,6 +209,8 @@ public interface IApplicationDbContext
 
     DbSet<CandidateDocument> CandidateDocuments { get; }
 
+    DbSet<PolicyDocument> PolicyDocuments { get; }
+
     DbSet<JobApplication> JobApplications { get; }
 
     DbSet<ApplicationStageHistory> ApplicationStageHistories { get; }
@@ -299,8 +328,6 @@ public interface IApplicationDbContext
     DbSet<SalaryStep> SalarySteps { get; }
 
     DbSet<CompensationChangeRequest> CompensationChangeRequests { get; }
-
-    DbSet<CompensationChangeRequestApproval> CompensationChangeRequestApprovals { get; }
 
     DbSet<EmployeeDependent> EmployeeDependents { get; }
 
@@ -449,6 +476,94 @@ public interface IApplicationDbContext
 
     DbSet<JournalEntryLine> JournalEntryLines { get; }
 
+    DbSet<StaffingStandard> StaffingStandards { get; }
+
+    DbSet<WorkloadAssessment> WorkloadAssessments { get; }
+
+    DbSet<EmployeeAsset> EmployeeAssets { get; }
+
+    DbSet<HrTicket> HrTickets { get; }
+
+    DbSet<TicketComment> TicketComments { get; }
+
+    DbSet<OffboardingCase> OffboardingCases { get; }
+
+    DbSet<OffboardingClearance> OffboardingClearances { get; }
+
+    DbSet<KnowledgeTransferTask> KnowledgeTransferTasks { get; }
+
+    DbSet<ComplianceException> ComplianceExceptions { get; }
+
+    DbSet<ServiceBreak> ServiceBreaks { get; }
+
+    /// <summary>HR's own maker-checker/approval-routing engine (spec §Automation) -- pre-dates and is
+    /// independent of the generic cross-module platform under <see cref="GreenLand.Domain.Entities.Workflow"/>
+    /// (see <see cref="PlatformWorkflowDefinitions"/> etc. below). Both are kept: this one backs the
+    /// existing HR Workflow Definitions/Business Rules screens and Compensation retrofit, the platform
+    /// one backs the newer cross-module task/notification engine (e.g. HR leave approval routing).</summary>
+    DbSet<GreenLand.Domain.Entities.Hr.WorkflowDefinition> WorkflowDefinitions { get; }
+
+    DbSet<WorkflowStepDefinition> WorkflowStepDefinitions { get; }
+
+    DbSet<GreenLand.Domain.Entities.Hr.WorkflowInstance> WorkflowInstances { get; }
+
+    DbSet<GreenLand.Domain.Entities.Hr.WorkflowStepInstance> WorkflowStepInstances { get; }
+
+    DbSet<WorkflowStepDecision> WorkflowStepDecisions { get; }
+
+    DbSet<GreenLand.Domain.Entities.Hr.WorkflowDelegation> WorkflowDelegations { get; }
+
+    DbSet<WorkflowEscalationEvent> WorkflowEscalationEvents { get; }
+
+    DbSet<BusinessRuleDefinition> BusinessRuleDefinitions { get; }
+
+    DbSet<Notification> Notifications { get; }
+
+    DbSet<IntegrationMessageLog> IntegrationMessageLogs { get; }
+
+    DbSet<FacilityBankAccount> FacilityBankAccounts { get; }
+
+    DbSet<NumberingSequence> NumberingSequences { get; }
+
+    DbSet<EndOfServicePolicy> EndOfServicePolicies { get; }
+
+    DbSet<WorkAuthorization> WorkAuthorizations { get; }
+
+    DbSet<Committee> Committees { get; }
+
+    DbSet<CommitteeMember> CommitteeMembers { get; }
+
+    DbSet<CommitteeMeeting> CommitteeMeetings { get; }
+
+    DbSet<CommitteeMeetingAttendee> CommitteeMeetingAttendees { get; }
+
+    DbSet<CommitteeDecision> CommitteeDecisions { get; }
+
+    DbSet<Survey> Surveys { get; }
+
+    DbSet<SurveyQuestion> SurveyQuestions { get; }
+
+    DbSet<SurveyResponse> SurveyResponses { get; }
+
+    DbSet<SurveyAnswer> SurveyAnswers { get; }
+
+    DbSet<EmployeePreference> EmployeePreferences { get; }
+
+    DbSet<EmployeePreferredShift> EmployeePreferredShifts { get; }
+
+    DbSet<EmployeeUnavailablePeriod> EmployeeUnavailablePeriods { get; }
+
+    DbSet<EmployeePreferredDayOff> EmployeePreferredDaysOff { get; }
+
+    DbSet<StaffingPool> StaffingPools { get; }
+
+    DbSet<StaffingPoolMember> StaffingPoolMembers { get; }
+
+    DbSet<StaffingPoolEligibleDepartment> StaffingPoolEligibleDepartments { get; }
+
+    /// <summary>The generic cross-module workflow platform's own definition, distinct from the HR-specific <see cref="WorkflowDefinitions"/> above -- see the ApplicationDbContext class doc for why both coexist.</summary>
+    DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDefinition> PlatformWorkflowDefinitions { get; }
+
     DbSet<Budget> Budgets { get; }
 
     DbSet<BudgetLine> BudgetLines { get; }
@@ -457,13 +572,11 @@ public interface IApplicationDbContext
 
     DbSet<TaxTransaction> TaxTransactions { get; }
 
-    DbSet<WorkflowDefinition> WorkflowDefinitions { get; }
-
     DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }
 
-    DbSet<WorkflowInstance> WorkflowInstances { get; }
+    DbSet<GreenLand.Domain.Entities.Workflow.WorkflowInstance> PlatformWorkflowInstances { get; }
 
-    DbSet<WorkflowStepInstance> WorkflowStepInstances { get; }
+    DbSet<GreenLand.Domain.Entities.Workflow.WorkflowStepInstance> PlatformWorkflowStepInstances { get; }
 
     DbSet<WorkflowTask> WorkflowTasks { get; }
 
@@ -477,7 +590,7 @@ public interface IApplicationDbContext
 
     DbSet<WorkflowTaskComment> WorkflowTaskComments { get; }
 
-    DbSet<WorkflowDelegation> WorkflowDelegations { get; }
+    DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDelegation> PlatformWorkflowDelegations { get; }
 
     DbSet<WorkflowNotificationTemplate> WorkflowNotificationTemplates { get; }
 
@@ -486,6 +599,48 @@ public interface IApplicationDbContext
     DbSet<WorkflowNotificationDelivery> WorkflowNotificationDeliveries { get; }
 
     DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences { get; }
+
+    DbSet<WorkflowEntityType> WorkflowEntityTypes { get; }
+
+    DbSet<ClinicalCatalog> ClinicalCatalogs { get; }
+
+    DbSet<ClinicalCatalogItem> ClinicalCatalogItems { get; }
+
+    DbSet<DiagnosisDefinition> DiagnosisDefinitions { get; }
+
+    DbSet<MedicationDefinition> MedicationDefinitions { get; }
+
+    DbSet<ProcedureDefinition> ProcedureDefinitions { get; }
+
+    DbSet<LabTestDefinition> LabTestDefinitions { get; }
+
+    DbSet<RadiologyStudyDefinition> RadiologyStudyDefinitions { get; }
+
+    DbSet<Ward> Wards { get; }
+
+    DbSet<Room> Rooms { get; }
+
+    DbSet<Bed> Beds { get; }
+
+    DbSet<Admission> Admissions { get; }
+
+    DbSet<AdmissionTransfer> AdmissionTransfers { get; }
+
+    DbSet<MedicationAdministration> MedicationAdministrations { get; }
+
+    DbSet<ProcedureRecord> ProcedureRecords { get; }
+
+    DbSet<Immunization> Immunizations { get; }
+
+    DbSet<PatientDevice> PatientDevices { get; }
+
+    DbSet<PatientConsent> PatientConsents { get; }
+
+    DbSet<FollowUp> FollowUps { get; }
+
+    DbSet<DischargeSummary> DischargeSummaries { get; }
+
+    DbSet<TriageAssessment> TriageAssessments { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

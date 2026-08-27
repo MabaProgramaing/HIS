@@ -23,13 +23,15 @@ export interface Allergy {
 export interface RecordAllergyRequest {
   patientId: string;
   category: AllergyCategory;
-  allergen: string;
-  reactionDescription: string;
+  allergen: string | null;
+  reactionDescription: string | null;
   severity: AllergySeverity;
   criticality: AllergyCriticality;
   verificationStatus: AllergyVerificationStatus;
   onsetDate: string | null;
   notes: string | null;
+  allergenItemId?: string | null;
+  reactionItemId?: string | null;
 }
 
 export interface UpdateAllergyClinicalDetailsRequest {

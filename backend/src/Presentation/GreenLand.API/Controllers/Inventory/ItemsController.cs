@@ -8,6 +8,8 @@ using GreenLand.Application.Features.Inventory.Items.Commands.UpdateItem;
 using GreenLand.Application.Features.Inventory.Items.Queries.GetItemByBarcode;
 using GreenLand.Application.Features.Inventory.Items.Queries.GetItemById;
 using GreenLand.Application.Features.Inventory.Items.Queries.ListItems;
+using GreenLand.Application.Features.Inventory.ItemUnitConversions;
+using GreenLand.Application.Features.Inventory.StockLots;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -130,6 +132,52 @@ public sealed class ItemsController(ISender sender) : ControllerBase
     public async Task<IActionResult> RemoveTag(Guid id, Guid tagId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new RemoveItemTagCommand(id, tagId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Lists this item's stock lots/batches with on-hand quantity, expiry and manufacturer.</summary>
+    [HttpGet("{id:guid}/stock-lots")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListStockLots(Guid id, [FromQuery] bool includeEmpty, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListItemStockLotsQuery(id, includeEmpty), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Lists this item's serial-controlled units with their current status and location.</summary>
+    [HttpGet("{id:guid}/stock-serials")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListStockSerials(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListItemStockSerialsQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Lists this item's defined unit conversions (spec §7.2).</summary>
+    [HttpGet("{id:guid}/unit-conversions")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListUnitConversions(Guid id, [FromQuery] bool includeInactive, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListItemUnitConversionsQuery(id, includeInactive), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Defines a new unit conversion for this item.</summary>
+    [HttpPost("{id:guid}/unit-conversions")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CreateUnitConversion(Guid id, [FromBody] CreateItemUnitConversionCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command with { ItemId = id }, cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    /// <summary>Retires a unit conversion (only allowed before the item has stock transactions).</summary>
+    [HttpDelete("{id:guid}/unit-conversions/{conversionId:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> DeactivateUnitConversion(Guid id, Guid conversionId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new DeactivateItemUnitConversionCommand(conversionId), cancellationToken);
         return result.ToActionResult(this);
     }
 }

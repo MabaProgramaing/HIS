@@ -55,7 +55,7 @@ import { CompensationRequestService } from './compensation-requests.service';
               </label>
 
               <gl-input label="Proposed Salary" type="number" formControlName="proposedSalary" [required]="true" />
-              <gl-input label="Effective Date" type="text" placeholder="YYYY-MM-DD" formControlName="effectiveDate" [required]="true" />
+              <gl-input label="Effective Date" type="date" placeholder="YYYY-MM-DD" formControlName="effectiveDate" [required]="true" />
               <gl-input label="Justification" formControlName="justification" placeholder="optional" />
 
               <div class="eval-page__row">

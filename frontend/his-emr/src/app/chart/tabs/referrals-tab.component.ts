@@ -13,13 +13,15 @@ import {
   ReferralUrgency,
 } from '../../referrals/referral.models';
 import { ReferralService } from '../../referrals/referral.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 
 @Component({
   selector: 'his-emr-referrals-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent],
   template: `
     <div class="referrals-tab">
       <section class="referrals-tab__form">
@@ -40,8 +42,16 @@ import { EncounterService } from '../../encounters/encounter.service';
               />
             </label>
 
-            <gl-input label="Specialty" formControlName="specialty" />
-            <gl-input label="Reason" formControlName="reason" />
+            <his-emr-clinical-lookup [source]="specialtySource" label="Specialty" [required]="true"
+              [item]="specialtyItem()" (itemChange)="specialtyItem.set($event)" />
+            @if (!specialtyItem()) {
+              <gl-input label="Specialty (other — free text)" formControlName="specialty" />
+            }
+            <his-emr-clinical-lookup [source]="reasonSource" label="Reason" [required]="true"
+              [item]="reasonItem()" (itemChange)="reasonItem.set($event)" />
+            @if (!reasonItem()) {
+              <gl-input label="Reason (other — free text)" formControlName="reason" />
+            }
 
             <label class="referrals-tab__field" for="referrals-tab-urgency">
               Urgency
@@ -60,7 +70,7 @@ import { EncounterService } from '../../encounters/encounter.service';
 
             <gl-input label="Supporting Notes" formControlName="supportingNotes" />
 
-            <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Referral</gl-button>
+            <gl-button [loading]="creating()" [disabled]="!canCreate()" (pressed)="create()">Create Referral</gl-button>
           </form>
         }
       </section>
@@ -85,11 +95,11 @@ import { EncounterService } from '../../encounters/encounter.service';
                 <td>
                   @if (referral.status === 'Pending') {
                     <gl-button variant="secondary" (pressed)="accept(referral)">Accept</gl-button>
-                    <gl-button variant="danger" (pressed)="decline(referral)">Decline</gl-button>
+                    <gl-button variant="danger" (pressed)="openReasonForm(referral, 'decline')">Decline</gl-button>
                   }
                   @if (referral.status === 'Pending' || referral.status === 'Accepted') {
                     <gl-button variant="secondary" (pressed)="openCompleteForm(referral)">Complete</gl-button>
-                    <gl-button variant="danger" (pressed)="cancel(referral)">Cancel</gl-button>
+                    <gl-button variant="danger" (pressed)="openReasonForm(referral, 'cancel')">Cancel</gl-button>
                   }
                 </td>
               </tr>
@@ -100,6 +110,21 @@ import { EncounterService } from '../../encounters/encounter.service';
           }
         }
       </section>
+
+      @if (reasonTarget(); as target) {
+        <section class="referrals-tab__inline-form">
+          <h3>{{ reasonAction() === 'decline' ? 'Decline' : 'Cancel' }} Referral — {{ target.specialty }}</h3>
+          <form [formGroup]="reasonForm" (ngSubmit)="submitReason(target.id)">
+            <his-emr-clinical-lookup [source]="rejectionReasonSource" label="Reason" [required]="true"
+              [item]="rejectionReasonItem()" (itemChange)="rejectionReasonItem.set($event)" />
+            @if (!rejectionReasonItem()) {
+              <gl-input label="Reason (other — free text)" formControlName="reason" />
+            }
+            <gl-button [loading]="submittingReason()" [disabled]="!canSubmitReason()" (pressed)="submitReason(target.id)">Submit</gl-button>
+            <gl-button variant="secondary" (pressed)="reasonTarget.set(null)">Close</gl-button>
+          </form>
+        </section>
+      }
 
       @if (completingReferral(); as referral) {
         <section class="referrals-tab__inline-form">
@@ -133,6 +158,16 @@ export class ReferralsTabComponent implements OnInit {
   protected readonly completing = signal(false);
 
   protected readonly urgencyOptions = REFERRAL_URGENCY_OPTIONS;
+
+  protected readonly specialtySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'specialty' };
+  protected readonly reasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-referral' };
+  protected readonly rejectionReasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-referral-rejection' };
+  protected readonly specialtyItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly reasonItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly rejectionReasonItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly reasonTarget = signal<Referral | null>(null);
+  protected readonly reasonAction = signal<'decline' | 'cancel'>('decline');
+  protected readonly submittingReason = signal(false);
   protected readonly typeOptions = REFERRAL_TYPE_OPTIONS;
   protected readonly directionOptions = REFERRAL_DIRECTION_OPTIONS;
 
@@ -144,8 +179,8 @@ export class ReferralsTabComponent implements OnInit {
 
   protected readonly form = this.formBuilder.nonNullable.group({
     encounterId: [null as string | null, Validators.required],
-    specialty: ['', Validators.required],
-    reason: ['', Validators.required],
+    specialty: [''],
+    reason: [''],
     urgency: ['Routine' as ReferralUrgency, Validators.required],
     referralType: ['External' as ReferralType, Validators.required],
     direction: ['Outgoing' as ReferralDirection, Validators.required],
@@ -155,6 +190,21 @@ export class ReferralsTabComponent implements OnInit {
   protected readonly completeForm = this.formBuilder.nonNullable.group({
     outcome: ['', Validators.required],
   });
+
+  protected readonly reasonForm = this.formBuilder.nonNullable.group({
+    reason: [''],
+  });
+
+  protected canCreate(): boolean {
+    const value = this.form.getRawValue();
+    const hasSpecialty = this.specialtyItem() !== null || value.specialty.trim().length > 0;
+    const hasReason = this.reasonItem() !== null || value.reason.trim().length > 0;
+    return this.form.valid && hasSpecialty && hasReason;
+  }
+
+  protected canSubmitReason(): boolean {
+    return this.rejectionReasonItem() !== null || this.reasonForm.getRawValue().reason.trim().length > 0;
+  }
 
   ngOnInit(): void {
     this.load(true);
@@ -168,7 +218,7 @@ export class ReferralsTabComponent implements OnInit {
   }
 
   protected create(): void {
-    if (this.form.invalid) {
+    if (!this.canCreate()) {
       return;
     }
 
@@ -184,8 +234,10 @@ export class ReferralsTabComponent implements OnInit {
       .create({
         patientId: this.patientId,
         encounterId: value.encounterId,
-        specialty: value.specialty,
-        reason: value.reason,
+        specialty: this.specialtyItem() ? null : value.specialty,
+        reason: this.reasonItem() ? null : value.reason,
+        specialtyItemId: this.specialtyItem()?.id ?? null,
+        reasonItemId: this.reasonItem()?.id ?? null,
         urgency: value.urgency,
         referralType: value.referralType,
         direction: value.direction,
@@ -196,6 +248,8 @@ export class ReferralsTabComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastService.success('Referral created.');
+          this.specialtyItem.set(null);
+          this.reasonItem.set(null);
           this.form.reset({
             encounterId: null,
             specialty: '',
@@ -225,35 +279,39 @@ export class ReferralsTabComponent implements OnInit {
     });
   }
 
-  protected decline(referral: Referral): void {
-    const reason = prompt('Decline reason:');
-
-    if (!reason) {
-      return;
-    }
-
-    this.referralService.decline(referral.id, reason).subscribe({
-      next: () => {
-        this.toastService.success('Referral declined.');
-        this.load(true);
-      },
-      error: () => this.toastService.error('Failed to decline referral.'),
-    });
+  protected openReasonForm(referral: Referral, action: 'decline' | 'cancel'): void {
+    this.reasonForm.reset({ reason: '' });
+    this.rejectionReasonItem.set(null);
+    this.reasonAction.set(action);
+    this.reasonTarget.set(referral);
+    this.completingReferral.set(null);
   }
 
-  protected cancel(referral: Referral): void {
-    const reason = prompt('Cancellation reason:');
-
-    if (!reason) {
+  protected submitReason(id: string): void {
+    if (!this.canSubmitReason()) {
       return;
     }
 
-    this.referralService.cancel(referral.id, reason).subscribe({
+    this.submittingReason.set(true);
+
+    const item = this.rejectionReasonItem();
+    const reason = item?.nameEn ?? this.reasonForm.getRawValue().reason;
+    const action = this.reasonAction();
+    const request = action === 'decline'
+      ? this.referralService.decline(id, reason, item?.id ?? null)
+      : this.referralService.cancel(id, reason, item?.id ?? null);
+
+    request.subscribe({
       next: () => {
-        this.toastService.success('Referral cancelled.');
+        this.toastService.success(action === 'decline' ? 'Referral declined.' : 'Referral cancelled.');
+        this.submittingReason.set(false);
+        this.reasonTarget.set(null);
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to cancel referral.'),
+      error: () => {
+        this.toastService.error(action === 'decline' ? 'Failed to decline referral.' : 'Failed to cancel referral.');
+        this.submittingReason.set(false);
+      },
     });
   }
 

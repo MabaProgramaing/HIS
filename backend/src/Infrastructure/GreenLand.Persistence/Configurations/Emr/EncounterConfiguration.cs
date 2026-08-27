@@ -1,5 +1,4 @@
 using GreenLand.Domain.Entities.Emr;
-using GreenLand.Domain.Entities.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -33,10 +32,16 @@ public sealed class EncounterConfiguration : IEntityTypeConfiguration<Encounter>
             .HasForeignKey(e => e.PatientId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne<AppUser>()
-            .WithMany()
-            .HasForeignKey(e => e.ProviderId)
-            .OnDelete(DeleteBehavior.Restrict);
+        // ProviderId is deliberately NOT a foreign key -- not every encounter has an HR-tracked provider,
+        // and the two candidate targets (Employee, the HR clinical-staff record; AppUser, the login/identity
+        // account) are different tables with unrelated Id spaces. A real FK to AppUsers slipped in here
+        // previously (see git history: "feat(emr): add Phase 2 patient clinical foundation") even though
+        // the domain type never declared that relationship -- it silently 500'd/DbUpdateException'd on any
+        // ProviderId that wasn't coincidentally also a valid AppUser.Id, including every real Employee id.
+        // Kept as a plain, indexed column instead so callers (e.g. spec §131/§132's HR/EMR privilege check
+        // in OpenEncounterCommandHandler) can resolve it against Employee at the Application layer without
+        // the database enforcing a relationship nobody asked for. See migration DropEncounterProviderAppUserFk.
+        builder.HasIndex(e => e.ProviderId);
 
         builder.HasIndex(e => new { e.PatientId, e.StartedAt });
         builder.HasIndex(e => e.IsDeleted).HasFilter("\"IsDeleted\" = false");

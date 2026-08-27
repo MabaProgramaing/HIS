@@ -34,6 +34,15 @@ public static class AuditEventTypes
     public const string PasskeyLoginFailed = "auth.passkey.login_failed";
     public const string FiscalYearReopened = "billing.fiscal_year.reopened";
     public const string FiscalPeriodReopened = "billing.fiscal_period.reopened";
+
+    /// <summary>First HR-business-data-access event type in this catalog -- everything above is
+    /// identity/auth-only. Spec §177 requires logging access to sensitive employee documents.</summary>
+    public const string HrDocumentDownloaded = "hr.document.downloaded";
+
+    /// <summary>Recorded whenever a caller who holds <c>hr:disciplinary:case-notes:read</c> actually reads a
+    /// disciplinary case's free-text notes (spec §204 case notes security) -- never recorded for a caller
+    /// without that permission, since they never see the notes' real content.</summary>
+    public const string HrDisciplinaryCaseNotesViewed = "hr.disciplinary.case-notes.viewed";
 }
 
 public static class AuditResults

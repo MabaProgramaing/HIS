@@ -105,6 +105,8 @@ public sealed class CreateGoodsReceiptCommandHandler(
             goodsReceipt.AddLine(lineInput.PurchaseOrderLineId, poLine.ItemId, effectiveQuantity, lineInput.BonusQuantity, lineInput.UnitCost);
         }
 
+        goodsReceipt.MarkReceived(purchaseOrder.WarehouseId);
+
         await unitOfWork.Repository<GoodsReceipt>().AddAsync(goodsReceipt, cancellationToken);
         unitOfWork.Repository<PurchaseOrder>().Update(purchaseOrder);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -115,6 +117,11 @@ public sealed class CreateGoodsReceiptCommandHandler(
 
             await concurrencyLock.AcquireAsync(poLine.ItemId, purchaseOrder.WarehouseId, cancellationToken);
 
+            var stockLot = await GreenLand.Application.Features.Inventory.Common.StockLotResolver.ResolveOrCreateAsync(
+                dbContext, poLine.ItemId, lineInput.LotNumber, lineInput.ExpiryDate,
+                manufacturingDate: null, manufacturerId: null, countryOfOrigin: null,
+                supplierId: purchaseOrder.SupplierId, goodsReceiptId: goodsReceipt.Id, cancellationToken);
+
             var transaction = InventoryTransaction.Create(
                 InventoryTransactionType.Receipt,
                 poLine.ItemId,
@@ -122,9 +129,11 @@ public sealed class CreateGoodsReceiptCommandHandler(
                 effectiveQuantities[lineInput.PurchaseOrderLineId],
                 referenceNumber: goodsReceipt.Number,
                 lotNumber: lineInput.LotNumber,
-                expiryDate: lineInput.ExpiryDate);
+                expiryDate: lineInput.ExpiryDate,
+                stockLotId: stockLot?.Id);
 
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
+            await GreenLand.Application.Features.Inventory.Common.StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

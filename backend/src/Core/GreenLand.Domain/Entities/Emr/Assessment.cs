@@ -16,6 +16,9 @@ public sealed class Assessment : AuditableEntity
 
     public Guid? EncounterId { get; private set; }
 
+    /// <summary>Coded assessment type ("assessment-type" catalog, policy §16); <see cref="AssessmentType"/> keeps the text snapshot.</summary>
+    public Guid? AssessmentTypeItemId { get; private set; }
+
     public string AssessmentType { get; private set; } = null!;
 
     public decimal? Score { get; private set; }
@@ -43,7 +46,8 @@ public sealed class Assessment : AuditableEntity
         Guid? encounterId = null,
         decimal? score = null,
         string? interpretation = null,
-        string? notes = null)
+        string? notes = null,
+        Guid? assessmentTypeItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -61,6 +65,7 @@ public sealed class Assessment : AuditableEntity
         {
             PatientId = patientId,
             EncounterId = encounterId,
+            AssessmentTypeItemId = assessmentTypeItemId,
             AssessmentType = assessmentType.Trim(),
             Score = score,
             Interpretation = string.IsNullOrWhiteSpace(interpretation) ? null : interpretation.Trim(),

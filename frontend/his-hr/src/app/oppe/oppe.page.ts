@@ -39,8 +39,8 @@ import { OppeService } from './oppe.service';
                   fluid
                 />
               </label>
-              <gl-input label="Period Start" type="text" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
-              <gl-input label="Period End" type="text" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
+              <gl-input label="Period Start" type="date" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
+              <gl-input label="Period End" type="date" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
               <gl-input label="Metrics Summary" formControlName="metricsSummary" />
               <gl-input label="Notes" formControlName="notes" />
               <div class="master-data-page__form-actions">

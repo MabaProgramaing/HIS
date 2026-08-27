@@ -19,7 +19,7 @@ public sealed class GetMedicalHistoryForPatientQueryHandler(IApplicationDbContex
                 e.Code == null ? null : e.Code.System,
                 e.Code == null ? null : e.Code.Code,
                 e.Code == null ? null : e.Code.Display,
-                e.OnsetDate, e.Notes, e.Status.ToString()))
+                e.OnsetDate, e.Notes, e.Status.ToString(), e.DiagnosisDefinitionId))
             .ToListAsync(cancellationToken);
 
         var family = await dbContext.FamilyHistoryEntries.AsNoTracking()
@@ -30,7 +30,7 @@ public sealed class GetMedicalHistoryForPatientQueryHandler(IApplicationDbContex
                 e.Code == null ? null : e.Code.System,
                 e.Code == null ? null : e.Code.Code,
                 e.Code == null ? null : e.Code.Display,
-                e.AgeOfOnset, e.Notes))
+                e.AgeOfOnset, e.Notes, e.RelationshipItemId, e.DiagnosisDefinitionId))
             .ToListAsync(cancellationToken);
 
         // Ordered client-side: EF Core's SQLite provider (used by tests) cannot translate ORDER BY

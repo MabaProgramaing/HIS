@@ -42,7 +42,7 @@ public sealed class ListClinicalAlertsForPatientQueryHandler(IApplicationDbConte
             .Select(a => new ClinicalAlertDto(
                 a.Id, a.PatientId, a.AlertType.ToString(), a.Severity.ToString(), a.Message, a.Recommendation,
                 a.Source, a.RuleVersion, a.RelatedEntityType, a.RelatedEntityId, a.Status.ToString(), a.ExpiresAt,
-                a.AcknowledgedBy, a.AcknowledgedAt, a.OverriddenBy, a.OverriddenAt, a.OverrideReason, a.CreatedAt))
+                a.AcknowledgedBy, a.AcknowledgedAt, a.OverriddenBy, a.OverriddenAt, a.OverrideReason, a.CreatedAt, a.OverrideReasonItemId))
             .ToListAsync(cancellationToken);
 
         var hasMore = alerts.Count > pageSize;

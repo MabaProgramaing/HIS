@@ -10,11 +10,13 @@ import { LABORATORY_DOMAIN_OPTIONS, LaboratoryDomain, LaboratoryResult } from '.
 import { LaboratoryResultService } from '../../laboratory-results/laboratory-result.service';
 import { ClinicalOrder } from '../../clinical-orders/clinical-order.models';
 import { ClinicalOrderService } from '../../clinical-orders/clinical-order.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 
 @Component({
   selector: 'his-emr-lab-results-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, CheckboxModule],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, CheckboxModule, ClinicalLookupComponent],
   template: `
     <div class="lab-results-tab">
       <section class="lab-results-tab__form">
@@ -40,7 +42,11 @@ import { ClinicalOrderService } from '../../clinical-orders/clinical-order.servi
               <p-select inputId="lab-results-tab-domain" formControlName="domain" [options]="domainOptions" />
             </label>
 
-            <gl-input label="Test Name" formControlName="testName" />
+            <his-emr-clinical-lookup [source]="labTestSource" label="Test" [required]="true"
+              [item]="labTestItem()" (itemChange)="onLabTestChange($event)" />
+            @if (!labTestItem()) {
+              <gl-input label="Test Name (other — not in catalog)" formControlName="testName" />
+            }
             <gl-input label="Panel" formControlName="panel" />
 
             <label class="lab-results-tab__field" for="lab-results-tab-numeric">
@@ -65,7 +71,7 @@ import { ClinicalOrderService } from '../../clinical-orders/clinical-order.servi
             <gl-input label="Interpretation" formControlName="interpretation" />
             <gl-input label="Performing Laboratory" formControlName="performingLaboratory" />
 
-            <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Result</gl-button>
+            <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Result</gl-button>
           </form>
         }
       </section>
@@ -165,6 +171,9 @@ export class LabResultsTabComponent implements OnInit {
 
   protected readonly domainOptions = LABORATORY_DOMAIN_OPTIONS;
 
+  protected readonly labTestSource: ClinicalLookupSource = { kind: 'lab-tests' };
+  protected readonly labTestItem = signal<ClinicalLookupItem | null>(null);
+
   protected readonly orderOptions = computed(() =>
     this.laboratoryOrders().map((order) => ({ label: `${order.orderedAt.slice(0, 10)} — ${order.clinicalIndication}`, value: order.id })),
   );
@@ -174,7 +183,7 @@ export class LabResultsTabComponent implements OnInit {
   protected readonly form = this.formBuilder.nonNullable.group({
     clinicalOrderId: [null as string | null, Validators.required],
     domain: ['Chemistry' as LaboratoryDomain, Validators.required],
-    testName: ['', Validators.required],
+    testName: [''],
     panel: [''],
     numericResult: [null as number | null],
     textResult: [''],
@@ -207,8 +216,17 @@ export class LabResultsTabComponent implements OnInit {
     this.load(false);
   }
 
+  protected onLabTestChange(item: ClinicalLookupItem | null): void {
+    this.labTestItem.set(item);
+  }
+
+  protected canRecord(): boolean {
+    const hasTest = this.labTestItem() !== null || this.form.getRawValue().testName.trim().length > 0;
+    return this.form.valid && hasTest;
+  }
+
   protected record(): void {
-    if (this.form.invalid) {
+    if (!this.canRecord()) {
       return;
     }
 
@@ -225,7 +243,8 @@ export class LabResultsTabComponent implements OnInit {
         patientId: this.patientId,
         clinicalOrderId: value.clinicalOrderId,
         domain: value.domain,
-        testName: value.testName,
+        testName: this.labTestItem() ? null : value.testName,
+        labTestDefinitionId: this.labTestItem()?.id ?? null,
         panel: value.panel || null,
         specimenInfo: null,
         collectedAt: null,
@@ -243,6 +262,7 @@ export class LabResultsTabComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastService.success('Laboratory result recorded.');
+          this.labTestItem.set(null);
           this.form.reset({
             clinicalOrderId: null,
             domain: 'Chemistry',

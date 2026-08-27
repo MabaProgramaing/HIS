@@ -12,7 +12,7 @@ public sealed class GetWorkflowTimelineQueryHandler(IApplicationDbContext dbCont
     public async Task<Result<IReadOnlyList<WorkflowTimelineEntryDto>>> Handle(
         GetWorkflowTimelineQuery request, CancellationToken cancellationToken)
     {
-        var instanceExists = await dbContext.WorkflowInstances.AsNoTracking()
+        var instanceExists = await dbContext.PlatformWorkflowInstances.AsNoTracking()
             .AnyAsync(i => i.Id == request.InstanceId, cancellationToken);
         if (!instanceExists)
             return Result.Failure<IReadOnlyList<WorkflowTimelineEntryDto>>(Error.NotFound(

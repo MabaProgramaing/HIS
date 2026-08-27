@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Hr.CareerDevelopment.Commands.CreatePlan;
 using GreenLand.Application.Features.Hr.CareerDevelopment.Commands.MarkPlanAchieved;
 using GreenLand.Application.Features.Hr.CareerDevelopment.Commands.StartDevelopmentActivity;
 using GreenLand.Application.Features.Hr.CareerDevelopment.Commands.UpdatePlan;
+using GreenLand.Application.Features.Hr.CareerDevelopment.Queries.GenerateGapRecommendations;
 using GreenLand.Application.Features.Hr.CareerDevelopment.Queries.GetCareerDevelopmentGapAnalysis;
 using GreenLand.Application.Features.Hr.CareerDevelopment.Queries.GetPlanById;
 using GreenLand.Application.Features.Hr.CareerDevelopment.Queries.ListDevelopmentActivities;
@@ -41,6 +42,14 @@ public sealed class CareerDevelopmentController(ISender sender) : ControllerBase
         [FromQuery] Guid employeeId, [FromQuery] Guid targetPositionId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetCareerDevelopmentGapAnalysisQuery(employeeId, targetPositionId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("gap-analysis/recommendations")]
+    public async Task<IActionResult> GapRecommendations(
+        [FromQuery] Guid employeeId, [FromQuery] Guid targetPositionId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GenerateGapRecommendationsQuery(employeeId, targetPositionId), cancellationToken);
         return result.ToActionResult(this);
     }
 

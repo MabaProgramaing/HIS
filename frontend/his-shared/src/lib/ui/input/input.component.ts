@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, forwardRef, input, signal } from '@angular/core';
-import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 
 let nextId = 0;
 
-/** Thin wrapper over PrimeNG's pInputText directive -- keeps the gl-input selector/API (and its own ControlValueAccessor) every page already uses. */
+/** Thin wrapper over PrimeNG's pInputText/p-datepicker -- keeps the gl-input selector/API (and its own ControlValueAccessor) every page already uses. */
 @Component({
   selector: 'gl-input',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule],
+  imports: [InputTextModule, DatePickerModule, FormsModule],
   template: `
     <div class="gl-input">
       @if (label()) {
@@ -19,20 +20,42 @@ let nextId = 0;
           }
         </label>
       }
-      <input
-        pInputText
-        [id]="id"
-        class="gl-input__control"
-        [invalid]="!!errorMessage()"
-        [type]="type()"
-        [placeholder]="placeholder()"
-        [value]="value()"
-        [disabled]="disabled()"
-        [dir]="dir()"
-        fluid
-        (input)="onInput($event)"
-        (blur)="onTouched()"
-      />
+      @if (type() === 'date') {
+        <p-datepicker
+          [inputId]="id"
+          styleClass="gl-input__control"
+          dateFormat="yy-mm-dd"
+          dataType="string"
+          [showIcon]="true"
+          [readonlyInput]="true"
+          [showButtonBar]="true"
+          appendTo="body"
+          [invalid]="!!errorMessage()"
+          [placeholder]="placeholder()"
+          [ngModel]="value()"
+          [disabled]="disabled()"
+          [dir]="dir()"
+          fluid
+          (ngModelChange)="onDateChange($event)"
+          (onBlur)="onTouched()"
+          (onClear)="onDateChange('')"
+        />
+      } @else {
+        <input
+          pInputText
+          [id]="id"
+          class="gl-input__control"
+          [invalid]="!!errorMessage()"
+          [type]="type()"
+          [placeholder]="placeholder()"
+          [value]="value()"
+          [disabled]="disabled()"
+          [dir]="dir()"
+          fluid
+          (input)="onInput($event)"
+          (blur)="onTouched()"
+        />
+      }
       @if (errorMessage()) {
         <span class="gl-input__error">{{ errorMessage() }}</span>
       }
@@ -51,7 +74,7 @@ export class InputComponent implements ControlValueAccessor {
   readonly id = `gl-input-${nextId++}`;
 
   readonly label = input<string>('');
-  readonly type = input<'text' | 'email' | 'password' | 'number'>('text');
+  readonly type = input<'text' | 'email' | 'password' | 'number' | 'date'>('text');
   readonly placeholder = input<string>('');
   readonly errorMessage = input<string | null>(null);
   readonly dir = input<'ltr' | 'rtl' | 'auto'>('auto');
@@ -85,5 +108,10 @@ export class InputComponent implements ControlValueAccessor {
     const value = (event.target as HTMLInputElement).value;
     this.value.set(value);
     this.onChange(value);
+  }
+
+  protected onDateChange(value: string): void {
+    this.value.set(value ?? '');
+    this.onChange(value ?? '');
   }
 }

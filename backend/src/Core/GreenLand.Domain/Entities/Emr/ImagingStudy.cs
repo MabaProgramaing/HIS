@@ -19,6 +19,9 @@ public sealed class ImagingStudy : AuditableEntity
 
     public Guid? ClinicalOrderId { get; private set; }
 
+    /// <summary>Authoritative study reference (RadiologyStudyDefinition, policy §12); modality/body-part fields remain the display snapshot. Legacy rows predate the catalog.</summary>
+    public Guid? RadiologyStudyDefinitionId { get; private set; }
+
     public ImagingModality Modality { get; private set; }
 
     public string BodyPart { get; private set; } = null!;
@@ -77,7 +80,8 @@ public sealed class ImagingStudy : AuditableEntity
         string? sourceFacility = null,
         string? studyInstanceUid = null,
         string? seriesInstanceUid = null,
-        string? sopInstanceUid = null)
+        string? sopInstanceUid = null,
+        Guid? radiologyStudyDefinitionId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -102,6 +106,7 @@ public sealed class ImagingStudy : AuditableEntity
             PatientId = patientId,
             EncounterId = encounterId,
             ClinicalOrderId = clinicalOrderId,
+            RadiologyStudyDefinitionId = radiologyStudyDefinitionId,
             Modality = modality,
             BodyPart = bodyPart.Trim(),
             Laterality = laterality,

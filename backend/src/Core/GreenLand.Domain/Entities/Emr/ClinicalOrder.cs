@@ -33,7 +33,20 @@ public sealed class ClinicalOrder : AuditableEntity
 
     public string? CancellationReason { get; private set; }
 
+    /// <summary>Coded cancellation/discontinuation reason (policy §16); <see cref="CancellationReason"/> keeps the text snapshot.</summary>
+    public Guid? CancellationReasonItemId { get; private set; }
+
     public Guid? RelatedDiagnosisId { get; private set; }
+
+    /// <summary>Authoritative orderable reference for lab orders (policy §12); at most one of the three definition ids is set, matching <see cref="OrderType"/>.</summary>
+    public Guid? LabTestDefinitionId { get; private set; }
+
+    public Guid? RadiologyStudyDefinitionId { get; private set; }
+
+    public Guid? ProcedureDefinitionId { get; private set; }
+
+    /// <summary>Display snapshot of the orderable item's name at ordering time (policy §7). Legacy rows predate the catalog and have neither id nor snapshot.</summary>
+    public string? OrderableName { get; private set; }
 
     private ClinicalOrder()
     {
@@ -49,7 +62,11 @@ public sealed class ClinicalOrder : AuditableEntity
         DateTimeOffset orderedAt,
         DateTimeOffset? requestedAt = null,
         string? instructions = null,
-        Guid? relatedDiagnosisId = null)
+        Guid? relatedDiagnosisId = null,
+        Guid? labTestDefinitionId = null,
+        Guid? radiologyStudyDefinitionId = null,
+        Guid? procedureDefinitionId = null,
+        string? orderableName = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -76,6 +93,10 @@ public sealed class ClinicalOrder : AuditableEntity
             Instructions = string.IsNullOrWhiteSpace(instructions) ? null : instructions.Trim(),
             Status = OrderStatus.Placed,
             RelatedDiagnosisId = relatedDiagnosisId,
+            LabTestDefinitionId = labTestDefinitionId,
+            RadiologyStudyDefinitionId = radiologyStudyDefinitionId,
+            ProcedureDefinitionId = procedureDefinitionId,
+            OrderableName = string.IsNullOrWhiteSpace(orderableName) ? null : orderableName.Trim(),
         };
 
         order.AddDomainEvent(new ClinicalOrderPlacedDomainEvent(order.Id, order.PatientId, order.EncounterId, order.OrderType));
@@ -93,7 +114,7 @@ public sealed class ClinicalOrder : AuditableEntity
 
     public void MarkResulted() => TransitionTo(OrderStatus.Resulted, OrderStatus.Completed);
 
-    public void Cancel(string reason)
+    public void Cancel(string reason, Guid? reasonItemId = null)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("A cancellation reason is required.", nameof(reason));
@@ -103,9 +124,10 @@ public sealed class ClinicalOrder : AuditableEntity
 
         SetStatus(OrderStatus.Cancelled);
         CancellationReason = reason.Trim();
+        CancellationReasonItemId = reasonItemId;
     }
 
-    public void Discontinue(string reason)
+    public void Discontinue(string reason, Guid? reasonItemId = null)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("A discontinuation reason is required.", nameof(reason));
@@ -115,6 +137,7 @@ public sealed class ClinicalOrder : AuditableEntity
 
         SetStatus(OrderStatus.Discontinued);
         CancellationReason = reason.Trim();
+        CancellationReasonItemId = reasonItemId;
     }
 
     private void TransitionTo(OrderStatus target, params OrderStatus[] allowedFrom)

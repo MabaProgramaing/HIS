@@ -2,12 +2,16 @@ import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } fro
 import { TableModule } from 'primeng/table';
 import { ButtonComponent, ToastService } from '@greenland/his-shared';
 import { ClinicalAlert } from '../../clinical-alerts/clinical-alert.models';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { InputComponent } from '@greenland/his-shared';
 import { ClinicalAlertService } from '../../clinical-alerts/clinical-alert.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 
 @Component({
   selector: 'his-emr-alerts-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, TableModule],
+  imports: [ButtonComponent, TableModule, ReactiveFormsModule, InputComponent, ClinicalLookupComponent],
   template: `
     <div class="alerts-tab">
       <section>
@@ -43,7 +47,7 @@ import { ClinicalAlertService } from '../../clinical-alerts/clinical-alert.servi
                 <td>
                   @if (alert.status === 'Active') {
                     <gl-button variant="secondary" (pressed)="acknowledge(alert)">Acknowledge</gl-button>
-                    <gl-button variant="danger" (pressed)="override(alert)">Override</gl-button>
+                    <gl-button variant="danger" (pressed)="openOverrideForm(alert)">Override</gl-button>
                   }
                 </td>
               </tr>
@@ -54,6 +58,21 @@ import { ClinicalAlertService } from '../../clinical-alerts/clinical-alert.servi
           }
         }
       </section>
+
+      @if (overridingAlert(); as alert) {
+        <section class="alerts-tab__inline-form">
+          <h3>Override Alert</h3>
+          <form [formGroup]="overrideForm" (ngSubmit)="submitOverride(alert.id)">
+            <his-emr-clinical-lookup [source]="overrideReasonSource" label="Override Reason" [required]="true"
+              [item]="overrideReasonItem()" (itemChange)="overrideReasonItem.set($event)" />
+            @if (!overrideReasonItem()) {
+              <gl-input label="Reason (other — free text)" formControlName="reason" />
+            }
+            <gl-button [loading]="overriding()" [disabled]="!canOverride()" (pressed)="submitOverride(alert.id)">Submit</gl-button>
+            <gl-button variant="secondary" (pressed)="overridingAlert.set(null)">Close</gl-button>
+          </form>
+        </section>
+      }
     </div>
   `,
 })
@@ -62,6 +81,16 @@ export class AlertsTabComponent implements OnInit {
 
   private readonly alertService = inject(ClinicalAlertService);
   private readonly toastService = inject(ToastService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly overrideReasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-alert-override' };
+  protected readonly overrideReasonItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly overridingAlert = signal<ClinicalAlert | null>(null);
+  protected readonly overriding = signal(false);
+
+  protected readonly overrideForm = this.formBuilder.nonNullable.group({
+    reason: [''],
+  });
 
   protected readonly alerts = signal<ClinicalAlert[]>([]);
   protected readonly loading = signal(false);
@@ -87,19 +116,37 @@ export class AlertsTabComponent implements OnInit {
     });
   }
 
-  protected override(alert: ClinicalAlert): void {
-    const reason = prompt('Override reason:');
+  protected openOverrideForm(alert: ClinicalAlert): void {
+    this.overrideForm.reset({ reason: '' });
+    this.overrideReasonItem.set(null);
+    this.overridingAlert.set(alert);
+  }
 
-    if (!reason) {
+  protected canOverride(): boolean {
+    return this.overrideReasonItem() !== null || this.overrideForm.getRawValue().reason.trim().length > 0;
+  }
+
+  protected submitOverride(id: string): void {
+    if (!this.canOverride()) {
       return;
     }
 
-    this.alertService.override(alert.id, reason).subscribe({
+    this.overriding.set(true);
+
+    const item = this.overrideReasonItem();
+    const reason = item?.nameEn ?? this.overrideForm.getRawValue().reason;
+
+    this.alertService.override(id, reason, item?.id ?? null).subscribe({
       next: () => {
         this.toastService.success('Alert overridden.');
+        this.overriding.set(false);
+        this.overridingAlert.set(null);
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to override alert.'),
+      error: () => {
+        this.toastService.error('Failed to override alert.');
+        this.overriding.set(false);
+      },
     });
   }
 

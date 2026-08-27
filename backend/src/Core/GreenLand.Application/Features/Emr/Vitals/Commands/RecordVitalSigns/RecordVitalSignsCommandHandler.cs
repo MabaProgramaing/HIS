@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.ClinicalReference;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using VitalSignsEntity = GreenLand.Domain.Entities.Emr.VitalSigns;
@@ -20,6 +21,17 @@ public sealed class RecordVitalSignsCommandHandler(IUnitOfWork unitOfWork, IAppl
         if (!encounterExists)
             return Result.Failure<Guid>(Error.Validation("VitalSigns.InvalidEncounter", "The specified encounter does not exist for this patient."));
 
+        // Structured entry (policy §16): the coded consciousness level resolves the text snapshot.
+        var consciousnessScore = request.ConsciousnessScore;
+        if (request.ConsciousnessLevelItemId is { } consciousnessItemId)
+        {
+            var resolved = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, consciousnessItemId, "consciousness-level", cancellationToken);
+            if (resolved.IsFailure)
+                return Result.Failure<Guid>(resolved.FirstError);
+            consciousnessScore = resolved.Value;
+        }
+
         var vitalSigns = VitalSignsEntity.Create(
             request.PatientId,
             request.EncounterId,
@@ -35,8 +47,9 @@ public sealed class RecordVitalSignsCommandHandler(IUnitOfWork unitOfWork, IAppl
             request.HeightCm,
             request.PainScore,
             request.BloodGlucose,
-            request.ConsciousnessScore,
-            request.Notes);
+            consciousnessScore,
+            request.Notes,
+            request.ConsciousnessLevelItemId);
 
         var repository = unitOfWork.Repository<VitalSignsEntity>();
         await repository.AddAsync(vitalSigns, cancellationToken);

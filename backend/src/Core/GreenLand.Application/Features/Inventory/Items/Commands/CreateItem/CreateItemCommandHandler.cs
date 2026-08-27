@@ -53,7 +53,10 @@ public sealed class CreateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
             request.ExpiryTrackingRequired,
             request.MinQuantity,
             request.Barcode,
-            request.UnitsPerCarton);
+            request.UnitsPerCarton,
+            request.SerialTrackingRequired,
+            request.Type);
+        item.SetManufacturer(request.ManufacturerId);
 
         await repository.AddAsync(item, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

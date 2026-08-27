@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events;
 
 namespace GreenLand.Domain.Entities.Hr;
 
@@ -183,6 +184,8 @@ public sealed class Credential : AuditableEntity
             throw new InvalidOperationException("Only a verified or expiring credential can be marked expired.");
 
         Status = CredentialVerificationStatus.Expired;
+
+        AddDomainEvent(new CredentialExpiredDomainEvent(Id, EmployeeId, ExpiryDate));
     }
 
     public void MarkSuperseded() => IsCurrentVersion = false;

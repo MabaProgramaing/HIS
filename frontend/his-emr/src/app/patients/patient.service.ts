@@ -1,7 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreatePatientRequest, Patient, PatientConfidentialityLevel, UpdatePatientDemographicsRequest } from './patient.models';
+import {
+  CreatePatientRequest,
+  DuplicateCandidate,
+  Patient,
+  PatientConfidentialityLevel,
+  UpdatePatientDemographicsRequest,
+  UpdatePatientExtendedDemographicsRequest,
+} from './patient.models';
 
 @Injectable({ providedIn: 'root' })
 export class PatientService {
@@ -29,6 +36,22 @@ export class PatientService {
 
   classifyConfidentiality(id: string, level: PatientConfidentialityLevel): Observable<void> {
     return this.apiClient.put<void>(`/emr/patients/${id}/confidentiality`, { level });
+  }
+
+  updateExtendedDemographics(request: UpdatePatientExtendedDemographicsRequest): Observable<void> {
+    return this.apiClient.put<void>(`/emr/patients/${request.patientId}/extended-demographics`, request);
+  }
+
+  markDeceased(id: string, deceasedAt: string): Observable<void> {
+    return this.apiClient.put<void>(`/emr/patients/${id}/deceased`, { deceasedAt });
+  }
+
+  setVip(id: string, isVip: boolean): Observable<void> {
+    return this.apiClient.put<void>(`/emr/patients/${id}/vip`, { isVip });
+  }
+
+  findDuplicateCandidates(id: string): Observable<DuplicateCandidate[]> {
+    return this.apiClient.get<DuplicateCandidate[]>(`/emr/patients/${id}/duplicate-candidates`);
   }
 
   recordBreakGlassAccess(id: string, reason: string): Observable<void> {

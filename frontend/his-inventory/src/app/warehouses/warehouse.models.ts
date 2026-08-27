@@ -17,6 +17,35 @@ export const WAREHOUSE_TYPE_SEVERITY: Record<WarehouseType, TagSeverity> = {
   Quarantine: 'danger',
 };
 
+export type StorageLocationType =
+  | 'Normal'
+  | 'Cold'
+  | 'Controlled'
+  | 'Quarantine'
+  | 'Damaged'
+  | 'Expired'
+  | 'ReturnsHolding'
+  | 'RecallHolding'
+  | 'InTransit'
+  | 'Staging';
+
+export type StorageLocationLevel = 'Zone' | 'Rack' | 'Shelf' | 'Bin' | 'Logical';
+
+export const STORAGE_LOCATION_TYPE_OPTIONS: StorageLocationType[] = [
+  'Normal',
+  'Cold',
+  'Controlled',
+  'Quarantine',
+  'Damaged',
+  'Expired',
+  'ReturnsHolding',
+  'RecallHolding',
+  'InTransit',
+  'Staging',
+];
+
+export const STORAGE_LOCATION_LEVEL_OPTIONS: StorageLocationLevel[] = ['Zone', 'Rack', 'Shelf', 'Bin', 'Logical'];
+
 export interface Warehouse {
   id: string;
   code: string;
@@ -32,14 +61,23 @@ export interface Warehouse {
   managerContact: string | null;
   capacityNotes: string | null;
   isDepartmentDestination: boolean;
+  facilityId: string | null;
 }
 
 export interface WarehouseLocation {
   id: string;
   warehouseId: string;
+  parentLocationId: string | null;
   code: string;
   name: string;
   arabicName: string | null;
+  locationType: StorageLocationType;
+  level: StorageLocationLevel;
+  capacity: number | null;
+  allowedCategoryId: string | null;
+  minTemperatureCelsius: number | null;
+  maxTemperatureCelsius: number | null;
+  securityClass: string | null;
   isActive: boolean;
 }
 
@@ -54,6 +92,7 @@ export interface WarehouseDepthFields {
   managerContact?: string | null;
   capacityNotes?: string | null;
   isDepartmentDestination?: boolean;
+  facilityId?: string | null;
 }
 
 export interface CreateWarehouseRequest extends WarehouseDepthFields {
@@ -65,13 +104,35 @@ export interface UpdateWarehouseRequest extends WarehouseDepthFields {
   name: string;
 }
 
-export interface CreateWarehouseLocationRequest {
-  code: string;
-  name: string;
+export interface StorageLocationFields {
   arabicName?: string | null;
+  parentLocationId?: string | null;
+  locationType?: StorageLocationType;
+  level?: StorageLocationLevel;
+  capacity?: number | null;
+  allowedCategoryId?: string | null;
+  minTemperatureCelsius?: number | null;
+  maxTemperatureCelsius?: number | null;
+  securityClass?: string | null;
 }
 
-export interface UpdateWarehouseLocationRequest {
+export interface CreateWarehouseLocationRequest extends StorageLocationFields {
+  code: string;
   name: string;
-  arabicName?: string | null;
+}
+
+export interface UpdateWarehouseLocationRequest extends StorageLocationFields {
+  name: string;
+}
+
+export interface PutawaySuggestion {
+  locationId: string;
+  code: string;
+  name: string;
+  locationType: StorageLocationType;
+  level: StorageLocationLevel;
+  capacity: number | null;
+  currentQuantity: number;
+  remainingCapacity: number | null;
+  categoryMatches: boolean;
 }

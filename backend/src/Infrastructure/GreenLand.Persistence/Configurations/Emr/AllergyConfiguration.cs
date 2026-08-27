@@ -39,6 +39,11 @@ public sealed class AllergyConfiguration : IEntityTypeConfiguration<Allergy>
             .HasForeignKey(a => a.RecordedBy)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(a => a.AllergenItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(a => a.ReactionItemId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(a => new { a.PatientId, a.Status });
         builder.HasIndex(a => a.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

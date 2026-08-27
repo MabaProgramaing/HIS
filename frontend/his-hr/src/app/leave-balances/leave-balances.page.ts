@@ -42,7 +42,7 @@ import { LeaveBalanceService } from './leave-balances.service';
                 fluid
               />
             </label>
-            <gl-input label="As Of Date" type="text" placeholder="YYYY-MM-DD" [(ngModel)]="accrueAsOfDate" [ngModelOptions]="{ standalone: true }" />
+            <gl-input label="As Of Date" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="accrueAsOfDate" [ngModelOptions]="{ standalone: true }" />
             <div class="master-data-page__form-actions">
               <gl-button [loading]="accruing()" [disabled]="!accrueEmployeeId || !accrueAsOfDate" (pressed)="runAccrual()">Run Accrual</gl-button>
             </div>

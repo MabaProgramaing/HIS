@@ -1,0 +1,32 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+
+namespace GreenLand.Application.Features.Emr.FollowUps.Commands;
+
+public sealed record CreateFollowUpCommand(
+    Guid PatientId,
+    string? Specialty,
+    DateOnly RecommendedDate,
+    Guid? SpecialtyItemId = null,
+    Guid? EncounterId = null,
+    Guid? ResponsibleProviderId = null,
+    string? Reason = null,
+    string? Instructions = null) : ICommand<Result<Guid>>, IRequirePermission
+{
+    public string PermissionCode => "emr:follow-ups:write";
+}
+
+public sealed record ScheduleFollowUpCommand(Guid FollowUpId, string AppointmentReference) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "emr:follow-ups:write";
+}
+
+public sealed record CompleteFollowUpCommand(Guid FollowUpId) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "emr:follow-ups:write";
+}
+
+public sealed record CancelFollowUpCommand(Guid FollowUpId) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "emr:follow-ups:write";
+}
