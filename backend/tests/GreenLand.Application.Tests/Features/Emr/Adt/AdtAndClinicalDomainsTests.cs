@@ -69,6 +69,29 @@ public class AdtAndClinicalDomainsTests : IDisposable
     }
 
     [Fact]
+    public async Task ListAvailableBeds_ReturnsFreeBedsWithLocationPath_AndFiltersByWard()
+    {
+        var handler = new GreenLand.Application.Features.Emr.Adt.Queries.ListAvailableBedsQueryHandler(_fixture.DbContext);
+
+        var all = await handler.Handle(
+            new GreenLand.Application.Features.Emr.Adt.Queries.ListAvailableBedsQuery(), CancellationToken.None);
+        Assert.True(all.IsSuccess);
+        Assert.Equal(2, all.Value.Count);
+        Assert.All(all.Value, b => Assert.Equal("MED1", b.WardCode));
+
+        await AdmitAsync();
+        var afterAdmit = await handler.Handle(
+            new GreenLand.Application.Features.Emr.Adt.Queries.ListAvailableBedsQuery(), CancellationToken.None);
+        Assert.True(afterAdmit.IsSuccess);
+        Assert.Equal(_secondBedId, Assert.Single(afterAdmit.Value).BedId);
+
+        var otherWard = await handler.Handle(
+            new GreenLand.Application.Features.Emr.Adt.Queries.ListAvailableBedsQuery(Guid.NewGuid()), CancellationToken.None);
+        Assert.True(otherWard.IsSuccess);
+        Assert.Empty(otherWard.Value);
+    }
+
+    [Fact]
     public async Task Admit_OccupiesBed_AndBlocksSecondActiveAdmission()
     {
         await AdmitAsync();

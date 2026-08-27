@@ -60,20 +60,19 @@ public sealed class ListAvailableBedsQueryHandler(IApplicationDbContext dbContex
 {
     public async Task<Result<IReadOnlyList<AvailableBedDto>>> Handle(ListAvailableBedsQuery request, CancellationToken cancellationToken)
     {
-        var query =
+        // Filter before the constructor projection and order after materializing: EF cannot bind
+        // Where/OrderBy back through positional constructor arguments of the DTO.
+        var beds = await (
             from bed in dbContext.Beds.AsNoTracking()
             join room in dbContext.Rooms.AsNoTracking() on bed.RoomId equals room.Id
             join ward in dbContext.Wards.AsNoTracking() on room.WardId equals ward.Id
             where bed.Status == BedStatus.Available && bed.IsActive && room.IsActive && ward.IsActive
-            select new AvailableBedDto(bed.Id, bed.Code, room.Id, room.Code, ward.Id, ward.Code, ward.NameEn);
-
-        if (request.WardId is not null)
-            query = query.Where(b => b.WardId == request.WardId);
-
-        var beds = await query.OrderBy(b => b.WardCode).ThenBy(b => b.RoomCode).ThenBy(b => b.BedCode)
+                && (request.WardId == null || ward.Id == request.WardId)
+            select new AvailableBedDto(bed.Id, bed.Code, room.Id, room.Code, ward.Id, ward.Code, ward.NameEn))
             .ToListAsync(cancellationToken);
 
-        return Result.Success<IReadOnlyList<AvailableBedDto>>(beds);
+        return Result.Success<IReadOnlyList<AvailableBedDto>>(
+            beds.OrderBy(b => b.WardCode).ThenBy(b => b.RoomCode).ThenBy(b => b.BedCode).ToList());
     }
 }
 
