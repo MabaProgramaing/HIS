@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -13,7 +13,7 @@ import { PredictiveAnalyticsService } from './predictive-analytics.service';
 @Component({
   selector: 'his-hr-predictive-analytics-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, DecimalPipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, HrNavComponent, DecimalPipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -71,6 +71,19 @@ import { PredictiveAnalyticsService } from './predictive-analytics.service';
           <p class="dashboard-page__empty">Loading...</p>
         } @else if (summary(); as s) {
           <p class="dashboard-page__kpi-label">As of {{ s.asOf }}</p>
+
+          <div class="dashboard-page__ai-summary">
+            <gl-button variant="secondary" [loading]="generatingNarrative()" (pressed)="generateNarrative()">
+              Generate AI Current-State Summary
+            </gl-button>
+
+            @if (narrative(); as text) {
+              <p class="dashboard-page__ai-summary-text">
+                <strong>Current-state snapshot, not a forecast:</strong>
+                {{ text }}
+              </p>
+            }
+          </div>
 
           <div class="dashboard-page__kpi-grid">
             <div class="dashboard-page__kpi-card">
@@ -209,6 +222,8 @@ export class PredictiveAnalyticsPage {
   protected readonly payrollAnomalyTrailingRunCount = signal(6);
   protected readonly summary = signal<PredictiveAnalyticsSummary | null>(null);
   protected readonly loading = signal(false);
+  protected readonly narrative = signal<string | null>(null);
+  protected readonly generatingNarrative = signal(false);
 
   protected readonly turnoverRiskSorted = computed(() => [...(this.summary()?.turnoverRisk ?? [])].sort((a, b) => b.riskScore - a.riskScore));
 
@@ -254,8 +269,33 @@ export class PredictiveAnalyticsPage {
     this.load();
   }
 
+  protected generateNarrative(): void {
+    this.generatingNarrative.set(true);
+
+    this.analyticsService
+      .getSummaryNarrative(
+        this.facilityId(),
+        this.orgUnitId(),
+        this.turnoverRiskTopN(),
+        this.credentialRenewalDaysAhead(),
+        this.payrollAnomalyThresholdPercent(),
+        this.payrollAnomalyTrailingRunCount(),
+      )
+      .subscribe({
+        next: (result) => {
+          this.narrative.set(result.summary);
+          this.generatingNarrative.set(false);
+        },
+        error: () => {
+          this.toastService.error('Failed to generate AI current-state summary.');
+          this.generatingNarrative.set(false);
+        },
+      });
+  }
+
   private load(): void {
     this.loading.set(true);
+    this.narrative.set(null);
 
     this.analyticsService
       .getSummary(

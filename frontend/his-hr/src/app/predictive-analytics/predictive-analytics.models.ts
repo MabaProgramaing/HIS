@@ -38,3 +38,7 @@ export interface PredictiveAnalyticsSummary {
   payrollAnomalies: PayrollAnomalyRow[];
   deferredCapabilities: string[];
 }
+
+export interface WorkforceRiskNarrative {
+  summary: string;
+}

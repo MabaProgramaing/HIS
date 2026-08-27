@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Hr.PredictiveAnalytics.Queries.GenerateWorkforceRiskNarrative;
 using GreenLand.Application.Features.Hr.PredictiveAnalytics.Queries.GetPredictiveAnalyticsSummary;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -28,6 +29,27 @@ public sealed class PredictiveAnalyticsController(ISender sender) : ControllerBa
         CancellationToken cancellationToken)
     {
         var query = new GetPredictiveAnalyticsSummaryQuery(
+            facilityId, orgUnitId,
+            turnoverRiskTopN == 0 ? 20 : turnoverRiskTopN,
+            credentialRenewalDaysAhead == 0 ? 90 : credentialRenewalDaysAhead,
+            payrollAnomalyThresholdPercent == 0 ? 20 : payrollAnomalyThresholdPercent,
+            payrollAnomalyTrailingRunCount == 0 ? 6 : payrollAnomalyTrailingRunCount);
+
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("summary/narrative")]
+    public async Task<IActionResult> GetSummaryNarrative(
+        [FromQuery] Guid? facilityId,
+        [FromQuery] Guid? orgUnitId,
+        [FromQuery] int turnoverRiskTopN,
+        [FromQuery] int credentialRenewalDaysAhead,
+        [FromQuery] int payrollAnomalyThresholdPercent,
+        [FromQuery] int payrollAnomalyTrailingRunCount,
+        CancellationToken cancellationToken)
+    {
+        var query = new GenerateWorkforceRiskNarrativeQuery(
             facilityId, orgUnitId,
             turnoverRiskTopN == 0 ? 20 : turnoverRiskTopN,
             credentialRenewalDaysAhead == 0 ? 90 : credentialRenewalDaysAhead,
