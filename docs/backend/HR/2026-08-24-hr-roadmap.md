@@ -3372,3 +3372,33 @@ document — no hallucinated issuer or invented date. 632 backend tests green, `
 Seven of the eight identified §160 items now done. Only the Policy Document repository + grounded Policy
 Assistant/Chatbot remains — the largest piece, by design (confirmed with the user this needs a real content
 repository built first, not a hallucination-prone shell).
+
+### 2026-08-27 — Policy Document repository + grounded AI Policy Assistant (spec §160), eighth and final AI feature
+
+Closes the whole §160 AI Capabilities survey. New `PolicyDocument` entity (real file storage via the existing
+`IFileStorageService`, activate/deactivate like `TrainingCourse`) plus full CRUD and two new permissions
+(`hr:policy-documents:read`/`write`) via a new migration (`AddHrPolicyDocuments`, verified scoped to exactly
+one table before running it). `AskPolicyAssistantQuery` reads every active policy document's real text at
+question time (reusing `IDocumentTextExtractor` — no new extraction infra needed, the third feature to reuse
+it) and hands it to the AI as the *only* source of truth, with the system prompt forbidding outside knowledge
+and requiring an honest "not covered, contact HR" answer rather than a guess. Deliberately a v1
+stuff-everything-into-context design for a hospital-scale library — documented as a known scaling limit (a
+library that outgrows the context budget needs real retrieval/embeddings), not hidden.
+
+**Verified with the one test that actually matters for this feature — not just a happy path**: uploaded two
+real, unrelated policy PDFs (Leave, Dress Code), asked a question answered by one of them (got the exact right
+answer with a correct citation naming the source document), then asked a question covered by *neither* (got
+an honest "not covered in the available policies, contact HR" instead of an invented answer) — confirmed via
+both a raw API call and a real browser session. Also confirmed the permission-seeding mechanism worked exactly
+as researched: a fresh admin login right after the migration+restart already had both new permissions with no
+manual grant. Test documents deactivated afterward. 632 backend tests green, `nx build`/`nx lint` clean.
+
+**All eight §160 AI Capabilities identified as buildable are now done**: HR Report Summaries, Job Description
+Assistance, Training Recommendations/Skills Gap, Workforce Forecasting (honestly scoped as a current-state
+narrative), CV Parsing/Candidate Skill Extraction, Candidate Matching, Document OCR/Credential Data
+Extraction, and the Policy Document repository + Assistant. Every feature was verified live against the real
+OpenAI API with a scenario built to catch the specific failure mode that matters for it (hallucinated data,
+overreach into a hiring/employment decision, or answering from outside knowledge), not just a happy path.
+Along the way: found and avoided a hijacked NuGet package identity (`UglyToad.PdfPig`), flagged the pre-
+existing PrimeNG license gap, and flagged the risk of pasting live API keys into chat (twice) and into a
+repo-local file (once) — all real findings surfaced by actually building this, not assumed in advance.
