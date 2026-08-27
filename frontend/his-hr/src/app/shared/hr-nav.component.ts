@@ -1,455 +1,456 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '@greenland/his-shared';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
   selector: 'his-hr-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, TranslatePipe],
   template: `
     <nav class="hr-nav">
-      <span class="hr-nav__group-title">Self-Service</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.selfService' | translate }}</span>
       <a class="hr-nav__link" routerLink="/ess" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🙋</span>
-        <span class="hr-nav__label">My Self-Service (ESS)</span>
+        <span class="hr-nav__label">{{ 'nav.myEss' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/mss" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🧑‍💼</span>
-        <span class="hr-nav__label">Manager Self-Service (MSS)</span>
+        <span class="hr-nav__label">{{ 'nav.mss' | translate }}</span>
       </a>
       @if (showWorkflowAccess()) {
         <a class="hr-nav__link" routerLink="/my-approvals" routerLinkActive="hr-nav__link--active">
           <span class="hr-nav__icon" aria-hidden="true">✔️</span>
-          <span class="hr-nav__label">My Approvals</span>
+          <span class="hr-nav__label">{{ 'nav.myApprovals' | translate }}</span>
         </a>
       }
       @if (showEssAccess()) {
         <a class="hr-nav__link" routerLink="/notifications" routerLinkActive="hr-nav__link--active">
           <span class="hr-nav__icon" aria-hidden="true">🔔</span>
-          <span class="hr-nav__label">Notifications</span>
+          <span class="hr-nav__label">{{ 'nav.notifications' | translate }}</span>
         </a>
       }
 
-      <span class="hr-nav__group-title">Organization</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.organization' | translate }}</span>
       <a class="hr-nav__link" routerLink="/organizations" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🏢</span>
-        <span class="hr-nav__label">Organizations</span>
+        <span class="hr-nav__label">{{ 'nav.organizations' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/facilities" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🏥</span>
-        <span class="hr-nav__label">Facilities</span>
+        <span class="hr-nav__label">{{ 'nav.facilities' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/org-units" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🗂️</span>
-        <span class="hr-nav__label">Org Units</span>
+        <span class="hr-nav__label">{{ 'nav.orgUnits' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/cost-centers" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">💰</span>
-        <span class="hr-nav__label">Cost Centers</span>
+        <span class="hr-nav__label">{{ 'nav.costCenters' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/multi-hospital-settings" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🌐</span>
-        <span class="hr-nav__label">Multi-Hospital Settings</span>
+        <span class="hr-nav__label">{{ 'nav.multiHospitalSettings' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Workforce</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.workforce' | translate }}</span>
       <a class="hr-nav__link" routerLink="/job-master-data" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🏷️</span>
-        <span class="hr-nav__label">Job Master Data</span>
+        <span class="hr-nav__label">{{ 'nav.jobMasterData' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/jobs" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">💼</span>
-        <span class="hr-nav__label">Jobs</span>
+        <span class="hr-nav__label">{{ 'nav.jobs' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/workforce-establishments" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📋</span>
-        <span class="hr-nav__label">Workforce Plan</span>
+        <span class="hr-nav__label">{{ 'nav.workforcePlan' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/positions" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🪑</span>
-        <span class="hr-nav__label">Positions</span>
+        <span class="hr-nav__label">{{ 'nav.positions' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/employees" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🧑‍⚕️</span>
-        <span class="hr-nav__label">Employees</span>
+        <span class="hr-nav__label">{{ 'nav.employees' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/work-authorizations" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🛂</span>
-        <span class="hr-nav__label">Work Authorizations</span>
+        <span class="hr-nav__label">{{ 'nav.workAuthorizations' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Employment Lifecycle</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.employmentLifecycle' | translate }}</span>
       <a class="hr-nav__link" routerLink="/contracts" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📄</span>
-        <span class="hr-nav__label">Contracts</span>
+        <span class="hr-nav__label">{{ 'nav.contracts' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/onboarding" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">✅</span>
-        <span class="hr-nav__label">Onboarding</span>
+        <span class="hr-nav__label">{{ 'nav.onboarding' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/probation" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">⏳</span>
-        <span class="hr-nav__label">Probation</span>
+        <span class="hr-nav__label">{{ 'nav.probation' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/documents" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📎</span>
-        <span class="hr-nav__label">Documents</span>
+        <span class="hr-nav__label">{{ 'nav.documents' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/policy-documents" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📋</span>
-        <span class="hr-nav__label">Policy Documents</span>
+        <span class="hr-nav__label">{{ 'nav.policyDocuments' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/letters" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">✉️</span>
-        <span class="hr-nav__label">Letters</span>
+        <span class="hr-nav__label">{{ 'nav.letters' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/offboarding-cases" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🚪</span>
-        <span class="hr-nav__label">Offboarding</span>
+        <span class="hr-nav__label">{{ 'nav.offboarding' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Recruitment</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.recruitment' | translate }}</span>
       <a class="hr-nav__link" routerLink="/requisitions" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📢</span>
-        <span class="hr-nav__label">Requisitions</span>
+        <span class="hr-nav__label">{{ 'nav.requisitions' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/candidates" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🧑‍💼</span>
-        <span class="hr-nav__label">Candidates</span>
+        <span class="hr-nav__label">{{ 'nav.candidates' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/applications" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🧭</span>
-        <span class="hr-nav__label">Pipeline</span>
+        <span class="hr-nav__label">{{ 'nav.pipeline' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Credentialing</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.credentialing' | translate }}</span>
       <a class="hr-nav__link" routerLink="/credentials" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🪪</span>
-        <span class="hr-nav__label">Credentials</span>
+        <span class="hr-nav__label">{{ 'nav.credentials' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/privileges" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">⚕️</span>
-        <span class="hr-nav__label">Privileging</span>
+        <span class="hr-nav__label">{{ 'nav.privileging' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/committees" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🏛️</span>
-        <span class="hr-nav__label">Committees</span>
+        <span class="hr-nav__label">{{ 'nav.committees' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/oppe" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📊</span>
-        <span class="hr-nav__label">OPPE</span>
+        <span class="hr-nav__label">{{ 'nav.oppe' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/fppe" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🔎</span>
-        <span class="hr-nav__label">FPPE</span>
+        <span class="hr-nav__label">{{ 'nav.fppe' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/job-descriptions" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📝</span>
-        <span class="hr-nav__label">Job Descriptions</span>
+        <span class="hr-nav__label">{{ 'nav.jobDescriptions' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/competencies" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🎯</span>
-        <span class="hr-nav__label">Competencies</span>
+        <span class="hr-nav__label">{{ 'nav.competencies' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Attendance &amp; Time</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.attendanceTime' | translate }}</span>
       <a class="hr-nav__link" routerLink="/shifts" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🕐</span>
-        <span class="hr-nav__label">Shifts</span>
+        <span class="hr-nav__label">{{ 'nav.shifts' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/public-holidays" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📅</span>
-        <span class="hr-nav__label">Public Holidays</span>
+        <span class="hr-nav__label">{{ 'nav.publicHolidays' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/biometric-devices" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🖐️</span>
-        <span class="hr-nav__label">Biometric Devices</span>
+        <span class="hr-nav__label">{{ 'nav.biometricDevices' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/attendance" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🗓️</span>
-        <span class="hr-nav__label">Attendance</span>
+        <span class="hr-nav__label">{{ 'nav.attendance' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/attendance-adjustments" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">✏️</span>
-        <span class="hr-nav__label">Attendance Adjustments</span>
+        <span class="hr-nav__label">{{ 'nav.attendanceAdjustments' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Rostering</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.rostering' | translate }}</span>
       <a class="hr-nav__link" routerLink="/roster-requirements" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📐</span>
-        <span class="hr-nav__label">Roster Requirements</span>
+        <span class="hr-nav__label">{{ 'nav.rosterRequirements' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/roster-periods" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🗒️</span>
-        <span class="hr-nav__label">Roster Periods</span>
+        <span class="hr-nav__label">{{ 'nav.rosterPeriods' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/shift-marketplace" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🔄</span>
-        <span class="hr-nav__label">Shift Marketplace</span>
+        <span class="hr-nav__label">{{ 'nav.shiftMarketplace' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/on-call" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📟</span>
-        <span class="hr-nav__label">On-Call</span>
+        <span class="hr-nav__label">{{ 'nav.onCall' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/call-back" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🚨</span>
-        <span class="hr-nav__label">Call-Back</span>
+        <span class="hr-nav__label">{{ 'nav.callBack' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/overtime" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">⏱️</span>
-        <span class="hr-nav__label">Overtime</span>
+        <span class="hr-nav__label">{{ 'nav.overtime' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Leave &amp; Absence</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.leaveAbsence' | translate }}</span>
       <a class="hr-nav__link" routerLink="/leave-config" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">⚙️</span>
-        <span class="hr-nav__label">Leave Configuration</span>
+        <span class="hr-nav__label">{{ 'nav.leaveConfiguration' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/leave-requests" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🏖️</span>
-        <span class="hr-nav__label">Leave Requests</span>
+        <span class="hr-nav__label">{{ 'nav.leaveRequests' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/leave-balances" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📒</span>
-        <span class="hr-nav__label">Leave Balances</span>
+        <span class="hr-nav__label">{{ 'nav.leaveBalances' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/absences" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🚫</span>
-        <span class="hr-nav__label">Absences</span>
+        <span class="hr-nav__label">{{ 'nav.absences' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Payroll</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.payroll' | translate }}</span>
       <a class="hr-nav__link" routerLink="/payroll-components" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">💵</span>
-        <span class="hr-nav__label">Payroll Components</span>
+        <span class="hr-nav__label">{{ 'nav.payrollComponents' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/payroll-runs" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🧾</span>
-        <span class="hr-nav__label">Payroll Runs</span>
+        <span class="hr-nav__label">{{ 'nav.payrollRuns' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/payslips" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📄</span>
-        <span class="hr-nav__label">Payslips</span>
+        <span class="hr-nav__label">{{ 'nav.payslips' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/payroll-bank-payments" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🏦</span>
-        <span class="hr-nav__label">Bank Payments</span>
+        <span class="hr-nav__label">{{ 'nav.bankPayments' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/payroll-accounting" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📊</span>
-        <span class="hr-nav__label">Accounting</span>
+        <span class="hr-nav__label">{{ 'nav.accounting' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Compensation &amp; Benefits</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.compensationBenefits' | translate }}</span>
       <a class="hr-nav__link" routerLink="/salary-structures" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📈</span>
-        <span class="hr-nav__label">Salary Structures</span>
+        <span class="hr-nav__label">{{ 'nav.salaryStructures' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/compensation-requests" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">💹</span>
-        <span class="hr-nav__label">Compensation Requests</span>
+        <span class="hr-nav__label">{{ 'nav.compensationRequests' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/employee-dependents" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">👪</span>
-        <span class="hr-nav__label">Dependents</span>
+        <span class="hr-nav__label">{{ 'nav.dependents' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/benefits" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🎁</span>
-        <span class="hr-nav__label">Benefits</span>
+        <span class="hr-nav__label">{{ 'nav.benefits' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/insurance" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🏥</span>
-        <span class="hr-nav__label">Insurance</span>
+        <span class="hr-nav__label">{{ 'nav.insurance' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/loans" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🏦</span>
-        <span class="hr-nav__label">Loans &amp; Advances</span>
+        <span class="hr-nav__label">{{ 'nav.loans' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/expense-claims" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🧾</span>
-        <span class="hr-nav__label">Expense Claims</span>
+        <span class="hr-nav__label">{{ 'nav.expenseClaims' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Performance &amp; Talent</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.performanceTalent' | translate }}</span>
       <a class="hr-nav__link" routerLink="/performance-review-cycles" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🔄</span>
-        <span class="hr-nav__label">Review Cycles</span>
+        <span class="hr-nav__label">{{ 'nav.reviewCycles' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/performance-reviews" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📝</span>
-        <span class="hr-nav__label">Performance Reviews</span>
+        <span class="hr-nav__label">{{ 'nav.performanceReviews' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/goals" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🥅</span>
-        <span class="hr-nav__label">Goals</span>
+        <span class="hr-nav__label">{{ 'nav.goals' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/calibration-sessions" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">⚖️</span>
-        <span class="hr-nav__label">Calibration</span>
+        <span class="hr-nav__label">{{ 'nav.calibration' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/performance-improvement-plans" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📈</span>
-        <span class="hr-nav__label">Improvement Plans</span>
+        <span class="hr-nav__label">{{ 'nav.improvementPlans' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/training" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🎓</span>
-        <span class="hr-nav__label">Training</span>
+        <span class="hr-nav__label">{{ 'nav.training' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/surveys" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📋</span>
-        <span class="hr-nav__label">Employee Surveys</span>
+        <span class="hr-nav__label">{{ 'nav.employeeSurveys' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/career-development" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🧭</span>
-        <span class="hr-nav__label">Career Development</span>
+        <span class="hr-nav__label">{{ 'nav.careerDevelopment' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/succession-plans" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">👑</span>
-        <span class="hr-nav__label">Succession Plans</span>
+        <span class="hr-nav__label">{{ 'nav.successionPlans' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/talent-pool" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🌟</span>
-        <span class="hr-nav__label">Talent Pool</span>
+        <span class="hr-nav__label">{{ 'nav.talentPool' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/promotions" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">⬆️</span>
-        <span class="hr-nav__label">Promotions</span>
+        <span class="hr-nav__label">{{ 'nav.promotions' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Employee Relations &amp; Health</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.employeeRelationsHealth' | translate }}</span>
       <a class="hr-nav__link" routerLink="/disciplinary-cases" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">⚖️</span>
-        <span class="hr-nav__label">Disciplinary Cases</span>
+        <span class="hr-nav__label">{{ 'nav.disciplinaryCases' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/grievances" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📢</span>
-        <span class="hr-nav__label">Grievances</span>
+        <span class="hr-nav__label">{{ 'nav.grievances' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/occupational-health" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🩺</span>
-        <span class="hr-nav__label">Occupational Health</span>
+        <span class="hr-nav__label">{{ 'nav.occupationalHealth' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/vaccinations" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">💉</span>
-        <span class="hr-nav__label">Vaccinations</span>
+        <span class="hr-nav__label">{{ 'nav.vaccinations' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/exposure-incidents" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">☣️</span>
-        <span class="hr-nav__label">Exposure Incidents</span>
+        <span class="hr-nav__label">{{ 'nav.exposureIncidents' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/safety-incidents" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🦺</span>
-        <span class="hr-nav__label">Safety Incidents</span>
+        <span class="hr-nav__label">{{ 'nav.safetyIncidents' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">Workforce Planning &amp; Analytics</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.workforcePlanningAnalytics' | translate }}</span>
       <a class="hr-nav__link" routerLink="/staffing-standards" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📐</span>
-        <span class="hr-nav__label">Staffing Standards</span>
+        <span class="hr-nav__label">{{ 'nav.staffingStandards' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/workload-assessments" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📈</span>
-        <span class="hr-nav__label">Workload Assessments</span>
+        <span class="hr-nav__label">{{ 'nav.workloadAssessments' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/workforce-planning" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🗺️</span>
-        <span class="hr-nav__label">Workforce Planning</span>
+        <span class="hr-nav__label">{{ 'nav.workforcePlanning' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/workforce-costing" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🧮</span>
-        <span class="hr-nav__label">Workforce Costing</span>
+        <span class="hr-nav__label">{{ 'nav.workforceCosting' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/reports/employee" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🧑‍⚕️</span>
-        <span class="hr-nav__label">Employee Reports</span>
+        <span class="hr-nav__label">{{ 'nav.employeeReports' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/reports/workforce" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">👥</span>
-        <span class="hr-nav__label">Workforce Reports</span>
+        <span class="hr-nav__label">{{ 'nav.workforceReports' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/reports/credentialing" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🪪</span>
-        <span class="hr-nav__label">Credentialing Reports</span>
+        <span class="hr-nav__label">{{ 'nav.credentialingReports' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/reports/attendance" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🗓️</span>
-        <span class="hr-nav__label">Attendance Reports</span>
+        <span class="hr-nav__label">{{ 'nav.attendanceReports' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/reports/roster" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🗒️</span>
-        <span class="hr-nav__label">Roster Reports</span>
+        <span class="hr-nav__label">{{ 'nav.rosterReports' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/reports/leave" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🏖️</span>
-        <span class="hr-nav__label">Leave Reports</span>
+        <span class="hr-nav__label">{{ 'nav.leaveReports' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/reports/payroll" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🧾</span>
-        <span class="hr-nav__label">Payroll Reports</span>
+        <span class="hr-nav__label">{{ 'nav.payrollReports' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/reports/performance" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📝</span>
-        <span class="hr-nav__label">Performance Reports</span>
+        <span class="hr-nav__label">{{ 'nav.performanceReports' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/reports/training" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🎓</span>
-        <span class="hr-nav__label">Training Reports</span>
+        <span class="hr-nav__label">{{ 'nav.trainingReports' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/dashboards/executive" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📊</span>
-        <span class="hr-nav__label">Executive HR Dashboard</span>
+        <span class="hr-nav__label">{{ 'nav.executiveHrDashboard' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/dashboards/clinical-workforce" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🩺</span>
-        <span class="hr-nav__label">Clinical Workforce Dashboard</span>
+        <span class="hr-nav__label">{{ 'nav.clinicalWorkforceDashboard' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/dashboards/payroll" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">💰</span>
-        <span class="hr-nav__label">Payroll Dashboard</span>
+        <span class="hr-nav__label">{{ 'nav.payrollDashboard' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/dashboards/compliance" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🛡️</span>
-        <span class="hr-nav__label">Compliance Dashboard</span>
+        <span class="hr-nav__label">{{ 'nav.complianceDashboard' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/compliance-exceptions" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📜</span>
-        <span class="hr-nav__label">Compliance Exceptions</span>
+        <span class="hr-nav__label">{{ 'nav.complianceExceptions' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/hr-calendar" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">📅</span>
-        <span class="hr-nav__label">HR Calendar</span>
+        <span class="hr-nav__label">{{ 'nav.hrCalendar' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/predictive-analytics" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🔮</span>
-        <span class="hr-nav__label">Predictive Analytics</span>
+        <span class="hr-nav__label">{{ 'nav.predictiveAnalytics' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/integration-hub" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🔌</span>
-        <span class="hr-nav__label">Integration Hub</span>
+        <span class="hr-nav__label">{{ 'nav.integrationHub' | translate }}</span>
       </a>
 
-      <span class="hr-nav__group-title">HR Service Desk</span>
+      <span class="hr-nav__group-title">{{ 'navGroup.hrServiceDesk' | translate }}</span>
       <a class="hr-nav__link" routerLink="/hr-tickets" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">🎫</span>
-        <span class="hr-nav__label">Tickets</span>
+        <span class="hr-nav__label">{{ 'nav.tickets' | translate }}</span>
       </a>
       <a class="hr-nav__link" routerLink="/employee-assets" routerLinkActive="hr-nav__link--active">
         <span class="hr-nav__icon" aria-hidden="true">💻</span>
-        <span class="hr-nav__label">Employee Assets</span>
+        <span class="hr-nav__label">{{ 'nav.employeeAssets' | translate }}</span>
       </a>
 
       @if (showWorkflowsManage() || showBusinessRulesManage()) {
-        <span class="hr-nav__group-title">Automation</span>
+        <span class="hr-nav__group-title">{{ 'navGroup.automation' | translate }}</span>
         @if (showWorkflowsManage()) {
           <a class="hr-nav__link" routerLink="/workflow-definitions" routerLinkActive="hr-nav__link--active">
             <span class="hr-nav__icon" aria-hidden="true">🔀</span>
-            <span class="hr-nav__label">Workflow Definitions</span>
+            <span class="hr-nav__label">{{ 'nav.workflowDefinitions' | translate }}</span>
           </a>
         }
         @if (showBusinessRulesManage()) {
           <a class="hr-nav__link" routerLink="/business-rules" routerLinkActive="hr-nav__link--active">
             <span class="hr-nav__icon" aria-hidden="true">🧮</span>
-            <span class="hr-nav__label">Business Rules</span>
+            <span class="hr-nav__label">{{ 'nav.businessRules' | translate }}</span>
           </a>
         }
       }
