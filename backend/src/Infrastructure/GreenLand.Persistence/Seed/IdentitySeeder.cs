@@ -430,7 +430,9 @@ public static class IdentitySeeder
         ("billing:tax-transactions:read", "View recorded tax transactions and the Tax Summary (Output/Input/Net Payable)."),
         ("billing:tax-transactions:write", "Record tax transactions -- posts a journal entry for the tax amount immediately."),
         ("billing:sales-territories:read", "View sales territories and their rolled-up revenue performance."),
-        ("billing:sales-territories:write", "Create sales territories and activate/deactivate them.")
+        ("billing:sales-territories:write", "Create sales territories and activate/deactivate them."),
+        ("billing:sales-teams:read", "View sales teams and their rolled-up revenue performance."),
+        ("billing:sales-teams:write", "Create sales teams and activate/deactivate them.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

@@ -22,10 +22,16 @@ public sealed class ListSalespeopleQueryHandler(IApplicationDbContext dbContext)
         var territoriesById = await dbContext.SalesTerritories.AsNoTracking()
             .Where(t => territoryIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Code, cancellationToken);
 
+        var teamIds = salespeople.Where(s => s.SalesTeamId is not null).Select(s => s.SalesTeamId!.Value).Distinct().ToList();
+        var teamsById = await dbContext.SalesTeams.AsNoTracking()
+            .Where(t => teamIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Code, cancellationToken);
+
         var dtos = salespeople
             .Select(s => new SalespersonDto(
                 s.Id, s.Code, s.Name, s.Email, s.CommissionPercentage,
-                s.SalesTerritoryId, s.SalesTerritoryId is { } id ? territoriesById[id] : null, s.IsActive))
+                s.SalesTerritoryId, s.SalesTerritoryId is { } terrId ? territoriesById[terrId] : null,
+                s.SalesTeamId, s.SalesTeamId is { } teamId ? teamsById[teamId] : null,
+                s.IsActive))
             .ToList();
 
         return Result.Success<IReadOnlyList<SalespersonDto>>(dtos);

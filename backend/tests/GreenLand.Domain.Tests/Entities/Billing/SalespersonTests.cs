@@ -96,4 +96,34 @@ public class SalespersonTests
 
         Assert.Null(salesperson.SalesTerritoryId);
     }
+
+    [Fact]
+    public void Create_LeavesSalesTeamIdNull()
+    {
+        var salesperson = CreateSalesperson();
+
+        Assert.Null(salesperson.SalesTeamId);
+    }
+
+    [Fact]
+    public void AssignTeam_SetsSalesTeamId()
+    {
+        var salesperson = CreateSalesperson();
+        var teamId = Guid.NewGuid();
+
+        salesperson.AssignTeam(teamId);
+
+        Assert.Equal(teamId, salesperson.SalesTeamId);
+    }
+
+    [Fact]
+    public void AssignTeam_Null_ClearsSalesTeamId()
+    {
+        var salesperson = CreateSalesperson();
+        salesperson.AssignTeam(Guid.NewGuid());
+
+        salesperson.AssignTeam(null);
+
+        Assert.Null(salesperson.SalesTeamId);
+    }
 }

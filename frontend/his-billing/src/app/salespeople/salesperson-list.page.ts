@@ -10,6 +10,8 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { SalesTeam } from '../sales-teams/sales-team.models';
+import { SalesTeamService } from '../sales-teams/sales-team.service';
 import { SalesTerritory } from '../sales-territories/sales-territory.models';
 import { SalesTerritoryService } from '../sales-territories/sales-territory.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -89,6 +91,7 @@ import { SalespersonService } from './salesperson.service';
                   <th>Email</th>
                   <th>Commission %</th>
                   <th>Territory</th>
+                  <th>Team</th>
                   <th>Status</th>
                   <th></th>
                 </tr>
@@ -100,6 +103,7 @@ import { SalespersonService } from './salesperson.service';
                   <td>{{ salesperson.email || '—' }}</td>
                   <td>{{ salesperson.commissionPercentage | number: '1.0-2' }}%</td>
                   <td>{{ salesperson.salesTerritoryCode || '—' }}</td>
+                  <td>{{ salesperson.salesTeamCode || '—' }}</td>
                   <td><p-tag [severity]="salesperson.isActive ? 'success' : 'danger'" [value]="salesperson.isActive ? 'Active' : 'Inactive'" /></td>
                   <td>
                     @if (salesperson.isActive) {
@@ -144,6 +148,15 @@ import { SalespersonService } from './salesperson.service';
               <label class="sp-page__field">
                 Territory
                 <p-select [options]="territoryOptions()" optionLabel="label" optionValue="id" [showClear]="true" placeholder="Unassigned" [ngModel]="selectedSalesperson()!.salesTerritoryId" (ngModelChange)="assignTerritory($event)" [ngModelOptions]="{ standalone: true }" />
+              </label>
+            </div>
+          </p-card>
+
+          <p-card [header]="'Sales Team -- ' + selectedSalesperson()!.code">
+            <div class="sp-page__row">
+              <label class="sp-page__field">
+                Team
+                <p-select [options]="teamOptions()" optionLabel="label" optionValue="id" [showClear]="true" placeholder="Unassigned" [ngModel]="selectedSalesperson()!.salesTeamId" (ngModelChange)="assignTeam($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
             </div>
           </p-card>
@@ -269,12 +282,15 @@ export class SalespersonListPage {
   private readonly salespersonService = inject(SalespersonService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly salesTerritoryService = inject(SalesTerritoryService);
+  private readonly salesTeamService = inject(SalesTeamService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly salespeople = signal<Salesperson[]>([]);
   protected readonly territories = signal<SalesTerritory[]>([]);
   protected readonly territoryOptions = computed(() => this.territories().map((t) => ({ id: t.id, label: `${t.code} -- ${t.name}` })));
+  protected readonly teams = signal<SalesTeam[]>([]);
+  protected readonly teamOptions = computed(() => this.teams().map((t) => ({ id: t.id, label: `${t.code} -- ${t.name}` })));
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedSalesperson = signal<Salesperson | null>(null);
@@ -307,6 +323,7 @@ export class SalespersonListPage {
   constructor() {
     this.loadSalespeople();
     this.salesTerritoryService.list().subscribe((territories) => this.territories.set(territories));
+    this.salesTeamService.list().subscribe((teams) => this.teams.set(teams));
     this.fiscalYearService.list().subscribe((years) => {
       this.fiscalYears.set(years);
       if (years.length > 0) {
@@ -369,6 +386,23 @@ export class SalespersonListPage {
         this.selectedSalesperson.update((current) => (current === null ? null : { ...current, salesTerritoryId }));
       },
       error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign territory.'),
+    });
+  }
+
+  protected assignTeam(salesTeamId: string | null): void {
+    const salesperson = this.selectedSalesperson();
+
+    if (salesperson === null) {
+      return;
+    }
+
+    this.salespersonService.assignTeam(salesperson.id, salesTeamId).subscribe({
+      next: () => {
+        this.toastService.success(salesTeamId ? 'Salesperson assigned to team.' : 'Salesperson removed from team.');
+        this.loadSalespeople();
+        this.selectedSalesperson.update((current) => (current === null ? null : { ...current, salesTeamId }));
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign team.'),
     });
   }
 

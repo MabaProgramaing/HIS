@@ -6,6 +6,8 @@ export interface Salesperson {
   commissionPercentage: number;
   salesTerritoryId: string | null;
   salesTerritoryCode: string | null;
+  salesTeamId: string | null;
+  salesTeamCode: string | null;
   isActive: boolean;
 }
 

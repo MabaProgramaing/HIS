@@ -574,6 +574,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<SalesTerritory> SalesTerritories => Set<SalesTerritory>();
 
+    public DbSet<SalesTeam> SalesTeams => Set<SalesTeam>();
+
     public DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions => Set<WorkflowDefinitionVersion>();
 
     public DbSet<GreenLand.Domain.Entities.Workflow.WorkflowInstance> PlatformWorkflowInstances => Set<GreenLand.Domain.Entities.Workflow.WorkflowInstance>();

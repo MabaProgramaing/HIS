@@ -32,6 +32,10 @@ export class SalespersonService {
     return this.apiClient.put<void>(`/billing/salespeople/${id}/territory`, { salesTerritoryId });
   }
 
+  assignTeam(id: string, salesTeamId: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/billing/salespeople/${id}/team`, { salesTeamId });
+  }
+
   getPerformance(id: string, fiscalPeriodId: string): Observable<SalespersonPerformance> {
     return this.apiClient.get<SalespersonPerformance>(`/billing/salespeople/${id}/performance`, { fiscalPeriodId });
   }

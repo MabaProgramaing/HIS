@@ -23,5 +23,6 @@ public sealed class SalespersonConfiguration : IEntityTypeConfiguration<Salesper
         builder.HasIndex(s => s.Code).IsUnique();
 
         builder.HasOne<SalesTerritory>().WithMany().HasForeignKey(s => s.SalesTerritoryId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SalesTeam>().WithMany().HasForeignKey(s => s.SalesTeamId).OnDelete(DeleteBehavior.Restrict);
     }
 }

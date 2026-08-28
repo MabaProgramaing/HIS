@@ -3,13 +3,13 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Entities.Billing;
 
 /// <summary>A salesperson (spec §19 Sales Representatives) a <see cref="SalesInvoice"/> can be
-/// attributed to for revenue/commission reporting. <see cref="SalesTerritoryId"/> is assigned after
-/// the fact via <c>AssignSalespersonToTerritory</c>, not at <see cref="Create"/> time -- the same
-/// after-the-fact-dimension pattern this codebase already established for
-/// <c>SalesInvoice.SalespersonId</c> itself. Sales Team (spec §19's other listed dimension) is a
-/// documented follow-up, not built this slice. <see cref="CommissionPercentage"/> is the flat rate
-/// used when a salesperson has no <see cref="CommissionRule"/>s of their own -- see that entity's
-/// remarks for how a tiered rate overrides it.</summary>
+/// attributed to for revenue/commission reporting. <see cref="SalesTerritoryId"/> and
+/// <see cref="SalesTeamId"/> are both assigned after the fact via <c>AssignSalespersonToTerritory</c>
+/// / <c>AssignSalespersonToTeam</c>, not at <see cref="Create"/> time -- the same after-the-fact-
+/// dimension pattern this codebase already established for <c>SalesInvoice.SalespersonId</c> itself.
+/// <see cref="CommissionPercentage"/> is the flat rate used when a salesperson has no
+/// <see cref="CommissionRule"/>s of their own -- see that entity's remarks for how a tiered rate
+/// overrides it.</summary>
 public sealed class Salesperson : AuditableEntity
 {
     public string Code { get; private set; } = null!;
@@ -21,6 +21,8 @@ public sealed class Salesperson : AuditableEntity
     public decimal CommissionPercentage { get; private set; }
 
     public Guid? SalesTerritoryId { get; private set; }
+
+    public Guid? SalesTeamId { get; private set; }
 
     public bool IsActive { get; private set; } = true;
 
@@ -53,4 +55,6 @@ public sealed class Salesperson : AuditableEntity
     public void Reactivate() => IsActive = true;
 
     public void AssignTerritory(Guid? salesTerritoryId) => SalesTerritoryId = salesTerritoryId;
+
+    public void AssignTeam(Guid? salesTeamId) => SalesTeamId = salesTeamId;
 }

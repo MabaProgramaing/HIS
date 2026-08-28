@@ -578,6 +578,8 @@ public interface IApplicationDbContext
 
     DbSet<SalesTerritory> SalesTerritories { get; }
 
+    DbSet<SalesTeam> SalesTeams { get; }
+
     DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }
 
     DbSet<GreenLand.Domain.Entities.Workflow.WorkflowInstance> PlatformWorkflowInstances { get; }
