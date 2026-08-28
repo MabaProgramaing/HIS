@@ -721,3 +721,30 @@ public sealed class ProductRecallCancelledToOutboxHandler(
             cancellationToken);
     }
 }
+
+
+public sealed class ConsignmentStockConsumedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ConsignmentStockConsumedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ConsignmentStockConsumedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ConsignmentStockConsumed, "ConsignmentConsumption", e.ConsignmentConsumptionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["consignmentAgreementId"] = e.ConsignmentAgreementId.ToString(),
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["unitPrice"] = e.UnitPrice.ToString(CultureInfo.InvariantCulture),
+                    ["currencyCode"] = e.CurrencyCode,
+                    ["totalValue"] = e.TotalValue.ToString(CultureInfo.InvariantCulture),
+                    ["consumedAt"] = e.ConsumedAt.ToString("O", CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}

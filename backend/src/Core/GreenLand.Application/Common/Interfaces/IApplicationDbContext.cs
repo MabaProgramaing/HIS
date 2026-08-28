@@ -101,6 +101,12 @@ public interface IApplicationDbContext
 
     DbSet<ProductRecallLot> ProductRecallLots { get; }
 
+    DbSet<ConsignmentAgreement> ConsignmentAgreements { get; }
+
+    DbSet<ConsignmentAgreementLine> ConsignmentAgreementLines { get; }
+
+    DbSet<ConsignmentConsumption> ConsignmentConsumptions { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

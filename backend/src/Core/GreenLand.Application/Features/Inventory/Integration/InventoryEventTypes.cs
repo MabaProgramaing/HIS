@@ -41,6 +41,9 @@ public static class InventoryEventTypes
     public const string ProductRecallClosed = "Inventory.Recall.Closed.v1";
 
     public const string ProductRecallCancelled = "Inventory.Recall.Cancelled.v1";
+
+    /// <summary>Ownership passed from supplier to hospital; this is what creates the payable.</summary>
+    public const string ConsignmentStockConsumed = "Inventory.Consignment.StockConsumed.v1";
     public const string StockIssued = "Inventory.Stock.Issued.v1";
     public const string StockTransferred = "Inventory.Stock.Transferred.v1";
     public const string StockLowDetected = "Inventory.Stock.LowDetected.v1";

@@ -73,6 +73,7 @@ export class InventoryNavComponent {
     { key: 'nav.returns', icon: 'pi-undo', routerLink: '/returns' },
     { key: 'nav.disposals', icon: 'pi-trash', routerLink: '/disposals' },
     { key: 'nav.recalls', icon: 'pi-megaphone', routerLink: '/recalls' },
+    { key: 'nav.consignment', icon: 'pi-handshake', routerLink: '/consignment' },
     { key: 'nav.warehouseTransfers', icon: 'pi-arrow-right-arrow-left', routerLink: '/warehouse-transfers' },
     { key: 'nav.cycleCounts', icon: 'pi-list-check', routerLink: '/cycle-counts' },
     { key: 'nav.adjustments', icon: 'pi-sliders-h', routerLink: '/adjustments' },

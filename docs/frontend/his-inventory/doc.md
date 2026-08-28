@@ -1,6 +1,59 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 64: recall management)_
+_Last updated: 2026-08-28 (Phase 65: consignment and vendor-managed inventory)_
+
+- **P65 (2026-08-28): consignment and VMI — stock we hold but do not own (spec §22).**
+
+  The arrangement exists because **possession and ownership come apart**. The supplier's stock sits on
+  our shelves, on hand and pickable and counted like anything else, but the hospital owes nothing for
+  it until it is used. Getting that wrong in either direction is expensive: treat it as owned and the
+  balance sheet carries inventory we do not own; treat it as absent and clinicians cannot find stock
+  that is physically there.
+
+  **Ownership is deliberately not a stock status.** Status answers *is this usable* — available,
+  quarantined, recall-held — and a consigned batch has a usability status of its own; it can perfectly
+  well be quarantined. Making ownership a status would double every bucket and conflate two orthogonal
+  questions. It rides on `StockLot.ConsignmentAgreementId` instead, because a batch arrives whole under
+  one agreement and the marker has to survive the stock moving between statuses and locations.
+
+  **Consumption is where ownership transfers**, creating a `ConsignmentConsumption` — the payable —
+  at a price **frozen from the agreement at that moment**. Agreement prices change, and re-deriving the
+  price at invoicing time would silently re-bill history at today's rate; a unit used at last quarter's
+  price is owed at last quarter's price, and a test pins exactly that. Partial draws leave the rest of
+  the batch with the supplier; only an outright purchase clears the lot's marker.
+
+  **Termination is refused while the supplier's stock is still on the shelf.** Ending the paperwork
+  does not settle their goods, and orphaned consigned batches are stock nobody can account for.
+  Suspension is the softer move: it stops new deliveries without retroactively changing who owns what
+  is already there. Disputing a charge does not reverse the movement — the goods were used regardless
+  of who is right about the price.
+
+  **Replenishment advice is VMI-only and advisory.** Under vendor-managed inventory the supplier
+  watches the levels and delivers unasked, so this is a report they act on. Under plain consignment the
+  hospital orders, and issuing advice for those agreements would misstate whose job it is — a test
+  covers that distinction.
+
+  Backend: `ConsignmentAgreement` + line + `ConsignmentConsumption`, the lot ownership marker, a domain
+  event, EF configuration, the feature (agreement CRUD/lifecycle, consign-lot, consumption, invoice /
+  settle / dispute, held-stock and replenishment reads), `ConsignmentController`, an outbox translator,
+  the additive `AddConsignment` migration, and 19 application tests. Frontend: `/consignment` with
+  agreements, settlement, and replenishment tabs. Seeded with one active VMI agreement holding real
+  stock plus a consumption awaiting settlement.
+
+- **P65 fix: the seeders were silently producing nothing (found by a new seeder test).**
+
+  Writing the seeder test for P62–P65 exposed that `InventorySeeder` **never created a single
+  `StockLot`** — lot numbers existed only as loose strings on transactions — and **never projected its
+  ledger rows into `StockBalances`**, because it appends transactions directly rather than going
+  through the command handlers that call `StockBalanceProjector`.
+
+  Everything downstream that reads balances or batches was therefore a no-op on a fresh database: the
+  P58 distribution seeder, and the new returns, disposal, recall and consignment seeders. They were not
+  failing — they were quietly returning early, which is worse. Fixed by creating real `StockLot` rows
+  in the opening-balance seeder and projecting seeded ledger rows into balances at two points, before
+  each group of balance-reading seeders. The disposal seeder also stopped scavenging quarantined stock
+  that does not exist on a fresh database (the inspection seeder ships rejected stock straight back to
+  the supplier) and now quarantines an expired batch of its own.
 
 - **P64 (2026-08-28): `ProductRecall` — blocking the shelf and finding the patients (spec §21.3, §29).**
 
