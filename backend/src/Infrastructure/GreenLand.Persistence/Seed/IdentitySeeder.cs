@@ -166,6 +166,7 @@ public static class IdentitySeeder
         ("hr:probation:write", "Start probation and record probation reviews/decisions."),
         ("hr:documents:read", "View and download employee documents."),
         ("hr:documents:write", "Upload, verify, and delete employee documents."),
+        ("hr:documents:restricted:read", "Download an employee document classified Restricted -- a separate tier from the blanket hr:documents:read, since a Restricted document is meant to be gated beyond ordinary HR staff access."),
         ("hr:letters:read", "View letter templates and generated letters."),
         ("hr:letters:write", "Manage letter templates and generate letters."),
         ("hr:requisitions:read", "View job requisitions and their approval history."),
