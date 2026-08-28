@@ -1,5 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Hr.BusinessRules;
+using GreenLand.Application.Features.Hr.Credentials.Queries.GetEmployeeCredentialCompliance;
 using GreenLand.Domain.Entities.Hr;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,19 +12,29 @@ namespace GreenLand.Application.Features.Hr.Rostering;
 /// exists yet, matching every other "rule" this codebase has (Shift's weekend/night-differential fields,
 /// Credential Expiry). Implements the subset of spec §39-40's rules this build has real data for:
 /// Understaffing (against <see cref="RosterRequirement"/>), Double Booking, Rest Violation, Max Consecutive
-/// Days, Expired Competency, and an informational Invalid Credential flag (Phase 4 data). Overstaffing is
-/// not modeled (no maximum-headcount field exists on <see cref="RosterRequirement"/> since the spec never
+/// Days, Expired Competency, and Invalid Credential -- <see cref="RosterConflictSeverity.Blocking"/> when the
+/// employee's own job actually requires that credential category (spec §12.3: "warning or hard block when a
+/// schedule violates coverage, credential, rest or contract rules"; cross-referenced against the same
+/// <c>"Credentialing.RequiredForJob"</c> Business Rule Engine category <see cref="GetEmployeeCredentialComplianceQueryHandler"/>
+/// already evaluates), <see cref="RosterConflictSeverity.Information"/> for any other current credential
+/// that happens to be invalid but isn't actually mandatory for this employee's role. Overstaffing is not
+/// modeled (no maximum-headcount field exists on <see cref="RosterRequirement"/> since the spec never
 /// defines one); Missing Required Skill is folded into Understaffing rather than duplicated; Excessive
 /// Overtime and leave/training conflicts are skipped -- a roster period is normally a future schedule with
 /// no real Attendance/Leave/Training data yet to check against.
 /// </summary>
 public static class RosterConflictDetector
 {
-    private static readonly TimeSpan MinimumRestBetweenShifts = TimeSpan.FromHours(11);
+    /// <summary>Also reused, unchanged, by <c>ShiftMarketplace.ShiftSwapEligibilityChecker</c> so a shift
+    /// swap is judged against the exact same rest-period rule as ordinary roster publishing, rather than a
+    /// second, potentially-drifting copy of the same 11-hour figure.</summary>
+    internal static readonly TimeSpan MinimumRestBetweenShifts = TimeSpan.FromHours(11);
+
     private const int MaxConsecutiveDays = 6;
 
     public static async Task<Result<int>> DetectAsync(
-        IUnitOfWork unitOfWork, IApplicationDbContext dbContext, Guid rosterPeriodId, CancellationToken cancellationToken)
+        IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IBusinessRuleEvaluationService businessRuleEvaluationService,
+        IDateTimeProvider dateTimeProvider, Guid rosterPeriodId, CancellationToken cancellationToken)
     {
         var period = await unitOfWork.Repository<RosterPeriod>().GetByIdAsync(rosterPeriodId, cancellationToken);
 
@@ -65,7 +77,8 @@ public static class RosterConflictDetector
         DetectDoubleBooking(rosterPeriodId, filledEntries, conflicts);
         DetectRestAndConsecutiveDayViolations(rosterPeriodId, filledEntries, shiftsById, conflicts);
         await DetectExpiredCompetenciesAsync(dbContext, rosterPeriodId, employeeIds, conflicts, cancellationToken);
-        await DetectInvalidCredentialsAsync(dbContext, rosterPeriodId, employeeIds, conflicts, cancellationToken);
+        await DetectInvalidCredentialsAsync(
+            dbContext, businessRuleEvaluationService, dateTimeProvider, rosterPeriodId, employeeIds, conflicts, cancellationToken);
 
         foreach (var conflict in conflicts)
             await conflictRepository.AddAsync(conflict, cancellationToken);
@@ -196,26 +209,56 @@ public static class RosterConflictDetector
     }
 
     private static async Task DetectInvalidCredentialsAsync(
-        IApplicationDbContext dbContext, Guid rosterPeriodId, List<Guid> employeeIds, List<RosterConflict> conflicts, CancellationToken cancellationToken)
+        IApplicationDbContext dbContext, IBusinessRuleEvaluationService businessRuleEvaluationService, IDateTimeProvider dateTimeProvider,
+        Guid rosterPeriodId, List<Guid> employeeIds, List<RosterConflict> conflicts, CancellationToken cancellationToken)
     {
-        var invalid = await (
+        var complianceHandler = new GetEmployeeCredentialComplianceQueryHandler(dbContext, businessRuleEvaluationService, dateTimeProvider);
+        var mandatoryCategoriesByEmployee = new Dictionary<Guid, HashSet<string>>();
+
+        foreach (var employeeId in employeeIds)
+        {
+            var complianceResult = await complianceHandler.Handle(new GetEmployeeCredentialComplianceQuery(employeeId), cancellationToken);
+
+            if (complianceResult.IsFailure)
+                continue;
+
+            mandatoryCategoriesByEmployee[employeeId] = complianceResult.Value.RequiredCredentials
+                .Select(i => i.CredentialCategory)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var gap in complianceResult.Value.RequiredCredentials.Where(i => !i.IsCompliant))
+            {
+                conflicts.Add(RosterConflict.Create(
+                    rosterPeriodId, null, employeeId, RosterConflictType.InvalidCredential, RosterConflictSeverity.Blocking,
+                    $"Employee is missing a valid, current '{gap.CredentialCategory}' credential ({gap.GapReason}) required for their job -- roster cannot be published until resolved."));
+            }
+        }
+
+        // Any OTHER current credential that's expired/suspended/revoked but not actually mandatory for
+        // this employee's job stays informational -- still worth HR's attention, never blocks publish.
+        // Excludes categories already reported above to avoid a contradictory Blocking+Information pair
+        // for the same underlying gap.
+        var currentInvalidCredentials = await (
             from c in dbContext.Credentials.AsNoTracking()
             where employeeIds.Contains(c.EmployeeId) && c.IsCurrentVersion
                 && (c.Status == CredentialVerificationStatus.Expired || c.Status == CredentialVerificationStatus.Suspended || c.Status == CredentialVerificationStatus.Revoked)
-            select new { c.EmployeeId, c.CredentialNumber, c.Status })
+            select new { c.EmployeeId, c.CredentialNumber, c.Category, c.Status })
             .ToListAsync(cancellationToken);
 
-        foreach (var item in invalid)
+        foreach (var item in currentInvalidCredentials)
         {
+            if (mandatoryCategoriesByEmployee.TryGetValue(item.EmployeeId, out var mandatory) && mandatory.Contains(item.Category.ToString()))
+                continue;
+
             conflicts.Add(RosterConflict.Create(
                 rosterPeriodId, null, item.EmployeeId, RosterConflictType.InvalidCredential, RosterConflictSeverity.Information,
                 $"Employee's credential '{item.CredentialNumber}' is {item.Status}."));
         }
     }
 
-    private static DateTime ComputeShiftStart(DateOnly date, Shift shift) => date.ToDateTime(shift.StartTime);
+    internal static DateTime ComputeShiftStart(DateOnly date, Shift shift) => date.ToDateTime(shift.StartTime);
 
-    private static DateTime ComputeShiftEnd(DateOnly date, Shift shift)
+    internal static DateTime ComputeShiftEnd(DateOnly date, Shift shift)
     {
         var start = date.ToDateTime(shift.StartTime);
         var span = shift.CrossesMidnight

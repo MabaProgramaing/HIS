@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Hr.BusinessRules;
 using GreenLand.Application.Features.Hr.ShiftMarketplace.Commands.CreateShiftSwapRequest;
 using MediatR;
 
@@ -24,7 +25,9 @@ public sealed class EssCreateShiftSwapRequestCommandValidator : AbstractValidato
     }
 }
 
-public sealed class EssCreateShiftSwapRequestCommandHandler(ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+public sealed class EssCreateShiftSwapRequestCommandHandler(
+    ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IApplicationDbContext dbContext,
+    IBusinessRuleEvaluationService businessRuleEvaluationService, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<EssCreateShiftSwapRequestCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(EssCreateShiftSwapRequestCommand request, CancellationToken cancellationToken)
@@ -38,6 +41,7 @@ public sealed class EssCreateShiftSwapRequestCommandHandler(ICurrentEmployeeReso
             Domain.Entities.Hr.ShiftSwapType.Swap, employeeResult.Value.Id, request.RequesterEntryId,
             request.TargetEmployeeId, request.TargetEntryId, request.Reason);
 
-        return await new CreateShiftSwapRequestCommandHandler(unitOfWork, dbContext).Handle(command, cancellationToken);
+        return await new CreateShiftSwapRequestCommandHandler(unitOfWork, dbContext, businessRuleEvaluationService, dateTimeProvider)
+            .Handle(command, cancellationToken);
     }
 }
