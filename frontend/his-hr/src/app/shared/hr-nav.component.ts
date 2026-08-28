@@ -18,12 +18,6 @@ import { TranslatePipe } from '@ngx-translate/core';
         <i class="hr-nav__icon pi pi-users" aria-hidden="true"></i>
         <span class="hr-nav__label">{{ 'nav.mss' | translate }}</span>
       </a>
-      @if (showWorkflowAccess()) {
-        <a class="hr-nav__link" routerLink="/my-approvals" routerLinkActive="hr-nav__link--active">
-          <i class="hr-nav__icon pi pi-check-square" aria-hidden="true"></i>
-          <span class="hr-nav__label">{{ 'nav.myApprovals' | translate }}</span>
-        </a>
-      }
       @if (showEssAccess()) {
         <a class="hr-nav__link" routerLink="/notifications" routerLinkActive="hr-nav__link--active">
           <i class="hr-nav__icon pi pi-bell" aria-hidden="true"></i>
@@ -439,20 +433,12 @@ import { TranslatePipe } from '@ngx-translate/core';
         <span class="hr-nav__label">{{ 'nav.employeeAssets' | translate }}</span>
       </a>
 
-      @if (showWorkflowsManage() || showBusinessRulesManage()) {
+      @if (showBusinessRulesManage()) {
         <span class="hr-nav__group-title">{{ 'navGroup.automation' | translate }}</span>
-        @if (showWorkflowsManage()) {
-          <a class="hr-nav__link" routerLink="/workflow-definitions" routerLinkActive="hr-nav__link--active">
-            <i class="hr-nav__icon pi pi-sitemap" aria-hidden="true"></i>
-            <span class="hr-nav__label">{{ 'nav.workflowDefinitions' | translate }}</span>
-          </a>
-        }
-        @if (showBusinessRulesManage()) {
-          <a class="hr-nav__link" routerLink="/business-rules" routerLinkActive="hr-nav__link--active">
-            <i class="hr-nav__icon pi pi-list-check" aria-hidden="true"></i>
-            <span class="hr-nav__label">{{ 'nav.businessRules' | translate }}</span>
-          </a>
-        }
+        <a class="hr-nav__link" routerLink="/business-rules" routerLinkActive="hr-nav__link--active">
+          <i class="hr-nav__icon pi pi-list-check" aria-hidden="true"></i>
+          <span class="hr-nav__label">{{ 'nav.businessRules' | translate }}</span>
+        </a>
       }
     </nav>
   `,
@@ -461,16 +447,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 export class HrNavComponent {
   private readonly authService = inject(AuthService);
 
-  protected readonly showWorkflowAccess = computed(() =>
-    (this.authService.currentUser()?.permissions ?? []).includes('hr:workflows:access'),
-  );
-
   protected readonly showEssAccess = computed(() =>
     (this.authService.currentUser()?.permissions ?? []).includes('hr:ess:access'),
-  );
-
-  protected readonly showWorkflowsManage = computed(() =>
-    (this.authService.currentUser()?.permissions ?? []).includes('hr:workflows:manage'),
   );
 
   protected readonly showBusinessRulesManage = computed(() =>

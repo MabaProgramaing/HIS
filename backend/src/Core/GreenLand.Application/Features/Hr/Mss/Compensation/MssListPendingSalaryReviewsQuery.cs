@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.CompensationManagement.DTOs;
+using GreenLand.Application.Features.Workflow.Integration.HrCompensation;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -45,16 +46,10 @@ public sealed class MssListPendingSalaryReviewsQueryHandler(ICurrentEmployeeReso
 
         var pendingIds = page.Where(x => x.r.Status == CompensationRequestStatus.Pending).Select(x => x.r.Id).ToList();
 
-        // CurrentStage is now derived from each Pending request's running WorkflowInstance current step
-        // name -- the generic engine owns step progression, this module no longer stores its own stage enum.
-        var currentStepNamesByRequestId = pendingIds.Count == 0
-            ? new Dictionary<Guid, string>()
-            : await (
-                from wi in dbContext.WorkflowInstances.AsNoTracking()
-                where wi.EntityType == "CompensationChangeRequest" && pendingIds.Contains(wi.EntityId) && wi.Status == WorkflowInstanceStatus.Running
-                join sd in dbContext.WorkflowStepDefinitions.AsNoTracking() on wi.CurrentStepDefinitionId equals (Guid?)sd.Id
-                select new { wi.EntityId, StepName = sd.Name })
-                .ToDictionaryAsync(x => x.EntityId, x => x.StepName, cancellationToken);
+        // CurrentStage is derived from each Pending request's active shared-platform WorkflowInstance
+        // current step name -- the platform owns step progression, this module no longer stores its own
+        // stage enum.
+        var currentStepNamesByRequestId = await CompensationWorkflowStepNameResolver.ResolveAsync(dbContext, pendingIds, cancellationToken);
 
         var items = page
             .Select(x => new CompensationChangeRequestDto(

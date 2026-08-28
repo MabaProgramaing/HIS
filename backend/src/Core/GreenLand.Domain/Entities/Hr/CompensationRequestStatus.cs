@@ -8,8 +8,8 @@ public enum CompensationRequestStatus
     Rejected,
     Cancelled,
 
-    /// <summary>A workflow step decided <see cref="WorkflowStepDecisionType.ReturnedForModification"/> --
-    /// the request goes back to the requester, who can <see cref="CompensationChangeRequest.Revise"/> and
-    /// resubmit it (a fresh <see cref="WorkflowInstance"/> starts on resubmission).</summary>
+    /// <summary>The workflow platform's decider chose "Returned" -- the request goes back to the requester,
+    /// who can <see cref="CompensationChangeRequest.Revise"/> and resubmit it (a fresh platform workflow
+    /// instance starts on resubmission).</summary>
     ReturnedForModification
 }

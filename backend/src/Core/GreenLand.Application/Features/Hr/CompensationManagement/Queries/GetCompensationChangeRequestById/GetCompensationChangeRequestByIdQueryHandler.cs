@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.CompensationManagement.DTOs;
+using GreenLand.Application.Features.Workflow.Integration.HrCompensation;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -8,8 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLand.Application.Features.Hr.CompensationManagement.Queries.GetCompensationChangeRequestById;
 
 /// <summary>
-/// CurrentStage is now derived from the running WorkflowInstance's current step name -- the generic engine
-/// owns step progression, this module no longer stores its own stage enum.
+/// CurrentStage is derived from the active shared-platform WorkflowInstance's current step name -- the
+/// platform owns step progression, this module no longer stores its own stage enum.
 /// </summary>
 public sealed class GetCompensationChangeRequestByIdQueryHandler(IApplicationDbContext dbContext)
     : IRequestHandler<GetCompensationChangeRequestByIdQuery, Result<CompensationChangeRequestDto>>
@@ -26,14 +27,12 @@ public sealed class GetCompensationChangeRequestByIdQueryHandler(IApplicationDbC
         if (row is null)
             return Result.Failure<CompensationChangeRequestDto>(Error.NotFound("CompensationChangeRequest.NotFound", $"Compensation change request '{request.Id}' was not found."));
 
-        var currentStepName = row.Request.Status == CompensationRequestStatus.Pending
-            ? await (
-                from wi in dbContext.WorkflowInstances.AsNoTracking()
-                where wi.EntityType == "CompensationChangeRequest" && wi.EntityId == row.Request.Id && wi.Status == WorkflowInstanceStatus.Running
-                join sd in dbContext.WorkflowStepDefinitions.AsNoTracking() on wi.CurrentStepDefinitionId equals (Guid?)sd.Id
-                select sd.Name)
-                .FirstOrDefaultAsync(cancellationToken)
-            : null;
+        string? currentStepName = null;
+        if (row.Request.Status == CompensationRequestStatus.Pending)
+        {
+            var stepNames = await CompensationWorkflowStepNameResolver.ResolveAsync(dbContext, [row.Request.Id], cancellationToken);
+            stepNames.TryGetValue(row.Request.Id, out currentStepName);
+        }
 
         var dto = new CompensationChangeRequestDto(
             row.Request.Id, row.Request.EmployeeId, row.EmployeeName, row.Request.ChangeType.ToString(),
