@@ -13,6 +13,7 @@ public sealed class EmployeeCompetencyConfiguration : IEntityTypeConfiguration<E
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(e => e.AchievedLevel).HasConversion<string>().HasMaxLength(20);
 
         builder.Property(e => e.CreatedAt).IsRequired();
         builder.Property(e => e.RowVersion).IsConcurrencyToken();

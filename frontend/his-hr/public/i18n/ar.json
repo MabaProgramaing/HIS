@@ -4444,7 +4444,10 @@
     },
     "fields": {
       "competency": "الكفاءة",
-      "selectCompetencyPlaceholder": "اختر كفاءة..."
+      "selectCompetencyPlaceholder": "اختر كفاءة...",
+      "requiredLevel": "المستوى المطلوب",
+      "achievedLevel": "المستوى المُحرَز",
+      "level": "المستوى"
     },
     "common": {
       "yes": "نعم",
@@ -4458,6 +4461,11 @@
       "administrative": "إدارية",
       "safety": "سلامة",
       "regulatory": "تنظيمية"
+    },
+    "levels": {
+      "novice": "مبتدئ",
+      "intermediate": "متوسط",
+      "expert": "خبير"
     },
     "toast": {
       "added": "تمت إضافة الكفاءة.",

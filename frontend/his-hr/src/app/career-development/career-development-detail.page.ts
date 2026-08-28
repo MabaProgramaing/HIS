@@ -6,6 +6,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
+import { COMPETENCY_LEVELS } from '../competencies/competency.models';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { Position } from '../positions/position.models';
@@ -180,6 +181,8 @@ import { CareerDevelopmentService } from './career-development.service';
                     <th>{{ 'careerDevelopment.detail.competency' | translate }}</th>
                     <th>{{ 'careerDevelopment.detail.mandatory' | translate }}</th>
                     <th>{{ 'careerDevelopment.detail.employeeStatus' | translate }}</th>
+                    <th>{{ 'competencies.fields.requiredLevel' | translate }}</th>
+                    <th>{{ 'competencies.fields.achievedLevel' | translate }}</th>
                     <th>{{ 'careerDevelopment.detail.gap' | translate }}</th>
                   </tr>
                 </ng-template>
@@ -188,11 +191,13 @@ import { CareerDevelopmentService } from './career-development.service';
                     <td>{{ c.competencyName }}</td>
                     <td>{{ (c.isMandatory ? 'careerDevelopment.detail.yes' : 'careerDevelopment.detail.no') | translate }}</td>
                     <td>{{ competencyStatusLabel(c.employeeStatus) }}</td>
+                    <td>{{ competencyLevelLabel(c.requiredLevel) }}</td>
+                    <td>{{ c.achievedLevel ? competencyLevelLabel(c.achievedLevel) : '—' }}</td>
                     <td>{{ (c.isGap ? 'careerDevelopment.detail.gap' : 'careerDevelopment.detail.ok') | translate }}</td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="4" class="privilege-detail__empty">{{ 'careerDevelopment.detail.noCompetencyRequirements' | translate }}</td></tr>
+                  <tr><td colspan="6" class="privilege-detail__empty">{{ 'careerDevelopment.detail.noCompetencyRequirements' | translate }}</td></tr>
                 </ng-template>
               </p-table>
 
@@ -279,6 +284,11 @@ export class CareerDevelopmentDetailPage {
   protected competencyStatusLabel(statusName: string): string {
     const status = COMPETENCY_ASSESSMENT_STATUSES.find((s) => s.name === statusName);
     return status ? this.translate.instant(`careerDevelopment.competencyStatuses.${status.translationKey}`) : statusName;
+  }
+
+  protected competencyLevelLabel(levelName: string): string {
+    const level = COMPETENCY_LEVELS.find((l) => l.name === levelName);
+    return level ? this.translate.instant(`competencies.levels.${level.translationKey}`) : levelName;
   }
 
   private load(): void {

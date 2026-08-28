@@ -4444,7 +4444,10 @@
     },
     "fields": {
       "competency": "Competency",
-      "selectCompetencyPlaceholder": "Select competency..."
+      "selectCompetencyPlaceholder": "Select competency...",
+      "requiredLevel": "Required Level",
+      "achievedLevel": "Achieved Level",
+      "level": "Level"
     },
     "common": {
       "yes": "Yes",
@@ -4458,6 +4461,11 @@
       "administrative": "Administrative",
       "safety": "Safety",
       "regulatory": "Regulatory"
+    },
+    "levels": {
+      "novice": "Novice",
+      "intermediate": "Intermediate",
+      "expert": "Expert"
     },
     "toast": {
       "added": "Competency added.",

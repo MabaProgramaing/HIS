@@ -30,7 +30,7 @@ public sealed class RecordCompetencyAssessmentCommandHandler(IUnitOfWork unitOfW
 
         var assessment = CompetencyAssessment.Create(
             request.EmployeeId, request.CompetencyId, request.AssessorId, request.AssessmentDate, request.AssessmentMethod,
-            request.Score, request.Result, request.Evidence, request.ExpiryDate, request.ReassessmentDate);
+            request.Score, request.Result, request.Level, request.Evidence, request.ExpiryDate, request.ReassessmentDate);
 
         await unitOfWork.Repository<CompetencyAssessment>().AddAsync(assessment, cancellationToken);
 
@@ -42,12 +42,12 @@ public sealed class RecordCompetencyAssessmentCommandHandler(IUnitOfWork unitOfW
         if (employeeCompetency is null)
         {
             employeeCompetency = EmployeeCompetency.Create(request.EmployeeId, request.CompetencyId);
-            employeeCompetency.ApplyAssessment(request.Result, dateTimeProvider.UtcNow, request.ExpiryDate, request.ReassessmentDate);
+            employeeCompetency.ApplyAssessment(request.Result, request.Level, dateTimeProvider.UtcNow, request.ExpiryDate, request.ReassessmentDate);
             await employeeCompetencyRepository.AddAsync(employeeCompetency, cancellationToken);
         }
         else
         {
-            employeeCompetency.ApplyAssessment(request.Result, dateTimeProvider.UtcNow, request.ExpiryDate, request.ReassessmentDate);
+            employeeCompetency.ApplyAssessment(request.Result, request.Level, dateTimeProvider.UtcNow, request.ExpiryDate, request.ReassessmentDate);
             employeeCompetencyRepository.Update(employeeCompetency);
         }
 

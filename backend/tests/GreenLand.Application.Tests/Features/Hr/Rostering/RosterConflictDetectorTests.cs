@@ -148,7 +148,7 @@ public sealed class RosterConflictDetectorTests : IDisposable
     {
         var competency = Competency.Create("VENT", "Ventilator Management", null, CompetencyType.Clinical);
         var employeeCompetency = EmployeeCompetency.Create(employeeId, competency.Id);
-        employeeCompetency.ApplyAssessment(status, DateTimeOffset.UtcNow, new DateOnly(2027, 1, 1), null);
+        employeeCompetency.ApplyAssessment(status, CompetencyLevel.Expert, DateTimeOffset.UtcNow, new DateOnly(2027, 1, 1), null);
 
         _fixture.DbContext.AddRange(competency, employeeCompetency);
         _fixture.DbContext.SaveChanges();

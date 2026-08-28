@@ -16,7 +16,7 @@ public sealed class ListPositionCompetenciesQueryHandler(IApplicationDbContext d
             where p.PositionId == request.PositionId
             join c in dbContext.Competencies.AsNoTracking() on p.CompetencyId equals c.Id
             orderby c.Name
-            select new PositionCompetencyDto(p.Id, p.PositionId, p.CompetencyId, c.Name, c.Type.ToString(), p.IsMandatory))
+            select new PositionCompetencyDto(p.Id, p.PositionId, p.CompetencyId, c.Name, c.Type.ToString(), p.IsMandatory, p.RequiredLevel.ToString()))
             .ToListAsync(cancellationToken);
 
         return Result.Success(items);
