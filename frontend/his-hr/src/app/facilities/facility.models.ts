@@ -1,14 +1,15 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.FacilityType enum member exactly -- the API returns Type.ToString(). */
+/** `name` must match the GreenLand.Domain.Entities.Hr.FacilityType enum member exactly -- the API returns Type.ToString().
+ * `translationKey` maps to `facilities.types.*` in the i18n catalogs. */
 export const FACILITY_TYPES = [
-  { value: 1, name: 'Hospital', label: 'Hospital' },
-  { value: 2, name: 'Clinic', label: 'Clinic' },
-  { value: 3, name: 'Laboratory', label: 'Laboratory' },
-  { value: 4, name: 'Pharmacy', label: 'Pharmacy' },
-  { value: 5, name: 'RehabilitationCenter', label: 'Rehabilitation Center' },
-  { value: 6, name: 'DiagnosticCenter', label: 'Diagnostic Center' },
-  { value: 7, name: 'LongTermCareFacility', label: 'Long-Term Care Facility' },
-  { value: 8, name: 'MedicalCenter', label: 'Medical Center' },
-  { value: 99, name: 'Other', label: 'Other' },
+  { value: 1, name: 'Hospital', translationKey: 'hospital' },
+  { value: 2, name: 'Clinic', translationKey: 'clinic' },
+  { value: 3, name: 'Laboratory', translationKey: 'laboratory' },
+  { value: 4, name: 'Pharmacy', translationKey: 'pharmacy' },
+  { value: 5, name: 'RehabilitationCenter', translationKey: 'rehabilitationCenter' },
+  { value: 6, name: 'DiagnosticCenter', translationKey: 'diagnosticCenter' },
+  { value: 7, name: 'LongTermCareFacility', translationKey: 'longTermCareFacility' },
+  { value: 8, name: 'MedicalCenter', translationKey: 'medicalCenter' },
+  { value: 99, name: 'Other', translationKey: 'other' },
 ] as const;
 
 export interface Facility {

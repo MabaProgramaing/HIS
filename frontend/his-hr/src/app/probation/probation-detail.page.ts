@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -12,7 +13,7 @@ import { ProbationService } from './probation.service';
 @Component({
   selector: 'his-hr-probation-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,35 +22,35 @@ import { ProbationService } from './probation.service';
 
       @if (record(); as record) {
         <div class="probation-detail">
-          <h1>{{ record.employeeName }}'s Probation</h1>
+          <h1>{{ translate.instant('probation.detail.title', { name: record.employeeName }) }}</h1>
 
           <div class="probation-detail__status-bar">
-            <span>Start: {{ record.startDate }}</span>
-            <span>Period: {{ record.periodMonths }} months</span>
-            <span>Current End: <strong>{{ record.currentEndDate }}</strong></span>
-            <span>Status: <strong>{{ record.status }}</strong></span>
+            <span>{{ 'probation.detail.start' | translate }}: {{ record.startDate }}</span>
+            <span>{{ translate.instant('probation.detail.period', { months: record.periodMonths }) }}</span>
+            <span>{{ 'probation.detail.currentEnd' | translate }}: <strong>{{ record.currentEndDate }}</strong></span>
+            <span>{{ 'common.status' | translate }}: <strong>{{ ('probation.statuses.' + statusKey(record.status)) | translate }}</strong></span>
           </div>
 
           <section class="probation-detail__card">
-            <h2 class="probation-detail__card-title">Review History</h2>
+            <h2 class="probation-detail__card-title">{{ 'probation.detail.reviewHistory' | translate }}</h2>
 
             @if (record.reviews.length === 0) {
-              <p class="probation-detail__empty">No reviews recorded yet.</p>
+              <p class="probation-detail__empty">{{ 'probation.detail.noReviews' | translate }}</p>
             } @else {
               <div class="probation-detail__reviews">
                 @for (review of record.reviews; track review.id) {
                   <div class="probation-detail__review">
                     <div class="probation-detail__review-header">
-                      <strong>{{ review.reviewType }}</strong>
+                      <strong>{{ ('probation.reviewTypes.' + statusKey(review.reviewType)) | translate }}</strong>
                       <span>{{ review.reviewDate }}</span>
                       @if (review.outcome) {
-                        <span class="probation-detail__outcome-badge">{{ review.outcome }}</span>
+                        <span class="probation-detail__outcome-badge">{{ ('probation.outcomes.' + statusKey(review.outcome)) | translate }}</span>
                       }
                     </div>
                     <div class="probation-detail__review-meta">
-                      Reviewer: {{ review.reviewerName }}
+                      {{ 'probation.detail.reviewer' | translate }}: {{ review.reviewerName }}
                       @if (review.rating) {
-                        · Rating: {{ review.rating }}/5
+                        · {{ translate.instant('probation.detail.ratingValue', { rating: review.rating }) }}
                       }
                     </div>
                     @if (review.notes) {
@@ -63,63 +64,77 @@ import { ProbationService } from './probation.service';
 
           @if (isOpen(record.status)) {
             <section class="probation-detail__card">
-              <h2 class="probation-detail__card-title">Record a Review</h2>
+              <h2 class="probation-detail__card-title">{{ 'probation.detail.recordReview' | translate }}</h2>
 
               <form [formGroup]="reviewForm" (ngSubmit)="submitReview()" class="probation-detail__form">
                 <div class="probation-detail__row">
                   <label class="probation-detail__field" for="probation-review-type">
-                    Review Type <span class="probation-detail__required" aria-hidden="true">*</span>
+                    {{ 'probation.detail.reviewType' | translate }} <span class="probation-detail__required" aria-hidden="true">*</span>
                     <p-select
                       inputId="probation-review-type"
                       formControlName="reviewType"
-                      [options]="reviewTypes"
+                      [options]="reviewTypes()"
                       optionLabel="label"
                       optionValue="value"
                       fluid
                     />
                   </label>
-                  <gl-input label="Review Date" type="date" placeholder="YYYY-MM-DD" formControlName="reviewDate" [required]="true" />
+                  <gl-input
+                    [label]="'probation.detail.reviewDate' | translate"
+                    type="date"
+                    [placeholder]="'probation.dateFormatPlaceholder' | translate"
+                    formControlName="reviewDate"
+                    [required]="true"
+                  />
                 </div>
 
                 <div class="probation-detail__row">
                   <label class="probation-detail__field" for="probation-reviewer">
-                    Reviewer <span class="probation-detail__required" aria-hidden="true">*</span>
+                    {{ 'probation.detail.reviewer' | translate }} <span class="probation-detail__required" aria-hidden="true">*</span>
                     <p-select
                       inputId="probation-reviewer"
                       formControlName="reviewerId"
                       [options]="employees()"
                       optionLabel="fullName"
                       optionValue="id"
-                      placeholder="Select reviewer..."
+                      [placeholder]="'probation.detail.selectReviewerPlaceholder' | translate"
                       [filter]="true"
                       fluid
                     />
                   </label>
-                  <gl-input label="Rating (1-5)" type="number" formControlName="rating" />
+                  <gl-input [label]="'probation.detail.ratingLabel' | translate" type="number" formControlName="rating" />
                 </div>
 
-                <gl-input label="Notes" formControlName="notes" />
+                <gl-input [label]="'probation.detail.notes' | translate" formControlName="notes" />
 
                 <label class="probation-detail__field" for="probation-outcome">
-                  Decision (optional — leave blank for a progress-only checkpoint)
+                  {{ 'probation.detail.decisionLabel' | translate }}
                   <p-select
                     inputId="probation-outcome"
                     formControlName="outcome"
-                    [options]="outcomes"
+                    [options]="outcomes()"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="— (no decision yet)"
+                    [placeholder]="'probation.detail.noDecisionPlaceholder' | translate"
                     [showClear]="true"
                     fluid
                   />
                 </label>
 
                 @if (reviewForm.controls.outcome.value === 1) {
-                  <gl-input label="New End Date" type="date" placeholder="YYYY-MM-DD" formControlName="newEndDate" [required]="true" />
+                  <gl-input
+                    [label]="'probation.detail.newEndDate' | translate"
+                    type="date"
+                    [placeholder]="'probation.dateFormatPlaceholder' | translate"
+                    formControlName="newEndDate"
+                    [required]="true"
+                  />
                 }
 
                 <div class="probation-detail__form-actions">
-                  <gl-button [loading]="submitting()" [disabled]="reviewForm.invalid" (pressed)="submitReview()">Submit</gl-button>
+                  <gl-button [loading]="submitting()" [disabled]="reviewForm.invalid" (pressed)="submitReview()">{{
+                    'probation.detail.submit' | translate
+                  }}</gl-button>
                 </div>
               </form>
             </section>
@@ -136,9 +151,16 @@ export class ProbationDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly reviewTypes = [...PROBATION_REVIEW_TYPES];
-  protected readonly outcomes = [...PROBATION_OUTCOMES];
+  protected readonly reviewTypes = computed(() => {
+    this.translate.currentLang();
+    return PROBATION_REVIEW_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`probation.reviewTypes.${this.statusKey(t.name)}`) }));
+  });
+  protected readonly outcomes = computed(() => {
+    this.translate.currentLang();
+    return PROBATION_OUTCOMES.map((o) => ({ value: o.value, label: this.translate.instant(`probation.outcomes.${this.statusKey(o.name)}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly record = signal<ProbationRecordDetail | null>(null);
   protected readonly submitting = signal(false);
@@ -159,6 +181,10 @@ export class ProbationDetailPage {
     this.recordId = this.route.snapshot.paramMap.get('id') as string;
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.load();
+  }
+
+  protected statusKey(value: string): string {
+    return value.charAt(0).toLowerCase() + value.slice(1);
   }
 
   protected isOpen(status: string): boolean {
@@ -198,13 +224,13 @@ export class ProbationDetailPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Review recorded.');
+          this.toastService.success(this.translate.instant('probation.toast.reviewRecorded'));
           this.submitting.set(false);
           this.reviewForm.reset({ reviewType: 0 });
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to record review.');
+          this.toastService.error(this.translate.instant('probation.toast.recordReviewFailed'));
           this.submitting.set(false);
         },
       });

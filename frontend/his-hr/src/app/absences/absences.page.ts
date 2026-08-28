@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -11,7 +12,7 @@ import { AbsenceService } from './absences.service';
 @Component({
   selector: 'his-hr-absences-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -19,17 +20,16 @@ import { AbsenceService } from './absences.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Absence Management</h1>
+        <h1>{{ 'absences.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Run Reconciliation</h2>
+            <h2 class="master-data-page__card-title">{{ 'absences.list.runReconciliation' | translate }}</h2>
             <p class="master-data-page__empty">
-              Classifies every absent/exception attendance day in range against approved leave and roster
-              schedules. Safe to re-run -- never overwrites an existing record.
+              {{ 'absences.list.reconciliationDescription' | translate }}
             </p>
             <label class="master-data-page__field" for="reconcile-employee">
-              Employee <span aria-hidden="true">*</span>
+              {{ 'absences.list.employee' | translate }} <span aria-hidden="true">*</span>
               <p-select
                 inputId="reconcile-employee"
                 [(ngModel)]="reconcileEmployeeId"
@@ -37,30 +37,30 @@ import { AbsenceService } from './absences.service';
                 [options]="employees()"
                 optionLabel="fullName"
                 optionValue="id"
-                placeholder="Select employee..."
+                [placeholder]="'absences.list.selectEmployee' | translate"
                 [filter]="true"
                 fluid
               />
             </label>
             <div class="eval-page__row">
-              <gl-input label="From" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="reconcileDateFrom" [ngModelOptions]="{ standalone: true }" />
-              <gl-input label="To" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="reconcileDateTo" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [label]="'absences.list.from' | translate" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="reconcileDateFrom" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [label]="'absences.list.to' | translate" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="reconcileDateTo" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="master-data-page__form-actions">
               <gl-button [loading]="reconciling()" [disabled]="!reconcileEmployeeId || !reconcileDateFrom || !reconcileDateTo" (pressed)="runReconciliation()">
-                Run Reconciliation
+                {{ 'absences.list.runReconciliation' | translate }}
               </gl-button>
             </div>
           </section>
 
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">Absence Records</h2>
+              <h2 class="master-data-page__card-title">{{ 'absences.list.recordsTitle' | translate }}</h2>
             </div>
 
             <div class="eval-page__row">
               <label class="master-data-page__field" for="absence-filter-employee">
-                Employee
+                {{ 'absences.list.employee' | translate }}
                 <p-select
                   inputId="absence-filter-employee"
                   [(ngModel)]="filterEmployeeId"
@@ -69,23 +69,23 @@ import { AbsenceService } from './absences.service';
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="All employees"
+                  [placeholder]="'absences.list.allEmployees' | translate"
                   [showClear]="true"
                   [filter]="true"
                   fluid
                 />
               </label>
               <label class="master-data-page__field" for="absence-filter-type">
-                Type
+                {{ 'common.type' | translate }}
                 <p-select
                   inputId="absence-filter-type"
                   [(ngModel)]="filterAbsenceType"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="loadRecords()"
-                  [options]="absenceTypes"
+                  [options]="absenceTypes()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="All types"
+                  [placeholder]="'absences.list.allTypes' | translate"
                   [showClear]="true"
                   fluid
                 />
@@ -93,7 +93,7 @@ import { AbsenceService } from './absences.service';
             </div>
 
             @if (records().length === 0) {
-              <p class="master-data-page__empty">No absence records yet.</p>
+              <p class="master-data-page__empty">{{ 'absences.list.noResults' | translate }}</p>
             } @else {
               <div class="eval-page__list">
                 @for (r of records(); track r.id) {
@@ -101,40 +101,40 @@ import { AbsenceService } from './absences.service';
                     <button type="button" class="eval-page__item-header" (click)="toggleExpanded(r.id)">
                       <span>{{ r.employeeName }}</span>
                       <span>{{ r.absenceDate }}</span>
-                      <span>{{ r.absenceType }}</span>
-                      <span class="eval-page__status-badge">{{ r.isEscalated ? 'Escalated' : 'Not escalated' }}</span>
+                      <span>{{ absenceTypeLabel(r.absenceType) }}</span>
+                      <span class="eval-page__status-badge">{{ (r.isEscalated ? 'absences.list.escalated' : 'absences.list.notEscalated') | translate }}</span>
                     </button>
 
                     @if (expandedId() === r.id) {
                       <div class="eval-page__item-body">
-                        @if (r.notes) { <p>Notes: {{ r.notes }}</p> }
+                        @if (r.notes) { <p>{{ 'absences.list.notes' | translate }}: {{ r.notes }}</p> }
                         @if (r.isEscalated) {
-                          <p>Escalated by {{ r.escalatedByName }} at {{ r.escalatedAt?.substring(0, 16) }}@if (r.escalationNotes) { — {{ r.escalationNotes }} }</p>
+                          <p>{{ translate.instant('absences.list.escalatedBySummary', { name: r.escalatedByName, at: r.escalatedAt?.substring(0, 16) }) }}@if (r.escalationNotes) { — {{ r.escalationNotes }} }</p>
                         }
 
                         <div class="eval-page__row">
                           <label class="master-data-page__field" for="absence-reclassify-type">
-                            Reclassify As
+                            {{ 'absences.list.reclassifyAs' | translate }}
                             <p-select
                               inputId="absence-reclassify-type"
                               [(ngModel)]="reclassifyTypeInput"
                               [ngModelOptions]="{ standalone: true }"
-                              [options]="absenceTypes"
+                              [options]="absenceTypes()"
                               optionLabel="label"
                               optionValue="value"
                               fluid
                             />
                           </label>
-                          <gl-input label="Reclassify Notes" [(ngModel)]="reclassifyNotesInput" [ngModelOptions]="{ standalone: true }" />
+                          <gl-input [label]="'absences.list.reclassifyNotes' | translate" [(ngModel)]="reclassifyNotesInput" [ngModelOptions]="{ standalone: true }" />
                         </div>
                         <div class="eval-page__actions">
-                          <gl-button variant="secondary" (pressed)="reclassify(r)">Reclassify</gl-button>
+                          <gl-button variant="secondary" (pressed)="reclassify(r)">{{ 'absences.list.reclassify' | translate }}</gl-button>
                         </div>
 
                         @if (!r.isEscalated) {
                           <div class="eval-page__row">
                             <label class="master-data-page__field" for="absence-escalated-by">
-                              Escalated By
+                              {{ 'absences.list.escalatedByField' | translate }}
                               <p-select
                                 inputId="absence-escalated-by"
                                 [(ngModel)]="escalatedByInput"
@@ -142,15 +142,15 @@ import { AbsenceService } from './absences.service';
                                 [options]="employees()"
                                 optionLabel="fullName"
                                 optionValue="id"
-                                placeholder="Select employee..."
+                                [placeholder]="'absences.list.selectEmployee' | translate"
                                 [filter]="true"
                                 fluid
                               />
                             </label>
-                            <gl-input label="Escalation Notes" [(ngModel)]="escalationNotesInput" [ngModelOptions]="{ standalone: true }" />
+                            <gl-input [label]="'absences.list.escalationNotes' | translate" [(ngModel)]="escalationNotesInput" [ngModelOptions]="{ standalone: true }" />
                           </div>
                           <div class="eval-page__actions">
-                            <gl-button variant="danger" [disabled]="!escalatedByInput" (pressed)="escalate(r)">Escalate</gl-button>
+                            <gl-button variant="danger" [disabled]="!escalatedByInput" (pressed)="escalate(r)">{{ 'absences.list.escalate' | translate }}</gl-button>
                           </div>
                         }
                       </div>
@@ -170,8 +170,12 @@ export class AbsencesPage {
   private readonly absenceService = inject(AbsenceService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly absenceTypes = [...ABSENCE_TYPES];
+  protected readonly absenceTypes = computed(() => {
+    this.translate.currentLang();
+    return ABSENCE_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`absences.types.${t.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly records = signal<AbsenceRecord[]>([]);
   protected readonly expandedId = signal<string | null>(null);
@@ -194,6 +198,11 @@ export class AbsencesPage {
     this.loadRecords();
   }
 
+  protected absenceTypeLabel(typeName: string): string {
+    const type = ABSENCE_TYPES.find((t) => t.name === typeName);
+    return type ? this.translate.instant(`absences.types.${type.translationKey}`) : typeName;
+  }
+
   protected loadRecords(): void {
     this.absenceService.list(this.filterEmployeeId, this.filterAbsenceType, null, null).subscribe((records) => this.records.set([...records]));
   }
@@ -214,12 +223,12 @@ export class AbsencesPage {
 
     this.absenceService.reconcile(this.reconcileEmployeeId, this.reconcileDateFrom, this.reconcileDateTo).subscribe({
       next: (count) => {
-        this.toastService.success(`Reconciliation complete: ${count} new absence record(s) created.`);
+        this.toastService.success(this.translate.instant('absences.toast.reconciliationComplete', { count }));
         this.reconciling.set(false);
         this.loadRecords();
       },
       error: () => {
-        this.toastService.error('Failed to run reconciliation.');
+        this.toastService.error(this.translate.instant('absences.toast.reconciliationFailed'));
         this.reconciling.set(false);
       },
     });
@@ -228,10 +237,10 @@ export class AbsencesPage {
   protected reclassify(record: AbsenceRecord): void {
     this.absenceService.reclassify(record.id, this.reclassifyTypeInput, null, this.reclassifyNotesInput || null).subscribe({
       next: () => {
-        this.toastService.success('Absence reclassified.');
+        this.toastService.success(this.translate.instant('absences.toast.reclassified'));
         this.loadRecords();
       },
-      error: () => this.toastService.error('Failed to reclassify absence.'),
+      error: () => this.toastService.error(this.translate.instant('absences.toast.reclassifyFailed')),
     });
   }
 
@@ -242,10 +251,10 @@ export class AbsencesPage {
 
     this.absenceService.escalate(record.id, this.escalatedByInput, this.escalationNotesInput || null).subscribe({
       next: () => {
-        this.toastService.success('Absence escalated.');
+        this.toastService.success(this.translate.instant('absences.toast.escalated'));
         this.loadRecords();
       },
-      error: () => this.toastService.error('Failed to escalate absence.'),
+      error: () => this.toastService.error(this.translate.instant('absences.toast.escalateFailed')),
     });
   }
 }

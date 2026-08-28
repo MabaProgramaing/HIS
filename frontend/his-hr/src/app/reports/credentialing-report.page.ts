@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -15,7 +16,7 @@ const PAGE_SIZE = 50;
 @Component({
   selector: 'his-hr-credentialing-report-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, ReportViewerComponent],
+  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, ReportViewerComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,22 +24,22 @@ const PAGE_SIZE = 50;
       </div>
 
       <div class="dashboard-page">
-        <h1>Credentialing Reports</h1>
+        <h1>{{ 'reports.credentialing.title' | translate }}</h1>
 
         <div class="dashboard-page__filters">
           <label class="dashboard-page__field">
-            Report Type
+            {{ 'reports.filters.reportType' | translate }}
             <select class="dashboard-page__select" [ngModel]="reportType()" (ngModelChange)="onReportTypeChange($event)">
-              @for (t of reportTypes; track t.value) {
+              @for (t of reportTypes(); track t.value) {
                 <option [ngValue]="t.value">{{ t.label }}</option>
               }
             </select>
           </label>
 
           <label class="dashboard-page__field">
-            Facility
+            {{ 'common.facility' | translate }}
             <select class="dashboard-page__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
+              <option [ngValue]="null">{{ 'reports.filters.allFacilities' | translate }}</option>
               @for (facility of facilities(); track facility.id) {
                 <option [ngValue]="facility.id">{{ facility.name }}</option>
               }
@@ -47,9 +48,9 @@ const PAGE_SIZE = 50;
 
           @if (facilityId()) {
             <label class="dashboard-page__field">
-              Org Unit
+              {{ 'reports.filters.orgUnit' | translate }}
               <select class="dashboard-page__select" [ngModel]="orgUnitId()" (ngModelChange)="onOrgUnitChange($event)">
-                <option [ngValue]="null">All org units</option>
+                <option [ngValue]="null">{{ 'reports.filters.allOrgUnits' | translate }}</option>
                 @for (unit of orgUnits(); track unit.id) {
                   <option [ngValue]="unit.id">{{ unit.name }}</option>
                 }
@@ -58,7 +59,7 @@ const PAGE_SIZE = 50;
           }
 
           <label class="dashboard-page__field">
-            Days Ahead
+            {{ 'reports.filters.daysAhead' | translate }}
             <input class="dashboard-page__select" type="number" [ngModel]="daysAhead()" (ngModelChange)="onDaysAheadChange($event)" />
           </label>
         </div>
@@ -83,9 +84,13 @@ export class CredentialingReportPage {
   private readonly facilityService = inject(FacilityService);
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly PAGE_SIZE = PAGE_SIZE;
-  protected readonly reportTypes = CREDENTIALING_REPORT_TYPES;
+  protected readonly reportTypes = computed(() => {
+    this.translate.currentLang();
+    return CREDENTIALING_REPORT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`reports.credentialing.types.${t.translationKey}`) }));
+  });
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -162,7 +167,7 @@ export class CredentialingReportPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load credentialing report.');
+        this.toastService.error(this.translate.instant('reports.credentialing.toast.loadFailed'));
         this.loading.set(false);
       },
     });

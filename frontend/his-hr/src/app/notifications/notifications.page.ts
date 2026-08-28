@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Notification } from './notifications.models';
 import { NotificationsService } from './notifications.service';
@@ -9,7 +10,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-notifications-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -17,40 +18,39 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="master-data-page">
-        <h1>Notifications</h1>
+        <h1>{{ 'notifications.title' | translate }}</h1>
 
         @if (notLinked()) {
           <p class="master-data-page__empty">
-            Your account is not yet linked to an employee record, so notifications aren't available. Contact HR to
-            get your account linked.
+            {{ 'notifications.notLinked' | translate }}
           </p>
         } @else {
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">My Notifications</h2>
+              <h2 class="master-data-page__card-title">{{ 'notifications.list.title' | translate }}</h2>
               <span class="master-data-page__empty">
                 @if (unreadCount() > 0) {
-                  {{ unreadCount() }} unread
+                  {{ translate.instant('notifications.list.unreadCount', { count: unreadCount() }) }}
                 } @else {
-                  All caught up
+                  {{ 'notifications.list.allCaughtUp' | translate }}
                 }
               </span>
             </div>
 
             @if (loading()) {
-              <p class="master-data-page__empty">Loading...</p>
+              <p class="master-data-page__empty">{{ 'notifications.list.loading' | translate }}</p>
             } @else if (notifications().length === 0) {
-              <p class="master-data-page__empty">No notifications yet.</p>
+              <p class="master-data-page__empty">{{ 'notifications.list.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
                   <thead>
                     <tr>
                       <th></th>
-                      <th>Subject</th>
-                      <th>Body</th>
-                      <th>Received</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'notifications.list.subject' | translate }}</th>
+                      <th>{{ 'notifications.list.body' | translate }}</th>
+                      <th>{{ 'notifications.list.received' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -67,7 +67,7 @@ const PAGE_SIZE = 20;
                         <td class="master-data-page__actions-col">
                           @if (!n.isRead) {
                             <gl-button variant="ghost" [loading]="markingId() === n.id" (pressed)="markRead(n)">
-                              Mark as read
+                              {{ 'notifications.list.markAsRead' | translate }}
                             </gl-button>
                           }
                         </td>
@@ -80,9 +80,9 @@ const PAGE_SIZE = 20;
 
             @if (totalCount() > 0 && totalPages() > 1) {
               <div style="display:flex; align-items:center; gap: var(--gl-space-3);">
-                <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="page(-1)">Previous</gl-button>
-                <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
-                <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="page(1)">Next</gl-button>
+                <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="page(-1)">{{ 'common.previous' | translate }}</gl-button>
+                <span>{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+                <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="page(1)">{{ 'common.next' | translate }}</gl-button>
               </div>
             }
           </section>
@@ -95,6 +95,7 @@ const PAGE_SIZE = 20;
 export class NotificationsPage {
   private readonly notificationsService = inject(NotificationsService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly notifications = signal<Notification[]>([]);
   protected readonly unreadCount = signal(0);
@@ -137,7 +138,7 @@ export class NotificationsPage {
         this.markingId.set(null);
       },
       error: (err) => {
-        this.toastService.error(err?.title ?? 'Failed to mark notification as read.');
+        this.toastService.error(err?.title ?? this.translate.instant('notifications.toast.markReadFailed'));
         this.markingId.set(null);
       },
     });
@@ -162,7 +163,7 @@ export class NotificationsPage {
           return;
         }
 
-        this.toastService.error(err?.title ?? 'Failed to load notifications.');
+        this.toastService.error(err?.title ?? this.translate.instant('notifications.toast.loadFailed'));
       },
     });
   }

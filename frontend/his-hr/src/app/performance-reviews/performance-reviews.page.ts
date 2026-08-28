@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -15,7 +16,7 @@ import { PerformanceReviewService } from './performance-reviews.service';
 @Component({
   selector: 'his-hr-performance-reviews-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,60 +24,60 @@ import { PerformanceReviewService } from './performance-reviews.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Performance Reviews</h1>
+        <h1>{{ 'performanceReviews.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Review</h2>
+            <h2 class="master-data-page__card-title">{{ 'performanceReviews.list.newReview' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="performance-review-employee-id">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'performanceReviews.employee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="performance-review-employee-id"
                   formControlName="employeeId"
                   [options]="employeeOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select employee..."
+                  [placeholder]="'performanceReviews.list.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="performance-review-cycle-id">
-                Review Cycle <span aria-hidden="true">*</span>
+                {{ 'performanceReviews.list.reviewCycle' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="performance-review-cycle-id"
                   formControlName="cycleId"
                   [options]="cycles()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="Select cycle..."
+                  [placeholder]="'performanceReviews.list.selectCycle' | translate"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="performance-review-reviewer-id">
-                Reviewer <span aria-hidden="true">*</span>
+                {{ 'performanceReviews.reviewer' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="performance-review-reviewer-id"
                   formControlName="reviewerId"
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="Select reviewer..."
+                  [placeholder]="'performanceReviews.list.selectReviewer' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="performance-review-review-type">
-                Review Type
+                {{ 'performanceReviews.list.reviewType' | translate }}
                 <p-select
                   inputId="performance-review-review-type"
                   formControlName="reviewType"
-                  [options]="reviewTypes"
+                  [options]="reviewTypeOptions()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
@@ -84,42 +85,42 @@ import { PerformanceReviewService } from './performance-reviews.service';
               </label>
 
               <div class="eval-page__row">
-                <gl-input type="date" label="Period Start" formControlName="periodStart" [required]="true" placeholder="YYYY-MM-DD" />
-                <gl-input type="date" label="Period End" formControlName="periodEnd" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" [label]="'performanceReviews.list.periodStart' | translate" formControlName="periodStart" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" [label]="'performanceReviews.list.periodEnd' | translate" formControlName="periodEnd" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Review</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'performanceReviews.list.createReview' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Reviews</h2>
+            <h2 class="master-data-page__card-title">{{ 'performanceReviews.list.sectionReviews' | translate }}</h2>
 
             <p-table [value]="reviews()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Cycle</th>
-                  <th>Type</th>
-                  <th>Period</th>
-                  <th>Overall Score</th>
-                  <th>Status</th>
+                  <th>{{ 'performanceReviews.employee' | translate }}</th>
+                  <th>{{ 'performanceReviews.cycle' | translate }}</th>
+                  <th>{{ 'common.type' | translate }}</th>
+                  <th>{{ 'performanceReviews.period' | translate }}</th>
+                  <th>{{ 'performanceReviews.overallScore' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-r>
                 <tr (click)="open(r)" class="master-data-page__row">
                   <td>{{ r.employeeName }}</td>
                   <td>{{ r.cycleName }}</td>
-                  <td>{{ r.reviewType }}</td>
+                  <td>{{ reviewTypeLabels()[r.reviewType] || r.reviewType }}</td>
                   <td>{{ r.periodStart }} – {{ r.periodEnd }}</td>
                   <td>{{ r.overallScore ?? '—' }}</td>
-                  <td>{{ r.status }}</td>
+                  <td>{{ reviewStatusLabels()[r.status] || r.status }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">No performance reviews yet.</td></tr>
+                <tr><td colspan="6" class="master-data-page__empty">{{ 'performanceReviews.list.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -136,8 +137,25 @@ export class PerformanceReviewsPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly reviewTypes = [...PERFORMANCE_REVIEW_TYPES];
+  protected readonly reviewTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return PERFORMANCE_REVIEW_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`performanceReviews.types.${t.translationKey}`) }));
+  });
+  protected readonly reviewTypeLabels = computed<Record<string, string>>(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(PERFORMANCE_REVIEW_TYPES.map((t) => [t.name, this.translate.instant(`performanceReviews.types.${t.translationKey}`)]));
+  });
+  protected readonly reviewStatusLabels = computed<Record<string, string>>(() => {
+    this.translate.currentLang();
+    return {
+      Draft: this.translate.instant('performanceReviews.statuses.draft'),
+      InProgress: this.translate.instant('performanceReviews.statuses.inProgress'),
+      Submitted: this.translate.instant('performanceReviews.statuses.submitted'),
+      Acknowledged: this.translate.instant('performanceReviews.statuses.acknowledged'),
+    };
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);
@@ -186,12 +204,12 @@ export class PerformanceReviewsPage {
       )
       .subscribe({
         next: (id) => {
-          this.toastService.success('Performance review created.');
+          this.toastService.success(this.translate.instant('performanceReviews.toast.created'));
           this.creating.set(false);
           this.router.navigate(['/performance-reviews', id]);
         },
         error: () => {
-          this.toastService.error('Failed to create performance review.');
+          this.toastService.error(this.translate.instant('performanceReviews.toast.createFailed'));
           this.creating.set(false);
         },
       });

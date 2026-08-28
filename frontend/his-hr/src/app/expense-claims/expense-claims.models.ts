@@ -1,15 +1,35 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.ExpenseCategory enum member exactly -- the API returns Category.ToString().
+ * `translationKey` maps to `expenseClaims.categories.*` in the i18n catalogs. `label` is a non-localized fallback kept for
+ * consumers (e.g. the ESS page) that have not yet been converted to the translate pipe. */
 export const EXPENSE_CATEGORIES = [
-  { value: 0, label: 'Travel' },
-  { value: 1, label: 'Transportation' },
-  { value: 2, label: 'Accommodation' },
-  { value: 3, label: 'Conference' },
-  { value: 4, label: 'Training' },
-  { value: 5, label: 'Medical' },
-  { value: 6, label: 'Meals' },
-  { value: 7, label: 'Other' },
+  { value: 0, name: 'Travel', label: 'Travel', translationKey: 'travel' },
+  { value: 1, name: 'Transportation', label: 'Transportation', translationKey: 'transportation' },
+  { value: 2, name: 'Accommodation', label: 'Accommodation', translationKey: 'accommodation' },
+  { value: 3, name: 'Conference', label: 'Conference', translationKey: 'conference' },
+  { value: 4, name: 'Training', label: 'Training', translationKey: 'training' },
+  { value: 5, name: 'Medical', label: 'Medical', translationKey: 'medical' },
+  { value: 6, name: 'Meals', label: 'Meals', translationKey: 'meals' },
+  { value: 7, name: 'Other', label: 'Other', translationKey: 'other' },
 ] as const;
 
 export const CANCELLABLE_EXPENSE_CLAIM_STATUSES = ['Draft', 'Pending'];
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.ExpenseClaimStatus enum member exactly -- the API returns Status.ToString().
+ * `translationKey` maps to `expenseClaims.statuses.*` in the i18n catalogs. */
+export const EXPENSE_CLAIM_STATUSES = [
+  { name: 'Draft', translationKey: 'draft' },
+  { name: 'Pending', translationKey: 'pending' },
+  { name: 'Approved', translationKey: 'approved' },
+  { name: 'Rejected', translationKey: 'rejected' },
+  { name: 'Cancelled', translationKey: 'cancelled' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.ExpenseReimbursementStatus enum member exactly -- the API returns
+ * ReimbursementStatus.ToString(). `translationKey` maps to `expenseClaims.reimbursementStatuses.*` in the i18n catalogs. */
+export const EXPENSE_REIMBURSEMENT_STATUSES = [
+  { name: 'NotReimbursed', translationKey: 'notReimbursed' },
+  { name: 'Reimbursed', translationKey: 'reimbursed' },
+] as const;
 
 export interface ExpenseClaim {
   id: string;

@@ -1,16 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { PerformanceReview } from './performance-reviews.models';
+import { PERFORMANCE_REVIEW_TYPES, PerformanceReview } from './performance-reviews.models';
 import { PerformanceReviewService } from './performance-reviews.service';
 
 @Component({
   selector: 'his-hr-performance-review-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -19,38 +20,38 @@ import { PerformanceReviewService } from './performance-reviews.service';
 
       @if (review(); as r) {
         <div class="contract-form">
-          <h1>{{ r.employeeName }} — {{ r.reviewType }} Review</h1>
+          <h1>{{ r.employeeName }} — {{ 'performanceReviews.detail.title' | translate: { type: reviewTypeLabels()[r.reviewType] || r.reviewType } }}</h1>
 
           <div class="contract-form__status-bar">
             <span>
-              Status: <strong>{{ r.status }}</strong>
-              @if (r.overallScore !== null) { &middot; Overall Score: <strong>{{ r.overallScore }}</strong> }
+              {{ 'common.status' | translate }}: <strong>{{ reviewStatusLabels()[r.status] || r.status }}</strong>
+              @if (r.overallScore !== null) { &middot; {{ 'performanceReviews.overallScore' | translate }}: <strong>{{ r.overallScore }}</strong> }
             </span>
             <div class="contract-form__status-actions">
               @if (r.status === 'Draft') {
-                <gl-button [loading]="actionLoading()" (pressed)="start()">Start</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="start()">{{ 'performanceReviews.detail.start' | translate }}</gl-button>
               }
               @if (r.status === 'InProgress' && hasAllScores(r)) {
-                <gl-button [loading]="actionLoading()" (pressed)="submit()">Submit</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="submit()">{{ 'performanceReviews.detail.submit' | translate }}</gl-button>
               }
             </div>
           </div>
 
           @if (r.status === 'InProgress') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Record Scores</div>
+              <div class="contract-form__section-title">{{ 'performanceReviews.detail.sectionRecordScores' | translate }}</div>
               <form [formGroup]="scoresForm" (ngSubmit)="saveScores(r)" class="master-data-page__form">
                 <div class="contract-form__row">
-                  <gl-input label="Goals Score" type="number" formControlName="goalsScore" [required]="true" />
-                  <gl-input label="Competencies Score" type="number" formControlName="competenciesScore" [required]="true" />
+                  <gl-input [label]="'performanceReviews.ratings.goalsScoreLabel' | translate" type="number" formControlName="goalsScore" [required]="true" />
+                  <gl-input [label]="'performanceReviews.ratings.competenciesScoreLabel' | translate" type="number" formControlName="competenciesScore" [required]="true" />
                 </div>
                 <div class="contract-form__row">
-                  <gl-input label="Behavior Score" type="number" formControlName="behaviorScore" [required]="true" />
-                  <gl-input label="Attendance Score" type="number" formControlName="attendanceScore" [required]="true" />
+                  <gl-input [label]="'performanceReviews.ratings.behaviorScoreLabel' | translate" type="number" formControlName="behaviorScore" [required]="true" />
+                  <gl-input [label]="'performanceReviews.ratings.attendanceScoreLabel' | translate" type="number" formControlName="attendanceScore" [required]="true" />
                 </div>
-                <gl-input label="Manager Comments" formControlName="managerComments" placeholder="optional" />
+                <gl-input [label]="'performanceReviews.ratings.managerComments' | translate" formControlName="managerComments" [placeholder]="'performanceReviews.optionalPlaceholder' | translate" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="savingScores()" [disabled]="scoresForm.invalid" (pressed)="saveScores(r)">Save Scores</gl-button>
+                  <gl-button [loading]="savingScores()" [disabled]="scoresForm.invalid" (pressed)="saveScores(r)">{{ 'performanceReviews.detail.saveScores' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -58,22 +59,32 @@ import { PerformanceReviewService } from './performance-reviews.service';
 
           @if (r.status === 'Submitted') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Acknowledge</div>
-              <gl-input label="Employee Comments" [(ngModel)]="employeeCommentsInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+              <div class="contract-form__section-title">{{ 'performanceReviews.detail.sectionAcknowledge' | translate }}</div>
+              <gl-input
+                [label]="'performanceReviews.ratings.employeeComments' | translate"
+                [(ngModel)]="employeeCommentsInput"
+                [ngModelOptions]="{ standalone: true }"
+                [placeholder]="'performanceReviews.optionalPlaceholder' | translate"
+              />
               <div class="contract-form__status-actions">
-                <gl-button [loading]="actionLoading()" (pressed)="acknowledge()">Acknowledge</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="acknowledge()">{{ 'performanceReviews.detail.acknowledge' | translate }}</gl-button>
               </div>
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Details</div>
-            <p>Cycle: {{ r.cycleName }}</p>
-            <p>Reviewer: {{ r.reviewerName }}</p>
-            <p>Period: {{ r.periodStart }} – {{ r.periodEnd }}</p>
-            <p>Goals: {{ r.goalsScore ?? '—' }} &middot; Competencies: {{ r.competenciesScore ?? '—' }} &middot; Behavior: {{ r.behaviorScore ?? '—' }} &middot; Attendance: {{ r.attendanceScore ?? '—' }}</p>
-            @if (r.managerComments) { <p>Manager Comments: {{ r.managerComments }}</p> }
-            @if (r.employeeComments) { <p>Employee Comments: {{ r.employeeComments }}</p> }
+            <div class="contract-form__section-title">{{ 'performanceReviews.detail.sectionDetails' | translate }}</div>
+            <p>{{ 'performanceReviews.cycle' | translate }}: {{ r.cycleName }}</p>
+            <p>{{ 'performanceReviews.reviewer' | translate }}: {{ r.reviewerName }}</p>
+            <p>{{ 'performanceReviews.period' | translate }}: {{ r.periodStart }} – {{ r.periodEnd }}</p>
+            <p>
+              {{ 'performanceReviews.ratings.goals' | translate }}: {{ r.goalsScore ?? '—' }} &middot;
+              {{ 'performanceReviews.ratings.competencies' | translate }}: {{ r.competenciesScore ?? '—' }} &middot;
+              {{ 'performanceReviews.ratings.behavior' | translate }}: {{ r.behaviorScore ?? '—' }} &middot;
+              {{ 'performanceReviews.ratings.attendance' | translate }}: {{ r.attendanceScore ?? '—' }}
+            </p>
+            @if (r.managerComments) { <p>{{ 'performanceReviews.ratings.managerComments' | translate }}: {{ r.managerComments }}</p> }
+            @if (r.employeeComments) { <p>{{ 'performanceReviews.ratings.employeeComments' | translate }}: {{ r.employeeComments }}</p> }
           </section>
         </div>
       }
@@ -86,10 +97,25 @@ export class PerformanceReviewDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly review = signal<PerformanceReview | null>(null);
   protected readonly actionLoading = signal(false);
   protected readonly savingScores = signal(false);
+
+  protected readonly reviewTypeLabels = computed<Record<string, string>>(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(PERFORMANCE_REVIEW_TYPES.map((t) => [t.name, this.translate.instant(`performanceReviews.types.${t.translationKey}`)]));
+  });
+  protected readonly reviewStatusLabels = computed<Record<string, string>>(() => {
+    this.translate.currentLang();
+    return {
+      Draft: this.translate.instant('performanceReviews.statuses.draft'),
+      InProgress: this.translate.instant('performanceReviews.statuses.inProgress'),
+      Submitted: this.translate.instant('performanceReviews.statuses.submitted'),
+      Acknowledged: this.translate.instant('performanceReviews.statuses.acknowledged'),
+    };
+  });
 
   protected employeeCommentsInput = '';
 
@@ -124,7 +150,7 @@ export class PerformanceReviewDetailPage {
   }
 
   protected start(): void {
-    this.runLifecycleAction(this.reviewService.start(this.reviewId), 'Review started.');
+    this.runLifecycleAction(this.reviewService.start(this.reviewId), this.translate.instant('performanceReviews.toast.started'));
   }
 
   protected saveScores(review: PerformanceReview): void {
@@ -137,19 +163,19 @@ export class PerformanceReviewDetailPage {
 
     this.reviewService.recordScores(review.id, { ...value, managerComments: value.managerComments || null }).subscribe({
       next: () => {
-        this.toastService.success('Scores recorded.');
+        this.toastService.success(this.translate.instant('performanceReviews.toast.scoresRecorded'));
         this.savingScores.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to record scores.');
+        this.toastService.error(this.translate.instant('performanceReviews.toast.recordScoresFailed'));
         this.savingScores.set(false);
       },
     });
   }
 
   protected submit(): void {
-    this.runLifecycleAction(this.reviewService.submit(this.reviewId), 'Review submitted.');
+    this.runLifecycleAction(this.reviewService.submit(this.reviewId), this.translate.instant('performanceReviews.toast.submitted'));
   }
 
   protected acknowledge(): void {
@@ -157,12 +183,12 @@ export class PerformanceReviewDetailPage {
 
     this.reviewService.acknowledge(this.reviewId, this.employeeCommentsInput || null).subscribe({
       next: () => {
-        this.toastService.success('Review acknowledged.');
+        this.toastService.success(this.translate.instant('performanceReviews.toast.acknowledged'));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('performanceReviews.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -178,7 +204,7 @@ export class PerformanceReviewDetailPage {
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('performanceReviews.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });

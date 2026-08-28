@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -30,6 +31,7 @@ type LeaveConfigTab = 'types' | 'policies';
     TabsModule,
     TagModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -38,37 +40,39 @@ type LeaveConfigTab = 'types' | 'policies';
       </div>
 
       <div class="master-data-page">
-        <h1>Leave Configuration</h1>
+        <h1>{{ 'leaveConfig.title' | translate }}</h1>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
           <p-tablist>
-            <p-tab value="types">Leave Types</p-tab>
-            <p-tab value="policies">Leave Policies</p-tab>
+            <p-tab value="types">{{ 'leaveConfig.tabs.types' | translate }}</p-tab>
+            <p-tab value="policies">{{ 'leaveConfig.tabs.policies' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
         @if (activeTab() === 'types') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Leave Type</h2>
+              <h2 class="master-data-page__card-title">{{ 'leaveConfig.types.newTitle' | translate }}</h2>
 
               <form [formGroup]="typeForm" (ngSubmit)="createType()" class="master-data-page__form">
-                <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. ANNUAL" />
-                <gl-input label="Name (English)" formControlName="name" [required]="true" placeholder="Annual Leave" />
-                <gl-input label="Name (Arabic)" formControlName="arabicName" dir="rtl" />
+                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. ANNUAL" />
+                <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="Annual Leave" />
+                <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" />
                 <label class="master-data-page__toggle" for="leave-is-paid">
                   <p-checkbox inputId="leave-is-paid" [binary]="true" formControlName="isPaid" />
-                  Paid leave
+                  {{ 'leaveConfig.types.paidLeave' | translate }}
                 </label>
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingType()" [disabled]="typeForm.invalid" (pressed)="createType()">Add Leave Type</gl-button>
+                  <gl-button [loading]="creatingType()" [disabled]="typeForm.invalid" (pressed)="createType()">
+                    {{ 'leaveConfig.types.addButton' | translate }}
+                  </gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">Leave Types</h2>
+                <h2 class="master-data-page__card-title">{{ 'leaveConfig.types.listTitle' | translate }}</h2>
                 <label class="master-data-page__toggle" for="leave-types-show-inactive">
                   <p-checkbox
                     inputId="leave-types-show-inactive"
@@ -76,33 +80,35 @@ type LeaveConfigTab = 'types' | 'policies';
                     [ngModel]="showInactiveTypes()"
                     (onChange)="toggleShowInactiveTypes()"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               <p-table [value]="leaveTypes()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Paid</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'leaveConfig.types.columnPaid' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-t>
                   <tr>
                     <td class="master-data-page__code">{{ t.code }}</td>
                     <td>{{ t.name }}</td>
-                    <td>{{ t.isPaid ? 'Paid' : 'Unpaid' }}</td>
-                    <td><p-tag [severity]="t.isActive ? 'success' : 'secondary'" [value]="t.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td>{{ (t.isPaid ? 'leaveConfig.types.paid' : 'leaveConfig.types.unpaid') | translate }}</td>
+                    <td><p-tag [severity]="t.isActive ? 'success' : 'secondary'" [value]="(t.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleTypeActive(t)">{{ t.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="toggleTypeActive(t)">
+                        {{ (t.isActive ? 'common.deactivate' : 'common.activate') | translate }}
+                      </gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">No leave types yet.</td></tr>
+                  <tr><td colspan="5" class="master-data-page__empty">{{ 'leaveConfig.types.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -112,127 +118,174 @@ type LeaveConfigTab = 'types' | 'policies';
         @if (activeTab() === 'policies') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Leave Policy</h2>
+              <h2 class="master-data-page__card-title">{{ 'leaveConfig.policies.newTitle' | translate }}</h2>
 
               <form [formGroup]="policyForm" (ngSubmit)="createPolicy()" class="master-data-page__form">
                 <label class="master-data-page__field" for="policy-leave-type">
-                  Leave Type <span aria-hidden="true">*</span>
+                  {{ 'leaveConfig.policies.leaveTypeLabel' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="policy-leave-type"
                     formControlName="leaveTypeId"
                     [options]="leaveTypes()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="Select leave type..."
+                    [placeholder]="'leaveConfig.policies.selectLeaveType' | translate"
                     fluid
                   />
                 </label>
                 <label class="master-data-page__field" for="policy-facility">
-                  Facility (blank = all facilities)
+                  {{ 'leaveConfig.policies.facilityLabel' | translate }}
                   <p-select
                     inputId="policy-facility"
                     formControlName="facilityId"
                     [options]="facilities()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="All facilities"
+                    [placeholder]="'leaveConfig.policies.allFacilities' | translate"
                     [showClear]="true"
                     fluid
                   />
                 </label>
                 <div class="eval-page__row">
                   <label class="master-data-page__field" for="policy-employee-type">
-                    Employee Type (blank = all)
+                    {{ 'leaveConfig.policies.employeeTypeLabel' | translate }}
                     <p-select
                       inputId="policy-employee-type"
                       formControlName="employeeType"
-                      [options]="employeeTypes"
+                      [options]="employeeTypes()"
                       optionLabel="label"
                       optionValue="value"
-                      placeholder="All employee types"
+                      [placeholder]="'leaveConfig.policies.allEmployeeTypes' | translate"
                       [showClear]="true"
                       fluid
                     />
                   </label>
                   <label class="master-data-page__field" for="policy-gender">
-                    Gender (blank = all)
+                    {{ 'leaveConfig.policies.genderLabel' | translate }}
                     <p-select
                       inputId="policy-gender"
                       formControlName="gender"
-                      [options]="genders"
+                      [options]="genders()"
                       optionLabel="label"
                       optionValue="value"
-                      placeholder="All genders"
+                      [placeholder]="'leaveConfig.policies.allGenders' | translate"
                       [showClear]="true"
                       fluid
                     />
                   </label>
                 </div>
-                <gl-input label="Min Job Grade Level" type="number" formControlName="minJobGradeLevel" placeholder="optional" />
+                <gl-input
+                  [label]="'leaveConfig.policies.minJobGradeLevel' | translate"
+                  type="number"
+                  formControlName="minJobGradeLevel"
+                  [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
+                />
 
                 <div class="eval-page__row">
-                  <gl-input label="Annual Entitlement Days" type="number" formControlName="annualEntitlementDays" [required]="true" />
+                  <gl-input [label]="'leaveConfig.policies.annualEntitlementDays' | translate" type="number" formControlName="annualEntitlementDays" [required]="true" />
                   <label class="master-data-page__field" for="policy-accrual-frequency">
-                    Accrual Frequency
+                    {{ 'leaveConfig.policies.accrualFrequencyLabel' | translate }}
                     <p-select
                       inputId="policy-accrual-frequency"
                       formControlName="accrualFrequency"
-                      [options]="accrualFrequencies"
+                      [options]="accrualFrequencies()"
                       optionLabel="label"
                       optionValue="value"
                       fluid
                     />
                   </label>
                 </div>
-                <gl-input label="Accrual Amount / Period (Monthly only)" type="number" formControlName="accrualAmountPerPeriod" />
+                <gl-input [label]="'leaveConfig.policies.accrualAmountPerPeriod' | translate" type="number" formControlName="accrualAmountPerPeriod" />
 
                 <label class="master-data-page__toggle" for="leave-requires-probation-complete">
                   <p-checkbox inputId="leave-requires-probation-complete" [binary]="true" formControlName="requiresProbationComplete" />
-                  Requires probation complete
+                  {{ 'leaveConfig.policies.requiresProbationComplete' | translate }}
                 </label>
-                <gl-input label="Min Service Months" type="number" formControlName="minServiceMonths" placeholder="optional" />
+                <gl-input
+                  [label]="'leaveConfig.policies.minServiceMonths' | translate"
+                  type="number"
+                  formControlName="minServiceMonths"
+                  [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
+                />
 
                 <div class="eval-page__row">
-                  <gl-input label="Min Request Days" type="number" formControlName="minRequestDays" placeholder="optional" />
-                  <gl-input label="Max Request Days" type="number" formControlName="maxRequestDays" placeholder="optional" />
+                  <gl-input
+                    [label]="'leaveConfig.policies.minRequestDays' | translate"
+                    type="number"
+                    formControlName="minRequestDays"
+                    [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
+                  />
+                  <gl-input
+                    [label]="'leaveConfig.policies.maxRequestDays' | translate"
+                    type="number"
+                    formControlName="maxRequestDays"
+                    [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
+                  />
                 </div>
 
                 <label class="master-data-page__toggle" for="leave-carry-forward-allowed">
                   <p-checkbox inputId="leave-carry-forward-allowed" [binary]="true" formControlName="carryForwardAllowed" />
-                  Allow carry forward
+                  {{ 'leaveConfig.policies.carryForwardAllowed' | translate }}
                 </label>
                 <div class="eval-page__row">
-                  <gl-input label="Carry Forward Max Days" type="number" formControlName="carryForwardMaxDays" placeholder="optional" />
-                  <gl-input label="Expiry Months After Year End" type="number" formControlName="expiryMonthsAfterYearEnd" placeholder="optional" />
+                  <gl-input
+                    [label]="'leaveConfig.policies.carryForwardMaxDays' | translate"
+                    type="number"
+                    formControlName="carryForwardMaxDays"
+                    [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
+                  />
+                  <gl-input
+                    [label]="'leaveConfig.policies.expiryMonthsAfterYearEnd' | translate"
+                    type="number"
+                    formControlName="expiryMonthsAfterYearEnd"
+                    [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
+                  />
                 </div>
 
-                <gl-input label="Requires Attachment Above Days" type="number" formControlName="requiresAttachmentAboveDays" placeholder="optional" />
+                <gl-input
+                  [label]="'leaveConfig.policies.requiresAttachmentAboveDays' | translate"
+                  type="number"
+                  formControlName="requiresAttachmentAboveDays"
+                  [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
+                />
                 <label class="master-data-page__toggle" for="leave-requires-hr-approval">
                   <p-checkbox inputId="leave-requires-hr-approval" [binary]="true" formControlName="requiresHrApproval" />
-                  Requires HR approval (2-stage chain)
+                  {{ 'leaveConfig.policies.requiresHrApproval' | translate }}
                 </label>
 
                 <label class="master-data-page__toggle" for="leave-allow-encashment">
                   <p-checkbox inputId="leave-allow-encashment" [binary]="true" formControlName="allowEncashment" />
-                  Allow encashment
+                  {{ 'leaveConfig.policies.allowEncashment' | translate }}
                 </label>
-                <gl-input label="Max Encashment Days / Year" type="number" formControlName="maxEncashmentDaysPerYear" placeholder="optional" />
+                <gl-input
+                  [label]="'leaveConfig.policies.maxEncashmentDaysPerYear' | translate"
+                  type="number"
+                  formControlName="maxEncashmentDaysPerYear"
+                  [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
+                />
 
                 <label class="master-data-page__toggle" for="leave-allow-negative-balance">
                   <p-checkbox inputId="leave-allow-negative-balance" [binary]="true" formControlName="allowNegativeBalance" />
-                  Allow negative balance
+                  {{ 'leaveConfig.policies.allowNegativeBalance' | translate }}
                 </label>
-                <gl-input label="Max Negative Balance Days" type="number" formControlName="maxNegativeBalanceDays" placeholder="optional" />
+                <gl-input
+                  [label]="'leaveConfig.policies.maxNegativeBalanceDays' | translate"
+                  type="number"
+                  formControlName="maxNegativeBalanceDays"
+                  [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
+                />
 
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingPolicy()" [disabled]="policyForm.invalid" (pressed)="createPolicy()">Add Leave Policy</gl-button>
+                  <gl-button [loading]="creatingPolicy()" [disabled]="policyForm.invalid" (pressed)="createPolicy()">
+                    {{ 'leaveConfig.policies.addButton' | translate }}
+                  </gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">Leave Policies</h2>
+                <h2 class="master-data-page__card-title">{{ 'leaveConfig.policies.listTitle' | translate }}</h2>
                 <label class="master-data-page__toggle" for="leave-policies-show-inactive">
                   <p-checkbox
                     inputId="leave-policies-show-inactive"
@@ -240,37 +293,46 @@ type LeaveConfigTab = 'types' | 'policies';
                     [ngModel]="showInactivePolicies()"
                     (onChange)="toggleShowInactivePolicies()"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               <p-table [value]="leavePolicies()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Leave Type</th>
-                    <th>Scope</th>
-                    <th>Entitlement</th>
-                    <th>Accrual</th>
-                    <th>Approval</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'leaveConfig.policies.leaveTypeLabel' | translate }}</th>
+                    <th>{{ 'leaveConfig.policies.columnScope' | translate }}</th>
+                    <th>{{ 'leaveConfig.policies.columnEntitlement' | translate }}</th>
+                    <th>{{ 'leaveConfig.policies.columnAccrual' | translate }}</th>
+                    <th>{{ 'leaveConfig.policies.columnApproval' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-p>
                   <tr>
                     <td>{{ p.leaveTypeName }}</td>
-                    <td>{{ p.facilityName ?? 'All facilities' }}@if (p.employeeType) { / {{ p.employeeType }} }@if (p.gender) { / {{ p.gender }} }</td>
-                    <td>{{ p.annualEntitlementDays }} days</td>
-                    <td>{{ p.accrualFrequency }}@if (p.accrualFrequency === 'Monthly') { ({{ p.accrualAmountPerPeriod }}/mo) }</td>
-                    <td>{{ p.requiresHrApproval ? 'Manager + HR' : 'Manager only' }}</td>
-                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="p.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td>
+                      {{ p.facilityName ?? ('leaveConfig.policies.allFacilities' | translate) }}
+                      @if (p.employeeType) { / {{ employeeTypeLabel(p.employeeType) }} }
+                      @if (p.gender) { / {{ genderLabel(p.gender) }} }
+                    </td>
+                    <td>{{ p.annualEntitlementDays }} {{ 'leaveConfig.policies.days' | translate }}</td>
+                    <td>
+                      {{ accrualFrequencyLabel(p.accrualFrequency) }}
+                      @if (p.accrualFrequency === 'Monthly') { ({{ p.accrualAmountPerPeriod }}{{ 'leaveConfig.policies.perMonthSuffix' | translate }}) }
+                    </td>
+                    <td>{{ (p.requiresHrApproval ? 'leaveConfig.policies.approvalManagerHr' : 'leaveConfig.policies.approvalManagerOnly') | translate }}</td>
+                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="togglePolicyActive(p)">{{ p.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="togglePolicyActive(p)">
+                        {{ (p.isActive ? 'common.deactivate' : 'common.activate') | translate }}
+                      </gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="7" class="master-data-page__empty">No leave policies yet.</td></tr>
+                  <tr><td colspan="7" class="master-data-page__empty">{{ 'leaveConfig.policies.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -287,11 +349,24 @@ export class LeaveConfigPage {
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<LeaveConfigTab>('types');
-  protected readonly employeeTypes = [...EMPLOYEE_TYPES];
-  protected readonly genders = [...GENDERS];
-  protected readonly accrualFrequencies = [...ACCRUAL_FREQUENCIES];
+
+  protected readonly employeeTypes = computed(() => {
+    this.translate.currentLang();
+    return EMPLOYEE_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`leaveConfig.policies.employeeTypes.${this.toCamelKey(t.name)}`) }));
+  });
+
+  protected readonly genders = computed(() => {
+    this.translate.currentLang();
+    return GENDERS.map((g) => ({ value: g.value, label: this.translate.instant(`leaveConfig.policies.genders.${this.toCamelKey(g.name)}`) }));
+  });
+
+  protected readonly accrualFrequencies = computed(() => {
+    this.translate.currentLang();
+    return ACCRUAL_FREQUENCIES.map((f) => ({ value: f.value, label: this.translate.instant(`leaveConfig.policies.accrualFrequencyTypes.${f.translationKey}`) }));
+  });
 
   protected readonly leaveTypes = signal<LeaveType[]>([]);
   protected readonly leavePolicies = signal<LeavePolicy[]>([]);
@@ -344,6 +419,25 @@ export class LeaveConfigPage {
     }
   }
 
+  protected employeeTypeLabel(name: string): string {
+    const match = EMPLOYEE_TYPES.find((t) => t.name === name);
+    return match ? this.translate.instant(`leaveConfig.policies.employeeTypes.${this.toCamelKey(match.name)}`) : name;
+  }
+
+  protected genderLabel(name: string): string {
+    const match = GENDERS.find((g) => g.name === name);
+    return match ? this.translate.instant(`leaveConfig.policies.genders.${this.toCamelKey(match.name)}`) : name;
+  }
+
+  protected accrualFrequencyLabel(name: string): string {
+    const match = ACCRUAL_FREQUENCIES.find((f) => f.name === name);
+    return match ? this.translate.instant(`leaveConfig.policies.accrualFrequencyTypes.${match.translationKey}`) : name;
+  }
+
+  private toCamelKey(name: string): string {
+    return name.charAt(0).toLowerCase() + name.slice(1);
+  }
+
   protected createType(): void {
     if (this.typeForm.invalid) {
       return;
@@ -354,13 +448,13 @@ export class LeaveConfigPage {
 
     this.leaveTypeService.create({ code: value.code, name: value.name, isPaid: value.isPaid, arabicName: value.arabicName || null }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Leave type created.');
+        this.toastService.success(this.translate.instant('leaveConfig.types.toast.created'));
         this.typeForm.reset({ isPaid: true });
         this.creatingType.set(false);
         this.loadTypes();
       },
       error: () => {
-        this.toastService.error('Failed to create leave type.');
+        this.toastService.error(this.translate.instant('leaveConfig.types.toast.createFailed'));
         this.creatingType.set(false);
       },
     });
@@ -371,10 +465,10 @@ export class LeaveConfigPage {
 
     this.leaveTypeService.setActive(type.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Leave type activated.' : 'Leave type deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'leaveConfig.types.toast.activated' : 'leaveConfig.types.toast.deactivated'));
         this.loadTypes();
       },
-      error: () => this.toastService.error('Failed to update leave type status.'),
+      error: () => this.toastService.error(this.translate.instant('leaveConfig.types.toast.updateStatusFailed')),
     });
   }
 
@@ -398,13 +492,13 @@ export class LeaveConfigPage {
 
     this.leavePolicyService.create({ ...value, leaveTypeId: value.leaveTypeId } as never, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Leave policy created.');
+        this.toastService.success(this.translate.instant('leaveConfig.policies.toast.created'));
         this.policyForm.reset({ annualEntitlementDays: 21, accrualFrequency: 1, accrualAmountPerPeriod: 0 });
         this.creatingPolicy.set(false);
         this.loadPolicies();
       },
       error: () => {
-        this.toastService.error('Failed to create leave policy.');
+        this.toastService.error(this.translate.instant('leaveConfig.policies.toast.createFailed'));
         this.creatingPolicy.set(false);
       },
     });
@@ -415,10 +509,10 @@ export class LeaveConfigPage {
 
     this.leavePolicyService.setActive(policy.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Leave policy activated.' : 'Leave policy deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'leaveConfig.policies.toast.activated' : 'leaveConfig.policies.toast.deactivated'));
         this.loadPolicies();
       },
-      error: () => this.toastService.error('Failed to update leave policy status.'),
+      error: () => this.toastService.error(this.translate.instant('leaveConfig.policies.toast.updateStatusFailed')),
     });
   }
 

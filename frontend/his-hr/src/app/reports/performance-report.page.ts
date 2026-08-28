@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -17,7 +18,7 @@ const PAGE_SIZE = 50;
 @Component({
   selector: 'his-hr-performance-report-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, ReportViewerComponent],
+  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, ReportViewerComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,22 +26,22 @@ const PAGE_SIZE = 50;
       </div>
 
       <div class="dashboard-page">
-        <h1>Performance Reports</h1>
+        <h1>{{ 'reports.performance.title' | translate }}</h1>
 
         <div class="dashboard-page__filters">
           <label class="dashboard-page__field">
-            Report Type
+            {{ 'reports.filters.reportType' | translate }}
             <select class="dashboard-page__select" [ngModel]="reportType()" (ngModelChange)="onReportTypeChange($event)">
-              @for (t of reportTypes; track t.value) {
+              @for (t of reportTypes(); track t.value) {
                 <option [ngValue]="t.value">{{ t.label }}</option>
               }
             </select>
           </label>
 
           <label class="dashboard-page__field">
-            Review Cycle
+            {{ 'reports.performance.filters.reviewCycle' | translate }}
             <select class="dashboard-page__select" [ngModel]="cycleId()" (ngModelChange)="onCycleChange($event)">
-              <option [ngValue]="null">All cycles</option>
+              <option [ngValue]="null">{{ 'reports.performance.filters.allCycles' | translate }}</option>
               @for (cycle of cycles(); track cycle.id) {
                 <option [ngValue]="cycle.id">{{ cycle.name }}</option>
               }
@@ -48,9 +49,9 @@ const PAGE_SIZE = 50;
           </label>
 
           <label class="dashboard-page__field">
-            Facility
+            {{ 'common.facility' | translate }}
             <select class="dashboard-page__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
+              <option [ngValue]="null">{{ 'reports.filters.allFacilities' | translate }}</option>
               @for (facility of facilities(); track facility.id) {
                 <option [ngValue]="facility.id">{{ facility.name }}</option>
               }
@@ -59,9 +60,9 @@ const PAGE_SIZE = 50;
 
           @if (facilityId()) {
             <label class="dashboard-page__field">
-              Org Unit
+              {{ 'reports.filters.orgUnit' | translate }}
               <select class="dashboard-page__select" [ngModel]="orgUnitId()" (ngModelChange)="onOrgUnitChange($event)">
-                <option [ngValue]="null">All org units</option>
+                <option [ngValue]="null">{{ 'reports.filters.allOrgUnits' | translate }}</option>
                 @for (unit of orgUnits(); track unit.id) {
                   <option [ngValue]="unit.id">{{ unit.name }}</option>
                 }
@@ -70,18 +71,18 @@ const PAGE_SIZE = 50;
           }
 
           <label class="dashboard-page__field">
-            High Performer Threshold
+            {{ 'reports.performance.filters.highPerformerThreshold' | translate }}
             <input class="dashboard-page__select" type="number" step="0.1" [ngModel]="highPerformerThreshold()" (ngModelChange)="onHighThresholdChange($event)" />
           </label>
 
           <label class="dashboard-page__field">
-            Low Performer Threshold
+            {{ 'reports.performance.filters.lowPerformerThreshold' | translate }}
             <input class="dashboard-page__select" type="number" step="0.1" [ngModel]="lowPerformerThreshold()" (ngModelChange)="onLowThresholdChange($event)" />
           </label>
 
           <label class="dashboard-page__checkbox">
             <input type="checkbox" [ngModel]="openPipsOnly()" (ngModelChange)="onOpenPipsOnlyChange($event)" />
-            Open PIPs only
+            {{ 'reports.performance.filters.openPipsOnly' | translate }}
           </label>
         </div>
 
@@ -106,9 +107,13 @@ export class PerformanceReportPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly cycleService = inject(PerformanceReviewCycleService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly PAGE_SIZE = PAGE_SIZE;
-  protected readonly reportTypes = PERFORMANCE_REPORT_TYPES;
+  protected readonly reportTypes = computed(() => {
+    this.translate.currentLang();
+    return PERFORMANCE_REPORT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`reports.performance.types.${t.translationKey}`) }));
+  });
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -211,7 +216,7 @@ export class PerformanceReportPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load performance report.');
+        this.toastService.error(this.translate.instant('reports.performance.toast.loadFailed'));
         this.loading.set(false);
       },
     });

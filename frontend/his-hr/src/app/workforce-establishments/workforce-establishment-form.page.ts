@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -15,7 +16,7 @@ import { WorkforceEstablishmentService } from './workforce-establishment.service
 @Component({
   selector: 'his-hr-workforce-establishment-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,33 +24,33 @@ import { WorkforceEstablishmentService } from './workforce-establishment.service
       </div>
 
       <div class="we-form">
-        <h1>{{ isEditMode() ? 'Edit Workforce Plan' : 'New Workforce Plan' }}</h1>
+        <h1>{{ (isEditMode() ? 'workforceEstablishments.form.editTitle' : 'workforceEstablishments.form.newTitle') | translate }}</h1>
 
         <form [formGroup]="form" (ngSubmit)="save()" class="we-form__card">
           @if (!isEditMode()) {
             <div class="we-form__row">
               <label class="we-form__field" for="we-facilityId-1">
-                Facility <span class="we-form__required" aria-hidden="true">*</span>
+                {{ 'common.facility' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
                 <p-select
                 inputId="we-facilityId-1"
                 formControlName="facilityId"
                 [options]="facilities()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Select facility..."
+                [placeholder]="'workforceEstablishments.form.selectFacility' | translate"
                 fluid
               />
             </label>
 
               <label class="we-form__field" for="we-orgUnitId-2">
-                Org Unit <span class="we-form__required" aria-hidden="true">*</span>
+                {{ 'workforceEstablishments.form.orgUnit' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
                 <p-select
                 inputId="we-orgUnitId-2"
                 formControlName="orgUnitId"
                 [options]="orgUnits()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Select org unit..."
+                [placeholder]="'workforceEstablishments.form.selectOrgUnit' | translate"
                 fluid
               />
             </label>
@@ -57,14 +58,14 @@ import { WorkforceEstablishmentService } from './workforce-establishment.service
 
             <div class="we-form__row">
               <label class="we-form__field" for="we-jobId-3">
-                Job <span class="we-form__required" aria-hidden="true">*</span>
+                {{ 'workforceEstablishments.form.job' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
                 <p-select
                 inputId="we-jobId-3"
                 formControlName="jobId"
                 [options]="jobs()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Select job..."
+                [placeholder]="'workforceEstablishments.form.selectJob' | translate"
                 fluid
               />
             </label>
@@ -72,23 +73,23 @@ import { WorkforceEstablishmentService } from './workforce-establishment.service
           }
 
           <div class="we-form__row">
-            <gl-input label="Approved Headcount" formControlName="approvedHeadcount" type="number" [required]="true" />
-            <gl-input label="Budgeted Salary Total" formControlName="budgetedSalaryTotal" type="number" />
+            <gl-input [label]="'workforceEstablishments.form.approvedHeadcount' | translate" formControlName="approvedHeadcount" type="number" [required]="true" />
+            <gl-input [label]="'workforceEstablishments.form.budgetedSalaryTotal' | translate" formControlName="budgetedSalaryTotal" type="number" />
           </div>
 
           <div class="we-form__row">
-            <gl-input type="date" label="Effective From" formControlName="effectiveFrom" [required]="true" placeholder="YYYY-MM-DD" />
-            <gl-input type="date" label="Effective To" formControlName="effectiveTo" placeholder="YYYY-MM-DD (optional)" />
+            <gl-input type="date" [label]="'workforceEstablishments.form.effectiveFrom' | translate" formControlName="effectiveFrom" [required]="true" placeholder="YYYY-MM-DD" />
+            <gl-input type="date" [label]="'workforceEstablishments.form.effectiveTo' | translate" formControlName="effectiveTo" placeholder="YYYY-MM-DD (optional)" />
           </div>
 
           <div class="we-form__actions">
-            <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
+            <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
             @if (isEditMode()) {
               <gl-button variant="danger" [loading]="togglingActive()" (pressed)="toggleActive()">
-                {{ isActive() ? 'Deactivate' : 'Activate' }}
+                {{ (isActive() ? 'common.deactivate' : 'common.activate') | translate }}
               </gl-button>
             }
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
+            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -105,6 +106,7 @@ export class WorkforceEstablishmentFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -180,11 +182,11 @@ export class WorkforceEstablishmentFormPage {
     this.weService.setActive(this.weId, nextActive).subscribe({
       next: () => {
         this.isActive.set(nextActive);
-        this.toastService.success(nextActive ? 'Plan activated.' : 'Plan deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'workforceEstablishments.toast.activated' : 'workforceEstablishments.toast.deactivated'));
         this.togglingActive.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to update plan status.');
+        this.toastService.error(this.translate.instant('workforceEstablishments.toast.updateStatusFailed'));
         this.togglingActive.set(false);
       },
     });
@@ -209,11 +211,11 @@ export class WorkforceEstablishmentFormPage {
         })
         .subscribe({
           next: () => {
-            this.toastService.success('Plan updated.');
+            this.toastService.success(this.translate.instant('workforceEstablishments.toast.updated'));
             this.router.navigate(['/workforce-establishments']);
           },
           error: () => {
-            this.toastService.error('Failed to save plan.');
+            this.toastService.error(this.translate.instant('workforceEstablishments.toast.saveFailed'));
             this.saving.set(false);
           },
         });
@@ -239,11 +241,11 @@ export class WorkforceEstablishmentFormPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Plan created.');
+          this.toastService.success(this.translate.instant('workforceEstablishments.toast.created'));
           this.router.navigate(['/workforce-establishments']);
         },
         error: () => {
-          this.toastService.error('Failed to save plan.');
+          this.toastService.error(this.translate.instant('workforceEstablishments.toast.saveFailed'));
           this.saving.set(false);
         },
       });

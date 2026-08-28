@@ -1,11 +1,19 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.WorkAuthorizationType enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.WorkAuthorizationType enum member exactly -- the API returns
+ * AuthorizationType.ToString(). `translationKey` maps to `workAuthorizations.types.*` in the i18n catalogs. */
 export const WORK_AUTHORIZATION_TYPES = [
-  { value: 1, name: 'Visa', label: 'Visa' },
-  { value: 2, name: 'WorkPermit', label: 'Work Permit' },
-  { value: 3, name: 'ResidencyPermit', label: 'Residency Permit' },
+  { value: 1, name: 'Visa', translationKey: 'visa' },
+  { value: 2, name: 'WorkPermit', translationKey: 'workPermit' },
+  { value: 3, name: 'ResidencyPermit', translationKey: 'residencyPermit' },
 ] as const;
 
-export const WORK_AUTHORIZATION_STATUSES = ['Active', 'Expired', 'Renewed', 'Revoked'];
+/** `name` must match the GreenLand.Domain.Entities.Hr.WorkAuthorizationStatus enum member exactly -- the API returns
+ * Status.ToString(). `translationKey` maps to `workAuthorizations.statuses.*` in the i18n catalogs. */
+export const WORK_AUTHORIZATION_STATUSES = [
+  { name: 'Active', translationKey: 'active' },
+  { name: 'Expired', translationKey: 'expired' },
+  { name: 'Renewed', translationKey: 'renewed' },
+  { name: 'Revoked', translationKey: 'revoked' },
+] as const;
 
 export interface WorkAuthorization {
   id: string;

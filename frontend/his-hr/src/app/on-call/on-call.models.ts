@@ -1,10 +1,11 @@
-/** `value` must match GreenLand.Domain.Entities.Hr.OnCallType. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.OnCallType enum member exactly -- the API returns Type.ToString().
+ * `translationKey` maps to `onCall.types.*` in the i18n catalogs. */
 export const ON_CALL_TYPES = [
-  { value: 1, label: 'Primary' },
-  { value: 2, label: 'Secondary' },
-  { value: 3, label: 'Backup' },
-  { value: 4, label: 'Home' },
-  { value: 5, label: 'Hospital' },
+  { value: 1, name: 'Primary', translationKey: 'primary' },
+  { value: 2, name: 'Secondary', translationKey: 'secondary' },
+  { value: 3, name: 'Backup', translationKey: 'backup' },
+  { value: 4, name: 'Home', translationKey: 'home' },
+  { value: 5, name: 'Hospital', translationKey: 'hospital' },
 ] as const;
 
 export interface OnCallAssignment {

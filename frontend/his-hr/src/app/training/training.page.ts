@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -16,7 +17,10 @@ import { OrgUnitService } from '../org-units/org-unit.service';
 import {
   ExpiringMandatoryTraining,
   TRAINING_CATEGORIES,
+  TRAINING_COMPLIANCE_STATUSES,
   TRAINING_DELIVERY_MODES,
+  TRAINING_ENROLLMENT_STATUSES,
+  TRAINING_SESSION_STATUSES,
   TrainingComplianceRow,
   TrainingCourse,
   TrainingEnrollment,
@@ -29,7 +33,20 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
 @Component({
   selector: 'his-hr-training-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, CheckboxModule, TabsModule, TagModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    SelectModule,
+    TableModule,
+    CheckboxModule,
+    TabsModule,
+    TagModule,
+    HrNavComponent,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -37,76 +54,76 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
       </div>
 
       <div class="master-data-page">
-        <h1>Training</h1>
+        <h1>{{ 'training.title' | translate }}</h1>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
           <p-tablist>
-            <p-tab value="courses">Courses</p-tab>
-            <p-tab value="sessions">Sessions</p-tab>
-            <p-tab value="compliance">Compliance</p-tab>
+            <p-tab value="courses">{{ 'training.tabs.courses' | translate }}</p-tab>
+            <p-tab value="sessions">{{ 'training.tabs.sessions' | translate }}</p-tab>
+            <p-tab value="compliance">{{ 'training.tabs.compliance' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
         @if (activeTab() === 'courses') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ editingCourseId() ? 'Edit Course' : 'New Course' }}</h2>
+              <h2 class="master-data-page__card-title">{{ (editingCourseId() ? 'training.courses.editTitle' : 'training.courses.newTitle') | translate }}</h2>
 
               <form [formGroup]="courseForm" (ngSubmit)="saveCourse()" class="master-data-page__form">
-                <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. BLS-101" />
-                <gl-input label="Name" formControlName="name" [required]="true" />
+                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. BLS-101" />
+                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
                 <label class="master-data-page__field" for="training-category">
-                  Category <span aria-hidden="true">*</span>
+                  {{ 'training.courses.category' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="training-category"
                     formControlName="category"
-                    [options]="categories"
+                    [options]="categories()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
                   />
                 </label>
-                <gl-input label="Description" formControlName="description" placeholder="optional" />
+                <gl-input [label]="'training.courses.description' | translate" formControlName="description" [placeholder]="'training.optionalPlaceholder' | translate" />
                 <div class="eval-page__row">
-                  <gl-input label="Duration (hours)" type="number" formControlName="durationHours" placeholder="optional" />
-                  <gl-input label="Validity (months)" type="number" formControlName="validityMonths" placeholder="optional" />
+                  <gl-input [label]="'training.courses.durationHours' | translate" type="number" formControlName="durationHours" [placeholder]="'training.optionalPlaceholder' | translate" />
+                  <gl-input [label]="'training.courses.validityMonths' | translate" type="number" formControlName="validityMonths" [placeholder]="'training.optionalPlaceholder' | translate" />
                 </div>
                 <label class="master-data-page__toggle" for="training-is-mandatory">
                   <p-checkbox inputId="training-is-mandatory" [binary]="true" formControlName="isMandatory" />
-                  Mandatory
+                  {{ 'training.courses.mandatory' | translate }}
                 </label>
                 <label class="master-data-page__field" for="training-facility-id">
-                  Facility (blank = all facilities)
+                  {{ 'training.courses.facility' | translate }}
                   <p-select
                     inputId="training-facility-id"
                     formControlName="facilityId"
                     [options]="facilities()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="All facilities"
+                    [placeholder]="'training.allFacilitiesPlaceholder' | translate"
                     [showClear]="true"
                     fluid
                   />
                 </label>
                 <label class="master-data-page__field" for="training-org-unit-id">
-                  Org Unit (blank = all org units)
+                  {{ 'training.courses.orgUnit' | translate }}
                   <p-select
                     inputId="training-org-unit-id"
                     formControlName="orgUnitId"
                     [options]="courseOrgUnits()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="All org units"
+                    [placeholder]="'training.allOrgUnitsPlaceholder' | translate"
                     [showClear]="true"
                     fluid
                   />
                 </label>
                 <div class="master-data-page__form-actions">
                   @if (editingCourseId()) {
-                    <gl-button variant="secondary" (pressed)="cancelEditCourse()">Cancel</gl-button>
+                    <gl-button variant="secondary" (pressed)="cancelEditCourse()">{{ 'common.cancel' | translate }}</gl-button>
                   }
                   <gl-button [loading]="savingCourse()" [disabled]="courseForm.invalid" (pressed)="saveCourse()">
-                    {{ editingCourseId() ? 'Update Course' : 'Add Course' }}
+                    {{ (editingCourseId() ? 'training.courses.updateButton' : 'training.courses.addButton') | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -114,7 +131,7 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">Courses</h2>
+                <h2 class="master-data-page__card-title">{{ 'training.courses.listTitle' | translate }}</h2>
                 <label class="master-data-page__toggle" for="training-show-inactive-courses">
                   <p-checkbox
                     inputId="training-show-inactive-courses"
@@ -122,35 +139,35 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
                     [ngModel]="showInactiveCourses()"
                     (onChange)="toggleShowInactiveCourses()"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               <p-table [value]="courses()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Category</th>
-                    <th>Mandatory</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'training.courses.category' | translate }}</th>
+                    <th>{{ 'training.courses.mandatory' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-c>
                   <tr>
                     <td class="master-data-page__code">{{ c.code }}</td>
                     <td (click)="editCourse(c)" class="master-data-page__row">{{ c.name }}</td>
-                    <td>{{ c.category }}</td>
-                    <td>{{ c.isMandatory ? 'Yes' : 'No' }}</td>
-                    <td><p-tag [severity]="c.isActive ? 'success' : 'secondary'" [value]="c.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td>{{ categoryLabel(c.category) }}</td>
+                    <td>{{ (c.isMandatory ? 'training.courses.yes' : 'training.courses.no') | translate }}</td>
+                    <td><p-tag [severity]="c.isActive ? 'success' : 'secondary'" [value]="(c.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleCourseActive(c)">{{ c.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="toggleCourseActive(c)">{{ (c.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="6" class="master-data-page__empty">No training courses yet.</td></tr>
+                  <tr><td colspan="6" class="master-data-page__empty">{{ 'training.courses.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -160,145 +177,145 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
         @if (activeTab() === 'sessions') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Session</h2>
+              <h2 class="master-data-page__card-title">{{ 'training.sessions.newTitle' | translate }}</h2>
 
               <form [formGroup]="sessionForm" (ngSubmit)="createSession()" class="master-data-page__form">
                 <label class="master-data-page__field" for="training-course-id">
-                  Course <span aria-hidden="true">*</span>
+                  {{ 'training.sessions.course' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="training-course-id"
                     formControlName="courseId"
                     [options]="courseOptions()"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="Select course..."
+                    [placeholder]="'training.sessions.selectCoursePlaceholder' | translate"
                     [filter]="true"
                     fluid
                   />
                 </label>
                 <label class="master-data-page__field" for="training-delivery-mode">
-                  Delivery Mode
+                  {{ 'training.sessions.deliveryMode' | translate }}
                   <p-select
                     inputId="training-delivery-mode"
                     formControlName="deliveryMode"
-                    [options]="deliveryModes"
+                    [options]="deliveryModes()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
                   />
                 </label>
                 <div class="eval-page__row">
-                  <gl-input type="date" label="Start Date" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
-                  <gl-input type="date" label="End Date" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" [label]="'training.sessions.startDate' | translate" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" [label]="'training.sessions.endDate' | translate" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
                 </div>
-                <gl-input label="Location" formControlName="location" placeholder="optional" />
-                <gl-input label="Instructor Name" formControlName="instructorName" placeholder="optional" />
+                <gl-input [label]="'training.sessions.location' | translate" formControlName="location" [placeholder]="'training.optionalPlaceholder' | translate" />
+                <gl-input [label]="'training.sessions.instructorName' | translate" formControlName="instructorName" [placeholder]="'training.optionalPlaceholder' | translate" />
                 <div class="eval-page__row">
-                  <gl-input label="Capacity" type="number" formControlName="capacity" placeholder="optional" />
-                  <gl-input label="Cost" type="number" formControlName="cost" placeholder="optional" />
+                  <gl-input [label]="'training.sessions.capacity' | translate" type="number" formControlName="capacity" [placeholder]="'training.optionalPlaceholder' | translate" />
+                  <gl-input [label]="'training.sessions.cost' | translate" type="number" formControlName="cost" [placeholder]="'training.optionalPlaceholder' | translate" />
                 </div>
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingSession()" [disabled]="sessionForm.invalid" (pressed)="createSession()">Create Session</gl-button>
+                  <gl-button [loading]="creatingSession()" [disabled]="sessionForm.invalid" (pressed)="createSession()">{{ 'training.sessions.createButton' | translate }}</gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Sessions</h2>
+              <h2 class="master-data-page__card-title">{{ 'training.sessions.listTitle' | translate }}</h2>
 
               <p-table [value]="sessions()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Course</th>
-                    <th>Mode</th>
-                    <th>Period</th>
-                    <th>Enrolled</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'training.sessions.course' | translate }}</th>
+                    <th>{{ 'training.sessions.columnMode' | translate }}</th>
+                    <th>{{ 'training.sessions.columnPeriod' | translate }}</th>
+                    <th>{{ 'training.sessions.columnEnrolled' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-s>
                   <tr>
                     <td (click)="selectSession(s)" class="master-data-page__row">{{ s.courseCode }} — {{ s.courseName }}</td>
-                    <td>{{ s.deliveryMode }}</td>
+                    <td>{{ deliveryModeLabel(s.deliveryMode) }}</td>
                     <td>{{ s.startDate }} – {{ s.endDate }}</td>
                     <td>{{ s.enrolledCount }}@if (s.capacity) { / {{ s.capacity }} }</td>
-                    <td>{{ s.status }}</td>
+                    <td>{{ sessionStatusLabel(s.status) }}</td>
                     <td class="master-data-page__actions-col">
                       @if (s.status === 'Scheduled') {
-                        <gl-button variant="ghost" (pressed)="completeSession(s)">Complete</gl-button>
-                        <gl-button variant="ghost" (pressed)="cancelSession(s)">Cancel</gl-button>
+                        <gl-button variant="ghost" (pressed)="completeSession(s)">{{ 'training.sessions.completeButton' | translate }}</gl-button>
+                        <gl-button variant="ghost" (pressed)="cancelSession(s)">{{ 'common.cancel' | translate }}</gl-button>
                       }
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="6" class="master-data-page__empty">No training sessions yet.</td></tr>
+                  <tr><td colspan="6" class="master-data-page__empty">{{ 'training.sessions.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
 
               @if (selectedSessionId()) {
-                <h3 class="master-data-page__card-title">Enrollments</h3>
+                <h3 class="master-data-page__card-title">{{ 'training.sessions.enrollmentsTitle' | translate }}</h3>
 
                 <form [formGroup]="enrollForm" (ngSubmit)="enrollEmployee()" class="master-data-page__form">
                   <div class="eval-page__row">
                     <label class="master-data-page__field" for="training-employee-id">
-                      Employee <span aria-hidden="true">*</span>
+                      {{ 'training.sessions.employee' | translate }} <span aria-hidden="true">*</span>
                       <p-select
                         inputId="training-employee-id"
                         formControlName="employeeId"
                         [options]="employeeOptions()"
                         optionLabel="label"
                         optionValue="value"
-                        placeholder="Select employee..."
+                        [placeholder]="'training.sessions.selectEmployeePlaceholder' | translate"
                         [filter]="true"
                         fluid
                       />
                     </label>
-                    <gl-button [loading]="enrolling()" [disabled]="enrollForm.invalid" (pressed)="enrollEmployee()">Enroll Employee</gl-button>
+                    <gl-button [loading]="enrolling()" [disabled]="enrollForm.invalid" (pressed)="enrollEmployee()">{{ 'training.sessions.enrollButton' | translate }}</gl-button>
                   </div>
                 </form>
 
                 <p-table [value]="enrollments()" [rowHover]="true">
                   <ng-template #header>
                     <tr>
-                      <th>Employee</th>
-                      <th>Status</th>
-                      <th>Completion</th>
-                      <th>Score</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'training.sessions.employee' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th>{{ 'training.sessions.columnCompletion' | translate }}</th>
+                      <th>{{ 'training.sessions.score' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-en>
                     <tr>
                       <td>{{ en.employeeNumber }} — {{ en.employeeName }}</td>
-                      <td>{{ en.status }}</td>
+                      <td>{{ enrollmentStatusLabel(en.status) }}</td>
                       <td>{{ en.completionDate ?? '—' }}</td>
                       <td>{{ en.score ?? '—' }}</td>
                       <td class="master-data-page__actions-col">
                         @if (en.status === 'Enrolled') {
-                          <gl-button variant="ghost" (pressed)="selectEnrollment(en)">Complete/Fail</gl-button>
-                          <gl-button variant="ghost" (pressed)="markNoShow(en)">No-Show</gl-button>
-                          <gl-button variant="ghost" (pressed)="cancelEnrollment(en)">Cancel</gl-button>
+                          <gl-button variant="ghost" (pressed)="selectEnrollment(en)">{{ 'training.sessions.completeFailButton' | translate }}</gl-button>
+                          <gl-button variant="ghost" (pressed)="markNoShow(en)">{{ 'training.sessions.noShowButton' | translate }}</gl-button>
+                          <gl-button variant="ghost" (pressed)="cancelEnrollment(en)">{{ 'common.cancel' | translate }}</gl-button>
                         }
                       </td>
                     </tr>
                   </ng-template>
                   <ng-template #emptymessage>
-                    <tr><td colspan="5" class="master-data-page__empty">No enrollments yet.</td></tr>
+                    <tr><td colspan="5" class="master-data-page__empty">{{ 'training.sessions.emptyEnrollments' | translate }}</td></tr>
                   </ng-template>
                 </p-table>
 
                 @if (selectedEnrollment(); as en) {
-                  <h3 class="master-data-page__card-title">Complete / Fail — {{ en.employeeName }}</h3>
+                  <h3 class="master-data-page__card-title">{{ translate.instant('training.sessions.outcomeTitle', { name: en.employeeName }) }}</h3>
                   <form [formGroup]="enrollmentOutcomeForm" class="master-data-page__form">
-                    <gl-input type="date" label="Completion Date" formControlName="completionDate" [required]="true" placeholder="YYYY-MM-DD" />
-                    <gl-input label="Score" type="number" formControlName="score" placeholder="optional" />
-                    <gl-input label="Certificate Reference (for Complete)" formControlName="certificateReference" placeholder="optional" />
-                    <gl-input label="Notes (for Fail)" formControlName="notes" placeholder="optional" />
+                    <gl-input type="date" [label]="'training.sessions.completionDate' | translate" formControlName="completionDate" [required]="true" placeholder="YYYY-MM-DD" />
+                    <gl-input [label]="'training.sessions.score' | translate" type="number" formControlName="score" [placeholder]="'training.optionalPlaceholder' | translate" />
+                    <gl-input [label]="'training.sessions.certificateReference' | translate" formControlName="certificateReference" [placeholder]="'training.optionalPlaceholder' | translate" />
+                    <gl-input [label]="'training.sessions.notesForFail' | translate" formControlName="notes" [placeholder]="'training.optionalPlaceholder' | translate" />
                     <div class="master-data-page__form-actions">
-                      <gl-button [loading]="recordingOutcome()" [disabled]="enrollmentOutcomeForm.invalid" (pressed)="markCompleted(en)">Mark Completed</gl-button>
-                      <gl-button variant="danger" [loading]="recordingOutcome()" [disabled]="enrollmentOutcomeForm.invalid" (pressed)="markFailed(en)">Mark Failed</gl-button>
+                      <gl-button [loading]="recordingOutcome()" [disabled]="enrollmentOutcomeForm.invalid" (pressed)="markCompleted(en)">{{ 'training.sessions.markCompletedButton' | translate }}</gl-button>
+                      <gl-button variant="danger" [loading]="recordingOutcome()" [disabled]="enrollmentOutcomeForm.invalid" (pressed)="markFailed(en)">{{ 'training.sessions.markFailedButton' | translate }}</gl-button>
                     </div>
                   </form>
                 }
@@ -310,19 +327,19 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
         @if (activeTab() === 'compliance') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Expiring Soon</h2>
+              <h2 class="master-data-page__card-title">{{ 'training.compliance.expiringTitle' | translate }}</h2>
               <div class="eval-page__row">
-                <gl-input label="Days Ahead" type="number" [(ngModel)]="daysAheadInput" [ngModelOptions]="{ standalone: true }" />
-                <gl-button (pressed)="loadExpiring()">Refresh</gl-button>
+                <gl-input [label]="'training.compliance.daysAhead' | translate" type="number" [(ngModel)]="daysAheadInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-button (pressed)="loadExpiring()">{{ 'training.compliance.refreshButton' | translate }}</gl-button>
               </div>
 
               <p-table [value]="expiring()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Employee</th>
-                    <th>Course</th>
-                    <th>Last Completed</th>
-                    <th>Expires</th>
+                    <th>{{ 'training.compliance.columnEmployee' | translate }}</th>
+                    <th>{{ 'training.compliance.columnCourse' | translate }}</th>
+                    <th>{{ 'training.compliance.columnLastCompleted' | translate }}</th>
+                    <th>{{ 'training.compliance.columnExpires' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-x>
@@ -334,16 +351,16 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="4" class="master-data-page__empty">No expiring mandatory training found.</td></tr>
+                  <tr><td colspan="4" class="master-data-page__empty">{{ 'training.compliance.emptyExpiring' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Compliance Matrix</h2>
+              <h2 class="master-data-page__card-title">{{ 'training.compliance.matrixTitle' | translate }}</h2>
               <div class="eval-page__row">
                 <label class="master-data-page__field" for="training-matrix-facility-id">
-                  Facility
+                  {{ 'common.facility' | translate }}
                   <p-select
                     inputId="training-matrix-facility-id"
                     [(ngModel)]="matrixFacilityId"
@@ -352,13 +369,13 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
                     [options]="facilities()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="All facilities"
+                    [placeholder]="'training.allFacilitiesPlaceholder' | translate"
                     [showClear]="true"
                     fluid
                   />
                 </label>
                 <label class="master-data-page__field" for="training-matrix-org-unit-id">
-                  Org Unit
+                  {{ 'training.orgUnit' | translate }}
                   <p-select
                     inputId="training-matrix-org-unit-id"
                     [(ngModel)]="matrixOrgUnitId"
@@ -367,7 +384,7 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
                     [options]="matrixOrgUnits()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="All org units"
+                    [placeholder]="'training.allOrgUnitsPlaceholder' | translate"
                     [showClear]="true"
                     fluid
                   />
@@ -377,8 +394,8 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
               <p-table [value]="matrix()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Employee</th>
-                    <th>Courses</th>
+                    <th>{{ 'training.compliance.columnEmployee' | translate }}</th>
+                    <th>{{ 'training.compliance.columnCourses' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-row>
@@ -386,13 +403,13 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
                     <td>{{ row.employeeNumber }} — {{ row.employeeName }}</td>
                     <td>
                       @for (c of row.courses; track c.courseId) {
-                        <div>{{ c.courseCode }}: {{ c.status }}</div>
+                        <div>{{ c.courseCode }}: {{ complianceStatusLabel(c.status) }}</div>
                       }
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="2" class="master-data-page__empty">No compliance data found.</td></tr>
+                  <tr><td colspan="2" class="master-data-page__empty">{{ 'training.compliance.emptyMatrix' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -412,10 +429,17 @@ export class TrainingPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<TrainingTab>('courses');
-  protected readonly categories = [...TRAINING_CATEGORIES];
-  protected readonly deliveryModes = [...TRAINING_DELIVERY_MODES];
+  protected readonly categories = computed(() => {
+    this.translate.currentLang();
+    return TRAINING_CATEGORIES.map((c) => ({ value: c.value, name: c.name, label: this.translate.instant(`training.courses.categories.${c.translationKey}`) }));
+  });
+  protected readonly deliveryModes = computed(() => {
+    this.translate.currentLang();
+    return TRAINING_DELIVERY_MODES.map((m) => ({ value: m.value, name: m.name, label: this.translate.instant(`training.deliveryModes.${m.translationKey}`) }));
+  });
 
   protected readonly courses = signal<TrainingCourse[]>([]);
   protected readonly courseOptions = computed(() => this.courses().map((x) => ({ label: `${x.code} — ${x.name}`, value: x.id })));
@@ -494,12 +518,37 @@ export class TrainingPage {
     this.loadExpiring();
   }
 
+  protected categoryLabel(name: string): string {
+    const category = TRAINING_CATEGORIES.find((c) => c.name === name);
+    return category ? this.translate.instant(`training.courses.categories.${category.translationKey}`) : name;
+  }
+
+  protected deliveryModeLabel(name: string): string {
+    const mode = TRAINING_DELIVERY_MODES.find((m) => m.name === name);
+    return mode ? this.translate.instant(`training.deliveryModes.${mode.translationKey}`) : name;
+  }
+
+  protected sessionStatusLabel(name: string): string {
+    const status = TRAINING_SESSION_STATUSES.find((s) => s.name === name);
+    return status ? this.translate.instant(`training.sessions.statuses.${status.translationKey}`) : name;
+  }
+
+  protected enrollmentStatusLabel(name: string): string {
+    const status = TRAINING_ENROLLMENT_STATUSES.find((s) => s.name === name);
+    return status ? this.translate.instant(`training.sessions.enrollmentStatuses.${status.translationKey}`) : name;
+  }
+
+  protected complianceStatusLabel(name: string): string {
+    const status = TRAINING_COMPLIANCE_STATUSES.find((s) => s.name === name);
+    return status ? this.translate.instant(`training.compliance.statuses.${status.translationKey}`) : name;
+  }
+
   protected editCourse(course: TrainingCourse): void {
     this.editingCourseId.set(course.id);
     this.courseForm.reset({
       code: course.code,
       name: course.name,
-      category: this.categories.find((c) => c.name === course.category)?.value ?? 0,
+      category: this.categories().find((c) => c.name === course.category)?.value ?? 0,
       description: course.description ?? '',
       durationHours: course.durationHours,
       validityMonths: course.validityMonths,
@@ -532,7 +581,7 @@ export class TrainingPage {
     };
 
     const onError = () => {
-      this.toastService.error('Failed to save course.');
+      this.toastService.error(this.translate.instant('training.courses.toast.saveFailed'));
       this.savingCourse.set(false);
     };
 
@@ -553,7 +602,7 @@ export class TrainingPage {
           orgUnitId: value.orgUnitId,
           facilityId: value.facilityId,
         })
-        .subscribe({ next: () => onSuccess('Course updated.'), error: onError });
+        .subscribe({ next: () => onSuccess(this.translate.instant('training.courses.toast.updated')), error: onError });
     } else {
       this.courseService
         .create(
@@ -572,7 +621,7 @@ export class TrainingPage {
           },
           crypto.randomUUID(),
         )
-        .subscribe({ next: () => onSuccess('Course created.'), error: onError });
+        .subscribe({ next: () => onSuccess(this.translate.instant('training.courses.toast.created')), error: onError });
     }
   }
 
@@ -581,10 +630,10 @@ export class TrainingPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(course.isActive ? 'Course deactivated.' : 'Course activated.');
+        this.toastService.success(this.translate.instant(course.isActive ? 'training.courses.toast.deactivated' : 'training.courses.toast.activated'));
         this.loadCourses();
       },
-      error: () => this.toastService.error('Failed to update course status.'),
+      error: () => this.toastService.error(this.translate.instant('training.courses.toast.updateStatusFailed')),
     });
   }
 
@@ -618,13 +667,13 @@ export class TrainingPage {
 
     this.sessionService.create({ ...value, courseId: value.courseId }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Session created.');
+        this.toastService.success(this.translate.instant('training.sessions.toast.created'));
         this.sessionForm.reset({ deliveryMode: 0 });
         this.creatingSession.set(false);
         this.loadSessions();
       },
       error: () => {
-        this.toastService.error('Failed to create session.');
+        this.toastService.error(this.translate.instant('training.sessions.toast.createFailed'));
         this.creatingSession.set(false);
       },
     });
@@ -633,20 +682,20 @@ export class TrainingPage {
   protected completeSession(session: TrainingSession): void {
     this.sessionService.complete(session.id).subscribe({
       next: () => {
-        this.toastService.success('Session completed.');
+        this.toastService.success(this.translate.instant('training.sessions.toast.completed'));
         this.loadSessions();
       },
-      error: () => this.toastService.error('That action is not valid right now.'),
+      error: () => this.toastService.error(this.translate.instant('training.sessions.toast.actionInvalid')),
     });
   }
 
   protected cancelSession(session: TrainingSession): void {
     this.sessionService.cancel(session.id).subscribe({
       next: () => {
-        this.toastService.success('Session cancelled.');
+        this.toastService.success(this.translate.instant('training.sessions.toast.cancelled'));
         this.loadSessions();
       },
-      error: () => this.toastService.error('That action is not valid right now.'),
+      error: () => this.toastService.error(this.translate.instant('training.sessions.toast.actionInvalid')),
     });
   }
 
@@ -672,14 +721,14 @@ export class TrainingPage {
 
     this.sessionService.enroll(sessionId, value.employeeId).subscribe({
       next: () => {
-        this.toastService.success('Employee enrolled.');
+        this.toastService.success(this.translate.instant('training.sessions.toast.employeeEnrolled'));
         this.enrollForm.reset();
         this.enrolling.set(false);
         this.loadEnrollments();
         this.loadSessions();
       },
       error: () => {
-        this.toastService.error('Failed to enroll employee. The session may be full.');
+        this.toastService.error(this.translate.instant('training.sessions.toast.enrollFailed'));
         this.enrolling.set(false);
       },
     });
@@ -702,13 +751,13 @@ export class TrainingPage {
       .completeEnrollment(enrollment.id, { completionDate: value.completionDate, score: value.score, certificateReference: value.certificateReference || null })
       .subscribe({
         next: () => {
-          this.toastService.success('Enrollment marked completed.');
+          this.toastService.success(this.translate.instant('training.sessions.toast.outcomeCompleted'));
           this.recordingOutcome.set(false);
           this.selectedEnrollment.set(null);
           this.loadEnrollments();
         },
         error: () => {
-          this.toastService.error('Failed to record outcome.');
+          this.toastService.error(this.translate.instant('training.sessions.toast.outcomeRecordFailed'));
           this.recordingOutcome.set(false);
         },
       });
@@ -724,13 +773,13 @@ export class TrainingPage {
 
     this.sessionService.failEnrollment(enrollment.id, { completionDate: value.completionDate, score: value.score, notes: value.notes || null }).subscribe({
       next: () => {
-        this.toastService.success('Enrollment marked failed.');
+        this.toastService.success(this.translate.instant('training.sessions.toast.outcomeFailed'));
         this.recordingOutcome.set(false);
         this.selectedEnrollment.set(null);
         this.loadEnrollments();
       },
       error: () => {
-        this.toastService.error('Failed to record outcome.');
+        this.toastService.error(this.translate.instant('training.sessions.toast.outcomeRecordFailed'));
         this.recordingOutcome.set(false);
       },
     });
@@ -739,21 +788,21 @@ export class TrainingPage {
   protected markNoShow(enrollment: TrainingEnrollment): void {
     this.sessionService.markEnrollmentNoShow(enrollment.id).subscribe({
       next: () => {
-        this.toastService.success('Enrollment marked no-show.');
+        this.toastService.success(this.translate.instant('training.sessions.toast.noShow'));
         this.loadEnrollments();
       },
-      error: () => this.toastService.error('Failed to update enrollment.'),
+      error: () => this.toastService.error(this.translate.instant('training.sessions.toast.updateFailed')),
     });
   }
 
   protected cancelEnrollment(enrollment: TrainingEnrollment): void {
     this.sessionService.cancelEnrollment(enrollment.id).subscribe({
       next: () => {
-        this.toastService.success('Enrollment cancelled.');
+        this.toastService.success(this.translate.instant('training.sessions.toast.enrollmentCancelled'));
         this.loadEnrollments();
         this.loadSessions();
       },
-      error: () => this.toastService.error('Failed to cancel enrollment.'),
+      error: () => this.toastService.error(this.translate.instant('training.sessions.toast.cancelEnrollmentFailed')),
     });
   }
 

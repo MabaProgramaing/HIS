@@ -1,15 +1,27 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.OccupationalAssessmentType enum member exactly -- the API returns the type as ToString().
+ * `translationKey` maps to `occupationalHealth.assessmentTypes.*` in the i18n catalogs. */
 export const OCCUPATIONAL_ASSESSMENT_TYPES = [
-  { value: 0, label: 'Pre-Employment Medical' },
-  { value: 1, label: 'Periodic Examination' },
-  { value: 2, label: 'Return to Work' },
-  { value: 3, label: 'Fitness for Duty Review' },
-  { value: 4, label: 'Other' },
+  { value: 0, name: 'PreEmploymentMedical', translationKey: 'preEmploymentMedical' },
+  { value: 1, name: 'PeriodicExamination', translationKey: 'periodicExamination' },
+  { value: 2, name: 'ReturnToWork', translationKey: 'returnToWork' },
+  { value: 3, name: 'FitnessForDutyReview', translationKey: 'fitnessForDutyReview' },
+  { value: 4, name: 'Other', translationKey: 'other' },
 ] as const;
 
+/** `name` must match the GreenLand.Domain.Entities.Hr.FitnessForWorkStatus enum member exactly -- the API returns the status as ToString().
+ * `translationKey` maps to `occupationalHealth.fitnessStatuses.*` in the i18n catalogs. */
 export const FITNESS_FOR_WORK_STATUSES = [
-  { value: 0, label: 'Fit' },
-  { value: 1, label: 'Unfit' },
-  { value: 2, label: 'Restricted' },
+  { value: 0, name: 'Fit', translationKey: 'fit' },
+  { value: 1, name: 'Unfit', translationKey: 'unfit' },
+  { value: 2, name: 'Restricted', translationKey: 'restricted' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.OccupationalHealthAssessmentStatus enum member exactly -- the API returns the status as ToString().
+ * `translationKey` maps to `occupationalHealth.assessmentStatuses.*` in the i18n catalogs. */
+export const OCCUPATIONAL_HEALTH_ASSESSMENT_STATUSES = [
+  { name: 'Scheduled', translationKey: 'scheduled' },
+  { name: 'Completed', translationKey: 'completed' },
+  { name: 'Cancelled', translationKey: 'cancelled' },
 ] as const;
 
 export interface OccupationalHealthAssessment {

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { CostCenter } from '../cost-centers/cost-center.models';
 import { CostCenterService } from '../cost-centers/cost-center.service';
@@ -15,7 +16,7 @@ const PAGE_SIZE = 50;
 @Component({
   selector: 'his-hr-payroll-report-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, ReportViewerComponent],
+  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, ReportViewerComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,22 +24,22 @@ const PAGE_SIZE = 50;
       </div>
 
       <div class="dashboard-page">
-        <h1>Payroll Reports</h1>
+        <h1>{{ 'reports.payroll.title' | translate }}</h1>
 
         <div class="dashboard-page__filters">
           <label class="dashboard-page__field">
-            Report Type
+            {{ 'reports.filters.reportType' | translate }}
             <select class="dashboard-page__select" [ngModel]="reportType()" (ngModelChange)="onReportTypeChange($event)">
-              @for (t of reportTypes; track t.value) {
+              @for (t of reportTypes(); track t.value) {
                 <option [ngValue]="t.value">{{ t.label }}</option>
               }
             </select>
           </label>
 
           <label class="dashboard-page__field">
-            Payroll Run <span class="dashboard-page__field-required" aria-hidden="true">*</span>
+            {{ 'reports.payroll.filters.payrollRun' | translate }} <span class="dashboard-page__field-required" aria-hidden="true">*</span>
             <select class="dashboard-page__select" [ngModel]="payrollRunId()" (ngModelChange)="onPayrollRunChange($event)">
-              <option [ngValue]="null">Select payroll run...</option>
+              <option [ngValue]="null">{{ 'reports.payroll.filters.selectPayrollRun' | translate }}</option>
               @for (run of payrollRuns(); track run.id) {
                 <option [ngValue]="run.id">{{ run.payrollRunNumber }}</option>
               }
@@ -46,9 +47,9 @@ const PAGE_SIZE = 50;
           </label>
 
           <label class="dashboard-page__field">
-            Cost Center
+            {{ 'reports.payroll.filters.costCenter' | translate }}
             <select class="dashboard-page__select" [ngModel]="costCenterId()" (ngModelChange)="onCostCenterChange($event)">
-              <option [ngValue]="null">All cost centers</option>
+              <option [ngValue]="null">{{ 'reports.payroll.filters.allCostCenters' | translate }}</option>
               @for (cc of costCenters(); track cc.id) {
                 <option [ngValue]="cc.id">{{ cc.name }}</option>
               }
@@ -68,7 +69,7 @@ const PAGE_SIZE = 50;
             (exportCsv)="exportCsv()"
           />
         } @else {
-          <p class="dashboard-page__empty">Select a payroll run to view its report.</p>
+          <p class="dashboard-page__empty">{{ 'reports.payroll.emptyState' | translate }}</p>
         }
       </div>
     </gl-app-shell-layout>
@@ -80,9 +81,13 @@ export class PayrollReportPage {
   private readonly payrollRunService = inject(PayrollRunService);
   private readonly costCenterService = inject(CostCenterService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly PAGE_SIZE = PAGE_SIZE;
-  protected readonly reportTypes = PAYROLL_REPORT_TYPES;
+  protected readonly reportTypes = computed(() => {
+    this.translate.currentLang();
+    return PAYROLL_REPORT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`reports.payroll.types.${t.translationKey}`) }));
+  });
 
   protected readonly payrollRuns = signal<PayrollRun[]>([]);
   protected readonly costCenters = signal<CostCenter[]>([]);
@@ -157,7 +162,7 @@ export class PayrollReportPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load payroll report.');
+        this.toastService.error(this.translate.instant('reports.payroll.toast.loadFailed'));
         this.loading.set(false);
       },
     });

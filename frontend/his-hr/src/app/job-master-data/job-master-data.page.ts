@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TabsModule } from 'primeng/tabs';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -25,6 +26,7 @@ type MasterDataTab = 'families' | 'grades';
     TagModule,
     CheckboxModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -33,28 +35,28 @@ type MasterDataTab = 'families' | 'grades';
       </div>
 
       <div class="master-data-page">
-        <h1>Job Master Data</h1>
+        <h1>{{ 'jobMasterData.title' | translate }}</h1>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
           <p-tablist>
-            <p-tab value="families">Job Families</p-tab>
-            <p-tab value="grades">Job Grades</p-tab>
+            <p-tab value="families">{{ 'jobMasterData.tabs.families' | translate }}</p-tab>
+            <p-tab value="grades">{{ 'jobMasterData.tabs.grades' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
         @if (activeTab() === 'families') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Job Family</h2>
+              <h2 class="master-data-page__card-title">{{ 'jobMasterData.families.newTitle' | translate }}</h2>
 
               <form [formGroup]="familyForm" (ngSubmit)="createFamily()" class="master-data-page__form">
-                <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. NURS" />
-                <gl-input label="Name (English)" formControlName="name" [required]="true" placeholder="Nursing" />
-                <gl-input label="Name (Arabic)" formControlName="arabicName" dir="rtl" placeholder="التمريض" />
+                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. NURS" />
+                <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="Nursing" />
+                <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="التمريض" />
 
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="creatingFamily()" [disabled]="familyForm.invalid" (pressed)="createFamily()">
-                    Add Job Family
+                    {{ 'jobMasterData.families.addButton' | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -62,7 +64,7 @@ type MasterDataTab = 'families' | 'grades';
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">Job Families</h2>
+                <h2 class="master-data-page__card-title">{{ 'jobMasterData.families.listTitle' | translate }}</h2>
                 <label class="master-data-page__toggle" for="job-families-show-inactive">
                   <p-checkbox
                     inputId="job-families-show-inactive"
@@ -70,21 +72,21 @@ type MasterDataTab = 'families' | 'grades';
                     [ngModel]="showInactiveFamilies()"
                     (onChange)="toggleShowInactiveFamilies()"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               @if (jobFamilies().length === 0) {
-                <p class="master-data-page__empty">No job families yet.</p>
+                <p class="master-data-page__empty">{{ 'jobMasterData.families.empty' | translate }}</p>
               } @else {
                 <p-table [value]="jobFamilies()">
                   <ng-template #header>
                     <tr>
-                      <th>Code</th>
-                      <th>Name (EN)</th>
-                      <th>Name (AR)</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'common.code' | translate }}</th>
+                      <th>{{ 'jobMasterData.columnNameEn' | translate }}</th>
+                      <th>{{ 'jobMasterData.columnNameAr' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-family>
@@ -92,10 +94,10 @@ type MasterDataTab = 'families' | 'grades';
                       <td class="master-data-page__code">{{ family.code }}</td>
                       <td>{{ family.name }}</td>
                       <td class="master-data-page__arabic gl-rtl-field">{{ family.arabicName || '—' }}</td>
-                      <td><p-tag [severity]="family.isActive ? 'success' : 'secondary'" [value]="family.isActive ? 'Active' : 'Inactive'" /></td>
+                      <td><p-tag [severity]="family.isActive ? 'success' : 'secondary'" [value]="(family.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                       <td class="master-data-page__actions-col">
                         <gl-button variant="ghost" (pressed)="toggleFamilyActive(family)">
-                          {{ family.isActive ? 'Deactivate' : 'Activate' }}
+                          {{ (family.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                         </gl-button>
                       </td>
                     </tr>
@@ -109,17 +111,17 @@ type MasterDataTab = 'families' | 'grades';
         @if (activeTab() === 'grades') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Job Grade</h2>
+              <h2 class="master-data-page__card-title">{{ 'jobMasterData.grades.newTitle' | translate }}</h2>
 
               <form [formGroup]="gradeForm" (ngSubmit)="createGrade()" class="master-data-page__form">
-                <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. G5" />
-                <gl-input label="Name (English)" formControlName="name" [required]="true" placeholder="Grade 5" />
-                <gl-input label="Level" formControlName="level" type="number" [required]="true" placeholder="5" />
-                <gl-input label="Name (Arabic)" formControlName="arabicName" dir="rtl" placeholder="الدرجة الخامسة" />
+                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. G5" />
+                <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="Grade 5" />
+                <gl-input [label]="'jobMasterData.grades.level' | translate" formControlName="level" type="number" [required]="true" placeholder="5" />
+                <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="الدرجة الخامسة" />
 
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="creatingGrade()" [disabled]="gradeForm.invalid" (pressed)="createGrade()">
-                    Add Job Grade
+                    {{ 'jobMasterData.grades.addButton' | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -127,7 +129,7 @@ type MasterDataTab = 'families' | 'grades';
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">Job Grades</h2>
+                <h2 class="master-data-page__card-title">{{ 'jobMasterData.grades.listTitle' | translate }}</h2>
                 <label class="master-data-page__toggle" for="job-grades-show-inactive">
                   <p-checkbox
                     inputId="job-grades-show-inactive"
@@ -135,22 +137,22 @@ type MasterDataTab = 'families' | 'grades';
                     [ngModel]="showInactiveGrades()"
                     (onChange)="toggleShowInactiveGrades()"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               @if (jobGrades().length === 0) {
-                <p class="master-data-page__empty">No job grades yet.</p>
+                <p class="master-data-page__empty">{{ 'jobMasterData.grades.empty' | translate }}</p>
               } @else {
                 <p-table [value]="jobGrades()">
                   <ng-template #header>
                     <tr>
-                      <th>Code</th>
-                      <th>Name (EN)</th>
-                      <th>Level</th>
-                      <th>Name (AR)</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'common.code' | translate }}</th>
+                      <th>{{ 'jobMasterData.columnNameEn' | translate }}</th>
+                      <th>{{ 'jobMasterData.grades.level' | translate }}</th>
+                      <th>{{ 'jobMasterData.columnNameAr' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-grade>
@@ -159,10 +161,10 @@ type MasterDataTab = 'families' | 'grades';
                       <td>{{ grade.name }}</td>
                       <td>{{ grade.level }}</td>
                       <td class="master-data-page__arabic gl-rtl-field">{{ grade.arabicName || '—' }}</td>
-                      <td><p-tag [severity]="grade.isActive ? 'success' : 'secondary'" [value]="grade.isActive ? 'Active' : 'Inactive'" /></td>
+                      <td><p-tag [severity]="grade.isActive ? 'success' : 'secondary'" [value]="(grade.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                       <td class="master-data-page__actions-col">
                         <gl-button variant="ghost" (pressed)="toggleGradeActive(grade)">
-                          {{ grade.isActive ? 'Deactivate' : 'Activate' }}
+                          {{ (grade.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                         </gl-button>
                       </td>
                     </tr>
@@ -181,6 +183,7 @@ export class JobMasterDataPage {
   private readonly jobMasterDataService = inject(JobMasterDataService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<MasterDataTab>('families');
 
@@ -227,13 +230,13 @@ export class JobMasterDataPage {
       .createJobFamily({ code: value.code, name: value.name, arabicName: value.arabicName || null }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Job family created.');
+          this.toastService.success(this.translate.instant('jobMasterData.families.toast.created'));
           this.familyForm.reset();
           this.creatingFamily.set(false);
           this.loadFamilies();
         },
         error: () => {
-          this.toastService.error('Failed to create job family.');
+          this.toastService.error(this.translate.instant('jobMasterData.families.toast.createFailed'));
           this.creatingFamily.set(false);
         },
       });
@@ -251,13 +254,13 @@ export class JobMasterDataPage {
       .createJobGrade({ code: value.code, name: value.name, level: value.level, arabicName: value.arabicName || null }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Job grade created.');
+          this.toastService.success(this.translate.instant('jobMasterData.grades.toast.created'));
           this.gradeForm.reset({ level: 1 });
           this.creatingGrade.set(false);
           this.loadGrades();
         },
         error: () => {
-          this.toastService.error('Failed to create job grade.');
+          this.toastService.error(this.translate.instant('jobMasterData.grades.toast.createFailed'));
           this.creatingGrade.set(false);
         },
       });
@@ -278,10 +281,10 @@ export class JobMasterDataPage {
 
     this.jobMasterDataService.setJobFamilyActive(family.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Job family activated.' : 'Job family deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'jobMasterData.families.toast.activated' : 'jobMasterData.families.toast.deactivated'));
         this.loadFamilies();
       },
-      error: () => this.toastService.error('Failed to update job family status.'),
+      error: () => this.toastService.error(this.translate.instant('jobMasterData.families.toast.updateStatusFailed')),
     });
   }
 
@@ -290,10 +293,10 @@ export class JobMasterDataPage {
 
     this.jobMasterDataService.setJobGradeActive(grade.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Job grade activated.' : 'Job grade deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'jobMasterData.grades.toast.activated' : 'jobMasterData.grades.toast.deactivated'));
         this.loadGrades();
       },
-      error: () => this.toastService.error('Failed to update job grade status.'),
+      error: () => this.toastService.error(this.translate.instant('jobMasterData.grades.toast.updateStatusFailed')),
     });
   }
 

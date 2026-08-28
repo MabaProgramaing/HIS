@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -15,7 +16,7 @@ import { StaffingStandardService } from './staffing-standard.service';
 @Component({
   selector: 'his-hr-staffing-standard-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,15 +24,15 @@ import { StaffingStandardService } from './staffing-standard.service';
       </div>
 
       <div class="we-form">
-        <h1>{{ isEditMode() ? 'Edit Staffing Standard' : 'New Staffing Standard' }}</h1>
+        <h1>{{ (isEditMode() ? 'staffingStandards.form.editTitle' : 'staffingStandards.form.newTitle') | translate }}</h1>
 
         <form [formGroup]="form" (ngSubmit)="save()" class="we-form__card">
           @if (!isEditMode()) {
             <div class="we-form__row">
               <label class="we-form__field">
-                Facility <span class="we-form__required" aria-hidden="true">*</span>
+                {{ 'common.facility' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
                 <select class="we-form__select" formControlName="facilityId">
-                  <option [ngValue]="null">Select facility...</option>
+                  <option [ngValue]="null">{{ 'staffingStandards.form.selectFacility' | translate }}</option>
                   @for (facility of facilities(); track facility.id) {
                     <option [ngValue]="facility.id">{{ facility.name }}</option>
                   }
@@ -39,9 +40,9 @@ import { StaffingStandardService } from './staffing-standard.service';
               </label>
 
               <label class="we-form__field">
-                Org Unit <span class="we-form__required" aria-hidden="true">*</span>
+                {{ 'staffingStandards.form.orgUnit' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
                 <select class="we-form__select" formControlName="orgUnitId">
-                  <option [ngValue]="null">Select org unit...</option>
+                  <option [ngValue]="null">{{ 'staffingStandards.form.selectOrgUnit' | translate }}</option>
                   @for (unit of orgUnits(); track unit.id) {
                     <option [ngValue]="unit.id">{{ unit.name }}</option>
                   }
@@ -51,9 +52,9 @@ import { StaffingStandardService } from './staffing-standard.service';
 
             <div class="we-form__row">
               <label class="we-form__field">
-                Job <span class="we-form__required" aria-hidden="true">*</span>
+                {{ 'staffingStandards.form.job' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
                 <select class="we-form__select" formControlName="jobId">
-                  <option [ngValue]="null">Select job...</option>
+                  <option [ngValue]="null">{{ 'staffingStandards.form.selectJob' | translate }}</option>
                   @for (job of jobs(); track job.id) {
                     <option [ngValue]="job.id">{{ job.name }}</option>
                   }
@@ -64,30 +65,30 @@ import { StaffingStandardService } from './staffing-standard.service';
 
           <div class="we-form__row">
             <label class="we-form__field">
-              Metric Type <span class="we-form__required" aria-hidden="true">*</span>
+              {{ 'staffingStandards.form.metricType' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
               <select class="we-form__select" formControlName="metricType">
-                @for (metric of metricTypes; track metric.value) {
+                @for (metric of metricTypes(); track metric.value) {
                   <option [ngValue]="metric.value">{{ metric.label }}</option>
                 }
               </select>
             </label>
 
-            <gl-input label="Workload Units Per Staff" formControlName="workloadUnitsPerStaff" type="number" [required]="true" />
+            <gl-input [label]="'staffingStandards.form.workloadUnitsPerStaff' | translate" formControlName="workloadUnitsPerStaff" type="number" [required]="true" />
           </div>
 
           <div class="we-form__row">
-            <gl-input type="date" label="Effective From" formControlName="effectiveFrom" [required]="true" placeholder="YYYY-MM-DD" />
-            <gl-input type="date" label="Effective To" formControlName="effectiveTo" placeholder="YYYY-MM-DD (optional)" />
+            <gl-input type="date" [label]="'staffingStandards.form.effectiveFrom' | translate" formControlName="effectiveFrom" [required]="true" placeholder="YYYY-MM-DD" />
+            <gl-input type="date" [label]="'staffingStandards.form.effectiveTo' | translate" formControlName="effectiveTo" placeholder="YYYY-MM-DD (optional)" />
           </div>
 
           <div class="we-form__actions">
-            <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
+            <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
             @if (isEditMode()) {
               <gl-button variant="danger" [loading]="togglingActive()" (pressed)="toggleActive()">
-                {{ isActive() ? 'Deactivate' : 'Activate' }}
+                {{ (isActive() ? 'common.deactivate' : 'common.activate') | translate }}
               </gl-button>
             }
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
+            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -104,8 +105,12 @@ export class StaffingStandardFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly metricTypes = WORKLOAD_METRIC_TYPES;
+  protected readonly metricTypes = computed(() => {
+    this.translate.currentLang();
+    return WORKLOAD_METRIC_TYPES.map((m) => ({ value: m.value, label: this.translate.instant(`staffingStandards.metricTypes.${m.translationKey}`) }));
+  });
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -146,7 +151,7 @@ export class StaffingStandardFormPage {
         this.form.patchValue({
           orgUnitId: standard.orgUnitId,
           jobId: standard.jobId,
-          metricType: this.metricTypes.find((m) => m.name === standard.metricType)?.value ?? 1,
+          metricType: WORKLOAD_METRIC_TYPES.find((m) => m.name === standard.metricType)?.value ?? 1,
           workloadUnitsPerStaff: standard.workloadUnitsPerStaff,
           effectiveFrom: standard.effectiveFrom,
           effectiveTo: standard.effectiveTo ?? '',
@@ -180,11 +185,11 @@ export class StaffingStandardFormPage {
     this.standardService.setActive(this.standardId, nextActive).subscribe({
       next: () => {
         this.isActive.set(nextActive);
-        this.toastService.success(nextActive ? 'Standard activated.' : 'Standard deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'staffingStandards.toast.activated' : 'staffingStandards.toast.deactivated'));
         this.togglingActive.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to update standard status.');
+        this.toastService.error(this.translate.instant('staffingStandards.toast.updateStatusFailed'));
         this.togglingActive.set(false);
       },
     });
@@ -209,11 +214,11 @@ export class StaffingStandardFormPage {
         })
         .subscribe({
           next: () => {
-            this.toastService.success('Standard updated.');
+            this.toastService.success(this.translate.instant('staffingStandards.toast.updated'));
             this.router.navigate(['/staffing-standards']);
           },
           error: () => {
-            this.toastService.error('Failed to save standard.');
+            this.toastService.error(this.translate.instant('staffingStandards.toast.saveFailed'));
             this.saving.set(false);
           },
         });
@@ -238,11 +243,11 @@ export class StaffingStandardFormPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Standard created.');
+          this.toastService.success(this.translate.instant('staffingStandards.toast.created'));
           this.router.navigate(['/staffing-standards']);
         },
         error: () => {
-          this.toastService.error('Failed to save standard.');
+          this.toastService.error(this.translate.instant('staffingStandards.toast.saveFailed'));
           this.saving.set(false);
         },
       });

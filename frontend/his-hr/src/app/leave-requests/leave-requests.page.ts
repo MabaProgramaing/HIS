@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -10,13 +11,13 @@ import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { LeaveType } from '../leave-config/leave-config.models';
 import { LeaveTypeService } from '../leave-config/leave-config.service';
-import { LeaveRequest } from './leave-requests.models';
+import { LEAVE_REQUEST_STAGES, LEAVE_REQUEST_STATUSES, LeaveRequest } from './leave-requests.models';
 import { LeaveRequestService } from './leave-requests.service';
 
 @Component({
   selector: 'his-hr-leave-requests-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, CheckboxModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, CheckboxModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,64 +25,68 @@ import { LeaveRequestService } from './leave-requests.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Leave Requests</h1>
+        <h1>{{ 'leaveRequests.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Leave Request</h2>
+            <h2 class="master-data-page__card-title">{{ 'leaveRequests.list.newSectionTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="leave-request-employee">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'leaveRequests.fields.employee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="leave-request-employee"
                   formControlName="employeeId"
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="Select employee..."
+                  [placeholder]="'leaveRequests.fields.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
               <label class="master-data-page__field" for="leave-request-type">
-                Leave Type <span aria-hidden="true">*</span>
+                {{ 'leaveRequests.fields.leaveType' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="leave-request-type"
                   formControlName="leaveTypeId"
                   [options]="leaveTypeOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select leave type..."
+                  [placeholder]="'leaveRequests.fields.selectLeaveType' | translate"
                   fluid
                 />
               </label>
-              <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-              <gl-input label="End Date" type="date" placeholder="YYYY-MM-DD" formControlName="endDate" [required]="true" />
+              <gl-input [label]="'leaveRequests.fields.startDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+              <gl-input [label]="'leaveRequests.fields.endDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="endDate" [required]="true" />
               <label class="master-data-page__toggle" for="leave-request-half-day">
                 <p-checkbox inputId="leave-request-half-day" [binary]="true" formControlName="isHalfDay" />
-                Half day (start date = end date)
+                {{ 'leaveRequests.fields.halfDayToggle' | translate }}
               </label>
-              <gl-input label="Reason" formControlName="reason" />
-              <gl-input label="Attachment Document Id" formControlName="attachmentDocumentId" placeholder="optional, from Employee Documents" />
+              <gl-input [label]="'leaveRequests.fields.reason' | translate" formControlName="reason" />
+              <gl-input
+                [label]="'leaveRequests.fields.attachmentDocumentId' | translate"
+                formControlName="attachmentDocumentId"
+                [placeholder]="'leaveRequests.fields.attachmentPlaceholder' | translate"
+              />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Submit Request</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'leaveRequests.list.submit' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Requests</h2>
+            <h2 class="master-data-page__card-title">{{ 'leaveRequests.list.requestsSectionTitle' | translate }}</h2>
 
-            <p-table [value]="requests()" [rowHover]="true">
+            <p-table [value]="requestRows()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Leave Type</th>
-                  <th>Dates</th>
-                  <th>Days</th>
-                  <th>Status</th>
-                  <th>Stage</th>
+                  <th>{{ 'leaveRequests.fields.employee' | translate }}</th>
+                  <th>{{ 'leaveRequests.fields.leaveType' | translate }}</th>
+                  <th>{{ 'leaveRequests.list.columnDates' | translate }}</th>
+                  <th>{{ 'leaveRequests.list.columnDays' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th>{{ 'leaveRequests.list.columnStage' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-r>
@@ -90,12 +95,12 @@ import { LeaveRequestService } from './leave-requests.service';
                   <td>{{ r.leaveTypeName }}</td>
                   <td>{{ r.startDate }} – {{ r.endDate }}</td>
                   <td>{{ r.totalDays }}</td>
-                  <td>{{ r.status }}</td>
-                  <td>{{ r.currentStage ?? '—' }}</td>
+                  <td>{{ r.statusLabel }}</td>
+                  <td>{{ r.stageLabel ?? '—' }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">No leave requests yet.</td></tr>
+                <tr><td colspan="6" class="master-data-page__empty">{{ 'leaveRequests.list.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -112,13 +117,26 @@ export class LeaveRequestsPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly leaveTypes = signal<LeaveType[]>([]);
-  protected readonly leaveTypeOptions = computed(() =>
-    this.leaveTypes().map((t) => ({ label: `${t.name} (${t.isPaid ? 'Paid' : 'Unpaid'})`, value: t.id })),
-  );
+  protected readonly leaveTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return this.leaveTypes().map((t) => ({
+      label: `${t.name} (${this.translate.instant(t.isPaid ? 'leaveRequests.list.paid' : 'leaveRequests.list.unpaid')})`,
+      value: t.id,
+    }));
+  });
   protected readonly requests = signal<LeaveRequest[]>([]);
+  protected readonly requestRows = computed(() => {
+    this.translate.currentLang();
+    return this.requests().map((r) => ({
+      ...r,
+      statusLabel: this.lookupLabel(LEAVE_REQUEST_STATUSES, r.status, 'leaveRequests.statuses'),
+      stageLabel: r.currentStage ? this.lookupLabel(LEAVE_REQUEST_STAGES, r.currentStage, 'leaveRequests.stages') : null,
+    }));
+  });
   protected readonly creating = signal(false);
 
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -165,12 +183,12 @@ export class LeaveRequestsPage {
       )
       .subscribe({
         next: (result) => {
-          this.toastService.success('Leave request submitted.');
+          this.toastService.success(this.translate.instant('leaveRequests.toast.submitted'));
           this.creating.set(false);
           this.router.navigate(['/leave-requests', result.id]);
         },
         error: () => {
-          this.toastService.error('Failed to submit leave request.');
+          this.toastService.error(this.translate.instant('leaveRequests.toast.submitFailed'));
           this.creating.set(false);
         },
       });
@@ -182,5 +200,10 @@ export class LeaveRequestsPage {
 
   private loadRequests(): void {
     this.leaveRequestService.list(null, null, 1, 50).subscribe((page) => this.requests.set([...page.items]));
+  }
+
+  private lookupLabel(entries: ReadonlyArray<{ name: string; translationKey: string }>, name: string, namespace: string): string {
+    const match = entries.find((e) => e.name === name);
+    return match ? this.translate.instant(`${namespace}.${match.translationKey}`) : name;
   }
 }

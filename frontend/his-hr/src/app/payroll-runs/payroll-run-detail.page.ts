@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -10,7 +11,15 @@ import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { Payslip } from '../payslips/payslips.models';
 import { PayslipService } from '../payslips/payslips.service';
-import { CANCELLABLE_PAYROLL_RUN_STATUSES, PayrollRun, PayrollRunApproval } from './payroll-runs.models';
+import {
+  CANCELLABLE_PAYROLL_RUN_STATUSES,
+  PAYROLL_APPROVAL_DECISIONS,
+  PAYROLL_APPROVAL_STAGES,
+  PAYROLL_RUN_STATUSES,
+  PAYROLL_RUN_TYPES,
+  PayrollRun,
+  PayrollRunApproval,
+} from './payroll-runs.models';
 import { PayrollRunService } from './payroll-runs.service';
 
 const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
@@ -18,7 +27,7 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
 @Component({
   selector: 'his-hr-payroll-run-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -31,39 +40,41 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
 
           <div class="contract-form__status-bar">
             <span>
-              Status: <strong>{{ r.status }}</strong>
-              @if (r.currentApprovalStage) { &middot; Awaiting: {{ r.currentApprovalStage }} }
-              @if (r.hasExceptions) { &middot; <strong>Has exceptions</strong> }
+              {{ 'payrollRuns.detail.statusLabel' | translate }} <strong>{{ statusLabel(r.status) }}</strong>
+              @if (r.currentApprovalStage) { &middot; {{ 'payrollRuns.detail.awaitingLabel' | translate }} {{ stageLabel(r.currentApprovalStage) }} }
+              @if (r.hasExceptions) { &middot; <strong>{{ 'payrollRuns.detail.hasExceptions' | translate }}</strong> }
             </span>
             <div class="contract-form__status-actions">
               @if (r.status === 'Draft') {
-                <gl-button [loading]="actionLoading()" (pressed)="startDataCollection()">Start Data Collection</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="startDataCollection()">{{ 'payrollRuns.detail.startDataCollection' | translate }}</gl-button>
               }
               @if (r.status === 'DataCollection') {
-                <gl-button [loading]="actionLoading()" (pressed)="calculate()">Calculate</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="calculate()">{{ 'payrollRuns.detail.calculate' | translate }}</gl-button>
               }
               @if (r.status === 'Calculated') {
-                <gl-button [loading]="actionLoading()" (pressed)="validate()">Validate</gl-button>
-                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="calculate()">Recalculate</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="validate()">{{ 'payrollRuns.detail.validate' | translate }}</gl-button>
+                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="calculate()">{{ 'payrollRuns.detail.recalculate' | translate }}</gl-button>
               }
               @if (r.status === 'Validated') {
-                <gl-button [loading]="actionLoading()" (pressed)="completeExceptionReview()">Complete Exception Review</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="completeExceptionReview()">{{ 'payrollRuns.detail.completeExceptionReview' | translate }}</gl-button>
               }
               @if (r.status === 'ExceptionReview') {
-                <gl-button [loading]="actionLoading()" (pressed)="submitForApproval()">Submit for Approval</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="submitForApproval()">{{ 'payrollRuns.detail.submitForApproval' | translate }}</gl-button>
               }
               @if (r.status === 'Finalized') {
-                <gl-button [loading]="actionLoading()" (pressed)="lock()">Lock</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="lock()">{{ 'payrollRuns.detail.lock' | translate }}</gl-button>
               }
               @if (r.status === 'BankPaymentGenerated') {
-                <gl-button [loading]="actionLoading()" (pressed)="post()">Post</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="post()">{{ 'payrollRuns.detail.post' | translate }}</gl-button>
               }
               @if (isCancellable(r.status)) {
-                <gl-button variant="danger" [loading]="cancelLoading()" [disabled]="!cancelReasonInput" (pressed)="cancel()">Cancel Run</gl-button>
+                <gl-button variant="danger" [loading]="cancelLoading()" [disabled]="!cancelReasonInput" (pressed)="cancel()">
+                  {{ 'payrollRuns.detail.cancelRun' | translate }}
+                </gl-button>
               }
               @if (isReversible(r.status)) {
                 <gl-button variant="danger" [loading]="reverseLoading()" [disabled]="!reversalRunNumberInput || !reverseReasonInput" (pressed)="reverse()">
-                  Reverse
+                  {{ 'payrollRuns.detail.reverse' | translate }}
                 </gl-button>
               }
             </div>
@@ -71,10 +82,12 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
 
           @if (r.status === 'PendingApproval') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Decision ({{ r.currentApprovalStage }})</div>
+              <div class="contract-form__section-title">
+                {{ translate.instant('payrollRuns.detail.decisionTitle', { stage: stageLabel(r.currentApprovalStage) }) }}
+              </div>
               <div class="contract-form__row">
                 <label class="contract-form__field" for="run-approver">
-                  Approving As <span aria-hidden="true">*</span>
+                  {{ 'payrollRuns.detail.approvingAs' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="run-approver"
                     [(ngModel)]="approverIdInput"
@@ -82,56 +95,78 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
                     [options]="employees()"
                     optionLabel="fullName"
                     optionValue="id"
-                    placeholder="Select employee..."
+                    [placeholder]="'payrollRuns.detail.selectEmployeePlaceholder' | translate"
                     [filter]="true"
                     fluid
                   />
                 </label>
-                <gl-input label="Comments / Rejection Reason" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input
+                  [label]="'payrollRuns.detail.commentsLabel' | translate"
+                  [(ngModel)]="commentsInput"
+                  [ngModelOptions]="{ standalone: true }"
+                />
               </div>
               <div class="contract-form__status-actions">
-                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">Approve</gl-button>
-                <gl-button variant="danger" [disabled]="!approverIdInput || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">Reject</gl-button>
+                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">{{ 'payrollRuns.detail.approve' | translate }}</gl-button>
+                <gl-button variant="danger" [disabled]="!approverIdInput || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">
+                  {{ 'payrollRuns.detail.reject' | translate }}
+                </gl-button>
               </div>
             </section>
           }
 
           @if (isCancellable(r.status)) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Cancel Reason</div>
-              <gl-input label="Reason" [required]="true" [(ngModel)]="cancelReasonInput" [ngModelOptions]="{ standalone: true }" />
+              <div class="contract-form__section-title">{{ 'payrollRuns.detail.cancelReasonTitle' | translate }}</div>
+              <gl-input
+                [label]="'payrollRuns.detail.reasonLabel' | translate"
+                [required]="true"
+                [(ngModel)]="cancelReasonInput"
+                [ngModelOptions]="{ standalone: true }"
+              />
             </section>
           }
 
           @if (isReversible(r.status)) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Reverse This Run</div>
+              <div class="contract-form__section-title">{{ 'payrollRuns.detail.reverseTitle' | translate }}</div>
               <div class="contract-form__row">
-                <gl-input label="Reversal Run Number" [required]="true" [(ngModel)]="reversalRunNumberInput" [ngModelOptions]="{ standalone: true }" />
-                <gl-input label="Reason" [required]="true" [(ngModel)]="reverseReasonInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input
+                  [label]="'payrollRuns.detail.reversalRunNumber' | translate"
+                  [required]="true"
+                  [(ngModel)]="reversalRunNumberInput"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+                <gl-input
+                  [label]="'payrollRuns.detail.reasonLabel' | translate"
+                  [required]="true"
+                  [(ngModel)]="reverseReasonInput"
+                  [ngModelOptions]="{ standalone: true }"
+                />
               </div>
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Details</div>
-            <p>Facility: {{ r.facilityName ?? 'All facilities' }}</p>
-            <p>Type: {{ r.runType }}</p>
-            <p>Pay Period: {{ r.payPeriodStart }} – {{ r.payPeriodEnd }}</p>
-            @if (r.exceptionSummary) { <p>Exceptions: {{ r.exceptionSummary }}</p> }
-            @if (r.rejectionReason) { <p>Rejection reason: {{ r.rejectionReason }}</p> }
-            @if (r.cancellationReason) { <p>Cancellation reason: {{ r.cancellationReason }}</p> }
-            @if (r.reversalReason) { <p>Reversal reason: {{ r.reversalReason }}</p> }
+            <div class="contract-form__section-title">{{ 'payrollRuns.detail.detailsTitle' | translate }}</div>
+            <p>{{ 'payrollRuns.detail.facilityLabel' | translate }} {{ r.facilityName ?? ('payrollRuns.allFacilities' | translate) }}</p>
+            <p>{{ 'payrollRuns.detail.typeLabel' | translate }} {{ runTypeLabel(r.runType) }}</p>
+            <p>{{ 'payrollRuns.detail.payPeriodLabel' | translate }} {{ r.payPeriodStart }} – {{ r.payPeriodEnd }}</p>
+            @if (r.exceptionSummary) { <p>{{ 'payrollRuns.detail.exceptionsLabel' | translate }} {{ r.exceptionSummary }}</p> }
+            @if (r.rejectionReason) { <p>{{ 'payrollRuns.detail.rejectionReasonLabel' | translate }} {{ r.rejectionReason }}</p> }
+            @if (r.cancellationReason) { <p>{{ 'payrollRuns.detail.cancellationReasonLabel' | translate }} {{ r.cancellationReason }}</p> }
+            @if (r.reversalReason) { <p>{{ 'payrollRuns.detail.reversalReasonLabel' | translate }} {{ r.reversalReason }}</p> }
           </section>
 
           @if (approvals().length > 0) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Approval History</div>
+              <div class="contract-form__section-title">{{ 'payrollRuns.detail.approvalHistoryTitle' | translate }}</div>
               <div class="privilege-detail__list">
                 @for (a of approvals(); track a.id) {
                   <div class="privilege-detail__item">
                     <span>
-                      <strong>{{ a.stage }}</strong> — {{ a.decision }} by {{ a.approverName }} ({{ a.decidedAt.substring(0, 10) }})
+                      <strong>{{ stageLabel(a.stage) }}</strong> —
+                      {{ translate.instant('payrollRuns.detail.approvalLine', { decision: decisionLabel(a.decision), approver: a.approverName, date: a.decidedAt.substring(0, 10) }) }}
                       @if (a.comments) { — {{ a.comments }} }
                     </span>
                   </div>
@@ -141,15 +176,15 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Payslips</div>
+            <div class="contract-form__section-title">{{ 'payrollRuns.detail.payslipsTitle' | translate }}</div>
             <p-table [value]="payslips()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Gross Earnings</th>
-                  <th>Deductions</th>
-                  <th>Net Pay</th>
-                  <th>Status</th>
+                  <th>{{ 'payrollRuns.detail.columnEmployee' | translate }}</th>
+                  <th>{{ 'payrollRuns.detail.columnGrossEarnings' | translate }}</th>
+                  <th>{{ 'payrollRuns.detail.columnDeductions' | translate }}</th>
+                  <th>{{ 'payrollRuns.detail.columnNetPay' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-p>
@@ -162,7 +197,7 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="privilege-detail__empty">No payslips generated yet.</td></tr>
+                <tr><td colspan="5" class="privilege-detail__empty">{{ 'payrollRuns.detail.noPayslips' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -179,6 +214,7 @@ export class PayrollRunDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly run = signal<PayrollRun | null>(null);
   protected readonly approvals = signal<PayrollRunApproval[]>([]);
@@ -217,6 +253,30 @@ export class PayrollRunDetailPage {
     return REVERSIBLE_STATUSES.includes(status);
   }
 
+  protected statusLabel(status: string): string {
+    const s = PAYROLL_RUN_STATUSES.find((x) => x.name === status);
+    return s ? this.translate.instant(`payrollRuns.statuses.${s.translationKey}`) : status;
+  }
+
+  protected runTypeLabel(name: string): string {
+    const type = PAYROLL_RUN_TYPES.find((t) => t.name === name);
+    return type ? this.translate.instant(`payrollRuns.types.${type.translationKey}`) : name;
+  }
+
+  protected stageLabel(stage: string | null): string {
+    if (!stage) {
+      return '';
+    }
+
+    const s = PAYROLL_APPROVAL_STAGES.find((x) => x.name === stage);
+    return s ? this.translate.instant(`payrollRuns.stages.${s.translationKey}`) : stage;
+  }
+
+  protected decisionLabel(decision: string): string {
+    const d = PAYROLL_APPROVAL_DECISIONS.find((x) => x.name === decision);
+    return d ? this.translate.instant(`payrollRuns.decisions.${d.translationKey}`) : decision;
+  }
+
   private load(): void {
     this.approverIdInput = null;
     this.commentsInput = '';
@@ -229,7 +289,7 @@ export class PayrollRunDetailPage {
   }
 
   protected startDataCollection(): void {
-    this.runLifecycleAction(this.runService.startDataCollection(this.runId), 'Data collection started.');
+    this.runLifecycleAction(this.runService.startDataCollection(this.runId), 'payrollRuns.toast.dataCollectionStarted');
   }
 
   protected calculate(): void {
@@ -237,48 +297,48 @@ export class PayrollRunDetailPage {
 
     this.runService.calculate(this.runId).subscribe({
       next: (count) => {
-        this.toastService.success(`Calculated ${count} employee(s).`);
+        this.toastService.success(this.translate.instant('payrollRuns.toast.calculated', { count }));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid for this run right now.');
+        this.toastService.error(this.translate.instant('payrollRuns.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
   }
 
   protected validate(): void {
-    this.runLifecycleAction(this.runService.validate(this.runId), 'Payroll run validated.');
+    this.runLifecycleAction(this.runService.validate(this.runId), 'payrollRuns.toast.validated');
   }
 
   protected completeExceptionReview(): void {
-    this.runLifecycleAction(this.runService.completeExceptionReview(this.runId), 'Exception review completed.');
+    this.runLifecycleAction(this.runService.completeExceptionReview(this.runId), 'payrollRuns.toast.exceptionReviewCompleted');
   }
 
   protected submitForApproval(): void {
-    this.runLifecycleAction(this.runService.submitForApproval(this.runId), 'Submitted for approval.');
+    this.runLifecycleAction(this.runService.submitForApproval(this.runId), 'payrollRuns.toast.submittedForApproval');
   }
 
   protected lock(): void {
-    this.runLifecycleAction(this.runService.lock(this.runId), 'Payroll run locked.');
+    this.runLifecycleAction(this.runService.lock(this.runId), 'payrollRuns.toast.locked');
   }
 
   protected post(): void {
-    this.runLifecycleAction(this.runService.post(this.runId), 'Payroll run posted.');
+    this.runLifecycleAction(this.runService.post(this.runId), 'payrollRuns.toast.posted');
   }
 
-  private runLifecycleAction(request$: Observable<void>, successMessage: string): void {
+  private runLifecycleAction(request$: Observable<void>, successMessageKey: string): void {
     this.actionLoading.set(true);
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(successMessage);
+        this.toastService.success(this.translate.instant(successMessageKey));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid for this run right now.');
+        this.toastService.error(this.translate.instant('payrollRuns.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -293,11 +353,11 @@ export class PayrollRunDetailPage {
 
     this.runService.approve(this.runId, this.approverIdInput, this.commentsInput || null).subscribe({
       next: () => {
-        this.toastService.success('Payroll run approved.');
+        this.toastService.success(this.translate.instant('payrollRuns.toast.approved'));
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid for this run right now.');
+        this.toastService.error(this.translate.instant('payrollRuns.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -312,11 +372,11 @@ export class PayrollRunDetailPage {
 
     this.runService.reject(this.runId, this.approverIdInput, this.commentsInput).subscribe({
       next: () => {
-        this.toastService.success('Payroll run rejected.');
+        this.toastService.success(this.translate.instant('payrollRuns.toast.rejected'));
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid for this run right now.');
+        this.toastService.error(this.translate.instant('payrollRuns.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -331,11 +391,11 @@ export class PayrollRunDetailPage {
 
     this.runService.cancel(this.runId, this.cancelReasonInput).subscribe({
       next: () => {
-        this.toastService.success('Payroll run cancelled.');
+        this.toastService.success(this.translate.instant('payrollRuns.toast.cancelled'));
         this.load();
       },
       error: () => {
-        this.toastService.error('This run can no longer be cancelled.');
+        this.toastService.error(this.translate.instant('payrollRuns.toast.cancelFailed'));
         this.cancelLoading.set(false);
       },
     });
@@ -350,12 +410,12 @@ export class PayrollRunDetailPage {
 
     this.runService.reverse(this.runId, this.reversalRunNumberInput, this.reverseReasonInput).subscribe({
       next: (result) => {
-        this.toastService.success('Payroll run reversed.');
+        this.toastService.success(this.translate.instant('payrollRuns.toast.reversed'));
         this.reverseLoading.set(false);
         this.router.navigate(['/payroll-runs', result.id]);
       },
       error: () => {
-        this.toastService.error('This run can no longer be reversed.');
+        this.toastService.error(this.translate.instant('payrollRuns.toast.reverseFailed'));
         this.reverseLoading.set(false);
       },
     });

@@ -2,17 +2,18 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { TableModule } from 'primeng/table';
 import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { ExposureFollowUpTest, ExposureIncident } from './exposure-incidents.models';
+import { EXPOSURE_INCIDENT_STATUSES, EXPOSURE_TYPES, ExposureFollowUpTest, ExposureIncident } from './exposure-incidents.models';
 import { ExposureIncidentService } from './exposure-incidents.service';
 
 @Component({
   selector: 'his-hr-exposure-incident-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, TableModule, CheckboxModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, TableModule, CheckboxModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,26 +22,28 @@ import { ExposureIncidentService } from './exposure-incidents.service';
 
       @if (incident(); as i) {
         <div class="contract-form">
-          <h1>{{ i.employeeName }} — Exposure Incident</h1>
+          <h1>{{ i.employeeName }} — {{ 'exposureIncidents.detail.titleSuffix' | translate }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>Status: <strong>{{ i.status }}</strong></span>
+            <span>{{ 'common.status' | translate }}: <strong>{{ statusLabel(i.status) }}</strong></span>
             <div class="contract-form__status-actions">
               @if (i.status === 'Reported') {
-                <gl-button [loading]="actionLoading()" (pressed)="assess(i)">Assess</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="assess(i)">{{ 'exposureIncidents.detail.assess' | translate }}</gl-button>
               }
               @if (i.status === 'UnderManagement') {
                 @if (!i.workRestrictionApplied) {
                   <gl-button [loading]="actionLoading()" [disabled]="!restrictionDetailsInput || !restrictionStartDateInput" (pressed)="applyWorkRestriction(i)">
-                    Apply Work Restriction
+                    {{ 'exposureIncidents.detail.applyWorkRestriction' | translate }}
                   </gl-button>
                 } @else {
-                  <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="liftWorkRestriction(i)">Lift Work Restriction</gl-button>
+                  <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="liftWorkRestriction(i)">
+                    {{ 'exposureIncidents.detail.liftWorkRestriction' | translate }}
+                  </gl-button>
                 }
                 @if (!i.clearedAt) {
-                  <gl-button [loading]="actionLoading()" [disabled]="!clearedByInput" (pressed)="clear(i)">Clear For Duty</gl-button>
+                  <gl-button [loading]="actionLoading()" [disabled]="!clearedByInput" (pressed)="clear(i)">{{ 'exposureIncidents.detail.clearForDuty' | translate }}</gl-button>
                 } @else {
-                  <gl-button [loading]="actionLoading()" (pressed)="close(i)">Close</gl-button>
+                  <gl-button [loading]="actionLoading()" (pressed)="close(i)">{{ 'exposureIncidents.detail.close' | translate }}</gl-button>
                 }
               }
             </div>
@@ -48,8 +51,13 @@ import { ExposureIncidentService } from './exposure-incidents.service';
 
           @if (i.status === 'Reported') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Assess</div>
-              <gl-input label="Assessment Notes" [(ngModel)]="assessmentNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+              <div class="contract-form__section-title">{{ 'exposureIncidents.detail.assess' | translate }}</div>
+              <gl-input
+                [label]="'exposureIncidents.detail.assessmentNotes' | translate"
+                [(ngModel)]="assessmentNotesInput"
+                [ngModelOptions]="{ standalone: true }"
+                [placeholder]="'exposureIncidents.optionalPlaceholder' | translate"
+              />
               <label class="master-data-page__toggle" for="exposure-prophylaxis-given-input">
                 <p-checkbox
                   inputId="exposure-prophylaxis-given-input"
@@ -57,75 +65,116 @@ import { ExposureIncidentService } from './exposure-incidents.service';
                   [(ngModel)]="prophylaxisGivenInput"
                   [ngModelOptions]="{ standalone: true }"
                 />
-                Prophylaxis given
+                {{ 'exposureIncidents.detail.prophylaxisGiven' | translate }}
               </label>
               @if (prophylaxisGivenInput) {
-                <gl-input label="Prophylaxis Details" [(ngModel)]="prophylaxisDetailsInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input
+                  [label]="'exposureIncidents.detail.prophylaxisDetails' | translate"
+                  [(ngModel)]="prophylaxisDetailsInput"
+                  [ngModelOptions]="{ standalone: true }"
+                />
               }
             </section>
           }
 
           @if (i.status === 'UnderManagement' && !i.workRestrictionApplied) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Apply Work Restriction</div>
+              <div class="contract-form__section-title">{{ 'exposureIncidents.detail.applyWorkRestriction' | translate }}</div>
               <div class="contract-form__row">
-                <gl-input label="Details" [(ngModel)]="restrictionDetailsInput" [ngModelOptions]="{ standalone: true }" />
-                <gl-input type="date" label="Start Date" [(ngModel)]="restrictionStartDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                <gl-input label="End Date" [(ngModel)]="restrictionEndDateInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                <gl-input [label]="'exposureIncidents.detail.details' | translate" [(ngModel)]="restrictionDetailsInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input
+                  type="date"
+                  [label]="'exposureIncidents.detail.startDate' | translate"
+                  [(ngModel)]="restrictionStartDateInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  placeholder="YYYY-MM-DD"
+                />
+                <gl-input
+                  [label]="'exposureIncidents.detail.endDate' | translate"
+                  [(ngModel)]="restrictionEndDateInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'exposureIncidents.optionalPlaceholder' | translate"
+                />
               </div>
             </section>
           }
 
           @if (i.status === 'UnderManagement' && !i.clearedAt) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Clear For Duty</div>
-              <gl-input label="Cleared By" [(ngModel)]="clearedByInput" [ngModelOptions]="{ standalone: true }" />
+              <div class="contract-form__section-title">{{ 'exposureIncidents.detail.clearForDuty' | translate }}</div>
+              <gl-input [label]="'exposureIncidents.detail.clearedBy' | translate" [(ngModel)]="clearedByInput" [ngModelOptions]="{ standalone: true }" />
             </section>
           }
 
           @if (i.status === 'UnderManagement' && i.clearedAt) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Close Incident</div>
-              <gl-input label="Closure Notes" [(ngModel)]="closureNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+              <div class="contract-form__section-title">{{ 'exposureIncidents.detail.closeIncident' | translate }}</div>
+              <gl-input
+                [label]="'exposureIncidents.detail.closureNotes' | translate"
+                [(ngModel)]="closureNotesInput"
+                [ngModelOptions]="{ standalone: true }"
+                [placeholder]="'exposureIncidents.optionalPlaceholder' | translate"
+              />
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Details</div>
-            <p>Type: {{ i.exposureType }} &middot; Date/Time: {{ i.incidentDateTime }}</p>
+            <div class="contract-form__section-title">{{ 'exposureIncidents.detail.details' | translate }}</div>
+            <p>{{ 'common.type' | translate }}: {{ exposureTypeLabel(i.exposureType) }} &middot; {{ 'exposureIncidents.detail.dateTime' | translate }}: {{ i.incidentDateTime }}</p>
             <p>{{ i.description }}</p>
-            @if (i.sourceDetails) { <p>Source: {{ i.sourceDetails }}</p> }
-            <p>Immediate Action: {{ i.immediateActionTaken }}</p>
-            @if (i.assessmentNotes) { <p>Assessment: {{ i.assessmentNotes }}</p> }
-            @if (i.prophylaxisGiven) { <p>Prophylaxis: {{ i.prophylaxisDetails }}</p> }
+            @if (i.sourceDetails) { <p>{{ 'exposureIncidents.detail.source' | translate }}: {{ i.sourceDetails }}</p> }
+            <p>{{ 'exposureIncidents.detail.immediateAction' | translate }}: {{ i.immediateActionTaken }}</p>
+            @if (i.assessmentNotes) { <p>{{ 'exposureIncidents.detail.assessment' | translate }}: {{ i.assessmentNotes }}</p> }
+            @if (i.prophylaxisGiven) { <p>{{ 'exposureIncidents.detail.prophylaxis' | translate }}: {{ i.prophylaxisDetails }}</p> }
             @if (i.workRestrictionApplied) {
-              <p>Work Restriction: {{ i.workRestrictionDetails }} ({{ i.workRestrictionStartDate }} – {{ i.workRestrictionEndDate ?? 'ongoing' }})</p>
+              <p>
+                {{ 'exposureIncidents.detail.workRestriction' | translate }}: {{ i.workRestrictionDetails }}
+                ({{ i.workRestrictionStartDate }} – {{ i.workRestrictionEndDate ?? ('exposureIncidents.detail.ongoing' | translate) }})
+              </p>
             }
-            @if (i.clearedAt) { <p>Cleared by {{ i.clearedBy }} on {{ i.clearedAt.substring(0, 10) }}</p> }
-            @if (i.closureNotes) { <p>Closure Notes: {{ i.closureNotes }}</p> }
+            @if (i.clearedAt) {
+              <p>
+                {{ 'exposureIncidents.detail.clearedByLabel' | translate }} {{ i.clearedBy }} {{ 'exposureIncidents.detail.onLabel' | translate }}
+                {{ i.clearedAt.substring(0, 10) }}
+              </p>
+            }
+            @if (i.closureNotes) { <p>{{ 'exposureIncidents.detail.closureNotes' | translate }}: {{ i.closureNotes }}</p> }
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Add Follow-up Test</div>
+            <div class="contract-form__section-title">{{ 'exposureIncidents.detail.addFollowUpTest' | translate }}</div>
             <div class="contract-form__row">
-              <gl-input label="Test Type" [(ngModel)]="newTestTypeInput" [ngModelOptions]="{ standalone: true }" />
-              <gl-input type="date" label="Test Date" [(ngModel)]="newTestDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-              <gl-input label="Notes" [(ngModel)]="newTestNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+              <gl-input [label]="'exposureIncidents.detail.testType' | translate" [(ngModel)]="newTestTypeInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input
+                type="date"
+                [label]="'exposureIncidents.detail.testDate' | translate"
+                [(ngModel)]="newTestDateInput"
+                [ngModelOptions]="{ standalone: true }"
+                placeholder="YYYY-MM-DD"
+              />
+              <gl-input
+                [label]="'exposureIncidents.detail.notes' | translate"
+                [(ngModel)]="newTestNotesInput"
+                [ngModelOptions]="{ standalone: true }"
+                [placeholder]="'exposureIncidents.optionalPlaceholder' | translate"
+              />
             </div>
             <div class="master-data-page__form-actions">
-              <gl-button [loading]="addingTest()" [disabled]="!newTestTypeInput || !newTestDateInput" (pressed)="addFollowUpTest(i)">Add Test</gl-button>
+              <gl-button [loading]="addingTest()" [disabled]="!newTestTypeInput || !newTestDateInput" (pressed)="addFollowUpTest(i)">
+                {{ 'exposureIncidents.detail.addTest' | translate }}
+              </gl-button>
             </div>
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Follow-up Tests</div>
+            <div class="contract-form__section-title">{{ 'exposureIncidents.detail.followUpTests' | translate }}</div>
             <p-table [value]="followUpTests()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Type</th>
-                  <th>Date</th>
-                  <th>Result</th>
-                  <th class="master-data-page__actions-col">Actions</th>
+                  <th>{{ 'exposureIncidents.detail.columnType' | translate }}</th>
+                  <th>{{ 'exposureIncidents.detail.columnDate' | translate }}</th>
+                  <th>{{ 'exposureIncidents.detail.columnResult' | translate }}</th>
+                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-t>
@@ -136,18 +185,18 @@ import { ExposureIncidentService } from './exposure-incidents.service';
                   <td class="master-data-page__actions-col">
                     @if (recordingResultId() === t.id) {
                       <div class="contract-form__row">
-                        <gl-input label="Result" [(ngModel)]="resultInput" [ngModelOptions]="{ standalone: true }" />
-                        <gl-button [loading]="savingResult()" [disabled]="!resultInput" (pressed)="recordResult(t)">Save</gl-button>
-                        <gl-button variant="secondary" (pressed)="cancelRecordResult()">Cancel</gl-button>
+                        <gl-input [label]="'exposureIncidents.detail.result' | translate" [(ngModel)]="resultInput" [ngModelOptions]="{ standalone: true }" />
+                        <gl-button [loading]="savingResult()" [disabled]="!resultInput" (pressed)="recordResult(t)">{{ 'common.save' | translate }}</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRecordResult()">{{ 'common.cancel' | translate }}</gl-button>
                       </div>
                     } @else if (!t.result) {
-                      <gl-button variant="ghost" (pressed)="startRecordResult(t)">Record Result</gl-button>
+                      <gl-button variant="ghost" (pressed)="startRecordResult(t)">{{ 'exposureIncidents.detail.recordResult' | translate }}</gl-button>
                     }
                   </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="4" class="privilege-detail__empty">No follow-up tests yet.</td></tr>
+                <tr><td colspan="4" class="privilege-detail__empty">{{ 'exposureIncidents.detail.noFollowUpTests' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -161,6 +210,7 @@ export class ExposureIncidentDetailPage {
   private readonly incidentService = inject(ExposureIncidentService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
 
   protected readonly incident = signal<ExposureIncident | null>(null);
   protected readonly followUpTests = signal<ExposureFollowUpTest[]>([]);
@@ -195,6 +245,16 @@ export class ExposureIncidentDetailPage {
     });
   }
 
+  protected exposureTypeLabel(typeName: string): string {
+    const match = EXPOSURE_TYPES.find((t) => t.name === typeName);
+    return match ? this.translate.instant(`exposureIncidents.types.${match.translationKey}`) : typeName;
+  }
+
+  protected statusLabel(status: string): string {
+    const match = EXPOSURE_INCIDENT_STATUSES.find((s) => s.name === status);
+    return match ? this.translate.instant(`exposureIncidents.statuses.${match.translationKey}`) : status;
+  }
+
   private load(): void {
     this.assessmentNotesInput = '';
     this.prophylaxisGivenInput = false;
@@ -209,17 +269,17 @@ export class ExposureIncidentDetailPage {
     this.incidentService.listFollowUpTests(this.incidentId).subscribe((tests) => this.followUpTests.set([...tests]));
   }
 
-  private runLifecycleAction(request$: Observable<void>, successMessage: string): void {
+  private runLifecycleAction(request$: Observable<void>, successMessageKey: string): void {
     this.actionLoading.set(true);
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(successMessage);
+        this.toastService.success(this.translate.instant(successMessageKey));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('exposureIncidents.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -228,7 +288,7 @@ export class ExposureIncidentDetailPage {
   protected assess(i: ExposureIncident): void {
     this.runLifecycleAction(
       this.incidentService.assess(i.id, this.assessmentNotesInput || null, this.prophylaxisGivenInput, this.prophylaxisGivenInput ? this.prophylaxisDetailsInput || null : null),
-      'Assessment recorded.',
+      'exposureIncidents.toast.assessed',
     );
   }
 
@@ -239,12 +299,12 @@ export class ExposureIncidentDetailPage {
 
     this.runLifecycleAction(
       this.incidentService.applyWorkRestriction(i.id, this.restrictionDetailsInput, this.restrictionStartDateInput, this.restrictionEndDateInput || null),
-      'Work restriction applied.',
+      'exposureIncidents.toast.workRestrictionApplied',
     );
   }
 
   protected liftWorkRestriction(i: ExposureIncident): void {
-    this.runLifecycleAction(this.incidentService.liftWorkRestriction(i.id), 'Work restriction lifted.');
+    this.runLifecycleAction(this.incidentService.liftWorkRestriction(i.id), 'exposureIncidents.toast.workRestrictionLifted');
   }
 
   protected clear(i: ExposureIncident): void {
@@ -252,11 +312,11 @@ export class ExposureIncidentDetailPage {
       return;
     }
 
-    this.runLifecycleAction(this.incidentService.clear(i.id, this.clearedByInput), 'Cleared for duty.');
+    this.runLifecycleAction(this.incidentService.clear(i.id, this.clearedByInput), 'exposureIncidents.toast.clearedForDuty');
   }
 
   protected close(i: ExposureIncident): void {
-    this.runLifecycleAction(this.incidentService.close(i.id, this.closureNotesInput || null), 'Incident closed.');
+    this.runLifecycleAction(this.incidentService.close(i.id, this.closureNotesInput || null), 'exposureIncidents.toast.closed');
   }
 
   protected addFollowUpTest(i: ExposureIncident): void {
@@ -268,7 +328,7 @@ export class ExposureIncidentDetailPage {
 
     this.incidentService.addFollowUpTest(i.id, this.newTestTypeInput, this.newTestDateInput, this.newTestNotesInput || null).subscribe({
       next: () => {
-        this.toastService.success('Follow-up test added.');
+        this.toastService.success(this.translate.instant('exposureIncidents.toast.testAdded'));
         this.addingTest.set(false);
         this.newTestTypeInput = '';
         this.newTestDateInput = '';
@@ -276,7 +336,7 @@ export class ExposureIncidentDetailPage {
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to add follow-up test.');
+        this.toastService.error(this.translate.instant('exposureIncidents.toast.testAddFailed'));
         this.addingTest.set(false);
       },
     });
@@ -300,13 +360,13 @@ export class ExposureIncidentDetailPage {
 
     this.incidentService.recordFollowUpTestResult(test.id, this.resultInput).subscribe({
       next: () => {
-        this.toastService.success('Result recorded.');
+        this.toastService.success(this.translate.instant('exposureIncidents.toast.resultRecorded'));
         this.savingResult.set(false);
         this.recordingResultId.set(null);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to record result.');
+        this.toastService.error(this.translate.instant('exposureIncidents.toast.resultRecordFailed'));
         this.savingResult.set(false);
       },
     });

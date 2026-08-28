@@ -1,15 +1,23 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService, type AppError } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { COMMITTEE_DECISION_OUTCOMES, CommitteeDecision, CommitteeMeetingDetail, CommitteeMember } from './committee.models';
+import {
+  COMMITTEE_DECISION_OUTCOMES,
+  COMMITTEE_MEETING_STATUSES,
+  COMMITTEE_MEMBER_ROLES,
+  CommitteeDecision,
+  CommitteeMeetingDetail,
+  CommitteeMember,
+} from './committee.models';
 import { CommitteeService } from './committee.service';
 
 @Component({
   selector: 'his-hr-committee-meeting-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,29 +30,30 @@ import { CommitteeService } from './committee.service';
 
           <div class="contract-form__status-bar">
             <span>
-              Status: <strong>{{ d.meeting.status }}</strong> &middot;
-              Attendance: <strong>{{ d.meeting.attendeeCount }} of {{ d.meeting.quorumRequired }}</strong> required —
+              {{ 'common.status' | translate }}: <strong>{{ meetingStatusLabel(d.meeting.status) }}</strong> &middot;
+              {{ 'committees.meetingDetail.attendance' | translate }}:
+              <strong>{{ d.meeting.attendeeCount }} {{ 'committees.meetingDetail.of' | translate }} {{ d.meeting.quorumRequired }}</strong>
+              {{ 'committees.meetingDetail.required' | translate }} —
               <strong [style.color]="d.meeting.isQuorumMet ? 'var(--gl-color-success)' : 'var(--gl-color-danger)'">
-                {{ d.meeting.isQuorumMet ? 'Quorum met' : 'Quorum not met' }}
+                {{ (d.meeting.isQuorumMet ? 'committees.meetingDetail.quorumMetFull' : 'committees.meetingDetail.quorumNotMetFull') | translate }}
               </strong>
             </span>
             <div class="contract-form__status-actions">
               @if (d.meeting.status === 'Scheduled') {
-                <gl-button [loading]="actionLoading()" (pressed)="hold()">Mark Held</gl-button>
-                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="cancel()">Cancel Meeting</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="hold()">{{ 'committees.meetingDetail.markHeld' | translate }}</gl-button>
+                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="cancel()">{{ 'committees.meetingDetail.cancelMeeting' | translate }}</gl-button>
               }
             </div>
           </div>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Record Attendance</div>
+            <div class="contract-form__section-title">{{ 'committees.meetingDetail.recordAttendanceTitle' | translate }}</div>
             <p class="privilege-detail__empty">
-              Check every committee member who actually attended, then submit. Already-recorded attendees cannot be
-              unchecked here (attendance is additive).
+              {{ 'committees.meetingDetail.recordAttendanceHint' | translate }}
             </p>
 
             @if (members().length === 0) {
-              <p class="privilege-detail__empty">This committee has no active members to record attendance for.</p>
+              <p class="privilege-detail__empty">{{ 'committees.meetingDetail.noMembers' | translate }}</p>
             } @else {
               <div class="privilege-detail__list">
                 @for (m of members(); track m.id) {
@@ -55,7 +64,7 @@ import { CommitteeService } from './committee.service';
                       [disabled]="isAlreadyRecorded(m.employeeId)"
                       (change)="toggleAttendee(m.employeeId)"
                     />
-                    {{ m.employeeName }} ({{ m.role }}) @if (isAlreadyRecorded(m.employeeId)) { — recorded }
+                    {{ m.employeeName }} ({{ memberRoleLabel(m.role) }}) @if (isAlreadyRecorded(m.employeeId)) { — {{ 'committees.meetingDetail.recorded' | translate }} }
                   </label>
                 }
               </div>
@@ -63,35 +72,45 @@ import { CommitteeService } from './committee.service';
 
             <div class="master-data-page__form-actions">
               <gl-button [loading]="recordingAttendance()" [disabled]="d.meeting.status === 'Cancelled'" (pressed)="recordAttendance()">
-                Record Attendance
+                {{ 'committees.meetingDetail.recordAttendanceButton' | translate }}
               </gl-button>
             </div>
           </section>
 
           @if (d.meeting.status === 'Held') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Record Decision</div>
+              <div class="contract-form__section-title">{{ 'committees.meetingDetail.recordDecisionTitle' | translate }}</div>
 
               <div class="contract-form__row">
-                <gl-input label="Case Reference Type" [(ngModel)]="caseReferenceTypeInput" [ngModelOptions]="{ standalone: true }" placeholder="e.g. PrivilegeRequest" />
-                <gl-input label="Case Reference ID" [(ngModel)]="caseReferenceIdInput" [ngModelOptions]="{ standalone: true }" placeholder="GUID" />
+                <gl-input
+                  [label]="'committees.meetingDetail.caseReferenceType' | translate"
+                  [(ngModel)]="caseReferenceTypeInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'committees.meetingDetail.caseReferenceTypePlaceholder' | translate"
+                />
+                <gl-input
+                  [label]="'committees.meetingDetail.caseReferenceId' | translate"
+                  [(ngModel)]="caseReferenceIdInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'committees.meetingDetail.caseReferenceIdPlaceholder' | translate"
+                />
               </div>
-              <gl-input label="Decision Summary" [(ngModel)]="decisionSummaryInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [label]="'committees.meetingDetail.decisionSummary' | translate" [(ngModel)]="decisionSummaryInput" [ngModelOptions]="{ standalone: true }" />
               <div class="contract-form__row">
                 <label class="master-data-page__field">
-                  Outcome
+                  {{ 'committees.meetingDetail.outcome' | translate }}
                   <select class="master-data-page__select" [(ngModel)]="decisionOutcomeInput" [ngModelOptions]="{ standalone: true }">
-                    @for (o of decisionOutcomes; track o.value) {
+                    @for (o of decisionOutcomeOptions(); track o.value) {
                       <option [ngValue]="o.value">{{ o.label }}</option>
                     }
                   </select>
                 </label>
                 <label class="master-data-page__field">
-                  Recorded By <span aria-hidden="true">*</span>
+                  {{ 'committees.meetingDetail.recordedBy' | translate }} <span aria-hidden="true">*</span>
                   <select class="master-data-page__select" [(ngModel)]="recordedByEmployeeIdInput" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select member...</option>
+                    <option [ngValue]="null">{{ 'committees.meetingDetail.selectMember' | translate }}</option>
                     @for (m of members(); track m.id) {
-                      <option [ngValue]="m.employeeId">{{ m.employeeName }} ({{ m.role }})</option>
+                      <option [ngValue]="m.employeeId">{{ m.employeeName }} ({{ memberRoleLabel(m.role) }})</option>
                     }
                   </select>
                 </label>
@@ -103,27 +122,27 @@ import { CommitteeService } from './committee.service';
                   [disabled]="!caseReferenceTypeInput || !caseReferenceIdInput || !decisionSummaryInput || !recordedByEmployeeIdInput"
                   (pressed)="recordDecision()"
                 >
-                  Record Decision
+                  {{ 'committees.meetingDetail.recordDecisionButton' | translate }}
                 </gl-button>
               </div>
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Decisions Recorded</div>
+            <div class="contract-form__section-title">{{ 'committees.meetingDetail.decisionsRecordedTitle' | translate }}</div>
 
             @if (decisions().length === 0) {
-              <p class="privilege-detail__empty">No decisions recorded for this meeting yet.</p>
+              <p class="privilege-detail__empty">{{ 'committees.meetingDetail.noDecisions' | translate }}</p>
             } @else {
               <div class="privilege-detail__list">
                 @for (dec of decisions(); track dec.id) {
                   <div class="privilege-detail__item">
                     <div class="privilege-detail__item-header">
-                      <span><strong>{{ dec.decisionOutcome }}</strong> — {{ dec.caseReferenceType }} ({{ dec.caseReferenceId }})</span>
+                      <span><strong>{{ decisionOutcomeLabel(dec.decisionOutcome) }}</strong> — {{ dec.caseReferenceType }} ({{ dec.caseReferenceId }})</span>
                       <span>{{ dec.decidedAt.substring(0, 10) }}</span>
                     </div>
                     <span>{{ dec.decisionSummary }}</span>
-                    <span class="privilege-detail__empty">Recorded by {{ dec.recordedByEmployeeName }}</span>
+                    <span class="privilege-detail__empty">{{ 'committees.meetingDetail.recordedByPrefix' | translate }} {{ dec.recordedByEmployeeName }}</span>
                   </div>
                 }
               </div>
@@ -139,8 +158,12 @@ export class CommitteeMeetingDetailPage {
   private readonly committeeService = inject(CommitteeService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly decisionOutcomes = COMMITTEE_DECISION_OUTCOMES;
+  protected readonly decisionOutcomeOptions = computed(() => {
+    this.translate.currentLang();
+    return COMMITTEE_DECISION_OUTCOMES.map((o) => ({ value: o.value, label: this.translate.instant(`committees.decisionOutcomes.${o.translationKey}`) }));
+  });
   protected readonly detail = signal<CommitteeMeetingDetail | null>(null);
   protected readonly members = signal<CommitteeMember[]>([]);
   protected readonly decisions = signal<CommitteeDecision[]>([]);
@@ -215,7 +238,7 @@ export class CommitteeMeetingDetailPage {
 
     this.committeeService.holdMeeting(this.meetingId).subscribe({
       next: () => {
-        this.toastService.success('Meeting marked held.');
+        this.toastService.success(this.translate.instant('committees.toast.meetingHeld'));
         this.actionLoading.set(false);
         this.load();
       },
@@ -231,7 +254,7 @@ export class CommitteeMeetingDetailPage {
 
     this.committeeService.cancelMeeting(this.meetingId).subscribe({
       next: () => {
-        this.toastService.success('Meeting cancelled.');
+        this.toastService.success(this.translate.instant('committees.toast.meetingCancelled'));
         this.actionLoading.set(false);
         this.load();
       },
@@ -247,7 +270,7 @@ export class CommitteeMeetingDetailPage {
 
     this.committeeService.recordAttendance(this.meetingId, [...this.selectedAttendeeIds]).subscribe({
       next: () => {
-        this.toastService.success('Attendance recorded.');
+        this.toastService.success(this.translate.instant('committees.toast.attendanceRecorded'));
         this.recordingAttendance.set(false);
         this.load();
       },
@@ -279,7 +302,7 @@ export class CommitteeMeetingDetailPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Decision recorded.');
+          this.toastService.success(this.translate.instant('committees.toast.decisionRecorded'));
           this.recordingDecision.set(false);
           this.caseReferenceTypeInput = '';
           this.caseReferenceIdInput = '';
@@ -296,5 +319,20 @@ export class CommitteeMeetingDetailPage {
           this.recordingDecision.set(false);
         },
       });
+  }
+
+  protected memberRoleLabel(name: string): string {
+    const role = COMMITTEE_MEMBER_ROLES.find((r) => r.name === name);
+    return role ? this.translate.instant(`committees.memberRoles.${role.translationKey}`) : name;
+  }
+
+  protected meetingStatusLabel(name: string): string {
+    const status = COMMITTEE_MEETING_STATUSES.find((s) => s.name === name);
+    return status ? this.translate.instant(`committees.meetingStatuses.${status.translationKey}`) : name;
+  }
+
+  protected decisionOutcomeLabel(name: string): string {
+    const outcome = COMMITTEE_DECISION_OUTCOMES.find((o) => o.name === name);
+    return outcome ? this.translate.instant(`committees.decisionOutcomes.${outcome.translationKey}`) : name;
   }
 }

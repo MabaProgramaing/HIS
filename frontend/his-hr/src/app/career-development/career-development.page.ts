@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableModule } from 'primeng/table';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -9,13 +10,13 @@ import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { Position } from '../positions/position.models';
 import { PositionService } from '../positions/position.service';
-import { CareerDevelopmentPlan } from './career-development.models';
+import { CAREER_DEVELOPMENT_PLAN_STATUSES, CareerDevelopmentPlan } from './career-development.models';
 import { CareerDevelopmentService } from './career-development.service';
 
 @Component({
   selector: 'his-hr-career-development-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, TableModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, TableModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,72 +24,72 @@ import { CareerDevelopmentService } from './career-development.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Career Development</h1>
+        <h1>{{ 'careerDevelopment.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Development Plan</h2>
+            <h2 class="master-data-page__card-title">{{ 'careerDevelopment.list.newPlanTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="career-employee-id">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'careerDevelopment.list.employee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="career-employee-id"
                   formControlName="employeeId"
                   [options]="employeeOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select employee..."
+                  [placeholder]="'careerDevelopment.list.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
-              <gl-input label="Career Goal" formControlName="careerGoal" [required]="true" />
+              <gl-input [label]="'careerDevelopment.list.careerGoal' | translate" formControlName="careerGoal" [required]="true" />
 
               <label class="master-data-page__field" for="career-target-position-id">
-                Target Position (optional)
+                {{ 'careerDevelopment.list.targetPositionOptional' | translate }}
                 <p-select
                   inputId="career-target-position-id"
                   formControlName="targetPositionId"
                   [options]="positionOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="— (none)"
+                  [placeholder]="'careerDevelopment.list.noneOption' | translate"
                   [showClear]="true"
                   [filter]="true"
                   fluid
                 />
               </label>
 
-              <gl-input label="Notes" formControlName="notes" placeholder="optional" />
+              <gl-input [label]="'careerDevelopment.list.notes' | translate" formControlName="notes" [placeholder]="'careerDevelopment.list.optionalPlaceholder' | translate" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Plan</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'careerDevelopment.list.createPlan' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Plans</h2>
+            <h2 class="master-data-page__card-title">{{ 'careerDevelopment.list.plansTitle' | translate }}</h2>
 
             <p-table [value]="plans()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Career Goal</th>
-                  <th>Status</th>
+                  <th>{{ 'careerDevelopment.list.employee' | translate }}</th>
+                  <th>{{ 'careerDevelopment.list.careerGoal' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-p>
                 <tr (click)="open(p)" class="master-data-page__row">
                   <td>{{ p.employeeName }}</td>
                   <td>{{ p.careerGoal }}</td>
-                  <td>{{ p.status }}</td>
+                  <td>{{ statusLabel(p.status) }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="3" class="master-data-page__empty">No development plans yet.</td></tr>
+                <tr><td colspan="3" class="master-data-page__empty">{{ 'careerDevelopment.list.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -105,6 +106,7 @@ export class CareerDevelopmentPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
@@ -124,6 +126,11 @@ export class CareerDevelopmentPage {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.positionService.list(null, null, null, null, false, 1, 200).subscribe((page) => this.positions.set([...page.items]));
     this.loadPlans();
+  }
+
+  protected statusLabel(statusName: string): string {
+    const status = CAREER_DEVELOPMENT_PLAN_STATUSES.find((s) => s.name === statusName);
+    return status ? this.translate.instant(`careerDevelopment.statuses.${status.translationKey}`) : statusName;
   }
 
   protected create(): void {
@@ -146,12 +153,12 @@ export class CareerDevelopmentPage {
       )
       .subscribe({
         next: (id) => {
-          this.toastService.success('Development plan created.');
+          this.toastService.success(this.translate.instant('careerDevelopment.toast.created'));
           this.creating.set(false);
           this.router.navigate(['/career-development', id]);
         },
         error: () => {
-          this.toastService.error('Failed to create development plan.');
+          this.toastService.error(this.translate.instant('careerDevelopment.toast.createFailed'));
           this.creating.set(false);
         },
       });

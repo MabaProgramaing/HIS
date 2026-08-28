@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -13,13 +14,13 @@ import { OrgUnit } from '../org-units/org-unit.models';
 import { OrgUnitService } from '../org-units/org-unit.service';
 import { PerformanceReviewCycle } from '../performance-review-cycles/performance-review-cycles.models';
 import { PerformanceReviewCycleService } from '../performance-review-cycles/performance-review-cycles.service';
-import { CalibrationSession } from './calibration-sessions.models';
+import { CALIBRATION_SESSION_STATUSES, CalibrationSession } from './calibration-sessions.models';
 import { CalibrationSessionService } from './calibration-sessions.service';
 
 @Component({
   selector: 'his-hr-calibration-sessions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -27,86 +28,88 @@ import { CalibrationSessionService } from './calibration-sessions.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Calibration Sessions</h1>
+        <h1>{{ 'calibrationSessions.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Calibration Session</h2>
+            <h2 class="master-data-page__card-title">{{ 'calibrationSessions.list.newSessionCardTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="calibration-cycle-id">
-                Review Cycle <span aria-hidden="true">*</span>
+                {{ 'calibrationSessions.list.reviewCycle' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="calibration-cycle-id"
                   formControlName="cycleId"
                   [options]="cycles()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="Select cycle..."
+                  [placeholder]="'calibrationSessions.list.selectCycle' | translate"
                   fluid
                 />
               </label>
 
-              <gl-input label="Name" formControlName="name" [required]="true" />
+              <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
 
               <label class="master-data-page__field" for="calibration-calibrator-id">
-                Calibrator <span aria-hidden="true">*</span>
+                {{ 'calibrationSessions.list.calibrator' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="calibration-calibrator-id"
                   formControlName="calibratorId"
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="Select calibrator..."
+                  [placeholder]="'calibrationSessions.list.selectCalibrator' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="calibration-facility-id">
-                Facility (blank = all facilities)
+                {{ 'calibrationSessions.list.facilityOptional' | translate }}
                 <p-select
                   inputId="calibration-facility-id"
                   formControlName="facilityId"
                   [options]="facilities()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="All facilities"
+                  [placeholder]="'calibrationSessions.list.allFacilities' | translate"
                   [showClear]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="calibration-org-unit-id">
-                Org Unit (blank = all org units)
+                {{ 'calibrationSessions.list.orgUnitOptional' | translate }}
                 <p-select
                   inputId="calibration-org-unit-id"
                   formControlName="orgUnitId"
                   [options]="orgUnits()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="All org units"
+                  [placeholder]="'calibrationSessions.list.allOrgUnits' | translate"
                   [showClear]="true"
                   fluid
                 />
               </label>
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Session</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">
+                  {{ 'calibrationSessions.list.createSession' | translate }}
+                </gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Sessions</h2>
+            <h2 class="master-data-page__card-title">{{ 'calibrationSessions.list.sessionsCardTitle' | translate }}</h2>
 
             <p-table [value]="sessions()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Name</th>
-                  <th>Cycle</th>
-                  <th>Calibrator</th>
-                  <th>Status</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'calibrationSessions.list.columnCycle' | translate }}</th>
+                  <th>{{ 'calibrationSessions.list.calibrator' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-s>
@@ -114,11 +117,11 @@ import { CalibrationSessionService } from './calibration-sessions.service';
                   <td>{{ s.name }}</td>
                   <td>{{ s.cycleName }}</td>
                   <td>{{ s.calibratorName }}</td>
-                  <td>{{ s.status }}</td>
+                  <td>{{ statusKey(s.status) | translate }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">No calibration sessions yet.</td></tr>
+                <tr><td colspan="4" class="master-data-page__empty">{{ 'calibrationSessions.list.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -137,6 +140,7 @@ export class CalibrationSessionsPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);
@@ -170,6 +174,11 @@ export class CalibrationSessionsPage {
     this.loadSessions();
   }
 
+  protected statusKey(status: string): string {
+    const match = CALIBRATION_SESSION_STATUSES.find((s) => s.name === status);
+    return match ? `calibrationSessions.statuses.${match.translationKey}` : status;
+  }
+
   protected create(): void {
     if (this.form.invalid) {
       return;
@@ -185,12 +194,12 @@ export class CalibrationSessionsPage {
 
     this.sessionService.create({ ...value, cycleId: value.cycleId, calibratorId: value.calibratorId }, crypto.randomUUID()).subscribe({
       next: (id) => {
-        this.toastService.success('Calibration session created.');
+        this.toastService.success(this.translate.instant('calibrationSessions.toast.created'));
         this.creating.set(false);
         this.router.navigate(['/calibration-sessions', id]);
       },
       error: () => {
-        this.toastService.error('Failed to create calibration session.');
+        this.toastService.error(this.translate.instant('calibrationSessions.toast.createFailed'));
         this.creating.set(false);
       },
     });

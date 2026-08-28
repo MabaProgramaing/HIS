@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -15,7 +16,7 @@ type MetricFormValue = Record<(typeof WORKLOAD_ASSESSMENT_METRIC_FIELDS)[number]
 @Component({
   selector: 'his-hr-workload-assessment-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,15 +24,15 @@ type MetricFormValue = Record<(typeof WORKLOAD_ASSESSMENT_METRIC_FIELDS)[number]
       </div>
 
       <div class="we-form">
-        <h1>{{ isEditMode() ? 'Edit Workload Assessment' : 'New Workload Assessment' }}</h1>
+        <h1>{{ (isEditMode() ? 'workloadAssessments.form.editTitle' : 'workloadAssessments.form.newTitle') | translate }}</h1>
 
         <form [formGroup]="form" (ngSubmit)="save()" class="we-form__card">
           @if (!isEditMode()) {
             <div class="we-form__row">
               <label class="we-form__field">
-                Facility <span class="we-form__required" aria-hidden="true">*</span>
+                {{ 'common.facility' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
                 <select class="we-form__select" formControlName="facilityId">
-                  <option [ngValue]="null">Select facility...</option>
+                  <option [ngValue]="null">{{ 'workloadAssessments.form.selectFacility' | translate }}</option>
                   @for (facility of facilities(); track facility.id) {
                     <option [ngValue]="facility.id">{{ facility.name }}</option>
                   }
@@ -39,9 +40,9 @@ type MetricFormValue = Record<(typeof WORKLOAD_ASSESSMENT_METRIC_FIELDS)[number]
               </label>
 
               <label class="we-form__field">
-                Org Unit <span class="we-form__required" aria-hidden="true">*</span>
+                {{ 'workloadAssessments.form.orgUnit' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
                 <select class="we-form__select" formControlName="orgUnitId">
-                  <option [ngValue]="null">Select org unit...</option>
+                  <option [ngValue]="null">{{ 'workloadAssessments.form.selectOrgUnit' | translate }}</option>
                   @for (unit of orgUnits(); track unit.id) {
                     <option [ngValue]="unit.id">{{ unit.name }}</option>
                   }
@@ -50,26 +51,26 @@ type MetricFormValue = Record<(typeof WORKLOAD_ASSESSMENT_METRIC_FIELDS)[number]
             </div>
 
             <div class="we-form__row">
-              <gl-input type="date" label="Period Start" formControlName="periodStart" [required]="true" placeholder="YYYY-MM-DD" />
-              <gl-input type="date" label="Period End" formControlName="periodEnd" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" [label]="'workloadAssessments.form.periodStart' | translate" formControlName="periodStart" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" [label]="'workloadAssessments.form.periodEnd' | translate" formControlName="periodEnd" [required]="true" placeholder="YYYY-MM-DD" />
             </div>
           }
 
-          <p class="we-form__hint">Fill in only the metrics relevant to this org unit -- the rest can stay blank.</p>
+          <p class="we-form__hint">{{ 'workloadAssessments.form.hint' | translate }}</p>
 
           <div class="we-form__row">
-            @for (field of metricFields; track field.key) {
+            @for (field of metricFields(); track field.key) {
               <gl-input [label]="field.label" [formControlName]="field.key" type="number" />
             }
           </div>
 
           <div class="we-form__row">
-            <gl-input label="Notes" formControlName="notes" placeholder="optional" />
+            <gl-input [label]="'workloadAssessments.form.notes' | translate" formControlName="notes" placeholder="optional" />
           </div>
 
           <div class="we-form__actions">
-            <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
+            <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
+            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -85,8 +86,12 @@ export class WorkloadAssessmentFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly metricFields = WORKLOAD_ASSESSMENT_METRIC_FIELDS;
+  protected readonly metricFields = computed(() => {
+    this.translate.currentLang();
+    return WORKLOAD_ASSESSMENT_METRIC_FIELDS.map((f) => ({ key: f.key, label: this.translate.instant(`workloadAssessments.metricFields.${f.translationKey}`) }));
+  });
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -197,11 +202,11 @@ export class WorkloadAssessmentFormPage {
         })
         .subscribe({
           next: () => {
-            this.toastService.success('Assessment updated.');
+            this.toastService.success(this.translate.instant('workloadAssessments.toast.updated'));
             this.router.navigate(['/workload-assessments']);
           },
           error: () => {
-            this.toastService.error('Failed to save assessment.');
+            this.toastService.error(this.translate.instant('workloadAssessments.toast.saveFailed'));
             this.saving.set(false);
           },
         });
@@ -225,11 +230,11 @@ export class WorkloadAssessmentFormPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Assessment created.');
+          this.toastService.success(this.translate.instant('workloadAssessments.toast.created'));
           this.router.navigate(['/workload-assessments']);
         },
         error: () => {
-          this.toastService.error('Failed to save assessment.');
+          this.toastService.error(this.translate.instant('workloadAssessments.toast.saveFailed'));
           this.saving.set(false);
         },
       });

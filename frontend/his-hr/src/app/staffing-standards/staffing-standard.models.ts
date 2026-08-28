@@ -1,16 +1,17 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.WorkloadMetricType enum member exactly -- the API sends/receives it as an integer (no string converter is configured). */
+/** `name` must match the GreenLand.Domain.Entities.Hr.WorkloadMetricType enum member exactly -- the API sends/receives it as an integer (no string converter is configured).
+ * `translationKey` maps to `staffingStandards.metricTypes.*` in the i18n catalogs. */
 export const WORKLOAD_METRIC_TYPES = [
-  { value: 1, name: 'PatientVolume', label: 'Patient Volume' },
-  { value: 2, name: 'BedOccupancy', label: 'Bed Occupancy' },
-  { value: 3, name: 'Admissions', label: 'Admissions' },
-  { value: 4, name: 'ErVisits', label: 'ER Visits' },
-  { value: 5, name: 'Surgeries', label: 'Surgeries' },
-  { value: 6, name: 'Procedures', label: 'Procedures' },
-  { value: 7, name: 'LabTests', label: 'Lab Tests' },
-  { value: 8, name: 'ImagingStudies', label: 'Imaging Studies' },
-  { value: 9, name: 'NursingHours', label: 'Nursing Hours' },
-  { value: 10, name: 'PatientAcuity', label: 'Patient Acuity' },
-  { value: 11, name: 'ServiceDemand', label: 'Service Demand' },
+  { value: 1, name: 'PatientVolume', translationKey: 'patientVolume' },
+  { value: 2, name: 'BedOccupancy', translationKey: 'bedOccupancy' },
+  { value: 3, name: 'Admissions', translationKey: 'admissions' },
+  { value: 4, name: 'ErVisits', translationKey: 'erVisits' },
+  { value: 5, name: 'Surgeries', translationKey: 'surgeries' },
+  { value: 6, name: 'Procedures', translationKey: 'procedures' },
+  { value: 7, name: 'LabTests', translationKey: 'labTests' },
+  { value: 8, name: 'ImagingStudies', translationKey: 'imagingStudies' },
+  { value: 9, name: 'NursingHours', translationKey: 'nursingHours' },
+  { value: 10, name: 'PatientAcuity', translationKey: 'patientAcuity' },
+  { value: 11, name: 'ServiceDemand', translationKey: 'serviceDemand' },
 ] as const;
 
 export interface StaffingStandard {

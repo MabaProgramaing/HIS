@@ -1,13 +1,23 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.BenefitPlanType enum member exactly -- the API returns PlanType.ToString().
+ * `translationKey` maps to `benefits.planTypes.*` in the i18n catalogs. */
 export const BENEFIT_PLAN_TYPES = [
-  { value: 0, label: 'Transportation' },
-  { value: 1, label: 'Housing' },
-  { value: 2, label: 'Meals' },
-  { value: 3, label: 'Mobile' },
-  { value: 4, label: 'Education' },
-  { value: 5, label: 'Employee Discount' },
-  { value: 6, label: 'Wellness' },
-  { value: 7, label: 'Retirement' },
-  { value: 8, label: 'Pension' },
+  { value: 0, name: 'Transportation', translationKey: 'transportation' },
+  { value: 1, name: 'Housing', translationKey: 'housing' },
+  { value: 2, name: 'Meals', translationKey: 'meals' },
+  { value: 3, name: 'Mobile', translationKey: 'mobile' },
+  { value: 4, name: 'Education', translationKey: 'education' },
+  { value: 5, name: 'EmployeeDiscount', translationKey: 'employeeDiscount' },
+  { value: 6, name: 'Wellness', translationKey: 'wellness' },
+  { value: 7, name: 'Retirement', translationKey: 'retirement' },
+  { value: 8, name: 'Pension', translationKey: 'pension' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.BenefitEnrollmentStatus enum member exactly -- the API returns Status.ToString().
+ * `translationKey` maps to `benefits.enrollmentStatuses.*` in the i18n catalogs. */
+export const BENEFIT_ENROLLMENT_STATUSES = [
+  { name: 'Active', translationKey: 'active' },
+  { name: 'Terminated', translationKey: 'terminated' },
+  { name: 'Cancelled', translationKey: 'cancelled' },
 ] as const;
 
 export interface BenefitPlan {

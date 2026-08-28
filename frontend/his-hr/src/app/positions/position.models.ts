@@ -1,10 +1,20 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.PositionEmploymentType enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.PositionEmploymentType enum member exactly.
+ * `translationKey` maps to `positions.employmentTypes.*` in the i18n catalogs. */
 export const POSITION_EMPLOYMENT_TYPES = [
-  { value: 1, name: 'FullTime', label: 'Full-Time' },
-  { value: 2, name: 'PartTime', label: 'Part-Time' },
-  { value: 3, name: 'Contract', label: 'Contract' },
-  { value: 4, name: 'Temporary', label: 'Temporary' },
-  { value: 5, name: 'PerDiem', label: 'Per Diem' },
+  { value: 1, name: 'FullTime', translationKey: 'fullTime' },
+  { value: 2, name: 'PartTime', translationKey: 'partTime' },
+  { value: 3, name: 'Contract', translationKey: 'contract' },
+  { value: 4, name: 'Temporary', translationKey: 'temporary' },
+  { value: 5, name: 'PerDiem', translationKey: 'perDiem' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.PositionStatus enum member exactly -- the API returns Status.ToString().
+ * `translationKey` maps to `positions.statuses.*` in the i18n catalogs. */
+export const POSITION_STATUSES = [
+  { name: 'Vacant', translationKey: 'vacant' },
+  { name: 'Filled', translationKey: 'filled' },
+  { name: 'Frozen', translationKey: 'frozen' },
+  { name: 'Abolished', translationKey: 'abolished' },
 ] as const;
 
 export interface Position {

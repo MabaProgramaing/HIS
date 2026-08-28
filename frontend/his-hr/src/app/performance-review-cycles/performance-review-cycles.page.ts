@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PerformanceReviewCycle } from './performance-review-cycles.models';
 import { PerformanceReviewCycleService } from './performance-review-cycles.service';
@@ -15,7 +16,7 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
 @Component({
   selector: 'his-hr-performance-review-cycles-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,45 +24,45 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
       </div>
 
       <div class="master-data-page">
-        <h1>Performance Review Cycles</h1>
+        <h1>{{ 'performanceReviewCycles.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Review Cycle</h2>
+            <h2 class="master-data-page__card-title">{{ 'performanceReviewCycles.list.newCycle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. 2026 Annual Cycle" />
+              <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" placeholder="e.g. 2026 Annual Cycle" />
               <div class="eval-page__row">
-                <gl-input type="date" label="Start Date" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
-                <gl-input type="date" label="End Date" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" [label]="'performanceReviewCycles.list.startDate' | translate" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" [label]="'performanceReviewCycles.list.endDate' | translate" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
               <div class="eval-page__row">
-                <gl-input label="Goals Weight" type="number" formControlName="goalsWeight" [required]="true" />
-                <gl-input label="Competencies Weight" type="number" formControlName="competenciesWeight" [required]="true" />
+                <gl-input [label]="'performanceReviewCycles.goalsWeight' | translate" type="number" formControlName="goalsWeight" [required]="true" />
+                <gl-input [label]="'performanceReviewCycles.competenciesWeight' | translate" type="number" formControlName="competenciesWeight" [required]="true" />
               </div>
               <div class="eval-page__row">
-                <gl-input label="Behavior Weight" type="number" formControlName="behaviorWeight" [required]="true" />
-                <gl-input label="Attendance Weight" type="number" formControlName="attendanceWeight" [required]="true" />
+                <gl-input [label]="'performanceReviewCycles.behaviorWeight' | translate" type="number" formControlName="behaviorWeight" [required]="true" />
+                <gl-input [label]="'performanceReviewCycles.attendanceWeight' | translate" type="number" formControlName="attendanceWeight" [required]="true" />
               </div>
               @if (form.errors?.['weightsSumTo100']) {
-                <p class="master-data-page__empty">The four weights must sum to exactly 100.</p>
+                <p class="master-data-page__empty">{{ 'performanceReviewCycles.weightsSumError' | translate }}</p>
               }
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Cycle</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'performanceReviewCycles.list.createCycle' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Cycles</h2>
+            <h2 class="master-data-page__card-title">{{ 'performanceReviewCycles.list.sectionCycles' | translate }}</h2>
 
             <p-table [value]="cycles()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Name</th>
-                  <th>Period</th>
-                  <th>Weights (G/C/B/A)</th>
-                  <th>Status</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'performanceReviewCycles.list.period' | translate }}</th>
+                  <th>{{ 'performanceReviewCycles.list.weightsColumnHeader' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-c>
@@ -69,11 +70,11 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
                   <td>{{ c.name }}</td>
                   <td>{{ c.startDate }} – {{ c.endDate }}</td>
                   <td>{{ c.goalsWeight }} / {{ c.competenciesWeight }} / {{ c.behaviorWeight }} / {{ c.attendanceWeight }}</td>
-                  <td>{{ c.status }}</td>
+                  <td>{{ cycleStatusLabels()[c.status] || c.status }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">No review cycles yet.</td></tr>
+                <tr><td colspan="4" class="master-data-page__empty">{{ 'performanceReviewCycles.list.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
 
@@ -81,28 +82,28 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
               <h3 class="master-data-page__card-title">{{ sc.name }}</h3>
               <div class="eval-page__actions">
                 @if (sc.status === 'Draft') {
-                  <gl-button [loading]="actionLoading()" (pressed)="activate(sc)">Activate</gl-button>
+                  <gl-button [loading]="actionLoading()" (pressed)="activate(sc)">{{ 'common.activate' | translate }}</gl-button>
                 }
                 @if (sc.status === 'Active') {
-                  <gl-button [loading]="actionLoading()" (pressed)="close(sc)">Close</gl-button>
+                  <gl-button [loading]="actionLoading()" (pressed)="close(sc)">{{ 'performanceReviewCycles.list.close' | translate }}</gl-button>
                 }
               </div>
 
               @if (sc.status === 'Draft') {
                 <form [formGroup]="weightsForm" (ngSubmit)="saveWeights(sc)" class="master-data-page__form">
                   <div class="eval-page__row">
-                    <gl-input label="Goals Weight" type="number" formControlName="goalsWeight" [required]="true" />
-                    <gl-input label="Competencies Weight" type="number" formControlName="competenciesWeight" [required]="true" />
+                    <gl-input [label]="'performanceReviewCycles.goalsWeight' | translate" type="number" formControlName="goalsWeight" [required]="true" />
+                    <gl-input [label]="'performanceReviewCycles.competenciesWeight' | translate" type="number" formControlName="competenciesWeight" [required]="true" />
                   </div>
                   <div class="eval-page__row">
-                    <gl-input label="Behavior Weight" type="number" formControlName="behaviorWeight" [required]="true" />
-                    <gl-input label="Attendance Weight" type="number" formControlName="attendanceWeight" [required]="true" />
+                    <gl-input [label]="'performanceReviewCycles.behaviorWeight' | translate" type="number" formControlName="behaviorWeight" [required]="true" />
+                    <gl-input [label]="'performanceReviewCycles.attendanceWeight' | translate" type="number" formControlName="attendanceWeight" [required]="true" />
                   </div>
                   @if (weightsForm.errors?.['weightsSumTo100']) {
-                    <p class="master-data-page__empty">The four weights must sum to exactly 100.</p>
+                    <p class="master-data-page__empty">{{ 'performanceReviewCycles.weightsSumError' | translate }}</p>
                   }
                   <div class="master-data-page__form-actions">
-                    <gl-button [loading]="savingWeights()" [disabled]="weightsForm.invalid" (pressed)="saveWeights(sc)">Save Weights</gl-button>
+                    <gl-button [loading]="savingWeights()" [disabled]="weightsForm.invalid" (pressed)="saveWeights(sc)">{{ 'performanceReviewCycles.list.saveWeights' | translate }}</gl-button>
                   </div>
                 </form>
               }
@@ -118,6 +119,16 @@ export class PerformanceReviewCyclesPage {
   private readonly cycleService = inject(PerformanceReviewCycleService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
+
+  protected readonly cycleStatusLabels = computed<Record<string, string>>(() => {
+    this.translate.currentLang();
+    return {
+      Draft: this.translate.instant('performanceReviewCycles.statuses.draft'),
+      Active: this.translate.instant('performanceReviewCycles.statuses.active'),
+      Closed: this.translate.instant('performanceReviewCycles.statuses.closed'),
+    };
+  });
 
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);
   protected readonly selectedCycle = signal<PerformanceReviewCycle | null>(null);
@@ -162,13 +173,13 @@ export class PerformanceReviewCyclesPage {
 
     this.cycleService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Review cycle created.');
+        this.toastService.success(this.translate.instant('performanceReviewCycles.toast.created'));
         this.form.reset({ goalsWeight: 40, competenciesWeight: 30, behaviorWeight: 20, attendanceWeight: 10 });
         this.creating.set(false);
         this.loadCycles();
       },
       error: () => {
-        this.toastService.error('Failed to create review cycle.');
+        this.toastService.error(this.translate.instant('performanceReviewCycles.toast.createFailed'));
         this.creating.set(false);
       },
     });
@@ -193,12 +204,12 @@ export class PerformanceReviewCyclesPage {
 
     this.cycleService.updateWeights(cycle.id, this.weightsForm.getRawValue()).subscribe({
       next: () => {
-        this.toastService.success('Weights updated.');
+        this.toastService.success(this.translate.instant('performanceReviewCycles.toast.weightsUpdated'));
         this.savingWeights.set(false);
         this.loadCycles();
       },
       error: () => {
-        this.toastService.error('Failed to update weights.');
+        this.toastService.error(this.translate.instant('performanceReviewCycles.toast.updateWeightsFailed'));
         this.savingWeights.set(false);
       },
     });
@@ -209,13 +220,13 @@ export class PerformanceReviewCyclesPage {
 
     this.cycleService.activate(cycle.id).subscribe({
       next: () => {
-        this.toastService.success('Cycle activated.');
+        this.toastService.success(this.translate.instant('performanceReviewCycles.toast.activated'));
         this.actionLoading.set(false);
         this.selectedCycle.set(null);
         this.loadCycles();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('performanceReviewCycles.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -226,13 +237,13 @@ export class PerformanceReviewCyclesPage {
 
     this.cycleService.close(cycle.id).subscribe({
       next: () => {
-        this.toastService.success('Cycle closed.');
+        this.toastService.success(this.translate.instant('performanceReviewCycles.toast.closed'));
         this.actionLoading.set(false);
         this.selectedCycle.set(null);
         this.loadCycles();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('performanceReviewCycles.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });

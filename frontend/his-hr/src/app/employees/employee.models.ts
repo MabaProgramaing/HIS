@@ -27,12 +27,14 @@ export const EMPLOYEE_TYPES = [
   { value: 19, name: 'SeasonalWorker', label: 'Seasonal Worker' },
 ] as const;
 
-/** `name` must match the GreenLand.Domain.Entities.Hr.EmploymentStatus enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.EmploymentStatus enum member exactly.
+ * `translationKey` maps to `employees.types.employmentStatuses.*` in the i18n catalogs (matching the
+ * key builder already used by employee-list.page.ts). `label` is kept for consumers not yet converted. */
 export const EMPLOYMENT_STATUSES = [
-  { value: 1, name: 'Active', label: 'Active' },
-  { value: 2, name: 'OnLeave', label: 'On Leave' },
-  { value: 3, name: 'Suspended', label: 'Suspended' },
-  { value: 4, name: 'Terminated', label: 'Terminated' },
+  { value: 1, name: 'Active', label: 'Active', translationKey: 'active' },
+  { value: 2, name: 'OnLeave', label: 'On Leave', translationKey: 'onLeave' },
+  { value: 3, name: 'Suspended', label: 'Suspended', translationKey: 'suspended' },
+  { value: 4, name: 'Terminated', label: 'Terminated', translationKey: 'terminated' },
 ] as const;
 
 export interface Employee {
@@ -156,16 +158,18 @@ export interface UpdateEmployeeContactInfoRequest {
   country: string | null;
 }
 
-/** Excludes `Promotion` (value 0) -- the backend validator rejects it on transfer; use the promote-employee endpoint instead. */
+/** Excludes `Promotion` (value 0) -- the backend validator rejects it on transfer; use the promote-employee endpoint instead.
+ * `translationKey` maps to `employees.types.transferChangeTypes.*` in the i18n catalogs. `label` is kept for backward
+ * compatibility -- this const currently has no consumers outside employee-detail.page.ts, but do not remove it without checking. */
 export const TRANSFER_CHANGE_TYPES = [
-  { value: 1, label: 'Department Transfer' },
-  { value: 2, label: 'Facility Transfer' },
-  { value: 3, label: 'Unit Transfer' },
-  { value: 4, label: 'Location Transfer' },
-  { value: 5, label: 'Temporary Assignment' },
-  { value: 6, label: 'Secondment' },
-  { value: 7, label: 'Acting Assignment' },
-  { value: 8, label: 'Functional Transfer' },
+  { value: 1, label: 'Department Transfer', translationKey: 'departmentTransfer' },
+  { value: 2, label: 'Facility Transfer', translationKey: 'facilityTransfer' },
+  { value: 3, label: 'Unit Transfer', translationKey: 'unitTransfer' },
+  { value: 4, label: 'Location Transfer', translationKey: 'locationTransfer' },
+  { value: 5, label: 'Temporary Assignment', translationKey: 'temporaryAssignment' },
+  { value: 6, label: 'Secondment', translationKey: 'secondment' },
+  { value: 7, label: 'Acting Assignment', translationKey: 'actingAssignment' },
+  { value: 8, label: 'Functional Transfer', translationKey: 'functionalTransfer' },
 ] as const;
 
 export interface TransferEmployeeRequest {

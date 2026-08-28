@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Organization } from '../organizations/organization.models';
 import { OrganizationService } from '../organizations/organization.service';
@@ -26,6 +27,7 @@ const PAGE_SIZE = 20;
     TableModule,
     TagModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -35,20 +37,20 @@ const PAGE_SIZE = 20;
 
       <div class="facility-list">
         <header class="facility-list__header">
-          <h1>Facilities</h1>
-          <gl-button routerLink="/facilities/new">+ New Facility</gl-button>
+          <h1>{{ 'facilities.list.title' | translate }}</h1>
+          <gl-button routerLink="/facilities/new">{{ 'facilities.list.new' | translate }}</gl-button>
         </header>
 
         <div class="facility-list__filters">
           <gl-input
-            label="Search"
-            placeholder="Search by code or name..."
+            [label]="'common.search' | translate"
+            [placeholder]="'facilities.list.searchPlaceholder' | translate"
             [ngModel]="search()"
             (ngModelChange)="onSearchChange($event)"
           />
 
           <label class="facility-list__field" for="facility-org-filter">
-            Organization
+            {{ 'facilities.list.organization' | translate }}
             <p-select
               inputId="facility-org-filter"
               [options]="organizationOptions()"
@@ -56,7 +58,7 @@ const PAGE_SIZE = 20;
               optionValue="value"
               [ngModel]="organizationId()"
               (ngModelChange)="onOrganizationChange($event)"
-              placeholder="All organizations"
+              [placeholder]="'facilities.list.allOrganizations' | translate"
               [showClear]="true"
               fluid
             />
@@ -66,12 +68,12 @@ const PAGE_SIZE = 20;
         <p-table [value]="facilities()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Code</th>
-              <th>Name</th>
-              <th>Organization</th>
-              <th>Type</th>
-              <th>City</th>
-              <th>Status</th>
+              <th>{{ 'common.code' | translate }}</th>
+              <th>{{ 'common.name' | translate }}</th>
+              <th>{{ 'facilities.list.organization' | translate }}</th>
+              <th>{{ 'common.type' | translate }}</th>
+              <th>{{ 'common.city' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-facility>
@@ -81,19 +83,24 @@ const PAGE_SIZE = 20;
               <td>{{ facility.organizationName }}</td>
               <td>{{ facilityTypeLabel(facility.type) }}</td>
               <td>{{ facility.city || '—' }}</td>
-              <td><p-tag [severity]="facility.isActive ? 'success' : 'secondary'" [value]="facility.isActive ? 'Active' : 'Inactive'" /></td>
+              <td>
+                <p-tag
+                  [severity]="facility.isActive ? 'success' : 'secondary'"
+                  [value]="(facility.isActive ? 'common.active' : 'common.inactive') | translate"
+                />
+              </td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="6" class="facility-list__loading">No facilities found.</td></tr>
+            <tr><td colspan="6" class="facility-list__loading">{{ 'facilities.list.noResults' | translate }}</td></tr>
           </ng-template>
         </p-table>
 
         @if (totalCount() > 0) {
           <div class="facility-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-            <span class="facility-list__pager-label">Page {{ pageNumber() }} of {{ totalPages() }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+            <span class="facility-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
           </div>
         }
       </div>
@@ -106,6 +113,7 @@ export class FacilityListPage {
   private readonly organizationService = inject(OrganizationService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly organizations = signal<Organization[]>([]);
@@ -158,7 +166,8 @@ export class FacilityListPage {
   }
 
   protected facilityTypeLabel(typeName: string): string {
-    return FACILITY_TYPES.find((t) => t.name === typeName)?.label ?? typeName;
+    const type = FACILITY_TYPES.find((t) => t.name === typeName);
+    return type ? this.translate.instant(`facilities.types.${type.translationKey}`) : typeName;
   }
 
   private load(): void {
@@ -172,7 +181,7 @@ export class FacilityListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load facilities.');
+        this.toastService.error(this.translate.instant('facilities.toast.loadFailed'));
         this.loading.set(false);
       },
     });

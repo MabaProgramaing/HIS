@@ -1,10 +1,11 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.BiometricDeviceType enum member exactly -- the API returns Type.ToString(). */
+/** `name` must match the GreenLand.Domain.Entities.Hr.BiometricDeviceType enum member exactly -- the API returns Type.ToString().
+ * `translationKey` maps to `biometricDevices.types.*` in the i18n catalogs. */
 export const DEVICE_TYPES = [
-  { value: 1, name: 'Fingerprint', label: 'Fingerprint' },
-  { value: 2, name: 'FaceRecognition', label: 'Face Recognition' },
-  { value: 3, name: 'Rfid', label: 'RFID' },
-  { value: 4, name: 'Nfc', label: 'NFC' },
-  { value: 5, name: 'AccessControlTerminal', label: 'Access Control Terminal' },
+  { value: 1, name: 'Fingerprint', translationKey: 'fingerprint' },
+  { value: 2, name: 'FaceRecognition', translationKey: 'faceRecognition' },
+  { value: 3, name: 'Rfid', translationKey: 'rfid' },
+  { value: 4, name: 'Nfc', translationKey: 'nfc' },
+  { value: 5, name: 'AccessControlTerminal', translationKey: 'accessControlTerminal' },
 ] as const;
 
 export interface BiometricDevice {

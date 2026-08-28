@@ -1,16 +1,17 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.LetterType enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.LetterType enum member exactly -- the API returns Type.ToString().
+ * `translationKey` maps to `letters.types.*` in the i18n catalogs. */
 export const LETTER_TYPES = [
-  { value: 0, name: 'EmploymentCertificate', label: 'Employment Certificate' },
-  { value: 1, name: 'SalaryCertificate', label: 'Salary Certificate' },
-  { value: 2, name: 'ExperienceCertificate', label: 'Experience Certificate' },
-  { value: 3, name: 'PromotionLetter', label: 'Promotion Letter' },
-  { value: 4, name: 'TransferLetter', label: 'Transfer Letter' },
-  { value: 5, name: 'WarningLetter', label: 'Warning Letter' },
-  { value: 6, name: 'OfferLetter', label: 'Offer Letter' },
-  { value: 7, name: 'ContractLetter', label: 'Contract' },
-  { value: 8, name: 'TerminationLetter', label: 'Termination Letter' },
-  { value: 9, name: 'LeaveConfirmation', label: 'Leave Confirmation' },
-  { value: 10, name: 'BankLetter', label: 'Bank Letter' },
+  { value: 0, name: 'EmploymentCertificate', translationKey: 'employmentCertificate' },
+  { value: 1, name: 'SalaryCertificate', translationKey: 'salaryCertificate' },
+  { value: 2, name: 'ExperienceCertificate', translationKey: 'experienceCertificate' },
+  { value: 3, name: 'PromotionLetter', translationKey: 'promotionLetter' },
+  { value: 4, name: 'TransferLetter', translationKey: 'transferLetter' },
+  { value: 5, name: 'WarningLetter', translationKey: 'warningLetter' },
+  { value: 6, name: 'OfferLetter', translationKey: 'offerLetter' },
+  { value: 7, name: 'ContractLetter', translationKey: 'contractLetter' },
+  { value: 8, name: 'TerminationLetter', translationKey: 'terminationLetter' },
+  { value: 9, name: 'LeaveConfirmation', translationKey: 'leaveConfirmation' },
+  { value: 10, name: 'BankLetter', translationKey: 'bankLetter' },
 ] as const;
 
 export const LETTER_PLACEHOLDERS = [

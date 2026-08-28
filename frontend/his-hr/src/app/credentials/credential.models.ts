@@ -1,27 +1,52 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.CredentialCategory enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.CredentialCategory enum member exactly.
+ * `translationKey` maps to `privileges.credentialCategories.*` in the i18n catalogs -- this enum is
+ * shared with the privileging feature, which is where that namespace was first introduced. */
 export const CREDENTIAL_CATEGORIES = [
-  { value: 1, name: 'ProfessionalLicense', label: 'Professional License' },
-  { value: 2, name: 'ProfessionalRegistration', label: 'Professional Registration' },
-  { value: 3, name: 'UniversityDegree', label: 'University Degree' },
-  { value: 4, name: 'BoardCertification', label: 'Board Certification' },
-  { value: 5, name: 'Residency', label: 'Residency' },
-  { value: 6, name: 'Fellowship', label: 'Fellowship' },
-  { value: 7, name: 'Specialty', label: 'Specialty' },
-  { value: 8, name: 'Subspecialty', label: 'Subspecialty' },
-  { value: 9, name: 'Bls', label: 'BLS' },
-  { value: 10, name: 'Acls', label: 'ACLS' },
-  { value: 11, name: 'Pals', label: 'PALS' },
-  { value: 12, name: 'Atls', label: 'ATLS' },
-  { value: 13, name: 'ProfessionalMembership', label: 'Professional Membership' },
-  { value: 14, name: 'Other', label: 'Other' },
+  { value: 1, name: 'ProfessionalLicense', translationKey: 'professionalLicense' },
+  { value: 2, name: 'ProfessionalRegistration', translationKey: 'professionalRegistration' },
+  { value: 3, name: 'UniversityDegree', translationKey: 'universityDegree' },
+  { value: 4, name: 'BoardCertification', translationKey: 'boardCertification' },
+  { value: 5, name: 'Residency', translationKey: 'residency' },
+  { value: 6, name: 'Fellowship', translationKey: 'fellowship' },
+  { value: 7, name: 'Specialty', translationKey: 'specialty' },
+  { value: 8, name: 'Subspecialty', translationKey: 'subspecialty' },
+  { value: 9, name: 'Bls', translationKey: 'bls' },
+  { value: 10, name: 'Acls', translationKey: 'acls' },
+  { value: 11, name: 'Pals', translationKey: 'pals' },
+  { value: 12, name: 'Atls', translationKey: 'atls' },
+  { value: 13, name: 'ProfessionalMembership', translationKey: 'professionalMembership' },
+  { value: 14, name: 'Other', translationKey: 'other' },
 ] as const;
 
-export const CREDENTIAL_STATUSES = ['Draft', 'PendingVerification', 'Verified', 'Rejected', 'Expiring', 'Expired', 'Suspended', 'Revoked'];
+/** `name` must match the GreenLand.Domain.Entities.Hr.CredentialVerificationStatus enum member exactly
+ * (this is the credential's own overall status, e.g. Draft/Verified/Expired -- not the PSV workflow status).
+ * `translationKey` maps to `credentials.verificationStatuses.*` in the i18n catalogs. */
+export const CREDENTIAL_STATUSES = [
+  { name: 'Draft', translationKey: 'draft' },
+  { name: 'PendingVerification', translationKey: 'pendingVerification' },
+  { name: 'Verified', translationKey: 'verified' },
+  { name: 'Rejected', translationKey: 'rejected' },
+  { name: 'Expiring', translationKey: 'expiring' },
+  { name: 'Expired', translationKey: 'expired' },
+  { name: 'Suspended', translationKey: 'suspended' },
+  { name: 'Revoked', translationKey: 'revoked' },
+] as const;
 
-/** `name` must match the GreenLand.Domain.Entities.Hr.PsvStatus enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.PsvStatus enum member exactly -- the full set of
+ * Primary Source Verification workflow states (Requested -> InProgress -> Verified/Failed).
+ * `translationKey` maps to `credentials.psvStatuses.*` in the i18n catalogs. */
+export const PSV_STATUSES = [
+  { value: 1, name: 'Requested', translationKey: 'requested' },
+  { value: 2, name: 'InProgress', translationKey: 'inProgress' },
+  { value: 3, name: 'Verified', translationKey: 'verified' },
+  { value: 4, name: 'Failed', translationKey: 'failed' },
+] as const;
+
+/** The subset of `PSV_STATUSES` that a verification can be *completed* as (spec: `Complete()` only
+ * accepts Verified or Failed). `translationKey` maps to `credentials.psvStatuses.*`. */
 export const PSV_RESULTS = [
-  { value: 3, name: 'Verified', label: 'Verified' },
-  { value: 4, name: 'Failed', label: 'Failed' },
+  { value: 3, name: 'Verified', translationKey: 'verified' },
+  { value: 4, name: 'Failed', translationKey: 'failed' },
 ] as const;
 
 export interface Credential {

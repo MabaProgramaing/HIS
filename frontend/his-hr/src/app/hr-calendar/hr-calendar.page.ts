@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -34,7 +35,7 @@ function todayPlusDays(days: number): string {
 @Component({
   selector: 'his-hr-hr-calendar-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -42,23 +43,23 @@ function todayPlusDays(days: number): string {
       </div>
 
       <div class="dashboard-page">
-        <h1>HR Calendar</h1>
+        <h1>{{ 'hrCalendar.title' | translate }}</h1>
 
         <div class="dashboard-page__filters">
           <label class="dashboard-page__field">
-            From
+            {{ 'hrCalendar.from' | translate }}
             <input class="dashboard-page__select" type="date" [ngModel]="from()" (ngModelChange)="onFromChange($event)" />
           </label>
 
           <label class="dashboard-page__field">
-            To
+            {{ 'hrCalendar.to' | translate }}
             <input class="dashboard-page__select" type="date" [ngModel]="to()" (ngModelChange)="onToChange($event)" />
           </label>
 
           <label class="dashboard-page__field">
-            Facility
+            {{ 'common.facility' | translate }}
             <select class="dashboard-page__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
+              <option [ngValue]="null">{{ 'hrCalendar.allFacilities' | translate }}</option>
               @for (facility of facilities(); track facility.id) {
                 <option [ngValue]="facility.id">{{ facility.name }}</option>
               }
@@ -67,7 +68,7 @@ function todayPlusDays(days: number): string {
         </div>
 
         <div class="hr-calendar-page__categories">
-          @for (category of categories; track category.value) {
+          @for (category of categories(); track category.value) {
             <label class="dashboard-page__checkbox">
               <input type="checkbox" [checked]="isSelected(category.value)" (change)="toggleCategory(category.value)" />
               {{ category.label }}
@@ -76,21 +77,21 @@ function todayPlusDays(days: number): string {
         </div>
 
         @if (loading()) {
-          <p class="dashboard-page__empty">Loading...</p>
+          <p class="dashboard-page__empty">{{ 'hrCalendar.loading' | translate }}</p>
         } @else if (selectedCategories().length === 0) {
-          <p class="dashboard-page__empty">No categories selected -- pick at least one category above to see events.</p>
+          <p class="dashboard-page__empty">{{ 'hrCalendar.noCategoriesSelected' | translate }}</p>
         } @else if (events().length === 0) {
-          <p class="dashboard-page__empty">No HR calendar events found for the selected filters.</p>
+          <p class="dashboard-page__empty">{{ 'hrCalendar.noResults' | translate }}</p>
         } @else {
           <div class="dashboard-page__table-wrap">
             <table class="dashboard-page__table">
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>End Date</th>
-                  <th>Category</th>
-                  <th>Title</th>
-                  <th>Facility</th>
+                  <th>{{ 'hrCalendar.columnDate' | translate }}</th>
+                  <th>{{ 'hrCalendar.columnEndDate' | translate }}</th>
+                  <th>{{ 'hrCalendar.columnCategory' | translate }}</th>
+                  <th>{{ 'hrCalendar.columnTitle' | translate }}</th>
+                  <th>{{ 'common.facility' | translate }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -101,7 +102,7 @@ function todayPlusDays(days: number): string {
                   >
                     <td>{{ event.date }}</td>
                     <td>{{ event.endDate ?? '—' }}</td>
-                    <td><span class="dashboard-page__badge" [class.dashboard-page__badge--danger]="isExpiration(event)">{{ event.category }}</span></td>
+                    <td><span class="dashboard-page__badge" [class.dashboard-page__badge--danger]="isExpiration(event)">{{ categoryLabel(event.category) }}</span></td>
                     <td>{{ event.title }}</td>
                     <td>{{ facilityName(event.facilityId) }}</td>
                   </tr>
@@ -120,8 +121,12 @@ export class HrCalendarPage {
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly categories = HR_CALENDAR_CATEGORIES;
+  protected readonly categories = computed(() => {
+    this.translate.currentLang();
+    return HR_CALENDAR_CATEGORIES.map((c) => ({ value: c.value, label: this.translate.instant(`hrCalendar.categories.${c.translationKey}`) }));
+  });
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly facilityId = signal<string | null>(null);
@@ -163,10 +168,15 @@ export class HrCalendarPage {
 
   protected facilityName(facilityId: string | null): string {
     if (!facilityId) {
-      return 'All facilities';
+      return this.translate.instant('hrCalendar.allFacilities');
     }
 
     return this.facilities().find((f) => f.id === facilityId)?.name ?? '—';
+  }
+
+  protected categoryLabel(category: string): string {
+    const match = HR_CALENDAR_CATEGORIES.find((c) => c.value === category);
+    return match ? this.translate.instant(`hrCalendar.categories.${match.translationKey}`) : category;
   }
 
   protected isExpiration(event: HrCalendarEvent): boolean {
@@ -201,7 +211,7 @@ export class HrCalendarPage {
         this.loading.set(false);
       },
       error: (err) => {
-        this.toastService.error(err?.title ?? 'Failed to load HR calendar events.');
+        this.toastService.error(err?.title ?? this.translate.instant('hrCalendar.toast.loadFailed'));
         this.loading.set(false);
       },
     });

@@ -2,9 +2,18 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { CLEARANCE_AREA_LABELS, FinalSettlementResult, OffboardingCase, OffboardingClearance } from './offboarding-cases.models';
+import {
+  CLEARANCE_AREAS,
+  FinalSettlementResult,
+  OFFBOARDING_CASE_STATUSES,
+  OFFBOARDING_CLEARANCE_STATUSES,
+  OffboardingCase,
+  OffboardingClearance,
+  TERMINATION_REASONS,
+} from './offboarding-cases.models';
 import { OffboardingCaseService } from './offboarding-cases.service';
 
 type ClearanceRowKind = 'complete' | 'waive';
@@ -12,7 +21,7 @@ type ClearanceRowKind = 'complete' | 'waive';
 @Component({
   selector: 'his-hr-offboarding-case-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,141 +30,200 @@ type ClearanceRowKind = 'complete' | 'waive';
 
       @if (offboardingCase(); as c) {
         <div class="contract-form">
-          <h1>{{ c.employeeName }} — Offboarding Case</h1>
+          <h1>{{ translate.instant('offboardingCases.detail.title', { name: c.employeeName }) }}</h1>
 
           <div class="contract-form__status-bar">
             <span>
-              Status: <strong>{{ c.status }}</strong> &middot; Reason: {{ c.terminationReason }} &middot;
-              Last Working Date: {{ c.lastWorkingDate }}
+              {{ 'common.status' | translate }}: <strong>{{ ('offboardingCases.statuses.' + statusTranslationKey(c.status)) | translate }}</strong>
+              &middot;
+              {{ 'offboardingCases.detail.reason' | translate }}:
+              {{ ('offboardingCases.reasons.' + reasonTranslationKey(c.terminationReason)) | translate }} &middot;
+              {{ 'offboardingCases.detail.lastWorkingDate' | translate }}: {{ c.lastWorkingDate }}
             </span>
             <div class="contract-form__status-actions">
               @if (c.status === 'Initiated') {
-                <gl-button [loading]="actionLoading()" (pressed)="acknowledge(c)">Acknowledge (Manager)</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="acknowledge(c)">{{
+                  'offboardingCases.detail.acknowledgeManager' | translate
+                }}</gl-button>
               }
               @if (c.status === 'ManagerAcknowledged') {
-                <gl-button [loading]="actionLoading()" (pressed)="completeHrReview(c)">Complete HR Review</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="completeHrReview(c)">{{
+                  'offboardingCases.detail.completeHrReview' | translate
+                }}</gl-button>
               }
               @if (c.status === 'HrReviewed') {
-                <gl-button [loading]="actionLoading()" (pressed)="startClearance(c)">Start Clearance</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="startClearance(c)">{{
+                  'offboardingCases.detail.startClearance' | translate
+                }}</gl-button>
               }
               @if (c.status === 'ClearanceInProgress') {
                 <gl-button [loading]="actionLoading()" [disabled]="hasPendingClearances()" (pressed)="completeClearanceStage(c)">
-                  Complete Clearance Stage
+                  {{ 'offboardingCases.detail.completeClearanceStage' | translate }}
                 </gl-button>
               }
               @if (c.status === 'ClearanceComplete') {
-                <gl-button [loading]="calculating()" (pressed)="calculateFinalSettlement(c)">Calculate Final Settlement</gl-button>
+                <gl-button [loading]="calculating()" (pressed)="calculateFinalSettlement(c)">{{
+                  'offboardingCases.detail.calculateFinalSettlement' | translate
+                }}</gl-button>
               }
               @if (c.status === 'FinalSettlementApproved') {
-                <gl-button [loading]="actionLoading()" (pressed)="close(c)">Close Case</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="close(c)">{{ 'offboardingCases.detail.closeCase' | translate }}</gl-button>
               }
             </div>
           </div>
 
           @if (c.status === 'ClearanceInProgress' && hasPendingClearances()) {
             <p class="privilege-detail__empty">
-              All clearance areas below must be Complete or Waived before the clearance stage can finish.
+              {{ 'offboardingCases.detail.pendingClearancesHint' | translate }}
             </p>
           }
 
           @if (c.status === 'FinalSettlementApproved') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Close Case</div>
+              <div class="contract-form__section-title">{{ 'offboardingCases.detail.closeCase' | translate }}</div>
               <label class="master-data-page__toggle">
                 <input type="checkbox" [(ngModel)]="rehireEligibleInput" [ngModelOptions]="{ standalone: true }" />
-                Rehire eligible
+                {{ 'offboardingCases.detail.rehireEligible' | translate }}
               </label>
               <div class="contract-form__row">
-                <gl-input label="Rehire Notes" [(ngModel)]="rehireNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
-                <gl-input label="Closure Notes" [(ngModel)]="closureNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                <gl-input
+                  [label]="'offboardingCases.detail.rehireNotes' | translate"
+                  [(ngModel)]="rehireNotesInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'offboardingCases.detail.optionalPlaceholder' | translate"
+                />
+                <gl-input
+                  [label]="'offboardingCases.detail.closureNotes' | translate"
+                  [(ngModel)]="closureNotesInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'offboardingCases.detail.optionalPlaceholder' | translate"
+                />
               </div>
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Case Details</div>
-            <p>Initiated By: {{ c.initiatedBy }} &middot; Notice Date: {{ c.noticeDate }}</p>
-            @if (c.closedAt) { <p>Closed: {{ c.closedAt.substring(0, 10) }}</p> }
+            <div class="contract-form__section-title">{{ 'offboardingCases.detail.caseDetailsTitle' | translate }}</div>
+            <p>
+              {{ 'offboardingCases.detail.initiatedBy' | translate }}: {{ c.initiatedBy }} &middot;
+              {{ 'offboardingCases.detail.noticeDate' | translate }}: {{ c.noticeDate }}
+            </p>
+            @if (c.closedAt) {
+              <p>{{ 'offboardingCases.detail.closed' | translate }}: {{ c.closedAt.substring(0, 10) }}</p>
+            }
             @if (c.rehireEligible !== null) {
               <p>
-                Rehire Eligible: <strong>{{ c.rehireEligible ? 'Yes' : 'No' }}</strong>
-                @if (c.rehireNotes) { — {{ c.rehireNotes }} }
+                {{ 'offboardingCases.detail.rehireEligibleLabel' | translate }}:
+                <strong>{{ (c.rehireEligible ? 'offboardingCases.detail.yes' : 'offboardingCases.detail.no') | translate }}</strong>
+                @if (c.rehireNotes) {
+                  — {{ c.rehireNotes }}
+                }
               </p>
             }
-            @if (c.closureNotes) { <p>Closure Notes: {{ c.closureNotes }}</p> }
+            @if (c.closureNotes) {
+              <p>{{ 'offboardingCases.detail.closureNotes' | translate }}: {{ c.closureNotes }}</p>
+            }
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Exit Interview</div>
+            <div class="contract-form__section-title">{{ 'offboardingCases.detail.exitInterviewTitle' | translate }}</div>
             <p class="privilege-detail__empty">
-              Recordable any time before the case is closed &mdash; a missing exit interview never blocks separation.
+              {{ 'offboardingCases.detail.exitInterviewHint' | translate }}
             </p>
-            @if (c.exitInterviewCompleted) { <p>Recorded.</p> }
+            @if (c.exitInterviewCompleted) {
+              <p>{{ 'offboardingCases.detail.recorded' | translate }}</p>
+            }
             @if (c.status !== 'Closed') {
               <div class="contract-form__row">
-                <gl-input label="Notes" [(ngModel)]="exitInterviewNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                <gl-input
+                  [label]="'offboardingCases.detail.notes' | translate"
+                  [(ngModel)]="exitInterviewNotesInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'offboardingCases.detail.optionalPlaceholder' | translate"
+                />
                 <gl-button variant="secondary" [loading]="exitInterviewLoading()" (pressed)="recordExitInterview(c)">
-                  {{ c.exitInterviewCompleted ? 'Update' : 'Record' }}
+                  {{ (c.exitInterviewCompleted ? 'common.update' : 'offboardingCases.detail.record') | translate }}
                 </gl-button>
               </div>
             }
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Knowledge Transfer</div>
-            <p class="privilege-detail__empty">Recordable any time before the case is closed.</p>
-            @if (c.knowledgeTransferCompleted) { <p>Recorded.</p> }
+            <div class="contract-form__section-title">{{ 'offboardingCases.detail.knowledgeTransferTitle' | translate }}</div>
+            <p class="privilege-detail__empty">{{ 'offboardingCases.detail.knowledgeTransferHint' | translate }}</p>
+            @if (c.knowledgeTransferCompleted) {
+              <p>{{ 'offboardingCases.detail.recorded' | translate }}</p>
+            }
             @if (c.status !== 'Closed') {
               <div class="contract-form__row">
-                <gl-input label="Notes" [(ngModel)]="knowledgeTransferNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                <gl-input
+                  [label]="'offboardingCases.detail.notes' | translate"
+                  [(ngModel)]="knowledgeTransferNotesInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'offboardingCases.detail.optionalPlaceholder' | translate"
+                />
                 <gl-button variant="secondary" [loading]="knowledgeTransferLoading()" (pressed)="recordKnowledgeTransfer(c)">
-                  {{ c.knowledgeTransferCompleted ? 'Update' : 'Record' }}
+                  {{ (c.knowledgeTransferCompleted ? 'common.update' : 'offboardingCases.detail.record') | translate }}
                 </gl-button>
               </div>
             }
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Experience Certificate</div>
+            <div class="contract-form__section-title">{{ 'offboardingCases.detail.experienceCertificateTitle' | translate }}</div>
             <p class="privilege-detail__empty">
-              Generate the actual document via <a routerLink="/letters">Letters</a>; this only records that it was issued.
+              {{ 'offboardingCases.detail.experienceCertificateHintPrefix' | translate }}<a routerLink="/letters">{{
+                'nav.letters' | translate
+              }}</a
+              >{{ 'offboardingCases.detail.experienceCertificateHintSuffix' | translate }}
             </p>
             @if (c.experienceCertificateIssued) {
-              <p>Issued.</p>
+              <p>{{ 'offboardingCases.detail.issued' | translate }}</p>
             } @else if (c.status !== 'Closed') {
               <gl-button variant="secondary" [loading]="experienceCertificateLoading()" (pressed)="markExperienceCertificateIssued(c)">
-                Mark Issued
+                {{ 'offboardingCases.detail.markIssued' | translate }}
               </gl-button>
             }
           </section>
 
           @if (clearances().length > 0) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Clearances</div>
+              <div class="contract-form__section-title">{{ 'offboardingCases.detail.clearancesTitle' | translate }}</div>
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
                   <thead>
                     <tr>
-                      <th>Area</th>
-                      <th>Status</th>
-                      <th>Notes</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'offboardingCases.detail.area' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th>{{ 'offboardingCases.detail.notes' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (cl of clearances(); track cl.id) {
                       <tr>
-                        <td>{{ areaLabel(cl.area) }}</td>
-                        <td>{{ cl.status }}</td>
+                        <td>{{ ('offboardingCases.clearanceAreas.' + areaTranslationKey(cl.area)) | translate }}</td>
+                        <td>{{ ('offboardingCases.clearanceStatuses.' + clearanceStatusTranslationKey(cl.status)) | translate }}</td>
                         <td>
                           {{ cl.notes }}
-                          @if (cl.completedBy) { <br />By {{ cl.completedBy }} }
+                          @if (cl.completedBy) {
+                            <br />{{ translate.instant('offboardingCases.detail.completedByName', { name: cl.completedBy }) }}
+                          }
                         </td>
                         <td class="master-data-page__actions-col">
                           @if (activeClearanceRowId() === cl.id && activeClearanceRowKind() === 'complete') {
                             <div class="contract-form__row">
-                              <gl-input label="Completed By" [(ngModel)]="completedByInput" [ngModelOptions]="{ standalone: true }" />
-                              <gl-input label="Notes" [(ngModel)]="completeNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                              <gl-input
+                                [label]="'offboardingCases.detail.completedBy' | translate"
+                                [(ngModel)]="completedByInput"
+                                [ngModelOptions]="{ standalone: true }"
+                              />
+                              <gl-input
+                                [label]="'offboardingCases.detail.notes' | translate"
+                                [(ngModel)]="completeNotesInput"
+                                [ngModelOptions]="{ standalone: true }"
+                                [placeholder]="'offboardingCases.detail.optionalPlaceholder' | translate"
+                              />
                               @if (cl.area === 'LoanSettlement') {
                                 <label class="master-data-page__toggle">
                                   <input
@@ -163,31 +231,43 @@ type ClearanceRowKind = 'complete' | 'waive';
                                     [(ngModel)]="acknowledgeOutstandingBalanceInput"
                                     [ngModelOptions]="{ standalone: true }"
                                   />
-                                  Acknowledge outstanding balance (deduct from Final Settlement)
+                                  {{ 'offboardingCases.detail.acknowledgeOutstandingBalance' | translate }}
                                 </label>
                               }
                               <gl-button [loading]="rowActionLoading()" [disabled]="!completedByInput" (pressed)="completeClearance(cl)">
-                                Confirm
+                                {{ 'offboardingCases.detail.confirm' | translate }}
                               </gl-button>
-                              <gl-button variant="secondary" (pressed)="cancelClearanceRowAction()">Cancel</gl-button>
+                              <gl-button variant="secondary" (pressed)="cancelClearanceRowAction()">{{ 'common.cancel' | translate }}</gl-button>
                             </div>
                           } @else if (activeClearanceRowId() === cl.id && activeClearanceRowKind() === 'waive') {
                             <div class="contract-form__row">
-                              <gl-input label="Waived By" [(ngModel)]="waivedByInput" [ngModelOptions]="{ standalone: true }" />
-                              <gl-input label="Reason" [(ngModel)]="waiveReasonInput" [ngModelOptions]="{ standalone: true }" />
+                              <gl-input
+                                [label]="'offboardingCases.detail.waivedBy' | translate"
+                                [(ngModel)]="waivedByInput"
+                                [ngModelOptions]="{ standalone: true }"
+                              />
+                              <gl-input
+                                [label]="'offboardingCases.detail.waiveReason' | translate"
+                                [(ngModel)]="waiveReasonInput"
+                                [ngModelOptions]="{ standalone: true }"
+                              />
                               <gl-button
                                 variant="danger"
                                 [loading]="rowActionLoading()"
                                 [disabled]="!waivedByInput || !waiveReasonInput"
                                 (pressed)="waiveClearance(cl)"
                               >
-                                Confirm
+                                {{ 'offboardingCases.detail.confirm' | translate }}
                               </gl-button>
-                              <gl-button variant="secondary" (pressed)="cancelClearanceRowAction()">Cancel</gl-button>
+                              <gl-button variant="secondary" (pressed)="cancelClearanceRowAction()">{{ 'common.cancel' | translate }}</gl-button>
                             </div>
                           } @else if (cl.status === 'Pending') {
-                            <gl-button variant="ghost" (pressed)="startClearanceRowAction(cl, 'complete')">Complete</gl-button>
-                            <gl-button variant="ghost" (pressed)="startClearanceRowAction(cl, 'waive')">Waive</gl-button>
+                            <gl-button variant="ghost" (pressed)="startClearanceRowAction(cl, 'complete')">{{
+                              'offboardingCases.detail.complete' | translate
+                            }}</gl-button>
+                            <gl-button variant="ghost" (pressed)="startClearanceRowAction(cl, 'waive')">{{
+                              'offboardingCases.detail.waive' | translate
+                            }}</gl-button>
                           }
                         </td>
                       </tr>
@@ -199,19 +279,26 @@ type ClearanceRowKind = 'complete' | 'waive';
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Final Settlement</div>
+            <div class="contract-form__section-title">{{ 'offboardingCases.detail.finalSettlementTitle' | translate }}</div>
 
             @if (c.finalSettlementPayrollRunId) {
               <p>
-                Payroll run created —
-                <a [routerLink]="['/payroll-runs', c.finalSettlementPayrollRunId]">view Final Settlement payroll run</a>.
+                {{ 'offboardingCases.detail.payrollRunCreatedPrefix' | translate }}
+                <a [routerLink]="['/payroll-runs', c.finalSettlementPayrollRunId]">{{
+                  'offboardingCases.detail.viewPayrollRunLink' | translate
+                }}</a
+                >.
               </p>
             }
 
             <div class="contract-form__status-actions">
-              <gl-button variant="secondary" [loading]="previewLoading()" (pressed)="previewFinalSettlement(c)">Preview</gl-button>
+              <gl-button variant="secondary" [loading]="previewLoading()" (pressed)="previewFinalSettlement(c)">{{
+                'offboardingCases.detail.preview' | translate
+              }}</gl-button>
               @if (c.status === 'ClearanceComplete') {
-                <gl-button [loading]="calculating()" (pressed)="calculateFinalSettlement(c)">Calculate Final Settlement</gl-button>
+                <gl-button [loading]="calculating()" (pressed)="calculateFinalSettlement(c)">{{
+                  'offboardingCases.detail.calculateFinalSettlement' | translate
+                }}</gl-button>
               }
             </div>
 
@@ -219,26 +306,35 @@ type ClearanceRowKind = 'complete' | 'waive';
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
                   <tbody>
-                    <tr><td>Base Salary</td><td>{{ s.baseSalary }}</td></tr>
-                    <tr><td>Daily Rate</td><td>{{ s.dailyRate }} ({{ s.calendarDaysInRatePeriod }} calendar days)</td></tr>
-                    <tr><td>Paid Through</td><td>{{ s.paidThroughDate }}</td></tr>
-                    <tr><td>Outstanding Salary</td><td>{{ s.outstandingSalary }}</td></tr>
-                    @for (line of s.leaveEncashmentLines; track line.leaveTypeId) {
-                      <tr><td>Leave Encashment — {{ line.leaveTypeName }}</td><td>{{ line.amount }} ({{ line.days }} days)</td></tr>
-                    }
-                    <tr><td>Overtime</td><td>{{ s.overtime }}</td></tr>
-                    <tr><td>Bonuses</td><td>{{ s.bonuses }}</td></tr>
-                    <tr><td>Allowances</td><td>{{ s.allowances }}</td></tr>
+                    <tr><td>{{ 'offboardingCases.detail.baseSalary' | translate }}</td><td>{{ s.baseSalary }}</td></tr>
                     <tr>
-                      <td>End-of-Service Benefit ({{ s.completedYearsOfService }} completed years)</td>
+                      <td>{{ 'offboardingCases.detail.dailyRate' | translate }}</td>
+                      <td>
+                        {{ s.dailyRate }}
+                        {{ translate.instant('offboardingCases.detail.calendarDaysSuffix', { days: s.calendarDaysInRatePeriod }) }}
+                      </td>
+                    </tr>
+                    <tr><td>{{ 'offboardingCases.detail.paidThrough' | translate }}</td><td>{{ s.paidThroughDate }}</td></tr>
+                    <tr><td>{{ 'offboardingCases.detail.outstandingSalary' | translate }}</td><td>{{ s.outstandingSalary }}</td></tr>
+                    @for (line of s.leaveEncashmentLines; track line.leaveTypeId) {
+                      <tr>
+                        <td>{{ translate.instant('offboardingCases.detail.leaveEncashmentLine', { name: line.leaveTypeName }) }}</td>
+                        <td>{{ line.amount }} {{ translate.instant('offboardingCases.detail.daysSuffix', { days: line.days }) }}</td>
+                      </tr>
+                    }
+                    <tr><td>{{ 'offboardingCases.detail.overtime' | translate }}</td><td>{{ s.overtime }}</td></tr>
+                    <tr><td>{{ 'offboardingCases.detail.bonuses' | translate }}</td><td>{{ s.bonuses }}</td></tr>
+                    <tr><td>{{ 'offboardingCases.detail.allowances' | translate }}</td><td>{{ s.allowances }}</td></tr>
+                    <tr>
+                      <td>{{ translate.instant('offboardingCases.detail.endOfServiceBenefit', { years: s.completedYearsOfService }) }}</td>
                       <td>{{ s.endOfServiceBenefit }}</td>
                     </tr>
-                    <tr><td>Loans</td><td>-{{ s.loans }}</td></tr>
-                    <tr><td>Deductions</td><td>-{{ s.deductions }}</td></tr>
+                    <tr><td>{{ 'offboardingCases.detail.loans' | translate }}</td><td>-{{ s.loans }}</td></tr>
+                    <tr><td>{{ 'offboardingCases.detail.deductions' | translate }}</td><td>-{{ s.deductions }}</td></tr>
                     @if (s.assetLiabilities !== null) {
-                      <tr><td>Asset Liabilities</td><td>-{{ s.assetLiabilities }}</td></tr>
+                      <tr><td>{{ 'offboardingCases.detail.assetLiabilities' | translate }}</td><td>-{{ s.assetLiabilities }}</td></tr>
                     }
-                    <tr><td><strong>Final Net Payment</strong></td><td><strong>{{ s.finalNetPayment }}</strong></td></tr>
+                    <tr><td><strong>{{ 'offboardingCases.detail.finalNetPayment' | translate }}</strong></td><td><strong>{{ s.finalNetPayment }}</strong></td></tr>
                   </tbody>
                 </table>
               </div>
@@ -256,6 +352,7 @@ export class OffboardingCaseDetailPage {
   private readonly caseService = inject(OffboardingCaseService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly offboardingCase = signal<OffboardingCase | null>(null);
   protected readonly clearances = signal<OffboardingClearance[]>([]);
@@ -298,8 +395,20 @@ export class OffboardingCaseDetailPage {
     });
   }
 
-  protected areaLabel(area: string): string {
-    return CLEARANCE_AREA_LABELS[area] ?? area;
+  protected statusTranslationKey(status: string): string {
+    return OFFBOARDING_CASE_STATUSES.find((s) => s.name === status)?.translationKey ?? status;
+  }
+
+  protected reasonTranslationKey(reason: string): string {
+    return TERMINATION_REASONS.find((r) => r.name === reason)?.translationKey ?? reason;
+  }
+
+  protected clearanceStatusTranslationKey(status: string): string {
+    return OFFBOARDING_CLEARANCE_STATUSES.find((s) => s.name === status)?.translationKey ?? status;
+  }
+
+  protected areaTranslationKey(area: string): string {
+    return CLEARANCE_AREAS.find((a) => a.name === area)?.translationKey ?? area;
   }
 
   private load(): void {
@@ -318,36 +427,36 @@ export class OffboardingCaseDetailPage {
     this.caseService.listClearances(this.caseId).subscribe((clearances) => this.clearances.set([...clearances]));
   }
 
-  private runLifecycleAction(request$: Observable<void>, successMessage: string): void {
+  private runLifecycleAction(request$: Observable<void>, successMessageKey: string): void {
     this.actionLoading.set(true);
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(successMessage);
+        this.toastService.success(this.translate.instant(successMessageKey));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('offboardingCases.toast.actionFailed'));
         this.actionLoading.set(false);
       },
     });
   }
 
   protected acknowledge(c: OffboardingCase): void {
-    this.runLifecycleAction(this.caseService.acknowledge(c.id), 'Case acknowledged by manager.');
+    this.runLifecycleAction(this.caseService.acknowledge(c.id), 'offboardingCases.toast.acknowledged');
   }
 
   protected completeHrReview(c: OffboardingCase): void {
-    this.runLifecycleAction(this.caseService.completeHrReview(c.id), 'HR review completed.');
+    this.runLifecycleAction(this.caseService.completeHrReview(c.id), 'offboardingCases.toast.hrReviewCompleted');
   }
 
   protected startClearance(c: OffboardingCase): void {
-    this.runLifecycleAction(this.caseService.startClearance(c.id), 'Clearance started.');
+    this.runLifecycleAction(this.caseService.startClearance(c.id), 'offboardingCases.toast.clearanceStarted');
   }
 
   protected completeClearanceStage(c: OffboardingCase): void {
-    this.runLifecycleAction(this.caseService.completeClearanceStage(c.id), 'Clearance stage completed.');
+    this.runLifecycleAction(this.caseService.completeClearanceStage(c.id), 'offboardingCases.toast.clearanceStageCompleted');
   }
 
   protected close(c: OffboardingCase): void {
@@ -357,7 +466,7 @@ export class OffboardingCaseDetailPage {
         rehireNotes: this.rehireNotesInput || null,
         closureNotes: this.closureNotesInput || null,
       }),
-      'Case closed.',
+      'offboardingCases.toast.caseClosed',
     );
   }
 
@@ -366,12 +475,12 @@ export class OffboardingCaseDetailPage {
 
     this.caseService.recordExitInterview(c.id, this.exitInterviewNotesInput || null).subscribe({
       next: () => {
-        this.toastService.success('Exit interview recorded.');
+        this.toastService.success(this.translate.instant('offboardingCases.toast.exitInterviewRecorded'));
         this.exitInterviewLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to record exit interview.');
+        this.toastService.error(this.translate.instant('offboardingCases.toast.exitInterviewFailed'));
         this.exitInterviewLoading.set(false);
       },
     });
@@ -382,12 +491,12 @@ export class OffboardingCaseDetailPage {
 
     this.caseService.recordKnowledgeTransfer(c.id, this.knowledgeTransferNotesInput || null).subscribe({
       next: () => {
-        this.toastService.success('Knowledge transfer recorded.');
+        this.toastService.success(this.translate.instant('offboardingCases.toast.knowledgeTransferRecorded'));
         this.knowledgeTransferLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to record knowledge transfer.');
+        this.toastService.error(this.translate.instant('offboardingCases.toast.knowledgeTransferFailed'));
         this.knowledgeTransferLoading.set(false);
       },
     });
@@ -398,12 +507,12 @@ export class OffboardingCaseDetailPage {
 
     this.caseService.markExperienceCertificateIssued(c.id).subscribe({
       next: () => {
-        this.toastService.success('Experience certificate marked issued.');
+        this.toastService.success(this.translate.instant('offboardingCases.toast.experienceCertificateMarked'));
         this.experienceCertificateLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to mark experience certificate issued.');
+        this.toastService.error(this.translate.instant('offboardingCases.toast.experienceCertificateFailed'));
         this.experienceCertificateLoading.set(false);
       },
     });
@@ -435,13 +544,13 @@ export class OffboardingCaseDetailPage {
       .completeClearance(clearance.id, this.completedByInput, this.completeNotesInput || null, this.acknowledgeOutstandingBalanceInput)
       .subscribe({
         next: () => {
-          this.toastService.success('Clearance completed.');
+          this.toastService.success(this.translate.instant('offboardingCases.toast.clearanceCompleted'));
           this.rowActionLoading.set(false);
           this.cancelClearanceRowAction();
           this.load();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to complete clearance.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('offboardingCases.toast.clearanceCompleteFailed'));
           this.rowActionLoading.set(false);
         },
       });
@@ -456,13 +565,13 @@ export class OffboardingCaseDetailPage {
 
     this.caseService.waiveClearance(clearance.id, this.waivedByInput, this.waiveReasonInput).subscribe({
       next: () => {
-        this.toastService.success('Clearance waived.');
+        this.toastService.success(this.translate.instant('offboardingCases.toast.clearanceWaived'));
         this.rowActionLoading.set(false);
         this.cancelClearanceRowAction();
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to waive clearance.');
+        this.toastService.error(this.translate.instant('offboardingCases.toast.clearanceWaiveFailed'));
         this.rowActionLoading.set(false);
       },
     });
@@ -477,7 +586,7 @@ export class OffboardingCaseDetailPage {
         this.previewLoading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to preview final settlement.');
+        this.toastService.error(this.translate.instant('offboardingCases.toast.previewFailed'));
         this.previewLoading.set(false);
       },
     });
@@ -489,12 +598,12 @@ export class OffboardingCaseDetailPage {
     this.caseService.calculateFinalSettlement(c.id).subscribe({
       next: (result) => {
         this.settlementPreview.set(result);
-        this.toastService.success('Final settlement calculated. Payroll run created.');
+        this.toastService.success(this.translate.instant('offboardingCases.toast.finalSettlementCalculated'));
         this.calculating.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to calculate final settlement.');
+        this.toastService.error(this.translate.instant('offboardingCases.toast.finalSettlementFailed'));
         this.calculating.set(false);
       },
     });
