@@ -5,6 +5,15 @@ import {
   Dispense,
   DispensableLot,
   FinalizeDispenseRequest,
+  Intervention,
+  InterventionOutcome,
+  InterventionStatistics,
+  RecordInterventionRequest,
+  OrderFulfilmentReconciliation,
+  PharmacyReturn,
+  PharmacyStaffMember,
+  RecordReturnRequest,
+  ReturnableLine,
   OrderPriority,
   PharmacyOrderStatus,
   PharmacyQueueItem,
@@ -108,5 +117,60 @@ export class QueueService {
 
   finalizeDispense(request: FinalizeDispenseRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/pharmacy/dispenses', request, idempotencyKey);
+  }
+
+  markDelivered(dispenseId: string, receivedByUserId: string, notes: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/pharmacy/fulfilment/dispenses/${dispenseId}/delivered`, {
+      receivedByUserId,
+      notes,
+    });
+  }
+
+  returnableLines(dispenseId: string): Observable<ReturnableLine[]> {
+    return this.apiClient.get<ReturnableLine[]>(`/pharmacy/returns/returnable/${dispenseId}`);
+  }
+
+  returns(options: { dispenseId?: string; patientId?: string } = {}): Observable<PharmacyReturn[]> {
+    return this.apiClient.get<PharmacyReturn[]>('/pharmacy/returns', {
+      dispenseId: options.dispenseId ?? undefined,
+      patientId: options.patientId ?? undefined,
+      limit: 100,
+    });
+  }
+
+  recordReturn(request: RecordReturnRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/pharmacy/returns', request, idempotencyKey);
+  }
+
+  fulfilment(pharmacyOrderId: string): Observable<OrderFulfilmentReconciliation> {
+    return this.apiClient.get<OrderFulfilmentReconciliation>(`/pharmacy/fulfilment/orders/${pharmacyOrderId}`);
+  }
+
+  interventions(options: { patientId?: string; pharmacyOrderId?: string; pendingOnly?: boolean } = {}): Observable<Intervention[]> {
+    return this.apiClient.get<Intervention[]>('/pharmacy/interventions', {
+      patientId: options.patientId ?? undefined,
+      pharmacyOrderId: options.pharmacyOrderId ?? undefined,
+      pendingOnly: options.pendingOnly ?? false,
+      limit: 200,
+    });
+  }
+
+  interventionStatistics(): Observable<InterventionStatistics> {
+    return this.apiClient.get<InterventionStatistics>('/pharmacy/interventions/statistics');
+  }
+
+  recordIntervention(request: RecordInterventionRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/pharmacy/interventions', request, idempotencyKey);
+  }
+
+  recordInterventionOutcome(id: string, outcome: InterventionOutcome, prescriberResponse: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/pharmacy/interventions/${id}/outcome`, { outcome, prescriberResponse });
+  }
+
+  searchStaff(search: string | null): Observable<PharmacyStaffMember[]> {
+    return this.apiClient.get<PharmacyStaffMember[]>('/pharmacy/reference/staff', {
+      search: search ?? undefined,
+      limit: 20,
+    });
   }
 }

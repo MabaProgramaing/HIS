@@ -76,12 +76,37 @@ public sealed record VerificationContextDto(
     bool RequiresRenalAdjustment,
     bool RequiresHepaticAdjustment,
     Guid? LasaGroupItemId,
+    /// <summary>Other medications in the same look-alike/sound-alike group -- the ones this could be confused with (spec §21).</summary>
+    IReadOnlyList<string> LasaSiblings,
+    AntimicrobialRestrictionLevel AntimicrobialLevel,
     FormularyStatus? FormularyStatus,
     bool RequiresFormularyApproval,
     IReadOnlyList<string> ActiveAllergies,
     IReadOnlyList<string> OtherActiveMedications,
+    /// <summary>
+    /// Decision-support findings the EMR knowledge base already produced for this order (spec §17).
+    /// Pharmacy consumes them rather than re-implementing the rules, and carries the rule source and
+    /// version through onto any finding the pharmacist accepts.
+    /// </summary>
+    IReadOnlyList<DecisionSupportFindingDto> DecisionSupportFindings,
+    /// <summary>
+    /// True when the knowledge base holds no rules at all. Surfaced rather than hidden: the spec
+    /// forbids implying that checks succeeded when they could not run (§17).
+    /// </summary>
+    bool DecisionSupportUnavailable,
     PharmacyVerificationDto? LatestVerification,
     IReadOnlyList<PrescriberClarificationDto> OpenClarifications);
+
+/// <summary>One alert the EMR's decision-support engine raised for this order, mapped to pharmacy's finding vocabulary.</summary>
+public sealed record DecisionSupportFindingDto(
+    Guid ClinicalAlertId,
+    VerificationIssueType IssueType,
+    VerificationIssueSeverity Severity,
+    string Message,
+    string? Recommendation,
+    string RuleSource,
+    string RuleVersion,
+    bool AlreadyOverridden);
 
 public sealed record GetVerificationContextQuery(Guid PharmacyOrderId)
     : IQuery<Result<VerificationContextDto>>, IRequirePermission
@@ -115,6 +140,7 @@ public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbC
                 {
                     c.IsControlled, c.IsHighAlert, c.IsHazardous,
                     c.RequiresRenalAdjustment, c.RequiresHepaticAdjustment, c.LasaGroupItemId,
+                    c.AntimicrobialLevel,
                 })
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
@@ -137,15 +163,36 @@ public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbC
             .Take(25)
             .ToListAsync(cancellationToken);
 
-        var otherMedications = await dbContext.PharmacyOrders.AsNoTracking()
-            .Where(o => o.PatientId == order.PatientId
-                        && o.Id != order.Id
-                        && o.Status != PharmacyOrderStatus.Cancelled
-                        && o.Status != PharmacyOrderStatus.Rejected)
+        var otherMedications = (await dbContext.PharmacyOrders.AsNoTracking()
+                .Where(o => o.PatientId == order.PatientId
+                            && o.Id != order.Id
+                            && o.Status != PharmacyOrderStatus.Cancelled
+                            && o.Status != PharmacyOrderStatus.Rejected)
+                .Select(o => new { o.ReceivedAt, o.MedicationDisplay })
+                .ToListAsync(cancellationToken))
             .OrderByDescending(o => o.ReceivedAt)
             .Select(o => o.MedicationDisplay)
             .Take(25)
-            .ToListAsync(cancellationToken);
+            .ToList();
+
+        // Members of the same LASA group are exactly the medications this one could be mistaken for
+        // (spec §21), so they are named rather than left as an unexplained warning icon.
+        var lasaSiblings = concept?.LasaGroupItemId is { } lasaGroup
+            ? await dbContext.MedicationConcepts.AsNoTracking()
+                .Where(c => c.LasaGroupItemId == lasaGroup && c.Id != order.MedicationConceptId && c.IsActive)
+                .Select(c => c.GenericNameEn + (c.StrengthDisplay == null ? "" : " " + c.StrengthDisplay))
+                .Take(10)
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var findings = await DecisionSupportReader.ForOrderAsync(dbContext, order, cancellationToken);
+
+        // "No findings" and "nothing could be checked" are different answers, and the pharmacist has
+        // to be able to tell them apart (spec §17).
+        var knowledgeBaseEmpty =
+            !await dbContext.DrugInteractionRules.AsNoTracking().AnyAsync(r => r.IsActive, cancellationToken)
+            && !await dbContext.AllergyCrossReactivityRules.AsNoTracking().AnyAsync(r => r.IsActive, cancellationToken)
+            && !await dbContext.MedicationDoseRules.AsNoTracking().AnyAsync(r => r.IsActive, cancellationToken);
 
         var latest = await VerificationReader.LatestForOrderAsync(dbContext, order.Id, cancellationToken);
 
@@ -167,13 +214,69 @@ public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbC
             concept?.RequiresRenalAdjustment ?? false,
             concept?.RequiresHepaticAdjustment ?? false,
             concept?.LasaGroupItemId,
+            lasaSiblings,
+            concept?.AntimicrobialLevel ?? AntimicrobialRestrictionLevel.NotAntimicrobial,
             formulary?.Status,
             formulary?.RequiresApproval ?? false,
             allergies,
             otherMedications,
+            findings,
+            knowledgeBaseEmpty,
             latest is null ? null : latest with { AppliesToCurrentOrderVersion = latest.OrderVersion == order.OrderVersion },
             clarifications));
     }
+}
+
+/// <summary>
+/// Reads the decision-support alerts the EMR already raised for an order and maps them onto the
+/// pharmacy finding vocabulary (spec §17). Pharmacy deliberately does not re-run the rules: the
+/// knowledge base is governed in one place, and a second implementation would be a second opinion.
+/// </summary>
+internal static class DecisionSupportReader
+{
+    internal static async Task<List<DecisionSupportFindingDto>> ForOrderAsync(
+        IApplicationDbContext dbContext, PharmacyOrder order, CancellationToken cancellationToken)
+    {
+        var alerts = await dbContext.ClinicalAlerts.AsNoTracking()
+            .Where(a => a.PatientId == order.PatientId
+                        && a.RelatedEntityType == "MedicationOrder"
+                        && a.RelatedEntityId == order.MedicationOrderId)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+
+        return alerts.Select(a => new DecisionSupportFindingDto(
+            a.Id,
+            MapIssueType(a.AlertType),
+            MapSeverity(a.Severity),
+            a.Message,
+            a.Recommendation,
+            a.Source,
+            a.RuleVersion.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            a.Status == Domain.Entities.Emr.ClinicalAlertStatus.Overridden)).ToList();
+    }
+
+    private static VerificationIssueType MapIssueType(Domain.Entities.Emr.ClinicalAlertType type) => type switch
+    {
+        Domain.Entities.Emr.ClinicalAlertType.AllergyWarning => VerificationIssueType.Allergy,
+        Domain.Entities.Emr.ClinicalAlertType.AllergyCrossReactivity => VerificationIssueType.Allergy,
+        Domain.Entities.Emr.ClinicalAlertType.DrugInteraction => VerificationIssueType.DrugInteraction,
+        Domain.Entities.Emr.ClinicalAlertType.DoseOutOfRange => VerificationIssueType.DoseOutOfRange,
+        Domain.Entities.Emr.ClinicalAlertType.DuplicateOrder => VerificationIssueType.DuplicateTherapy,
+        Domain.Entities.Emr.ClinicalAlertType.DuplicateTherapeuticClass => VerificationIssueType.DuplicateTherapy,
+        _ => VerificationIssueType.Other,
+    };
+
+    /// <summary>
+    /// The EMR grades alerts on three levels and pharmacy on four. Critical maps to Contraindicated
+    /// and Warning to Significant, so an imported finding still lands in the band that requires a
+    /// coded override reason (spec §17).
+    /// </summary>
+    private static VerificationIssueSeverity MapSeverity(Domain.Entities.Emr.ClinicalAlertSeverity severity) => severity switch
+    {
+        Domain.Entities.Emr.ClinicalAlertSeverity.Critical => VerificationIssueSeverity.Contraindicated,
+        Domain.Entities.Emr.ClinicalAlertSeverity.Warning => VerificationIssueSeverity.Significant,
+        _ => VerificationIssueSeverity.Informational,
+    };
 }
 
 internal static class VerificationReader
@@ -189,10 +292,13 @@ internal static class VerificationReader
     internal static async Task<List<PharmacyVerificationDto>> ForOrderAsync(
         IApplicationDbContext dbContext, Guid pharmacyOrderId, CancellationToken cancellationToken)
     {
-        var verifications = await dbContext.PharmacyVerifications.AsNoTracking()
-            .Where(v => v.PharmacyOrderId == pharmacyOrderId)
+        // Newest-first is applied after materializing: SQLite cannot ORDER BY a DateTimeOffset, and a
+        // single order's verification history is a handful of rows.
+        var verifications = (await dbContext.PharmacyVerifications.AsNoTracking()
+                .Where(v => v.PharmacyOrderId == pharmacyOrderId)
+                .ToListAsync(cancellationToken))
             .OrderByDescending(v => v.VerifiedAt)
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         if (verifications.Count == 0)
             return [];
@@ -264,16 +370,17 @@ internal static class VerificationReader
         if (openOnly)
             query = query.Where(c => c.Status == ClarificationStatus.Open);
 
-        var rows = await query
-            .OrderByDescending(c => c.RaisedAt)
-            .Select(c => new
-            {
-                Clarification = c,
-                RaisedBy = dbContext.AppUsers.Where(u => u.Id == c.RaisedByUserId)
-                    .Select(u => u.Name.FirstName + " " + u.Name.LastName).FirstOrDefault(),
-            })
-            .Take(200)
-            .ToListAsync(cancellationToken);
+        var rows = (await query
+                .Select(c => new
+                {
+                    Clarification = c,
+                    RaisedBy = dbContext.AppUsers.Where(u => u.Id == c.RaisedByUserId)
+                        .Select(u => u.Name.FirstName + " " + u.Name.LastName).FirstOrDefault(),
+                })
+                .Take(200)
+                .ToListAsync(cancellationToken))
+            .OrderByDescending(r => r.Clarification.RaisedAt)
+            .ToList();
 
         return rows.Select(r => new PrescriberClarificationDto(
             r.Clarification.Id,
@@ -417,6 +524,7 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         dbContext.VerificationIssues.AddRange(issueResult.Value);
 
         ApplyOutcomeToOrder(order, request.Outcome);
+        verification.RaiseVerified(order.PatientId);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -542,6 +650,7 @@ public sealed class RaiseClarificationCommandHandler(
             order.Id, order.OrderVersion, request.IssueType, request.Question, userId, clock.UtcNow, prescriberId);
 
         await unitOfWork.Repository<PrescriberClarification>().AddAsync(clarification, cancellationToken);
+        clarification.RaiseRaised(order.PatientId);
 
         // An order waiting on the prescriber is not dispensable, and the queue has to say so.
         order.MarkAwaitingClarification();
@@ -602,14 +711,14 @@ public sealed class AnswerClarificationCommandHandler(
                            && c.Id != clarification.Id
                            && c.Status == ClarificationStatus.Open, cancellationToken);
 
-        if (!stillOpen)
-        {
-            var order = await dbContext.PharmacyOrders
-                .FirstOrDefaultAsync(o => o.Id == clarification.PharmacyOrderId, cancellationToken);
+        var order = await dbContext.PharmacyOrders
+            .FirstOrDefaultAsync(o => o.Id == clarification.PharmacyOrderId, cancellationToken);
 
-            if (order is { Status: PharmacyOrderStatus.WaitingForClarification })
-                order.MarkUnderReview();
-        }
+        if (order is not null)
+            clarification.RaiseResolved(order.PatientId);
+
+        if (!stillOpen && order is { Status: PharmacyOrderStatus.WaitingForClarification })
+            order.MarkUnderReview();
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

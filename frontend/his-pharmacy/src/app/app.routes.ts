@@ -21,6 +21,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./queue/order-review.page').then((m) => m.OrderReviewPage),
       },
       {
+        path: 'interventions',
+        loadComponent: () => import('./interventions/interventions.page').then((m) => m.InterventionsPage),
+      },
+      {
         path: 'medications',
         loadComponent: () => import('./medications/medication-list.page').then((m) => m.MedicationListPage),
       },

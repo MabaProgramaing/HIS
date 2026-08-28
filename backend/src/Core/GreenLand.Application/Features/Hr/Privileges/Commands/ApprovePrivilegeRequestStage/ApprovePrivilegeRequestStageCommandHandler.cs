@@ -1,17 +1,18 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Workflow.Integration.HrPrivilege;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 
 namespace GreenLand.Application.Features.Hr.Privileges.Commands.ApprovePrivilegeRequestStage;
 
 /// <summary>
-/// Advances a privilege request through the governance chain (spec §26: Credential Review → Department
+/// Advances a privilege request through the governance chain (spec §11.3: Credential Review → Department
 /// Head → Medical Director → Credentials Committee → Medical Executive Committee). Once the final stage
 /// clears, this creates the employee's actual <see cref="PrivilegeHistory"/> grant in the same
 /// transaction -- the request becoming Approved and the grant existing are never out of sync.
 /// </summary>
-public sealed class ApprovePrivilegeRequestStageCommandHandler(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+public sealed class ApprovePrivilegeRequestStageCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<ApprovePrivilegeRequestStageCommand, Result>
 {
     public async Task<Result> Handle(ApprovePrivilegeRequestStageCommand request, CancellationToken cancellationToken)
@@ -24,6 +25,14 @@ public sealed class ApprovePrivilegeRequestStageCommandHandler(IUnitOfWork unitO
 
         if (privilegeRequest.Status != PrivilegeRequestStatus.PendingApproval || privilegeRequest.CurrentApprovalStage is null)
             return Result.Failure(Error.Conflict("PrivilegeRequest.NotPendingApproval", "This request is not awaiting approval."));
+
+        // Once the shared workflow platform has actually started an instance for this request, it owns the
+        // decision until a terminal outcome comes back through ApplyPrivilegeWorkflowOutcomeHandler (which
+        // calls this same handler directly -- by then the instance is terminal and this check passes).
+        if (await PrivilegeWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, privilegeRequest.Id, cancellationToken))
+            return Result.Failure(Error.Conflict(
+                "PrivilegeRequest.RoutedThroughWorkflowPlatform",
+                "This request is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
 
         var approverExists = await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is not null;
 

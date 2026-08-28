@@ -526,7 +526,12 @@ public static class IdentitySeeder
         ("pharmacy:verification:read", "View the pharmacist verification context, history, and prescriber clarifications."),
         ("pharmacy:verification:perform", "Record a pharmacist verification, override findings, and raise or answer prescriber clarifications."),
         ("pharmacy:dispensing:read", "View dispenses and dispensable stock lots."),
-        ("pharmacy:dispensing:dispense", "Finalize a dispense -- issues stock from Inventory, so it is a distinct grant from reading dispenses.")
+        ("pharmacy:dispensing:dispense", "Finalize a dispense -- issues stock from Inventory, so it is a distinct grant from reading dispenses."),
+        ("pharmacy:dispensing:deliver", "Record the ward hand-off of a dispense."),
+        ("pharmacy:returns:read", "View medication returns, waste, and what is still returnable against a dispense."),
+        ("pharmacy:returns:record", "Record a medication return -- restocks or destroys stock, so it is a distinct grant from reading returns."),
+        ("pharmacy:interventions:read", "View clinical pharmacy interventions and their acceptance statistics."),
+        ("pharmacy:interventions:record", "Record a clinical pharmacy intervention and the prescriber's response.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
@@ -542,8 +547,85 @@ public static class IdentitySeeder
     private static readonly (string Name, string Description, string[] PermissionCodes)[] BaselineRoles =
     [
         ("Employee", "Baseline self-service access for every employee with a linked account.", ["module:hr", "hr:ess:access", "hr:workflows:access"]),
-        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access", "hr:workflows:access"])
+        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access", "hr:workflows:access"]),
+
+        // Not automatically granted to anyone (spec §90 role model, §51 representative role list): these
+        // exist only so an administrator can assign them to real payroll/finance staff, which is what lets
+        // the "hr-payroll-run-approval" shared workflow definition actually resolve a task assignee for its
+        // two maker/checker stages -- see HrPayrollWorkflowCodes' doc comments. Deliberately excludes any
+        // occupational-health/disciplinary/unrelated-HR permission per the spec's role-boundary table.
+        ("Payroll Officer", "Reviews a calculated payroll run before it goes to Finance for final authorization.",
+            ["module:hr", "hr:payroll-runs:read", "hr:payroll-runs:write", "hr:payslips:read"]),
+        ("Payroll Finalizer", "Gives the final authorization on a payroll run before it becomes immutable -- segregated from routine data entry.",
+            ["module:hr", "hr:payroll-runs:read", "hr:payroll-runs:write", "hr:payslips:read", "hr:bank-payments:read", "hr:bank-payments:write"]),
+
+        // Not automatically granted to anyone (same rationale as the payroll pair above): these let an
+        // administrator assign real HR/finance/executive staff to the three review stages the
+        // "hr-requisition-approval" shared workflow definition resolves by role -- see
+        // HrRequisitionWorkflowCodes' doc comments. The department-manager stage needs no role since it
+        // resolves the hiring manager's own manager from org data instead.
+        // Reused unchanged as the HR stage of attendance adjustment requests (see
+        // HrAttendanceAdjustmentWorkflowCodes.HrReviewerRole's doc comment) -- one real-world HR Officer
+        // role, not a bespoke one per HR entity it reviews.
+        ("HR Officer", "Reviews a recruitment requisition after the hiring manager's own manager approves it, and applies HR-cleared attendance adjustments.",
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write", "hr:attendance-adjustments:read", "hr:attendance-adjustments:write"]),
+        // One real-world Finance department role reused across every HR entity whose approval chain has a
+        // finance stage -- not a bespoke role per entity. Currently backs the requisition budget stage and
+        // the expense-claim reimbursement stage (see HrExpenseClaimWorkflowCodes.FinanceReviewerRole's doc
+        // comment); grant set grows as more finance-stage entities are migrated onto the platform.
+        ("Finance Approver", "Approves the finance stage of recruitment requisitions and expense claims.",
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write", "hr:expense-claims:read", "hr:expense-claims:write"]),
+        ("Executive Approver", "Gives the final headcount authorization on a recruitment requisition before it can be published.",
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write"]),
+
+        // Not automatically granted to anyone (same rationale as the two pairs above): these let an
+        // administrator assign real credentialing/medical staff to the four role-resolved stages the
+        // "hr-privilege-approval" shared workflow definition needs -- see HrPrivilegeWorkflowCodes' doc
+        // comments. The department-head stage needs no role since it resolves the employee's own manager
+        // from org data instead. "Credentialing Officer" matches the spec's own §51 representative role
+        // name exactly.
+        ("Credentialing Officer", "Verifies credentials and reviews the first stage of a clinical privilege request.",
+            ["module:hr", "hr:credentials:read", "hr:credentials:write", "hr:privileges:read", "hr:privileges:write"]),
+        ("Medical Director", "Reviews a clinical privilege request after credentialing and department-head review.",
+            ["module:hr", "hr:privileges:read", "hr:privileges:write"]),
+        ("Credentials Committee Chair", "Decides the Credentials Committee stage of a clinical privilege request on the committee's behalf.",
+            ["module:hr", "hr:privileges:read", "hr:privileges:write"]),
+        ("Medical Executive Committee Chair", "Gives the final authorization on a clinical privilege request before the grant is created.",
+            ["module:hr", "hr:privileges:read", "hr:privileges:write"])
     ];
+
+    /// <summary>
+    /// Spec §33.2 Segregation of Duties: "System administrators must not automatically gain business access
+    /// to payroll/health/disciplinary content merely because they administer infrastructure" -- and §33.1
+    /// separately names payroll, occupational health, employee relations/investigation, and credentialing as
+    /// permission categories requiring separation from general HR administration. The seeded
+    /// <see cref="AdministratorRoleName"/> role therefore excludes every permission code prefix in these four
+    /// categories; everything else (org structure, employee records, recruitment, scheduling, leave, reports,
+    /// module access, admin/audit/workflow capability, etc.) remains automatically granted, since none of
+    /// that is "payroll/health/disciplinary business content." A real hospital would assign "HR Manager/Director,"
+    /// "Payroll Officer/Finalizer," "Credentialing Officer," etc. (spec §51) to whoever actually needs these
+    /// four categories -- Administrator is deliberately not one of those roles.
+    /// </summary>
+    private static readonly string[] RestrictedFromAdministratorPermissionPrefixes =
+    [
+        // Payroll (§33.1 "Payroll permissions separated from general HR administration") -- includes the
+        // compensation/benefits/loans/expense-claims permissions that feed into or are paid through payroll.
+        "hr:payroll-components", "hr:payroll-runs", "hr:payslips", "hr:bank-payments", "hr:payroll-accounting",
+        "hr:salary-structures", "hr:compensation", "hr:benefits", "hr:insurance", "hr:loans", "hr:expense-claims",
+        "hr:facility-bank-accounts", "hr:end-of-service-policies",
+
+        // Occupational health (§33.1 "Occupational health permissions separated from general HR").
+        "hr:occupational-health", "hr:vaccinations", "hr:exposure-incidents",
+
+        // Employee relations / investigation (§33.1 "Employee relations/investigation permissions tightly restricted").
+        "hr:disciplinary", "hr:grievances",
+
+        // Credentialing (§33.1 "Credentialing permissions separated where required").
+        "hr:credentials", "hr:privileges", "hr:oppe", "hr:fppe",
+    ];
+
+    private static bool IsRestrictedFromAdministrator(string permissionCode) =>
+        RestrictedFromAdministratorPermissionPrefixes.Any(prefix => permissionCode.StartsWith(prefix + ":", StringComparison.Ordinal));
 
     public static async Task SeedAsync(
         ApplicationDbContext dbContext,
@@ -573,14 +655,22 @@ public static class IdentitySeeder
 
         if (administrator is null)
         {
-            administrator = Role.Create(AdministratorRoleName, "Full access to every GreenLand HIS module and admin capability.");
+            administrator = Role.Create(
+                AdministratorRoleName,
+                "Full access to every GreenLand HIS module and admin capability, except the sensitive business-content permissions listed in RestrictedFromAdministratorPermissionPrefixes.");
             dbContext.Roles.Add(administrator);
         }
 
         var allPermissions = await dbContext.Permissions.ToListAsync(cancellationToken);
 
-        foreach (var permission in allPermissions)
+        foreach (var permission in allPermissions.Where(p => !IsRestrictedFromAdministrator(p.Code)))
             administrator.AddPermission(permission);
+
+        // Idempotent self-correction, not just a one-time grant: re-running this seeder (it runs on every
+        // startup) against a database seeded before this restriction existed must actually revoke these
+        // codes from Administrator, not just stop adding new ones.
+        foreach (var permission in administrator.Permissions.Where(p => IsRestrictedFromAdministrator(p.Code)).ToList())
+            administrator.RemovePermission(permission.Id);
 
         var permissionsByCode = allPermissions.ToDictionary(p => p.Code);
 

@@ -187,15 +187,23 @@ public sealed class GetPharmacyQueueQueryHandler(IApplicationDbContext dbContext
             query = query.Where(o => o.MedicationDisplay.ToLower().Contains(term));
         }
 
-        // Descending priority puts Stat (3) before Urgent (2) before Routine (1).
+        // Priority is stored as its name, so ordering by the column would sort alphabetically and put
+        // Urgent ahead of STAT. Rank it explicitly instead -- this translates to a CASE and is correct
+        // regardless of how the enum is persisted.
         var ordered = query
-            .OrderByDescending(o => o.Priority)
-            .ThenBy(o => o.ReceivedAt)
+            .OrderBy(o => o.Priority == OrderPriority.Stat ? 0 : o.Priority == OrderPriority.Urgent ? 1 : 2)
             .Take(request.Limit);
 
         var items = await PharmacyQueueProjection.BuildAsync(dbContext, ordered, today, cancellationToken);
 
-        return Result.Success<IReadOnlyList<PharmacyQueueItemDto>>(items);
+        // Oldest-first within a priority tier is applied after materializing: SQLite (used by the
+        // tests) cannot ORDER BY a DateTimeOffset, and the page is already bounded by Limit.
+        var sorted = items
+            .OrderBy(i => i.Priority == OrderPriority.Stat ? 0 : i.Priority == OrderPriority.Urgent ? 1 : 2)
+            .ThenBy(i => i.ReceivedAt)
+            .ToList();
+
+        return Result.Success<IReadOnlyList<PharmacyQueueItemDto>>(sorted);
     }
 }
 

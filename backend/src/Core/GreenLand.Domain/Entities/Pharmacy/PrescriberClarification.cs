@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Pharmacy;
 
 namespace GreenLand.Domain.Entities.Pharmacy;
 
@@ -82,6 +83,14 @@ public sealed class PrescriberClarification : AuditableEntity
         RespondedByUserId = respondedByUserId;
         RespondedAt = respondedAt;
     }
+
+    /// <summary>Announces a new question so the shared platform can raise the prescriber's task (spec §3.3, §49.2).</summary>
+    public void RaiseRaised(Guid patientId) =>
+        AddDomainEvent(new ClarificationRequestedDomainEvent(
+            Id, PharmacyOrderId, patientId, PrescriberUserId, IssueType.ToString()));
+
+    public void RaiseResolved(Guid patientId) =>
+        AddDomainEvent(new ClarificationResolvedDomainEvent(Id, PharmacyOrderId, patientId));
 
     /// <summary>Closes a question that no longer applies -- e.g. the prescriber amended the order instead of replying.</summary>
     public void Withdraw()

@@ -1,0 +1,622 @@
+using FluentValidation;
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Entities.Pharmacy;
+
+// Both namespaces define a ReturnDisposition and this file needs types from each: the pharmacy one
+// (Restock/Waste/Quarantine, what the pharmacist decides about a returned dose) and the inventory
+// ledger types. Aliasing the one this file actually means keeps the collision local rather than
+// renaming a public enum either module already exposes.
+using ReturnDisposition = GreenLand.Domain.Entities.Pharmacy.ReturnDisposition;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Pharmacy.Dispensing;
+
+// ---- DTOs ------------------------------------------------------------------------------------
+
+public sealed record ReturnableLineDto(
+    Guid DispenseLineId,
+    Guid DispenseId,
+    string DispenseNumber,
+    Guid MedicationConceptId,
+    string MedicationName,
+    Guid MedicationProductId,
+    string ProductBrandName,
+    decimal DispensedQuantity,
+    decimal AlreadyReturnedQuantity,
+    decimal ReturnableQuantity,
+    Guid? StockLotId,
+    string? LotNumber,
+    DateOnly? ExpiryDate,
+    bool IsControlled,
+    bool IsExpired,
+    bool CanRestock,
+    string? RestockBlockedReason);
+
+public sealed record PharmacyReturnLineDto(
+    Guid Id,
+    Guid DispenseLineId,
+    Guid MedicationConceptId,
+    string MedicationName,
+    decimal Quantity,
+    ReturnDisposition Disposition,
+    Guid? DispositionReasonItemId,
+    string? DispositionReasonName,
+    string? LotNumber,
+    Guid? InventoryTransactionId,
+    string? Notes);
+
+public sealed record PharmacyReturnDto(
+    Guid Id,
+    string Number,
+    Guid DispenseId,
+    string DispenseNumber,
+    Guid PharmacyOrderId,
+    Guid PatientId,
+    string PatientName,
+    Guid PharmacyLocationId,
+    string PharmacyLocationName,
+    PharmacyReturnStatus Status,
+    Guid ReceivedByUserId,
+    string ReceivedByName,
+    Guid? WitnessUserId,
+    string? WitnessName,
+    Guid? ReasonItemId,
+    string? ReasonName,
+    string? Notes,
+    DateTimeOffset ReturnedAt,
+    DateTimeOffset? CompletedAt,
+    string? StockCommitError,
+    IReadOnlyList<PharmacyReturnLineDto> Lines);
+
+// ---- What can come back ----------------------------------------------------------------------
+
+/// <summary>
+/// The lines of a dispense that still have quantity to come back, with the eligibility the spec asks
+/// for already worked out (§28): an expired or recalled lot can be returned but never restocked, and
+/// a controlled medication needs a witness. The screen shows the reason rather than silently hiding
+/// the option, so the pharmacist knows why.
+/// </summary>
+public sealed record GetReturnableLinesQuery(Guid DispenseId)
+    : IQuery<Result<IReadOnlyList<ReturnableLineDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:returns:read";
+}
+
+public sealed class GetReturnableLinesQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider clock)
+    : IRequestHandler<GetReturnableLinesQuery, Result<IReadOnlyList<ReturnableLineDto>>>
+{
+    public async Task<Result<IReadOnlyList<ReturnableLineDto>>> Handle(
+        GetReturnableLinesQuery request, CancellationToken cancellationToken)
+    {
+        var dispense = await dbContext.Dispenses.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == request.DispenseId, cancellationToken);
+
+        if (dispense is null)
+            return Result.Failure<IReadOnlyList<ReturnableLineDto>>(Error.NotFound("Dispense.NotFound", "The requested dispense does not exist."));
+
+        if (!dispense.IsFinal)
+        {
+            return Result.Failure<IReadOnlyList<ReturnableLineDto>>(Error.Conflict(
+                "Dispense.NotFinalized", "Nothing can be returned against a dispense that never issued stock."));
+        }
+
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+
+        var rows = await dbContext.DispenseLines.AsNoTracking()
+            .Where(l => l.DispenseId == request.DispenseId)
+            .Select(l => new
+            {
+                Line = l,
+                MedicationName = dbContext.MedicationConcepts.Where(c => c.Id == l.MedicationConceptId)
+                    .Select(c => c.GenericNameEn).FirstOrDefault(),
+                IsControlled = dbContext.MedicationConcepts.Where(c => c.Id == l.MedicationConceptId)
+                    .Select(c => c.IsControlled).FirstOrDefault(),
+                ProductName = dbContext.MedicationProducts.Where(p => p.Id == l.MedicationProductId)
+                    .Select(p => p.BrandNameEn).FirstOrDefault(),
+                Returned = dbContext.PharmacyReturnLines
+                    .Where(r => r.DispenseLineId == l.Id)
+                    .Sum(r => (decimal?)r.Quantity) ?? 0m,
+                Lot = dbContext.StockLots.Where(lot => lot.Id == l.StockLotId)
+                    .Select(lot => new { lot.ExpiryDate, lot.IsRecallBlocked }).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        var items = rows.Select(r =>
+        {
+            var isExpired = r.Lot?.ExpiryDate is { } expiry && expiry < today;
+            var isRecalled = r.Lot?.IsRecallBlocked ?? false;
+
+            // Restocking is refused for anything whose integrity the pharmacy cannot vouch for. The
+            // medication still comes back -- it just becomes waste rather than available stock (§28).
+            var blockedReason = isExpired
+                ? "The lot has expired and cannot go back into available stock."
+                : isRecalled
+                    ? "The lot is blocked by a recall and cannot go back into available stock."
+                    : null;
+
+            return new ReturnableLineDto(
+                r.Line.Id,
+                r.Line.DispenseId,
+                dispense.Number,
+                r.Line.MedicationConceptId,
+                r.MedicationName ?? string.Empty,
+                r.Line.MedicationProductId,
+                r.ProductName ?? string.Empty,
+                r.Line.Quantity,
+                r.Returned,
+                Math.Max(0, r.Line.Quantity - r.Returned),
+                r.Line.StockLotId,
+                r.Line.LotNumber,
+                r.Lot?.ExpiryDate,
+                r.IsControlled,
+                isExpired,
+                blockedReason is null,
+                blockedReason);
+        }).ToList();
+
+        return Result.Success<IReadOnlyList<ReturnableLineDto>>(items);
+    }
+}
+
+// ---- Read returns ----------------------------------------------------------------------------
+
+internal static class PharmacyReturnReader
+{
+    internal static async Task<List<PharmacyReturnDto>> BuildAsync(
+        IApplicationDbContext dbContext, IQueryable<PharmacyReturn> query, CancellationToken cancellationToken)
+    {
+        var returns = await query.ToListAsync(cancellationToken);
+
+        if (returns.Count == 0)
+            return [];
+
+        var ids = returns.Select(r => r.Id).ToList();
+
+        var lines = await dbContext.PharmacyReturnLines.AsNoTracking()
+            .Where(l => ids.Contains(l.PharmacyReturnId))
+            .Select(l => new
+            {
+                Line = l,
+                MedicationName = dbContext.MedicationConcepts.Where(c => c.Id == l.MedicationConceptId)
+                    .Select(c => c.GenericNameEn).FirstOrDefault(),
+                ReasonName = dbContext.ClinicalCatalogItems.Where(i => i.Id == l.DispositionReasonItemId)
+                    .Select(i => i.NameEn).FirstOrDefault(),
+                LotNumber = dbContext.StockLots.Where(lot => lot.Id == l.StockLotId)
+                    .Select(lot => lot.LotNumber).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        var dispenseIds = returns.Select(r => r.DispenseId).Distinct().ToList();
+        var dispenseNumbers = await dbContext.Dispenses.AsNoTracking()
+            .Where(d => dispenseIds.Contains(d.Id))
+            .ToDictionaryAsync(d => d.Id, d => d.Number, cancellationToken);
+
+        var patientIds = returns.Select(r => r.PatientId).Distinct().ToList();
+        var patients = await dbContext.Patients.AsNoTracking()
+            .Where(p => patientIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.Name.FirstName, p.Name.LastName })
+            .ToDictionaryAsync(p => p.Id, p => $"{p.FirstName} {p.LastName}", cancellationToken);
+
+        var locationIds = returns.Select(r => r.PharmacyLocationId).Distinct().ToList();
+        var locations = await dbContext.PharmacyLocations.AsNoTracking()
+            .Where(l => locationIds.Contains(l.Id))
+            .ToDictionaryAsync(l => l.Id, l => l.NameEn, cancellationToken);
+
+        var userIds = returns.Select(r => r.ReceivedByUserId)
+            .Concat(returns.Where(r => r.WitnessUserId is not null).Select(r => r.WitnessUserId!.Value))
+            .Distinct().ToList();
+        var users = await dbContext.AppUsers.AsNoTracking()
+            .Where(u => userIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.Name.FirstName, u.Name.LastName })
+            .ToDictionaryAsync(u => u.Id, u => $"{u.FirstName} {u.LastName}", cancellationToken);
+
+        var reasonIds = returns.Where(r => r.ReasonItemId is not null).Select(r => r.ReasonItemId!.Value).Distinct().ToList();
+        var reasons = reasonIds.Count == 0
+            ? []
+            : await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .Where(i => reasonIds.Contains(i.Id))
+                .ToDictionaryAsync(i => i.Id, i => i.NameEn, cancellationToken);
+
+        return returns.Select(r => new PharmacyReturnDto(
+            r.Id,
+            r.Number,
+            r.DispenseId,
+            dispenseNumbers.GetValueOrDefault(r.DispenseId, string.Empty),
+            r.PharmacyOrderId,
+            r.PatientId,
+            patients.GetValueOrDefault(r.PatientId, string.Empty),
+            r.PharmacyLocationId,
+            locations.GetValueOrDefault(r.PharmacyLocationId, string.Empty),
+            r.Status,
+            r.ReceivedByUserId,
+            users.GetValueOrDefault(r.ReceivedByUserId, string.Empty),
+            r.WitnessUserId,
+            r.WitnessUserId is { } witness ? users.GetValueOrDefault(witness) : null,
+            r.ReasonItemId,
+            r.ReasonItemId is { } reason ? reasons.GetValueOrDefault(reason) : null,
+            r.Notes,
+            r.ReturnedAt,
+            r.CompletedAt,
+            r.StockCommitError,
+            lines.Where(l => l.Line.PharmacyReturnId == r.Id).Select(l => new PharmacyReturnLineDto(
+                l.Line.Id,
+                l.Line.DispenseLineId,
+                l.Line.MedicationConceptId,
+                l.MedicationName ?? string.Empty,
+                l.Line.Quantity,
+                l.Line.Disposition,
+                l.Line.DispositionReasonItemId,
+                l.ReasonName,
+                l.LotNumber,
+                l.Line.InventoryTransactionId,
+                l.Line.Notes)).ToList())).ToList();
+    }
+}
+
+public sealed record ListPharmacyReturnsQuery(
+    Guid? DispenseId = null, Guid? PatientId = null, int Limit = 100)
+    : IQuery<Result<IReadOnlyList<PharmacyReturnDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:returns:read";
+}
+
+public sealed class ListPharmacyReturnsQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<ListPharmacyReturnsQuery, Result<IReadOnlyList<PharmacyReturnDto>>>
+{
+    public async Task<Result<IReadOnlyList<PharmacyReturnDto>>> Handle(
+        ListPharmacyReturnsQuery request, CancellationToken cancellationToken)
+    {
+        var query = dbContext.PharmacyReturns.AsNoTracking();
+
+        if (request.DispenseId is { } dispenseId)
+            query = query.Where(r => r.DispenseId == dispenseId);
+
+        if (request.PatientId is { } patientId)
+            query = query.Where(r => r.PatientId == patientId);
+
+        var rows = await PharmacyReturnReader.BuildAsync(
+            dbContext, query.Take(Math.Clamp(request.Limit, 1, 500)), cancellationToken);
+
+        // Newest-first after materializing: SQLite cannot ORDER BY a DateTimeOffset.
+        var sorted = rows.OrderByDescending(r => r.ReturnedAt).ToList();
+
+        return Result.Success<IReadOnlyList<PharmacyReturnDto>>(sorted);
+    }
+}
+
+// ---- Record a return -------------------------------------------------------------------------
+
+public sealed record PharmacyReturnLineInput(
+    Guid DispenseLineId,
+    decimal Quantity,
+    ReturnDisposition Disposition,
+    Guid? DispositionReasonItemId = null,
+    string? Notes = null);
+
+/// <summary>
+/// Records medication coming back and moves the stock (spec §28). Like finalizing a dispense, this is
+/// one transactional write: the return lines, the Inventory movements and the order's dispensed
+/// quantity all commit together, and any refused stock movement fails the whole command.
+///
+/// Restock and waste take different Inventory paths -- a restock returns quantity to available stock,
+/// waste posts a disposal -- so "returned" never quietly means "back on the shelf".
+/// </summary>
+public sealed record RecordPharmacyReturnCommand(
+    Guid DispenseId,
+    IReadOnlyList<PharmacyReturnLineInput> Lines,
+    Guid? WitnessUserId = null,
+    Guid? ReasonItemId = null,
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:returns:record";
+
+    public string EntityName => "PharmacyReturn";
+
+    public string? EntityId => DispenseId.ToString();
+}
+
+public sealed class RecordPharmacyReturnCommandValidator : AbstractValidator<RecordPharmacyReturnCommand>
+{
+    public RecordPharmacyReturnCommandValidator()
+    {
+        RuleFor(x => x.DispenseId).NotEmpty();
+        RuleFor(x => x.Lines).NotEmpty().WithMessage("A return must have at least one line.");
+        RuleFor(x => x.Notes).MaximumLength(2000);
+        RuleForEach(x => x.Lines).ChildRules(line =>
+        {
+            line.RuleFor(l => l.DispenseLineId).NotEmpty();
+            line.RuleFor(l => l.Quantity).GreaterThan(0);
+            line.RuleFor(l => l.Disposition).IsInEnum();
+            line.RuleFor(l => l.Notes).MaximumLength(1000);
+            line.RuleFor(l => l.DispositionReasonItemId).NotNull()
+                .When(l => l.Disposition is ReturnDisposition.Waste)
+                .WithMessage("Waste requires a coded reason.");
+        });
+    }
+}
+
+public sealed class RecordPharmacyReturnCommandHandler(
+    IUnitOfWork unitOfWork,
+    IApplicationDbContext dbContext,
+    IInventoryStockGateway stockGateway,
+    IDocumentNumberGenerator documentNumberGenerator,
+    ICurrentUserService currentUser,
+    IDateTimeProvider clock) : IRequestHandler<RecordPharmacyReturnCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(RecordPharmacyReturnCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } pharmacistId)
+            return Result.Failure<Guid>(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        var dispense = await dbContext.Dispenses.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == request.DispenseId, cancellationToken);
+
+        if (dispense is null)
+            return Result.Failure<Guid>(Error.NotFound("Dispense.NotFound", "The requested dispense does not exist."));
+
+        if (!dispense.IsFinal)
+        {
+            return Result.Failure<Guid>(Error.Conflict(
+                "Dispense.NotFinalized", "Nothing can be returned against a dispense that never issued stock."));
+        }
+
+        var context = await LoadLineContextAsync(request, cancellationToken);
+        if (context.IsFailure)
+            return Result.Failure<Guid>(context.FirstError);
+
+        var lineContext = context.Value;
+
+        var guard = ValidateLines(request, lineContext);
+        if (guard is not null)
+            return Result.Failure<Guid>(guard);
+
+        var location = await dbContext.PharmacyLocations.AsNoTracking()
+            .FirstOrDefaultAsync(l => l.Id == dispense.PharmacyLocationId, cancellationToken);
+
+        if (location is null)
+            return Result.Failure<Guid>(Error.Validation("Return.InvalidLocation", "The dispensing pharmacy location no longer exists."));
+
+        var number = await documentNumberGenerator.GenerateAsync("PHRET", cancellationToken);
+        var now = clock.UtcNow;
+
+        PharmacyReturn pharmacyReturn;
+
+        try
+        {
+            pharmacyReturn = PharmacyReturn.Create(
+                number, dispense.Id, dispense.PharmacyOrderId, dispense.PatientId, dispense.EncounterId,
+                dispense.PharmacyLocationId, pharmacistId, now, request.WitnessUserId, request.ReasonItemId, request.Notes);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure<Guid>(Error.Validation("Return.InvalidRequest", ex.Message));
+        }
+
+        await unitOfWork.Repository<PharmacyReturn>().AddAsync(pharmacyReturn, cancellationToken);
+
+        var returnLines = new List<PharmacyReturnLine>();
+
+        foreach (var input in request.Lines)
+        {
+            var source = lineContext[input.DispenseLineId];
+
+            try
+            {
+                returnLines.Add(PharmacyReturnLine.Create(
+                    pharmacyReturn.Id, input.DispenseLineId, source.MedicationConceptId, source.MedicationProductId,
+                    source.InventoryItemId, input.Quantity, input.Disposition, source.StockLotId,
+                    input.DispositionReasonItemId, input.Notes));
+            }
+            catch (ArgumentException ex)
+            {
+                return Result.Failure<Guid>(Error.Validation("Return.InvalidLine", ex.Message));
+            }
+        }
+
+        pharmacyReturn.BeginStockCommit();
+
+        foreach (var line in returnLines)
+        {
+            var movement = line.ReturnsToAvailableStock
+                ? await stockGateway.ReturnAsync(
+                    new StockReturnRequest(
+                        line.InventoryItemId, location.WarehouseId, line.Quantity, line.StockSourceKey,
+                        ReasonCode: "PHARMACY-RETURN", StockLotId: line.StockLotId, LocationId: location.WarehouseLocationId),
+                    cancellationToken)
+                // Waste and quarantine never re-enter available stock: the quantity is already off the
+                // shelf from the original issue, so what is recorded is the destruction, not a movement
+                // back in (spec §28).
+                : Result.Success(Guid.Empty);
+
+            if (movement.IsFailure)
+                return Result.Failure<Guid>(movement.FirstError);
+
+            if (movement.Value != Guid.Empty)
+                line.AttachInventoryTransaction(movement.Value);
+        }
+
+        dbContext.PharmacyReturnLines.AddRange(returnLines);
+
+        // Only restocked quantity frees the order to be dispensed again; wasted quantity is gone and
+        // the order's remaining amount must still account for it (spec §28).
+        var restockedTotal = returnLines.Where(l => l.ReturnsToAvailableStock).Sum(l => l.Quantity);
+
+        if (restockedTotal > 0)
+        {
+            var order = await dbContext.PharmacyOrders.FirstOrDefaultAsync(o => o.Id == dispense.PharmacyOrderId, cancellationToken);
+
+            if (order is not null)
+            {
+                try
+                {
+                    order.ReverseDispensed(restockedTotal);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Result.Failure<Guid>(Error.Conflict("Return.ExceedsDispensed", ex.Message));
+                }
+            }
+        }
+
+        pharmacyReturn.CompleteStockCommit(now);
+
+        foreach (var line in returnLines)
+        {
+            pharmacyReturn.RaiseReturned(
+                line.DispenseLineId, line.MedicationConceptId, line.Quantity, line.ReturnsToAvailableStock);
+
+            if (line.Disposition is ReturnDisposition.Waste)
+            {
+                pharmacyReturn.RaiseWasted(
+                    line.DispenseLineId, line.MedicationConceptId, line.Quantity,
+                    lineContext[line.DispenseLineId].IsControlled);
+            }
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(pharmacyReturn.Id);
+    }
+
+    private sealed record SourceLine(
+        Guid MedicationConceptId,
+        Guid MedicationProductId,
+        Guid InventoryItemId,
+        Guid? StockLotId,
+        decimal DispensedQuantity,
+        decimal AlreadyReturned,
+        bool IsControlled,
+        bool IsExpiredOrRecalled);
+
+    private async Task<Result<Dictionary<Guid, SourceLine>>> LoadLineContextAsync(
+        RecordPharmacyReturnCommand request, CancellationToken cancellationToken)
+    {
+        var lineIds = request.Lines.Select(l => l.DispenseLineId).Distinct().ToList();
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+
+        var rows = await dbContext.DispenseLines.AsNoTracking()
+            .Where(l => lineIds.Contains(l.Id) && l.DispenseId == request.DispenseId)
+            .Select(l => new
+            {
+                l.Id,
+                l.MedicationConceptId,
+                l.MedicationProductId,
+                l.InventoryItemId,
+                l.StockLotId,
+                l.Quantity,
+                AlreadyReturned = dbContext.PharmacyReturnLines
+                    .Where(r => r.DispenseLineId == l.Id)
+                    .Sum(r => (decimal?)r.Quantity) ?? 0m,
+                IsControlled = dbContext.MedicationConcepts.Where(c => c.Id == l.MedicationConceptId)
+                    .Select(c => c.IsControlled).FirstOrDefault(),
+                Lot = dbContext.StockLots.Where(lot => lot.Id == l.StockLotId)
+                    .Select(lot => new { lot.ExpiryDate, lot.IsRecallBlocked }).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        if (rows.Count != lineIds.Count)
+        {
+            return Result.Failure<Dictionary<Guid, SourceLine>>(Error.Validation(
+                "Return.InvalidLine", "One of the selected lines does not belong to this dispense."));
+        }
+
+        return Result.Success(rows.ToDictionary(
+            r => r.Id,
+            r => new SourceLine(
+                r.MedicationConceptId,
+                r.MedicationProductId,
+                r.InventoryItemId,
+                r.StockLotId,
+                r.Quantity,
+                r.AlreadyReturned,
+                r.IsControlled,
+                (r.Lot?.ExpiryDate is { } expiry && expiry < today) || (r.Lot?.IsRecallBlocked ?? false))));
+    }
+
+    private static Error? ValidateLines(RecordPharmacyReturnCommand request, Dictionary<Guid, SourceLine> context)
+    {
+        foreach (var input in request.Lines)
+        {
+            var source = context[input.DispenseLineId];
+            var remaining = source.DispensedQuantity - source.AlreadyReturned;
+
+            if (input.Quantity > remaining)
+            {
+                return Error.Conflict(
+                    "Return.ExceedsDispensed",
+                    $"Only {remaining} of this line is still outstanding; {input.Quantity} was returned.");
+            }
+
+            // An expired or recalled lot may come back, but never into available stock (spec §10, §28).
+            if (input.Disposition is ReturnDisposition.Restock && source.IsExpiredOrRecalled)
+            {
+                return Error.Conflict(
+                    "Return.NotRestockable",
+                    "This lot is expired or recall-blocked and cannot be returned to available stock. Record it as waste or quarantine.");
+            }
+
+            // Controlled-drug movement needs a second pair of eyes -- that is the whole point of the
+            // register (spec §22, §28).
+            if (source.IsControlled && request.WitnessUserId is null)
+                return Error.Validation("Return.WitnessRequired", "Returning a controlled medication requires a witness.");
+
+            if (input.Disposition is ReturnDisposition.Waste && request.WitnessUserId is null)
+                return Error.Validation("Return.WitnessRequired", "Recording waste requires a witness.");
+        }
+
+        return null;
+    }
+}
+
+// ---- Ward delivery ---------------------------------------------------------------------------
+
+public sealed record MarkDispenseDeliveredCommand(Guid DispenseId, Guid ReceivedByUserId, string? Notes = null)
+    : ICommand<Result>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:dispensing:deliver";
+
+    public string EntityName => "Dispense";
+
+    public string? EntityId => DispenseId.ToString();
+}
+
+public sealed class MarkDispenseDeliveredCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider clock)
+    : IRequestHandler<MarkDispenseDeliveredCommand, Result>
+{
+    public async Task<Result> Handle(MarkDispenseDeliveredCommand request, CancellationToken cancellationToken)
+    {
+        var dispense = await dbContext.Dispenses.FirstOrDefaultAsync(d => d.Id == request.DispenseId, cancellationToken);
+
+        if (dispense is null)
+            return Result.Failure(Error.NotFound("Dispense.NotFound", "The requested dispense does not exist."));
+
+        var receiverExists = await dbContext.AppUsers.AsNoTracking()
+            .AnyAsync(u => u.Id == request.ReceivedByUserId, cancellationToken);
+
+        if (!receiverExists)
+            return Result.Failure(Error.Validation("Dispense.InvalidReceiver", "The specified receiving user does not exist."));
+
+        try
+        {
+            dispense.MarkDelivered(request.ReceivedByUserId, clock.UtcNow, request.Notes);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure(Error.Conflict("Dispense.NotDeliverable", ex.Message));
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure(Error.Validation("Dispense.InvalidRequest", ex.Message));
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

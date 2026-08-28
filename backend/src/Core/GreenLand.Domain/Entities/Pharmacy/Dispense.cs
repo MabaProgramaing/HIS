@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Pharmacy;
 
 namespace GreenLand.Domain.Entities.Pharmacy;
 
@@ -42,6 +43,16 @@ public sealed class Dispense : AuditableEntity
 
     /// <summary>The dispense this one reverses, for an append-only correction chain (spec §28).</summary>
     public Guid? ReversalOfDispenseId { get; private set; }
+
+    /// <summary>
+    /// Ward hand-off (spec §12). Deliberately just the fact and the receiver -- a courier/logistics
+    /// engine is out of scope, but "did it leave the pharmacy, and who took it" is not.
+    /// </summary>
+    public DateTimeOffset? DeliveredAt { get; private set; }
+
+    public Guid? ReceivedByUserId { get; private set; }
+
+    public string? DeliveryNotes { get; private set; }
 
     private readonly List<DispenseLine> _lines = [];
 
@@ -109,6 +120,44 @@ public sealed class Dispense : AuditableEntity
         Status = isComplete ? DispenseStatus.Finalized : DispenseStatus.PartiallyFinalized;
         FinalizedAt = finalizedAt;
         StockCommitError = null;
+
+        AddDomainEvent(new DispenseFinalizedDomainEvent(
+            Id, Number, PharmacyOrderId, PatientId, EncounterId, PharmacyLocationId, isComplete));
+    }
+
+    /// <summary>
+    /// Raises the chargeable fact for one line (spec §41). Called by the application layer, which
+    /// holds the lines -- the header has no business reaching into them to build a charge.
+    /// </summary>
+    public void RaiseLineCharged(
+        Guid dispenseLineId,
+        Guid medicationConceptId,
+        string medicationCode,
+        Guid medicationProductId,
+        Guid inventoryItemId,
+        decimal quantity,
+        Guid? inventoryTransactionId) =>
+        AddDomainEvent(new DispenseLineChargedDomainEvent(
+            Id, dispenseLineId, PatientId, EncounterId, medicationConceptId, medicationCode,
+            medicationProductId, inventoryItemId, quantity, inventoryTransactionId));
+
+    /// <summary>
+    /// Records the ward hand-off. Only a dispense that actually moved stock can be delivered -- a
+    /// draft has nothing to hand over (spec §12).
+    /// </summary>
+    public void MarkDelivered(Guid receivedByUserId, DateTimeOffset deliveredAt, string? notes = null)
+    {
+        if (!IsFinal)
+            throw new InvalidOperationException($"A dispense in status '{Status}' has not been dispensed and cannot be delivered.");
+
+        if (receivedByUserId == Guid.Empty)
+            throw new ArgumentException("A receiving user is required.", nameof(receivedByUserId));
+
+        ReceivedByUserId = receivedByUserId;
+        DeliveredAt = deliveredAt;
+        DeliveryNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+
+        AddDomainEvent(new DispenseDeliveredDomainEvent(Id, Number, PharmacyOrderId, PatientId, receivedByUserId));
     }
 
     /// <summary>
