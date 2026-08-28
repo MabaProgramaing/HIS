@@ -6,6 +6,11 @@ using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
+
+// Inventory has a ReturnDisposition of its own for supplier returns. This file means the pharmacy
+// one -- what happens to medication a ward hands back -- so it is named explicitly rather than left
+// to using-order.
+using ReturnDisposition = GreenLand.Domain.Entities.Pharmacy.ReturnDisposition;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
