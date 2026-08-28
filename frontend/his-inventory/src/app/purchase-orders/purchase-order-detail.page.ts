@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
+import { Observable } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -15,7 +16,14 @@ import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { GoodsReceiptService } from './goods-receipt.service';
-import { PURCHASE_ORDER_STATUS_SEVERITY, PurchaseOrder, PurchaseOrderLine, PurchaseOrderStatus, TagSeverity } from './purchase-order.models';
+import {
+  PURCHASE_ORDER_STATUS_SEVERITY,
+  PurchaseOrder,
+  PurchaseOrderLifecycle,
+  PurchaseOrderLine,
+  PurchaseOrderStatus,
+  TagSeverity,
+} from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
 
 @Component({
@@ -245,6 +253,148 @@ import { PurchaseOrderService } from './purchase-order.service';
               </tfoot>
             </table>
           </gl-printable-document>
+
+          @if (lifecycle(); as lc) {
+            <p-card class="no-print">
+              <ng-template #header>
+                <span class="purchase-order-detail__card-title">{{ 'purchaseOrders.lifecycle.title' | translate }}</span>
+              </ng-template>
+
+              <dl class="purchase-order-detail__lifecycle-meta">
+                <dt>{{ 'purchaseOrders.lifecycle.openQuantity' | translate }}</dt>
+                <dd>{{ lc.totalOpenQuantity }}</dd>
+                @if (lc.currency) {
+                  <dt>{{ 'purchaseOrders.lifecycle.currency' | translate }}</dt>
+                  <dd>{{ lc.currency }}</dd>
+                }
+                @if (lc.paymentTerms) {
+                  <dt>{{ 'purchaseOrders.lifecycle.paymentTerms' | translate }}</dt>
+                  <dd>{{ lc.paymentTerms }}</dd>
+                }
+                @if (lc.sentAt) {
+                  <dt>{{ 'purchaseOrders.lifecycle.sentAt' | translate }}</dt>
+                  <dd>{{ lc.sentAt | date: 'medium' }}</dd>
+                }
+                @if (lc.closureExplanation) {
+                  <dt>{{ 'purchaseOrders.lifecycle.closureExplanation' | translate }}</dt>
+                  <dd>{{ lc.closureExplanation }}</dd>
+                }
+              </dl>
+
+              <div class="purchase-order-detail__lifecycle-actions">
+                @if (lc.status === 'Approved' && permissionService.hasPermission('inventory:purchase-orders:write')) {
+                  <p-button [label]="'purchaseOrders.lifecycle.send' | translate" (onClick)="sendOrder()" [loading]="lifecycleActing()" />
+                }
+                @if (
+                  (lc.status === 'Received' || lc.status === 'FullyReceived' || lc.status === 'PartiallyReceived') &&
+                  permissionService.hasPermission('inventory:purchase-orders:close')
+                ) {
+                  <p-button
+                    severity="secondary"
+                    [outlined]="true"
+                    [label]="'purchaseOrders.lifecycle.close' | translate"
+                    (onClick)="closeOrder(lc.totalOpenQuantity)"
+                    [loading]="lifecycleActing()"
+                  />
+                }
+              </div>
+
+              <h3>{{ 'purchaseOrders.lifecycle.openByLine' | translate }}</h3>
+              <p-table [value]="lc.lines" styleClass="inventory-table">
+                <ng-template #header>
+                  <tr>
+                    <th>{{ 'common.item' | translate }}</th>
+                    <th>{{ 'purchaseOrders.lifecycle.ordered' | translate }}</th>
+                    <th>{{ 'purchaseOrders.lifecycle.received' | translate }}</th>
+                    <th>{{ 'purchaseOrders.lifecycle.rejected' | translate }}</th>
+                    <th>{{ 'purchaseOrders.lifecycle.returned' | translate }}</th>
+                    <th>{{ 'purchaseOrders.lifecycle.open' | translate }}</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-line>
+                  <tr>
+                    <td>{{ line.itemCode }}</td>
+                    <td>{{ line.orderedQuantity }}</td>
+                    <td>{{ line.receivedQuantity }}</td>
+                    <td>{{ line.rejectedQuantity }}</td>
+                    <td>{{ line.returnedQuantity }}</td>
+                    <td>{{ line.openQuantity }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+
+              @if (lc.deliverySchedules.length > 0) {
+                <h3>{{ 'purchaseOrders.lifecycle.deliverySchedules' | translate }}</h3>
+                <p-table [value]="lc.deliverySchedules" styleClass="inventory-table">
+                  <ng-template #header>
+                    <tr>
+                      <th>{{ 'purchaseOrders.lifecycle.quantity' | translate }}</th>
+                      <th>{{ 'purchaseOrders.lifecycle.requestedDate' | translate }}</th>
+                      <th>{{ 'purchaseOrders.lifecycle.confirmedDate' | translate }}</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-schedule>
+                    <tr>
+                      <td>{{ schedule.quantity }}</td>
+                      <td>{{ schedule.requestedDate | date: 'yyyy-MM-dd' }}</td>
+                      <td>
+                        @if (schedule.confirmedDate) {
+                          {{ schedule.confirmedDate | date: 'yyyy-MM-dd' }}
+                          @if (schedule.confirmedDate > schedule.requestedDate) {
+                            <p-tag severity="warn" [value]="'purchaseOrders.lifecycle.delayed' | translate" />
+                          }
+                        } @else {
+                          —
+                        }
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              }
+
+              @if (lc.amendments.length > 0) {
+                <h3>{{ 'purchaseOrders.lifecycle.amendments' | translate }}</h3>
+                <p-table [value]="lc.amendments" styleClass="inventory-table">
+                  <ng-template #header>
+                    <tr>
+                      <th>#</th>
+                      <th>{{ 'purchaseOrders.lifecycle.changeSummary' | translate }}</th>
+                      <th>{{ 'purchaseOrders.lifecycle.reason' | translate }}</th>
+                      <th>{{ 'purchaseOrders.lifecycle.amendedAt' | translate }}</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-amendment>
+                    <tr>
+                      <td>{{ amendment.amendmentNumber }}</td>
+                      <td>{{ amendment.changeSummary }}</td>
+                      <td>{{ amendment.reason || '—' }}</td>
+                      <td>{{ amendment.amendedAt | date: 'medium' }}</td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              }
+
+              @if (lc.confirmations.length > 0) {
+                <h3>{{ 'purchaseOrders.lifecycle.confirmations' | translate }}</h3>
+                <p-table [value]="lc.confirmations" styleClass="inventory-table">
+                  <ng-template #header>
+                    <tr>
+                      <th>{{ 'purchaseOrders.lifecycle.confirmationDate' | translate }}</th>
+                      <th>{{ 'purchaseOrders.lifecycle.supplierReference' | translate }}</th>
+                      <th>{{ 'purchaseOrders.lifecycle.confirmedLines' | translate }}</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-confirmation>
+                    <tr>
+                      <td>{{ confirmation.confirmationDate | date: 'yyyy-MM-dd' }}</td>
+                      <td>{{ confirmation.supplierReference || '—' }}</td>
+                      <td>{{ confirmation.lines.length }}</td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              }
+            </p-card>
+          }
         </div>
       } @else {
         <p>{{ 'common.loading' | translate }}</p>
@@ -267,13 +417,20 @@ export class PurchaseOrderDetailPage {
   private readonly statusLabelKeyByValue: Record<PurchaseOrderStatus, string> = {
     Draft: 'purchaseOrders.list.statusDraft',
     Submitted: 'purchaseOrders.list.statusSubmitted',
+    PendingExternalApproval: 'purchaseOrders.list.statusPendingExternalApproval',
     Approved: 'purchaseOrders.list.statusApproved',
+    Sent: 'purchaseOrders.list.statusSent',
+    SupplierConfirmed: 'purchaseOrders.list.statusSupplierConfirmed',
     PartiallyReceived: 'purchaseOrders.list.statusPartiallyReceived',
     Received: 'purchaseOrders.list.statusReceived',
+    FullyReceived: 'purchaseOrders.list.statusFullyReceived',
+    Closed: 'purchaseOrders.list.statusClosed',
     Cancelled: 'purchaseOrders.list.statusCancelled',
   };
 
   protected readonly order = signal<PurchaseOrder | null>(null);
+  protected readonly lifecycle = signal<PurchaseOrderLifecycle | null>(null);
+  protected readonly lifecycleActing = signal(false);
   protected readonly items = signal<Item[]>([]);
   protected readonly actioning = signal(false);
   protected readonly receiving = signal(false);
@@ -498,6 +655,64 @@ export class PurchaseOrderDetailPage {
     return `${year}-${month}-${day}`;
   }
 
+  protected sendOrder(): void {
+    const id = this.order()?.id;
+    if (!id) {
+      return;
+    }
+    this.runLifecycleAction(this.purchaseOrderService.send(id));
+  }
+
+  /**
+   * Closing an order that still owes quantity requires an explanation, so the operator is prompted
+   * for one rather than the close silently failing server-side (spec §34).
+   */
+  protected async closeOrder(openQuantity: number): Promise<void> {
+    const id = this.order()?.id;
+    if (!id) {
+      return;
+    }
+
+    let explanation: string | null = null;
+
+    if (openQuantity > 0) {
+      const confirmed = await this.confirmDialogService.confirm({
+        title: this.translate.instant('purchaseOrders.lifecycle.closeConfirmTitle'),
+        message: this.translate.instant('purchaseOrders.lifecycle.closeConfirmMessage'),
+        confirmLabel: this.translate.instant('purchaseOrders.lifecycle.close'),
+        variant: 'danger',
+      });
+
+      if (!confirmed) {
+        return;
+      }
+
+      explanation = this.translate.instant('purchaseOrders.lifecycle.closeDefaultExplanation');
+    }
+
+    this.runLifecycleAction(this.purchaseOrderService.close(id, explanation));
+  }
+
+  private runLifecycleAction(call: Observable<void>): void {
+    const id = this.order()?.id;
+    if (!id) {
+      return;
+    }
+
+    this.lifecycleActing.set(true);
+    call.subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('purchaseOrders.lifecycle.actionSuccess'));
+        this.lifecycleActing.set(false);
+        this.load(id);
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('purchaseOrders.lifecycle.actionError'));
+        this.lifecycleActing.set(false);
+      },
+    });
+  }
+
   private load(id: string): void {
     this.actioning.set(false);
 
@@ -507,6 +722,11 @@ export class PurchaseOrderDetailPage {
         this.rebuildReceiveForm(order);
       },
       error: () => this.toastService.error(this.translate.instant('purchaseOrders.form.loadError')),
+    });
+
+    this.purchaseOrderService.getLifecycle(id).subscribe({
+      next: (lifecycle) => this.lifecycle.set(lifecycle),
+      error: () => this.lifecycle.set(null),
     });
   }
 

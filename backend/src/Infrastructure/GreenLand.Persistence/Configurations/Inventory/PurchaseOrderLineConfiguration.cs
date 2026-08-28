@@ -18,10 +18,13 @@ public sealed class PurchaseOrderLineConfiguration : IEntityTypeConfiguration<Pu
         builder.Property(l => l.ReceivedQuantity).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.BonusQuantity).HasPrecision(18, 4);
         builder.Property(l => l.UnitCost).HasPrecision(18, 4);
+        builder.Property(l => l.RejectedQuantity).HasPrecision(18, 4).IsRequired().HasDefaultValue(0m);
+        builder.Property(l => l.ReturnedQuantity).HasPrecision(18, 4).IsRequired().HasDefaultValue(0m);
 
         builder.Ignore(l => l.RemainingQuantity);
         builder.Ignore(l => l.IsFullyReceived);
         builder.Ignore(l => l.MaxReceivableQuantity);
+        builder.Ignore(l => l.OpenQuantity);
 
         builder.HasOne<Item>().WithMany().HasForeignKey(l => l.ItemId).OnDelete(DeleteBehavior.Restrict);
 

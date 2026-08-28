@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Inventory.PurchaseOrders;
 using GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.AddPurchaseOrderLine;
 using GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.ApprovePurchaseOrder;
 using GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.CancelPurchaseOrder;
@@ -183,6 +184,72 @@ public sealed class PurchaseOrdersController(ISender sender) : ControllerBase
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new CancelPurchaseOrderCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Sets commercial terms and source references on a Draft order (spec 6.5).</summary>
+    [HttpPut("{id:guid}/terms")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetTerms(Guid id, [FromBody] SetPurchaseOrderTermsCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command with { Id = id }, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Adds a promised delivery instalment to a line (spec 6.5).</summary>
+    [HttpPost("{id:guid}/delivery-schedules")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AddDeliverySchedule(
+        Guid id, [FromBody] AddPurchaseOrderDeliveryScheduleCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command with { Id = id }, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Issues the approved order to the supplier (spec 6.5).</summary>
+    [HttpPost("{id:guid}/send")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Send(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SendPurchaseOrderCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Records a post-approval change as a numbered amendment, never a silent overwrite (spec 6.5, 34).</summary>
+    [HttpPost("{id:guid}/amendments")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Amend(Guid id, [FromBody] AmendPurchaseOrderCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command with { Id = id }, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Records the supplier's confirmation of quantities and delivery dates (spec 6.6).</summary>
+    [HttpPost("{id:guid}/confirmations")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> RecordConfirmation(
+        Guid id, [FromBody] RecordSupplierConfirmationCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command with { PurchaseOrderId = id }, cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    /// <summary>Closes the order; open quantity requires a recorded explanation (spec 34).</summary>
+    [HttpPost("{id:guid}/close")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Close(Guid id, [FromBody] ClosePurchaseOrderCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command with { Id = id }, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>The lifecycle view: open quantities, delivery schedules, amendments, confirmations.</summary>
+    [HttpGet("{id:guid}/lifecycle")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetLifecycle(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPurchaseOrderLifecycleQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 }

@@ -1,6 +1,49 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 52: RFQ + SupplierQuotation + comparison + award)_
+_Last updated: 2026-08-28 (Phase 53: PurchaseOrder lifecycle rework)_
+
+- **P53 (2026-08-28): PurchaseOrder rework — full lifecycle, amendments, delivery schedules,
+  supplier confirmation, open-quantity close guard (spec §6.5, §6.6, §34).** The shipped
+  `PurchaseOrder` aggregate is **extended additively**: the six original status values keep their
+  stored numbers, and five more are appended (PendingExternalApproval, Sent, SupplierConfirmed,
+  FullyReceived, Closed), so existing rows are untouched. `PurchaseOrderLine` stays a plain class
+  (not `AuditableEntity`) as before, gaining `RejectedQuantity` / `ReturnedQuantity` (both defaulted
+  to 0 in the migration) and a computed `OpenQuantity` = receivable − received + rejected + returned:
+  rejected and returned stock was received but did not stay, so it **reopens** the line.
+  Header gains source references (`SourceRequisitionId`, `SourceQuotationId` — the P51/P52 seam),
+  commercial terms (currency, payment/delivery terms, tax and discount percentages), `SentAt`,
+  `ClosedAt`, and `ClosureExplanation`.
+  Three new supporting entities: `PurchaseOrderDeliverySchedule` (per-line instalments, requested vs
+  supplier-confirmed date, guarded so scheduled quantity cannot exceed the line), 
+  `PurchaseOrderAmendment` (**post-approval changes are numbered amendments, never a silent
+  overwrite** — spec §34; commercial terms can only change through one), and `SupplierConfirmation`
+  (+ lines) supporting partial confirmation, unavailable lines, and proposed substitutes.
+  Applying a confirmation stamps the matching schedules and raises `ShipmentDelayedDomainEvent` for
+  any confirmed date later than requested — which is also what finally gives P52's comparison grid a
+  promised date to measure reliability against.
+  `Close` refuses to close an order with open quantity unless an explanation is recorded (spec §34).
+  New workflow seam `Features/Workflow/Integration/PurchaseOrder/` (Codes + Start + Apply-outcome).
+  The definition JSON is seeded as a constant but **deliberately not published**: the spec makes PO
+  approval optional by policy, and publishing it would force every order through a workflow.
+  New permissions `inventory:purchase-orders:amend|confirm|close`.
+  Frontend: PO status union + severity/label maps extended (all three `Record<PurchaseOrderStatus,…>`
+  maps updated together), new lifecycle panel on the PO detail page showing open quantity by line,
+  delivery schedules with a Delayed tag, the amendment history, and supplier confirmations, plus
+  Send and Close actions (Close prompts for the explanation when quantity is still open).
+  Migration `AddPurchaseOrderLifecycle` (4 tables + 2 defaulted line columns + 9 header columns,
+  generated + read-back verified, not applied). Tests: `PurchaseOrderLifecycleTests` (7) — amendment
+  numbering and non-overwrite, amend-a-draft rejected, close-with-open-quantity requires an
+  explanation, close-when-fully-received does not, supplier confirmation stamps the schedule,
+  over-scheduling rejected, rejection reopens a received line.
+  _Bug found and fixed while writing those tests: appending a child to an already-tracked aggregate
+  produced a `DbUpdateConcurrencyException`. `AuditableEntity` assigns its own Id in the field
+  initializer, so EF sees a non-default key on a reachable new child and tracks it as **Modified**,
+  issuing an UPDATE against a row that does not exist. `PurchaseOrderMutation` now diffs the child
+  collections and explicitly adds the new ones. **Any later phase whose aggregate appends children
+  will hit the same trap.**_
+  _Deferred: line-level amendment of quantities/prices (only header commercial terms are amendable
+  today), and wiring `RecordRejection` / `RecordReturn` into real flows — those are P55's quality
+  inspection and supplier return._
 
 - **P52 (2026-08-28): RFQ + SupplierQuotation + comparison grid + line-level award (spec §6.3, §6.4).**
   New `RequestForQuotation` (+ `RfqLine`, `RfqSupplierInvitation`) and `SupplierQuotation`

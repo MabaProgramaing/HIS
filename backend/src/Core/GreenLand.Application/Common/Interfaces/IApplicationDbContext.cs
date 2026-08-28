@@ -82,6 +82,14 @@ public interface IApplicationDbContext
 
     DbSet<SupplierQuotationLine> SupplierQuotationLines { get; }
 
+    DbSet<PurchaseOrderDeliverySchedule> PurchaseOrderDeliverySchedules { get; }
+
+    DbSet<PurchaseOrderAmendment> PurchaseOrderAmendments { get; }
+
+    DbSet<SupplierConfirmation> SupplierConfirmations { get; }
+
+    DbSet<SupplierConfirmationLine> SupplierConfirmationLines { get; }
+
     DbSet<StockLot> StockLots { get; }
 
     DbSet<StockSerial> StockSerials { get; }
