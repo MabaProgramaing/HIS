@@ -30,6 +30,11 @@ namespace GreenLand.Domain.Entities.Billing;
 /// with any depreciation/impairment/revaluation history already posted is deliberately unsupported:
 /// there would be no principled way to reattribute those existing ledger rows across the new child
 /// assets, so a split is only allowed while the original is still exactly as acquired.
+/// <see cref="MergedIntoFixedAssetId"/> is Merge's mirror-image lineage FK (spec §37 Asset Merge,
+/// itself marked optional in the spec) -- set on each source asset once combined into one new
+/// asset, application-layer orchestrated, under the exact same no-history precondition Split
+/// already established (and for the same reason: no principled way to combine each source's own
+/// existing ledger rows into the merged asset's single ledger).
 /// </summary>
 public sealed class FixedAsset : AuditableEntity
 {
@@ -62,6 +67,8 @@ public sealed class FixedAsset : AuditableEntity
     public FixedAssetStatus Status { get; private set; }
 
     public Guid? SplitFromFixedAssetId { get; private set; }
+
+    public Guid? MergedIntoFixedAssetId { get; private set; }
 
     /// <summary>Straight-line only this slice -- see <see cref="DepreciationMethod"/>'s own remarks.</summary>
     public decimal MonthlyDepreciationAmount => Math.Round((AcquisitionCost - ResidualValue) / UsefulLifeMonths, 4);
@@ -133,6 +140,15 @@ public sealed class FixedAsset : AuditableEntity
             throw new InvalidOperationException($"Cannot dispose an asset in {Status} status.");
 
         Status = FixedAssetStatus.Disposed;
+    }
+
+    /// <summary>Retires this asset because it was combined into <paramref name="targetFixedAssetId"/>
+    /// (spec §37 Asset Merge) -- disposes it the same way <see cref="MarkDisposed"/> does, plus
+    /// records where its value went.</summary>
+    public void MarkMergedInto(Guid targetFixedAssetId)
+    {
+        MarkDisposed();
+        MergedIntoFixedAssetId = targetFixedAssetId;
     }
 
     public void TransferToCostCenter(Guid? costCenterId) => CostCenterId = costCenterId;

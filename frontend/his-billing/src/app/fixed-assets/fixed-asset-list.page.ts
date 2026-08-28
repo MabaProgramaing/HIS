@@ -204,6 +204,58 @@ function today(): string {
           }
         </p-card>
 
+        <p-card header="Merge Assets">
+          <p class="fa-page__subtitle">Combines two Active assets, neither with any depreciation, impairment, or revaluation history yet, into one new asset. Both sources must share the same three GL accounts; the merged asset inherits them and its own cost is the two sources' costs added together. Posts nothing to the GL. Both sources become Disposed.</p>
+          <form [formGroup]="mergeForm" (ngSubmit)="mergeAssets()" class="fa-page__form">
+            <div class="fa-page__row">
+              <label class="fa-page__field">
+                Source Asset A <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="sourceAId" [options]="activeAssets()" optionLabel="code" optionValue="id" placeholder="Select asset...">
+                  <ng-template #selectedItem let-selected>{{ assetLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ assetLabel(option) }}</ng-template>
+                </p-select>
+              </label>
+              <label class="fa-page__field">
+                Source Asset B <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="sourceBId" [options]="activeAssets()" optionLabel="code" optionValue="id" placeholder="Select asset...">
+                  <ng-template #selectedItem let-selected>{{ assetLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ assetLabel(option) }}</ng-template>
+                </p-select>
+              </label>
+            </div>
+            <div class="fa-page__row">
+              <label class="fa-page__field">
+                Merged Asset Code <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="code" />
+              </label>
+              <label class="fa-page__field">
+                Merged Asset Name <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" />
+              </label>
+              <label class="fa-page__field">
+                Acquisition Date <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="acquisitionDate" placeholder="YYYY-MM-DD" />
+              </label>
+              <label class="fa-page__field">
+                Residual Value <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText type="number" min="0" step="0.01" formControlName="residualValue" />
+              </label>
+              <label class="fa-page__field">
+                Useful Life (months) <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText type="number" min="1" step="1" formControlName="usefulLifeMonths" />
+              </label>
+              <label class="fa-page__field">
+                Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="depreciationStartDate" placeholder="YYYY-MM-DD" />
+              </label>
+            </div>
+            <div class="fa-page__form-actions">
+              <span></span>
+              <p-button type="submit" [loading]="merging()" [disabled]="mergeForm.invalid" label="Merge Assets" severity="warn" />
+            </div>
+          </form>
+        </p-card>
+
         @if (selectedAsset() !== null) {
           <p-card [header]="'Depreciation Ledger -- ' + selectedAsset()!.code">
             @if (depreciationEntries().length === 0) {
@@ -444,6 +496,7 @@ export class FixedAssetListPage {
   protected readonly impairing = signal(false);
   protected readonly revaluing = signal(false);
   protected readonly splitting = signal(false);
+  protected readonly merging = signal(false);
   protected readonly lossOnDisposalAccountId = signal<string | null>(null);
   protected readonly proceedsAccountId = signal<string | null>(null);
   protected readonly gainOrLossAccountId = signal<string | null>(null);
@@ -451,6 +504,7 @@ export class FixedAssetListPage {
   protected readonly revaluationAccountId = signal<string | null>(null);
 
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+  protected readonly activeAssets = computed(() => this.assets().filter((a) => a.status === 'Active'));
 
   protected readonly sellForm = this.formBuilder.nonNullable.group({
     saleProceeds: [null as number | null, [Validators.required, Validators.min(0)]],
@@ -482,6 +536,17 @@ export class FixedAssetListPage {
     startDateB: [today(), Validators.required],
   });
 
+  protected readonly mergeForm = this.formBuilder.nonNullable.group({
+    sourceAId: [null as string | null, Validators.required],
+    sourceBId: [null as string | null, Validators.required],
+    code: ['', Validators.required],
+    name: ['', Validators.required],
+    acquisitionDate: [today(), Validators.required],
+    residualValue: [0 as number | null, [Validators.required, Validators.min(0)]],
+    usefulLifeMonths: [null as number | null, [Validators.required, Validators.min(1)]],
+    depreciationStartDate: [today(), Validators.required],
+  });
+
   protected readonly createForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
     name: ['', Validators.required],
@@ -510,6 +575,10 @@ export class FixedAssetListPage {
 
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
+  }
+
+  protected assetLabel(asset: FixedAsset | undefined): string {
+    return asset ? `${asset.code} -- ${asset.name} (${asset.acquisitionCost.toFixed(2)})` : '';
   }
 
   protected onSelectAsset(asset: FixedAsset | FixedAsset[] | undefined): void {
@@ -863,6 +932,61 @@ export class FixedAssetListPage {
         error: (err) => {
           this.toastService.error(err?.error?.detail ?? 'Failed to split asset.');
           this.splitting.set(false);
+        },
+      });
+  }
+
+  protected mergeAssets(): void {
+    if (this.mergeForm.invalid) {
+      return;
+    }
+
+    const value = this.mergeForm.getRawValue();
+
+    if (value.sourceAId === null || value.sourceBId === null || value.residualValue === null || value.usefulLifeMonths === null) {
+      return;
+    }
+
+    if (value.sourceAId === value.sourceBId) {
+      this.toastService.error('Select two different source assets.');
+      return;
+    }
+
+    this.merging.set(true);
+
+    this.fixedAssetService
+      .merge(
+        {
+          sourceFixedAssetIds: [value.sourceAId, value.sourceBId],
+          code: value.code,
+          name: value.name,
+          serialNumber: null,
+          acquisitionDate: value.acquisitionDate,
+          residualValue: value.residualValue,
+          usefulLifeMonths: value.usefulLifeMonths,
+          depreciationStartDate: value.depreciationStartDate,
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Assets merged into a new asset.');
+          this.mergeForm.reset({
+            sourceAId: null,
+            sourceBId: null,
+            code: '',
+            name: '',
+            acquisitionDate: today(),
+            residualValue: 0,
+            usefulLifeMonths: null,
+            depreciationStartDate: today(),
+          });
+          this.merging.set(false);
+          this.loadAssets();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to merge assets.');
+          this.merging.set(false);
         },
       });
   }

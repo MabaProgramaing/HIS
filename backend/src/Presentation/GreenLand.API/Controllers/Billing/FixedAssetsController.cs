@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Billing.FixedAssets.Commands.DisposeFixedAs
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RecordAssetImpairment;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RevalueFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RunDepreciation;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.MergeFixedAssets;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.SellFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.SplitFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.TransferFixedAsset;
@@ -190,4 +191,33 @@ public sealed class FixedAssetsController(ISender sender) : ControllerBase
     }
 
     public sealed record SplitFixedAssetRequest(IReadOnlyList<SplitFixedAssetPart> Parts);
+
+    /// <summary>Combines two or more Active assets, none with any depreciation/impairment/
+    /// revaluation history yet, into one new asset. The sources must share the same three GL
+    /// accounts; the merged asset inherits them and its own acquisition cost is the sources' costs
+    /// summed. Posts nothing to the GL. Each source becomes Disposed.</summary>
+    [HttpPost("merge")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Merge([FromBody] MergeFixedAssetsRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new MergeFixedAssetsCommand(
+                request.SourceFixedAssetIds, request.Code, request.Name, request.SerialNumber,
+                request.AcquisitionDate, request.ResidualValue, request.UsefulLifeMonths, request.DepreciationStartDate),
+            cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record MergeFixedAssetsRequest(
+        IReadOnlyList<Guid> SourceFixedAssetIds,
+        string Code,
+        string Name,
+        string? SerialNumber,
+        DateOnly AcquisitionDate,
+        decimal ResidualValue,
+        int UsefulLifeMonths,
+        DateOnly DepreciationStartDate);
 }

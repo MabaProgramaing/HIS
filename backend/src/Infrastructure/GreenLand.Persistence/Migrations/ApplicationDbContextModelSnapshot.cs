@@ -1420,6 +1420,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("MergedIntoFixedAssetId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1467,6 +1470,8 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("CostCenterId");
 
                     b.HasIndex("DepreciationExpenseAccountId");
+
+                    b.HasIndex("MergedIntoFixedAssetId");
 
                     b.HasIndex("SplitFromFixedAssetId");
 
@@ -24711,6 +24716,11 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("DepreciationExpenseAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Billing.FixedAsset", null)
+                        .WithMany()
+                        .HasForeignKey("MergedIntoFixedAssetId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Billing.FixedAsset", null)
                         .WithMany()

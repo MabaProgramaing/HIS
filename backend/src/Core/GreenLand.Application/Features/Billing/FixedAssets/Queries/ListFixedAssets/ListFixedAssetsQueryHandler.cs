@@ -55,7 +55,7 @@ public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
                 a.AcquisitionDate, a.AcquisitionCost, a.ResidualValue, a.UsefulLifeMonths,
                 a.DepreciationMethod.ToString(), a.DepreciationStartDate, a.Status.ToString(),
                 a.MonthlyDepreciationAmount, accumulated, impaired, a.AcquisitionCost - accumulated - impaired,
-                a.SplitFromFixedAssetId);
+                a.SplitFromFixedAssetId, a.MergedIntoFixedAssetId);
         }).ToList();
 
         return Result.Success<IReadOnlyList<FixedAssetDto>>(dtos);

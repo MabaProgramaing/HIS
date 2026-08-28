@@ -23,6 +23,7 @@ export interface FixedAsset {
   accumulatedImpairment: number;
   netBookValue: number;
   splitFromFixedAssetId: string | null;
+  mergedIntoFixedAssetId: string | null;
 }
 
 export interface CreateFixedAssetRequest {
@@ -116,4 +117,15 @@ export interface SplitFixedAssetPart {
 
 export interface SplitFixedAssetRequest {
   parts: SplitFixedAssetPart[];
+}
+
+export interface MergeFixedAssetsRequest {
+  sourceFixedAssetIds: string[];
+  code: string;
+  name: string;
+  serialNumber: string | null;
+  acquisitionDate: string;
+  residualValue: number;
+  usefulLifeMonths: number;
+  depreciationStartDate: string;
 }

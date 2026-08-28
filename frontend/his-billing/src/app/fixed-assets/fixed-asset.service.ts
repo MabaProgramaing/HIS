@@ -7,6 +7,7 @@ import {
   DepreciationEntry,
   DisposeFixedAssetRequest,
   FixedAsset,
+  MergeFixedAssetsRequest,
   RecordAssetImpairmentRequest,
   RevaluationEntry,
   RevalueFixedAssetRequest,
@@ -66,5 +67,9 @@ export class FixedAssetService {
 
   split(fixedAssetId: string, request: SplitFixedAssetRequest, idempotencyKey: string): Observable<{ childAssetIds: string[] }> {
     return this.apiClient.post<{ childAssetIds: string[] }>(`/billing/fixed-assets/${fixedAssetId}/split`, request, idempotencyKey);
+  }
+
+  merge(request: MergeFixedAssetsRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/billing/fixed-assets/merge', request, idempotencyKey);
   }
 }

@@ -146,6 +146,27 @@ public class FixedAssetTests
     }
 
     [Fact]
+    public void MarkMergedInto_ActiveAsset_SetsStatusDisposedAndRecordsTarget()
+    {
+        var asset = CreateAsset();
+        var targetId = Guid.NewGuid();
+
+        asset.MarkMergedInto(targetId);
+
+        Assert.Equal(FixedAssetStatus.Disposed, asset.Status);
+        Assert.Equal(targetId, asset.MergedIntoFixedAssetId);
+    }
+
+    [Fact]
+    public void MarkMergedInto_AlreadyDisposedAsset_Throws()
+    {
+        var asset = CreateAsset();
+        asset.MarkDisposed();
+
+        Assert.Throws<InvalidOperationException>(() => asset.MarkMergedInto(Guid.NewGuid()));
+    }
+
+    [Fact]
     public void Create_LeavesCostCenterIdNull()
     {
         var asset = CreateAsset();
