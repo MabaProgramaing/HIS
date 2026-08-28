@@ -31,7 +31,8 @@
     "searchPlaceholder": "ابحث في القائمة",
     "searchNoResults": "لا توجد صفحات مطابقة",
     "queue": "قائمة الطلبات",
-    "interventions": "التدخلات"
+    "interventions": "التدخلات",
+    "controlled": "الأدوية الخاضعة للرقابة"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -496,6 +497,76 @@
       "MedicationReconciliation": "مطابقة الأدوية",
       "IvToOralSwitch": "التحويل من وريدي لفموي",
       "Other": "أخرى"
+    }
+  },
+  "controlled": {
+    "title": "الأدوية الخاضعة للرقابة",
+    "subtitle": "السجل المستمر، جرد الورديات، والتحقيق في الفروقات.",
+    "custodyNotice": "هذا سجل عهدة لا دفتر مخزون. المخزون ما زال مالك الكمية الفعلية؛ وكل قيد حرّك مخزوناً يذكر الحركة المقابلة له.",
+    "registerTab": "السجل",
+    "countsTab": "الجرد",
+    "discrepanciesTab": "الفروقات",
+    "periodStart": "من",
+    "periodEnd": "إلى",
+    "openingBalance": "الرصيد الافتتاحي",
+    "closingBalance": "الرصيد الختامي",
+    "balance": "الرصيد",
+    "occurredAt": "التوقيت",
+    "entryType": "الحدث",
+    "performedBy": "نفّذه",
+    "stockLink": "المخزون",
+    "reconciled": "مطابق",
+    "selectPrompt": "اختر موقعاً ومنتجاً لعرض سجله.",
+    "registerEmpty": "لا توجد أحداث عهدة في هذه الفترة.",
+    "recordCount": "تسجيل جرد",
+    "countHint": "يُدخل الرصيد المعدود فقط. الرصيد المتوقع يأتي من السجل — إدخال الاثنين يجعل وجود الفرق مستحيلاً.",
+    "witnessHint": "جرد الأدوية الخاضعة للرقابة حدث بشخصين، ولا يمكن أن يكون الشاهد أنت.",
+    "expected": "المتوقع",
+    "counted": "المعدود",
+    "variance": "الفرق",
+    "shortfall": "عجز",
+    "close": "إغلاق",
+    "countsEmpty": "لا يوجد جرد مسجّل لهذا الاختيار.",
+    "countRecordedToast": "تم تسجيل الجرد.",
+    "countError": "تعذّر تسجيل الجرد.",
+    "closedToast": "تم إغلاق الجرد.",
+    "closeError": "تعذّر إغلاق الجرد.",
+    "owner": "المسؤول",
+    "findings": "نتائج التحقيق",
+    "evidence": "مرجع الإثبات",
+    "resolutionReason": "سبب الحسم",
+    "resolveHint": "الحسم يتطلب سبباً مرمّزاً وما توصّل إليه التحقيق فعلاً. «محسوم» بلا شيء خلفه هو ما وُجد السجل لمنعه.",
+    "escalate": "تصعيد",
+    "resolve": "حسم",
+    "escalatedToast": "تم تصعيد الفرق.",
+    "escalateError": "تعذّر تصعيد الفرق.",
+    "resolvedToast": "تم حسم الفرق.",
+    "resolveError": "تعذّر حسم الفرق.",
+    "discrepanciesEmpty": "لا توجد فروقات في الأدوية الخاضعة للرقابة.",
+    "entryTypes": {
+      "OpeningBalance": "رصيد افتتاحي",
+      "Receipt": "استلام",
+      "IssueToPatient": "صرف لمريض",
+      "IssueToWard": "صرف لقسم",
+      "ReturnReceived": "استلام إرجاع",
+      "Waste": "إتلاف",
+      "Destruction": "إعدام",
+      "TransferOut": "تحويل صادر",
+      "TransferIn": "تحويل وارد",
+      "ReversalAdjustment": "عكس قيد",
+      "CountAdjustment": "تسوية جرد"
+    },
+    "reconciliationStatuses": {
+      "Draft": "مسودة",
+      "Balanced": "متطابق",
+      "Discrepant": "به فرق",
+      "Closed": "مغلق"
+    },
+    "discrepancyStatuses": {
+      "Open": "مفتوح",
+      "UnderInvestigation": "قيد التحقيق",
+      "Escalated": "مُصعَّد",
+      "Resolved": "محسوم"
     }
   }
 }

@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -285,6 +286,7 @@ public sealed class FinalizeDispenseCommandHandler(
     IUnitOfWork unitOfWork,
     IApplicationDbContext dbContext,
     IInventoryStockGateway stockGateway,
+    IControlledDrugRegistrar controlledDrugRegistrar,
     IDocumentNumberGenerator documentNumberGenerator,
     ICurrentUserService currentUser,
     IDateTimeProvider clock) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
@@ -399,6 +401,12 @@ public sealed class FinalizeDispenseCommandHandler(
         order.RecordDispensed(totalQuantity);
 
         dispense.CompleteStockCommit(clock.UtcNow, order.Status is PharmacyOrderStatus.Dispensed);
+
+        // The controlled-drug register is posted inside this transaction: a custody record that could
+        // lag behind the shelf would be worse than none (spec §22).
+        await controlledDrugRegistrar.RecordDispenseAsync(
+            request.PharmacyLocationId, order.PatientId, order.Id, lines,
+            pharmacistId, request.CheckedByUserId, clock.UtcNow, cancellationToken);
 
         // One chargeable fact per line, keyed by the line, so Billing dedupes on source identity
         // rather than guessing (spec §41). Staged in the outbox inside this same transaction.

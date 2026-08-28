@@ -31,7 +31,8 @@
     "searchPlaceholder": "Search menu",
     "searchNoResults": "No matching pages",
     "queue": "Order queue",
-    "interventions": "Interventions"
+    "interventions": "Interventions",
+    "controlled": "Controlled drugs"
   },
   "navGroup": {
     "overview": "Overview",
@@ -496,6 +497,76 @@
       "MedicationReconciliation": "Medication reconciliation",
       "IvToOralSwitch": "IV to oral switch",
       "Other": "Other"
+    }
+  },
+  "controlled": {
+    "title": "Controlled drugs",
+    "subtitle": "The perpetual register, shift counts, and discrepancy investigations.",
+    "custodyNotice": "This is a custody record, not a stock ledger. Inventory still owns the physical quantity; every entry that moved stock names the movement it corresponds to.",
+    "registerTab": "Register",
+    "countsTab": "Counts",
+    "discrepanciesTab": "Discrepancies",
+    "periodStart": "From",
+    "periodEnd": "To",
+    "openingBalance": "Opening balance",
+    "closingBalance": "Closing balance",
+    "balance": "Balance",
+    "occurredAt": "When",
+    "entryType": "Event",
+    "performedBy": "Performed by",
+    "stockLink": "Stock",
+    "reconciled": "Reconciled",
+    "selectPrompt": "Select a location and a product to see its register.",
+    "registerEmpty": "No custody events in this period.",
+    "recordCount": "Record count",
+    "countHint": "Only the counted balance is entered. The expected balance comes from the register — typing both would make a variance impossible to have.",
+    "witnessHint": "A controlled-drug count is a two-person event, and the witness cannot be you.",
+    "expected": "Expected",
+    "counted": "Counted",
+    "variance": "Variance",
+    "shortfall": "Shortfall",
+    "close": "Close",
+    "countsEmpty": "No counts recorded for this selection.",
+    "countRecordedToast": "Count recorded.",
+    "countError": "Could not record the count.",
+    "closedToast": "Count closed.",
+    "closeError": "Could not close the count.",
+    "owner": "Owner",
+    "findings": "Findings",
+    "evidence": "Evidence reference",
+    "resolutionReason": "Resolution reason",
+    "resolveHint": "A resolution needs a coded reason and what the investigation actually found. \"Resolved\" with nothing behind it is what the register exists to prevent.",
+    "escalate": "Escalate",
+    "resolve": "Resolve",
+    "escalatedToast": "Discrepancy escalated.",
+    "escalateError": "Could not escalate the discrepancy.",
+    "resolvedToast": "Discrepancy resolved.",
+    "resolveError": "Could not resolve the discrepancy.",
+    "discrepanciesEmpty": "No controlled-drug discrepancies.",
+    "entryTypes": {
+      "OpeningBalance": "Opening balance",
+      "Receipt": "Receipt",
+      "IssueToPatient": "Issue to patient",
+      "IssueToWard": "Issue to ward",
+      "ReturnReceived": "Return received",
+      "Waste": "Waste",
+      "Destruction": "Destruction",
+      "TransferOut": "Transfer out",
+      "TransferIn": "Transfer in",
+      "ReversalAdjustment": "Reversal",
+      "CountAdjustment": "Count adjustment"
+    },
+    "reconciliationStatuses": {
+      "Draft": "Draft",
+      "Balanced": "Balanced",
+      "Discrepant": "Discrepant",
+      "Closed": "Closed"
+    },
+    "discrepancyStatuses": {
+      "Open": "Open",
+      "UnderInvestigation": "Under investigation",
+      "Escalated": "Escalated",
+      "Resolved": "Resolved"
     }
   }
 }

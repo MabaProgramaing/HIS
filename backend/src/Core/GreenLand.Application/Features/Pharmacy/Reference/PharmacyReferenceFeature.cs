@@ -59,6 +59,7 @@ public static class PharmacyLookupCatalogs
         "reason-cancellation",
         "reason-pharmacy-waste",
         "reason-pharmacy-return",
+        "reason-controlled-discrepancy",
     };
 
     public static bool IsAllowed(string? catalogCode) =>

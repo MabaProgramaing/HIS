@@ -60,10 +60,11 @@ public sealed class PharmacyReturnLine : AuditableEntity
         if (quantity <= 0)
             throw new ArgumentException("Quantity must be greater than zero.", nameof(quantity));
 
-        // Destroying medication without a recorded reason leaves a hole in the waste report the spec
-        // asks for, and for controlled drugs it leaves a hole in the register (spec §22, §28, §46.4).
-        if (disposition is ReturnDisposition.Waste && dispositionReasonItemId is null)
-            throw new ArgumentException("Waste requires a coded reason.", nameof(dispositionReasonItemId));
+        // Destroying or holding medication without a recorded reason leaves a hole in the waste report
+        // the spec asks for, and for controlled drugs it leaves a hole in the register (spec §22, §28,
+        // §46.4). Restocking needs no reason: the medication simply came back.
+        if (disposition is not ReturnDisposition.Restock && dispositionReasonItemId is null)
+            throw new ArgumentException($"A '{disposition}' disposition requires a coded reason.", nameof(dispositionReasonItemId));
 
         var line = new PharmacyReturnLine
         {

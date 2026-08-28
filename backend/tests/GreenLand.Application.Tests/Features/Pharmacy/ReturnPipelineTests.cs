@@ -1,4 +1,5 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
@@ -23,8 +24,12 @@ public class ReturnPipelineTests : IDisposable
 
     private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
 
+    private ControlledDrugRegistrar Registrar() => new(_fixture.DbContext);
+
     private RecordPharmacyReturnCommandHandler ReturnHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, Gateway(), _fixture.DocumentNumberGenerator, _currentUser, _clock);
+        new(
+            _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
+            _fixture.DocumentNumberGenerator, _currentUser, _clock);
 
     [Fact]
     public async Task Restock_PutsQuantityBackAndFreesTheOrderRemainder()

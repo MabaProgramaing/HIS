@@ -730,5 +730,10 @@ public interface IApplicationDbContext
     DbSet<PharmacyReturnLine> PharmacyReturnLines { get; }
     DbSet<ClinicalPharmacyIntervention> ClinicalPharmacyInterventions { get; }
 
+    DbSet<ControlledDrugRegisterEntry> ControlledDrugRegisterEntries { get; }
+
+    DbSet<ControlledDrugReconciliation> ControlledDrugReconciliations { get; }
+
+    DbSet<ControlledDrugDiscrepancy> ControlledDrugDiscrepancies { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

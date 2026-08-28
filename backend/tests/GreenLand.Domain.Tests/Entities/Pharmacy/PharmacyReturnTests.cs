@@ -124,7 +124,14 @@ public class PharmacyReturnLineTests
     [Fact]
     public void Create_QuarantineDoesNotReturnToAvailableStock()
     {
-        Assert.False(Create(ReturnDisposition.Quarantine).ReturnsToAvailableStock);
+        Assert.False(Create(ReturnDisposition.Quarantine, reasonId: Guid.NewGuid()).ReturnsToAvailableStock);
+    }
+
+    [Fact]
+    public void Create_QuarantineWithoutAReason_Throws()
+    {
+        // Holding a medication without saying why is as opaque as destroying it without saying why.
+        Assert.Throws<ArgumentException>(() => Create(ReturnDisposition.Quarantine));
     }
 
     [Fact]

@@ -106,6 +106,16 @@ public static class PharmacyReferenceSeeder
                 ("RECALLED", "Recalled lot", "تشغيلة مسحوبة"),
                 ("SPILLED", "Spilled or broken", "مسكوب أو مكسور"),
             }),
+            ("reason-controlled-discrepancy", "Controlled Discrepancy Resolutions", "أسباب حسم فروقات الأدوية الخاضعة للرقابة", new (string, string, string?)[]
+            {
+                ("RECORDING-ERROR", "Recording error corrected", "خطأ تسجيل تم تصحيحه"),
+                ("COUNT-ERROR", "Miscount corrected", "خطأ عدّ تم تصحيحه"),
+                ("UNRECORDED-WASTE", "Waste not recorded at the time", "إتلاف لم يُسجّل في حينه"),
+                ("UNRECORDED-RETURN", "Return not recorded at the time", "إرجاع لم يُسجّل في حينه"),
+                ("BREAKAGE", "Breakage or spillage", "كسر أو انسكاب"),
+                ("PENDING-INVESTIGATION", "Referred to compliance", "أُحيل إلى الالتزام"),
+                ("THEFT-SUSPECTED", "Suspected diversion or theft", "اشتباه تحويل أو سرقة"),
+            }),
             ("medication-ingredient", "Medication Ingredients", "المكونات الدوائية", new (string, string, string?)[]
             {
                 ("PARACETAMOL", "Paracetamol", "باراسيتامول"),

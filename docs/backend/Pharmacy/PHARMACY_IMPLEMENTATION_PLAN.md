@@ -48,7 +48,7 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | 2 — Core dispensing | Order intake, pharmacy queue, verification, clarification, finalize dispense, Inventory issue, Billing events | **Done** |
 | 3 — Inpatient advanced | Partial fills, ward delivery, returns/waste, eMAR reconciliation | **Done** (unit-dose cycle fill deferred — see gaps) |
 | 4 — Medication safety & clinical pharmacy | CDS integration, interventions, high-alert/LASA double check, stewardship visibility | **Done** |
-| 5 — Controlled drugs | Register, reconciliation, discrepancies, witnessed waste/destruction | Not started |
+| 5 — Controlled drugs | Perpetual register, shift reconciliation, discrepancies, witnessed waste/destruction | **Done** |
 | 6 — Compounding | Non-sterile, sterile/IV admixture, formula versioning, ingredient traceability | Not started |
 | 7 — Oncology/TPN | Hazardous and nutrition preparation | Not started |
 | 8 — Recalls/shortages/automation | Recall tracing, shortage alternatives, ADC/device adapters | Not started |
@@ -166,8 +166,9 @@ not authorized for a controlled or hazardous medication.
 
 `pharmacy:orders:{read,manage}`, `pharmacy:verification:{read,perform}`,
 `pharmacy:dispensing:{read,dispense,deliver}`, `pharmacy:returns:{read,record}`,
-`pharmacy:interventions:{read,record}`. Dispensing and recording a return are separate from reading,
-because both move stock.
+`pharmacy:interventions:{read,record}`, `pharmacy:controlled:{read,reconcile,investigate}`.
+Dispensing and recording a return are separate from reading because both move stock; investigating a
+controlled discrepancy is separate from counting so the counter cannot close their own variance.
 
 ### Frontend
 
@@ -277,6 +278,62 @@ prescriber response stay narrative because that is what they are.
 approval-required antimicrobials. Enforcement of restricted-antimicrobial authorization belongs with
 the shared workflow platform and is not implemented as a pharmacy-local approval chain.
 
+## Delivered in phase 5
+
+### The register is custody, not stock
+
+`ControlledDrugRegisterEntry` is an accountability layer **on top of** Inventory, not a second stock
+ledger (spec §2, §22). Every entry that corresponds to a real movement carries that movement's
+`InventoryTransactionId`, so the register and the ledger reconcile to the same events instead of
+drifting. Entries are posted from inside the dispense and return transactions — a register that could
+lag behind the shelf would be worse than no register.
+
+Design decisions worth knowing:
+
+- **Direction lives in the entry type, not in the sign of the quantity.** `Quantity` is always
+  positive; `SignedQuantity` is derived. A sign error cannot hide in the data.
+- **There is no edit.** No mutator changes a posted entry. A mistake is corrected with a
+  `ReversalAdjustment` that *must* name the entry it reverses — that is what makes it a correction
+  rather than a new event (spec §22 "no silent editing of finalized controlled-drug transactions").
+- **Witness and reason are enforced by entry type.** Waste, destruction and both adjustment types
+  require a witness who is not the performer, plus a coded reason. `CountAdjustment` is in that list
+  deliberately: it is the one entry a single person could otherwise use to make a shortfall disappear.
+- **Nothing is posted for an uncontrolled medication.** The register is a legal layer for one class of
+  medication, not a second audit log for everything.
+- **Quarantine is not destruction.** A quarantined controlled return posts as a transfer out: the
+  quantity still exists, it has just left the dispensable holding. Recording it as destroyed would be
+  a lie in a legal register.
+
+### Shift reconciliation
+
+`ControlledDrugReconciliation` computes the expected closing balance **from the register** — opening
+plus the signed custody events in the period. The counter supplies only what they physically found.
+Letting one person type both numbers would make a variance impossible to have, which is the opposite
+of the point.
+
+- A count is a two-person event; the witness cannot be the counter.
+- A surplus is a discrepancy too. It means something was not recorded.
+- **A discrepant count cannot be closed until its discrepancy is resolved.** Closing it would bury the
+  variance.
+
+### Discrepancy investigation
+
+A variance raises a `ControlledDrugDiscrepancy` **immediately**, in the same transaction as the count.
+Leaving it to a later manual step is how a shortfall goes unexplained.
+
+Resolving requires a coded reason *and* the findings: "resolved" with nothing behind it is exactly the
+outcome the register exists to prevent. Escalation marks the variance for compliance/security review;
+the routing itself belongs to the shared workflow platform, not to a pharmacy-local approval chain.
+
+Investigating is a **separate permission** from counting (`pharmacy:controlled:investigate` vs
+`pharmacy:controlled:reconcile`), so the person who counted cannot close their own variance (spec §47
+segregation of duties).
+
+### Reference data
+
+`reason-controlled-discrepancy` is seeded with the resolutions a real register needs, including
+`THEFT-SUSPECTED` — the system does not pretend diversion never happens.
+
 ## Known gaps and deferrals
 
 - **Unit-dose cycle fill (§25).** Partial fills work, but there is no "propose the doses due in the
@@ -302,6 +359,9 @@ the shared workflow platform and is not implemented as a pharmacy-local approval
 
 ## What the next phases have to establish
 
-- **Controlled-drug register.** Phase 5 adds the custody layer on top of the Inventory movement — the
-  physical quantity stays reconciled to Inventory while pharmacy keeps the legally required register,
-  reconciliation and witnessed-waste records (§22).
+- **Compounding (phase 6).** A published formula version, ingredient lots traced into the preparation,
+  preparer/checker separation and a release gate. The dispense pipeline already carries lot
+  traceability, so the new part is the preparation record itself and its ingredient consumption
+  through the stock gateway (§33, §34).
+- **Recall tracing (phase 8).** `DispenseLine` is indexed by `StockLotId` precisely so "which patients
+  received this lot" is a single query (§39). The recall record and its workflow are what remain.

@@ -502,7 +502,10 @@ public static class IdentitySeeder
         ("pharmacy:returns:read", "View medication returns, waste, and what is still returnable against a dispense."),
         ("pharmacy:returns:record", "Record a medication return -- restocks or destroys stock, so it is a distinct grant from reading returns."),
         ("pharmacy:interventions:read", "View clinical pharmacy interventions and their acceptance statistics."),
-        ("pharmacy:interventions:record", "Record a clinical pharmacy intervention and the prescriber's response.")
+        ("pharmacy:interventions:record", "Record a clinical pharmacy intervention and the prescriber's response."),
+        ("pharmacy:controlled:read", "View the controlled-drug register, reconciliations, and discrepancies -- an enhanced-audit read (spec §47)."),
+        ("pharmacy:controlled:reconcile", "Record and close a controlled-drug shift or daily count."),
+        ("pharmacy:controlled:investigate", "Own, escalate, and resolve a controlled-drug discrepancy -- deliberately separate from counting, so the counter cannot close their own variance.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
