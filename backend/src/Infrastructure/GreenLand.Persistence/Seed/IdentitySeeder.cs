@@ -457,8 +457,11 @@ public static class IdentitySeeder
         // "hr-requisition-approval" shared workflow definition resolves by role -- see
         // HrRequisitionWorkflowCodes' doc comments. The department-manager stage needs no role since it
         // resolves the hiring manager's own manager from org data instead.
-        ("HR Officer", "Reviews a recruitment requisition after the hiring manager's own manager approves it.",
-            ["module:hr", "hr:requisitions:read", "hr:requisitions:write"]),
+        // Reused unchanged as the HR stage of attendance adjustment requests (see
+        // HrAttendanceAdjustmentWorkflowCodes.HrReviewerRole's doc comment) -- one real-world HR Officer
+        // role, not a bespoke one per HR entity it reviews.
+        ("HR Officer", "Reviews a recruitment requisition after the hiring manager's own manager approves it, and applies HR-cleared attendance adjustments.",
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write", "hr:attendance-adjustments:read", "hr:attendance-adjustments:write"]),
         // One real-world Finance department role reused across every HR entity whose approval chain has a
         // finance stage -- not a bespoke role per entity. Currently backs the requisition budget stage and
         // the expense-claim reimbursement stage (see HrExpenseClaimWorkflowCodes.FinanceReviewerRole's doc

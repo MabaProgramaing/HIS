@@ -298,6 +298,46 @@ public static class WorkflowDefinitionSeeder
         """;
 
     /// <summary>
+    /// HR attendance adjustment approval (spec §35): the same shape as <see cref="HrExpenseClaimApprovalSteps"/>
+    /// -- a genuine 2-stage sequential chain (the requesting employee's own direct manager, then the HR
+    /// Officer role, the same role Requisition's HR stage uses) -- replacing the earlier hardcoded
+    /// <see cref="Domain.Entities.Hr.AttendanceAdjustmentStage"/> progression driven purely by whichever
+    /// employee id the client passed in.
+    /// </summary>
+    private const string HrAttendanceAdjustmentApprovalSteps = """
+        {
+          "start": "managerReview",
+          "steps": [
+            {
+              "key": "managerReview",
+              "type": "Approval",
+              "name": "Direct manager review",
+              "taskTitle": "Approve attendance correction for {{employeeNumber}}",
+              "assignee": { "resolver": "DirectManager", "contextKey": "employeeId" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 24,
+              "reminderAtPercent": 50,
+              "next": "hrReview"
+            },
+            {
+              "key": "hrReview",
+              "type": "Approval",
+              "name": "HR Officer review",
+              "taskTitle": "Apply attendance correction for {{employeeNumber}}",
+              "assignee": { "resolver": "Role", "roleName": "HR Officer" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 24,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
+    /// <summary>
     /// Inventory adjustment approval (spec §24): the proposing user's supervisor (supplied by
     /// Inventory in the start context as the "proposerUserId" — the module computes the approver
     /// identity, keeping the engine out of Inventory's org tables) approves any adjustment that
@@ -404,6 +444,12 @@ public static class WorkflowDefinitionSeeder
 
         await SeedDefinitionAsync(
             dbContext, publisher.Value,
+            "hr-attendance-adjustment-approval", "HR Attendance Adjustment Approval", "hr", "AttendanceAdjustmentRequest",
+            "Routes a created attendance adjustment request to the requesting employee's own direct manager, then the HR Officer role, before it is applied.",
+            HrAttendanceAdjustmentApprovalSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
             "inventory-adjustment-approval", "Inventory Adjustment Approval", "inventory", "InventoryAdjustment",
             "Routes a proposed inventory adjustment to the proposer's supervisor for authorization before it is posted.",
             InventoryAdjustmentApprovalSteps, cancellationToken);
@@ -445,6 +491,7 @@ public static class WorkflowDefinitionSeeder
             ("hr", "RecruitmentRequisition", "Recruitment Requisition"),
             ("hr", "PrivilegeRequest", "Clinical Privilege Request"),
             ("hr", "ExpenseClaim", "Expense Claim"),
+            ("hr", "AttendanceAdjustmentRequest", "Attendance Adjustment Request"),
             ("inventory", "PurchaseOrder", "Purchase Order"),
             ("inventory", "PurchaseRequisition", "Purchase Requisition"),
             ("inventory", "WarehouseTransfer", "Warehouse Transfer"),

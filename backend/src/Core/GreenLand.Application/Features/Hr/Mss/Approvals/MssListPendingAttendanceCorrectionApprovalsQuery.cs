@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.AttendanceAdjustments.DTOs;
+using GreenLand.Application.Features.Workflow.Integration.HrAttendanceAdjustment;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -26,9 +27,21 @@ public sealed class MssListPendingAttendanceCorrectionApprovalsQueryHandler(ICur
 
         var teamIds = teamResult.Value.DirectReportEmployeeIds;
 
+        // Requests the shared workflow platform already owns an active instance for must not show up here
+        // -- AttendanceAdjustmentWorkflowRoutingGuard would refuse a direct decision on them, so surfacing
+        // an Approve/Reject button MSS can no longer act on would just fail silently for the manager. They
+        // belong in the manager's workflow tasks inbox instead.
+        var activeWorkflowRequestIds = (await AttendanceAdjustmentWorkflowRoutingGuard.ActiveRequestSourceIds(dbContext)
+                .ToListAsync(cancellationToken))
+            .Select(id => Guid.TryParse(id, out var parsed) ? parsed : (Guid?)null)
+            .Where(parsed => parsed.HasValue)
+            .Select(parsed => parsed!.Value)
+            .ToHashSet();
+
         var items = await (
             from r in dbContext.AttendanceAdjustmentRequests.AsNoTracking()
             where teamIds.Contains(r.EmployeeId) && r.Status == AttendanceAdjustmentStatus.Pending
+                && !activeWorkflowRequestIds.Contains(r.Id)
             join e in dbContext.Employees.AsNoTracking() on r.EmployeeId equals e.Id
             orderby r.CreatedAt
             select new AttendanceAdjustmentRequestDto(
