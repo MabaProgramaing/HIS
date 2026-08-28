@@ -21,6 +21,7 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { WristbandCheckComponent } from '../../shared/wristband-check.component';
 import { AnaesthesiaRecordComponent } from '../../surgery/anaesthesia-record.component';
 import { SurgeryService } from '../../surgery/surgery.service';
 import {
@@ -56,6 +57,7 @@ import {
     SectionCardComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
+    WristbandCheckComponent,
     AnaesthesiaRecordComponent,
   ],
   template: `
@@ -218,11 +220,24 @@ import {
               }
 
               @if (canWrite()) {
+                @if (patientMrn()) {
+                  <his-emr-wristband-check
+                    class="surgery-tab__wristband"
+                    [expectedMrn]="patientMrn()"
+                    [patientLabel]="patientLabel()"
+                    (verifiedChange)="identityVerified.set($event)"
+                  />
+                }
+
                 <div class="surgery-tab__form-actions">
                   <gl-button variant="secondary" [loading]="acting()" (pressed)="savePreOperative(surgeryCase.id)">
                     Save pre-operative record
                   </gl-button>
-                  <gl-button [loading]="acting()" [disabled]="!readyToStart()" (pressed)="start(surgeryCase)">
+                  <gl-button
+                    [loading]="acting()"
+                    [disabled]="!readyToStart() || (!!patientMrn() && !identityVerified())"
+                    (pressed)="start(surgeryCase)"
+                  >
                     Start operation
                   </gl-button>
                 </div>
@@ -353,6 +368,8 @@ import {
 })
 export class SurgeryTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
+  @Input() patientMrnValue = '';
+  @Input() patientLabelValue = 'this patient';
 
   private readonly surgeryService = inject(SurgeryService);
   private readonly consentService = inject(ConsentService);
@@ -370,6 +387,7 @@ export class SurgeryTabComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly acting = signal(false);
   protected readonly bookOpen = signal(false);
+  protected readonly identityVerified = signal(false);
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:surgery:write'));
   protected readonly canSign = computed(() => this.permissionService.hasPermission('emr:surgery:sign'));
@@ -448,6 +466,14 @@ export class SurgeryTabComponent implements OnInit {
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
       this.encounters.set([...page.items]);
     });
+  }
+
+  protected patientMrn(): string {
+    return this.patientMrnValue;
+  }
+
+  protected patientLabel(): string {
+    return this.patientLabelValue;
   }
 
   protected stage(surgeryCase: SurgeryCase): 'pre' | 'intra' | 'post' | 'closed' {
@@ -557,6 +583,7 @@ export class SurgeryTabComponent implements OnInit {
   }
 
   protected open(surgeryCase: SurgeryCase): void {
+    this.identityVerified.set(false);
     this.selected.set(surgeryCase);
     this.asaItem.set(null);
     this.performedProcedureItem.set(null);

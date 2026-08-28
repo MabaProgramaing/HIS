@@ -664,6 +664,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<AnaesthesiaEvent> AnaesthesiaEvents => Set<AnaesthesiaEvent>();
 
+    public DbSet<NursingHandover> NursingHandovers => Set<NursingHandover>();
+
+    public DbSet<RecordCorrectionRequest> RecordCorrectionRequests => Set<RecordCorrectionRequest>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

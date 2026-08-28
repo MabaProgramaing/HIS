@@ -15,6 +15,7 @@ import { MedicationOrderService } from '../../medication-orders/medication-order
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
+import { WristbandCheckComponent } from '../../shared/wristband-check.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 
@@ -60,6 +61,7 @@ function localTime(value: string): string {
     ClinicalLookupComponent,
     SectionCardComponent,
     StatusBadgeComponent,
+    WristbandCheckComponent,
     EmptyStateComponent,
   ],
   template: `
@@ -140,7 +142,7 @@ function localTime(value: string): string {
                             class="mar-tab__dose"
                             [class]="doseClass(cell)"
                             [attr.aria-label]="row.medicationName + ' at ' + timeSlots()[$index] + ': ' + cell.status"
-                            (click)="selected.set(cell)"
+                            (click)="select(cell)"
                           >
                             {{ doseGlyph(cell) }}
                           </button>
@@ -164,7 +166,7 @@ function localTime(value: string): string {
 
       @if (selected(); as administration) {
         <his-emr-section heading="Dose detail">
-          <gl-button section-actions variant="secondary" (pressed)="selected.set(null)">Close</gl-button>
+          <gl-button section-actions variant="secondary" (pressed)="select(null)">Close</gl-button>
 
           <dl class="mar-tab__detail">
             <div><dt>Medication</dt><dd>{{ administration.medicationName }}</dd></div>
@@ -181,8 +183,22 @@ function localTime(value: string): string {
           </dl>
 
           @if (administration.status === 'Scheduled' && canWrite()) {
+            @if (patientMrn()) {
+              <his-emr-wristband-check
+                [expectedMrn]="patientMrn()"
+                [patientLabel]="patientLabel()"
+                (verifiedChange)="identityVerified.set($event)"
+              />
+            }
+
             <div class="mar-tab__actions">
-              <gl-button [loading]="acting()" (pressed)="confirmGiven(administration)">Record as given</gl-button>
+              <gl-button
+                [loading]="acting()"
+                [disabled]="!!patientMrn() && !identityVerified()"
+                (pressed)="confirmGiven(administration)"
+              >
+                Record as given
+              </gl-button>
               <gl-button variant="danger" (pressed)="openNotGivenForm(administration)">Not given</gl-button>
             </div>
           }
@@ -226,6 +242,9 @@ export class MarTabComponent implements OnInit {
   /** Used in the give-dose confirmation so the identity check is on the dialog, not just the banner. */
   readonly patientLabel = input<string>('this patient');
 
+  /** Empty when the chart has no MRN to check against, in which case the wristband check is not shown. */
+  readonly patientMrn = input<string>('');
+
   private readonly marService = inject(MedicationAdministrationService);
   private readonly medicationService = inject(MedicationOrderService);
   private readonly toastService = inject(ToastService);
@@ -239,6 +258,7 @@ export class MarTabComponent implements OnInit {
   protected readonly acting = signal(false);
   protected readonly scheduleOpen = signal(false);
   protected readonly notGivenTarget = signal<MedicationAdministration | null>(null);
+  protected readonly identityVerified = signal(false);
   protected readonly selected = signal<MedicationAdministration | null>(null);
   protected readonly selectedDate = signal(new Date().toISOString().slice(0, 10));
 
@@ -357,6 +377,12 @@ export class MarTabComponent implements OnInit {
         this.acting.set(false);
       },
     });
+  }
+
+  /** A new dose is a new "right patient" check -- the previous scan does not carry over. */
+  protected select(administration: MedicationAdministration | null): void {
+    this.identityVerified.set(false);
+    this.selected.set(administration);
   }
 
   protected confirmGiven(administration: MedicationAdministration): void {

@@ -63,6 +63,18 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./clinical-reference/reference-data.page').then((m) => m.ReferenceDataPage),
       },
       {
+        path: 'ed-board',
+        loadComponent: () => import('./triage/ed-board.page').then((m) => m.EdBoardPage),
+      },
+      {
+        path: 'handover',
+        loadComponent: () => import('./handover/handover-board.page').then((m) => m.HandoverBoardPage),
+      },
+      {
+        path: 'record-corrections',
+        loadComponent: () => import('./record-corrections/record-corrections.page').then((m) => m.RecordCorrectionsPage),
+      },
+      {
         path: 'theatre-list',
         loadComponent: () => import('./surgery/theatre-list.page').then((m) => m.TheatreListPage),
       },

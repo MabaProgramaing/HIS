@@ -18,164 +18,159 @@ p-table {
 }
 
 // ---------------------------------------------------------------------------
-// Chart tabs. All 36 tab components share one BEM vocabulary (X-tab,
-// X-tab__form, X-tab__field, ...) but none carries its own stylesheet, so the
-// shared shapes are generated here once instead of 36 identical files.
+// Chart tabs. Every tab component shares one BEM vocabulary (X-tab, X-tab__form,
+// X-tab__field, ...) but none carries its own stylesheet. These rules match that
+// vocabulary by shape rather than by enumerating the tab names, so adding a tab
+// needs no stylesheet change and the compiled CSS holds one copy of each rule
+// instead of one per tab.
 // ---------------------------------------------------------------------------
 
-$chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinical-notes, consultations, diagnoses,
-  documents, encounters, fhir-export, imaging, intake-output, lab-results, medical-history, medication-reconciliation,
-  medications, orders, overview, pathology, pregnancy, problems, referrals, timeline, vitals, wound-assessments,
-  admissions, mar, procedures, surgery, immunizations, devices, consents, follow-ups, discharge, triage;
+[class$='-tab'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
 
-@each $t in $chart-tabs {
-  .#{$t}-tab {
+  > section {
     display: flex;
     flex-direction: column;
-    gap: var(--gl-space-5);
-    font-family: var(--gl-font-family);
-    color: var(--gl-color-text);
-
-    > section {
-      display: flex;
-      flex-direction: column;
-      gap: var(--gl-space-4);
-      min-width: 0;
-      background: var(--gl-color-bg);
-      border: 1px solid var(--gl-color-border);
-      border-radius: var(--gl-radius);
-      padding: var(--gl-space-5);
-    }
-
-    section h2 {
-      @include layout.card-title;
-    }
-
-    section h3 {
-      margin: var(--gl-space-2) 0 0;
-      font-size: var(--gl-font-size-base);
-      font-weight: 700;
-    }
-  }
-
-  // Entry forms become a compact responsive field grid instead of a full-width stack.
-  .#{$t}-tab section form {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
     gap: var(--gl-space-4);
-    align-items: end;
-
-    > gl-button {
-      grid-column: 1 / -1;
-      justify-self: end;
-    }
-  }
-
-  .#{$t}-tab__field {
-    @include forms.field-label;
-
-    // Free-text areas get the full form width.
-    &:has(textarea) {
-      grid-column: 1 / -1;
-    }
-  }
-
-  .#{$t}-tab__field--inline {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--gl-space-2);
-  }
-
-  // Contextual sub-forms (record result, amend, reconcile...) sit in a tinted panel.
-  .#{$t}-tab__inline-form {
-    background: var(--gl-color-surface);
+    min-width: 0;
+    background: var(--gl-color-bg);
     border: 1px solid var(--gl-color-border);
     border-radius: var(--gl-radius);
-    padding: var(--gl-space-4);
+    padding: var(--gl-space-5);
   }
 
-  form.#{$t}-tab__inline-form,
-  .#{$t}-tab__inline-form form {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-    gap: var(--gl-space-4);
-    align-items: end;
+  section h2 {
+    @include layout.card-title;
+  }
 
-    > gl-button {
-      grid-column: 1 / -1;
-      justify-self: end;
+  section h3 {
+    margin: var(--gl-space-2) 0 0;
+    font-size: var(--gl-font-size-base);
+    font-weight: 700;
+  }
+}
+
+// Entry forms become a compact responsive field grid instead of a full-width stack.
+[class$='-tab'] section form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+
+  > gl-button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+[class*='-tab__field'] {
+  @include forms.field-label;
+
+  // Free-text areas get the full form width.
+  &:has(textarea) {
+    grid-column: 1 / -1;
+  }
+}
+
+[class*='-tab__field--inline'] {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+// Contextual sub-forms (record result, amend, reconcile...) sit in a tinted panel.
+[class*='-tab__inline-form'] {
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-4);
+}
+
+form[class*='-tab__inline-form'],
+[class*='-tab__inline-form'] form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+
+  > gl-button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+[class*='-tab__empty'] {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+[class*='-tab__list'] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: var(--gl-space-2) 0;
+    border-bottom: 1px solid var(--gl-color-border);
+
+    &:last-child {
+      border-bottom: none;
     }
   }
+}
 
-  .#{$t}-tab__empty {
-    margin: 0;
-    color: var(--gl-color-text-muted);
-    font-size: var(--gl-font-size-sm);
-  }
+[class*='-tab__meta'],
+[class*='-tab__hint'] {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
 
-  .#{$t}-tab__list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+[class*='-tab__actions']:not([class*='-tab__actions-col']) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+  margin-top: var(--gl-space-2);
+}
 
-    li {
-      padding: var(--gl-space-2) 0;
-      border-bottom: 1px solid var(--gl-color-border);
+// Shared table cell shapes across every chart table.
+[class*='-tab__actions-col'] {
+  text-align: end;
+  white-space: nowrap;
+}
 
-      &:last-child {
-        border-bottom: none;
-      }
-    }
-  }
+[class*='-tab__code'] {
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+  white-space: nowrap;
+}
 
-  .#{$t}-tab__meta,
-  .#{$t}-tab__hint {
-    color: var(--gl-color-text-muted);
-    font-size: var(--gl-font-size-sm);
-  }
+[class*='-tab__name'],
+[class*='-tab__description'] {
+  font-weight: 600;
+}
 
-  .#{$t}-tab__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--gl-space-3);
-    margin-top: var(--gl-space-2);
-  }
+[class*='-tab__detail-meta'] {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
 
-  // Shared table cell shapes across every redesigned chart table.
-  .#{$t}-tab__actions-col {
-    text-align: end;
-    white-space: nowrap;
-  }
+[class*='-tab__amendments'] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 
-  .#{$t}-tab__code {
-    font-variant-numeric: tabular-nums;
-    color: var(--gl-color-text-muted);
-    white-space: nowrap;
-  }
+  li {
+    padding: var(--gl-space-2) 0;
+    border-bottom: 1px solid var(--gl-color-border);
 
-  .#{$t}-tab__name,
-  .#{$t}-tab__description {
-    font-weight: 600;
-  }
-
-  .#{$t}-tab__detail-meta {
-    margin: 0;
-    color: var(--gl-color-text-muted);
-    font-size: var(--gl-font-size-sm);
-  }
-
-  .#{$t}-tab__amendments {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-
-    li {
-      padding: var(--gl-space-2) 0;
-      border-bottom: 1px solid var(--gl-color-border);
-
-      &:last-child {
-        border-bottom: none;
-      }
+    &:last-child {
+      border-bottom: none;
     }
   }
 }
@@ -2778,4 +2773,275 @@ $acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
 .order-sets__actions-col {
   text-align: end;
   white-space: nowrap;
+}
+
+
+// --- Shift handover round (spec §37) ------------------------------------------
+
+.handover,
+.record-corrections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.handover__header h1,
+.record-corrections__header h1 {
+  margin: 0;
+}
+
+.handover__hint,
+.record-corrections__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  max-width: 70ch;
+}
+
+.handover__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+}
+
+.handover__field {
+  @include forms.field-label;
+
+  &:has(textarea) {
+    grid-column: 1 / -1;
+  }
+}
+
+.handover__field--wide {
+  grid-column: 1 / -1;
+}
+
+.handover__date {
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font: inherit;
+  background: var(--gl-color-bg);
+  color: inherit;
+}
+
+.handover__list,
+.record-corrections__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.handover__bed,
+.record-corrections__item {
+  padding: var(--gl-space-4);
+  border-bottom: 1px solid var(--gl-color-border);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+// A bed with no handover is the whole point of the board, so it is visible at a glance.
+.handover__bed--outstanding {
+  background: color-mix(in srgb, var(--gl-color-warning) 10%, transparent);
+}
+
+.handover__bed--critical {
+  border-inline-start: 3px solid var(--gl-color-danger);
+}
+
+.handover__bed-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--gl-space-3);
+}
+
+.handover__patient,
+.record-corrections__patient {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--gl-color-primary);
+  cursor: pointer;
+  text-align: start;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.handover__code,
+.record-corrections__code,
+.access-log-tab__code {
+  margin-inline-start: var(--gl-space-3);
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.handover__place,
+.record-corrections__target {
+  margin-inline-start: var(--gl-space-3);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.handover__pill {
+  display: inline-block;
+  padding: 0.1rem var(--gl-space-2);
+  border-radius: 999px;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.handover__pill--done {
+  background: color-mix(in srgb, var(--gl-color-success) 20%, transparent);
+}
+
+.handover__pill--given {
+  background: color-mix(in srgb, var(--gl-color-warning) 22%, transparent);
+}
+
+.handover__pill--missing {
+  background: color-mix(in srgb, var(--gl-color-danger) 18%, transparent);
+}
+
+.handover__counts,
+.handover__byline,
+.handover__meta,
+.record-corrections__byline,
+.record-corrections__meta,
+.access-log-tab__meta {
+  margin: var(--gl-space-2) 0 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.handover__sbar,
+.record-corrections__detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--gl-space-3);
+  margin: var(--gl-space-3) 0 0;
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+}
+
+.handover__watch dd {
+  font-weight: 700;
+}
+
+.handover__actions,
+.record-corrections__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+  margin-top: var(--gl-space-3);
+}
+
+.handover__form,
+.record-corrections__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+  margin-top: var(--gl-space-3);
+  padding: var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+}
+
+.handover__empty {
+  padding: var(--gl-space-5);
+}
+
+
+// --- Positive patient identification (spec §85) ------------------------------
+
+.wristband {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-inline-start: 3px solid var(--gl-color-warning);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.wristband--verified {
+  border-inline-start-color: var(--gl-color-success);
+}
+
+.wristband__field {
+  @include forms.field-label;
+}
+
+.wristband__input {
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  background: var(--gl-color-bg);
+  color: inherit;
+  max-width: 22rem;
+}
+
+.wristband__result {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.wristband__result--ok {
+  color: var(--gl-color-success);
+  font-weight: 700;
+}
+
+.wristband__result--bad {
+  color: var(--gl-color-danger);
+  font-weight: 700;
+}
+
+.wristband__override {
+  align-self: start;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.access-log-tab__field--inline {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.access-log-tab__name,
+.corrections-tab__name {
+  font-weight: 600;
 }

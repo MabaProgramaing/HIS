@@ -668,5 +668,9 @@ public interface IApplicationDbContext
 
     DbSet<AnaesthesiaEvent> AnaesthesiaEvents { get; }
 
+    DbSet<NursingHandover> NursingHandovers { get; }
+
+    DbSet<RecordCorrectionRequest> RecordCorrectionRequests { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -59,6 +59,8 @@ import { FollowUpsTabComponent } from './tabs/follow-ups-tab.component';
 import { DischargeTabComponent } from './tabs/discharge-tab.component';
 import { TriageTabComponent } from './tabs/triage-tab.component';
 import { SurgeryTabComponent } from './tabs/surgery-tab.component';
+import { AccessLogTabComponent } from './tabs/access-log-tab.component';
+import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
 
 /**
  * The patient chart -- the clinician's workspace. The banner and its clinical context load first
@@ -108,6 +110,8 @@ import { SurgeryTabComponent } from './tabs/surgery-tab.component';
     ImmunizationsTabComponent,
     DevicesTabComponent,
     ConsentsTabComponent,
+    AccessLogTabComponent,
+    CorrectionsTabComponent,
     FollowUpsTabComponent,
     DischargeTabComponent,
     TriageTabComponent,
@@ -316,13 +320,17 @@ import { SurgeryTabComponent } from './tabs/surgery-tab.component';
                 <his-emr-admissions-tab [patientId]="id" />
               }
               @case ('mar') {
-                <his-emr-mar-tab [patientId]="id" [patientLabel]="patientLabel()" />
+                <his-emr-mar-tab [patientId]="id" [patientLabel]="patientLabel()" [patientMrn]="patient()?.mrn ?? ''" />
               }
               @case ('procedures') {
                 <his-emr-procedures-tab [patientId]="id" />
               }
               @case ('surgery') {
-                <his-emr-surgery-tab [patientId]="id" />
+                <his-emr-surgery-tab
+                  [patientId]="id"
+                  [patientMrnValue]="patient()?.mrn ?? ''"
+                  [patientLabelValue]="patientLabel()"
+                />
               }
               @case ('immunizations') {
                 <his-emr-immunizations-tab [patientId]="id" />
@@ -332,6 +340,12 @@ import { SurgeryTabComponent } from './tabs/surgery-tab.component';
               }
               @case ('consents') {
                 <his-emr-consents-tab [patientId]="id" />
+              }
+              @case ('corrections') {
+                <his-emr-corrections-tab [patientId]="id" />
+              }
+              @case ('accessLog') {
+                <his-emr-access-log-tab [patientId]="id" />
               }
               @case ('followUps') {
                 <his-emr-follow-ups-tab [patientId]="id" />

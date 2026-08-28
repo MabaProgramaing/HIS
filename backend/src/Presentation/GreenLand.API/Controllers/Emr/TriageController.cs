@@ -20,4 +20,8 @@ public sealed class TriageController(ISender sender) : ControllerBase
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(Guid patientId, CancellationToken cancellationToken)
         => (await sender.Send(new ListTriageForPatientQuery(patientId), cancellationToken)).ToActionResult(this);
+
+    [HttpGet("ed-board")]
+    public async Task<IActionResult> GetEdBoard(CancellationToken cancellationToken)
+        => (await sender.Send(new GetEmergencyDepartmentBoardQuery(), cancellationToken)).ToActionResult(this);
 }
