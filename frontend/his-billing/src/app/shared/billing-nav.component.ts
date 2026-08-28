@@ -38,6 +38,7 @@ export class BillingNavComponent {
     { label: 'Income Statement', icon: 'pi-chart-line', routerLink: '/income-statement' },
     { label: 'Cash Flow Statement', icon: 'pi-wallet', routerLink: '/cash-flow-statement' },
     { label: 'AR Aging', icon: 'pi-users', routerLink: '/ar-aging' },
+    { label: 'Cash Forecast', icon: 'pi-chart-line', routerLink: '/cash-forecast' },
     { label: 'AP Aging', icon: 'pi-truck', routerLink: '/ap-aging' },
     { label: 'AR Reconciliation', icon: 'pi-check-circle', routerLink: '/ar-reconciliation' },
     { label: 'AP Reconciliation', icon: 'pi-check-circle', routerLink: '/ap-reconciliation' },

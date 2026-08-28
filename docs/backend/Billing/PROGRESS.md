@@ -58,7 +58,7 @@ Confirmed by direct codebase inventory:
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Sales Territories and Sales Teams (§19) are two independent, structurally identical reporting dimensions a salesperson can be assigned to after the fact -- neither nested under the other -- each with its own Performance rollup summing every assigned salesperson's actually-posted revenue for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q) is now the only unbuilt item spec §19 lists. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
-| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; no Treasury/Cash Forecasting or one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
+| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; no one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp (Revaluation/Transfer/Split/Merge still not built) |
@@ -2129,6 +2129,54 @@ territory, not a replacement for it.
 remaining gap in Sales Representatives, unchanged from every prior Sales slice's own note. This
 closes every other item spec §19 lists.
 
+## Vertical slice done end-to-end: Cash Forecast (Treasury)
+
+Pivoted back to Cash/Bank after a run of Fixed Assets slices, picking the better-scoped of its two
+remaining gaps. Checked the spec directly first: §32 Treasury is nine bare bullets (Cash Position,
+Bank Position, Liquidity, Incoming/Outgoing Cash, Future Obligations, Cash Forecasting, Scheduled
+Payments, Scheduled Receipts) with zero data-model hints, while the *other* standing gap --
+one-to-many bank matching -- would mean replacing `BankStatementLine.MatchedBankTransactionId`'s
+single-FK model with a join entity, touching the already-tested Match/Unmatch handlers and the
+adjusted-balance formula's outstanding-item detection. Treasury/Cash Forecasting is purely additive
+(new read-only queries over data already modeled) with zero regression risk to shipped code, so it
+went first; one-to-many matching stays the standing deferred item.
+
+- **One report, all nine bullets** -- `GetCashForecastQueryHandler` computes current cash position
+  (every active `BankAccount`'s own book balance, derived from its linked GL account's Journal Entry
+  lines exactly the way `GetBankReconciliationQueryHandler` already does -- summed, that's Cash
+  Position/Bank Position/Liquidity), then buckets every open Sales Invoice balance (Scheduled
+  Receipts/Incoming Cash) and open Purchase Invoice balance (Scheduled Payments/Outgoing Cash) by
+  days until each invoice's own due date (`InvoiceDate + PaymentTermsDays`) -- Future Obligations --
+  and finally a 30/60/90-day running Projected position (current cash plus every net scheduled flow
+  due within that horizon) for Cash Forecasting itself.
+- **The exact mirror of AR/AP Aging, just facing forward** -- `CashForecastBucketDto` is the same
+  five-bucket shape `AgingBucketsDto` already uses, relabeled from "days past due" to "days until
+  due" (`Overdue`/`Due0To30`/`Due31To60`/`Due61To90`/`DueOver90`), and the bucketing loop is a
+  structural copy of `GetArAgingReportQueryHandler`'s own -- same "materialize then aggregate in
+  memory" pattern, same due-date formula, same `AsOfDate` point-in-time-snapshot shape (not tied to
+  a fiscal period) every other Aging/Reconciliation report in this session already follows.
+- **No new entities, no migration** -- purely additive queries over `BankAccount`, `JournalEntryLine`,
+  `SalesInvoice`, `PurchaseInvoice`, `Customer`, and (Billing's own) `Supplier`, all already modeled.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  unchanged at 1028/1028 (no domain code touched), Application 1081/1081 (2 new
+  `GetCashForecastQueryHandlerTests`: a full scenario with real bank-balance postings and open
+  invoices on both sides of the ledger proving every bucket, the net-cash-flow subtraction, and the
+  30/60/90-day projection's exact running-total arithmetic, plus a paid-invoice-exclusion test).
+  `has-pending-model-changes` confirmed clean (no schema change). `nx run his-billing:build:production`
+  clean -- new `cash-forecast` route, restarted both the backend and the `his-billing:serve` dev
+  server per the established new-route lesson. Live end-to-end against the running API: the real dev
+  database's current cash position (7510 = 5460 + 1000 + 1050 across three real bank accounts) cross-
+  checked exactly against those same three accounts' own Trial Balance figures; scheduled
+  receipts/payments/net-cash-flow buckets and the 30/60/90-day projection (9640 across all three
+  horizons, since every open item fell due within 30 days) all confirmed against the raw invoice data.
+  A pure read-only report, so no test data needed creating or cleaning up. Confirmed the same figures
+  rendering correctly in a real browser session at `localhost:8090/billing/cash-forecast`.
+
+**Not** part of this slice: one-to-many/many-to-one bank matching (the other standing Cash/Bank gap,
+deliberately left for a dedicated slice given its regression risk to already-shipped matching logic);
+Excel/OFX/QIF/live Bank API statement import (still CSV-only, unchanged from the Bank Statement
+Import slice's own note).
+
 ## Session log
 
 ### 2026-08-25
@@ -3408,3 +3456,34 @@ closes every other item spec §19 lists.
   Receipt step), Budget's/Tax's own flagged follow-ups, the flagged `RunDepreciation` journalEntryId
   bug fix (already spun off as its own task), or Step 10 (Inventory) once ownership is resolved with
   the team.
+
+### 2026-08-28 (continued once more still)
+- Pivoted back to Cash/Bank after three Fixed Assets slices in a row, choosing between its two
+  standing gaps by checking each one's real cost first: one-to-many bank matching means replacing
+  `BankStatementLine`'s single-FK matching model with a join entity, touching the already-tested
+  Match/Unmatch handlers and adjusted-balance formula; Treasury/Cash Forecasting (spec §32, nine bare
+  bullets with no data-model hints) is purely additive queries over data already modeled. Took Cash
+  Forecast for the zero regression risk.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Cash Forecast
+  (Treasury)" above): a single `GetCashForecastQuery`/Handler covering all nine §32 bullets --
+  current cash position summed from every active bank account's own GL-derived book balance (reusing
+  `GetBankReconciliationQueryHandler`'s own balance-derivation logic), open Sales/Purchase Invoice
+  balances bucketed by days until due (a structural mirror of `GetArAgingReportQueryHandler`'s own
+  backward-looking buckets, just facing forward), and a 30/60/90-day running projected position. New
+  endpoint on the existing `ReportsController`, Application test coverage, and a new Cash Forecast
+  page (new top-level route) with a cash-position summary, a per-bank-account table, and a scheduled
+  receipts/payments/net-cash-flow bucket table.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain unchanged 1028/1028; Application
+  1081/1081 -- 2 new). No migration needed (pure read-side query, no new entities); confirmed clean
+  via `has-pending-model-changes` anyway. `nx run his-billing:build:production` clean; restarted both
+  the backend and the `his-billing:serve` dev server (new top-level route). Live end-to-end against
+  the running API: the real dev database's current cash position (7510 across three bank accounts)
+  cross-checked exactly against those same accounts' own Trial Balance figures, and the 30/60/90-day
+  projection (9640) confirmed against the raw open-invoice data. A pure read-only report, so no test
+  data needed cleanup. Confirmed the same figures rendering correctly in a real browser session.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' own remaining §37 items
+  (Revaluation/Transfer/Split/Merge), one-to-many bank matching (Cash/Bank's own last standing gap,
+  deliberately deferred again this slice), Purchasing (still Not Started, blocked on Inventory for
+  its Goods Receipt step), Budget's/Tax's own flagged follow-ups, the flagged `RunDepreciation`
+  journalEntryId bug fix (already spun off as its own task), or Step 10 (Inventory) once ownership is
+  resolved with the team.
