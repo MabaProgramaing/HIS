@@ -23,7 +23,8 @@ public sealed record FixedAssetDto(
     decimal MonthlyDepreciationAmount,
     decimal AccumulatedDepreciation,
     decimal AccumulatedImpairment,
-    decimal NetBookValue);
+    decimal NetBookValue,
+    Guid? SplitFromFixedAssetId);
 
 public sealed record DepreciationEntryDto(Guid Id, Guid FixedAssetId, DateOnly PeriodEndDate, decimal Amount, Guid JournalEntryId);
 

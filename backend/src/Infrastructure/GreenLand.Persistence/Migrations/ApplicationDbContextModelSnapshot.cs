@@ -1438,6 +1438,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("SplitFromFixedAssetId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -1464,6 +1467,8 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("CostCenterId");
 
                     b.HasIndex("DepreciationExpenseAccountId");
+
+                    b.HasIndex("SplitFromFixedAssetId");
 
                     b.ToTable("FixedAssets", "billing");
                 });
@@ -24706,6 +24711,11 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("DepreciationExpenseAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Billing.FixedAsset", null)
+                        .WithMany()
+                        .HasForeignKey("SplitFromFixedAssetId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.JournalEntryLine", b =>

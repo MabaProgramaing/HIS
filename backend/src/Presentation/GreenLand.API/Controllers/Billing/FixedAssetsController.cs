@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Billing.FixedAssets.Commands.RecordAssetImp
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RevalueFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RunDepreciation;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.SellFixedAsset;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.SplitFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.TransferFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListAssetImpairments;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListDepreciationEntries;
@@ -172,4 +173,21 @@ public sealed class FixedAssetsController(ISender sender) : ControllerBase
     }
 
     public sealed record RevalueFixedAssetRequest(Guid FiscalPeriodId, DateOnly RevaluationDate, decimal AdjustmentAmount, Guid RevaluationAccountId, string? Description);
+
+    /// <summary>Divides an Active asset with no depreciation/impairment/revaluation history yet into
+    /// two or more independently-tracked assets. Posts nothing to the GL -- the total booked cost is
+    /// unchanged, only how it is subdivided across asset records. The original asset becomes
+    /// Disposed once split.</summary>
+    [HttpPost("{id:guid}/split")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Split(Guid id, [FromBody] SplitFixedAssetRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SplitFixedAssetCommand(id, request.Parts), cancellationToken);
+        return result.IsSuccess ? Ok(new { childAssetIds = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record SplitFixedAssetRequest(IReadOnlyList<SplitFixedAssetPart> Parts);
 }

@@ -22,6 +22,7 @@ export interface FixedAsset {
   accumulatedDepreciation: number;
   accumulatedImpairment: number;
   netBookValue: number;
+  splitFromFixedAssetId: string | null;
 }
 
 export interface CreateFixedAssetRequest {
@@ -101,4 +102,18 @@ export interface RevalueFixedAssetRequest {
   adjustmentAmount: number;
   revaluationAccountId: string;
   description: string | null;
+}
+
+export interface SplitFixedAssetPart {
+  code: string;
+  name: string;
+  serialNumber: string | null;
+  acquisitionCost: number;
+  residualValue: number;
+  usefulLifeMonths: number;
+  depreciationStartDate: string;
+}
+
+export interface SplitFixedAssetRequest {
+  parts: SplitFixedAssetPart[];
 }

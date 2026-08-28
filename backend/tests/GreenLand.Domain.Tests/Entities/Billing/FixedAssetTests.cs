@@ -42,6 +42,27 @@ public class FixedAssetTests
     }
 
     [Fact]
+    public void Create_NoSplitOrigin_LeavesItNull()
+    {
+        var asset = CreateAsset();
+
+        Assert.Null(asset.SplitFromFixedAssetId);
+    }
+
+    [Fact]
+    public void Create_WithSplitOrigin_SetsIt()
+    {
+        var originalAssetId = Guid.NewGuid();
+
+        var asset = FixedAsset.Create(
+            "FA2", "Delivery Van (Chassis)", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            new DateOnly(2026, 1, 1), 7000m, 0m, 12, new DateOnly(2026, 1, 1),
+            splitFromFixedAssetId: originalAssetId);
+
+        Assert.Equal(originalAssetId, asset.SplitFromFixedAssetId);
+    }
+
+    [Fact]
     public void Create_EmptyCode_Throws() =>
         Assert.Throws<ArgumentException>(() => FixedAsset.Create(
             "", "Delivery Van", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),

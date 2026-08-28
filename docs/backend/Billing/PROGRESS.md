@@ -61,7 +61,7 @@ Confirmed by direct codebase inventory:
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; no one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
-| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value (Split/Merge still not built) |
+| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed), posting no Journal Entry since the total booked value is unchanged (Merge still not built, spec §37 marks it optional -- "إذا لزم") |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet won't balance, Cash Flow's `BeginningCash` stays zero, and Statement of Changes in Equity shows Net Income as explicitly unclosed until Period-End Closing/Opening Balances (§116-119, §5) exist; Retained Earnings and all of §68-77's broader Reporting Engine not started |
@@ -2287,6 +2287,66 @@ IFRS's full revaluation-surplus-in-equity treatment.
 Balance and Units of Production depreciation methods, and Asset Categories/Depreciation Schedules
 as their own entities -- all unchanged from the original slice's own note.
 
+## Vertical slice done end-to-end: Fixed Assets (Split)
+
+Picked up the last of Fixed Assets' own §37 items short of Merge (which the spec itself marks
+optional -- "إذا لزم", "if needed"): Asset Split, dividing one asset into two or more
+independently-tracked assets. Twice deferred earlier this session as "meaningfully more complex,"
+re-examined properly this time rather than deferred a third time, and found a genuinely simple,
+correct version once one precondition is accepted: **a split is only allowed while the original
+asset has no depreciation, impairment, or revaluation history yet posted.** Without that
+precondition, a split would need a principled way to reattribute existing `DepreciationEntry`/
+`AssetImpairment`/`RevaluationEntry` rows (all FK'd to one `FixedAssetId`) across the new children,
+or a new stored "opening accumulated depreciation" field breaking the "derive, don't store"
+precedent every other ledger-backed balance in this module follows -- neither has a clean precedent
+in this codebase. With the precondition, a split needs no new arithmetic at all: it is exactly
+`FixedAsset.Create` called once per part plus `MarkDisposed()` on the original, both already
+existing, already-tested operations.
+
+- **Zero new Domain methods** -- unlike every other Fixed Assets operation this session, Split adds
+  no new mutator to `FixedAsset`. Each child is created via the exact same `FixedAsset.Create`
+  static factory `CreateFixedAssetCommandHandler` already calls (now with an added optional
+  `splitFromFixedAssetId` parameter, defaulting to `null` so the existing call site is untouched),
+  and the original is retired via the exact same `MarkDisposed()` `DisposeFixedAssetCommandHandler`/
+  `SellFixedAssetCommandHandler` already call. `SplitFixedAssetCommandHandler` is pure
+  orchestration: validate, then reuse.
+- **Nothing posts to the GL** -- the same "location change only" reasoning `TransferFixedAsset`
+  already established, generalized: since every child inherits the original's own GL accounts, the
+  total balance in those accounts is unaffected by a split, only how it is subdivided across asset
+  records in the subledger. The parts' costs are validated to sum exactly to the original's current
+  `AcquisitionCost` specifically so this holds.
+- **One-way lineage FK, not a two-way relationship** -- added `FixedAsset.SplitFromFixedAssetId`
+  (nullable, self-referencing), mirroring `JournalEntry.ReversalOfJournalEntryId`'s own one-way
+  audit-trail pattern. The reverse direction (which children came from a given original) is left
+  derivable via a query rather than also stored, avoiding a redundant list-valued column.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1044/1044 (2 new: split-origin set/unset), full Application suite 1100/1100 (9 new
+  `SplitFixedAssetLifecycleTests`, covering the happy path, GL-account/cost-center inheritance, zero
+  Journal Entry posted, cost-mismatch rejection, and three separate history-precondition rejections
+  -- one each for depreciation, impairment, and revaluation already posted -- plus a not-Active
+  rejection and a code-collision rejection). Migration `AddFixedAssetSplitOrigin` (one nullable FK
+  column, one index) applied to the live database; `has-pending-model-changes` confirmed clean
+  afterward. `nx run his-billing:build:production` clean -- extends the existing `fixed-assets`
+  route (only the backend was restarted), adding a Split row action and a two-part Split Asset form
+  to the existing page (the backend command itself accepts any number of parts; the UI deliberately
+  exposes exactly two, the overwhelmingly common real case, the same "simplest version that's still
+  real" reasoning behind every other UI choice this slice made).
+  Live end-to-end against the running API: registered a real asset (cost 12000), rejected a
+  mismatched-parts split (11000 against a 12000 original) with `FixedAsset.SplitCostMismatch`,
+  then split it for real into two parts (7000 + 5000) and confirmed both children Active with the
+  correct inherited accounts and `SplitFromFixedAssetId`, and the original Disposed. Ran real
+  depreciation on one child, confirmed a further split attempt on it was correctly rejected with
+  `FixedAsset.HasHistory`, then reversed that one test journal entry as cleanup (Split itself posts
+  no journal entry, so nothing else needed reversing). Also drove the Split Asset form through a
+  real browser session end-to-end on a second real asset -- filled both parts, submitted, and
+  confirmed the table showed the original Disposed and both new children Active with the correct
+  costs.
+
+**Not** part of this slice: Merge (spec §37's own "if needed" qualifier), Declining/Double-Declining
+Balance and Units of Production depreciation methods, and Asset Categories/Depreciation Schedules as
+their own entities -- all unchanged from the original slice's own note. Splitting an asset that
+already has depreciation/impairment/revaluation history remains deliberately unsupported.
+
 ## Session log
 
 ### 2026-08-25
@@ -3683,3 +3743,35 @@ as their own entities -- all unchanged from the original slice's own note.
   matching, Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership is resolved
   with the team, now further informed that real concurrent Purchasing work already exists on the
   Inventory side.
+
+### 2026-08-28 (continued once again further)
+- Took Fixed Asset Split next -- properly re-examined rather than deferred a third time. Weighed
+  Split/Merge against the other standing candidates (one-to-many bank matching's real regression
+  risk to already-tested Match/Unmatch handlers; Budget Control's blast radius across every posting
+  handler with no shared posting abstraction to hook it into just once, confirmed by grepping for
+  one and finding none; Tax's remaining gaps genuinely blocked on line-item tax on invoices;
+  Inventory blocked on team ownership) and concluded Split was worth scoping properly rather than
+  deferring again on a now-three-slices-old "meaningfully more complex" label.
+- Found the design that makes it both simple and correct: restrict Split to assets with no
+  depreciation/impairment/revaluation history yet posted, sidestepping the real hard problem
+  (reattributing existing ledger rows, or a new stored field breaking "derive, don't store") rather
+  than working around it with a shortcut. With that precondition, Split needed zero new Domain
+  methods -- just `FixedAsset.Create` called per part plus the existing `MarkDisposed()`.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets
+  (Split)" above): `FixedAsset.SplitFromFixedAssetId` (a one-way lineage FK mirroring
+  `JournalEntry.ReversalOfJournalEntryId`), `SplitFixedAssetCommand`/Handler/Validator, migration
+  `AddFixedAssetSplitOrigin`, controller endpoint, and a Split row action plus a two-part Split
+  Asset form added to the existing Fixed Assets page.
+- Verified live end-to-end against the running API and in a real browser session: rejected a
+  mismatched-parts split, split a real asset for real (7000 + 5000 against a 12000 original),
+  confirmed both children's inherited accounts and lineage FK and the original's Disposed status,
+  confirmed a further split was correctly rejected once one child had real depreciation history,
+  then reversed that one test journal entry as cleanup. Drove the Split Asset form through a second
+  real browser-session split end-to-end. Full test suite confirmed clean: Domain 1044/1044,
+  Application 1100/1100.
+- This closes every item spec §37 lists except Merge, which the spec itself marks optional ("إذا
+  لزم") -- Fixed Assets has no further open §37 item.
+- Next: no specific slice chosen yet -- candidates now shift away from Fixed Assets' own disposal
+  types entirely: Fixed Asset Merge (optional per spec, low priority), one-to-many bank matching,
+  Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership is resolved with the
+  team.

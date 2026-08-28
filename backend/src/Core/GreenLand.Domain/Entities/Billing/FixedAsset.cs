@@ -24,6 +24,12 @@ namespace GreenLand.Domain.Entities.Billing;
 /// once revalued -- all documented simplifications, the same "simplest version that's still real"
 /// reasoning <see cref="TransferToCostCenter"/> already follows (only the current state matters
 /// here, not a memo of what it used to be).
+/// <see cref="SplitFromFixedAssetId"/> traces a split-created asset back to the original it came
+/// from (spec §37 Asset Split) -- application-layer orchestrated, mirroring
+/// <see cref="JournalEntry.ReversalOfJournalEntryId"/>'s own one-way lineage FK. Splitting an asset
+/// with any depreciation/impairment/revaluation history already posted is deliberately unsupported:
+/// there would be no principled way to reattribute those existing ledger rows across the new child
+/// assets, so a split is only allowed while the original is still exactly as acquired.
 /// </summary>
 public sealed class FixedAsset : AuditableEntity
 {
@@ -55,6 +61,8 @@ public sealed class FixedAsset : AuditableEntity
 
     public FixedAssetStatus Status { get; private set; }
 
+    public Guid? SplitFromFixedAssetId { get; private set; }
+
     /// <summary>Straight-line only this slice -- see <see cref="DepreciationMethod"/>'s own remarks.</summary>
     public decimal MonthlyDepreciationAmount => Math.Round((AcquisitionCost - ResidualValue) / UsefulLifeMonths, 4);
 
@@ -73,7 +81,8 @@ public sealed class FixedAsset : AuditableEntity
         decimal residualValue,
         int usefulLifeMonths,
         DateOnly depreciationStartDate,
-        string? serialNumber = null)
+        string? serialNumber = null,
+        Guid? splitFromFixedAssetId = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Asset code is required.", nameof(code));
@@ -113,7 +122,8 @@ public sealed class FixedAsset : AuditableEntity
             UsefulLifeMonths = usefulLifeMonths,
             DepreciationMethod = DepreciationMethod.StraightLine,
             DepreciationStartDate = depreciationStartDate,
-            Status = FixedAssetStatus.Active
+            Status = FixedAssetStatus.Active,
+            SplitFromFixedAssetId = splitFromFixedAssetId
         };
     }
 

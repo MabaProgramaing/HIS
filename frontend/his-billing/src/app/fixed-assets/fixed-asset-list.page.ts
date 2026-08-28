@@ -194,6 +194,7 @@ function today(): string {
                       <p-button severity="warn" [text]="true" label="Impair" (onClick)="onSelectAsset(asset)" />
                       <p-button severity="secondary" [text]="true" label="Transfer" (onClick)="onSelectAsset(asset)" />
                       <p-button severity="secondary" [text]="true" label="Revalue" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="secondary" [text]="true" label="Split" (onClick)="onSelectAsset(asset)" />
                       <p-button severity="danger" [text]="true" label="Dispose" (onClick)="dispose(asset)" />
                     }
                   </td>
@@ -348,6 +349,70 @@ function today(): string {
               </form>
             </p-card>
           }
+
+          @if (selectedAsset()!.status === 'Active') {
+            <p-card [header]="'Split Asset -- ' + selectedAsset()!.code">
+              <p class="fa-page__subtitle">Divides this asset into two independently-tracked assets, each inheriting its GL accounts, acquisition date, and cost center. The two parts' costs must sum exactly to the current cost ({{ selectedAsset()!.acquisitionCost | number: '1.2-2' }}). Only allowed while the asset has no depreciation, impairment, or revaluation history yet -- posts nothing to the GL, since the total booked value is unchanged.</p>
+              <form [formGroup]="splitForm" (ngSubmit)="splitAsset()" class="fa-page__form">
+                <div class="fa-page__row">
+                  <label class="fa-page__field">
+                    Part A -- Code <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="codeA" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part A -- Name <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="nameA" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part A -- Cost <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="0.01" step="0.01" formControlName="costA" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part A -- Residual Value <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="0" step="0.01" formControlName="residualA" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part A -- Useful Life (months) <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="1" step="1" formControlName="usefulLifeA" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part A -- Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="startDateA" placeholder="YYYY-MM-DD" />
+                  </label>
+                </div>
+                <div class="fa-page__row">
+                  <label class="fa-page__field">
+                    Part B -- Code <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="codeB" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part B -- Name <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="nameB" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part B -- Cost <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="0.01" step="0.01" formControlName="costB" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part B -- Residual Value <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="0" step="0.01" formControlName="residualB" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part B -- Useful Life (months) <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="1" step="1" formControlName="usefulLifeB" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part B -- Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="startDateB" placeholder="YYYY-MM-DD" />
+                  </label>
+                </div>
+                <div class="fa-page__form-actions">
+                  <span></span>
+                  <p-button type="submit" [loading]="splitting()" [disabled]="splitForm.invalid" label="Split Asset" severity="warn" />
+                </div>
+              </form>
+            </p-card>
+          }
         }
       </div>
     </gl-app-shell-layout>
@@ -378,6 +443,7 @@ export class FixedAssetListPage {
   protected readonly selling = signal(false);
   protected readonly impairing = signal(false);
   protected readonly revaluing = signal(false);
+  protected readonly splitting = signal(false);
   protected readonly lossOnDisposalAccountId = signal<string | null>(null);
   protected readonly proceedsAccountId = signal<string | null>(null);
   protected readonly gainOrLossAccountId = signal<string | null>(null);
@@ -399,6 +465,21 @@ export class FixedAssetListPage {
   protected readonly revalueForm = this.formBuilder.nonNullable.group({
     adjustmentAmount: [null as number | null, [Validators.required]],
     description: [''],
+  });
+
+  protected readonly splitForm = this.formBuilder.nonNullable.group({
+    codeA: ['', Validators.required],
+    nameA: ['', Validators.required],
+    costA: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    residualA: [0 as number | null, [Validators.required, Validators.min(0)]],
+    usefulLifeA: [null as number | null, [Validators.required, Validators.min(1)]],
+    startDateA: [today(), Validators.required],
+    codeB: ['', Validators.required],
+    nameB: ['', Validators.required],
+    costB: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    residualB: [0 as number | null, [Validators.required, Validators.min(0)]],
+    usefulLifeB: [null as number | null, [Validators.required, Validators.min(1)]],
+    startDateB: [today(), Validators.required],
   });
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
@@ -713,6 +794,75 @@ export class FixedAssetListPage {
         error: (err) => {
           this.toastService.error(err?.error?.detail ?? 'Failed to revalue asset.');
           this.revaluing.set(false);
+        },
+      });
+  }
+
+  protected splitAsset(): void {
+    const asset = this.selectedAsset();
+
+    if (this.splitForm.invalid || asset === null) {
+      return;
+    }
+
+    const value = this.splitForm.getRawValue();
+
+    if (value.costA === null || value.residualA === null || value.usefulLifeA === null || value.costB === null || value.residualB === null || value.usefulLifeB === null) {
+      return;
+    }
+
+    this.splitting.set(true);
+
+    this.fixedAssetService
+      .split(
+        asset.id,
+        {
+          parts: [
+            {
+              code: value.codeA,
+              name: value.nameA,
+              serialNumber: null,
+              acquisitionCost: value.costA,
+              residualValue: value.residualA,
+              usefulLifeMonths: value.usefulLifeA,
+              depreciationStartDate: value.startDateA,
+            },
+            {
+              code: value.codeB,
+              name: value.nameB,
+              serialNumber: null,
+              acquisitionCost: value.costB,
+              residualValue: value.residualB,
+              usefulLifeMonths: value.usefulLifeB,
+              depreciationStartDate: value.startDateB,
+            },
+          ],
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Asset split into two new assets.');
+          this.splitForm.reset({
+            codeA: '',
+            nameA: '',
+            costA: null,
+            residualA: 0,
+            usefulLifeA: null,
+            startDateA: today(),
+            codeB: '',
+            nameB: '',
+            costB: null,
+            residualB: 0,
+            usefulLifeB: null,
+            startDateB: today(),
+          });
+          this.splitting.set(false);
+          this.loadAssets();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to split asset.');
+          this.splitting.set(false);
         },
       });
   }
