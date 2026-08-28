@@ -28,6 +28,10 @@ export class BankReconciliationService {
     return this.apiClient.post<{ id: string }>(`/billing/bank-reconciliations/${reconciliationId}/statement-lines`, request, idempotencyKey);
   }
 
+  importStatementLines(reconciliationId: string, csvContent: string, idempotencyKey: string): Observable<{ imported: number }> {
+    return this.apiClient.post<{ imported: number }>(`/billing/bank-reconciliations/${reconciliationId}/statement-lines/import`, { csvContent }, idempotencyKey);
+  }
+
   match(reconciliationId: string, lineId: string, bankTransactionId: string, idempotencyKey: string): Observable<void> {
     return this.apiClient.post<void>(
       `/billing/bank-reconciliations/${reconciliationId}/statement-lines/${lineId}/match`,

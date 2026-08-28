@@ -58,7 +58,7 @@ Confirmed by direct codebase inventory:
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q). No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
-| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; no Treasury/Cash Forecasting, one-to-many bank matching, or Bank Statement Import (§32, §35) yet |
+| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; no Treasury/Cash Forecasting or one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely (Write-Off only; Sale/Revaluation/Impairment/Transfer/Split/Merge not built) |
@@ -1788,6 +1788,56 @@ Reconciliation already provides for Customer/Supplier balances.
 slice's own "Not part of this slice" note left open except the tax-configurability and multi-tax
 items already explicitly out of scope there.
 
+## Vertical slice done end-to-end: Bank Statement Import
+
+A same-day pivot back to Cash/Bank -- rather than another fresh Phase 3 module, this closes one of
+the three gaps Bank Reconciliation's own roadmap note has carried since that slice shipped:
+one-to-many bank matching, Treasury/Forecasting, and Bank Statement Import. Import was picked as
+the best-scoped of the three -- a self-contained addition that reuses the existing
+`BankReconciliation.AddStatementLine` domain method and its validation exactly, rather than
+needing new matching or forecasting logic.
+
+- **An extensible parser interface, one real implementation** -- spec §35 explicitly asks for "a
+  parser designed to be extensible" across CSV/Excel/OFX/QIF/live Bank API; `IBankStatementParser`
+  is that seam (`Parse(string content) -> IReadOnlyList<ParsedBankStatementLine>`), with
+  `CsvBankStatementParser` the only implementation this slice. Adding Excel/OFX/QIF later is a new
+  class implementing the same interface -- `ImportBankStatementLinesCommandHandler` never changes.
+- **The same "the manual-entry path IS the validation" reuse this session keeps returning to** --
+  the import handler doesn't duplicate any of `BankReconciliation.AddStatementLine`'s rules (open
+  session required, etc.); it calls that exact same domain method once per parsed row, the same
+  way `RecordTaxTransactionCommandHandler` reuses `JournalEntry`'s own lifecycle methods rather
+  than re-implementing posting rules.
+- **All-or-nothing import** -- if any row fails to parse or fails domain validation, nothing is
+  added to the reconciliation at all (the failure happens before `SaveChangesAsync`, so nothing
+  persists). A partial import would leave an ambiguous, hard-to-audit halfway state; failing the
+  whole batch and pointing at the exact offending row number is simpler to reason about and to fix.
+- **Deliberately no RFC 4180 CSV quoting/escaping** -- the parser expects a simple
+  `Date,Description,Amount,ReferenceNumber` shape with an optional header row, split on commas with
+  no quoted-field handling. A real bank's export format demanding embedded commas or quoted fields
+  is a reasonable follow-up once one actually shows up, not needed to prove the import pipeline
+  end-to-end.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Application
+  1049/1049 (12 new: `CsvBankStatementParserTests` covering header/no-header parsing, optional
+  ReferenceNumber, blank-description-becomes-null, and every malformed-input rejection path;
+  `ImportBankStatementLinesCommandHandlerTests` covering a real multi-row import, the
+  invalid-row-partway-through-imports-nothing case, and a not-found reconciliation). No migration
+  needed (a pure command over the existing `BankStatementLine` table). `nx run
+  his-billing:build:production` clean -- extends the existing `bank-reconciliation-page` chunk
+  rather than adding a new route, so no dev-server-restart lesson applied this time. Live
+  end-to-end against the running API: started a real reconciliation session, imported a real
+  3-row CSV (a deposit, a withdrawal, and an interest credit) and confirmed all three landed with
+  the exact right signed amounts and reference numbers, then attempted a second import with one
+  malformed row and confirmed it was rejected with a precise "Row 3: ... is not a valid amount"
+  error and left the reconciliation's line count completely unchanged (proving the all-or-nothing
+  behavior for real, not just in a unit test). Browser click-through attempted but blocked by an
+  unrelated Browser-pane compositing failure in the tool itself this session (screenshots timed
+  out consistently across a fresh tab too); the page's real content was still confirmed reachable
+  and error-free via direct DOM text extraction.
+
+**Not** part of this slice: Excel/OFX/QIF/live Bank API import (each a new `IBankStatementParser`
+implementation once needed), RFC 4180 CSV quoting/escaping, one-to-many bank matching, and
+Treasury/Cash Forecasting (spec §32) -- Cash/Bank's other two still-open roadmap gaps.
+
 ## Session log
 
 ### 2026-08-25
@@ -2843,3 +2893,27 @@ items already explicitly out of scope there.
 - Next: no specific slice chosen yet -- candidates remain Sales's own follow-ups, Cash/Bank's
   remaining pieces, Purchasing (still Not Started), Fixed Assets'/Budget's own flagged follow-ups,
   or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-28 (continued)
+- Took Bank Statement Import next -- picked over Cash/Bank's other two open gaps (one-to-many bank
+  matching, Treasury/Forecasting) because it reuses existing domain validation directly rather than
+  needing new matching or forecasting logic of its own, and spec §35 explicitly calls for "a parser
+  designed to be extensible," giving a clear, well-scoped interface to build.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Bank Statement
+  Import" above): `IBankStatementParser`/`CsvBankStatementParser`, `ImportBankStatementLinesCommand`
+  (reusing `BankReconciliation.AddStatementLine` per row, all-or-nothing), a new controller
+  endpoint, domain + Application test coverage, and a CSV file-upload control added to the
+  existing Bank Reconciliation frontend page.
+- Verified for real: `dotnet build`/`dotnet test` clean (Application 1049/1049 -- 12 new). No
+  migration needed. `nx run his-billing:build:production` clean. Live end-to-end against the
+  running API: started a real reconciliation session, imported a real 3-row CSV and confirmed
+  every line landed with the exact right signed amounts, then confirmed a second import containing
+  one malformed row was rejected with a precise row-numbered error and left the line count
+  completely unchanged -- proving the all-or-nothing behavior for real. Browser click-through
+  attempted but blocked by an unrelated Browser-pane compositing failure in the tool itself
+  (screenshots timed out consistently, including in a fresh tab); confirmed the page's real
+  content was still reachable and error-free via direct DOM text extraction instead.
+- Next: no specific slice chosen yet -- candidates remain Sales's own follow-ups, Cash/Bank's
+  remaining two gaps (one-to-many bank matching, Treasury/Cash Forecasting), Purchasing (still Not
+  Started), Fixed Assets'/Budget's own flagged follow-ups, or Step 10 (Inventory) once ownership is
+  resolved with the team.
