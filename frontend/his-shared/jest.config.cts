@@ -12,7 +12,8 @@ module.exports = {
       },
     ],
   },
-  transformIgnorePatterns: ['node_modules/(?!.*\\.mjs$)'],
+  // @noble ships ESM only and PrimeNG pulls it in transitively -- the same exception his-emr makes.
+  transformIgnorePatterns: ['node_modules/(?!.*\\.mjs$|@noble)'],
   snapshotSerializers: [
     'jest-preset-angular/build/serializers/no-ng-attributes',
     'jest-preset-angular/build/serializers/ng-snapshot',

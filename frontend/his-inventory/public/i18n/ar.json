@@ -469,6 +469,14 @@
       "unitConversionsHint": "عرّف كيفية تحويل هذا الصنف بين وحدات الشراء والتخزين والصرف."
     }
   },
+  "navGroup": {
+    "overview": "نظرة عامة",
+    "masterData": "البيانات المرجعية",
+    "procurement": "المشتريات",
+    "receivingQuality": "الاستلام والجودة",
+    "stockOperations": "عمليات المخزون",
+    "monitoringReports": "المتابعة والتقارير"
+  },
   "nav": {
     "dashboard": "لوحة التحكم",
     "items": "الأصناف",
