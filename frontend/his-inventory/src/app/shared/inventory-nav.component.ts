@@ -35,6 +35,7 @@ export class InventoryNavComponent {
     { key: 'nav.rfqs', icon: 'pi-send', routerLink: '/rfqs' },
     { key: 'nav.purchaseOrders', icon: 'pi-shopping-cart', routerLink: '/purchase-orders' },
     { key: 'nav.goodsReceipts', icon: 'pi-inbox', routerLink: '/goods-receipts' },
+    { key: 'nav.reservations', icon: 'pi-bookmark', routerLink: '/reservations' },
     { key: 'nav.qualityInspections', icon: 'pi-verified', routerLink: '/quality-inspections' },
     { key: 'nav.quarantine', icon: 'pi-ban', routerLink: '/quarantine' },
     { key: 'nav.supplierReturns', icon: 'pi-replay', routerLink: '/supplier-returns' },

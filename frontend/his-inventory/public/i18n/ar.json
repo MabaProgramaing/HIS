@@ -494,7 +494,8 @@
     "qualityInspections": "فحوصات الجودة",
     "quarantine": "الحجر",
     "supplierReturns": "مرتجعات الموردين",
-    "invoiceMatching": "مطابقة الفواتير"
+    "invoiceMatching": "مطابقة الفواتير",
+    "reservations": "الحجوزات"
   },
   "goodsReceipts": {
     "list": {
@@ -1357,6 +1358,59 @@
       "VarianceQuantity": "فرق في الكمية",
       "VariancePrice": "فرق في السعر",
       "VarianceBoth": "فرق في الكمية والسعر"
+    }
+  },
+  "reservations": {
+    "subtitle": "البضاعة المحجوزة للمرضى والعمليات وطلبات الأقسام.",
+    "tabList": "الحجوزات",
+    "tabCoverage": "التغطية",
+    "searchPlaceholder": "ابحث برقم الحجز",
+    "allStatuses": "كل الحالات",
+    "allTypes": "كل الأنواع",
+    "type": "النوع",
+    "strength": "نوع الحجز",
+    "strengthHint": "الحجز القوي يسحب البضاعة فلا يمكن وعد أحد آخر بها. الحجز المبدئي يسجل النية للتخطيط دون حجز أي كمية.",
+    "remaining": "المتبقي",
+    "expiresAt": "ينتهي في",
+    "create": "حجز بضاعة",
+    "createDialogTitle": "حجز بضاعة",
+    "createdToast": "تم حجز البضاعة.",
+    "createError": "تعذر حجز البضاعة.",
+    "issue": "صرف",
+    "issueDialogTitle": "صرف البضاعة المحجوزة",
+    "issuedToast": "تم صرف البضاعة المحجوزة.",
+    "issueError": "تعذر صرف البضاعة المحجوزة.",
+    "release": "إلغاء الحجز",
+    "releaseConfirmTitle": "إلغاء هذا الحجز؟",
+    "releaseConfirmMessage": "ستعود أي كمية ما تزال محجوزة إلى المخزون المتاح.",
+    "releasedToast": "تم إلغاء الحجز.",
+    "releaseError": "تعذر إلغاء الحجز.",
+    "available": "المتاح",
+    "hardReserved": "محجوز بشكل قوي",
+    "softReserved": "محجوز مبدئياً",
+    "availableToPromise": "القابل للوعد به",
+    "activeCount": "الحجوزات النشطة",
+    "emptyTitle": "لا توجد حجوزات",
+    "emptySubtitle": "لم تُحجز أي بضاعة بعد.",
+    "coverageEmptyTitle": "لا ضغط على الحجوزات",
+    "coverageEmptySubtitle": "لا يوجد صنف عليه حجز نشط حالياً.",
+    "loadError": "تعذر تحميل الحجوزات.",
+    "reservationType": {
+      "Patient": "مريض",
+      "Procedure": "عملية",
+      "DepartmentRequest": "طلب قسم",
+      "PlannedKit": "طقم مخطط",
+      "EmergencyAllocation": "تخصيص طارئ"
+    },
+    "strengthValue": {
+      "Hard": "قوي",
+      "Soft": "مبدئي"
+    },
+    "statusValue": {
+      "Active": "نشط",
+      "Consumed": "مستهلك",
+      "Released": "ملغى",
+      "Expired": "منتهي"
     }
   }
 }

@@ -360,6 +360,8 @@ public static class IdentitySeeder
         ("inventory:inspect:read", "View quality inspections and the pending-inspection worklist."),
         ("inventory:inspect:write", "Record quality inspections and set the disposition of rejected material."),
         ("inventory:quarantine:release", "Release quarantined or rejected stock back into availability (distinct from inspecting it, per segregation of duties)."),
+        ("inventory:reservations:read", "View stock reservations and reservation coverage."),
+        ("inventory:reservations:write", "Create, release, and issue against stock reservations."),
         ("inventory:invoice-matching:read", "View three-way match data and the invoice-matching worklist."),
         ("inventory:invoice-matching:write", "Capture supplier invoice references for three-way matching."),
         ("inventory:supplier-returns:read", "View supplier returns."),

@@ -1,0 +1,68 @@
+@use '../shared/inventory-page' as page;
+
+.reservation-list {
+  @include page.shell;
+}
+
+.reservation-list__header {
+  @include page.page-header;
+}
+
+.reservation-list__subtitle {
+  @include page.page-subtitle;
+}
+
+.reservation-list__filters {
+  @include page.filter-bar;
+}
+
+.reservation-list__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.reservation-list__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.reservation-list__row-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.reservation-list__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.reservation-list__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.reservation-list__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.reservation-list__issue-target {
+  margin: 0;
+  font-weight: 600;
+}
+
+.reservation-list__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

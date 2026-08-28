@@ -65,6 +65,8 @@ public interface IApplicationDbContext
 
     DbSet<PurchaseInvoiceReference> PurchaseInvoiceReferences { get; }
 
+    DbSet<StockReservation> StockReservations { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

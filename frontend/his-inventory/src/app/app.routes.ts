@@ -77,6 +77,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./quality/supplier-return-detail.page').then((m) => m.SupplierReturnDetailPage),
       },
       {
+        path: 'reservations',
+        loadComponent: () => import('./reservations/reservation-list.page').then((m) => m.ReservationListPage),
+      },
+      {
         path: 'invoice-matching',
         loadComponent: () => import('./invoice-matching/invoice-matching.page').then((m) => m.InvoiceMatchingPage),
       },

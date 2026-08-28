@@ -1,6 +1,50 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 56: three-way match data)_
+_Last updated: 2026-08-28 (Phase 57: stock reservations)_
+
+- **P57 (2026-08-28): StockReservation + allocation model + reservation controls (spec §25, §16.3, §38).**
+  Opens SPEC PHASE 3 (Distribution). **`StockReservation`**: item, warehouse, quantity, consumed
+  quantity, type (Patient / Procedure / DepartmentRequest / PlannedKit / EmergencyAllocation),
+  strength, opaque source reference (inventory does not own patient or procedure records and must not
+  depend on their schemas), owner, optional lot and location, optional expiry, status
+  (Active / Consumed / Released / Expired).
+
+  **Hard vs soft is the load-bearing distinction.** A hard reservation posts a `ReservationHold` pair
+  moving quantity out of Available into Reserved, so it genuinely cannot be promised twice. A soft one
+  posts nothing and is allowed to exceed available stock — it records intent for planning without
+  withholding anything, so an urgent case is never blocked by a provisional booking. `Release` returns
+  the quantity that was actually being withheld: a partially consumed reservation releases only its
+  remainder, and a soft one releases zero.
+
+  **The race (spec §16.3, test "Reservation Race").** `CreateStockReservationCommandHandler` takes the
+  item/warehouse advisory lock **before** reading availability, inside the pipeline transaction.
+  Reversing those two lines is exactly the double-allocation bug; the test that proves it makes two
+  reservations that are each legal alone and together exceed stock, and asserts the second is refused.
+  `ConvertReservationToIssue` issues straight out of the Reserved bucket rather than releasing to
+  Available first — releasing then issuing would open a window for another caller to take the very
+  stock the reservation was protecting.
+
+  **Expiry:** `ExpireStaleReservationsCommand` releases lapsed claims, driven both by
+  `ReservationExpiryHostedService` (5-minute sweep) and an on-demand endpoint. The command deliberately
+  carries **no** `IRequirePermission` — the scheduled run has no signed-in user and
+  `AuthorizationBehavior` would reject it as unauthenticated — so the HTTP path goes through
+  `RequestReservationExpirySweepCommand`, which carries the permission and delegates. (The obvious
+  alternative, `[Authorize(Policy = ...)]` on the controller, does not work here: this codebase has no
+  per-permission policy provider registered, so the attribute would fail at runtime.)
+
+  **Events:** `StockReserved` / `ReservationReleased` (expiry flagged separately — a claim that quietly
+  timed out is a planning signal, not a decision), with outbox translators and versioned types.
+  **Migration** `AddStockReservation`: one new table, purely additive.
+  **Permissions:** `inventory:reservations:read|write`. **Frontend:** reservations list with status and
+  type filters, create / release / issue actions, and a coverage tab reporting available, hard-held,
+  soft-held, and available-to-promise per item (hard holds already left Available, so only soft claims
+  are netted off again); nav entry, En/Ar keys. **Tests:** 14 domain + 12 application, the race test run
+  3× consecutively green as the spec requires. Full backend suite 1043 domain + 1091 application green.
+  Frontend build, lint, and 7 tests (incl. i18n parity) green.
+
+  _Second instance of the same portability trap as P55: the expiry sweep's `DateTimeOffset` comparison
+  could not translate on SQLite. Fetching active reservations that carry any expiry and filtering with
+  the entity's own `IsExpired` in memory fixes it — and keeps the expiry rule in one place._
 
 - **P56 (2026-08-28): 3-way match data + GoodsReceiptReadyForMatching (spec §6.10, §25.2, §32.2).**
   **`PurchaseInvoiceReference`**: PO, optional GRN, supplier invoice number/date, invoiced quantity and

@@ -494,7 +494,8 @@
     "qualityInspections": "Quality Inspections",
     "quarantine": "Quarantine",
     "supplierReturns": "Supplier Returns",
-    "invoiceMatching": "Invoice Matching"
+    "invoiceMatching": "Invoice Matching",
+    "reservations": "Reservations"
   },
   "goodsReceipts": {
     "list": {
@@ -1357,6 +1358,59 @@
       "VarianceQuantity": "Quantity variance",
       "VariancePrice": "Price variance",
       "VarianceBoth": "Quantity and price variance"
+    }
+  },
+  "reservations": {
+    "subtitle": "Stock claimed for patients, procedures, and department requests.",
+    "tabList": "Reservations",
+    "tabCoverage": "Coverage",
+    "searchPlaceholder": "Search by reservation number",
+    "allStatuses": "All statuses",
+    "allTypes": "All types",
+    "type": "Type",
+    "strength": "Hold",
+    "strengthHint": "A hard hold withdraws the stock so nobody else can be promised it. A soft hold records intent for planning without withholding anything.",
+    "remaining": "Remaining",
+    "expiresAt": "Expires",
+    "create": "Reserve stock",
+    "createDialogTitle": "Reserve stock",
+    "createdToast": "Stock reserved.",
+    "createError": "Could not reserve the stock.",
+    "issue": "Issue",
+    "issueDialogTitle": "Issue reserved stock",
+    "issuedToast": "Reserved stock issued.",
+    "issueError": "Could not issue the reserved stock.",
+    "release": "Release",
+    "releaseConfirmTitle": "Release this reservation?",
+    "releaseConfirmMessage": "Any stock still held returns to available inventory.",
+    "releasedToast": "Reservation released.",
+    "releaseError": "Could not release the reservation.",
+    "available": "Available",
+    "hardReserved": "Hard held",
+    "softReserved": "Soft held",
+    "availableToPromise": "Available to promise",
+    "activeCount": "Active claims",
+    "emptyTitle": "No reservations",
+    "emptySubtitle": "No stock has been claimed yet.",
+    "coverageEmptyTitle": "No reservation pressure",
+    "coverageEmptySubtitle": "No item currently has an active claim against it.",
+    "loadError": "Could not load reservations.",
+    "reservationType": {
+      "Patient": "Patient",
+      "Procedure": "Procedure",
+      "DepartmentRequest": "Department request",
+      "PlannedKit": "Planned kit",
+      "EmergencyAllocation": "Emergency allocation"
+    },
+    "strengthValue": {
+      "Hard": "Hard",
+      "Soft": "Soft"
+    },
+    "statusValue": {
+      "Active": "Active",
+      "Consumed": "Consumed",
+      "Released": "Released",
+      "Expired": "Expired"
     }
   }
 }

@@ -289,6 +289,51 @@ public sealed class GoodsReceiptReadyForMatchingToOutboxHandler(
     }
 }
 
+public sealed class StockReservedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<StockReservedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<StockReservedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.StockReserved, "StockReservation", e.ReservationId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["reservationType"] = e.ReservationType,
+                    ["holdsStock"] = e.HoldsStock ? "true" : "false",
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class ReservationReleasedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ReservationReleasedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ReservationReleasedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ReservationReleased, "StockReservation", e.ReservationId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["releasedQuantity"] = e.ReleasedQuantity.ToString(CultureInfo.InvariantCulture),
+                    ["expired"] = e.Expired ? "true" : "false",
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
 public sealed class StockIssuedToOutboxHandler(
     IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
     : INotificationHandler<DomainEventNotification<StockIssuedDomainEvent>>
