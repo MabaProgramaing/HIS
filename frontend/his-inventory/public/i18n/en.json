@@ -505,7 +505,8 @@
     "procedureTemplates": "Procedure Templates",
     "consumptionReport": "Consumption",
     "traceExplorer": "Trace Explorer",
-    "returns": "Returns"
+    "returns": "Returns",
+    "disposals": "Disposals"
   },
   "goodsReceipts": {
     "list": {
@@ -1844,6 +1845,81 @@
       "Draft": "Draft",
       "Posted": "Posted",
       "Cancelled": "Cancelled"
+    }
+  },
+  "disposals": {
+    "subtitle": "Requests to destroy stock, and the record of the destruction. Nothing leaves the balance until it is approved.",
+    "create": "Request disposal",
+    "createDialogTitle": "Request a disposal",
+    "createHint": "Raising a request moves nothing. The stock leaves the balance only when the destruction is recorded, after approval.",
+    "searchPlaceholder": "Search by disposal number or certificate reference",
+    "allStatuses": "All statuses",
+    "allReasons": "All reasons",
+    "reason": "Reason",
+    "method": "Waste stream",
+    "sourceStatus": "Stock status being disposed of",
+    "justification": "Justification",
+    "estimatedValue": "Estimated value",
+    "submitImmediately": "Submit for approval immediately",
+    "submit": "Submit",
+    "approve": "Approve",
+    "reject": "Reject",
+    "recordDestruction": "Record destruction",
+    "confirmDestruction": "Confirm destruction",
+    "certificateReference": "Certificate of destruction reference",
+    "witness": "Witness (user id)",
+    "disposeWarning": "This posts the write-off and removes the stock permanently. There is no reversing entry for a disposal.",
+    "approveConfirmTitle": "Approve this disposal?",
+    "approveConfirmMessage": "Approval authorizes the destruction. It does not destroy anything yet — the goods still have to be destroyed and recorded separately.",
+    "createdToast": "Disposal request raised.",
+    "submittedToast": "Disposal request submitted.",
+    "approvedToast": "Disposal approved.",
+    "rejectedToast": "Disposal rejected.",
+    "disposedToast": "Destruction recorded and the write-off posted.",
+    "cancelledToast": "Disposal request cancelled.",
+    "createError": "The disposal request could not be raised.",
+    "submitError": "The disposal request could not be submitted.",
+    "approveError": "The disposal could not be approved.",
+    "rejectError": "The disposal could not be rejected.",
+    "disposeError": "The destruction could not be recorded.",
+    "cancelError": "The disposal request could not be cancelled.",
+    "loadError": "Disposal requests could not be loaded.",
+    "emptyTitle": "No disposal requests",
+    "emptySubtitle": "Requests to destroy expired, damaged, or recalled stock will appear here.",
+    "reasonValue": {
+      "Expired": "Expired",
+      "Damaged": "Damaged",
+      "Contaminated": "Contaminated",
+      "Recalled": "Recalled",
+      "TemperatureExcursion": "Temperature excursion",
+      "FailedInspection": "Failed inspection",
+      "OpenedUnused": "Opened, unused",
+      "Other": "Other"
+    },
+    "methodValue": {
+      "GeneralWaste": "General waste",
+      "PharmaceuticalWaste": "Pharmaceutical waste",
+      "CytotoxicWaste": "Cytotoxic waste",
+      "Sharps": "Sharps",
+      "Incineration": "Incineration",
+      "ReturnToManufacturer": "Return to manufacturer",
+      "RegulatoryHandover": "Regulatory handover"
+    },
+    "statusValue": {
+      "Draft": "Draft",
+      "Submitted": "Submitted",
+      "PendingExternalApproval": "Awaiting approval",
+      "Approved": "Approved",
+      "Disposed": "Disposed",
+      "Rejected": "Rejected",
+      "Cancelled": "Cancelled"
+    },
+    "sourceStatusValue": {
+      "Available": "Available",
+      "Quarantine": "Quarantine",
+      "Damaged": "Damaged",
+      "Expired": "Expired",
+      "RecallHold": "Recall hold"
     }
   }
 }

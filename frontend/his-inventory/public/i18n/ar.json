@@ -505,7 +505,8 @@
     "procedureTemplates": "قوالب الإجراءات",
     "consumptionReport": "الاستهلاك",
     "traceExplorer": "متتبع التسلسل",
-    "returns": "المرتجعات"
+    "returns": "المرتجعات",
+    "disposals": "الإتلاف"
   },
   "goodsReceipts": {
     "list": {
@@ -1844,6 +1845,81 @@
       "Draft": "مسودة",
       "Posted": "مُرحّل",
       "Cancelled": "ملغى"
+    }
+  },
+  "disposals": {
+    "subtitle": "طلبات إتلاف المخزون وسجل الإتلاف. لا شيء يخرج من الرصيد قبل الموافقة.",
+    "create": "طلب إتلاف",
+    "createDialogTitle": "طلب إتلاف",
+    "createHint": "رفع الطلب لا يحرك شيئاً. يخرج المخزون من الرصيد فقط عند تسجيل الإتلاف بعد الموافقة.",
+    "searchPlaceholder": "البحث برقم الطلب أو مرجع الشهادة",
+    "allStatuses": "كل الحالات",
+    "allReasons": "كل الأسباب",
+    "reason": "السبب",
+    "method": "مسار النفايات",
+    "sourceStatus": "حالة المخزون المراد إتلافه",
+    "justification": "المبرر",
+    "estimatedValue": "القيمة التقديرية",
+    "submitImmediately": "الإرسال للموافقة فوراً",
+    "submit": "إرسال",
+    "approve": "موافقة",
+    "reject": "رفض",
+    "recordDestruction": "تسجيل الإتلاف",
+    "confirmDestruction": "تأكيد الإتلاف",
+    "certificateReference": "مرجع شهادة الإتلاف",
+    "witness": "الشاهد (معرّف المستخدم)",
+    "disposeWarning": "هذا يرحّل الشطب ويزيل المخزون نهائياً. لا يوجد قيد عكسي للإتلاف.",
+    "approveConfirmTitle": "الموافقة على هذا الإتلاف؟",
+    "approveConfirmMessage": "الموافقة تأذن بالإتلاف ولا تنفذه. يبقى على شخص ما إتلاف البضاعة وتسجيل ذلك في خطوة منفصلة.",
+    "createdToast": "تم رفع طلب الإتلاف.",
+    "submittedToast": "تم إرسال طلب الإتلاف.",
+    "approvedToast": "تمت الموافقة على الإتلاف.",
+    "rejectedToast": "تم رفض الإتلاف.",
+    "disposedToast": "تم تسجيل الإتلاف وترحيل الشطب.",
+    "cancelledToast": "تم إلغاء طلب الإتلاف.",
+    "createError": "تعذر رفع طلب الإتلاف.",
+    "submitError": "تعذر إرسال طلب الإتلاف.",
+    "approveError": "تعذرت الموافقة على الإتلاف.",
+    "rejectError": "تعذر رفض الإتلاف.",
+    "disposeError": "تعذر تسجيل الإتلاف.",
+    "cancelError": "تعذر إلغاء طلب الإتلاف.",
+    "loadError": "تعذر تحميل طلبات الإتلاف.",
+    "emptyTitle": "لا توجد طلبات إتلاف",
+    "emptySubtitle": "ستظهر هنا طلبات إتلاف المخزون المنتهي أو التالف أو المسحوب.",
+    "reasonValue": {
+      "Expired": "منتهي الصلاحية",
+      "Damaged": "تالف",
+      "Contaminated": "ملوث",
+      "Recalled": "مسحوب",
+      "TemperatureExcursion": "اختلال حراري",
+      "FailedInspection": "رسب في الفحص",
+      "OpenedUnused": "مفتوح غير مستخدم",
+      "Other": "أخرى"
+    },
+    "methodValue": {
+      "GeneralWaste": "نفايات عامة",
+      "PharmaceuticalWaste": "نفايات دوائية",
+      "CytotoxicWaste": "نفايات سامة للخلايا",
+      "Sharps": "أدوات حادة",
+      "Incineration": "ترميد",
+      "ReturnToManufacturer": "إعادة إلى الشركة المصنّعة",
+      "RegulatoryHandover": "تسليم للجهة التنظيمية"
+    },
+    "statusValue": {
+      "Draft": "مسودة",
+      "Submitted": "مُرسل",
+      "PendingExternalApproval": "بانتظار الموافقة",
+      "Approved": "مُعتمد",
+      "Disposed": "تم الإتلاف",
+      "Rejected": "مرفوض",
+      "Cancelled": "ملغى"
+    },
+    "sourceStatusValue": {
+      "Available": "متاح",
+      "Quarantine": "معزول",
+      "Damaged": "تالف",
+      "Expired": "منتهي الصلاحية",
+      "RecallHold": "محجوز للسحب"
     }
   }
 }

@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
 
@@ -113,6 +114,7 @@ public static class InventorySeeder
         await SeedPickingPoliciesAsync(dbContext, cancellationToken);
         await SeedProcedureTemplatesAsync(dbContext, itemsByCode, cancellationToken);
         await SeedReturnsAsync(dbContext, warehousesByCode, cancellationToken);
+        await SeedDisposalsAsync(dbContext, warehousesByCode, cancellationToken);
     }
 
     /// <summary>
@@ -164,6 +166,104 @@ public static class InventorySeeder
         template.PublishVersion(version.VersionNumber);
 
         dbContext.ProcedureTemplates.Add(template);
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds two disposals at different points of the approval gate: one awaiting a signature, and one
+    /// already destroyed with its certificate on file. Both draw on quarantined stock, which is where
+    /// goods bound for destruction actually sit. The disposed one posts its own DisposalOut entry, so
+    /// the balance the screens show matches the ledger rather than contradicting it.
+    /// </summary>
+    private static async Task SeedDisposalsAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.DisposalRequests.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("MAIN", out var mainWarehouseId))
+            return;
+
+        var quarantined = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.WarehouseId == mainWarehouseId
+                        && b.StockStatus == StockStatus.Quarantine
+                        && b.QuantityOnHand >= 4)
+            .Select(b => new { b.ItemId, b.StockLotId, b.QuantityOnHand })
+            .Take(2)
+            .ToListAsync(ct);
+
+        if (quarantined.Count == 0)
+            return;
+
+        var uomByItem = await dbContext.Items.AsNoTracking()
+            .Where(i => quarantined.Select(q => q.ItemId).Contains(i.Id))
+            .Select(i => new { i.Id, i.BaseUomId })
+            .ToDictionaryAsync(i => i.Id, i => i.BaseUomId, ct);
+
+        var requester = await dbContext.AppUsers.AsNoTracking()
+            .OrderBy(u => u.Id)
+            .Select(u => (Guid?)u.Id)
+            .FirstOrDefaultAsync(ct);
+
+        var now = DateTimeOffset.UtcNow;
+
+        // Awaiting a signature: nothing has left the balance, which is the whole point of the gate.
+        var pending = DisposalRequest.Create(
+            id => $"SEED-DSP-{id.ToString()[^8..]}",
+            quarantined[0].ItemId,
+            2m,
+            uomByItem[quarantined[0].ItemId],
+            mainWarehouseId,
+            DisposalReason.FailedInspection,
+            DisposalMethod.PharmaceuticalWaste,
+            "Failed incoming inspection; quarantined pending destruction.",
+            now.AddDays(-2),
+            stockLotId: quarantined[0].StockLotId,
+            estimatedValue: 180m,
+            requestedByUserId: requester);
+        pending.Submit();
+        dbContext.DisposalRequests.Add(pending);
+
+        if (quarantined.Count > 1)
+        {
+            var completed = DisposalRequest.Create(
+                id => $"SEED-DSP-{id.ToString()[^8..]}",
+                quarantined[1].ItemId,
+                1m,
+                uomByItem[quarantined[1].ItemId],
+                mainWarehouseId,
+                DisposalReason.Expired,
+                DisposalMethod.Incineration,
+                "Past expiry at the quarterly expiry sweep.",
+                now.AddDays(-9),
+                stockLotId: quarantined[1].StockLotId,
+                estimatedValue: 65m,
+                requestedByUserId: requester);
+            completed.Submit();
+            completed.Approve(requester, now.AddDays(-8));
+
+            var writeOff = InventoryTransaction.Create(
+                InventoryTransactionType.DisposalOut,
+                completed.ItemId,
+                mainWarehouseId,
+                completed.Quantity,
+                referenceNumber: completed.Number,
+                reasonCode: "DISPOSAL_EXPIRED",
+                stockLotId: completed.StockLotId,
+                stockStatus: StockStatus.Quarantine);
+
+            dbContext.InventoryTransactions.Add(writeOff);
+            await StockBalanceProjector.ApplyAsync(dbContext, writeOff, ct);
+
+            // A different identity signs as witness: a single-signed destruction is not evidence.
+            completed.MarkDisposed(
+                writeOff.Id, now.AddDays(-7), requester, Guid.CreateVersion7(), "SEED-COD-2026-0007");
+
+            dbContext.DisposalRequests.Add(completed);
+        }
+
         await dbContext.SaveChangesAsync(ct);
     }
 

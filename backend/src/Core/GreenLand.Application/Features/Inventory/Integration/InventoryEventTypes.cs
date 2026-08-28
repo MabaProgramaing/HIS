@@ -31,6 +31,9 @@ public static class InventoryEventTypes
     public const string PatientItemConsumptionReversed = "Inventory.Patient.ItemConsumptionReversed.v1";
     public const string UnusedItemReturned = "Inventory.Patient.UnusedItemReturned.v1";
     public const string StockReturned = "Inventory.Stock.Returned.v1";
+
+    /// <summary>Irreversible: the goods are gone. Finance write-off and waste reporting consume this.</summary>
+    public const string StockDisposed = "Inventory.Stock.Disposed.v1";
     public const string StockIssued = "Inventory.Stock.Issued.v1";
     public const string StockTransferred = "Inventory.Stock.Transferred.v1";
     public const string StockLowDetected = "Inventory.Stock.LowDetected.v1";

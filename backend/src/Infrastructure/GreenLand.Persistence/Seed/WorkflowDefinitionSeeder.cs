@@ -90,6 +90,35 @@ public static class WorkflowDefinitionSeeder
         """;
 
     /// <summary>
+    /// Disposal approval (spec §21.2). Unlike the purchase-order and quarantine seams this one is
+    /// seeded published, because destruction is irreversible: the safe default is that someone other
+    /// than the requester signs it off, not that it goes through unchecked. Self-approval is
+    /// disallowed for the same reason. Quantity, reason, method and estimated value are all in the
+    /// start context so a facility can later branch on spend or on regulated waste streams without a
+    /// contract change.
+    /// </summary>
+    private const string DisposalApprovalSteps = """
+        {
+          "start": "approval",
+          "steps": [
+            {
+              "key": "approval",
+              "type": "Approval",
+              "name": "Disposal approval",
+              "taskTitle": "Authorize disposal {{number}}",
+              "assignee": { "resolver": "ContextUser", "contextKey": "requesterUserId" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 48,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
+    /// <summary>
     /// Purchase order approval (spec §6.5). Optional by policy — many facilities approve the
     /// requisition and treat the resulting order as already authorized, so leaving this definition
     /// unpublished lets orders be approved inline. The order value and currency are placed in the
@@ -146,6 +175,12 @@ public static class WorkflowDefinitionSeeder
             "inventory-purchase-requisition-approval", "Purchase Requisition Approval", "inventory", "PurchaseRequisition",
             "Routes a submitted purchase requisition to the requestor's supervisor for approval before sourcing begins.",
             PurchaseRequisitionApprovalSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
+            "inventory-disposal-approval", "Disposal Approval", "inventory", "DisposalRequest",
+            "Routes a submitted disposal request for authorization. Approval permits the destruction; the goods are destroyed and the write-off posted in a separate, separately permissioned step.",
+            DisposalApprovalSteps, cancellationToken);
     }
 
     private static async Task SeedDefinitionAsync(

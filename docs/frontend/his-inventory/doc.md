@@ -1,6 +1,47 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 62: returns and disposition)_
+_Last updated: 2026-08-28 (Phase 63: waste and disposal)_
+
+- **P63 (2026-08-28): `DisposalRequest` — destroying stock, gated on approval (spec §21.2, §34).**
+
+  Disposal is the only movement in the module with **no reversing entry**. Every other mistake can be
+  corrected by another movement; once goods are incinerated there is nothing to put back. So the
+  authorization comes *before* the ledger write, never after: `MarkDisposed` refuses to run from any
+  status but `Approved`, and that guard lives in the aggregate rather than a handler because it is the
+  rule the whole document exists to enforce.
+
+  **Four verbs, four permissions** (`:read` / `:write` / `:approve` / `:dispose`). The person who wants
+  stock gone, the person who agrees it should go, and the person who confirms it did should not have to
+  be the same person. Approval **authorizes** the destruction; it does not perform it. Collapsing the
+  two would have the system claim stock was destroyed the moment a manager clicked approve, which is
+  both false and unauditable.
+
+  **Availability is checked twice, and the second check is not redundant.** At creation, so a request
+  cannot be raised for stock that is not there; and again at destruction under the concurrency lock,
+  because an approval can sit for days and what was approved may since have been released, transferred,
+  or written off. A test covers exactly that: approve five quarantined units, release them, and the
+  disposal is refused rather than driving the balance negative.
+
+  **Destruction evidence is structured, not a note.** Waste stream (`DisposalMethod` — pharmaceutical,
+  cytotoxic, sharps, incineration…), witness, and certificate-of-destruction reference are their own
+  fields, because they are what an inspector asks for and free text cannot be queried when they do. A
+  witness who is the same person as the disposer is rejected: a single-signed destruction is not
+  evidence.
+
+  **Workflow.** `inventory-disposal-approval` fills in the `DisposalRequest` entity type that was
+  already reserved in the platform's starter catalog, with start and outcome handlers alongside the
+  codes. Unlike the purchase-order and quarantine seams it is seeded **published**, with
+  self-approval disallowed — for something irreversible the safe default is that a second person signs,
+  not that it passes unchecked. Quantity, reason, method and estimated value all go into the start
+  context so a facility can branch on spend or on regulated waste streams without a contract change.
+
+  Backend: entity, `DisposalRequestedDomainEvent` + `StockDisposedDomainEvent`, EF configuration,
+  `DisposalRequestFeature` (create / submit / approve / reject / dispose / cancel / get / list),
+  `DisposalsController`, the `Inventory.Stock.Disposed.v1` outbox translator, the workflow seam, the
+  additive `AddDisposalRequest` migration, and 15 application tests. Frontend: `/disposals` list with
+  status and reason filters, a create dialog, and per-status inline actions gated on the four
+  permissions, with the destruction dialog warning that the write-off is permanent. Seeded with one
+  request awaiting a signature and one already destroyed with its certificate on file.
 
 - **P62 (2026-08-28): `ReturnTransaction` — stock coming back, and whether it may be used again
   (spec §21.1, §34).**

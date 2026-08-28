@@ -631,3 +631,29 @@ public sealed class CycleCountCompletedToOutboxHandler(
             cancellationToken);
     }
 }
+
+
+public sealed class StockDisposedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<StockDisposedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<StockDisposedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.StockDisposed, "DisposalRequest", e.DisposalRequestId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["reason"] = e.Reason,
+                    ["method"] = e.Method,
+                    ["disposedAt"] = e.DisposedAt.ToString("O", CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
