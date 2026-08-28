@@ -1,5 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Common.Services;
+using GreenLand.Application.Features.Hr.Employees.DTOs;
 using GreenLand.Application.Features.Hr.Reports.DTOs;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
@@ -19,7 +21,7 @@ namespace GreenLand.Application.Features.Hr.Reports.Queries.GetPayrollReport;
 /// <see cref="WorkforceCosting.WorkforceCostingCalculator"/>'s exact "Earning, not BASIC, not overtime"
 /// definition; Overtime reuses its "component's CalculationMethod is OvertimeHoursRate" definition.
 /// </summary>
-public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<GetPayrollReportQuery, Result<ReportResultDto>>
 {
     private const string BasicComponentCode = "BASIC";
@@ -213,9 +215,15 @@ public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext
             new("bankAccountNumber", "Bank Account"), new("status", "Status"), new("rejectionReason", "Rejection Reason")
         };
 
+        // Masks the bank account number (spec §176/§124) unless the caller holds hr:employees:pii:read --
+        // the same tier EmployeeDto.WithPiiMasked already gates the employee profile's own bank account
+        // number behind, reused here rather than minted as a bespoke permission for this report.
+        var showPii = currentUser.HasPermission(EmployeeDto.PiiPermissionCode);
+
         var data = lines.OrderBy(l => employeeNames.GetValueOrDefault(l.EmployeeId, "(unknown)")).Select(l => Row(columns,
             employeeNames.GetValueOrDefault(l.EmployeeId, "(unknown)"), batchNumbers.GetValueOrDefault(l.PayrollBankBatchId, "(unknown)"),
-            l.Amount, l.BankAccountNumberSnapshot, l.Status.ToString(), l.RejectionReason));
+            l.Amount, showPii ? l.BankAccountNumberSnapshot : SensitiveDataMasker.MaskExceptLast(l.BankAccountNumberSnapshot),
+            l.Status.ToString(), l.RejectionReason));
 
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }
