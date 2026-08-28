@@ -8,10 +8,13 @@ using MediatR;
 namespace GreenLand.Application.Features.Inventory.Reports.Queries.GetWarehouseShortages;
 
 /// <summary>
-/// Flags (item, warehouse) pairs where on-hand stock has fallen at/below the item's MinQuantity
-/// reorder threshold, ranked by severity, with supplier reorder suggestions ranked by purchase
-/// recency/frequency. Stock is derived from the ledger (same rule as GetStockOverviewQueryHandler),
-/// never stored -- this report has no persisted state of its own beyond the item-level threshold.
+/// Flags (item, warehouse) pairs where on-hand stock has fallen at/below its reorder threshold, ranked
+/// by severity, with supplier reorder suggestions ranked by purchase recency/frequency. Stock is
+/// derived from the ledger (same rule as GetStockOverviewQueryHandler), never stored.
+///
+/// The threshold is the warehouse's own par level where one is configured (spec §23), falling back to
+/// the item-level MinQuantity otherwise. That fallback matters: one global minimum cannot be right for
+/// both the main store and a ward trolley, so a per-warehouse level always wins over it.
 /// </summary>
 public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbContext)
     : IRequestHandler<GetWarehouseShortagesQuery, Result<WarehouseShortageReportDto>>
@@ -67,10 +70,20 @@ public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbCo
 
         var itemsById = itemsWithThreshold.ToDictionary(i => i.Id);
 
+        // Warehouse-specific par levels override the item's global minimum for that warehouse.
+        var parLevels = await dbContext.StockParLevels.AsNoTracking()
+            .Where(p => p.IsActive && p.LocationId == null && itemIds.Contains(p.ItemId) && warehouseIds.Contains(p.WarehouseId))
+            .Select(p => new { p.ItemId, p.WarehouseId, p.ReorderPoint })
+            .ToListAsync(cancellationToken);
+
+        var parByScope = parLevels.ToDictionary(p => (p.ItemId, p.WarehouseId), p => p.ReorderPoint);
+
         var shortageScopes = balancesByScope
             .Concat(zeroBalanceScopes)
             .Where(b => itemsById.ContainsKey(b.ItemId) && warehouses.ContainsKey(b.WarehouseId))
-            .Where(b => b.QuantityOnHand <= itemsById[b.ItemId].MinQuantity)
+            .Where(b => b.QuantityOnHand <= (parByScope.TryGetValue((b.ItemId, b.WarehouseId), out var par)
+                ? par
+                : itemsById[b.ItemId].MinQuantity))
             .ToList();
 
         var shortageItemIds = shortageScopes.Select(s => s.ItemId).Distinct().ToList();

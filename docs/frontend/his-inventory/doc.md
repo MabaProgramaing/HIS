@@ -1,6 +1,43 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 65: consignment and vendor-managed inventory)_
+_Last updated: 2026-08-28 (Phase 66: par levels and two-bin kanban)_
+
+- **P66 (2026-08-28): per-warehouse par levels and two-bin kanban (spec §23).**
+
+  `Item.MinQuantity` is a **single global number**, and the shortage report applied it to every
+  warehouse. A hospital does not stock a ward the way it stocks the main store — the same item can
+  sensibly sit at 500 in central stores and 12 on a ward trolley, and one figure for both either floods
+  the ward or starves it. `StockParLevel` sets the level per (item, warehouse, location); the item
+  minimum stays the fallback for locations nobody has configured, so nothing that worked before breaks.
+
+  **The shortage report now consults par levels first**, which is the point — a par level nothing reads
+  is just a second unused mechanism. Tests cover both directions: a ward holding 20 against its own
+  level of 12 is *not* flagged even though the global minimum is 100, and the same ward at 5 is. A
+  deactivated level falls that warehouse back to the global minimum, also tested.
+
+  **Only Available stock counts as cover.** Quarantined or recall-held stock is physically present but
+  cannot be issued, so counting it would leave a ward short with the report showing green.
+
+  **Kanban is the same problem answered differently.** Par levels need someone to read a report; a
+  two-bin loop needs nobody to read anything — stock is drawn from one bin while the other stands full,
+  and when the first empties, that bin *is* the signal. `KanbanBin` models it as a real entity with a
+  person and a timestamp rather than deriving it from quantities, because collapsing it back into
+  "on hand ≤ X" throws away exactly the property that makes kanban work on a ward where nobody is
+  watching stock levels. Refilling clears the signal fields, or a stale emptied-at leaves the bin
+  looking overdue forever.
+
+  Flagging a bin empty is the **lightest permission in the module** (`inventory:kanban:signal`), separate
+  from configuring levels: it is a storekeeper turning a card, not a controller setting policy. Gating it
+  behind an administrative permission would push people back to phoning the store, which is the
+  behaviour kanban exists to replace. Bins are refused on par-level locations, since nobody would look
+  at them.
+
+  Backend: `StockParLevel` + `KanbanBin`, a domain event, EF configuration with a uniqueness constraint
+  per (item, warehouse, location), the feature, `ReplenishmentController`, an outbox translator, the
+  shortage-report integration, the additive `AddParLevelsAndKanban` migration, and 19 application tests.
+  Frontend: `/replenishment` with par-level and kanban tabs, breached rows highlighted. Seeded with
+  pharmacy-store par levels well below the main-store minimums, plus a two-bin loop with one bin already
+  empty and waiting.
 
 - **P65 (2026-08-28): consignment and VMI — stock we hold but do not own (spec §22).**
 

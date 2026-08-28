@@ -516,7 +516,8 @@
     "returns": "Returns",
     "disposals": "Disposals",
     "recalls": "Recalls",
-    "consignment": "Consignment"
+    "consignment": "Consignment",
+    "replenishment": "Replenishment"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -2077,6 +2078,56 @@
       "Invoiced": "Invoiced",
       "Settled": "Paid",
       "Disputed": "Disputed"
+    }
+  },
+  "replenishment": {
+    "subtitle": "Per-warehouse stock levels, and the two-bin loops that need nobody to read a report.",
+    "parLevels": "Par levels",
+    "kanban": "Kanban bins",
+    "createParLevel": "New par level",
+    "editParLevel": "Edit par level",
+    "parLevelHint": "A par level set here governs the shortage report for that warehouse. Warehouses without one fall back to the item's global minimum — which is why a ward and the main store can hold sensibly different amounts of the same item.",
+    "kanbanHint": "Two-bin kanban needs no counting and no report: stock is drawn from one bin while the other stands full, and the empty bin is the signal. Empty bins are listed first.",
+    "method": "Method",
+    "onHand": "On hand",
+    "par": "Par level",
+    "safetyStock": "Safety stock",
+    "notes": "Notes",
+    "below": "Below",
+    "breachedOnly": "Only levels currently breached",
+    "deactivate": "Deactivate",
+    "deactivateConfirmTitle": "Deactivate this par level?",
+    "deactivateConfirmMessage": "That warehouse falls back to the item's global minimum, which may be sized for a different kind of location.",
+    "parAboveReorderHint": "The par level must exceed the reorder point, otherwise replenishing never restores the buffer.",
+    "addBin": "Add bin",
+    "bin": "Bin",
+    "binCode": "Bin code",
+    "binQuantity": "Bin holds",
+    "binCodeHint": "The code someone reads off the physical bin on the shelf.",
+    "emptiedAt": "Emptied",
+    "flagEmpty": "Flag empty",
+    "markReplenishing": "Mark replenishing",
+    "refill": "Refilled",
+    "savedToast": "Par level saved.",
+    "deactivatedToast": "Par level deactivated.",
+    "binAddedToast": "Bin added.",
+    "flaggedEmptyToast": "Bin flagged empty; replenishment is due.",
+    "replenishingToast": "Bin marked as being replenished.",
+    "refilledToast": "Bin back in use.",
+    "saveError": "The change could not be saved.",
+    "loadError": "Replenishment data could not be loaded.",
+    "emptyTitle": "No par levels set",
+    "emptySubtitle": "Set a level per warehouse where the item's global minimum does not fit.",
+    "noBins": "No kanban bins",
+    "noBinsSubtitle": "Add bins to a par level whose method is two-bin kanban.",
+    "methodValue": {
+      "ParLevel": "Par level",
+      "TwoBinKanban": "Two-bin kanban"
+    },
+    "binStateValue": {
+      "InUse": "In use",
+      "Empty": "Empty",
+      "Replenishing": "Replenishing"
     }
   }
 }

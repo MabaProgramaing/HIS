@@ -748,3 +748,28 @@ public sealed class ConsignmentStockConsumedToOutboxHandler(
             cancellationToken);
     }
 }
+
+
+public sealed class KanbanBinEmptiedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<KanbanBinEmptiedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<KanbanBinEmptiedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.KanbanBinEmptied, "KanbanBin", e.KanbanBinId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["stockParLevelId"] = e.StockParLevelId.ToString(),
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["locationId"] = e.LocationId?.ToString() ?? string.Empty,
+                    ["binCode"] = e.BinCode,
+                    ["binQuantity"] = e.BinQuantity.ToString(CultureInfo.InvariantCulture),
+                    ["emptiedAt"] = e.EmptiedAt.ToString("O", CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}

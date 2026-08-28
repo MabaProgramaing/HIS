@@ -126,6 +126,7 @@ public static class InventorySeeder
         await SeedDisposalsAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedRecallAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedConsignmentAsync(dbContext, warehousesByCode, cancellationToken);
+        await SeedReplenishmentAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
     }
 
     /// <summary>
@@ -213,6 +214,68 @@ public static class InventorySeeder
                 dbContext.StockBalances.Add(StockBalance.Create(
                     key.Item, key.Warehouse, key.Location, key.Lot, key.Status, quantity));
         }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds par levels for both replenishment methods, so the screens show the distinction that
+    /// justifies the feature: the pharmacy store keeps different levels from the main store for the
+    /// same items, and one ward-style item runs on a two-bin kanban loop with a bin already empty and
+    /// waiting for someone to act on it.
+    /// </summary>
+    private static async Task SeedReplenishmentAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.StockParLevels.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("PHARM", out var pharmacyWarehouseId))
+            return;
+
+        // Far lower than the item-level minimums, which are sized for the main store -- that gap is
+        // the whole reason per-warehouse levels exist.
+        (string Code, decimal ReorderPoint, decimal Par)[] parLevels =
+        [
+            ("ITM-GLOVE-L", 20m, 80m),
+            ("ITM-MASK-N95", 15m, 60m),
+            ("ITM-ALCOHOL", 10m, 40m),
+        ];
+
+        foreach (var (code, reorderPoint, par) in parLevels)
+        {
+            if (!itemsByCode.TryGetValue(code, out var itemId))
+                continue;
+
+            dbContext.StockParLevels.Add(StockParLevel.Create(
+                itemId, pharmacyWarehouseId, reorderPoint, par,
+                notes: "Seeded ward-level par; the item minimum is sized for the main store."));
+        }
+
+        if (!itemsByCode.TryGetValue("ITM-GAUZE", out var kanbanItemId))
+        {
+            await dbContext.SaveChangesAsync(ct);
+            return;
+        }
+
+        var kanbanLevel = StockParLevel.Create(
+            kanbanItemId, pharmacyWarehouseId, reorderPoint: 25m, parQuantity: 100m,
+            method: ReplenishmentMethod.TwoBinKanban,
+            notes: "Two-bin loop: nobody on the ward reads stock reports, so the empty bin is the signal.");
+
+        dbContext.StockParLevels.Add(kanbanLevel);
+
+        var binA = KanbanBin.Create(kanbanLevel.Id, kanbanItemId, pharmacyWarehouseId, "PHARM-B1", 50m);
+        var binB = KanbanBin.Create(kanbanLevel.Id, kanbanItemId, pharmacyWarehouseId, "PHARM-B2", 50m);
+
+        // One bin already turned, so the kanban screen opens with something to act on rather than a
+        // pair of full bins that say nothing.
+        binA.MarkEmpty(DateTimeOffset.UtcNow.AddHours(-6), null);
+
+        dbContext.KanbanBins.AddRange(binA, binB);
 
         await dbContext.SaveChangesAsync(ct);
     }

@@ -44,6 +44,9 @@ public static class InventoryEventTypes
 
     /// <summary>Ownership passed from supplier to hospital; this is what creates the payable.</summary>
     public const string ConsignmentStockConsumed = "Inventory.Consignment.StockConsumed.v1";
+
+    /// <summary>The kanban signal itself: a bin ran dry and needs refilling.</summary>
+    public const string KanbanBinEmptied = "Inventory.Kanban.BinEmptied.v1";
     public const string StockIssued = "Inventory.Stock.Issued.v1";
     public const string StockTransferred = "Inventory.Stock.Transferred.v1";
     public const string StockLowDetected = "Inventory.Stock.LowDetected.v1";
