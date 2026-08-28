@@ -334,6 +334,73 @@ public sealed class ReservationReleasedToOutboxHandler(
     }
 }
 
+public sealed class DepartmentRequisitionSubmittedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<DepartmentRequisitionSubmittedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<DepartmentRequisitionSubmittedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.DepartmentRequisitionSubmitted, "DepartmentRequisition", e.DepartmentRequisitionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["requestingWarehouseId"] = e.RequestingWarehouseId.ToString(),
+                    ["supplyingWarehouseId"] = e.SupplyingWarehouseId.ToString(),
+                    ["priority"] = e.Priority,
+                    ["totalRequestedQuantity"] = e.TotalRequestedQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class StockIssuedToDepartmentToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<StockIssuedToDepartmentDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<StockIssuedToDepartmentDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.StockIssuedToDepartment, "DepartmentRequisition", e.DepartmentRequisitionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["supplyingWarehouseId"] = e.SupplyingWarehouseId.ToString(),
+                    ["requestingWarehouseId"] = e.RequestingWarehouseId.ToString(),
+                    ["issuedQuantity"] = e.IssuedQuantity.ToString(CultureInfo.InvariantCulture),
+                    ["hasBackorder"] = e.HasBackorder ? "true" : "false",
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class TransferDiscrepancyDetectedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<TransferDiscrepancyDetectedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<TransferDiscrepancyDetectedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.TransferDiscrepancyDetected, "StockTransfer", e.StockTransferId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["sourceWarehouseId"] = e.SourceWarehouseId.ToString(),
+                    ["destinationWarehouseId"] = e.DestinationWarehouseId.ToString(),
+                    ["dispatchedQuantity"] = e.DispatchedQuantity.ToString(CultureInfo.InvariantCulture),
+                    ["receivedQuantity"] = e.ReceivedQuantity.ToString(CultureInfo.InvariantCulture),
+                    ["varianceQuantity"] = e.VarianceQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
 public sealed class StockIssuedToOutboxHandler(
     IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
     : INotificationHandler<DomainEventNotification<StockIssuedDomainEvent>>

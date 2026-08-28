@@ -21,6 +21,9 @@ public static class InventoryEventTypes
     public const string GoodsReceiptReadyForMatching = "Inventory.GoodsReceipt.ReadyForMatching.v1";
     public const string StockReserved = "Inventory.Stock.Reserved.v1";
     public const string ReservationReleased = "Inventory.Stock.ReservationReleased.v1";
+    public const string DepartmentRequisitionSubmitted = "Inventory.DepartmentRequisition.Submitted.v1";
+    public const string StockIssuedToDepartment = "Inventory.Stock.IssuedToDepartment.v1";
+    public const string TransferDiscrepancyDetected = "Inventory.StockTransfer.DiscrepancyDetected.v1";
     public const string StockIssued = "Inventory.Stock.Issued.v1";
     public const string StockTransferred = "Inventory.Stock.Transferred.v1";
     public const string StockLowDetected = "Inventory.Stock.LowDetected.v1";

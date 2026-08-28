@@ -77,6 +77,30 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./quality/supplier-return-detail.page').then((m) => m.SupplierReturnDetailPage),
       },
       {
+        path: 'department-requisitions',
+        loadComponent: () => import('./distribution/requisition-list.page').then((m) => m.RequisitionListPage),
+      },
+      {
+        path: 'department-requisitions/:id',
+        loadComponent: () => import('./distribution/requisition-detail.page').then((m) => m.RequisitionDetailPage),
+      },
+      {
+        path: 'pick-lists',
+        loadComponent: () => import('./distribution/pick-list.page').then((m) => m.PickListPage),
+      },
+      {
+        path: 'pick-lists/:id',
+        loadComponent: () => import('./distribution/pick-list.page').then((m) => m.PickListPage),
+      },
+      {
+        path: 'stock-transfers',
+        loadComponent: () => import('./distribution/transfer-list.page').then((m) => m.TransferListPage),
+      },
+      {
+        path: 'stock-transfers/:id',
+        loadComponent: () => import('./distribution/transfer-detail.page').then((m) => m.TransferDetailPage),
+      },
+      {
         path: 'reservations',
         loadComponent: () => import('./reservations/reservation-list.page').then((m) => m.ReservationListPage),
       },

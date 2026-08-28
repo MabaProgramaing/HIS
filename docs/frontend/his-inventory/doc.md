@@ -1,6 +1,71 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 57: stock reservations)_
+_Last updated: 2026-08-28 (Phase 58: department requisitions, picking, two-step transfers)_
+
+- **P58 (2026-08-28): DepartmentRequisition + PickList + Issue + two-step transfer receive
+  (spec §14.2, §15, §17, Appendix A).** The largest phase in this roadmap section: six new tables,
+  three application features, five screens.
+
+  **`DepartmentRequisition`** runs Draft → Requested → PendingExternalApproval → Approved → Picking →
+  InTransit → Received → Closed. Partial fulfilment is first-class: a line tracks requested, issued,
+  and explicitly-written-off quantity, so `OutstandingQuantity` is a real backorder rather than an
+  inferred gap. Closing a requisition that still has outstanding quantity **requires an explanation** —
+  silently closing a shortfall would lose the fact that the ward never got what it asked for. Patient
+  and procedure references are opaque Guids: inventory does not own those records and must not depend
+  on their schemas (spec §3.3).
+
+  **`PickList`** carries, per line, both the lot the system suggested and the lot the picker actually
+  took. That separation is the whole point (spec §17.2) — the ledger posts what was physically taken,
+  and the difference between the two columns is the audit trail showing when FEFO was overridden.
+  Taking a different lot **requires a reason**, otherwise an override is indistinguishable from a
+  mistake. The suggestion itself is nearest-expiry-first, with undated lots sorted last and
+  recall-blocked lots excluded; P59 makes the strategy configurable and adds the shelf-life rules.
+  Completing a pick requires every line resolved — picked, partially picked, or explicitly unavailable
+  — so an untouched line cannot be mistaken for a deliberate zero.
+
+  **Custody is the reason both flows are multi-step.** Issuing moves stock out of the supplying store's
+  Available and into `StockStatus.InTransit` at the destination, which belongs to *neither* store's
+  usable balance until someone at the receiving end confirms it. That is what stops in-flight stock
+  being issued twice or vanishing unnoticed.
+
+  **`StockTransfer`** adds the full lifecycle alongside — not replacing — the existing one-step
+  `WarehouseTransfer`. **Decision:** the quick transfer stays. It is shipped, tested, and genuinely
+  right for same-site moves where stock never meaningfully leaves anyone's custody; forcing a
+  dispatch/receive handshake on those would be ceremony without safety. Split shipments are supported
+  (dispatch less than the line, the rest goes later), and `ConfirmReceipt` **rejects the dispatcher as
+  receiver** (spec §15.3): a transfer signed for by the same hands that sent it proves nothing about
+  whether it arrived. A shortfall stays in transit as a recorded variance; closing is blocked until
+  every discrepancy is resolved, and resolutions that mean "it never arrived" (accepted shortage,
+  written off, returned to source) clear the stranded in-transit quantity, while "found in transit" and
+  "under investigation" leave it — the goods may still turn up.
+
+  **Events:** `DepartmentRequisitionSubmitted`, `StockIssuedToDepartment` (carrying the backorder flag),
+  `TransferDiscrepancyDetected`, all with outbox translators. **Workflow seams:**
+  `Integration/DepartmentRequisition/` with full start + outcome handlers, and
+  `Integration/StockTransfer/` codes; approval is optional by policy, so a site that publishes no
+  definition simply approves inline. **Migration** `AddDistributionAndPicking`: six new tables, purely
+  additive. **Permissions:** `inventory:department-requisitions:read|write|approve`,
+  `inventory:picking:read|write|issue`, `inventory:transfers:approve|receive`.
+
+  **Frontend:** requisition list + detail (availability-at-supplier per line, approve, generate pick
+  list, confirm receipt, write-off, close-with-explanation), picking worklist + pick-execution screen
+  (suggested vs picked lot, override reason, mark unavailable, issue), transfer list + detail (dispatch
+  and receive share one dialog differing only in the per-line ceiling, discrepancy resolution); three
+  nav entries, En/Ar keys. **Seed data:** a requisition picked, issued, and sitting in transit with a
+  live backorder, plus a transfer that arrived one unit short with the variance unresolved.
+  **Tests:** 43 domain + 8 application, covering both spec scenarios end to end — "Partial Department
+  Fulfillment" (backorder stays explicit through issue and receipt, close blocked without an
+  explanation, write-off then closes it) and "Transfer Discrepancy" (dispatch 10, receive 9, shortfall
+  stays in transit, close blocked, resolution clears it) — plus FEFO suggestion, override-without-reason
+  rejection, the ledger following the picked lot rather than the suggestion, dispatcher-cannot-receive,
+  and dispatch-beyond-stock moving nothing. Full backend suite 1098 domain + 1127 application green.
+  Frontend build, lint, and 7 tests (incl. i18n parity) green.
+
+  _One real bug caught by the discrepancy test: the legs draining the in-transit bucket were posted as
+  `TransferReceiveIn`, which `InventoryTransaction.IsInbound` classifies as inbound — so receiving
+  **added** to in-transit instead of emptying it (19 where 1 was expected). Both the receive and the
+  write-off path now post `StatusChangeOut`. Worth noting the type name reads as the right choice and
+  is not; the inbound/outbound classification is what actually governs the arithmetic._
 
 - **P57 (2026-08-28): StockReservation + allocation model + reservation controls (spec §25, §16.3, §38).**
   Opens SPEC PHASE 3 (Distribution). **`StockReservation`**: item, warehouse, quantity, consumed
