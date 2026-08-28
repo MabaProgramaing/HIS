@@ -10,8 +10,6 @@ using GreenLand.Application.Features.Hr.ComplianceExceptions.Jobs;
 using GreenLand.Application.Features.Hr.Notifications;
 using GreenLand.Application.Features.Hr.Notifications.Jobs;
 using GreenLand.Application.Features.Hr.Privileges;
-using GreenLand.Application.Features.Hr.Workflows.Jobs;
-using GreenLand.Application.Features.Hr.Workflows.Runtime;
 using GreenLand.Application.Features.Workflow.Engine;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -40,10 +38,11 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(assembly);
 
         services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
-        services.AddScoped<IWorkflowRuntime, WorkflowRuntimeService>();
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPhysicianClinicalStatusProvider, PhysicianClinicalStatusProvider>();
+        services.AddScoped<GreenLand.Application.Features.Inventory.Picking.IPickLotSuggestionService,
+            GreenLand.Application.Features.Inventory.Picking.PickLotSuggestionService>();
 
         // The supported cross-module stock-movement port: Inventory keeps ownership of the ledger
         // while Pharmacy (and any future consumer) initiates movements under its own permission.
@@ -55,7 +54,6 @@ public static class DependencyInjection
         services.AddScoped<CredentialExpiryNotificationJob>();
         services.AddScoped<ContractExpiryNotificationJob>();
         services.AddScoped<ProbationEndingNotificationJob>();
-        services.AddScoped<WorkflowEscalationNotificationJob>();
         services.AddScoped<ComplianceExceptionExpiryJob>();
         services.AddScoped<WorkAuthorizationExpiryNotificationJob>();
 

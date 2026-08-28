@@ -1,12 +1,14 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.LeaveBalances;
+using GreenLand.Application.Features.Workflow.Integration.HrLeave;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 
 namespace GreenLand.Application.Features.Hr.LeaveRequests.Commands.RejectLeaveRequest;
 
-public sealed class RejectLeaveRequestCommandHandler(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider, INotificationService notificationService)
+public sealed class RejectLeaveRequestCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider, INotificationService notificationService)
     : IRequestHandler<RejectLeaveRequestCommand, Result>
 {
     public async Task<Result> Handle(RejectLeaveRequestCommand request, CancellationToken cancellationToken)
@@ -19,6 +21,14 @@ public sealed class RejectLeaveRequestCommandHandler(IUnitOfWork unitOfWork, IDa
 
         if (leaveRequest.Status != LeaveRequestStatus.Pending || leaveRequest.CurrentStage is null)
             return Result.Failure(Error.Conflict("LeaveRequest.NotPendingApproval", "This request is not awaiting approval."));
+
+        // See ApproveLeaveRequestCommandHandler for why this check exists: it must pass for
+        // ApplyLeaveWorkflowOutcomeHandler's own call (the instance is already terminal by then) while
+        // blocking a direct decision while the platform instance is still active.
+        if (await LeaveWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, leaveRequest.Id, cancellationToken))
+            return Result.Failure(Error.Conflict(
+                "LeaveRequest.RoutedThroughWorkflowPlatform",
+                "This request is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
 
         if (await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is null)
             return Result.Failure(Error.Validation("LeaveRequest.InvalidApprover", "The specified approver does not exist."));

@@ -68,6 +68,30 @@ public interface IApplicationDbContext
 
     DbSet<StockReservation> StockReservations { get; }
 
+    DbSet<DepartmentRequisition> DepartmentRequisitions { get; }
+
+    DbSet<DepartmentRequisitionLine> DepartmentRequisitionLines { get; }
+
+    DbSet<PickList> PickLists { get; }
+
+    DbSet<PickLine> PickLines { get; }
+
+    DbSet<StockTransfer> StockTransfers { get; }
+
+    DbSet<StockTransferLine> StockTransferLines { get; }
+
+    DbSet<PickingStrategyPolicy> PickingStrategyPolicies { get; }
+
+    DbSet<ProcedureTemplate> ProcedureTemplates { get; }
+
+    DbSet<ProcedureTemplateVersion> ProcedureTemplateVersions { get; }
+
+    DbSet<ProcedureBomLine> ProcedureBomLines { get; }
+
+    DbSet<LogicalKit> LogicalKits { get; }
+
+    DbSet<KitComponent> KitComponents { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }
@@ -529,25 +553,6 @@ public interface IApplicationDbContext
 
     DbSet<ServiceBreak> ServiceBreaks { get; }
 
-    /// <summary>HR's own maker-checker/approval-routing engine (spec §Automation) -- pre-dates and is
-    /// independent of the generic cross-module platform under <see cref="GreenLand.Domain.Entities.Workflow"/>
-    /// (see <see cref="PlatformWorkflowDefinitions"/> etc. below). Both are kept: this one backs the
-    /// existing HR Workflow Definitions/Business Rules screens and Compensation retrofit, the platform
-    /// one backs the newer cross-module task/notification engine (e.g. HR leave approval routing).</summary>
-    DbSet<GreenLand.Domain.Entities.Hr.WorkflowDefinition> WorkflowDefinitions { get; }
-
-    DbSet<WorkflowStepDefinition> WorkflowStepDefinitions { get; }
-
-    DbSet<GreenLand.Domain.Entities.Hr.WorkflowInstance> WorkflowInstances { get; }
-
-    DbSet<GreenLand.Domain.Entities.Hr.WorkflowStepInstance> WorkflowStepInstances { get; }
-
-    DbSet<WorkflowStepDecision> WorkflowStepDecisions { get; }
-
-    DbSet<GreenLand.Domain.Entities.Hr.WorkflowDelegation> WorkflowDelegations { get; }
-
-    DbSet<WorkflowEscalationEvent> WorkflowEscalationEvents { get; }
-
     DbSet<BusinessRuleDefinition> BusinessRuleDefinitions { get; }
 
     DbSet<Notification> Notifications { get; }
@@ -594,7 +599,6 @@ public interface IApplicationDbContext
 
     DbSet<StaffingPoolEligibleDepartment> StaffingPoolEligibleDepartments { get; }
 
-    /// <summary>The generic cross-module workflow platform's own definition, distinct from the HR-specific <see cref="WorkflowDefinitions"/> above -- see the ApplicationDbContext class doc for why both coexist.</summary>
     DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDefinition> PlatformWorkflowDefinitions { get; }
 
     DbSet<Budget> Budgets { get; }

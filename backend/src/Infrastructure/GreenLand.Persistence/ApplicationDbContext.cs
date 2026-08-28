@@ -72,6 +72,30 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<StockReservation> StockReservations => Set<StockReservation>();
 
+    public DbSet<DepartmentRequisition> DepartmentRequisitions => Set<DepartmentRequisition>();
+
+    public DbSet<DepartmentRequisitionLine> DepartmentRequisitionLines => Set<DepartmentRequisitionLine>();
+
+    public DbSet<PickList> PickLists => Set<PickList>();
+
+    public DbSet<PickLine> PickLines => Set<PickLine>();
+
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+
+    public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
+
+    public DbSet<PickingStrategyPolicy> PickingStrategyPolicies => Set<PickingStrategyPolicy>();
+
+    public DbSet<ProcedureTemplate> ProcedureTemplates => Set<ProcedureTemplate>();
+
+    public DbSet<ProcedureTemplateVersion> ProcedureTemplateVersions => Set<ProcedureTemplateVersion>();
+
+    public DbSet<ProcedureBomLine> ProcedureBomLines => Set<ProcedureBomLine>();
+
+    public DbSet<LogicalKit> LogicalKits => Set<LogicalKit>();
+
+    public DbSet<KitComponent> KitComponents => Set<KitComponent>();
+
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
 
     public DbSet<WarehouseTransfer> WarehouseTransfers => Set<WarehouseTransfer>();
@@ -525,22 +549,6 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<ComplianceException> ComplianceExceptions => Set<ComplianceException>();
 
     public DbSet<ServiceBreak> ServiceBreaks => Set<ServiceBreak>();
-
-    // HR's own maker-checker/approval-routing engine -- see the IApplicationDbContext doc comment on
-    // WorkflowDefinitions for why this coexists with the generic cross-module Platform* engine below.
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowDefinition> WorkflowDefinitions => Set<GreenLand.Domain.Entities.Hr.WorkflowDefinition>();
-
-    public DbSet<WorkflowStepDefinition> WorkflowStepDefinitions => Set<WorkflowStepDefinition>();
-
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowInstance> WorkflowInstances => Set<GreenLand.Domain.Entities.Hr.WorkflowInstance>();
-
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowStepInstance> WorkflowStepInstances => Set<GreenLand.Domain.Entities.Hr.WorkflowStepInstance>();
-
-    public DbSet<WorkflowStepDecision> WorkflowStepDecisions => Set<WorkflowStepDecision>();
-
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowDelegation> WorkflowDelegations => Set<GreenLand.Domain.Entities.Hr.WorkflowDelegation>();
-
-    public DbSet<WorkflowEscalationEvent> WorkflowEscalationEvents => Set<WorkflowEscalationEvent>();
 
     public DbSet<BusinessRuleDefinition> BusinessRuleDefinitions => Set<BusinessRuleDefinition>();
 

@@ -1,4 +1,9 @@
 using GreenLand.Application.Common.Events;
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Hr.LeaveRequests.Commands.ApproveLeaveRequest;
+using GreenLand.Application.Features.Hr.LeaveRequests.Commands.RejectLeaveRequest;
+using GreenLand.Application.Features.Hr.Mss.Approvals;
 using GreenLand.Application.Features.Hr.Notifications;
 using GreenLand.Application.Features.Workflow.Engine;
 using GreenLand.Application.Features.Workflow.Integration.HrLeave;
@@ -207,6 +212,115 @@ public class HrLeaveWorkflowIntegrationTests : IDisposable
 
         var updated = _fixture.DbContext.LeaveRequests.Single(l => l.Id == leaveRequest.Id);
         Assert.Equal(LeaveRequestStatus.Rejected, updated.Status);
+    }
+
+    [Fact]
+    public async Task DirectApproval_WhileWorkflowInstanceActive_IsRejected()
+    {
+        var leaveRequest = SeedPendingLeaveRequest();
+        await StartHandler(_employeeUser.Id).Handle(
+            new DomainEventNotification<LeaveRequestSubmittedDomainEvent>(
+                new LeaveRequestSubmittedDomainEvent(leaveRequest.Id, _employee.Id)),
+            CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // The platform now owns this decision (Submission_StartsDirectManagerWorkflowWithRenderedTitle
+        // proves the instance actually started) -- HR's own direct approve must defer to it.
+        var approveHandler = new ApproveLeaveRequestCommandHandler(
+            _fixture.UnitOfWork, _fixture.DbContext, _clock,
+            new NotificationService(_fixture.DbContext, new FakeEmailService(), _clock, NullLogger<NotificationService>.Instance));
+
+        var result = await approveHandler.Handle(
+            new ApproveLeaveRequestCommand(leaveRequest.Id, _manager.Id, "Approved directly, bypassing the platform."),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("LeaveRequest.RoutedThroughWorkflowPlatform", result.FirstError.Code);
+
+        var stillPending = _fixture.DbContext.LeaveRequests.Single(l => l.Id == leaveRequest.Id);
+        Assert.Equal(LeaveRequestStatus.Pending, stillPending.Status);
+
+        // ...and the platform instance is untouched, still waiting on the manager's task -- not left
+        // in a state where both a direct decision and a pending task disagree about the outcome.
+        var instance = _fixture.DbContext.PlatformWorkflowInstances.Single(i => i.SourceEntityId == leaveRequest.Id.ToString());
+        Assert.Equal(GreenLand.Domain.Entities.Workflow.WorkflowInstanceStatus.Waiting, instance.Status);
+    }
+
+    [Fact]
+    public async Task DirectRejection_WhileWorkflowInstanceActive_IsRejected()
+    {
+        var leaveRequest = SeedPendingLeaveRequest();
+        await StartHandler(_employeeUser.Id).Handle(
+            new DomainEventNotification<LeaveRequestSubmittedDomainEvent>(
+                new LeaveRequestSubmittedDomainEvent(leaveRequest.Id, _employee.Id)),
+            CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var rejectHandler = new RejectLeaveRequestCommandHandler(
+            _fixture.UnitOfWork, _fixture.DbContext, _clock,
+            new NotificationService(_fixture.DbContext, new FakeEmailService(), _clock, NullLogger<NotificationService>.Instance));
+
+        var result = await rejectHandler.Handle(
+            new RejectLeaveRequestCommand(leaveRequest.Id, _manager.Id, "Rejected directly, bypassing the platform."),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("LeaveRequest.RoutedThroughWorkflowPlatform", result.FirstError.Code);
+
+        var stillPending = _fixture.DbContext.LeaveRequests.Single(l => l.Id == leaveRequest.Id);
+        Assert.Equal(LeaveRequestStatus.Pending, stillPending.Status);
+    }
+
+    [Fact]
+    public async Task DirectApproval_WithoutAnyWorkflowInstance_StillWorks()
+    {
+        // No StartHandler call here -- e.g. the manager has no linked app user (see
+        // Submission_WithoutManagerLink_SkipsQuietly). HR's own screens must remain fully usable.
+        var leaveRequest = SeedPendingLeaveRequest();
+
+        var approveHandler = new ApproveLeaveRequestCommandHandler(
+            _fixture.UnitOfWork, _fixture.DbContext, _clock,
+            new NotificationService(_fixture.DbContext, new FakeEmailService(), _clock, NullLogger<NotificationService>.Instance));
+
+        var result = await approveHandler.Handle(
+            new ApproveLeaveRequestCommand(leaveRequest.Id, _manager.Id, "Approved directly."), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? $"{result.FirstError.Code}: {result.FirstError.Message}" : null);
+        Assert.Equal(LeaveRequestStatus.Approved, _fixture.DbContext.LeaveRequests.Single(l => l.Id == leaveRequest.Id).Status);
+    }
+
+    [Fact]
+    public async Task MssPendingApprovals_ExcludesRequestsOwnedByAnActivePlatformInstance()
+    {
+        var routed = SeedPendingLeaveRequest();
+        await StartHandler(_employeeUser.Id).Handle(
+            new DomainEventNotification<LeaveRequestSubmittedDomainEvent>(
+                new LeaveRequestSubmittedDomainEvent(routed.Id, _employee.Id)),
+            CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // A second, unrelated request for the same employee that never got routed (e.g. seeded before
+        // the definition existed) -- must still show up for MSS to decide directly.
+        var unrouted = SeedPendingLeaveRequest();
+
+        var resolver = new FixedManagerTeamResolver(_manager, [_employee.Id]);
+        var handler = new MssListPendingLeaveApprovalsQueryHandler(resolver, _fixture.DbContext);
+
+        var result = await handler.Handle(new MssListPendingLeaveApprovalsQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var ids = result.Value.Select(r => r.Id).ToList();
+        Assert.DoesNotContain(routed.Id, ids);
+        Assert.Contains(unrouted.Id, ids);
+    }
+
+    private sealed class FixedManagerTeamResolver(Employee manager, IReadOnlyList<Guid> directReports) : ICurrentEmployeeResolver
+    {
+        public Task<Result<Employee>> ResolveCurrentEmployeeAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Result.Success(manager));
+
+        public Task<Result<ManagerTeamContext>> ResolveManagerTeamAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Result.Success(new ManagerTeamContext(manager, directReports)));
     }
 
     [Fact]

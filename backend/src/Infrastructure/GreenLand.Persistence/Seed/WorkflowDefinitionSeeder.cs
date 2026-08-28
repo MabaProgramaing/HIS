@@ -34,6 +34,35 @@ public static class WorkflowDefinitionSeeder
         """;
 
     /// <summary>
+    /// HR compensation change approval: routes to the subject employee's direct manager, the same shape as
+    /// <see cref="HrLeaveApprovalSteps"/> -- replacing the earlier retrofit onto the removed HR-local generic
+    /// workflow engine (see the HR spec gap-analysis doc). "Returned" (send back for revision) is a real,
+    /// distinct outcome a manager can choose here even though the engine advances the instance the same way
+    /// it does for "Approved" -- ApplyCompensationWorkflowOutcomeHandler disambiguates from the actual
+    /// recorded decision, not from the instance's terminal status.
+    /// </summary>
+    private const string HrCompensationChangeApprovalSteps = """
+        {
+          "start": "managerApproval",
+          "steps": [
+            {
+              "key": "managerApproval",
+              "type": "Approval",
+              "name": "Direct manager approval",
+              "taskTitle": "Approve compensation change for {{employeeName}}",
+              "assignee": { "resolver": "DirectManager", "contextKey": "employeeId" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 72,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
+    /// <summary>
     /// Inventory adjustment approval (spec §24): the proposing user's supervisor (supplied by
     /// Inventory in the start context as the "proposerUserId" — the module computes the approver
     /// identity, keeping the engine out of Inventory's org tables) approves any adjustment that
@@ -137,6 +166,12 @@ public static class WorkflowDefinitionSeeder
 
         await SeedDefinitionAsync(
             dbContext, publisher.Value,
+            "hr-compensation-change-approval", "HR Compensation Change Approval", "hr", "CompensationChangeRequest",
+            "Routes a submitted compensation change request to the subject employee's direct manager. HR finalizes the request after approval.",
+            HrCompensationChangeApprovalSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
             "inventory-adjustment-approval", "Inventory Adjustment Approval", "inventory", "InventoryAdjustment",
             "Routes a proposed inventory adjustment to the proposer's supervisor for authorization before it is posted.",
             InventoryAdjustmentApprovalSteps, cancellationToken);
@@ -173,6 +208,7 @@ public static class WorkflowDefinitionSeeder
             ("hr", "LeaveRequest", "Leave Request"),
             ("hr", "OvertimeRequest", "Overtime Request"),
             ("hr", "EmployeeTransfer", "Employee Transfer"),
+            ("hr", "CompensationChangeRequest", "Compensation Change Request"),
             ("inventory", "PurchaseOrder", "Purchase Order"),
             ("inventory", "PurchaseRequisition", "Purchase Requisition"),
             ("inventory", "WarehouseTransfer", "Warehouse Transfer"),

@@ -1,6 +1,170 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 57: stock reservations)_
+_Last updated: 2026-08-28 (Phase 60: procedure templates, kits, demand calculation)_
+
+- **P60 (2026-08-28): ProcedureTemplate / medical BOM + kits + demand calculation (spec §10.1, §10.3,
+  §11.1).** Opens SPEC PHASE 4 (Clinical Consumption).
+
+  **`ProcedureTemplate`** is the standard material list for a clinical procedure. Inventory does not
+  own procedures — `ProcedureCode` is a plain string referencing the EMR/OR catalogue, so this module
+  never depends on that schema (spec §3.3). **Versioning is the point of the aggregate:** published
+  versions are immutable, and `VersionInForceOn(date)` resolves the protocol that was actually in force
+  then. A case performed in March must keep resolving to the March protocol — for audit, cost analysis,
+  and answering "what should have been used" about a case months later. Publishing supersedes the
+  previous version; editing a published one is refused outright, since history is only intact if the
+  definition cannot change underneath it. Only one draft at a time, or "the next version" is ambiguous.
+
+  **`LogicalKit`** is issued as one line but stocked as components. The word *logical* is load-bearing:
+  the kit itself is never stocked, so a kit line explodes into components at demand and issue time and
+  each component keeps its own lot traceability. A kit stocked as a single SKU would lose exactly that,
+  which is unacceptable for anything implanted or expiring.
+
+  **`CalculateProcedureMaterialDemand`** explodes kits, sums the same item arriving from several
+  sources, and multiplies by case count. It reports availability **twice on purpose**:
+  `AvailableQuantity` is everything on the shelf, `EligibleQuantity` is what P59's picking service
+  would actually release once expiry, recall, quarantine and shelf-life rules apply. Shortage is
+  measured against the eligible figure — a store holding fifty expired gauze pads is short, and a
+  demand view that said otherwise would be worse than no view. Mandatory and optional shortages are
+  distinguished, because only the former stops the case.
+
+  **`ReserveProcedureMaterials`** verifies every line before holding any of them: a partially-reserved
+  theatre case is worse than none, since the surgeon believes the stock is held when only part of it
+  is. Optional components are skipped by default — reserving what the case may not use creates phantom
+  shortages elsewhere.
+
+  **Events:** `ProcedureMaterialDemandCalculated` and `ProcedureMaterialsReserved`, the latter raised
+  from the aggregate so it dispatches inside the same transaction as the holds themselves. **Migration**
+  `AddProcedureTemplatesAndKits`: five new tables, purely additive.
+  **Permissions:** `inventory:procedure-templates:read|write|publish` — publishing is separate from
+  editing, because drafting a revised protocol and putting it into clinical use are different decisions.
+  **Frontend:** template list, detail with a version editor (add/remove lines on drafts only, publish
+  action) and an inline demand calculator showing required vs on-shelf vs usable vs short per item with
+  kit provenance tagged; nav entry, En/Ar keys. **Seed data:** a dressing-pack kit and a published
+  wound-care protocol that mixes a direct material with a kit line — the case that makes the exploded
+  view worth looking at. **Tests:** 20 domain (version numbering, single-draft rule, publish
+  supersedes, immutability of published versions, min/max validation, date-based version resolution,
+  drafts excluded from "in force", kit component rules) + 11 application (multiplier arithmetic, kit
+  explosion, same-item summing across sources, shortage against eligible not on-shelf, expired stock
+  counted on-shelf but not eligible, optional shortage not flagged as mandatory, date-bound version
+  selection, no-published-version rejection, reserve-all-or-nothing, optional lines skipped). Full
+  backend suite 1118 domain + 1155 application green. Frontend build, lint, and 7 tests (incl. i18n
+  parity) green.
+
+  _`AddDomainEvent` is protected on `AuditableEntity`, so the reservation event is raised through a
+  named method on `ProcedureTemplate` rather than from the handler. That is the right shape anyway —
+  an announcement that outlived a rolled-back hold would be worse than none._
+
+- **P59 (2026-08-28): FEFO / FIFO / specific-lot picking strategy, configurable (spec §17.1, §18.2).**
+  P58 shipped a hard-coded FEFO helper inside the picking feature; this replaces it with a policy-driven
+  service that also enforces the eligibility rules the inline version never had.
+
+  **`PickingStrategyPolicy`** scopes strategy and minimum shelf life by item category, warehouse, and
+  facility. Scope is hierarchical rather than a single global setting because the real requirement is
+  mixed: a hospital runs FEFO on pharmaceuticals and FIFO on consumables, and a slow-turnover satellite
+  store needs a longer shelf-life floor than the main pharmacy. `Specificity` lives on the entity and
+  breaks ties — category+warehouse beats category alone beats the default — so the resolution rule sits
+  with the rule it governs. A unique filtered index prevents two active policies sharing a scope, since
+  that would make the winner depend on insertion order. Retiring deactivates rather than deletes: the
+  policy that governed last month's picks is part of why a particular batch went out.
+
+  **`IPickLotSuggestionService`** returns eligible batches in pick order plus the ineligible ones and
+  why. Four rules are enforced regardless of strategy: expired is never proposed, recall-blocked is
+  never proposed (that is what blocking means), only `Available` status counts — quarantined,
+  pending-inspection, and in-transit stock exists but is not the store's to give — and a batch below the
+  configured shelf-life floor is excluded when policy blocks or flagged when it only warns. **Ineligible
+  batches are returned rather than dropped**: a picker facing an empty suggestion needs to see the stock
+  is quarantined or short-dated, not conclude the shelf is bare. Under FEFO undated lots sort last —
+  something that never expires has no urgency, and ranking it ahead of a dated batch would be actively
+  wrong. The fallback with no policy is FEFO, because getting expiry wrong causes waste and a
+  patient-safety problem while getting non-expiring stock wrong costs nothing.
+
+  **Override (spec §17.1)** now needs *both* a reason and `inventory:picking:override`. P58 required
+  only the reason; a reason documents the deviation, but the permission decides who may make it at all.
+  `ConfirmPick` also **re-checks the named batch** against expiry and recall — a picker naming a lot
+  directly must not be able to route around rules the suggestion enforces.
+
+  **Event:** `MinimumShelfLifeViolationDetected`, raised whether or not policy blocks, because a site
+  that merely flags short-dated stock still needs the pattern that reveals a store turning over too
+  slowly. **Migration** `AddPickingStrategyPolicy`: one new table, purely additive.
+  **Permissions:** `inventory:picking:override`, `inventory:picking-policies:read|write`.
+  **Frontend:** a policy admin page (scope fixed at creation, strategy and shelf-life editable, retire
+  action) plus a `suggest` endpoint the picking and issue screens can query; nav entry, En/Ar keys.
+  **Seed data:** the rules a hospital would actually set — medications FEFO with a 90-day floor that
+  blocks, surgical supplies FEFO/60 blocking, lab reagents FEFO/30 flagging only, consumables and PPE
+  FIFO with no floor. **Tests:** 14 service + 3 override, covering both spec scenarios — "FEFO"
+  (nearest eligible expiry wins; expired, recalled, quarantined, and pending-inspection batches refused)
+  and "Expiry Threshold" (below-minimum flagged when policy warns, excluded when it blocks) — plus the
+  FIFO path, most-specific-policy-wins, inactive-policy-ignored, caller-supplied shelf-life override,
+  short-coverage reporting, and the three override guards. Full backend suite 1098 domain + 1144
+  application green. Frontend build, lint, and 7 tests (incl. i18n parity) green.
+
+  _P58's `PickSuggestion` helper is deleted, not deprecated: leaving a second FEFO implementation in
+  place that silently ignores quarantine and expiry would be worse than not having it._
+
+- **P58 (2026-08-28): DepartmentRequisition + PickList + Issue + two-step transfer receive
+  (spec §14.2, §15, §17, Appendix A).** The largest phase in this roadmap section: six new tables,
+  three application features, five screens.
+
+  **`DepartmentRequisition`** runs Draft → Requested → PendingExternalApproval → Approved → Picking →
+  InTransit → Received → Closed. Partial fulfilment is first-class: a line tracks requested, issued,
+  and explicitly-written-off quantity, so `OutstandingQuantity` is a real backorder rather than an
+  inferred gap. Closing a requisition that still has outstanding quantity **requires an explanation** —
+  silently closing a shortfall would lose the fact that the ward never got what it asked for. Patient
+  and procedure references are opaque Guids: inventory does not own those records and must not depend
+  on their schemas (spec §3.3).
+
+  **`PickList`** carries, per line, both the lot the system suggested and the lot the picker actually
+  took. That separation is the whole point (spec §17.2) — the ledger posts what was physically taken,
+  and the difference between the two columns is the audit trail showing when FEFO was overridden.
+  Taking a different lot **requires a reason**, otherwise an override is indistinguishable from a
+  mistake. The suggestion itself is nearest-expiry-first, with undated lots sorted last and
+  recall-blocked lots excluded; P59 makes the strategy configurable and adds the shelf-life rules.
+  Completing a pick requires every line resolved — picked, partially picked, or explicitly unavailable
+  — so an untouched line cannot be mistaken for a deliberate zero.
+
+  **Custody is the reason both flows are multi-step.** Issuing moves stock out of the supplying store's
+  Available and into `StockStatus.InTransit` at the destination, which belongs to *neither* store's
+  usable balance until someone at the receiving end confirms it. That is what stops in-flight stock
+  being issued twice or vanishing unnoticed.
+
+  **`StockTransfer`** adds the full lifecycle alongside — not replacing — the existing one-step
+  `WarehouseTransfer`. **Decision:** the quick transfer stays. It is shipped, tested, and genuinely
+  right for same-site moves where stock never meaningfully leaves anyone's custody; forcing a
+  dispatch/receive handshake on those would be ceremony without safety. Split shipments are supported
+  (dispatch less than the line, the rest goes later), and `ConfirmReceipt` **rejects the dispatcher as
+  receiver** (spec §15.3): a transfer signed for by the same hands that sent it proves nothing about
+  whether it arrived. A shortfall stays in transit as a recorded variance; closing is blocked until
+  every discrepancy is resolved, and resolutions that mean "it never arrived" (accepted shortage,
+  written off, returned to source) clear the stranded in-transit quantity, while "found in transit" and
+  "under investigation" leave it — the goods may still turn up.
+
+  **Events:** `DepartmentRequisitionSubmitted`, `StockIssuedToDepartment` (carrying the backorder flag),
+  `TransferDiscrepancyDetected`, all with outbox translators. **Workflow seams:**
+  `Integration/DepartmentRequisition/` with full start + outcome handlers, and
+  `Integration/StockTransfer/` codes; approval is optional by policy, so a site that publishes no
+  definition simply approves inline. **Migration** `AddDistributionAndPicking`: six new tables, purely
+  additive. **Permissions:** `inventory:department-requisitions:read|write|approve`,
+  `inventory:picking:read|write|issue`, `inventory:transfers:approve|receive`.
+
+  **Frontend:** requisition list + detail (availability-at-supplier per line, approve, generate pick
+  list, confirm receipt, write-off, close-with-explanation), picking worklist + pick-execution screen
+  (suggested vs picked lot, override reason, mark unavailable, issue), transfer list + detail (dispatch
+  and receive share one dialog differing only in the per-line ceiling, discrepancy resolution); three
+  nav entries, En/Ar keys. **Seed data:** a requisition picked, issued, and sitting in transit with a
+  live backorder, plus a transfer that arrived one unit short with the variance unresolved.
+  **Tests:** 43 domain + 8 application, covering both spec scenarios end to end — "Partial Department
+  Fulfillment" (backorder stays explicit through issue and receipt, close blocked without an
+  explanation, write-off then closes it) and "Transfer Discrepancy" (dispatch 10, receive 9, shortfall
+  stays in transit, close blocked, resolution clears it) — plus FEFO suggestion, override-without-reason
+  rejection, the ledger following the picked lot rather than the suggestion, dispatcher-cannot-receive,
+  and dispatch-beyond-stock moving nothing. Full backend suite 1098 domain + 1127 application green.
+  Frontend build, lint, and 7 tests (incl. i18n parity) green.
+
+  _One real bug caught by the discrepancy test: the legs draining the in-transit bucket were posted as
+  `TransferReceiveIn`, which `InventoryTransaction.IsInbound` classifies as inbound — so receiving
+  **added** to in-transit instead of emptying it (19 where 1 was expected). Both the receive and the
+  write-off path now post `StatusChangeOut`. Worth noting the type name reads as the right choice and
+  is not; the inbound/outbound classification is what actually governs the arithmetic._
 
 - **P57 (2026-08-28): StockReservation + allocation model + reservation controls (spec §25, §16.3, §38).**
   Opens SPEC PHASE 3 (Distribution). **`StockReservation`**: item, warehouse, quantity, consumed

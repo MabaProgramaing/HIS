@@ -6,14 +6,11 @@ using Microsoft.Extensions.Logging;
 namespace GreenLand.Application.Features.Hr.Notifications;
 
 /// <summary>See <see cref="INotificationService"/> for the contract. This implementation calls
-/// <see cref="IApplicationDbContext.SaveChangesAsync"/> itself -- unlike
-/// <see cref="Workflows.Runtime.IWorkflowRuntime"/>, whose methods rely on the calling command handler's
-/// own <c>IUnitOfWork.SaveChangesAsync</c>, most of THIS service's callers are recurring jobs
+/// <see cref="IApplicationDbContext.SaveChangesAsync"/> itself, since most of its callers are recurring jobs
 /// (<c>CredentialExpiryNotificationJob</c> and friends) with no surrounding command handler/unit of work
 /// that would otherwise persist these rows. A command-handler caller (e.g.
 /// <c>ApproveLeaveRequestCommandHandler</c>, which already saved its own changes beforehand) simply gets
-/// one extra, harmless <c>SaveChangesAsync</c> flush on the same scoped DbContext. This asymmetry with
-/// <c>IWorkflowRuntime</c> is intentional -- do not "fix" it into matching that service's contract.</summary>
+/// one extra, harmless <c>SaveChangesAsync</c> flush on the same scoped DbContext.</summary>
 public sealed class NotificationService(
     IApplicationDbContext dbContext, IEmailService emailService, IDateTimeProvider dateTimeProvider, ILogger<NotificationService> logger)
     : INotificationService

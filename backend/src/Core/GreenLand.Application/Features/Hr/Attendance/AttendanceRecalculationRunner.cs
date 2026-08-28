@@ -54,8 +54,7 @@ public static class AttendanceRecalculationRunner
         // The window-bounds half of this filter runs client-side, over just this one employee's raw
         // punches -- SQLite (used by this codebase's in-memory integration tests) cannot translate a
         // DateTimeOffset </> comparison server-side (its TEXT-based storage doesn't order correctly across
-        // differing offsets) and refuses to run one rather than risk a silently wrong answer, the same
-        // provider limitation WorkflowRuntimeService.EvaluateSlaBreachesAsync already works around.
+        // differing offsets) and refuses to run one rather than risk a silently wrong answer.
         var employeePunches = await dbContext.RawAttendanceTransactions.AsNoTracking()
             .Where(p => p.EmployeeId == employeeId)
             .ToListAsync(cancellationToken);
