@@ -19,7 +19,9 @@ namespace GreenLand.Application.Features.Hr.PayrollBankPayments.Commands.Generat
 /// auto-generated one is resolved via <see cref="NumberingSequences.NumberingSequenceResolver"/> scoped to the
 /// run's facility (falling back to a company-wide sequence).</summary>
 public sealed record GeneratePayrollBankBatchCommand(Guid PayrollRunId, string? BatchNumber, Guid FacilityBankAccountId)
-    : ICommand<Result<Guid>>, IRequirePermission
+    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "hr:bank-payments:write";
+
+    public string EntityName => "PayrollBankBatch";
 }

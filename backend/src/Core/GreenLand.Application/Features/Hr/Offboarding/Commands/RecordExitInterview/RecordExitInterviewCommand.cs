@@ -10,7 +10,11 @@ public sealed record RecordExitInterviewCommand(
     string? CompensationFeedback,
     string? CareerFeedback,
     bool? RehireRecommended,
-    string? Notes) : ICommand<Result>, IRequirePermission
+    string? Notes) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "hr:offboarding:write";
+
+    public string EntityName => "OffboardingCase";
+
+    public string? EntityId => CaseId.ToString();
 }
