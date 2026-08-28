@@ -25,5 +25,6 @@ public sealed class StockLotConfiguration : IEntityTypeConfiguration<StockLot>
 
         builder.HasIndex(l => new { l.ItemId, l.LotNumber }).IsUnique();
         builder.HasIndex(l => l.ExpiryDate);
+        builder.HasIndex(l => l.ConsignmentAgreementId);
     }
 }

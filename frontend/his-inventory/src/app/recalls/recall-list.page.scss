@@ -1,0 +1,94 @@
+@use '../shared/inventory-page' as page;
+
+.recall-list {
+  @include page.shell;
+}
+
+.recall-list__header {
+  @include page.page-header;
+}
+
+.recall-list__subtitle {
+  @include page.page-subtitle;
+}
+
+.recall-list__filters {
+  @include page.filter-bar;
+}
+
+.recall-list__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.recall-list__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.recall-list__row-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.recall-list__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.recall-list__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.recall-list__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.recall-list__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.recall-list__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.recall-list__external {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.recall-list__impact {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  h3 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+.recall-list__count {
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.recall-list__none {
+  margin: 0;
+  opacity: 0.7;
+}

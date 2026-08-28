@@ -1,0 +1,65 @@
+@use '../shared/inventory-page' as page;
+
+.return-list {
+  @include page.shell;
+}
+
+.return-list__header {
+  @include page.page-header;
+}
+
+.return-list__subtitle {
+  @include page.page-subtitle;
+}
+
+.return-list__filters {
+  @include page.filter-bar;
+}
+
+.return-list__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.return-list__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.return-list__row-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.return-list__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.return-list__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.return-list__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.return-list__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.return-list__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

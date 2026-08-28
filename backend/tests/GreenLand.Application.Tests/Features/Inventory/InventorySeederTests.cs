@@ -99,5 +99,30 @@ public class InventorySeederTests : IDisposable
         Assert.True(belowThreshold > 0, "expected at least one seeded item to be at/below its reorder point");
     }
 
+    /// <summary>
+    /// The recall, disposal and consignment seeders all pick their subject from whatever stock the
+    /// earlier seeders left on the shelf, and each one changes what the next one sees. This asserts
+    /// they all still find something rather than silently no-opping past each other.
+    /// </summary>
+    [Fact]
+    public async Task SeedAsync_ProducesTheControlDocumentsThatDependOnSeededStock()
+    {
+        await InventorySeeder.SeedAsync(_fixture.DbContext);
+
+        Assert.True(await _fixture.DbContext.ReturnTransactions.AnyAsync(), "expected seeded returns");
+        Assert.True(await _fixture.DbContext.DisposalRequests.AnyAsync(), "expected seeded disposal requests");
+        Assert.True(await _fixture.DbContext.ProductRecalls.AnyAsync(), "expected a seeded recall");
+        Assert.True(await _fixture.DbContext.ConsignmentAgreements.AnyAsync(), "expected a seeded consignment agreement");
+
+        // The consigned batch must not be the recalled one -- the two seeders draw from the same shelf.
+        var consignedLots = await _fixture.DbContext.StockLots
+            .Where(l => l.ConsignmentAgreementId != null)
+            .Select(l => new { l.Id, l.IsRecallBlocked })
+            .ToListAsync();
+
+        Assert.NotEmpty(consignedLots);
+        Assert.All(consignedLots, l => Assert.False(l.IsRecallBlocked));
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
 
@@ -109,9 +110,22 @@ public static class InventorySeeder
 
         await SeedOpeningBalancesAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedProcurementHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+
+        // The seeders above append ledger rows directly rather than going through the command
+        // handlers, so nothing has projected them into StockBalances yet. Every seeder below reads
+        // balances to pick its subject, and without this they all silently no-op on a fresh database.
+        await ProjectSeededBalancesAsync(dbContext, cancellationToken);
+
         await SeedDistributionHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedPickingPoliciesAsync(dbContext, cancellationToken);
         await SeedProcedureTemplatesAsync(dbContext, itemsByCode, cancellationToken);
+
+        await ProjectSeededBalancesAsync(dbContext, cancellationToken);
+
+        await SeedReturnsAsync(dbContext, warehousesByCode, cancellationToken);
+        await SeedDisposalsAsync(dbContext, warehousesByCode, cancellationToken);
+        await SeedRecallAsync(dbContext, warehousesByCode, cancellationToken);
+        await SeedConsignmentAsync(dbContext, warehousesByCode, cancellationToken);
     }
 
     /// <summary>
@@ -163,6 +177,382 @@ public static class InventorySeeder
         template.PublishVersion(version.VersionNumber);
 
         dbContext.ProcedureTemplates.Add(template);
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Rebuilds StockBalances from the ledger rows the seeders have appended so far, using the same
+    /// projection the command handlers use. Idempotent: it recomputes each bucket from the full ledger
+    /// rather than applying deltas, so calling it twice is harmless.
+    /// </summary>
+    private static async Task ProjectSeededBalancesAsync(ApplicationDbContext dbContext, CancellationToken ct)
+    {
+        await dbContext.SaveChangesAsync(ct);
+
+        var transactions = await dbContext.InventoryTransactions.AsNoTracking().ToListAsync(ct);
+        if (transactions.Count == 0)
+            return;
+
+        var totals = new Dictionary<(Guid Item, Guid Warehouse, Guid? Location, Guid? Lot, StockStatus Status), decimal>();
+
+        foreach (var tx in transactions)
+        {
+            var key = (tx.ItemId, tx.WarehouseId, tx.LocationId, tx.StockLotId, tx.StockStatus);
+            totals[key] = totals.GetValueOrDefault(key) + tx.SignedQuantity;
+        }
+
+        var existing = await dbContext.StockBalances.ToListAsync(ct);
+        var existingByKey = existing.ToDictionary(
+            b => (b.ItemId, b.WarehouseId, b.LocationId, b.StockLotId, b.StockStatus));
+
+        foreach (var (key, quantity) in totals)
+        {
+            if (existingByKey.TryGetValue(key, out var row))
+                row.SetQuantity(quantity);
+            else
+                dbContext.StockBalances.Add(StockBalance.Create(
+                    key.Item, key.Warehouse, key.Location, key.Lot, key.Status, quantity));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds one vendor-managed agreement holding real stock, plus one consumption already awaiting
+    /// settlement. Opening the screens on an agreement with nothing under it would hide the only thing
+    /// that makes consignment interesting -- stock on our shelf that we do not yet owe for.
+    /// </summary>
+    private static async Task SeedConsignmentAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.ConsignmentAgreements.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("MAIN", out var mainWarehouseId))
+            return;
+
+        var supplierId = await dbContext.Suppliers.AsNoTracking()
+            .OrderBy(s => s.Id)
+            .Select(s => (Guid?)s.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (supplierId is null)
+            return;
+
+        // A lot that is genuinely on the shelf, so the held-stock figures are real rather than zero.
+        var holding = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.WarehouseId == mainWarehouseId
+                        && b.StockStatus == StockStatus.Available
+                        && b.StockLotId != null
+                        && b.QuantityOnHand >= 6)
+            .Select(b => new { b.ItemId, StockLotId = b.StockLotId!.Value, b.QuantityOnHand })
+            .FirstOrDefaultAsync(ct);
+
+        if (holding is null)
+            return;
+
+        var lot = await dbContext.StockLots.FirstOrDefaultAsync(l => l.Id == holding.StockLotId, ct);
+        if (lot is null || lot.IsConsigned || lot.IsRecallBlocked)
+            return;
+
+        var agreement = ConsignmentAgreement.Create(
+            id => $"SEED-CSG-{id.ToString()[^8..]}",
+            supplierId.Value,
+            mainWarehouseId,
+            ConsignmentModel.VendorManagedInventory,
+            DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-6)),
+            effectiveTo: DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(6)),
+            externalReference: "SEED-VMI-2026-01",
+            settlementDays: 30,
+            notes: "Supplier monitors levels and tops up without a purchase order.");
+
+        // Reorder point below what is on the shelf, so the replenishment report is not noisy on a
+        // freshly seeded database.
+        var line = agreement.AddLine(
+            holding.ItemId,
+            unitPrice: 18.5m,
+            currencyCode: "JOD",
+            targetQuantity: holding.QuantityOnHand + 10m,
+            reorderPoint: Math.Max(1m, holding.QuantityOnHand - 2m));
+
+        agreement.Activate(DateTimeOffset.UtcNow.AddMonths(-6));
+        lot.MarkConsigned(agreement.Id);
+
+        dbContext.ConsignmentAgreements.Add(agreement);
+        dbContext.ConsignmentAgreementLines.Add(line);
+
+        // One consumption already settled-pending, so the settlement screen has a row to work with.
+        dbContext.ConsignmentConsumptions.Add(ConsignmentConsumption.Create(
+            agreement.Id,
+            holding.ItemId,
+            mainWarehouseId,
+            quantity: 2m,
+            unitPrice: line.UnitPrice,
+            currencyCode: line.CurrencyCode,
+            consumedAt: DateTimeOffset.UtcNow.AddDays(-5),
+            stockLotId: lot.Id,
+            lotNumber: lot.LotNumber));
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds one active Class II recall against a real lot, so the recall screens open with both halves
+    /// of the problem visible: stock pulled off the shelf into RecallHold, and — where that lot already
+    /// reached a patient — a row in the impact report that no stock movement can undo.
+    /// </summary>
+    private static async Task SeedRecallAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.ProductRecalls.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("MAIN", out var mainWarehouseId))
+            return;
+
+        var holding = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.WarehouseId == mainWarehouseId
+                        && b.StockStatus == StockStatus.Available
+                        && b.StockLotId != null
+                        && b.QuantityOnHand >= 5)
+            .Select(b => new { b.ItemId, StockLotId = b.StockLotId!.Value, b.LocationId, b.QuantityOnHand })
+            .FirstOrDefaultAsync(ct);
+
+        if (holding is null)
+            return;
+
+        var lot = await dbContext.StockLots.FirstOrDefaultAsync(l => l.Id == holding.StockLotId, ct);
+        if (lot is null)
+            return;
+
+        var recall = ProductRecall.Create(
+            id => $"SEED-RCL-{id.ToString()[^8..]}",
+            holding.ItemId,
+            RecallSource.Manufacturer,
+            RecallClassification.ClassII,
+            "Manufacturer reported a packaging integrity defect affecting this batch.",
+            DateTimeOffset.UtcNow.AddDays(-4),
+            externalReference: "SEED-MFR-2026-0042",
+            noticeText: "Batch withdrawn pending investigation. Quarantine all remaining units and identify recipients.");
+
+        recall.Activate(null, DateTimeOffset.UtcNow.AddDays(-4));
+        lot.BlockForRecall();
+
+        var blockOut = InventoryTransaction.Create(
+            InventoryTransactionType.RecallBlockOut,
+            holding.ItemId, mainWarehouseId, holding.QuantityOnHand,
+            locationId: holding.LocationId,
+            referenceNumber: recall.Number,
+            reasonCode: "RECALL_BLOCK",
+            lotNumber: lot.LotNumber,
+            stockLotId: lot.Id,
+            stockStatus: StockStatus.Available);
+
+        var holdIn = InventoryTransaction.Create(
+            InventoryTransactionType.StatusChangeIn,
+            holding.ItemId, mainWarehouseId, holding.QuantityOnHand,
+            locationId: holding.LocationId,
+            referenceNumber: recall.Number,
+            reasonCode: "RECALL_BLOCK",
+            lotNumber: lot.LotNumber,
+            stockLotId: lot.Id,
+            stockStatus: StockStatus.RecallHold);
+
+        foreach (var transaction in new[] { blockOut, holdIn })
+        {
+            dbContext.InventoryTransactions.Add(transaction);
+            await StockBalanceProjector.ApplyAsync(dbContext, transaction, ct);
+        }
+
+        var affected = recall.RecordAffectedLot(lot.Id, lot.LotNumber, holding.QuantityOnHand);
+
+        dbContext.ProductRecalls.Add(recall);
+        dbContext.ProductRecallLots.Add(affected);
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds two disposals at different points of the approval gate: one awaiting a signature, and one
+    /// already destroyed with its certificate on file. Both draw on quarantined stock, which is where
+    /// goods bound for destruction actually sit. The disposed one posts its own DisposalOut entry, so
+    /// the balance the screens show matches the ledger rather than contradicting it.
+    /// </summary>
+    private static async Task SeedDisposalsAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.DisposalRequests.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("MAIN", out var mainWarehouseId))
+            return;
+
+        // Deliberately not scavenging held stock from the earlier seeders: the inspection seeder's
+        // rejected stock is shipped straight back to the supplier, so on a fresh database nothing is
+        // sitting in quarantine. An expired batch is quarantined here so the disposal screens have a
+        // real subject and the balances back it up.
+        var candidate = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.WarehouseId == mainWarehouseId
+                        && b.StockStatus == StockStatus.Available
+                        && b.StockLotId != null
+                        && b.QuantityOnHand >= 8)
+            .Select(b => new { b.ItemId, StockLotId = b.StockLotId!.Value, b.LocationId })
+            .FirstOrDefaultAsync(ct);
+
+        if (candidate is null)
+            return;
+
+        var lot = await dbContext.StockLots.AsNoTracking().FirstOrDefaultAsync(l => l.Id == candidate.StockLotId, ct);
+        if (lot is null)
+            return;
+
+        var uomId = await dbContext.Items.AsNoTracking()
+            .Where(i => i.Id == candidate.ItemId)
+            .Select(i => i.BaseUomId)
+            .FirstOrDefaultAsync(ct);
+
+        var now = DateTimeOffset.UtcNow;
+        const decimal quarantined = 3m;
+
+        foreach (var (type, status) in new[]
+                 {
+                     (InventoryTransactionType.QuarantineIn, StockStatus.Available),
+                     (InventoryTransactionType.StatusChangeIn, StockStatus.Quarantine),
+                 })
+        {
+            dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
+                type, candidate.ItemId, mainWarehouseId, quarantined,
+                locationId: candidate.LocationId,
+                referenceNumber: "SEED-QTN",
+                reasonCode: "EXPIRY_SWEEP",
+                lotNumber: lot.LotNumber,
+                stockLotId: lot.Id,
+                stockStatus: status));
+        }
+
+        await ProjectSeededBalancesAsync(dbContext, ct);
+
+        // Awaiting a signature: nothing has left the balance, which is the whole point of the gate.
+        var pending = DisposalRequest.Create(
+            id => $"SEED-DSP-{id.ToString()[^8..]}",
+            candidate.ItemId,
+            2m,
+            uomId,
+            mainWarehouseId,
+            DisposalReason.Expired,
+            DisposalMethod.PharmaceuticalWaste,
+            "Past expiry at the quarterly sweep; quarantined pending destruction.",
+            now.AddDays(-2),
+            sourceStockStatus: StockStatus.Quarantine,
+            stockLotId: lot.Id,
+            lotNumber: lot.LotNumber,
+            estimatedValue: 180m);
+        pending.Submit();
+        dbContext.DisposalRequests.Add(pending);
+
+        // And one already destroyed, so the screen shows both sides of the approval gate.
+        var completed = DisposalRequest.Create(
+            id => $"SEED-DSP-{id.ToString()[^8..]}",
+            candidate.ItemId,
+            1m,
+            uomId,
+            mainWarehouseId,
+            DisposalReason.Damaged,
+            DisposalMethod.Incineration,
+            "Outer packaging crushed; contents could not be verified.",
+            now.AddDays(-9),
+            sourceStockStatus: StockStatus.Quarantine,
+            stockLotId: lot.Id,
+            lotNumber: lot.LotNumber,
+            estimatedValue: 65m);
+        completed.Submit();
+        completed.Approve(null, now.AddDays(-8));
+
+        var writeOff = InventoryTransaction.Create(
+            InventoryTransactionType.DisposalOut,
+            candidate.ItemId,
+            mainWarehouseId,
+            completed.Quantity,
+            locationId: candidate.LocationId,
+            referenceNumber: completed.Number,
+            reasonCode: "DISPOSAL_DAMAGED",
+            lotNumber: lot.LotNumber,
+            stockLotId: lot.Id,
+            stockStatus: StockStatus.Quarantine);
+
+        dbContext.InventoryTransactions.Add(writeOff);
+
+        // A different identity signs as witness: a single-signed destruction is not evidence.
+        completed.MarkDisposed(writeOff.Id, now.AddDays(-7), null, Guid.CreateVersion7(), "SEED-COD-2026-0007");
+        dbContext.DisposalRequests.Add(completed);
+
+        await ProjectSeededBalancesAsync(dbContext, ct);
+    }
+
+    /// <summary>
+    /// Seeds two returns that sit either side of the disposition rule: sealed stock a ward never
+    /// opened, which may go straight back to available, and a damaged pack that may not. Both are left
+    /// as drafts so the screen opens with something to decide on rather than a finished history.
+    /// </summary>
+    private static async Task SeedReturnsAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.ReturnTransactions.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("MAIN", out var mainWarehouseId))
+            return;
+
+        var stocked = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.WarehouseId == mainWarehouseId && b.StockStatus == StockStatus.Available && b.QuantityOnHand >= 5)
+            .Select(b => new { b.ItemId, b.StockLotId })
+            .Take(2)
+            .ToListAsync(ct);
+
+        if (stocked.Count < 2)
+            return;
+
+        var uomByItem = await dbContext.Items.AsNoTracking()
+            .Where(i => stocked.Select(x => x.ItemId).Contains(i.Id))
+            .Select(i => new { i.Id, i.BaseUomId })
+            .ToDictionaryAsync(i => i.Id, i => i.BaseUomId, ct);
+
+        var now = DateTimeOffset.UtcNow;
+
+        dbContext.ReturnTransactions.Add(ReturnTransaction.Create(
+            id => $"SEED-RET-{id.ToString()[^8..]}",
+            ReturnType.DepartmentToWarehouse,
+            stocked[0].ItemId,
+            2m,
+            uomByItem[stocked[0].ItemId],
+            mainWarehouseId,
+            now.AddDays(-1),
+            "Ward over-ordered; packs never left the trolley.",
+            ReturnedCondition.SealedUnopened,
+            stockLotId: stocked[0].StockLotId,
+            sourceDocumentReference: "SEED-DRQ"));
+
+        dbContext.ReturnTransactions.Add(ReturnTransaction.Create(
+            id => $"SEED-RET-{id.ToString()[^8..]}",
+            ReturnType.PharmacyReturn,
+            stocked[1].ItemId,
+            1m,
+            uomByItem[stocked[1].ItemId],
+            mainWarehouseId,
+            now.AddHours(-6),
+            "Outer packaging crushed in transit; contents not verified.",
+            ReturnedCondition.Damaged,
+            stockLotId: stocked[1].StockLotId,
+            evidenceNote: "Photograph filed with the pharmacy incident log."));
+
         await dbContext.SaveChangesAsync(ct);
     }
 
@@ -844,6 +1234,17 @@ public static class InventorySeeder
 
             var lotNumber = row.Lot ? $"LOT-{openingDate:yyyyMM}-{row.Code[^4..]}" : null;
 
+            // A real StockLot row, not just a lot number on the transaction. Everything that works
+            // off batches -- expiry, recall, consignment, the trace chain -- keys on StockLotId, and
+            // a loose string leaves all of it with nothing to find.
+            Guid? stockLotId = null;
+            if (lotNumber is not null)
+            {
+                var lot = StockLot.Create(itemId, lotNumber, expiryDate: expiry);
+                dbContext.StockLots.Add(lot);
+                stockLotId = lot.Id;
+            }
+
             dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
                 InventoryTransactionType.OpeningBalance,
                 itemId,
@@ -852,6 +1253,7 @@ public static class InventorySeeder
                 referenceNumber: "SEED-OPENING",
                 reasonCode: "OPENING_BALANCE",
                 lotNumber: lotNumber,
+                stockLotId: stockLotId,
                 expiryDate: expiry));
         }
 
