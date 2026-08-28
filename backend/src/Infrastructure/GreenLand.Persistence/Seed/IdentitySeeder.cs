@@ -462,7 +462,22 @@ public static class IdentitySeeder
         ("Finance Approver", "Approves the budget for a recruitment requisition before executive authorization.",
             ["module:hr", "hr:requisitions:read", "hr:requisitions:write"]),
         ("Executive Approver", "Gives the final headcount authorization on a recruitment requisition before it can be published.",
-            ["module:hr", "hr:requisitions:read", "hr:requisitions:write"])
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write"]),
+
+        // Not automatically granted to anyone (same rationale as the two pairs above): these let an
+        // administrator assign real credentialing/medical staff to the four role-resolved stages the
+        // "hr-privilege-approval" shared workflow definition needs -- see HrPrivilegeWorkflowCodes' doc
+        // comments. The department-head stage needs no role since it resolves the employee's own manager
+        // from org data instead. "Credentialing Officer" matches the spec's own §51 representative role
+        // name exactly.
+        ("Credentialing Officer", "Verifies credentials and reviews the first stage of a clinical privilege request.",
+            ["module:hr", "hr:credentials:read", "hr:credentials:write", "hr:privileges:read", "hr:privileges:write"]),
+        ("Medical Director", "Reviews a clinical privilege request after credentialing and department-head review.",
+            ["module:hr", "hr:privileges:read", "hr:privileges:write"]),
+        ("Credentials Committee Chair", "Decides the Credentials Committee stage of a clinical privilege request on the committee's behalf.",
+            ["module:hr", "hr:privileges:read", "hr:privileges:write"]),
+        ("Medical Executive Committee Chair", "Gives the final authorization on a clinical privilege request before the grant is created.",
+            ["module:hr", "hr:privileges:read", "hr:privileges:write"])
     ];
 
     public static async Task SeedAsync(

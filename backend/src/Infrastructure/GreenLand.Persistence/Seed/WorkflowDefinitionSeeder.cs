@@ -176,6 +176,88 @@ public static class WorkflowDefinitionSeeder
         """;
 
     /// <summary>
+    /// HR privilege governance approval (spec §11.3): a genuine 5-stage sequential chain (Credentialing
+    /// Officer role reviews credentials, then the employee's own department head via org data, then Medical
+    /// Director, Credentials Committee Chair, and Medical Executive Committee Chair roles in turn) --
+    /// replacing the earlier hardcoded <see cref="Domain.Entities.Hr.PrivilegeApprovalStage"/> progression
+    /// driven purely by whichever employee id the client passed in. The two committee-backed stages replay
+    /// as bare single-approver decisions on the platform -- it has no notion of the
+    /// <see cref="Domain.Entities.Hr.CommitteeDecision"/> substrate (spec §207/§208), exactly like a
+    /// deployment not yet using real committee tracking. None of the four role stages are granted to any
+    /// AppUser by this seeder -- an administrator must assign them to actual credentialing/medical staff
+    /// (see <c>HrPrivilegeWorkflowCodes</c>'s doc comments) before this can route past the department-head
+    /// stage; until then HR's own Approve/Reject screens remain the path.
+    /// </summary>
+    private const string HrPrivilegeApprovalSteps = """
+        {
+          "start": "credentialingReview",
+          "steps": [
+            {
+              "key": "credentialingReview",
+              "type": "Approval",
+              "name": "Credentialing Officer review",
+              "taskTitle": "Review credentials for privilege request {{employeeNumber}}",
+              "assignee": { "resolver": "Role", "roleName": "Credentialing Officer" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 48,
+              "reminderAtPercent": 50,
+              "next": "departmentHeadReview"
+            },
+            {
+              "key": "departmentHeadReview",
+              "type": "Approval",
+              "name": "Department head review",
+              "taskTitle": "Approve privilege request for {{employeeNumber}}",
+              "assignee": { "resolver": "DirectManager", "contextKey": "employeeId" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 48,
+              "reminderAtPercent": 50,
+              "next": "medicalDirectorReview"
+            },
+            {
+              "key": "medicalDirectorReview",
+              "type": "Approval",
+              "name": "Medical Director review",
+              "taskTitle": "Approve privilege request for {{employeeNumber}}",
+              "assignee": { "resolver": "Role", "roleName": "Medical Director" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 72,
+              "reminderAtPercent": 50,
+              "next": "credentialsCommitteeReview"
+            },
+            {
+              "key": "credentialsCommitteeReview",
+              "type": "Approval",
+              "name": "Credentials Committee review",
+              "taskTitle": "Credentials Committee review for {{employeeNumber}}",
+              "assignee": { "resolver": "Role", "roleName": "Credentials Committee Chair" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 120,
+              "reminderAtPercent": 50,
+              "next": "medicalExecutiveCommitteeReview"
+            },
+            {
+              "key": "medicalExecutiveCommitteeReview",
+              "type": "Approval",
+              "name": "Medical Executive Committee authorization",
+              "taskTitle": "Medical Executive Committee authorization for {{employeeNumber}}",
+              "assignee": { "resolver": "Role", "roleName": "Medical Executive Committee Chair" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 120,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
+    /// <summary>
     /// Inventory adjustment approval (spec §24): the proposing user's supervisor (supplied by
     /// Inventory in the start context as the "proposerUserId" — the module computes the approver
     /// identity, keeping the engine out of Inventory's org tables) approves any adjustment that
@@ -270,6 +352,12 @@ public static class WorkflowDefinitionSeeder
 
         await SeedDefinitionAsync(
             dbContext, publisher.Value,
+            "hr-privilege-approval", "HR Privilege Approval", "hr", "PrivilegeRequest",
+            "Routes a submitted clinical privilege request through Credentialing Officer review, the employee's own department head, Medical Director, Credentials Committee, and Medical Executive Committee review, before the grant is created.",
+            HrPrivilegeApprovalSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
             "inventory-adjustment-approval", "Inventory Adjustment Approval", "inventory", "InventoryAdjustment",
             "Routes a proposed inventory adjustment to the proposer's supervisor for authorization before it is posted.",
             InventoryAdjustmentApprovalSteps, cancellationToken);
@@ -309,6 +397,7 @@ public static class WorkflowDefinitionSeeder
             ("hr", "CompensationChangeRequest", "Compensation Change Request"),
             ("hr", "PayrollRun", "Payroll Run"),
             ("hr", "RecruitmentRequisition", "Recruitment Requisition"),
+            ("hr", "PrivilegeRequest", "Clinical Privilege Request"),
             ("inventory", "PurchaseOrder", "Purchase Order"),
             ("inventory", "PurchaseRequisition", "Purchase Requisition"),
             ("inventory", "WarehouseTransfer", "Warehouse Transfer"),
