@@ -1,6 +1,53 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 58: department requisitions, picking, two-step transfers)_
+_Last updated: 2026-08-28 (Phase 59: configurable picking strategy)_
+
+- **P59 (2026-08-28): FEFO / FIFO / specific-lot picking strategy, configurable (spec §17.1, §18.2).**
+  P58 shipped a hard-coded FEFO helper inside the picking feature; this replaces it with a policy-driven
+  service that also enforces the eligibility rules the inline version never had.
+
+  **`PickingStrategyPolicy`** scopes strategy and minimum shelf life by item category, warehouse, and
+  facility. Scope is hierarchical rather than a single global setting because the real requirement is
+  mixed: a hospital runs FEFO on pharmaceuticals and FIFO on consumables, and a slow-turnover satellite
+  store needs a longer shelf-life floor than the main pharmacy. `Specificity` lives on the entity and
+  breaks ties — category+warehouse beats category alone beats the default — so the resolution rule sits
+  with the rule it governs. A unique filtered index prevents two active policies sharing a scope, since
+  that would make the winner depend on insertion order. Retiring deactivates rather than deletes: the
+  policy that governed last month's picks is part of why a particular batch went out.
+
+  **`IPickLotSuggestionService`** returns eligible batches in pick order plus the ineligible ones and
+  why. Four rules are enforced regardless of strategy: expired is never proposed, recall-blocked is
+  never proposed (that is what blocking means), only `Available` status counts — quarantined,
+  pending-inspection, and in-transit stock exists but is not the store's to give — and a batch below the
+  configured shelf-life floor is excluded when policy blocks or flagged when it only warns. **Ineligible
+  batches are returned rather than dropped**: a picker facing an empty suggestion needs to see the stock
+  is quarantined or short-dated, not conclude the shelf is bare. Under FEFO undated lots sort last —
+  something that never expires has no urgency, and ranking it ahead of a dated batch would be actively
+  wrong. The fallback with no policy is FEFO, because getting expiry wrong causes waste and a
+  patient-safety problem while getting non-expiring stock wrong costs nothing.
+
+  **Override (spec §17.1)** now needs *both* a reason and `inventory:picking:override`. P58 required
+  only the reason; a reason documents the deviation, but the permission decides who may make it at all.
+  `ConfirmPick` also **re-checks the named batch** against expiry and recall — a picker naming a lot
+  directly must not be able to route around rules the suggestion enforces.
+
+  **Event:** `MinimumShelfLifeViolationDetected`, raised whether or not policy blocks, because a site
+  that merely flags short-dated stock still needs the pattern that reveals a store turning over too
+  slowly. **Migration** `AddPickingStrategyPolicy`: one new table, purely additive.
+  **Permissions:** `inventory:picking:override`, `inventory:picking-policies:read|write`.
+  **Frontend:** a policy admin page (scope fixed at creation, strategy and shelf-life editable, retire
+  action) plus a `suggest` endpoint the picking and issue screens can query; nav entry, En/Ar keys.
+  **Seed data:** the rules a hospital would actually set — medications FEFO with a 90-day floor that
+  blocks, surgical supplies FEFO/60 blocking, lab reagents FEFO/30 flagging only, consumables and PPE
+  FIFO with no floor. **Tests:** 14 service + 3 override, covering both spec scenarios — "FEFO"
+  (nearest eligible expiry wins; expired, recalled, quarantined, and pending-inspection batches refused)
+  and "Expiry Threshold" (below-minimum flagged when policy warns, excluded when it blocks) — plus the
+  FIFO path, most-specific-policy-wins, inactive-policy-ignored, caller-supplied shelf-life override,
+  short-coverage reporting, and the three override guards. Full backend suite 1098 domain + 1144
+  application green. Frontend build, lint, and 7 tests (incl. i18n parity) green.
+
+  _P58's `PickSuggestion` helper is deleted, not deprecated: leaving a second FEFO implementation in
+  place that silently ignores quarantine and expiry would be worse than not having it._
 
 - **P58 (2026-08-28): DepartmentRequisition + PickList + Issue + two-step transfer receive
   (spec §14.2, §15, §17, Appendix A).** The largest phase in this roadmap section: six new tables,

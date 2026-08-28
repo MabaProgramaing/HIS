@@ -43,6 +43,8 @@ public static class DependencyInjection
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPhysicianClinicalStatusProvider, PhysicianClinicalStatusProvider>();
+        services.AddScoped<GreenLand.Application.Features.Inventory.Picking.IPickLotSuggestionService,
+            GreenLand.Application.Features.Inventory.Picking.PickLotSuggestionService>();
 
         // Hangfire's AspNetCore job activator can construct an unregistered concrete type via its
         // constructor anyway, but registering these explicitly keeps them discoverable here alongside

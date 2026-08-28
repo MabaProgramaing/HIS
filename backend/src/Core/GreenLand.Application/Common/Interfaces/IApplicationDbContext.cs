@@ -79,6 +79,8 @@ public interface IApplicationDbContext
 
     DbSet<StockTransferLine> StockTransferLines { get; }
 
+    DbSet<PickingStrategyPolicy> PickingStrategyPolicies { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

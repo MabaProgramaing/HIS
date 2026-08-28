@@ -499,7 +499,8 @@
     "reservations": "الحجوزات",
     "departmentRequisitions": "طلبات الأقسام",
     "picking": "التجهيز",
-    "stockTransfers": "تحويلات المخزون"
+    "stockTransfers": "تحويلات المخزون",
+    "pickingPolicies": "سياسات التجهيز"
   },
   "goodsReceipts": {
     "list": {
@@ -1535,7 +1536,10 @@
       "Picked": "مجهَّز",
       "PartiallyPicked": "مجهَّز جزئياً",
       "Unavailable": "غير متوفر"
-    }
+    },
+    "shelfLifeWarning": "هذه الدفعة دون الحد الأدنى للصلاحية المقرر لفئتها.",
+    "remainingShelfLife": "الأيام المتبقية",
+    "ineligibleHeader": "دفعات لا يمكن استخدامها"
   },
   "transfers58": {
     "subtitle": "تحويلات متعددة الخطوات بين المستودعات، حيث لا تعود البضاعة قيد النقل لأي طرف.",
@@ -1605,6 +1609,46 @@
       "WrittenOff": "شُطب",
       "ReturnedToSource": "أُعيد للمصدر",
       "UnderInvestigation": "قيد التحقيق"
+    }
+  },
+  "pickingPolicies": {
+    "subtitle": "أي دفعة تغادر الرف أولاً، وكم يجب أن يتبقى من صلاحيتها.",
+    "defaultHint": "بدون سياسة مُعدّة، يختار النظام الأقرب انتهاءً أولاً دون حد أدنى للصلاحية.",
+    "scopeHint": "تفوز السياسة الأكثر تحديداً: الفئة والمستودع معاً يتقدمان على أي منهما وحده.",
+    "includeInactive": "تضمين السياسات المتقاعدة",
+    "category": "فئة الصنف",
+    "anyCategory": "أي فئة",
+    "anyWarehouse": "أي مستودع",
+    "strategy": "الاستراتيجية",
+    "minimumShelfLife": "الحد الأدنى للصلاحية (أيام)",
+    "minimumShelfLifeDays": "الحد الأدنى للصلاحية بالأيام",
+    "belowMinimum": "دون الحد الأدنى",
+    "blockBelowMinimum": "رفض الدفعات دون الحد الأدنى بدلاً من الاكتفاء بالتنبيه",
+    "blocks": "يرفض",
+    "warns": "ينبّه",
+    "create": "سياسة جديدة",
+    "createDialogTitle": "سياسة تجهيز جديدة",
+    "editDialogTitle": "تعديل سياسة التجهيز",
+    "savedToast": "تم حفظ السياسة.",
+    "saveError": "تعذر حفظ السياسة.",
+    "deactivate": "تقاعد",
+    "deactivateConfirmTitle": "تقاعد هذه السياسة؟",
+    "deactivateConfirmMessage": "ستتوقف عن التطبيق على عمليات التجهيز الجديدة. يُحتفظ بالسجل لأنه يفسر سبب خروج دفعات سابقة.",
+    "deactivatedToast": "تم تقاعد السياسة.",
+    "deactivateError": "تعذر تقاعد السياسة.",
+    "emptyTitle": "لا توجد سياسات",
+    "emptySubtitle": "يعتمد التجهيز على الأقرب انتهاءً أولاً حتى تضيف واحدة.",
+    "loadError": "تعذر تحميل سياسات التجهيز.",
+    "strategyValue": {
+      "Fefo": "الأقرب انتهاءً أولاً",
+      "Fifo": "الأقدم دخولاً أولاً",
+      "SpecificLot": "المجهِّز يختار الدفعة"
+    },
+    "ineligibleReason": {
+      "Expired": "منتهي الصلاحية",
+      "RecallBlocked": "موقوف باستدعاء",
+      "BelowMinimumShelfLife": "دون الحد الأدنى للصلاحية",
+      "NotAvailableStatus": "مخزون غير متاح"
     }
   }
 }

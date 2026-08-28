@@ -401,6 +401,31 @@ public sealed class TransferDiscrepancyDetectedToOutboxHandler(
     }
 }
 
+public sealed class MinimumShelfLifeViolationToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<MinimumShelfLifeViolationDetectedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<MinimumShelfLifeViolationDetectedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.MinimumShelfLifeViolationDetected, "Stock", e.ItemId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["lotNumber"] = e.LotNumber ?? string.Empty,
+                    ["expiryDate"] = e.ExpiryDate?.ToString("yyyy-MM-dd") ?? string.Empty,
+                    ["remainingShelfLifeDays"] = e.RemainingShelfLifeDays.ToString(CultureInfo.InvariantCulture),
+                    ["requiredShelfLifeDays"] = e.RequiredShelfLifeDays.ToString(CultureInfo.InvariantCulture),
+                    ["blocked"] = e.Blocked ? "true" : "false",
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
 public sealed class StockIssuedToOutboxHandler(
     IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
     : INotificationHandler<DomainEventNotification<StockIssuedDomainEvent>>

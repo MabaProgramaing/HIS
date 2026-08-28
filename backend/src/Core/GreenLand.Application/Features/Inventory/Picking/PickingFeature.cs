@@ -58,64 +58,6 @@ public sealed record PickListSummaryDto(
     int PendingLineCount,
     DateTimeOffset CreatedAt);
 
-// ---- Lot suggestion ------------------------------------------------------------------------------
-
-/// <summary>
-/// Picks the batch that should go out first. FEFO — first expired, first out — because in a hospital
-/// the cost of holding stock past its expiry is waste and a patient-safety risk, not just carrying
-/// cost, so nearest-expiry always wins over oldest-received.
-///
-/// Lots with no expiry sort last: an item that never expires has no urgency, and putting it ahead of
-/// a dated batch would be actively wrong. P59 makes the strategy configurable and adds the
-/// blocked/quarantined/shelf-life exclusions; this is the FEFO core it builds on.
-/// </summary>
-internal static class PickSuggestion
-{
-    internal sealed record SuggestedLot(Guid? StockLotId, string? LotNumber, DateOnly? ExpiryDate, Guid? LocationId, decimal Available);
-
-    internal static async Task<Dictionary<Guid, SuggestedLot>> SuggestAsync(
-        IApplicationDbContext dbContext, Guid warehouseId, IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken)
-    {
-        var balances = await dbContext.StockBalances.AsNoTracking()
-            .Where(b => itemIds.Contains(b.ItemId)
-                        && b.WarehouseId == warehouseId
-                        && b.StockStatus == StockStatus.Available
-                        && b.QuantityOnHand > 0)
-            .Select(b => new { b.ItemId, b.StockLotId, b.LocationId, b.QuantityOnHand })
-            .ToListAsync(cancellationToken);
-
-        if (balances.Count == 0)
-            return [];
-
-        var lotIds = balances.Where(b => b.StockLotId.HasValue).Select(b => b.StockLotId!.Value).Distinct().ToList();
-
-        var lots = await dbContext.StockLots.AsNoTracking()
-            .Where(l => lotIds.Contains(l.Id) && !l.IsRecallBlocked)
-            .Select(l => new { l.Id, l.LotNumber, l.ExpiryDate })
-            .ToDictionaryAsync(l => l.Id, cancellationToken);
-
-        return balances
-            // A recall-blocked lot is filtered out above, so its balance rows drop here.
-            .Where(b => !b.StockLotId.HasValue || lots.ContainsKey(b.StockLotId.Value))
-            .GroupBy(b => b.ItemId)
-            .ToDictionary(
-                group => group.Key,
-                group => group
-                    .Select(b => new
-                    {
-                        Balance = b,
-                        Expiry = b.StockLotId is { } id ? lots[id].ExpiryDate : null,
-                        LotNumber = b.StockLotId is { } n ? lots[n].LotNumber : null,
-                    })
-                    // Nearest expiry first; undated lots last.
-                    .OrderBy(x => x.Expiry is null ? 1 : 0)
-                    .ThenBy(x => x.Expiry)
-                    .Select(x => new SuggestedLot(
-                        x.Balance.StockLotId, x.LotNumber, x.Expiry, x.Balance.LocationId, x.Balance.QuantityOnHand))
-                    .First());
-    }
-}
-
 // ---- Generate pick list ---------------------------------------------------------------------------
 
 public sealed record GeneratePickListCommand(Guid DepartmentRequisitionId, Guid? AssignedPickerUserId = null)
@@ -134,7 +76,8 @@ public sealed record GeneratePickListCommand(Guid DepartmentRequisitionId, Guid?
 public sealed class GeneratePickListCommandHandler(
     IUnitOfWork unitOfWork,
     IApplicationDbContext dbContext,
-    IDocumentNumberGenerator documentNumberGenerator)
+    IDocumentNumberGenerator documentNumberGenerator,
+    IPickLotSuggestionService suggestionService)
     : IRequestHandler<GeneratePickListCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(GeneratePickListCommand request, CancellationToken cancellationToken)
@@ -154,11 +97,6 @@ public sealed class GeneratePickListCommandHandler(
         if (openLines.Count == 0)
             return Result.Failure<Guid>(Error.Conflict("PickList.NothingOutstanding", "This requisition has nothing left to pick."));
 
-        var itemIds = openLines.Select(l => l.ItemId).Distinct().ToList();
-
-        var suggestions = await PickSuggestion.SuggestAsync(
-            dbContext, requisition.SupplyingWarehouseId, itemIds, cancellationToken);
-
         var number = await documentNumberGenerator.GenerateAsync("PCK", cancellationToken);
 
         var pickList = PickList.Create(
@@ -166,11 +104,17 @@ public sealed class GeneratePickListCommandHandler(
 
         foreach (var line in openLines)
         {
-            var suggestion = suggestions.GetValueOrDefault(line.ItemId);
+            // Resolved per item, because picking strategy and minimum shelf life are configured by
+            // item category, not once for the whole requisition.
+            var suggestion = await suggestionService.SuggestAsync(
+                line.ItemId, requisition.SupplyingWarehouseId, line.OutstandingQuantity,
+                cancellationToken: cancellationToken);
+
+            var best = suggestion.Lots.FirstOrDefault();
 
             pickList.AddLine(
                 line.Id, line.ItemId, line.OutstandingQuantity,
-                suggestion?.StockLotId, suggestion?.LotNumber, suggestion?.ExpiryDate, suggestion?.LocationId);
+                best?.StockLotId, best?.LotNumber, best?.ExpiryDate, best?.LocationId);
         }
 
         requisition.StartPicking();
@@ -201,11 +145,19 @@ public sealed record ConfirmPickCommand(
 }
 
 /// <summary>
-/// Records what the picker actually took (spec §17.2). Taking a lot other than the suggested one
-/// requires a reason — that is the audit trail explaining why FEFO was not followed, and without it
-/// the override would be indistinguishable from a mistake.
+/// Records what the picker actually took (spec §17.1, §17.2). Overriding the suggested lot needs both
+/// a reason and the <c>inventory:picking:override</c> permission: a reason alone documents the
+/// deviation, but only the permission decides who is allowed to make it in the first place.
+///
+/// The picked batch is re-checked against the same eligibility rules the suggestion used, because a
+/// picker naming a lot directly must not be able to route around them — an expired or recalled batch
+/// is refused here even though nothing suggested it.
 /// </summary>
-public sealed class ConfirmPickCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+public sealed class ConfirmPickCommandHandler(
+    IUnitOfWork unitOfWork,
+    IApplicationDbContext dbContext,
+    IDateTimeProvider dateTimeProvider,
+    ICurrentUserService currentUserService)
     : IRequestHandler<ConfirmPickCommand, Result>
 {
     public async Task<Result> Handle(ConfirmPickCommand request, CancellationToken cancellationToken)
@@ -231,6 +183,32 @@ public sealed class ConfirmPickCommandHandler(IUnitOfWork unitOfWork, IApplicati
             return Result.Failure(Error.Validation(
                 "PickList.OverrideReasonRequired",
                 "Picking a lot other than the suggested one requires a reason."));
+        }
+
+        if (isOverride && !currentUserService.HasPermission("inventory:picking:override"))
+        {
+            return Result.Failure(Error.Forbidden(
+                "PickList.OverrideNotPermitted",
+                "Overriding the suggested lot requires the picking-override permission."));
+        }
+
+        if (request.PickedStockLotId is { } pickedLotId)
+        {
+            var pickedLot = await dbContext.StockLots.AsNoTracking()
+                .Where(l => l.Id == pickedLotId)
+                .Select(l => new { l.LotNumber, l.ExpiryDate, l.IsRecallBlocked })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (pickedLot is null)
+                return Result.Failure(Error.Validation("PickList.UnknownLot", "The specified lot does not exist."));
+
+            if (pickedLot.IsRecallBlocked)
+                return Result.Failure(Error.Conflict("PickList.LotRecallBlocked", "That lot is blocked by a recall and cannot be picked."));
+
+            var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.UtcDateTime);
+
+            if (pickedLot.ExpiryDate is { } expiry && expiry <= today)
+                return Result.Failure(Error.Conflict("PickList.LotExpired", "That lot has expired and cannot be picked."));
         }
 
         try

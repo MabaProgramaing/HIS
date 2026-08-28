@@ -499,7 +499,8 @@
     "reservations": "Reservations",
     "departmentRequisitions": "Department Requisitions",
     "picking": "Picking",
-    "stockTransfers": "Stock Transfers"
+    "stockTransfers": "Stock Transfers",
+    "pickingPolicies": "Picking Policies"
   },
   "goodsReceipts": {
     "list": {
@@ -1535,7 +1536,10 @@
       "Picked": "Picked",
       "PartiallyPicked": "Partially picked",
       "Unavailable": "Unavailable"
-    }
+    },
+    "shelfLifeWarning": "This batch is below the minimum shelf life for its category.",
+    "remainingShelfLife": "Days left",
+    "ineligibleHeader": "Batches that cannot be used"
   },
   "transfers58": {
     "subtitle": "Multi-step transfers between stores, where stock in transit belongs to neither side.",
@@ -1605,6 +1609,46 @@
       "WrittenOff": "Written off",
       "ReturnedToSource": "Returned to source",
       "UnderInvestigation": "Under investigation"
+    }
+  },
+  "pickingPolicies": {
+    "subtitle": "Which batch leaves the shelf first, and how much shelf life it must have left.",
+    "defaultHint": "With no policy configured, the system picks first-expired-first-out with no minimum shelf life.",
+    "scopeHint": "The most specific matching policy wins: category and warehouse together beat either alone.",
+    "includeInactive": "Include retired policies",
+    "category": "Item category",
+    "anyCategory": "Any category",
+    "anyWarehouse": "Any warehouse",
+    "strategy": "Strategy",
+    "minimumShelfLife": "Min. shelf life (days)",
+    "minimumShelfLifeDays": "Minimum shelf life in days",
+    "belowMinimum": "Below minimum",
+    "blockBelowMinimum": "Refuse batches below the minimum, rather than only flagging them",
+    "blocks": "Blocks",
+    "warns": "Flags",
+    "create": "New policy",
+    "createDialogTitle": "New picking policy",
+    "editDialogTitle": "Edit picking policy",
+    "savedToast": "Policy saved.",
+    "saveError": "Could not save the policy.",
+    "deactivate": "Retire",
+    "deactivateConfirmTitle": "Retire this policy?",
+    "deactivateConfirmMessage": "It stops applying to new picks. The record is kept, because it explains why past batches went out.",
+    "deactivatedToast": "Policy retired.",
+    "deactivateError": "Could not retire the policy.",
+    "emptyTitle": "No policies configured",
+    "emptySubtitle": "Picking falls back to first-expired-first-out until you add one.",
+    "loadError": "Could not load picking policies.",
+    "strategyValue": {
+      "Fefo": "First expired, first out",
+      "Fifo": "First in, first out",
+      "SpecificLot": "Picker chooses the batch"
+    },
+    "ineligibleReason": {
+      "Expired": "Expired",
+      "RecallBlocked": "Blocked by recall",
+      "BelowMinimumShelfLife": "Below minimum shelf life",
+      "NotAvailableStatus": "Not available stock"
     }
   }
 }

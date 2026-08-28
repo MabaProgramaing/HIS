@@ -110,6 +110,52 @@ public static class InventorySeeder
         await SeedOpeningBalancesAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedProcurementHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedDistributionHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+        await SeedPickingPoliciesAsync(dbContext, cancellationToken);
+    }
+
+    /// <summary>
+    /// Seeds the picking rules a hospital would actually configure: expiry-driven categories run
+    /// first-expired-first-out with a real shelf-life floor, and non-expiring consumables run
+    /// first-in-first-out. Categories the seeder does not know about are left to the system default,
+    /// which is already FEFO.
+    /// </summary>
+    private static async Task SeedPickingPoliciesAsync(ApplicationDbContext dbContext, CancellationToken ct)
+    {
+        if (await dbContext.PickingStrategyPolicies.AnyAsync(ct))
+            return;
+
+        var categoriesByCode = await dbContext.ItemCategories.AsNoTracking()
+            .Select(c => new { c.Code, c.Id })
+            .ToDictionaryAsync(c => c.Code, c => c.Id, ct);
+
+        // (category code, strategy, minimum shelf life in days, refuse below the minimum)
+        (string Code, PickingStrategy Strategy, int? MinimumShelfLifeDays, bool Block)[] policies =
+        [
+            // Medicines going to a ward need enough life left to be finished before they expire.
+            ("MED", PickingStrategy.Fefo, 90, true),
+            // Reagents are dated but a short-dated batch is usable today, so this only flags.
+            ("LAB", PickingStrategy.Fefo, 30, false),
+            // Sterile supplies carry an expiry once packaged, and a short-dated one should not go
+            // out to theatre.
+            ("SURG", PickingStrategy.Fefo, 60, true),
+            // These do not expire in practice; oldest stock should still move first.
+            ("CONS", PickingStrategy.Fifo, null, false),
+            ("PPE", PickingStrategy.Fifo, null, false),
+        ];
+
+        foreach (var (code, strategy, minimumShelfLifeDays, block) in policies)
+        {
+            if (!categoriesByCode.TryGetValue(code, out var categoryId))
+                continue;
+
+            dbContext.PickingStrategyPolicies.Add(PickingStrategyPolicy.Create(
+                strategy, categoryId,
+                minimumShelfLifeDays: minimumShelfLifeDays,
+                blockBelowMinimumShelfLife: block,
+                notes: "Seeded default."));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
     }
 
     /// <summary>

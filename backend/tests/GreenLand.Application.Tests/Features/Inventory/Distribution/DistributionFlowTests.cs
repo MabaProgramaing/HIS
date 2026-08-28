@@ -66,6 +66,8 @@ public class DistributionFlowTests : IDisposable
 
     private FakeCurrentUserService User(Guid userId) => new() { UserId = userId };
 
+    private PickLotSuggestionService SuggestionService() => new(_fixture.DbContext, _clock);
+
     /// <summary>Raises a requisition and approves it, ready for picking.</summary>
     private async Task<Guid> ApprovedRequisitionAsync(decimal quantity)
     {
@@ -93,7 +95,7 @@ public class DistributionFlowTests : IDisposable
     private async Task<Guid> GeneratePickListAsync(Guid requisitionId)
     {
         var handler = new GeneratePickListCommandHandler(
-            _fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator);
+            _fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator, SuggestionService());
 
         var result = await handler.Handle(new GeneratePickListCommand(requisitionId, PickerId), CancellationToken.None);
 
@@ -115,7 +117,7 @@ public class DistributionFlowTests : IDisposable
         var pickLineId = await _fixture.DbContext.PickLines.AsNoTracking()
             .Where(l => l.PickListId == pickListId).Select(l => l.Id).FirstAsync();
 
-        var confirm = new ConfirmPickCommandHandler(_fixture.UnitOfWork, _fixture.DbContext);
+        var confirm = new ConfirmPickCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _clock, User(PickerId));
         var confirmed = await confirm.Handle(new ConfirmPickCommand(pickListId, pickLineId, 6m), CancellationToken.None);
         Assert.True(confirmed.IsSuccess);
         _fixture.DbContext.ChangeTracker.Clear();
@@ -218,7 +220,7 @@ public class DistributionFlowTests : IDisposable
         var pickLineId = await _fixture.DbContext.PickLines.AsNoTracking()
             .Where(l => l.PickListId == pickListId).Select(l => l.Id).FirstAsync();
 
-        var confirm = new ConfirmPickCommandHandler(_fixture.UnitOfWork, _fixture.DbContext);
+        var confirm = new ConfirmPickCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _clock, User(PickerId));
 
         var result = await confirm.Handle(
             new ConfirmPickCommand(pickListId, pickLineId, 5m, PickedStockLotId: other.Id), CancellationToken.None);
@@ -246,7 +248,7 @@ public class DistributionFlowTests : IDisposable
         var pickLineId = await _fixture.DbContext.PickLines.AsNoTracking()
             .Where(l => l.PickListId == pickListId).Select(l => l.Id).FirstAsync();
 
-        var confirm = new ConfirmPickCommandHandler(_fixture.UnitOfWork, _fixture.DbContext);
+        var confirm = new ConfirmPickCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _clock, User(PickerId));
         await confirm.Handle(
             new ConfirmPickCommand(pickListId, pickLineId, 5m, PickedStockLotId: taken.Id, PickedLotNumber: "LOT-B",
                 OverrideReason: "Suggested lot was on the top shelf."),
@@ -429,7 +431,7 @@ public class DistributionFlowTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         var generate = new GeneratePickListCommandHandler(
-            _fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator);
+            _fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator, SuggestionService());
 
         var result = await generate.Handle(new GeneratePickListCommand(created.Value), CancellationToken.None);
 
@@ -438,4 +440,103 @@ public class DistributionFlowTests : IDisposable
     }
 
     public void Dispose() => _fixture.Dispose();
+
+    [Fact]
+    public async Task ConfirmPick_OverrideWithoutThePermission_IsRejected()
+    {
+        var suggested = StockLot.Create(_itemId, "LOT-A", new DateOnly(2026, 10, 1));
+        var other = StockLot.Create(_itemId, "LOT-B", new DateOnly(2027, 10, 1));
+
+        _fixture.DbContext.StockLots.Add(suggested);
+        _fixture.DbContext.StockLots.Add(other);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await StockOnHandAsync(10m, _mainWarehouseId, suggested.Id);
+
+        var requisitionId = await ApprovedRequisitionAsync(5m);
+        var pickListId = await GeneratePickListAsync(requisitionId);
+        var pickLineId = await _fixture.DbContext.PickLines.AsNoTracking()
+            .Where(l => l.PickListId == pickListId).Select(l => l.Id).FirstAsync();
+
+        // A picker with every permission except the override one.
+        var restricted = new FakeCurrentUserService
+        {
+            UserId = PickerId,
+            GrantedPermissions = ["inventory:picking:write"],
+        };
+
+        var confirm = new ConfirmPickCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _clock, restricted);
+
+        var result = await confirm.Handle(
+            new ConfirmPickCommand(pickListId, pickLineId, 5m,
+                PickedStockLotId: other.Id, OverrideReason: "Suggested lot was on the top shelf."),
+            CancellationToken.None);
+
+        // A reason documents the deviation; the permission decides who may make it at all.
+        Assert.True(result.IsFailure);
+        Assert.Equal("PickList.OverrideNotPermitted", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task ConfirmPick_OfAnExpiredLot_IsRejectedEvenWhenNamedDirectly()
+    {
+        var good = StockLot.Create(_itemId, "LOT-GOOD", new DateOnly(2027, 10, 1));
+        var expired = StockLot.Create(_itemId, "LOT-EXPIRED", new DateOnly(2020, 1, 1));
+
+        _fixture.DbContext.StockLots.Add(good);
+        _fixture.DbContext.StockLots.Add(expired);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await StockOnHandAsync(10m, _mainWarehouseId, good.Id);
+        await StockOnHandAsync(10m, _mainWarehouseId, expired.Id);
+
+        var requisitionId = await ApprovedRequisitionAsync(5m);
+        var pickListId = await GeneratePickListAsync(requisitionId);
+        var pickLineId = await _fixture.DbContext.PickLines.AsNoTracking()
+            .Where(l => l.PickListId == pickListId).Select(l => l.Id).FirstAsync();
+
+        var confirm = new ConfirmPickCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _clock, User(PickerId));
+
+        var result = await confirm.Handle(
+            new ConfirmPickCommand(pickListId, pickLineId, 5m,
+                PickedStockLotId: expired.Id, OverrideReason: "Closest to the door."),
+            CancellationToken.None);
+
+        // Naming a lot directly must not route around the eligibility rules.
+        Assert.True(result.IsFailure);
+        Assert.Equal("PickList.LotExpired", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task ConfirmPick_OfARecalledLot_IsRejected()
+    {
+        var good = StockLot.Create(_itemId, "LOT-GOOD", new DateOnly(2027, 10, 1));
+        var recalled = StockLot.Create(_itemId, "LOT-RECALLED", new DateOnly(2027, 10, 1));
+        recalled.BlockForRecall();
+
+        _fixture.DbContext.StockLots.Add(good);
+        _fixture.DbContext.StockLots.Add(recalled);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await StockOnHandAsync(10m, _mainWarehouseId, good.Id);
+        await StockOnHandAsync(10m, _mainWarehouseId, recalled.Id);
+
+        var requisitionId = await ApprovedRequisitionAsync(5m);
+        var pickListId = await GeneratePickListAsync(requisitionId);
+        var pickLineId = await _fixture.DbContext.PickLines.AsNoTracking()
+            .Where(l => l.PickListId == pickListId).Select(l => l.Id).FirstAsync();
+
+        var confirm = new ConfirmPickCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _clock, User(PickerId));
+
+        var result = await confirm.Handle(
+            new ConfirmPickCommand(pickListId, pickLineId, 5m,
+                PickedStockLotId: recalled.Id, OverrideReason: "Front of the shelf."),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("PickList.LotRecallBlocked", result.FirstError.Code);
+    }
 }

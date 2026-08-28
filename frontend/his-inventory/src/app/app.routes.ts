@@ -93,6 +93,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./distribution/pick-list.page').then((m) => m.PickListPage),
       },
       {
+        path: 'picking-policies',
+        loadComponent: () => import('./distribution/picking-policy.page').then((m) => m.PickingPolicyPage),
+      },
+      {
         path: 'stock-transfers',
         loadComponent: () => import('./distribution/transfer-list.page').then((m) => m.TransferListPage),
       },
