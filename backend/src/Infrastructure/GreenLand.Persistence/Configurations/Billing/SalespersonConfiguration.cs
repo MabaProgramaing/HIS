@@ -21,5 +21,7 @@ public sealed class SalespersonConfiguration : IEntityTypeConfiguration<Salesper
         builder.Property(s => s.RowVersion).IsConcurrencyToken();
 
         builder.HasIndex(s => s.Code).IsUnique();
+
+        builder.HasOne<SalesTerritory>().WithMany().HasForeignKey(s => s.SalesTerritoryId).OnDelete(DeleteBehavior.Restrict);
     }
 }

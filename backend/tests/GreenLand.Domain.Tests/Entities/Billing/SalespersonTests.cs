@@ -66,4 +66,34 @@ public class SalespersonTests
 
         Assert.True(salesperson.IsActive);
     }
+
+    [Fact]
+    public void Create_LeavesSalesTerritoryIdNull()
+    {
+        var salesperson = CreateSalesperson();
+
+        Assert.Null(salesperson.SalesTerritoryId);
+    }
+
+    [Fact]
+    public void AssignTerritory_SetsSalesTerritoryId()
+    {
+        var salesperson = CreateSalesperson();
+        var territoryId = Guid.NewGuid();
+
+        salesperson.AssignTerritory(territoryId);
+
+        Assert.Equal(territoryId, salesperson.SalesTerritoryId);
+    }
+
+    [Fact]
+    public void AssignTerritory_Null_ClearsSalesTerritoryId()
+    {
+        var salesperson = CreateSalesperson();
+        salesperson.AssignTerritory(Guid.NewGuid());
+
+        salesperson.AssignTerritory(null);
+
+        Assert.Null(salesperson.SalesTerritoryId);
+    }
 }

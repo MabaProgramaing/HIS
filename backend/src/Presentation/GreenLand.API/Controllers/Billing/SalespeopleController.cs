@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.Salespeople.Commands.AssignSalespersonToTerritory;
 using GreenLand.Application.Features.Billing.Salespeople.Commands.CreateCommissionRule;
 using GreenLand.Application.Features.Billing.Salespeople.Commands.CreateSalesperson;
 using GreenLand.Application.Features.Billing.Salespeople.Commands.CreateSalesTarget;
@@ -57,6 +58,20 @@ public sealed class SalespeopleController(ISender sender) : ControllerBase
     }
 
     public sealed record SetActiveRequest(bool IsActive);
+
+    /// <summary>Assigns (or, with a null body value, clears) which sales territory this salesperson
+    /// belongs to.</summary>
+    [HttpPut("{id:guid}/territory")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> AssignTerritory(Guid id, [FromBody] AssignTerritoryRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AssignSalespersonToTerritoryCommand(id, request.SalesTerritoryId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record AssignTerritoryRequest(Guid? SalesTerritoryId);
 
     /// <summary>Revenue and commission for one salesperson in one fiscal period -- the sum of every
     /// invoice attributed to them that has actually posted.</summary>

@@ -28,6 +28,7 @@ export class BillingNavComponent {
     { label: 'Cheques', icon: 'pi-file', routerLink: '/cheques' },
     { label: 'Price Lists', icon: 'pi-tags', routerLink: '/price-lists' },
     { label: 'Salespeople', icon: 'pi-user', routerLink: '/salespeople' },
+    { label: 'Sales Territories', icon: 'pi-map', routerLink: '/sales-territories' },
     { label: 'Fixed Assets', icon: 'pi-box', routerLink: '/fixed-assets' },
     { label: 'Budgets', icon: 'pi-wallet', routerLink: '/budgets' },
     { label: 'Tax', icon: 'pi-percentage', routerLink: '/tax' },

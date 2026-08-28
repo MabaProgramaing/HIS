@@ -4,6 +4,8 @@ export interface Salesperson {
   name: string;
   email: string | null;
   commissionPercentage: number;
+  salesTerritoryId: string | null;
+  salesTerritoryCode: string | null;
   isActive: boolean;
 }
 

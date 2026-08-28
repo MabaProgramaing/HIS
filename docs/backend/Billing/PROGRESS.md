@@ -56,7 +56,7 @@ Confirmed by direct codebase inventory:
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
-| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q), and Sales Team/Territory (§19's one remaining listed item) not modeled. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
+| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Sales Territories (§19) are a standalone reporting dimension a salesperson can be assigned to after the fact, with a Territory Performance rollup summing every assigned salesperson's actually-posted revenue for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q), and Sales Team (§19's other listed dimension) not modeled. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; no Treasury/Cash Forecasting or one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
@@ -1929,6 +1929,49 @@ follow-ups (Team/Territory, Sales Targets already done above, Commission Rules).
 Gross Profit by Salesperson (needs Inventory Valuation) -- this closes out every other gap Sales
 Representatives' own roadmap note had open.
 
+## Vertical slice done end-to-end: Sales Territory
+
+Closes out Sales Representatives' last remaining flagged follow-up (Team/Territory), leaving only
+Gross Profit by Salesperson (blocked on Inventory Valuation) open in that area. Sales Team (§19's
+other listed dimension, distinct from Territory) is a deliberate, documented follow-up -- not built
+this slice, to keep it well-scoped.
+
+- **A reporting dimension, assigned after the fact -- the same pattern as `SalesTerritoryId`'s own
+  sibling fields** -- `SalesTerritory` is a standalone entity (code/name/active flag, never hard-
+  deleted); `Salesperson.SalesTerritoryId` is a nullable FK set via its own
+  `AssignSalespersonToTerritoryCommand` (nullable to clear), the exact same after-the-fact-
+  assignment shape `AssignSalespersonToSalesInvoiceCommand` already established for attributing an
+  invoice to a salesperson.
+- **Rollup, not a new revenue rule** -- `GetTerritoryPerformanceQueryHandler` sums the exact same
+  Posted/PartiallyPaid/Paid-only revenue `GetSalespersonPerformanceQueryHandler` already uses, just
+  across every salesperson currently assigned to the territory instead of one; `SalespersonCount`
+  counts everyone assigned to the territory (whether or not they invoiced that period), while
+  `InvoiceCount`/`Revenue` only count what actually posted.
+- **A unique index on `SalesTerritories.Code`** backstops one-territory-per-code, the same "don't
+  let the same code get used twice" DB-level guard this session keeps reusing.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1015/1015 (6 new `SalesTerritoryTests` + 3 new `SalespersonTests` for `AssignTerritory`),
+  Application 1063/1063 (5 new `SalesTerritoryLifecycleTests`: two salespeople in a territory with a
+  third salesperson deliberately left outside it, proving the rollup sums only the two in-territory
+  invoices and excludes the outsider's; a clear-assignment test; an inactive-territory rejection
+  test; a duplicate-code conflict test; a not-found test). Migration `AddSalesTerritories` (one new
+  table, one new nullable FK column on `Salespeople`) applied to the live database;
+  `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:production`
+  clean -- new `sales-territories` route, restarted the `his-billing:serve` dev server per the
+  established new-route lesson. Live end-to-end against the running API: created a real territory,
+  created two real salespeople and assigned both to it, posted two real invoices (600 + 400) against
+  them, confirmed the performance rollup returned exactly `salespersonCount: 2, invoiceCount: 2,
+  revenue: 1000`; voided both invoices and confirmed the rollup recalculated to `invoiceCount: 0,
+  revenue: 0` (salesperson count stays 2 -- deactivating/voiding doesn't retroactively unassign);
+  then cleaned up by deactivating both test salespeople and the test territory. Confirmed the same
+  territory (now Inactive, with "Activate" available) and the Territory column/assignment dropdown
+  on the Salespeople page rendering correctly in a real browser session via the shell's `/billing`
+  proxy at `localhost:8090`.
+
+**Not** part of this slice: Sales Team (§19's other listed dimension -- a documented follow-up) and
+Gross Profit by Salesperson (needs Inventory Valuation, unchanged from every prior Sales slice's own
+note).
+
 ## Session log
 
 ### 2026-08-25
@@ -3062,5 +3105,41 @@ Representatives' own roadmap note had open.
   figures rendering correctly in a real browser session.
 - Next: no specific slice chosen yet -- candidates remain Sales Team/Territory (the one remaining
   Sales Representatives follow-up), Cash/Bank's remaining two gaps (one-to-many bank matching,
+  Treasury/Cash Forecasting), Purchasing (still Not Started), Fixed Assets'/Budget's/Tax's own
+  flagged follow-ups, or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-28 (continued yet again)
+- Took Sales Territory next -- the last of Sales Representatives' own three flagged follow-ups
+  (Sales Targets and Commission Rules already done earlier this same session), deliberately scoping
+  out Sales Team (§19's other listed dimension) as its own separate, documented follow-up rather
+  than bundling both into one turn.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Sales Territory"
+  above): `SalesTerritory` domain entity, `Salesperson.SalesTerritoryId` nullable FK +
+  `AssignTerritory`, EF configuration (a unique index on `SalesTerritories.Code`),
+  `CreateSalesTerritory`/`SetSalesTerritoryActive`/`AssignSalespersonToTerritory` commands,
+  `ListSalesTerritories`/`GetTerritoryPerformance` queries (the latter summing the same
+  Posted/PartiallyPaid/Paid revenue rule `GetSalespersonPerformanceQueryHandler` already uses,
+  across every salesperson in the territory), a new `SalesTerritoriesController` plus an
+  `AssignTerritory` endpoint on the existing `SalespeopleController`, domain + Application test
+  coverage, the `AddSalesTerritories` migration, and a new Sales Territories page (new top-level
+  route) plus a Territory column/assignment dropdown added to the existing Salespeople page.
+- Verified for real: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1015/1015 (9 new), Application 1063/1063 (5 new, including a lifecycle test with a third
+  salesperson deliberately left outside the territory to prove the rollup excludes them). Migration
+  applied to the live database, confirmed clean via `has-pending-model-changes`.
+  `nx run his-billing:build:production` clean; restarted both the backend and the
+  `his-billing:serve` dev server (new top-level route -- the established lesson from the Sales
+  Targets slice). Live end-to-end against the running API: created a real territory, two real
+  salespeople assigned to it, posted two real invoices (600 + 400), confirmed the rollup returned
+  exactly `salespersonCount: 2, invoiceCount: 2, revenue: 1000`; voided both invoices and confirmed
+  the rollup recalculated to zero revenue/invoices while the salesperson count correctly stayed at
+  2; then deactivated both test salespeople and the test territory as cleanup. Confirmed the same
+  end state -- the deactivated territory with "Activate" available, and the Territory
+  column/assignment card on the Salespeople page -- rendering correctly in a real browser session
+  through the shell's `/billing` proxy at `localhost:8090`.
+- This closes out every flagged Sales Representatives follow-up except Sales Team (still open) and
+  Gross Profit by Salesperson (blocked on Inventory Valuation).
+- Next: no specific slice chosen yet -- candidates remain Sales Team (the one remaining Sales
+  Representatives follow-up), Cash/Bank's remaining two gaps (one-to-many bank matching,
   Treasury/Cash Forecasting), Purchasing (still Not Started), Fixed Assets'/Budget's/Tax's own
   flagged follow-ups, or Step 10 (Inventory) once ownership is resolved with the team.

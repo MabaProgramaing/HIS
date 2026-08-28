@@ -27,6 +27,7 @@ export const appRoutes: Route[] = [
       { path: 'cheques', loadComponent: () => import('./cheques/cheque.page').then((m) => m.ChequePage) },
       { path: 'price-lists', loadComponent: () => import('./price-lists/price-list.page').then((m) => m.PriceListPage) },
       { path: 'salespeople', loadComponent: () => import('./salespeople/salesperson-list.page').then((m) => m.SalespersonListPage) },
+      { path: 'sales-territories', loadComponent: () => import('./sales-territories/sales-territory-list.page').then((m) => m.SalesTerritoryListPage) },
       { path: 'fixed-assets', loadComponent: () => import('./fixed-assets/fixed-asset-list.page').then((m) => m.FixedAssetListPage) },
       { path: 'budgets', loadComponent: () => import('./budgets/budget-list.page').then((m) => m.BudgetListPage) },
       { path: 'tax', loadComponent: () => import('./tax/tax-list.page').then((m) => m.TaxListPage) },

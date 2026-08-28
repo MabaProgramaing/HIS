@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -10,6 +10,8 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { SalesTerritory } from '../sales-territories/sales-territory.models';
+import { SalesTerritoryService } from '../sales-territories/sales-territory.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { CommissionRule, Salesperson, SalespersonPerformance, SalesTarget, TargetAchievement } from './salesperson.models';
 import { SalespersonService } from './salesperson.service';
@@ -86,6 +88,7 @@ import { SalespersonService } from './salesperson.service';
                   <th>Name</th>
                   <th>Email</th>
                   <th>Commission %</th>
+                  <th>Territory</th>
                   <th>Status</th>
                   <th></th>
                 </tr>
@@ -96,6 +99,7 @@ import { SalespersonService } from './salesperson.service';
                   <td>{{ salesperson.name }}</td>
                   <td>{{ salesperson.email || '—' }}</td>
                   <td>{{ salesperson.commissionPercentage | number: '1.0-2' }}%</td>
+                  <td>{{ salesperson.salesTerritoryCode || '—' }}</td>
                   <td><p-tag [severity]="salesperson.isActive ? 'success' : 'danger'" [value]="salesperson.isActive ? 'Active' : 'Inactive'" /></td>
                   <td>
                     @if (salesperson.isActive) {
@@ -133,6 +137,15 @@ import { SalespersonService } from './salesperson.service';
                 </div>
               </div>
             }
+          </p-card>
+
+          <p-card [header]="'Sales Territory -- ' + selectedSalesperson()!.code">
+            <div class="sp-page__row">
+              <label class="sp-page__field">
+                Territory
+                <p-select [options]="territoryOptions()" optionLabel="label" optionValue="id" [showClear]="true" placeholder="Unassigned" [ngModel]="selectedSalesperson()!.salesTerritoryId" (ngModelChange)="assignTerritory($event)" [ngModelOptions]="{ standalone: true }" />
+              </label>
+            </div>
           </p-card>
 
           <p-card [header]="'Add Commission Rule -- ' + selectedSalesperson()!.code">
@@ -255,10 +268,13 @@ import { SalespersonService } from './salesperson.service';
 export class SalespersonListPage {
   private readonly salespersonService = inject(SalespersonService);
   private readonly fiscalYearService = inject(FiscalYearService);
+  private readonly salesTerritoryService = inject(SalesTerritoryService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly salespeople = signal<Salesperson[]>([]);
+  protected readonly territories = signal<SalesTerritory[]>([]);
+  protected readonly territoryOptions = computed(() => this.territories().map((t) => ({ id: t.id, label: `${t.code} -- ${t.name}` })));
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedSalesperson = signal<Salesperson | null>(null);
@@ -290,6 +306,7 @@ export class SalespersonListPage {
 
   constructor() {
     this.loadSalespeople();
+    this.salesTerritoryService.list().subscribe((territories) => this.territories.set(territories));
     this.fiscalYearService.list().subscribe((years) => {
       this.fiscalYears.set(years);
       if (years.length > 0) {
@@ -335,6 +352,23 @@ export class SalespersonListPage {
         this.loadSalespeople();
       },
       error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update salesperson.'),
+    });
+  }
+
+  protected assignTerritory(salesTerritoryId: string | null): void {
+    const salesperson = this.selectedSalesperson();
+
+    if (salesperson === null) {
+      return;
+    }
+
+    this.salespersonService.assignTerritory(salesperson.id, salesTerritoryId).subscribe({
+      next: () => {
+        this.toastService.success(salesTerritoryId ? 'Salesperson assigned to territory.' : 'Salesperson removed from territory.');
+        this.loadSalespeople();
+        this.selectedSalesperson.update((current) => (current === null ? null : { ...current, salesTerritoryId }));
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign territory.'),
     });
   }
 
