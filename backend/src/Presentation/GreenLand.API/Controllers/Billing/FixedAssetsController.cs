@@ -2,8 +2,10 @@ using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.CreateFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.DisposeFixedAsset;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.RecordAssetImpairment;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RunDepreciation;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.SellFixedAsset;
+using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListAssetImpairments;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListDepreciationEntries;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListFixedAssets;
 using MediatR;
@@ -101,4 +103,30 @@ public sealed class FixedAssetsController(ISender sender) : ControllerBase
     }
 
     public sealed record SellFixedAssetRequest(Guid FiscalPeriodId, DateOnly DisposalDate, decimal SaleProceeds, Guid ProceedsAccountId, Guid GainOrLossAccountId, string? Description);
+
+    /// <summary>Lists the asset's impairment ledger, newest first.</summary>
+    [HttpGet("{id:guid}/impairments")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListImpairments(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListAssetImpairmentsQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Records a one-off impairment write-down. Posts Dr the caller-chosen Impairment Loss
+    /// account, Cr Accumulated Depreciation (the same contra-asset account depreciation uses). The
+    /// asset stays Active. The amount cannot exceed the asset's current net book value.</summary>
+    [HttpPost("{id:guid}/impairments")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> RecordImpairment(Guid id, [FromBody] RecordAssetImpairmentRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new RecordAssetImpairmentCommand(id, request.FiscalPeriodId, request.ImpairmentDate, request.ImpairmentAmount, request.ImpairmentLossAccountId, request.Description),
+            cancellationToken);
+        return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record RecordAssetImpairmentRequest(Guid FiscalPeriodId, DateOnly ImpairmentDate, decimal ImpairmentAmount, Guid ImpairmentLossAccountId, string? Description);
 }

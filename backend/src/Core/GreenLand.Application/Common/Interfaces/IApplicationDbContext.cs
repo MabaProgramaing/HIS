@@ -468,6 +468,8 @@ public interface IApplicationDbContext
 
     DbSet<DepreciationEntry> DepreciationEntries { get; }
 
+    DbSet<AssetImpairment> AssetImpairments { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }

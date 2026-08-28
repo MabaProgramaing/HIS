@@ -18,6 +18,7 @@ export interface FixedAsset {
   status: 'Active' | 'Disposed';
   monthlyDepreciationAmount: number;
   accumulatedDepreciation: number;
+  accumulatedImpairment: number;
   netBookValue: number;
 }
 
@@ -61,5 +62,21 @@ export interface SellFixedAssetRequest {
   saleProceeds: number;
   proceedsAccountId: string;
   gainOrLossAccountId: string;
+  description: string | null;
+}
+
+export interface AssetImpairment {
+  id: string;
+  fixedAssetId: string;
+  impairmentDate: string;
+  amount: number;
+  journalEntryId: string;
+}
+
+export interface RecordAssetImpairmentRequest {
+  fiscalPeriodId: string;
+  impairmentDate: string;
+  impairmentAmount: number;
+  impairmentLossAccountId: string;
   description: string | null;
 }

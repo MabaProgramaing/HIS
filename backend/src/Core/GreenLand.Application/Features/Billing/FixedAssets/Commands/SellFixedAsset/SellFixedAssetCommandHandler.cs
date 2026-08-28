@@ -48,7 +48,13 @@ public sealed class SellFixedAssetCommandHandler(IApplicationDbContext dbContext
             .Select(e => e.Amount)
             .SumAsync(cancellationToken);
 
-        var netBookValue = asset.AcquisitionCost - accumulatedDepreciation;
+        var accumulatedImpairment = await dbContext.AssetImpairments.AsNoTracking()
+            .Where(e => e.FixedAssetId == request.FixedAssetId)
+            .Select(e => e.Amount)
+            .SumAsync(cancellationToken);
+
+        var accumulatedContra = accumulatedDepreciation + accumulatedImpairment;
+        var netBookValue = asset.AcquisitionCost - accumulatedContra;
         var gainOrLoss = request.SaleProceeds - netBookValue;
 
         var journalEntry = JournalEntry.Create(
@@ -64,8 +70,8 @@ public sealed class SellFixedAssetCommandHandler(IApplicationDbContext dbContext
             if (request.SaleProceeds > 0)
                 journalEntry.AddLine(JournalEntryLine.Create(request.ProceedsAccountId, request.SaleProceeds, 0m, baseCurrency.Code, 1m, request.SaleProceeds, 0m));
 
-            if (accumulatedDepreciation > 0)
-                journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, accumulatedDepreciation, 0m, baseCurrency.Code, 1m, accumulatedDepreciation, 0m));
+            if (accumulatedContra > 0)
+                journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, accumulatedContra, 0m, baseCurrency.Code, 1m, accumulatedContra, 0m));
 
             if (gainOrLoss > 0)
                 journalEntry.AddLine(JournalEntryLine.Create(request.GainOrLossAccountId, 0m, gainOrLoss, baseCurrency.Code, 1m, 0m, gainOrLoss));

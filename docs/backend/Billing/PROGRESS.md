@@ -61,7 +61,7 @@ Confirmed by direct codebase inventory:
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; no Treasury/Cash Forecasting or one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
-| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value (Revaluation/Impairment/Transfer/Split/Merge still not built) |
+| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp (Revaluation/Transfer/Split/Merge still not built) |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet won't balance, Cash Flow's `BeginningCash` stays zero, and Statement of Changes in Equity shows Net Income as explicitly unclosed until Period-End Closing/Opening Balances (§116-119, §5) exist; Retained Earnings and all of §68-77's broader Reporting Engine not started |
@@ -1660,6 +1660,73 @@ does), no migration.
 methods, Revaluation/Impairment/Transfer/Split/Merge (the four remaining §37 disposal/adjustment
 types), and Asset Categories/Depreciation Schedules as their own entities -- unchanged from the
 original slice's own note.
+
+## Vertical slice done end-to-end: Fixed Assets (Impairment)
+
+Took the next of Fixed Assets' own remaining §37 items after Sale: Impairment, a one-off write-down
+recognizing the asset's recoverable value has fallen below its net book value -- distinct from the
+systematic per-period depreciation charge, and distinct from a disposal (the asset stays Active).
+A new `AssetImpairment` entity (mirroring `DepreciationEntry`'s own immutable-ledger shape exactly),
+its own command/query pair, and updates to three existing handlers so impairment is honored
+everywhere net book value is computed.
+
+- **Shares the asset's own Accumulated Depreciation account rather than adding a second contra-asset
+  account** -- both depreciation and impairment represent the same thing on the balance sheet (value
+  written off the asset's original cost), so `RecordAssetImpairmentCommandHandler` posts Dr the
+  caller-chosen Impairment Loss account, Cr the asset's existing `AccumulatedDepreciationAccountId`.
+  This keeps `FixedAsset` itself unchanged (no new FK) and means `DisposeFixedAssetCommandHandler`
+  and `SellFixedAssetCommandHandler` both needed a small update: the amount they clear from that
+  account, and the residual net book value they write off, must now be
+  `accumulatedDepreciation + accumulatedImpairment` combined, not depreciation alone.
+- **Feeds back into `RunDepreciation`'s own clamp** -- an impairment already wrote part of the book
+  value off outside the systematic schedule, so its own remaining-depreciable ceiling
+  (`AcquisitionCost - ResidualValue - accumulatedDepreciation`) now also subtracts accumulated
+  impairment, otherwise depreciation could keep charging past the asset's real net book value toward
+  (or past) its residual value. Proven by test: an asset impaired down to 500 of remaining book value
+  clamps its next depreciation run to exactly 500, not the usual 1000/month, and is correctly
+  reported `Depreciation.FullyDepreciated` after that.
+- **Cannot impair below zero book value** -- `ImpairmentAmount` is rejected if it exceeds the asset's
+  current net book value (`AssetImpairment.ExceedsNetBookValue`).
+- **A unique index on `(FixedAssetId, ImpairmentDate)`** backstops one-impairment-per-asset-per-date,
+  the same "don't let the same thing get recorded twice" guard `DepreciationEntry` already uses.
+- **Found and fixed a real pre-existing bug while building this**: `RecordAssetImpairmentCommandHandler`
+  was first written mirroring `RunDepreciationCommandHandler`'s own return statement --
+  `Result.Success(entry.Id)`, where `entry` is the ledger row (`AssetImpairment`/`DepreciationEntry`),
+  not the `JournalEntry` actually posted -- but the controller action maps that value to a response
+  field literally named `journalEntryId`. Caught this live: `GET /journal-entries/{id}` 404'd using
+  the id the impairment endpoint had just returned. Fixed here (now returns `journalEntry.Id`,
+  locked in by a test asserting the returned id resolves to the actual posted entry) and flagged the
+  identical pre-existing bug in `RunDepreciationCommandHandler` itself as a separate follow-up task
+  rather than fixing it inside this slice (confirmed live too: reversing a depreciation run's
+  "journal entry id" from its own API response 404'd the same way; had to look the real id up via
+  the depreciation-entries ledger endpoint instead).
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1028/1028 (5 new `AssetImpairmentTests`), Application 1079/1079 (6 new
+  `AssetImpairmentLifecycleTests`: a basic impairment reducing net book value and posting the correct
+  JE with the id bug's fix asserted directly, an amount-exceeds-NBV rejection, the depreciation-clamp
+  interaction, Dispose after impairment clearing the combined contra balance, Sell after impairment
+  computing gain/loss against the reduced NBV, and an inactive-asset rejection) -- plus the
+  pre-existing Dispose/Sale lifecycle tests re-ran unmodified to confirm zero regressions with
+  impairment defaulting to zero. Migration `AddAssetImpairments` (one new table, no changes to any
+  existing table) applied to the live database; `has-pending-model-changes` confirmed clean
+  afterward. `nx run his-billing:build:production` clean -- extends the existing `fixed-assets`
+  route (only the backend was restarted), adding an Impairment Loss account selector, an Impairment
+  Ledger card, and a Record Impairment form to the existing Fixed Assets page. Live end-to-end
+  against the running API: registered a real asset, depreciated it once (NBV 11000), recorded two
+  real impairments (4000 then 500, confirmed NBV stepping down to 7000 then 6500 exactly), confirmed
+  the second impairment's own POST response `journalEntryId` now correctly resolves via
+  `GET /journal-entries/{id}` (the fixed bug), disposed the asset and confirmed the combined
+  write-off (Dr Accumulated Depreciation 5500 = 1000 depreciation + 4500 impairment, Dr Loss on
+  Disposal 6500 for the remaining NBV, Cr Equipment 12000, balanced 12000/12000) -- then reversed
+  all four journal entries (two impairments, the depreciation run, and the disposal) as cleanup,
+  confirming the impairment loss account net back to zero on the Trial Balance. Confirmed the
+  Impairment Ledger card rendering the asset's real impairment history correctly in a real browser
+  session.
+
+**Not** part of this slice: Declining/Double-Declining Balance and Units of Production depreciation
+methods, Revaluation/Transfer/Split/Merge (the four remaining §37 items), and Asset
+Categories/Depreciation Schedules as their own entities -- unchanged from the original slice's own
+note.
 
 ## Vertical slice done end-to-end: Budget (Planning + Budget vs Actual)
 
@@ -3304,3 +3371,40 @@ closes every other item spec §19 lists.
   matching, Treasury/Cash Forecasting), Purchasing (still Not Started, blocked on Inventory for its
   Goods Receipt step), Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership
   is resolved with the team.
+
+### 2026-08-28 (continued a further time yet again)
+- Took Fixed Asset Impairment next -- the next of Fixed Assets' own remaining §37 items after Sale.
+  A one-off write-down distinct from both the systematic depreciation charge and a disposal (the
+  asset stays Active); shares the asset's existing Accumulated Depreciation account rather than
+  adding a second contra-asset FK, keeping `FixedAsset` itself unchanged.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets
+  (Impairment)" above): a new `AssetImpairment` entity mirroring `DepreciationEntry`'s own shape,
+  `RecordAssetImpairment` command + `ListAssetImpairments` query, and updates to three existing
+  handlers (`RunDepreciation`'s own remaining-depreciable clamp, and `Dispose`/`Sell`'s combined
+  write-off amount) so impairment is honored everywhere net book value is computed rather than
+  living in its own silo. New endpoints on the existing `FixedAssetsController`, domain + Application
+  test coverage, the `AddAssetImpairments` migration, and an Impairment Loss account selector plus
+  Impairment Ledger/Record Impairment cards added to the existing Fixed Assets page.
+- Found and fixed a real bug live while building this: the impairment command's return value was
+  mislabeled the same way `RunDepreciationCommandHandler` already was -- returning the ledger row's
+  own id under a response field named `journalEntryId`, so looking the entry up by that id 404'd.
+  Fixed it here and locked it in with a test; flagged the identical pre-existing `RunDepreciation`
+  bug as a separate follow-up task rather than expanding this slice's scope to fix it too (confirmed
+  live that it has the exact same symptom).
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 1028/1028 -- 5 new; Application
+  1079/1079 -- 6 new), plus the pre-existing Dispose/Sale lifecycle tests re-ran unmodified to
+  confirm zero regressions with impairment defaulting to zero. Migration applied to the live
+  database, confirmed clean via `has-pending-model-changes`. `nx run his-billing:build:production`
+  clean; only the backend needed restarting. Live end-to-end against the running API: registered a
+  real asset, depreciated it once (NBV 11000), recorded two real impairments (4000 then 500,
+  NBV stepping down to 7000 then 6500 exactly), confirmed the fixed bug by resolving the second
+  impairment's own `journalEntryId` response, disposed the asset and confirmed the combined write-off
+  (Dr Accumulated Depreciation 5500 = depreciation + impairment combined, Dr Loss on Disposal 6500,
+  Cr Equipment 12000, balanced) -- then reversed all four journal entries as cleanup. Confirmed the
+  Impairment Ledger rendering the asset's real history correctly in a real browser session.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' own remaining §37 items
+  (Revaluation/Transfer/Split/Merge), Cash/Bank's remaining two gaps (one-to-many bank matching,
+  Treasury/Cash Forecasting), Purchasing (still Not Started, blocked on Inventory for its Goods
+  Receipt step), Budget's/Tax's own flagged follow-ups, the flagged `RunDepreciation` journalEntryId
+  bug fix (already spun off as its own task), or Step 10 (Inventory) once ownership is resolved with
+  the team.

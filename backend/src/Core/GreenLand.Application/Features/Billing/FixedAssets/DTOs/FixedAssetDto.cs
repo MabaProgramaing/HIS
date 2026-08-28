@@ -20,6 +20,9 @@ public sealed record FixedAssetDto(
     string Status,
     decimal MonthlyDepreciationAmount,
     decimal AccumulatedDepreciation,
+    decimal AccumulatedImpairment,
     decimal NetBookValue);
 
 public sealed record DepreciationEntryDto(Guid Id, Guid FixedAssetId, DateOnly PeriodEndDate, decimal Amount, Guid JournalEntryId);
+
+public sealed record AssetImpairmentDto(Guid Id, Guid FixedAssetId, DateOnly ImpairmentDate, decimal Amount, Guid JournalEntryId);

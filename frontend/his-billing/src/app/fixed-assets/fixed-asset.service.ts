@@ -2,10 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
+  AssetImpairment,
   CreateFixedAssetRequest,
   DepreciationEntry,
   DisposeFixedAssetRequest,
   FixedAsset,
+  RecordAssetImpairmentRequest,
   RunDepreciationRequest,
   SellFixedAssetRequest,
 } from './fixed-asset.models';
@@ -36,5 +38,13 @@ export class FixedAssetService {
 
   sell(fixedAssetId: string, request: SellFixedAssetRequest, idempotencyKey: string): Observable<{ journalEntryId: string }> {
     return this.apiClient.post<{ journalEntryId: string }>(`/billing/fixed-assets/${fixedAssetId}/sell`, request, idempotencyKey);
+  }
+
+  listImpairments(fixedAssetId: string): Observable<AssetImpairment[]> {
+    return this.apiClient.get<AssetImpairment[]>(`/billing/fixed-assets/${fixedAssetId}/impairments`);
+  }
+
+  recordImpairment(fixedAssetId: string, request: RecordAssetImpairmentRequest, idempotencyKey: string): Observable<{ journalEntryId: string }> {
+    return this.apiClient.post<{ journalEntryId: string }>(`/billing/fixed-assets/${fixedAssetId}/impairments`, request, idempotencyKey);
   }
 }

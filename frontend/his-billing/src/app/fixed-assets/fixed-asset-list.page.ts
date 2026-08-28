@@ -13,7 +13,7 @@ import { AccountService } from '../accounts/account.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { DepreciationEntry, FixedAsset } from './fixed-asset.models';
+import { AssetImpairment, DepreciationEntry, FixedAsset } from './fixed-asset.models';
 import { FixedAssetService } from './fixed-asset.service';
 
 function today(): string {
@@ -46,7 +46,7 @@ function today(): string {
         <header class="fa-page__header">
           <div>
             <h1>Fixed Assets</h1>
-            <p class="fa-page__subtitle">Registering an asset posts nothing -- acquisition is assumed already recorded elsewhere. <strong>Run Depreciation</strong> posts Dr Depreciation Expense / Cr Accumulated Depreciation each period; <strong>Dispose</strong> writes the asset off the books entirely with no proceeds; <strong>Sell</strong> books real sale proceeds plus a gain or loss for the difference against net book value (spec §36-38).</p>
+            <p class="fa-page__subtitle">Registering an asset posts nothing -- acquisition is assumed already recorded elsewhere. <strong>Run Depreciation</strong> posts Dr Depreciation Expense / Cr Accumulated Depreciation each period; <strong>Dispose</strong> writes the asset off the books entirely with no proceeds; <strong>Sell</strong> books real sale proceeds plus a gain or loss for the difference against net book value; <strong>Record Impairment</strong> writes down net book value directly when it's fallen below recoverable value, without disposing the asset (spec §36-38).</p>
           </div>
         </header>
 
@@ -137,6 +137,13 @@ function today(): string {
                 <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
               </p-select>
             </label>
+            <label class="fa-page__field fa-page__toolbar-field">
+              Impairment Loss Account (used when recording an impairment below)
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="impairmentLossAccountId()" (ngModelChange)="impairmentLossAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+                <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+              </p-select>
+            </label>
           </div>
           @if (assets().length === 0) {
             <div class="fa-page__empty">
@@ -153,6 +160,7 @@ function today(): string {
                   <th>Cost</th>
                   <th>Monthly Dep.</th>
                   <th>Accum. Dep.</th>
+                  <th>Accum. Impair.</th>
                   <th>Net Book Value</th>
                   <th>Status</th>
                   <th></th>
@@ -165,12 +173,14 @@ function today(): string {
                   <td class="fa-page__amount-col">{{ asset.acquisitionCost | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.monthlyDepreciationAmount | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.accumulatedDepreciation | number: '1.2-2' }}</td>
+                  <td class="fa-page__amount-col">{{ asset.accumulatedImpairment | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.netBookValue | number: '1.2-2' }}</td>
                   <td><p-tag [severity]="asset.status === 'Active' ? 'success' : 'danger'" [value]="asset.status" /></td>
                   <td class="fa-page__actions">
                     @if (asset.status === 'Active') {
                       <p-button severity="secondary" [text]="true" label="Run Depreciation" (onClick)="runDepreciation(asset)" />
                       <p-button severity="warn" [text]="true" label="Sell" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="warn" [text]="true" label="Impair" (onClick)="onSelectAsset(asset)" />
                       <p-button severity="danger" [text]="true" label="Dispose" (onClick)="dispose(asset)" />
                     }
                   </td>
@@ -225,6 +235,51 @@ function today(): string {
               </form>
             </p-card>
           }
+
+          <p-card [header]="'Impairment Ledger -- ' + selectedAsset()!.code">
+            @if (impairments().length === 0) {
+              <div class="fa-page__empty">
+                <p class="billing-empty__subtitle">No impairments have been recorded yet for this asset.</p>
+              </div>
+            } @else {
+              <p-table [value]="impairments()" dataKey="id" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Date</th>
+                    <th>Amount</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-entry>
+                  <tr>
+                    <td>{{ entry.impairmentDate }}</td>
+                    <td class="fa-page__amount-col">{{ entry.amount | number: '1.2-2' }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+
+          @if (selectedAsset()!.status === 'Active') {
+            <p-card [header]="'Record Impairment -- ' + selectedAsset()!.code">
+              <p class="fa-page__subtitle">Posts Dr the Impairment Loss Account above, Cr Accumulated Depreciation (the same contra-asset account depreciation uses). Cannot exceed the current net book value ({{ selectedAsset()!.netBookValue | number: '1.2-2' }}).</p>
+              <form [formGroup]="impairmentForm" (ngSubmit)="recordImpairment()" class="fa-page__form">
+                <div class="fa-page__row">
+                  <label class="fa-page__field">
+                    Impairment Amount <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="0.01" step="0.01" formControlName="impairmentAmount" />
+                  </label>
+                  <label class="fa-page__field">
+                    Description
+                    <input pInputText formControlName="description" />
+                  </label>
+                </div>
+                <div class="fa-page__form-actions">
+                  <span></span>
+                  <p-button type="submit" [loading]="impairing()" [disabled]="impairmentForm.invalid" label="Record Impairment" severity="warn" />
+                </div>
+              </form>
+            </p-card>
+          }
         }
       </div>
     </gl-app-shell-layout>
@@ -245,17 +300,25 @@ export class FixedAssetListPage {
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedAsset = signal<FixedAsset | null>(null);
   protected readonly depreciationEntries = signal<DepreciationEntry[]>([]);
+  protected readonly impairments = signal<AssetImpairment[]>([]);
   protected readonly loading = signal(false);
   protected readonly creating = signal(false);
   protected readonly selling = signal(false);
+  protected readonly impairing = signal(false);
   protected readonly lossOnDisposalAccountId = signal<string | null>(null);
   protected readonly proceedsAccountId = signal<string | null>(null);
   protected readonly gainOrLossAccountId = signal<string | null>(null);
+  protected readonly impairmentLossAccountId = signal<string | null>(null);
 
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
 
   protected readonly sellForm = this.formBuilder.nonNullable.group({
     saleProceeds: [null as number | null, [Validators.required, Validators.min(0)]],
+    description: [''],
+  });
+
+  protected readonly impairmentForm = this.formBuilder.nonNullable.group({
+    impairmentAmount: [null as number | null, [Validators.required, Validators.min(0.01)]],
     description: [''],
   });
 
@@ -295,6 +358,7 @@ export class FixedAssetListPage {
 
     this.selectedAsset.set(asset);
     this.fixedAssetService.listDepreciationEntries(asset.id).subscribe((entries) => this.depreciationEntries.set(entries));
+    this.fixedAssetService.listImpairments(asset.id).subscribe((entries) => this.impairments.set(entries));
   }
 
   protected createAsset(): void {
@@ -462,6 +526,56 @@ export class FixedAssetListPage {
         error: (err) => {
           this.toastService.error(err?.error?.detail ?? 'Failed to sell asset.');
           this.selling.set(false);
+        },
+      });
+  }
+
+  protected recordImpairment(): void {
+    const asset = this.selectedAsset();
+
+    if (this.impairmentForm.invalid || asset === null) {
+      return;
+    }
+
+    const value = this.impairmentForm.getRawValue();
+    const impairmentAmount = value.impairmentAmount;
+
+    if (impairmentAmount === null) {
+      return;
+    }
+
+    const fiscalPeriodId = this.fiscalPeriods()[0]?.id;
+    const impairmentLossAccountId = this.impairmentLossAccountId();
+
+    if (!fiscalPeriodId) {
+      this.toastService.error('No fiscal period available.');
+      return;
+    }
+
+    if (!impairmentLossAccountId) {
+      this.toastService.error('Select an Impairment Loss account first.');
+      return;
+    }
+
+    this.impairing.set(true);
+
+    this.fixedAssetService
+      .recordImpairment(
+        asset.id,
+        { fiscalPeriodId, impairmentDate: today(), impairmentAmount, impairmentLossAccountId, description: value.description || null },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Impairment recorded.');
+          this.impairmentForm.reset({ impairmentAmount: null, description: '' });
+          this.impairing.set(false);
+          this.loadAssets();
+          this.fixedAssetService.listImpairments(asset.id).subscribe((entries) => this.impairments.set(entries));
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to record impairment.');
+          this.impairing.set(false);
         },
       });
   }
