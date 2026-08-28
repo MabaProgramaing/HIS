@@ -502,7 +502,9 @@
     "picking": "التجهيز",
     "stockTransfers": "تحويلات المخزون",
     "pickingPolicies": "سياسات التجهيز",
-    "procedureTemplates": "قوالب الإجراءات"
+    "procedureTemplates": "قوالب الإجراءات",
+    "consumptionReport": "الاستهلاك",
+    "traceExplorer": "متتبع التسلسل"
   },
   "goodsReceipts": {
     "list": {
@@ -1722,6 +1724,71 @@
       "None": "لا بديل",
       "SameCategory": "نفس الفئة",
       "RequiresApproval": "يتطلب موافقة"
+    }
+  },
+  "consumption": {
+    "subtitle": "البضاعة المسجلة كمستخدمة على المرضى، حسب ما تبلغه الأنظمة السريرية.",
+    "identifiersOnlyNotice": "يحتفظ المخزون بمعرّفات المريض والزيارة والإجراء فقط — لا أسماء ولا تشخيصات ولا أي محتوى سريري آخر.",
+    "patientFilterPlaceholder": "تصفية بمعرّف المريض",
+    "patient": "المريض",
+    "source": "أبلغ عنه",
+    "consumedAt": "وقت الاستخدام",
+    "openTrace": "فتح متتبع التسلسل",
+    "reverse": "عكس",
+    "reverseDialogTitle": "عكس هذا الاستهلاك",
+    "returnToStock": "عادت البضاعة فعلياً ويمكن استخدامها مجدداً",
+    "returnToStockHint": "اترك هذا الخيار فارغاً إذا فُتح الصنف أو أُتلف. تحديده يعيد الكمية إلى الرف، لذا تحديده خطأً يخلق مخزوناً غير موجود.",
+    "reversedToast": "تم عكس الاستهلاك.",
+    "reverseError": "تعذر عكس الاستهلاك.",
+    "emptyTitle": "لا يوجد استهلاك مسجل",
+    "emptySubtitle": "لم يبلّغ أي نظام سريري عن بضاعة مستخدمة على مريض بعد.",
+    "loadError": "تعذر تحميل تقرير الاستهلاك.",
+    "sourceValue": {
+      "Emr": "السجل الطبي",
+      "Pharmacy": "الصيدلية",
+      "OperatingRoom": "غرفة العمليات",
+      "Laboratory": "المختبر",
+      "Manual": "إدخال يدوي"
+    },
+    "statusValue": {
+      "Recorded": "مسجل",
+      "Reversed": "معكوس"
+    }
+  },
+  "trace": {
+    "subtitle": "تتبّع الدفعة من المورد الذي أرسلها إلى المرضى الذين تلقوها.",
+    "searchBy": "البحث حسب",
+    "value": "القيمة",
+    "valuePlaceholder": "أدخل المعرّف المراد تتبعه",
+    "trace": "تتبّع",
+    "batchHeader": "الدفعة",
+    "affectedPatients": "المرضى المتأثرون",
+    "recallBlockedNotice": "هذه الدفعة موقوفة باستدعاء.",
+    "backwardHeader": "من أين جاءت",
+    "backwardHint": "المورد وأمر الشراء وسند الاستلام وفحص الجودة.",
+    "forwardHeader": "إلى أين ذهبت",
+    "forwardHint": "كل حركة ومريض ومرتجع وصلت إليه هذه الدفعة.",
+    "step": "الخطوة",
+    "what": "ماذا",
+    "detail": "التفاصيل",
+    "when": "متى",
+    "noSteps": "لا يوجد شيء مسجل في هذا الاتجاه.",
+    "notFound": "لم تطابق أي دفعة هذا المعرّف.",
+    "searchByValue": {
+      "lotNumber": "رقم الدفعة",
+      "stockLotId": "معرّف الدفعة",
+      "stockSerialId": "معرّف التسلسل",
+      "patientId": "معرّف المريض"
+    },
+    "nodeKind": {
+      "Supplier": "المورد",
+      "PurchaseOrder": "أمر شراء",
+      "GoodsReceipt": "سند استلام",
+      "QualityInspection": "فحص",
+      "StockLot": "الدفعة",
+      "Movement": "حركة",
+      "Consumption": "استخدام على مريض",
+      "SupplierReturn": "مرتجع"
     }
   }
 }

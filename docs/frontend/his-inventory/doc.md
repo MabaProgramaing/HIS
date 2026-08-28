@@ -1,6 +1,55 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 60: procedure templates, kits, demand calculation)_
+_Last updated: 2026-08-28 (Phase 61: patient consumption, clinical contracts, trace chain)_
+
+- **P61 (2026-08-28): PatientConsumption + inbound clinical contracts + trace chain (spec §12.2,
+  §12.3, §13.2, §29, §41).**
+
+  **`PatientConsumption`** is the link between the stock ledger and the clinical record, and it is
+  deliberately thin. It stores patient, encounter, admission, procedure and provider **identifiers
+  only** — never names, diagnoses, or any other clinical content (spec §41). Inventory has no business
+  holding that data, and a module that accumulated it would quietly become a second, unguarded patient
+  record. The lot or serial *is* captured, because that is the point: when a batch is recalled, this is
+  the row that answers which patients received it.
+
+  **Three inbound contracts, all inbox-guarded** (spec §40.2). `RecordPatientConsumption` (EMR/OR) and
+  `RecordPharmacyDispenseConsumption` share the ledger effect but differ in what they check first: the
+  pharmacy path validates the batch against recall and expiry **before any deduction** (spec §13.2),
+  because a dispense of recalled stock discovered afterwards has already reached a patient. Replay
+  returns the existing record rather than failing — at-least-once delivery is the normal case, not an
+  error, and a sender that gets a failure will simply retry forever.
+
+  **`ReversePatientConsumption` respects return eligibility.** The caller states whether the stock
+  physically came back; a return leg posts only when it did. An unopened box goes back on the shelf, an
+  opened vial does not, and the record cannot tell which — so reversing the paperwork while silently
+  re-creating discarded stock would corrupt the balance. The UI defaults the checkbox to unticked for
+  the same reason.
+
+  **`GetTraceChain`** answers both directions (spec §12.3, §29): backward through inspection, goods
+  receipt, purchase order and supplier; forward through every movement, patient and supplier return the
+  batch reached. Entry by lot number, lot id, serial, or patient. It is gated on
+  `inventory:patient-consumption:read` rather than plain ledger read, because a trace chain terminates
+  in patient identifiers and therefore carries the same authorization weight as the consumption report.
+  Returned as a flat timeline rather than a nested tree — the question a recall actually asks is "in
+  what order did this happen and who ended up with it".
+
+  **`IClinicalConsumptionAdapter`** is the whole inventory-side integration surface, with a wire
+  contract deliberately kept primitive-typed and flat so internal refactors are not breaking changes for
+  EMR, Pharmacy, OR and Lab. A `NoOpClinicalConsumptionAdapter` proves the shape without touching stock
+  (spec Appendix B), which lets a sender validate its payload and idempotency key before a live message
+  deducts anything. **Nothing in this phase modifies EMR, Pharmacy, OR or Lab.**
+
+  **Events:** `PatientItemConsumed`, `PatientItemConsumptionReversed` (carrying `ReturnedToStock`, since
+  billing reverses either way but stock only returns when the item was returnable), and
+  `UnusedItemReturned`, all with outbox translators. **Migration** `AddPatientConsumption`: one new
+  table, purely additive. **Permissions:** `inventory:patient-consumption:read` (clinical) and
+  `inventory:integration:consume` (service-to-service). **Frontend:** consumption report with a reverse
+  dialog, and a trace explorer searching by lot/serial/patient and rendering both directions as
+  timelines; two nav entries, En/Ar keys. **Tests:** 16 application, covering the spec's "Procedure
+  Consumption" and "Duplicate Message" scenarios plus the controlled-batch gate (recalled and expired
+  both rejected with nothing deducted), pharmacy replay, reverse with and without return-to-stock,
+  double-reversal rejection, and trace chain forward, backward, and by patient. Full backend suite 1118
+  domain + 1171 application green. Frontend build, lint, and 7 tests (incl. i18n parity) green.
 
 - **P60 (2026-08-28): ProcedureTemplate / medical BOM + kits + demand calculation (spec §10.1, §10.3,
   §11.1).** Opens SPEC PHASE 4 (Clinical Consumption).

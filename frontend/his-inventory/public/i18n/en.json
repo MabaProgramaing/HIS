@@ -502,7 +502,9 @@
     "picking": "Picking",
     "stockTransfers": "Stock Transfers",
     "pickingPolicies": "Picking Policies",
-    "procedureTemplates": "Procedure Templates"
+    "procedureTemplates": "Procedure Templates",
+    "consumptionReport": "Consumption",
+    "traceExplorer": "Trace Explorer"
   },
   "goodsReceipts": {
     "list": {
@@ -1722,6 +1724,71 @@
       "None": "No substitute",
       "SameCategory": "Same category",
       "RequiresApproval": "Requires approval"
+    }
+  },
+  "consumption": {
+    "subtitle": "Stock recorded as used on patients, reported by the clinical systems.",
+    "identifiersOnlyNotice": "Inventory holds patient, encounter and procedure identifiers only — never names, diagnoses, or other clinical content.",
+    "patientFilterPlaceholder": "Filter by patient identifier",
+    "patient": "Patient",
+    "source": "Reported by",
+    "consumedAt": "Used at",
+    "openTrace": "Open trace explorer",
+    "reverse": "Reverse",
+    "reverseDialogTitle": "Reverse this consumption",
+    "returnToStock": "The stock physically came back and can be used again",
+    "returnToStockHint": "Leave this unticked when the item was opened or discarded. Ticking it puts the quantity back on the shelf, so ticking it wrongly creates stock that does not exist.",
+    "reversedToast": "Consumption reversed.",
+    "reverseError": "Could not reverse the consumption.",
+    "emptyTitle": "No consumption recorded",
+    "emptySubtitle": "No clinical system has reported stock used on a patient yet.",
+    "loadError": "Could not load the consumption report.",
+    "sourceValue": {
+      "Emr": "EMR",
+      "Pharmacy": "Pharmacy",
+      "OperatingRoom": "Theatre",
+      "Laboratory": "Laboratory",
+      "Manual": "Manual entry"
+    },
+    "statusValue": {
+      "Recorded": "Recorded",
+      "Reversed": "Reversed"
+    }
+  },
+  "trace": {
+    "subtitle": "Follow a batch from the supplier that sent it to the patients who received it.",
+    "searchBy": "Search by",
+    "value": "Value",
+    "valuePlaceholder": "Enter the identifier to trace",
+    "trace": "Trace",
+    "batchHeader": "Batch",
+    "affectedPatients": "Patients affected",
+    "recallBlockedNotice": "This batch is blocked by a recall.",
+    "backwardHeader": "Where it came from",
+    "backwardHint": "Supplier, purchase order, goods receipt, and quality inspection.",
+    "forwardHeader": "Where it went",
+    "forwardHint": "Every movement, patient, and return this batch reached.",
+    "step": "Step",
+    "what": "What",
+    "detail": "Detail",
+    "when": "When",
+    "noSteps": "Nothing recorded in this direction.",
+    "notFound": "No batch matched that identifier.",
+    "searchByValue": {
+      "lotNumber": "Lot number",
+      "stockLotId": "Lot id",
+      "stockSerialId": "Serial id",
+      "patientId": "Patient id"
+    },
+    "nodeKind": {
+      "Supplier": "Supplier",
+      "PurchaseOrder": "Purchase order",
+      "GoodsReceipt": "Goods receipt",
+      "QualityInspection": "Inspection",
+      "StockLot": "Batch",
+      "Movement": "Movement",
+      "Consumption": "Patient use",
+      "SupplierReturn": "Return"
     }
   }
 }

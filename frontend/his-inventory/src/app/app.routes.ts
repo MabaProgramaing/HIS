@@ -93,6 +93,15 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./distribution/pick-list.page').then((m) => m.PickListPage),
       },
       {
+        path: 'consumption-report',
+        loadComponent: () =>
+          import('./traceability/consumption-report.page').then((m) => m.ConsumptionReportPage),
+      },
+      {
+        path: 'trace',
+        loadComponent: () => import('./traceability/trace-explorer.page').then((m) => m.TraceExplorerPage),
+      },
+      {
         path: 'procedure-templates',
         loadComponent: () => import('./procedures/procedure-template.page').then((m) => m.ProcedureTemplatePage),
       },

@@ -448,6 +448,77 @@ public sealed class ProcedureMaterialsReservedToOutboxHandler(
     }
 }
 
+public sealed class PatientItemConsumedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<PatientItemConsumedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<PatientItemConsumedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.PatientItemConsumed, "PatientConsumption", e.PatientConsumptionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["sourceWarehouseId"] = e.SourceWarehouseId.ToString(),
+                    ["patientId"] = e.PatientId?.ToString() ?? string.Empty,
+                    ["procedureId"] = e.ProcedureId?.ToString() ?? string.Empty,
+                    ["source"] = e.Source,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class PatientItemConsumptionReversedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<PatientItemConsumptionReversedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<PatientItemConsumptionReversedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.PatientItemConsumptionReversed, "PatientConsumption", e.PatientConsumptionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["sourceWarehouseId"] = e.SourceWarehouseId.ToString(),
+                    ["patientId"] = e.PatientId?.ToString() ?? string.Empty,
+                    ["returnedToStock"] = e.ReturnedToStock ? "true" : "false",
+                    ["reason"] = e.Reason,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class UnusedItemReturnedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<UnusedItemReturnedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<UnusedItemReturnedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.UnusedItemReturned, "PatientConsumption", e.PatientConsumptionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["patientId"] = e.PatientId?.ToString() ?? string.Empty,
+                    ["procedureId"] = e.ProcedureId?.ToString() ?? string.Empty,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
 public sealed class StockIssuedToOutboxHandler(
     IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
     : INotificationHandler<DomainEventNotification<StockIssuedDomainEvent>>

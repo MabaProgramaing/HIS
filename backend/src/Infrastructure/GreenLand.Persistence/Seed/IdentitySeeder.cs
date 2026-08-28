@@ -381,6 +381,8 @@ public static class IdentitySeeder
         ("inventory:picking:write", "Generate pick lists and confirm picked lots and quantities."),
         ("inventory:picking:issue", "Complete a pick and issue the stock into the department's custody."),
         ("inventory:picking:override", "Pick a batch other than the one the picking strategy suggested."),
+        ("inventory:patient-consumption:read", "View patient-level consumption and trace chains (clinical authorization required)."),
+        ("inventory:integration:consume", "Accept inbound consumption messages from clinical systems (service-to-service)."),
         ("inventory:procedure-templates:read", "View procedure templates, kits, and material demand."),
         ("inventory:procedure-templates:write", "Draft procedure templates, template versions, and kits."),
         ("inventory:procedure-templates:publish", "Publish a template version into clinical use."),

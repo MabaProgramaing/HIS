@@ -95,6 +95,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<KitComponent> KitComponents => Set<KitComponent>();
 
+    public DbSet<PatientConsumption> PatientConsumptions => Set<PatientConsumption>();
+
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
 
     public DbSet<WarehouseTransfer> WarehouseTransfers => Set<WarehouseTransfer>();

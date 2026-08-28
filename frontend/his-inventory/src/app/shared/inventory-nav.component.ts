@@ -36,6 +36,8 @@ export class InventoryNavComponent {
     { key: 'nav.purchaseOrders', icon: 'pi-shopping-cart', routerLink: '/purchase-orders' },
     { key: 'nav.goodsReceipts', icon: 'pi-inbox', routerLink: '/goods-receipts' },
     { key: 'nav.procedureTemplates', icon: 'pi-list-check', routerLink: '/procedure-templates' },
+    { key: 'nav.consumptionReport', icon: 'pi-user', routerLink: '/consumption-report' },
+    { key: 'nav.traceExplorer', icon: 'pi-sitemap', routerLink: '/trace' },
     { key: 'nav.departmentRequisitions', icon: 'pi-file-import', routerLink: '/department-requisitions' },
     { key: 'nav.picking', icon: 'pi-shopping-bag', routerLink: '/pick-lists' },
     { key: 'nav.pickingPolicies', icon: 'pi-sort-amount-down', routerLink: '/picking-policies' },

@@ -91,6 +91,8 @@ public interface IApplicationDbContext
 
     DbSet<KitComponent> KitComponents { get; }
 
+    DbSet<PatientConsumption> PatientConsumptions { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }
