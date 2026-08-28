@@ -8,6 +8,7 @@ import {
   ClinicalNoteSummary,
   ClinicalNoteType,
   CreateClinicalNoteDraftRequest,
+  UnsignedNoteWorklistItem,
   UpdateClinicalNoteDraftRequest,
 } from './clinical-note.models';
 
@@ -32,6 +33,10 @@ export class ClinicalNoteService {
       noteType,
       status,
     });
+  }
+
+  getUnsignedWorklist(): Observable<UnsignedNoteWorklistItem[]> {
+    return this.apiClient.get<UnsignedNoteWorklistItem[]>('/emr/clinical-notes/unsigned-worklist');
   }
 
   listForEncounter(encounterId: string): Observable<ClinicalNoteSummary[]> {

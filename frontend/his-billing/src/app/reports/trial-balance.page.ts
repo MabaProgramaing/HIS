@@ -1,0 +1,155 @@
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { CardModule } from 'primeng/card';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
+import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { BillingNavComponent } from '../shared/billing-nav.component';
+import { TrialBalance } from './trial-balance.models';
+import { TrialBalanceService } from './trial-balance.service';
+
+@Component({
+  selector: 'his-billing-trial-balance-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TableModule, TagModule],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-billing-nav />
+      </div>
+
+      <div class="tb-page">
+        <header class="tb-page__header">
+          <div>
+            <h1>Trial Balance</h1>
+            <p class="tb-page__subtitle">Cumulative debit/credit totals per account from the start of the fiscal year through the selected period, for every account with any Posted or Reversed activity (spec §6 Financial Statements). Always balances -- total debits equal total credits, or something upstream is wrong.</p>
+          </div>
+        </header>
+
+        <p-card>
+          <div class="tb-page__row">
+            <label class="tb-page__field">
+              Fiscal Year
+              <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+            <label class="tb-page__field">
+              Fiscal Period
+              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+          </div>
+        </p-card>
+
+        @if (loading()) {
+          <p-card>
+            <p class="tb-page__subtitle">Loading...</p>
+          </p-card>
+        } @else if (trialBalance() === null) {
+          <p-card>
+            <div class="tb-page__empty">
+              <span class="billing-empty__icon"><i class="pi pi-chart-bar" aria-hidden="true"></i></span>
+              <p class="billing-empty__title">Select a fiscal period</p>
+              <p class="billing-empty__subtitle">Pick a fiscal year and period above to view its trial balance.</p>
+            </div>
+          </p-card>
+        } @else {
+          <p-card [header]="trialBalance()!.fiscalYearName + ' -- through ' + trialBalance()!.fiscalPeriodName">
+            @if (trialBalance()!.lines.length === 0) {
+              <p class="tb-page__subtitle">No posted activity in or before this period yet.</p>
+            } @else {
+              <p-table [value]="trialBalance()!.lines" dataKey="accountId" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Code</th>
+                    <th>Account</th>
+                    <th>Type</th>
+                    <th>Debit</th>
+                    <th>Credit</th>
+                    <th>Balance</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-line>
+                  <tr>
+                    <td class="tb-page__code">{{ line.accountCode }}</td>
+                    <td>{{ line.accountName }}</td>
+                    <td>{{ line.accountType }}</td>
+                    <td>{{ line.totalDebit | number: '1.2-2' }}</td>
+                    <td>{{ line.totalCredit | number: '1.2-2' }}</td>
+                    <td>{{ line.balance | number: '1.2-2' }} <span class="tb-page__normal-balance">{{ line.normalBalance }}</span></td>
+                  </tr>
+                </ng-template>
+                <ng-template #footer>
+                  <tr class="tb-page__totals-row">
+                    <td colspan="3">Total</td>
+                    <td>{{ trialBalance()!.totalDebit | number: '1.2-2' }}</td>
+                    <td>{{ trialBalance()!.totalCredit | number: '1.2-2' }}</td>
+                    <td>
+                      <p-tag [severity]="isBalanced() ? 'success' : 'danger'" [value]="isBalanced() ? 'Balanced' : 'Out of balance'" />
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+        }
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './trial-balance.page.scss',
+})
+export class TrialBalancePage {
+  private readonly trialBalanceService = inject(TrialBalanceService);
+  private readonly fiscalYearService = inject(FiscalYearService);
+
+  protected readonly fiscalYears = signal<FiscalYear[]>([]);
+  protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
+  protected readonly selectedFiscalYearId = signal<string | null>(null);
+  protected readonly selectedFiscalPeriodId = signal<string | null>(null);
+  protected readonly trialBalance = signal<TrialBalance | null>(null);
+  protected readonly loading = signal(false);
+
+  protected readonly isBalanced = computed(() => {
+    const tb = this.trialBalance();
+    return tb !== null && tb.totalDebit === tb.totalCredit;
+  });
+
+  constructor() {
+    this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+  }
+
+  protected onFiscalYearChange(fiscalYearId: string | null): void {
+    this.selectedFiscalYearId.set(fiscalYearId);
+    this.selectedFiscalPeriodId.set(null);
+    this.trialBalance.set(null);
+
+    if (fiscalYearId) {
+      this.fiscalYearService.listPeriods(fiscalYearId).subscribe((periods) => this.fiscalPeriods.set(periods));
+    } else {
+      this.fiscalPeriods.set([]);
+    }
+  }
+
+  protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
+    this.selectedFiscalPeriodId.set(fiscalPeriodId);
+
+    if (fiscalPeriodId === null) {
+      this.trialBalance.set(null);
+      return;
+    }
+
+    this.loading.set(true);
+    this.trialBalanceService.get(fiscalPeriodId).subscribe({
+      next: (trialBalance) => {
+        this.trialBalance.set(trialBalance);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.trialBalance.set(null);
+        this.loading.set(false);
+      },
+    });
+  }
+}

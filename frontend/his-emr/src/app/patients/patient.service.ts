@@ -5,17 +5,19 @@ import {
   CreatePatientRequest,
   DuplicateCandidate,
   Patient,
+  PatientSearchResult,
   PatientConfidentialityLevel,
   UpdatePatientDemographicsRequest,
   UpdatePatientExtendedDemographicsRequest,
 } from './patient.models';
+import { PatientChartContext } from '../chart/patient-chart-context.models';
 
 @Injectable({ providedIn: 'root' })
 export class PatientService {
   private readonly apiClient = inject(ApiClient);
 
-  search(search: string | null, afterId: string | null, pageSize = 20): Observable<PaginatedResponse<Patient>> {
-    return this.apiClient.get<PaginatedResponse<Patient>>('/emr/patients', {
+  search(search: string | null, afterId: string | null, pageSize = 20): Observable<PaginatedResponse<PatientSearchResult>> {
+    return this.apiClient.get<PaginatedResponse<PatientSearchResult>>('/emr/patients', {
       search: search ?? undefined,
       afterId: afterId ?? undefined,
       pageSize,
@@ -24,6 +26,10 @@ export class PatientService {
 
   getById(id: string): Observable<Patient> {
     return this.apiClient.get<Patient>(`/emr/patients/${id}`);
+  }
+
+  getChartContext(id: string): Observable<PatientChartContext> {
+    return this.apiClient.get<PatientChartContext>(`/emr/patients/${id}/chart-context`);
   }
 
   create(request: CreatePatientRequest): Observable<{ id: string }> {

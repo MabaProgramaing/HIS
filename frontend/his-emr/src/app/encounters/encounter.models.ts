@@ -33,6 +33,7 @@ export interface Encounter {
   facility: string;
   department: string | null;
   providerId: string | null;
+  providerName: string | null;
   location: string | null;
   disposition: EncounterDispositionType | null;
   dispositionNotes: string | null;

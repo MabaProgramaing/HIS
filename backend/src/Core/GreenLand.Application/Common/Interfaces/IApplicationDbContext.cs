@@ -1,3 +1,4 @@
+using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Integration;
@@ -44,7 +45,7 @@ public interface IApplicationDbContext
 
     DbSet<InventoryTransaction> InventoryTransactions { get; }
 
-    DbSet<Supplier> Suppliers { get; }
+    DbSet<GreenLand.Domain.Entities.Inventory.Supplier> Suppliers { get; }
 
     DbSet<PurchaseOrder> PurchaseOrders { get; }
 
@@ -178,7 +179,7 @@ public interface IApplicationDbContext
 
     DbSet<OrgUnit> OrgUnits { get; }
 
-    DbSet<CostCenter> CostCenters { get; }
+    DbSet<GreenLand.Domain.Entities.Hr.CostCenter> CostCenters { get; }
 
     DbSet<JobFamily> JobFamilies { get; }
 
@@ -416,6 +417,83 @@ public interface IApplicationDbContext
 
     DbSet<SafetyIncident> SafetyIncidents { get; }
 
+    DbSet<Account> Accounts { get; }
+
+    DbSet<Currency> Currencies { get; }
+
+    DbSet<ExchangeRate> ExchangeRates { get; }
+
+    // Named BillingCostCenters, not CostCenters, because GreenLand.Domain.Entities.Hr.CostCenter
+    // already claims that DbSet name below -- the two are deliberately separate entities (see
+    // GreenLand.Domain.Entities.Billing.CostCenter's doc comment for why they aren't unified).
+    DbSet<GreenLand.Domain.Entities.Billing.CostCenter> BillingCostCenters { get; }
+
+    DbSet<ProfitCenter> ProfitCenters { get; }
+
+    DbSet<Customer> Customers { get; }
+
+    DbSet<SalesInvoice> SalesInvoices { get; }
+
+    DbSet<CustomerCreditNote> CustomerCreditNotes { get; }
+
+    // Named BillingSuppliers, not Suppliers, because GreenLand.Domain.Entities.Inventory.Supplier
+    // already claims that DbSet name above -- a Billing AP supplier and an Inventory procurement
+    // supplier are deliberately separate entities (see GreenLand.Domain.Entities.Billing.Supplier's
+    // doc comment for why they aren't unified), matching the BillingCostCenters precedent.
+    DbSet<GreenLand.Domain.Entities.Billing.Supplier> BillingSuppliers { get; }
+
+    DbSet<PurchaseInvoice> PurchaseInvoices { get; }
+
+    DbSet<SupplierDebitNote> SupplierDebitNotes { get; }
+
+    DbSet<CustomerPayment> CustomerPayments { get; }
+
+    DbSet<CustomerPaymentAllocation> CustomerPaymentAllocations { get; }
+
+    DbSet<CustomerPaymentCreditApplication> CustomerPaymentCreditApplications { get; }
+
+    DbSet<CustomerPaymentRefund> CustomerPaymentRefunds { get; }
+
+    DbSet<SupplierPayment> SupplierPayments { get; }
+
+    DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations { get; }
+
+    DbSet<SupplierPaymentCreditApplication> SupplierPaymentCreditApplications { get; }
+
+    DbSet<SupplierPaymentRefund> SupplierPaymentRefunds { get; }
+
+    DbSet<BankAccount> BankAccounts { get; }
+
+    DbSet<BankTransaction> BankTransactions { get; }
+
+    DbSet<BankReconciliation> BankReconciliations { get; }
+
+    DbSet<BankStatementLine> BankStatementLines { get; }
+
+    DbSet<PettyCashFund> PettyCashFunds { get; }
+
+    DbSet<PettyCashTransaction> PettyCashTransactions { get; }
+
+    DbSet<Cheque> Cheques { get; }
+
+    DbSet<PriceList> PriceLists { get; }
+
+    DbSet<PriceListLine> PriceListLines { get; }
+
+    DbSet<Salesperson> Salespeople { get; }
+
+    DbSet<FixedAsset> FixedAssets { get; }
+
+    DbSet<DepreciationEntry> DepreciationEntries { get; }
+
+    DbSet<FiscalYear> FiscalYears { get; }
+
+    DbSet<FiscalPeriod> FiscalPeriods { get; }
+
+    DbSet<JournalEntry> JournalEntries { get; }
+
+    DbSet<JournalEntryLine> JournalEntryLines { get; }
+
     DbSet<StaffingStandard> StaffingStandards { get; }
 
     DbSet<WorkloadAssessment> WorkloadAssessments { get; }
@@ -503,6 +581,10 @@ public interface IApplicationDbContext
 
     /// <summary>The generic cross-module workflow platform's own definition, distinct from the HR-specific <see cref="WorkflowDefinitions"/> above -- see the ApplicationDbContext class doc for why both coexist.</summary>
     DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDefinition> PlatformWorkflowDefinitions { get; }
+
+    DbSet<Budget> Budgets { get; }
+
+    DbSet<BudgetLine> BudgetLines { get; }
 
     DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }
 

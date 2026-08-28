@@ -7,7 +7,7 @@ export const appRoutes: Route[] = [
     canActivate: [authGuard, permissionGuard],
     data: { permission: 'module:emr' },
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'patients' },
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       { path: 'dashboard', loadComponent: () => import('./dashboard/emr-dashboard.page').then((m) => m.EmrDashboardPage) },
       {
         path: 'open-encounters',
@@ -20,6 +20,28 @@ export const appRoutes: Route[] = [
       {
         path: 'critical-labs',
         loadComponent: () => import('./laboratory-results/critical-labs.page').then((m) => m.CriticalLabsPage),
+      },
+      {
+        path: 'ward-board',
+        loadComponent: () => import('./adt/inpatient-census.page').then((m) => m.InpatientCensusPage),
+      },
+      {
+        path: 'unsigned-notes',
+        loadComponent: () => import('./clinical-notes/unsigned-notes.page').then((m) => m.UnsignedNotesPage),
+      },
+      {
+        path: 'pending-consultations',
+        loadComponent: () =>
+          import('./consultations/pending-consultations.page').then((m) => m.PendingConsultationsPage),
+      },
+      {
+        path: 'draft-discharge-summaries',
+        loadComponent: () =>
+          import('./discharge-summaries/draft-discharge-summaries.page').then((m) => m.DraftDischargeSummariesPage),
+      },
+      {
+        path: 'medications-due',
+        loadComponent: () => import('./medication-administrations/due-medications.page').then((m) => m.DueMedicationsPage),
       },
       {
         path: 'pending-referrals',

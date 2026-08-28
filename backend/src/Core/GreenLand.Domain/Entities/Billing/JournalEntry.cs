@@ -172,7 +172,9 @@ public sealed class JournalEntry : AuditableEntity
                 line.ExchangeRate,
                 baseCurrencyDebitAmount: line.BaseCurrencyCreditAmount,
                 baseCurrencyCreditAmount: line.BaseCurrencyDebitAmount,
-                line.Description));
+                line.Description,
+                line.CostCenterId,
+                line.ProfitCenterId));
         }
 
         return reversal;

@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, input, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, ConfirmDialogService, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   MedicationAdministration,
   MedicationAdministrationService,
@@ -15,88 +14,208 @@ import { MedicationOrder } from '../../medication-orders/medication-order.models
 import { MedicationOrderService } from '../../medication-orders/medication-order.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
+interface MarRow {
+  key: string;
+  medicationName: string;
+  dose: string | null;
+  route: string | null;
+  cells: (MedicationAdministration | null)[];
+}
+
+function localDate(value: string): string {
+  const date = new Date(value);
+  const offsetMs = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 10);
+}
+
+function localTime(value: string): string {
+  const date = new Date(value);
+  return `${`${date.getHours()}`.padStart(2, '0')}:${`${date.getMinutes()}`.padStart(2, '0')}`;
+}
+
+/**
+ * Screen 28 -- the electronic medication administration record. Laid out the way a drug chart is
+ * read: one row per medication, one column per administration time, one cell per dose, for a
+ * single day at a time (spec §34).
+ *
+ * Nothing is marked given in one click: the cell opens the dose, and giving it is confirmed
+ * against the drug, dose, route and time, because a mis-click on a grid is a medication error
+ * (spec §34, §85). Not giving a dose always records a reason.
+ */
 @Component({
   selector: 'his-emr-mar-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent],
+  imports: [
+    InputTextModule,
+    ReactiveFormsModule,
+    FormsModule,
+    ButtonComponent,
+    InputComponent,
+    SlicePipe,
+    SelectModule,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <div class="mar-tab">
-      <section class="mar-tab__form">
-        <h2>Schedule Administration</h2>
-        @if (activeOrders().length === 0) {
-          <p class="mar-tab__empty">No active medication orders to schedule.</p>
-        } @else {
-          <form [formGroup]="scheduleForm" (ngSubmit)="schedule()">
-            <label class="mar-tab__field" for="mar-tab-order">
-              Medication Order
-              <p-select
-                inputId="mar-tab-order"
-                formControlName="medicationOrderId"
-                [options]="orderOptions()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select order..."
-              />
-            </label>
-            <label class="mar-tab__field">
-              Scheduled Time
-              <input pInputText type="datetime-local" formControlName="scheduledAt" />
-            </label>
-            <gl-button [loading]="acting()" [disabled]="scheduleForm.invalid" (pressed)="schedule()">Schedule</gl-button>
-          </form>
-        }
-      </section>
+      <his-emr-section heading="Medication administration record" [subtitle]="selectedDateLabel()">
+        <div section-actions class="mar-tab__day-controls">
+          <gl-button variant="secondary" (pressed)="shiftDay(-1)">Previous day</gl-button>
+          <input
+            class="mar-tab__date-input"
+            pInputText
+            type="date"
+            [ngModel]="selectedDate()"
+            (ngModelChange)="selectedDate.set($event)"
+          />
+          <gl-button variant="secondary" (pressed)="shiftDay(1)">Next day</gl-button>
+          @if (canWrite()) {
+            <gl-button variant="secondary" (pressed)="scheduleOpen.set(!scheduleOpen())">
+              {{ scheduleOpen() ? 'Cancel' : 'Schedule dose' }}
+            </gl-button>
+          }
+        </div>
 
-      <section>
-        <h2>Medication Administration Record</h2>
+        @if (scheduleOpen()) {
+          @if (activeOrders().length === 0) {
+            <p class="mar-tab__gap-notice">There are no active medication orders to schedule a dose against.</p>
+          } @else {
+            <form class="mar-tab__inline-form" [formGroup]="scheduleForm" (ngSubmit)="schedule()">
+              <label class="mar-tab__field" for="mar-tab-order">
+                Medication Order
+                <p-select
+                  inputId="mar-tab-order"
+                  formControlName="medicationOrderId"
+                  [options]="orderOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select order..."
+                />
+              </label>
+              <label class="mar-tab__field">
+                Scheduled Time
+                <input pInputText type="datetime-local" formControlName="scheduledAt" />
+              </label>
+              <gl-button [loading]="acting()" [disabled]="scheduleForm.invalid" (pressed)="schedule()">Schedule</gl-button>
+            </form>
+          }
+        }
+
         @if (loading()) {
-          <p>Loading...</p>
-        } @else if (administrations().length === 0) {
-          <p class="mar-tab__empty">No administrations recorded.</p>
+          <p class="mar-tab__meta">Loading the medication record…</p>
+        } @else if (rows().length === 0) {
+          <his-emr-empty
+            message="No doses scheduled for this day."
+            hint="Use the day controls to look at another date, or schedule a dose against an active order."
+          />
         } @else {
-          <p-table [value]="administrations()">
-            <ng-template #header>
-              <tr><th>Scheduled</th><th>Medication</th><th>Dose</th><th>Route</th><th>Status</th><th>Reason</th><th>Actions</th></tr>
-            </ng-template>
-            <ng-template #body let-administration>
-              <tr>
-                <td>{{ administration.scheduledAt | slice: 0 : 16 }}</td>
-                <td>{{ administration.medicationName }}</td>
-                <td>{{ administration.dose ?? '—' }}</td>
-                <td>{{ administration.route ?? '—' }}</td>
-                <td>{{ administration.status }}</td>
-                <td>{{ administration.notGivenReason ?? '—' }}</td>
-                <td>
-                  @if (administration.status === 'Scheduled') {
-                    <gl-button variant="secondary" (pressed)="recordGiven(administration)">Given</gl-button>
-                    <gl-button variant="danger" (pressed)="openNotGivenForm(administration)">Not Given</gl-button>
+          <div class="mar-tab__grid-scroll">
+            <table class="mar-tab__grid">
+              <thead>
+                <tr>
+                  <th class="mar-tab__grid-medication">Medication</th>
+                  @for (slot of timeSlots(); track slot) {
+                    <th class="mar-tab__grid-time">{{ slot }}</th>
                   }
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        }
-      </section>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of rows(); track row.key) {
+                  <tr>
+                    <th class="mar-tab__grid-medication" scope="row">
+                      <span class="mar-tab__name">{{ row.medicationName }}</span>
+                      <span class="mar-tab__meta">{{ row.dose || '—' }} · {{ row.route || '—' }}</span>
+                    </th>
+                    @for (cell of row.cells; track $index) {
+                      <td class="mar-tab__grid-cell">
+                        @if (cell) {
+                          <button
+                            type="button"
+                            class="mar-tab__dose"
+                            [class]="doseClass(cell)"
+                            [attr.aria-label]="row.medicationName + ' at ' + timeSlots()[$index] + ': ' + cell.status"
+                            (click)="selected.set(cell)"
+                          >
+                            {{ doseGlyph(cell) }}
+                          </button>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
 
-      @if (notGivenTarget(); as administration) {
-        <section class="mar-tab__inline-form">
-          <h3>Record Not Given — {{ administration.medicationName }}</h3>
-          <form [formGroup]="notGivenForm" (ngSubmit)="submitNotGiven(administration.id)">
-            <label class="mar-tab__field" for="mar-tab-not-given-status">
-              Status
-              <p-select inputId="mar-tab-not-given-status" formControlName="status" [options]="notGivenStatusOptions" />
-            </label>
-            <his-emr-clinical-lookup [source]="reasonSource" label="Reason" [required]="true"
-              [item]="reasonItem()" (itemChange)="reasonItem.set($event)" />
-            @if (!reasonItem()) {
-              <gl-input label="Reason (other — free text)" formControlName="reason" />
+          <p class="mar-tab__legend">
+            <span class="mar-tab__dose mar-tab__dose--due">●</span> due
+            <span class="mar-tab__dose mar-tab__dose--late">●</span> late
+            <span class="mar-tab__dose mar-tab__dose--given">✓</span> given
+            <span class="mar-tab__dose mar-tab__dose--not-given">✕</span> not given
+          </p>
+        }
+      </his-emr-section>
+
+      @if (selected(); as administration) {
+        <his-emr-section heading="Dose detail">
+          <gl-button section-actions variant="secondary" (pressed)="selected.set(null)">Close</gl-button>
+
+          <dl class="mar-tab__detail">
+            <div><dt>Medication</dt><dd>{{ administration.medicationName }}</dd></div>
+            <div><dt>Dose</dt><dd>{{ administration.dose || '—' }}</dd></div>
+            <div><dt>Route</dt><dd>{{ administration.route || '—' }}</dd></div>
+            <div><dt>Scheduled</dt><dd>{{ administration.scheduledAt | slice: 0 : 16 }}</dd></div>
+            <div><dt>Status</dt><dd><his-emr-status-badge [value]="administration.status" /></dd></div>
+            @if (administration.administeredAt) {
+              <div><dt>Administered</dt><dd>{{ administration.administeredAt | slice: 0 : 16 }}</dd></div>
             }
-            <gl-input label="Notes" formControlName="notes" />
-            <gl-button [loading]="acting()" [disabled]="!canSubmitNotGiven()" (pressed)="submitNotGiven(administration.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="notGivenTarget.set(null)">Close</gl-button>
-          </form>
-        </section>
+            @if (administration.notGivenReason) {
+              <div><dt>Reason not given</dt><dd>{{ administration.notGivenReason }}</dd></div>
+            }
+          </dl>
+
+          @if (administration.status === 'Scheduled' && canWrite()) {
+            <div class="mar-tab__actions">
+              <gl-button [loading]="acting()" (pressed)="confirmGiven(administration)">Record as given</gl-button>
+              <gl-button variant="danger" (pressed)="openNotGivenForm(administration)">Not given</gl-button>
+            </div>
+          }
+
+          @if (notGivenTarget()?.id === administration.id) {
+            <form class="mar-tab__inline-form" [formGroup]="notGivenForm" (ngSubmit)="submitNotGiven(administration.id)">
+              <label class="mar-tab__field" for="mar-tab-not-given-status">
+                Outcome
+                <p-select inputId="mar-tab-not-given-status" formControlName="status" [options]="notGivenStatusOptions" />
+              </label>
+              <his-emr-clinical-lookup
+                [source]="reasonSource"
+                label="Reason"
+                [required]="true"
+                [item]="reasonItem()"
+                (itemChange)="reasonItem.set($event)"
+              />
+              @if (!reasonItem()) {
+                <gl-input label="Reason (other — free text)" formControlName="reason" />
+              }
+              <gl-input label="Notes" formControlName="notes" />
+              <gl-button
+                variant="danger"
+                [loading]="acting()"
+                [disabled]="!canSubmitNotGiven()"
+                (pressed)="submitNotGiven(administration.id)"
+              >
+                Record outcome
+              </gl-button>
+              <gl-button variant="secondary" (pressed)="notGivenTarget.set(null)">Cancel</gl-button>
+            </form>
+          }
+        </his-emr-section>
       }
     </div>
   `,
@@ -104,16 +223,59 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 export class MarTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
 
+  /** Used in the give-dose confirmation so the identity check is on the dialog, not just the banner. */
+  readonly patientLabel = input<string>('this patient');
+
   private readonly marService = inject(MedicationAdministrationService);
   private readonly medicationService = inject(MedicationOrderService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly administrations = signal<MedicationAdministration[]>([]);
   protected readonly activeOrders = signal<MedicationOrder[]>([]);
   protected readonly loading = signal(false);
   protected readonly acting = signal(false);
+  protected readonly scheduleOpen = signal(false);
   protected readonly notGivenTarget = signal<MedicationAdministration | null>(null);
+  protected readonly selected = signal<MedicationAdministration | null>(null);
+  protected readonly selectedDate = signal(new Date().toISOString().slice(0, 10));
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:mar:write'));
+
+  protected readonly selectedDateLabel = computed(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return this.selectedDate() === today ? `${this.selectedDate()} (today)` : this.selectedDate();
+  });
+
+  private readonly dayAdministrations = computed(() =>
+    this.administrations().filter((administration) => localDate(administration.scheduledAt) === this.selectedDate()),
+  );
+
+  protected readonly timeSlots = computed(() =>
+    [...new Set(this.dayAdministrations().map((administration) => localTime(administration.scheduledAt)))].sort(),
+  );
+
+  protected readonly rows = computed<MarRow[]>(() => {
+    const slots = this.timeSlots();
+    const byMedication = new Map<string, MedicationAdministration[]>();
+
+    for (const administration of this.dayAdministrations()) {
+      const key = administration.medicationOrderId;
+      byMedication.set(key, [...(byMedication.get(key) ?? []), administration]);
+    }
+
+    return [...byMedication.entries()]
+      .map(([key, doses]) => ({
+        key,
+        medicationName: doses[0].medicationName,
+        dose: doses[0].dose,
+        route: doses[0].route,
+        cells: slots.map((slot) => doses.find((dose) => localTime(dose.scheduledAt) === slot) ?? null),
+      }))
+      .sort((a, b) => a.medicationName.localeCompare(b.medicationName));
+  });
 
   protected readonly notGivenStatusOptions = NOT_GIVEN_STATUS_OPTIONS;
   protected readonly reasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-not-administered' };
@@ -144,6 +306,35 @@ export class MarTabComponent implements OnInit {
     });
   }
 
+  protected shiftDay(days: number): void {
+    const date = new Date(`${this.selectedDate()}T00:00:00`);
+    date.setDate(date.getDate() + days);
+    this.selectedDate.set(date.toISOString().slice(0, 10));
+    this.selected.set(null);
+  }
+
+  protected doseClass(administration: MedicationAdministration): string {
+    switch (administration.status) {
+      case 'Given':
+        return 'mar-tab__dose--given';
+      case 'Scheduled':
+        return new Date(administration.scheduledAt).getTime() < Date.now() ? 'mar-tab__dose--late' : 'mar-tab__dose--due';
+      default:
+        return 'mar-tab__dose--not-given';
+    }
+  }
+
+  protected doseGlyph(administration: MedicationAdministration): string {
+    switch (administration.status) {
+      case 'Given':
+        return '✓';
+      case 'Scheduled':
+        return '●';
+      default:
+        return '✕';
+    }
+  }
+
   protected schedule(): void {
     const value = this.scheduleForm.getRawValue();
 
@@ -155,26 +346,46 @@ export class MarTabComponent implements OnInit {
 
     this.marService.schedule(value.medicationOrderId, new Date(value.scheduledAt).toISOString()).subscribe({
       next: () => {
-        this.toastService.success('Administration scheduled.');
+        this.toastService.success('Dose scheduled.');
         this.scheduleForm.reset({ medicationOrderId: null, scheduledAt: '' });
         this.acting.set(false);
+        this.scheduleOpen.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to schedule administration.');
+        this.toastService.error('Failed to schedule the dose. Nothing was saved.');
         this.acting.set(false);
       },
     });
   }
 
-  protected recordGiven(administration: MedicationAdministration): void {
-    this.marService.recordGiven(administration.id, null).subscribe({
-      next: () => {
-        this.toastService.success('Administration recorded as given.');
-        this.load();
-      },
-      error: () => this.toastService.error('Failed to record administration.'),
-    });
+  protected confirmGiven(administration: MedicationAdministration): void {
+    this.confirmDialogService
+      .confirm({
+        title: 'Record this dose as given?',
+        message: `${administration.medicationName} ${administration.dose ?? ''} ${administration.route ?? ''}, scheduled ${administration.scheduledAt.slice(11, 16)}, for ${this.patientLabel()}.`,
+        confirmLabel: 'Record as given',
+      })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.acting.set(true);
+
+        this.marService.recordGiven(administration.id, null).subscribe({
+          next: () => {
+            this.toastService.success('Dose recorded as given.');
+            this.acting.set(false);
+            this.selected.set(null);
+            this.load();
+          },
+          error: () => {
+            this.toastService.error('Failed to record the dose. Nothing was saved — check the MAR before re-trying.');
+            this.acting.set(false);
+          },
+        });
+      });
   }
 
   protected openNotGivenForm(administration: MedicationAdministration): void {
@@ -199,13 +410,14 @@ export class MarTabComponent implements OnInit {
 
     this.marService.recordNotGiven(id, value.status, item ? null : value.reason, item?.id ?? null, value.notes || null).subscribe({
       next: () => {
-        this.toastService.success('Administration outcome recorded.');
+        this.toastService.success('Dose outcome recorded.');
         this.notGivenTarget.set(null);
+        this.selected.set(null);
         this.acting.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to record administration outcome.');
+        this.toastService.error('Failed to record the outcome. Nothing was saved.');
         this.acting.set(false);
       },
     });
@@ -220,7 +432,7 @@ export class MarTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the MAR.');
+        this.toastService.error('Failed to load the medication administration record.');
         this.loading.set(false);
       },
     });

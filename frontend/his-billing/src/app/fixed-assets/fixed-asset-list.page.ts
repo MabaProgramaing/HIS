@@ -1,0 +1,388 @@
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { Account } from '../accounts/account.models';
+import { AccountService } from '../accounts/account.service';
+import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
+import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { BillingNavComponent } from '../shared/billing-nav.component';
+import { DepreciationEntry, FixedAsset } from './fixed-asset.models';
+import { FixedAssetService } from './fixed-asset.service';
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+@Component({
+  selector: 'his-billing-fixed-asset-list-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AppShellLayoutComponent,
+    DecimalPipe,
+    FormsModule,
+    ReactiveFormsModule,
+    BillingNavComponent,
+    ButtonModule,
+    CardModule,
+    InputTextModule,
+    SelectModule,
+    TableModule,
+    TagModule,
+  ],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-billing-nav />
+      </div>
+
+      <div class="fa-page">
+        <header class="fa-page__header">
+          <div>
+            <h1>Fixed Assets</h1>
+            <p class="fa-page__subtitle">Registering an asset posts nothing -- acquisition is assumed already recorded elsewhere. <strong>Run Depreciation</strong> posts Dr Depreciation Expense / Cr Accumulated Depreciation each period; <strong>Dispose</strong> writes the asset off the books entirely (spec §36-38).</p>
+          </div>
+        </header>
+
+        <p-card header="New Fixed Asset">
+          <form [formGroup]="createForm" (ngSubmit)="createAsset()" class="fa-page__form">
+            <div class="fa-page__row">
+              <label class="fa-page__field">
+                Code <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="code" placeholder="FA1" />
+              </label>
+              <label class="fa-page__field">
+                Name <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" />
+              </label>
+              <label class="fa-page__field">
+                Serial Number
+                <input pInputText formControlName="serialNumber" />
+              </label>
+              <label class="fa-page__field">
+                Asset Account <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="assetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                </p-select>
+              </label>
+              <label class="fa-page__field">
+                Accumulated Depreciation Account <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="accumulatedDepreciationAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                </p-select>
+              </label>
+              <label class="fa-page__field">
+                Depreciation Expense Account <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="depreciationExpenseAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                </p-select>
+              </label>
+              <label class="fa-page__field">
+                Acquisition Date <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="acquisitionDate" placeholder="YYYY-MM-DD" />
+              </label>
+              <label class="fa-page__field">
+                Acquisition Cost <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText type="number" min="0.01" step="0.01" formControlName="acquisitionCost" />
+              </label>
+              <label class="fa-page__field">
+                Residual Value <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText type="number" min="0" step="0.01" formControlName="residualValue" />
+              </label>
+              <label class="fa-page__field">
+                Useful Life (months) <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText type="number" min="1" step="1" formControlName="usefulLifeMonths" />
+              </label>
+              <label class="fa-page__field">
+                Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="depreciationStartDate" placeholder="YYYY-MM-DD" />
+              </label>
+            </div>
+            <div class="fa-page__form-actions">
+              <span></span>
+              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Asset" />
+            </div>
+          </form>
+        </p-card>
+
+        <p-card header="Fixed Assets">
+          <div class="fa-page__toolbar">
+            <label class="fa-page__field fa-page__toolbar-field">
+              Loss on Disposal Account (used when disposing an asset below)
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="lossOnDisposalAccountId()" (ngModelChange)="lossOnDisposalAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+                <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+              </p-select>
+            </label>
+          </div>
+          @if (assets().length === 0) {
+            <div class="fa-page__empty">
+              <span class="billing-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+              <p class="billing-empty__title">No fixed assets yet</p>
+              <p class="billing-empty__subtitle">Register one using the form above.</p>
+            </div>
+          } @else {
+            <p-table [value]="assets()" [loading]="loading()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedAsset" (onRowSelect)="onSelectAsset($event.data)">
+              <ng-template #header>
+                <tr>
+                  <th>Code</th>
+                  <th>Name</th>
+                  <th>Cost</th>
+                  <th>Monthly Dep.</th>
+                  <th>Accum. Dep.</th>
+                  <th>Net Book Value</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-asset>
+                <tr [pSelectableRow]="asset">
+                  <td class="fa-page__code">{{ asset.code }}</td>
+                  <td>{{ asset.name }}</td>
+                  <td class="fa-page__amount-col">{{ asset.acquisitionCost | number: '1.2-2' }}</td>
+                  <td class="fa-page__amount-col">{{ asset.monthlyDepreciationAmount | number: '1.2-2' }}</td>
+                  <td class="fa-page__amount-col">{{ asset.accumulatedDepreciation | number: '1.2-2' }}</td>
+                  <td class="fa-page__amount-col">{{ asset.netBookValue | number: '1.2-2' }}</td>
+                  <td><p-tag [severity]="asset.status === 'Active' ? 'success' : 'danger'" [value]="asset.status" /></td>
+                  <td class="fa-page__actions">
+                    @if (asset.status === 'Active') {
+                      <p-button severity="secondary" [text]="true" label="Run Depreciation" (onClick)="runDepreciation(asset)" />
+                      <p-button severity="danger" [text]="true" label="Dispose" (onClick)="dispose(asset)" />
+                    }
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </p-card>
+
+        @if (selectedAsset() !== null) {
+          <p-card [header]="'Depreciation Ledger -- ' + selectedAsset()!.code">
+            @if (depreciationEntries().length === 0) {
+              <div class="fa-page__empty">
+                <p class="billing-empty__subtitle">No depreciation has been run yet for this asset.</p>
+              </div>
+            } @else {
+              <p-table [value]="depreciationEntries()" dataKey="id" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Period Ending</th>
+                    <th>Amount</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-entry>
+                  <tr>
+                    <td>{{ entry.periodEndDate }}</td>
+                    <td class="fa-page__amount-col">{{ entry.amount | number: '1.2-2' }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+        }
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './fixed-asset-list.page.scss',
+})
+export class FixedAssetListPage {
+  private readonly fixedAssetService = inject(FixedAssetService);
+  private readonly accountService = inject(AccountService);
+  private readonly fiscalYearService = inject(FiscalYearService);
+  private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly assets = signal<FixedAsset[]>([]);
+  protected readonly accounts = signal<Account[]>([]);
+  protected readonly fiscalYears = signal<FiscalYear[]>([]);
+  protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
+  protected readonly selectedAsset = signal<FixedAsset | null>(null);
+  protected readonly depreciationEntries = signal<DepreciationEntry[]>([]);
+  protected readonly loading = signal(false);
+  protected readonly creating = signal(false);
+  protected readonly lossOnDisposalAccountId = signal<string | null>(null);
+
+  protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+
+  protected readonly createForm = this.formBuilder.nonNullable.group({
+    code: ['', Validators.required],
+    name: ['', Validators.required],
+    serialNumber: [''],
+    assetAccountId: [null as string | null, Validators.required],
+    accumulatedDepreciationAccountId: [null as string | null, Validators.required],
+    depreciationExpenseAccountId: [null as string | null, Validators.required],
+    acquisitionDate: [today(), Validators.required],
+    acquisitionCost: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    residualValue: [null as number | null, [Validators.required, Validators.min(0)]],
+    usefulLifeMonths: [null as number | null, [Validators.required, Validators.min(1)]],
+    depreciationStartDate: [today(), Validators.required],
+  });
+
+  constructor() {
+    this.loadAssets();
+    this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
+    this.fiscalYearService.list().subscribe((years) => {
+      this.fiscalYears.set(years);
+      if (years.length > 0) {
+        this.fiscalYearService.listPeriods(years[0].id).subscribe((periods) => this.fiscalPeriods.set(periods));
+      }
+    });
+  }
+
+  protected accountLabel(account: Account | undefined): string {
+    return account ? `${account.code} -- ${account.name}` : '';
+  }
+
+  protected onSelectAsset(asset: FixedAsset | FixedAsset[] | undefined): void {
+    if (!asset || Array.isArray(asset)) {
+      return;
+    }
+
+    this.selectedAsset.set(asset);
+    this.fixedAssetService.listDepreciationEntries(asset.id).subscribe((entries) => this.depreciationEntries.set(entries));
+  }
+
+  protected createAsset(): void {
+    if (this.createForm.invalid) {
+      return;
+    }
+
+    const value = this.createForm.getRawValue();
+
+    if (
+      value.assetAccountId === null ||
+      value.accumulatedDepreciationAccountId === null ||
+      value.depreciationExpenseAccountId === null ||
+      value.acquisitionCost === null ||
+      value.residualValue === null ||
+      value.usefulLifeMonths === null
+    ) {
+      return;
+    }
+
+    this.creating.set(true);
+
+    this.fixedAssetService
+      .create(
+        {
+          code: value.code,
+          name: value.name,
+          serialNumber: value.serialNumber || null,
+          assetAccountId: value.assetAccountId,
+          accumulatedDepreciationAccountId: value.accumulatedDepreciationAccountId,
+          depreciationExpenseAccountId: value.depreciationExpenseAccountId,
+          acquisitionDate: value.acquisitionDate,
+          acquisitionCost: value.acquisitionCost,
+          residualValue: value.residualValue,
+          usefulLifeMonths: value.usefulLifeMonths,
+          depreciationStartDate: value.depreciationStartDate,
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Fixed asset created.');
+          this.createForm.reset({
+            code: '',
+            name: '',
+            serialNumber: '',
+            assetAccountId: null,
+            accumulatedDepreciationAccountId: null,
+            depreciationExpenseAccountId: null,
+            acquisitionDate: today(),
+            acquisitionCost: null,
+            residualValue: null,
+            usefulLifeMonths: null,
+            depreciationStartDate: today(),
+          });
+          this.creating.set(false);
+          this.loadAssets();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to create fixed asset.');
+          this.creating.set(false);
+        },
+      });
+  }
+
+  protected runDepreciation(asset: FixedAsset): void {
+    const fiscalPeriodId = this.fiscalPeriods()[0]?.id;
+
+    if (!fiscalPeriodId) {
+      this.toastService.error('No fiscal period available.');
+      return;
+    }
+
+    this.fixedAssetService.runDepreciation(asset.id, { fiscalPeriodId, periodEndDate: today() }, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Depreciation posted.');
+        this.loadAssets();
+        if (this.selectedAsset()?.id === asset.id) {
+          this.fixedAssetService.listDepreciationEntries(asset.id).subscribe((entries) => this.depreciationEntries.set(entries));
+        }
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to run depreciation.'),
+    });
+  }
+
+  protected async dispose(asset: FixedAsset): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Dispose asset',
+      message: `Write off "${asset.code} -- ${asset.name}"? This posts a final journal entry and cannot be undone.`,
+      confirmLabel: 'Dispose Asset',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    const fiscalPeriodId = this.fiscalPeriods()[0]?.id;
+    const lossOnDisposalAccountId = this.lossOnDisposalAccountId();
+
+    if (!fiscalPeriodId) {
+      this.toastService.error('No fiscal period available.');
+      return;
+    }
+
+    if (!lossOnDisposalAccountId) {
+      this.toastService.error('Select a Loss on Disposal account first.');
+      return;
+    }
+
+    this.fixedAssetService
+      .dispose(asset.id, { fiscalPeriodId, disposalDate: today(), lossOnDisposalAccountId, description: null }, crypto.randomUUID())
+      .subscribe({
+        next: () => {
+          this.toastService.success('Asset disposed.');
+          this.loadAssets();
+        },
+        error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to dispose asset.'),
+      });
+  }
+
+  private loadAssets(): void {
+    this.loading.set(true);
+
+    this.fixedAssetService.list().subscribe({
+      next: (assets) => {
+        this.assets.set(assets);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to load fixed assets.');
+        this.loading.set(false);
+      },
+    });
+  }
+}

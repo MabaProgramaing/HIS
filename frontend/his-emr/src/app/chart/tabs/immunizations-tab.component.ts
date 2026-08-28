@@ -1,23 +1,54 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { Immunization, ImmunizationService } from '../../immunizations/immunization.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 @Component({
   selector: 'his-emr-immunizations-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, InputNumberModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, TableModule, ClinicalLookupComponent],
+  imports: [InputTextModule, InputNumberModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="immunizations-tab">
-      <section class="immunizations-tab__form">
-        <h2>Record Immunization</h2>
-        <form [formGroup]="form" (ngSubmit)="record()">
+      @if (dueImmunizations().length > 0) {
+        <his-emr-section heading="Next dose due" [count]="dueImmunizations().length">
+          <p-table [value]="dueImmunizations()" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>Vaccine</th>
+                <th>Last dose</th>
+                <th>Dose #</th>
+                <th>Due</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-immunization>
+              <tr class="gl-row--warning">
+                <td class="immunizations-tab__name">{{ immunization.vaccineName }}</td>
+                <td>{{ immunization.administeredAt | slice: 0 : 10 }}</td>
+                <td class="gl-numeric">{{ immunization.doseNumber ?? '—' }}</td>
+                <td>{{ immunization.nextDoseDueOn }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </his-emr-section>
+      }
+
+      <his-emr-section heading="Immunization history" [count]="loading() ? null : immunizations().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Record immunization' }}
+          </gl-button>
+        }
+
+        @if (formOpen()) {
+        <form class="immunizations-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
           <his-emr-clinical-lookup [source]="vaccineSource" label="Vaccine" [required]="true"
             [item]="vaccineItem()" (itemChange)="vaccineItem.set($event)" />
           @if (!vaccineItem()) {
@@ -47,31 +78,48 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 
           <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Immunization</gl-button>
         </form>
-      </section>
+        }
 
-      <section>
-        <h2>Immunization History</h2>
         @if (loading()) {
-          <p>Loading...</p>
+          <p class="immunizations-tab__meta">Loading immunizations…</p>
         } @else if (immunizations().length === 0) {
-          <p class="immunizations-tab__empty">No immunizations recorded.</p>
+          <his-emr-empty
+            message="No immunizations recorded."
+            hint="An empty record is not evidence the patient is unvaccinated — ask and record what they have had."
+            [actionLabel]="canWrite() && !formOpen() ? 'Record immunization' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="immunizations()">
+          <p-table [value]="immunizations()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Vaccine</th><th>Dose #</th><th>Batch</th><th>Next Due</th></tr>
+              <tr>
+                <th>Date</th>
+                <th>Vaccine</th>
+                <th>Dose #</th>
+                <th>Dose</th>
+                <th>Route</th>
+                <th>Site</th>
+                <th>Manufacturer</th>
+                <th>Batch</th>
+                <th>Next due</th>
+              </tr>
             </ng-template>
             <ng-template #body let-immunization>
               <tr>
                 <td>{{ immunization.administeredAt | slice: 0 : 10 }}</td>
-                <td>{{ immunization.vaccineName }}</td>
-                <td>{{ immunization.doseNumber ?? '—' }}</td>
-                <td>{{ immunization.batchNumber ?? '—' }}</td>
+                <td class="immunizations-tab__name">{{ immunization.vaccineName }}</td>
+                <td class="gl-numeric">{{ immunization.doseNumber ?? '—' }}</td>
+                <td>{{ immunization.dose ?? '—' }}</td>
+                <td>{{ immunization.route ?? '—' }}</td>
+                <td>{{ immunization.site ?? '—' }}</td>
+                <td>{{ immunization.manufacturer ?? '—' }}</td>
+                <td class="immunizations-tab__code">{{ immunization.batchNumber ?? '—' }}</td>
                 <td>{{ immunization.nextDoseDueOn ?? '—' }}</td>
               </tr>
             </ng-template>
           </p-table>
         }
-      </section>
+      </his-emr-section>
     </div>
   `,
 })
@@ -80,10 +128,21 @@ export class ImmunizationsTabComponent implements OnInit {
 
   private readonly immunizationService = inject(ImmunizationService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly immunizations = signal<Immunization[]>([]);
   protected readonly loading = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:immunizations:write'));
+
+  protected readonly dueImmunizations = computed(() =>
+    this.immunizations().filter(
+      (immunization) => immunization.nextDoseDueOn !== null && immunization.nextDoseDueOn <= this.today,
+    ),
+  );
+
+  private readonly today = new Date().toISOString().slice(0, 10);
   protected readonly recording = signal(false);
 
   protected readonly vaccineSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'vaccine' };

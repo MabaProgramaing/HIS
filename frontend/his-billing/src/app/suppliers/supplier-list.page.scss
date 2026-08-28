@@ -1,0 +1,82 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.supp-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.supp-page__header {
+  @include page.page-header;
+}
+
+.supp-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.supp-page__grid {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) 1fr;
+  gap: var(--gl-space-6);
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.supp-page__card-title {
+  @include layout.card-title;
+}
+
+.supp-page__card-header {
+  @include layout.card-header;
+}
+
+.supp-page__toggle {
+  @include layout.toggle-label;
+}
+
+.supp-page__empty {
+  @include page.empty-state;
+}
+
+.supp-page__form {
+  @include layout.form-stack;
+}
+
+.supp-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input {
+    width: 100%;
+  }
+}
+
+.supp-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.supp-page__form-actions {
+  @include layout.form-actions;
+}
+
+.supp-page__actions-col {
+  @include layout.actions-col;
+}
+
+.supp-page__code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}

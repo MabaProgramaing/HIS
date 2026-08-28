@@ -12,6 +12,7 @@ public sealed record EncounterDto(
     string Facility,
     string? Department,
     Guid? ProviderId,
+    string? ProviderName,
     string? Location,
     string? Disposition,
     string? DispositionNotes,

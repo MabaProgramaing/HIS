@@ -51,6 +51,19 @@ export interface UpdateDischargeSummaryContent {
   warningSigns: string | null;
 }
 
+/** A discharge summary started but not finalised, on the cross-patient worklist (spec §58). */
+export interface DraftDischargeSummaryWorklistItem {
+  id: string;
+  patientId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  mrn: string;
+  finalDiagnosis: string | null;
+  preparedBy: string;
+  preparedByName: string | null;
+  preparedAt: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class DischargeSummaryService {
   private readonly apiClient = inject(ApiClient);
@@ -65,6 +78,10 @@ export class DischargeSummaryService {
 
   finalize(id: string): Observable<void> {
     return this.apiClient.put<void>(`/emr/discharge-summaries/${id}/finalize`, {});
+  }
+
+  getDraftWorklist(): Observable<DraftDischargeSummaryWorklistItem[]> {
+    return this.apiClient.get<DraftDischargeSummaryWorklistItem[]>('/emr/discharge-summaries/draft-worklist');
   }
 
   listForPatient(patientId: string): Observable<DischargeSummary[]> {

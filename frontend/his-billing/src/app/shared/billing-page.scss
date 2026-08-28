@@ -1,0 +1,95 @@
+// Shared visual language for every Billing screen, mirroring his-inventory's shared/inventory-page.scss.
+// Imported with `@use '../shared/billing-page' as page;` and applied via `@include page.shell;` on
+// each page's root wrapper class. Scoped to this app only -- @greenland/his-shared is unaffected.
+
+@mixin shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+  max-width: 96rem;
+  margin: 0 auto;
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+@mixin page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-4);
+  flex-wrap: wrap;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-2xl);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+}
+
+@mixin page-subtitle {
+  margin: calc(var(--gl-space-1) * -1) 0 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+@mixin empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-12) var(--gl-space-6);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+
+  .billing-empty__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: var(--gl-radius-full);
+    background: var(--gl-color-surface);
+    font-size: 1.5rem;
+    color: var(--gl-color-text-muted);
+  }
+
+  .billing-empty__title {
+    margin: 0;
+    font-size: var(--gl-font-size-lg);
+    font-weight: 700;
+    color: var(--gl-color-text);
+  }
+
+  .billing-empty__subtitle {
+    margin: 0;
+    font-size: var(--gl-font-size-sm);
+    max-width: 28rem;
+  }
+}
+
+// Sticky, subtly-elevated table header shared by every p-table on these pages, matching
+// his-inventory's .inventory-table convention.
+.billing-table {
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--gl-color-surface);
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid var(--gl-color-border);
+  }
+
+  tbody tr {
+    transition: background-color 0.12s ease;
+  }
+
+  tbody tr:hover {
+    background: var(--gl-color-surface);
+  }
+}

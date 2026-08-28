@@ -1,21 +1,29 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { PatientDevice, PatientDeviceService } from '../../patient-devices/patient-device.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 @Component({
   selector: 'his-emr-devices-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="devices-tab">
-      <section class="devices-tab__form">
-        <h2>Record Device / Implant</h2>
-        <form [formGroup]="form" (ngSubmit)="record()">
+      <his-emr-section heading="Devices in place" [count]="loading() ? null : implantedDevices().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Record device' }}
+          </gl-button>
+        }
+
+        @if (formOpen()) {
+        <form class="devices-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
           <his-emr-clinical-lookup [source]="deviceTypeSource" label="Device Type" [required]="true"
             [item]="deviceTypeItem()" (itemChange)="deviceTypeItem.set($event)" />
           @if (!deviceTypeItem()) {
@@ -36,50 +44,88 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 
           <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Device</gl-button>
         </form>
-      </section>
+        }
 
-      <section>
-        <h2>Devices &amp; Implants</h2>
         @if (loading()) {
-          <p>Loading...</p>
-        } @else if (devices().length === 0) {
-          <p class="devices-tab__empty">No devices recorded.</p>
+          <p class="devices-tab__meta">Loading devices…</p>
+        } @else if (implantedDevices().length === 0) {
+          <his-emr-empty
+            message="No devices or implants currently in place."
+            hint="Manufacturer, model, serial and lot are what make a device traceable in a recall."
+            [actionLabel]="canWrite() && !formOpen() ? 'Record device' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="devices()">
+          <p-table [value]="implantedDevices()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Type</th><th>Serial / Lot</th><th>Implanted</th><th>Location</th><th>Removed</th><th>Actions</th></tr>
+              <tr>
+                <th>Device</th>
+                <th>Manufacturer</th>
+                <th>Model</th>
+                <th>Serial</th>
+                <th>Lot</th>
+                <th>Implanted</th>
+                <th>Site</th>
+                <th class="devices-tab__actions-col">Actions</th>
+              </tr>
             </ng-template>
             <ng-template #body let-device>
               <tr>
-                <td>{{ device.deviceTypeName }}</td>
-                <td>{{ device.serialNumber ?? '—' }} / {{ device.lotNumber ?? '—' }}</td>
+                <td class="devices-tab__name">{{ device.deviceTypeName }}</td>
+                <td>{{ device.manufacturer ?? '—' }}</td>
+                <td>{{ device.model ?? '—' }}</td>
+                <td class="devices-tab__code">{{ device.serialNumber ?? '—' }}</td>
+                <td class="devices-tab__code">{{ device.lotNumber ?? '—' }}</td>
                 <td>{{ device.implantedOn }}</td>
                 <td>{{ device.implantLocation ?? '—' }}</td>
-                <td>{{ device.removedOn ?? '—' }}</td>
-                <td>
-                  @if (!device.removedOn) {
-                    <gl-button variant="secondary" (pressed)="openRemovalForm(device)">Record Removal</gl-button>
+                <td class="devices-tab__actions-col">
+                  @if (canWrite()) {
+                    <gl-button variant="secondary" (pressed)="openRemovalForm(device)">Record removal</gl-button>
                   }
                 </td>
               </tr>
             </ng-template>
           </p-table>
         }
-      </section>
+      </his-emr-section>
+
+      @if (removedDevices().length > 0) {
+        <his-emr-section heading="Removed devices" [count]="removedDevices().length">
+          <p-table [value]="removedDevices()" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>Device</th>
+                <th>Serial</th>
+                <th>Implanted</th>
+                <th>Removed</th>
+                <th>Site</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-device>
+              <tr class="gl-row--inactive">
+                <td>{{ device.deviceTypeName }}</td>
+                <td class="devices-tab__code">{{ device.serialNumber ?? '—' }}</td>
+                <td>{{ device.implantedOn }}</td>
+                <td>{{ device.removedOn }}</td>
+                <td>{{ device.implantLocation ?? '—' }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </his-emr-section>
+      }
 
       @if (removalTarget(); as device) {
-        <section class="devices-tab__inline-form">
-          <h3>Record Removal — {{ device.deviceTypeName }}</h3>
-          <form [formGroup]="removalForm" (ngSubmit)="submitRemoval(device.id)">
+        <his-emr-section [heading]="'Record removal — ' + device.deviceTypeName">
+          <form class="devices-tab__inline-form" [formGroup]="removalForm" (ngSubmit)="submitRemoval(device.id)">
             <label class="devices-tab__field">
               Removed On
               <input pInputText type="date" formControlName="removedOn" />
             </label>
             <gl-input label="Reason" formControlName="reason" />
             <gl-button [loading]="recording()" [disabled]="removalForm.invalid" (pressed)="submitRemoval(device.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="removalTarget.set(null)">Close</gl-button>
+            <gl-button variant="secondary" (pressed)="removalTarget.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
     </div>
   `,
@@ -89,10 +135,16 @@ export class DevicesTabComponent implements OnInit {
 
   private readonly deviceService = inject(PatientDeviceService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly devices = signal<PatientDevice[]>([]);
   protected readonly loading = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:devices:write'));
+
+  protected readonly implantedDevices = computed(() => this.devices().filter((device) => !device.removedOn));
+  protected readonly removedDevices = computed(() => this.devices().filter((device) => device.removedOn));
   protected readonly recording = signal(false);
   protected readonly removalTarget = signal<PatientDevice | null>(null);
 

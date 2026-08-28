@@ -1,0 +1,37 @@
+using GreenLand.Domain.Entities.Billing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace GreenLand.Persistence.Configurations.Billing;
+
+public sealed class SalesInvoiceConfiguration : IEntityTypeConfiguration<SalesInvoice>
+{
+    public void Configure(EntityTypeBuilder<SalesInvoice> builder)
+    {
+        builder.ToTable("SalesInvoices", "billing");
+
+        builder.HasKey(i => i.Id);
+
+        builder.Property(i => i.Number).HasMaxLength(64).IsRequired();
+        builder.Property(i => i.InvoiceDate).IsRequired();
+        builder.Property(i => i.Description).HasMaxLength(1000);
+        builder.Property(i => i.Amount).HasPrecision(18, 4).IsRequired();
+        builder.Property(i => i.AmountPaid).HasPrecision(18, 4).IsRequired();
+        builder.Property(i => i.AmountCredited).HasPrecision(18, 4).IsRequired();
+        builder.Property(i => i.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
+        builder.Ignore(i => i.Balance);
+
+        builder.Property(i => i.CreatedAt).IsRequired();
+        builder.Property(i => i.RowVersion).IsConcurrencyToken();
+
+        builder.HasOne<Customer>().WithMany().HasForeignKey(i => i.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany().HasForeignKey(i => i.ReceivableAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany().HasForeignKey(i => i.RevenueAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Salesperson>().WithMany().HasForeignKey(i => i.SalespersonId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(i => i.Number).IsUnique();
+        builder.HasIndex(i => i.CustomerId);
+        builder.HasIndex(i => i.FiscalPeriodId);
+        builder.HasIndex(i => i.SalespersonId);
+    }
+}

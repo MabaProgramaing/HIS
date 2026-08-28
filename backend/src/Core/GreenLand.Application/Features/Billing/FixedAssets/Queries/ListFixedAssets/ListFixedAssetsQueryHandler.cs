@@ -1,0 +1,48 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.FixedAssets.DTOs;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Billing.FixedAssets.Queries.ListFixedAssets;
+
+/// <summary>Accumulated depreciation and net book value are both derived by summing each asset's
+/// own <c>DepreciationEntry</c> ledger, never stored -- materialized then aggregated in memory
+/// rather than a GroupBy translated to SQL, the same reasoning behind every other reporting
+/// handler's pattern this session.</summary>
+public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<ListFixedAssetsQuery, Result<IReadOnlyList<FixedAssetDto>>>
+{
+    public async Task<Result<IReadOnlyList<FixedAssetDto>>> Handle(ListFixedAssetsQuery request, CancellationToken cancellationToken)
+    {
+        var assets = await dbContext.FixedAssets.AsNoTracking().OrderBy(a => a.Code).ToListAsync(cancellationToken);
+
+        var accountIds = assets.SelectMany(a => new[] { a.AssetAccountId, a.AccumulatedDepreciationAccountId, a.DepreciationExpenseAccountId }).Distinct().ToList();
+        var accountsById = await dbContext.Accounts.AsNoTracking()
+            .Where(a => accountIds.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, a => a.Code, cancellationToken);
+
+        var assetIds = assets.Select(a => a.Id).ToList();
+        var entries = await dbContext.DepreciationEntries.AsNoTracking()
+            .Where(e => assetIds.Contains(e.FixedAssetId))
+            .Select(e => new { e.FixedAssetId, e.Amount })
+            .ToListAsync(cancellationToken);
+
+        var accumulatedByAsset = entries.GroupBy(e => e.FixedAssetId).ToDictionary(g => g.Key, g => g.Sum(e => e.Amount));
+
+        var dtos = assets.Select(a =>
+        {
+            var accumulated = accumulatedByAsset.GetValueOrDefault(a.Id);
+            return new FixedAssetDto(
+                a.Id, a.Code, a.Name, a.SerialNumber,
+                a.AssetAccountId, accountsById[a.AssetAccountId],
+                a.AccumulatedDepreciationAccountId, accountsById[a.AccumulatedDepreciationAccountId],
+                a.DepreciationExpenseAccountId, accountsById[a.DepreciationExpenseAccountId],
+                a.AcquisitionDate, a.AcquisitionCost, a.ResidualValue, a.UsefulLifeMonths,
+                a.DepreciationMethod.ToString(), a.DepreciationStartDate, a.Status.ToString(),
+                a.MonthlyDepreciationAmount, accumulated, a.AcquisitionCost - accumulated);
+        }).ToList();
+
+        return Result.Success<IReadOnlyList<FixedAssetDto>>(dtos);
+    }
+}

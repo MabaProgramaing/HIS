@@ -1,0 +1,78 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.bud-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.bud-page__header {
+  @include page.page-header;
+}
+
+.bud-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.bud-page__empty {
+  @include page.empty-state;
+}
+
+.bud-page__form {
+  @include layout.form-stack;
+}
+
+.bud-page__row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--gl-space-3);
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bud-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  input,
+  p-select {
+    width: 100%;
+  }
+}
+
+.bud-page__required {
+  color: var(--gl-color-danger);
+  margin-left: 0.15em;
+}
+
+.bud-page__form-actions {
+  @include layout.form-actions;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.bud-page__code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.bud-page__amount-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bud-page__over {
+  color: var(--gl-color-danger);
+  font-weight: 600;
+}

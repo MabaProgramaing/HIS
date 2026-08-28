@@ -1,6 +1,7 @@
 using System.Reflection;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Integration;
@@ -48,7 +49,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
 
-    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<GreenLand.Domain.Entities.Inventory.Supplier> Suppliers => Set<GreenLand.Domain.Entities.Inventory.Supplier>();
 
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
 
@@ -182,7 +183,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<OrgUnit> OrgUnits => Set<OrgUnit>();
 
-    public DbSet<CostCenter> CostCenters => Set<CostCenter>();
+    public DbSet<GreenLand.Domain.Entities.Hr.CostCenter> CostCenters => Set<GreenLand.Domain.Entities.Hr.CostCenter>();
 
     public DbSet<JobFamily> JobFamilies => Set<JobFamily>();
 
@@ -420,6 +421,76 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<SafetyIncident> SafetyIncidents => Set<SafetyIncident>();
 
+    public DbSet<Account> Accounts => Set<Account>();
+
+    public DbSet<Currency> Currencies => Set<Currency>();
+
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
+
+    public DbSet<GreenLand.Domain.Entities.Billing.CostCenter> BillingCostCenters => Set<GreenLand.Domain.Entities.Billing.CostCenter>();
+
+    public DbSet<ProfitCenter> ProfitCenters => Set<ProfitCenter>();
+
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
+
+    public DbSet<CustomerCreditNote> CustomerCreditNotes => Set<CustomerCreditNote>();
+
+    public DbSet<GreenLand.Domain.Entities.Billing.Supplier> BillingSuppliers => Set<GreenLand.Domain.Entities.Billing.Supplier>();
+
+    public DbSet<PurchaseInvoice> PurchaseInvoices => Set<PurchaseInvoice>();
+
+    public DbSet<SupplierDebitNote> SupplierDebitNotes => Set<SupplierDebitNote>();
+
+    public DbSet<CustomerPayment> CustomerPayments => Set<CustomerPayment>();
+
+    public DbSet<CustomerPaymentAllocation> CustomerPaymentAllocations => Set<CustomerPaymentAllocation>();
+
+    public DbSet<CustomerPaymentCreditApplication> CustomerPaymentCreditApplications => Set<CustomerPaymentCreditApplication>();
+
+    public DbSet<CustomerPaymentRefund> CustomerPaymentRefunds => Set<CustomerPaymentRefund>();
+
+    public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+
+    public DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations => Set<SupplierPaymentAllocation>();
+
+    public DbSet<SupplierPaymentCreditApplication> SupplierPaymentCreditApplications => Set<SupplierPaymentCreditApplication>();
+
+    public DbSet<SupplierPaymentRefund> SupplierPaymentRefunds => Set<SupplierPaymentRefund>();
+
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+
+    public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+
+    public DbSet<BankReconciliation> BankReconciliations => Set<BankReconciliation>();
+
+    public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
+
+    public DbSet<PettyCashFund> PettyCashFunds => Set<PettyCashFund>();
+
+    public DbSet<PettyCashTransaction> PettyCashTransactions => Set<PettyCashTransaction>();
+
+    public DbSet<Cheque> Cheques => Set<Cheque>();
+
+    public DbSet<PriceList> PriceLists => Set<PriceList>();
+
+    public DbSet<PriceListLine> PriceListLines => Set<PriceListLine>();
+
+    public DbSet<Salesperson> Salespeople => Set<Salesperson>();
+
+    public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
+
+    public DbSet<DepreciationEntry> DepreciationEntries => Set<DepreciationEntry>();
+
+    public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
+
+    public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();
+
+    public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+
+    public DbSet<JournalEntryLine> JournalEntryLines => Set<JournalEntryLine>();
+
     public DbSet<StaffingStandard> StaffingStandards => Set<StaffingStandard>();
 
     public DbSet<WorkloadAssessment> WorkloadAssessments => Set<WorkloadAssessment>();
@@ -506,6 +577,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     // engine above. Property names are Platform*-prefixed only where the entity name collides with an
     // HR one; everything else keeps its plain name since there's no ambiguity.
     public DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDefinition> PlatformWorkflowDefinitions => Set<GreenLand.Domain.Entities.Workflow.WorkflowDefinition>();
+
+    public DbSet<Budget> Budgets => Set<Budget>();
+
+    public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
 
     public DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions => Set<WorkflowDefinitionVersion>();
 

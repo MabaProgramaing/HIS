@@ -41,14 +41,27 @@ public sealed class ListMedicationOrdersForPatientQueryHandler(IApplicationDbCon
             .Take(pageSize + 1)
             .Select(m => new MedicationOrderDto(
                 m.Id, m.PatientId, m.EncounterId, m.MedicationName, m.GenericName, m.Brand, m.Strength, m.Dose, m.Route.ToString(),
-                m.Frequency, m.Duration, m.Timing, m.StartDate, m.EndDate, m.Indication, m.PrescriberId, m.Status.ToString(),
+                m.Frequency, m.Duration, m.Timing, m.StartDate, m.EndDate, m.Indication, m.PrescriberId, null, m.Status.ToString(),
                 m.Source.ToString(), m.Instructions, m.DiscontinuationReason))
             .ToListAsync(cancellationToken);
 
         var hasMore = orders.Count > pageSize;
         var pageItems = hasMore ? orders.Take(pageSize).ToList() : orders;
-        var nextCursor = hasMore ? pageItems[^1].Id : (Guid?)null;
 
-        return Result.Success(new CursorPagedResult<MedicationOrderDto>(pageItems, nextCursor));
+        // The medication list names its prescriber (spec §19); resolved per page rather than joined
+        // so the projection above stays a single translatable Select.
+        var prescriberIds = pageItems.Select(o => o.PrescriberId).Distinct().ToList();
+
+        var prescriberNames = await dbContext.AppUsers.AsNoTracking()
+            .Where(u => prescriberIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => $"{u.Name.FirstName} {u.Name.LastName}".Trim(), cancellationToken);
+
+        var namedItems = pageItems
+            .Select(o => o with { PrescriberName = prescriberNames.GetValueOrDefault(o.PrescriberId) })
+            .ToList();
+
+        var nextCursor = hasMore ? namedItems[^1].Id : (Guid?)null;
+
+        return Result.Success(new CursorPagedResult<MedicationOrderDto>(namedItems, nextCursor));
     }
 }

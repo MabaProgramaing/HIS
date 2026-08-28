@@ -1,0 +1,154 @@
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { CardModule } from 'primeng/card';
+import { SelectModule } from 'primeng/select';
+import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
+import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { BillingNavComponent } from '../shared/billing-nav.component';
+import { IncomeStatement } from './income-statement.models';
+import { IncomeStatementService } from './income-statement.service';
+
+@Component({
+  selector: 'his-billing-income-statement-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-billing-nav />
+      </div>
+
+      <div class="is-page">
+        <header class="is-page__header">
+          <div>
+            <h1>Income Statement</h1>
+            <p class="is-page__subtitle">Revenue, Expenses, and Net Income, cumulative from the start of the fiscal year through the selected period (spec §6 Financial Statements). Unlike Balance Sheet accounts, this scope is correct for Revenue/Expenses -- they're temporary accounts that reset each fiscal year.</p>
+          </div>
+        </header>
+
+        <p-card>
+          <div class="is-page__row">
+            <label class="is-page__field">
+              Fiscal Year
+              <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+            <label class="is-page__field">
+              Fiscal Period
+              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+          </div>
+        </p-card>
+
+        @if (loading()) {
+          <p-card>
+            <p class="is-page__subtitle">Loading...</p>
+          </p-card>
+        } @else if (incomeStatement() === null) {
+          <p-card>
+            <div class="is-page__empty">
+              <span class="billing-empty__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
+              <p class="billing-empty__title">Select a fiscal period</p>
+              <p class="billing-empty__subtitle">Pick a fiscal year and period above to view its income statement.</p>
+            </div>
+          </p-card>
+        } @else {
+          <p-card [header]="incomeStatement()!.fiscalYearName + ' -- through ' + incomeStatement()!.fiscalPeriodName">
+            <div class="is-page__section">
+              <h2>Revenue</h2>
+              <table class="is-page__table">
+                <tbody>
+                  @for (line of incomeStatement()!.revenue; track line.accountId) {
+                    <tr>
+                      <td class="is-page__code">{{ line.accountCode }}</td>
+                      <td>{{ line.accountName }}</td>
+                      <td class="is-page__amount">{{ line.amount | number: '1.2-2' }}</td>
+                    </tr>
+                  }
+                  <tr class="is-page__totals-row">
+                    <td colspan="2">Total Revenue</td>
+                    <td class="is-page__amount">{{ incomeStatement()!.totalRevenue | number: '1.2-2' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="is-page__section">
+              <h2>Expenses</h2>
+              <table class="is-page__table">
+                <tbody>
+                  @for (line of incomeStatement()!.expenses; track line.accountId) {
+                    <tr>
+                      <td class="is-page__code">{{ line.accountCode }}</td>
+                      <td>{{ line.accountName }}</td>
+                      <td class="is-page__amount">{{ line.amount | number: '1.2-2' }}</td>
+                    </tr>
+                  }
+                  <tr class="is-page__totals-row">
+                    <td colspan="2">Total Expenses</td>
+                    <td class="is-page__amount">{{ incomeStatement()!.totalExpenses | number: '1.2-2' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="is-page__net-income" [class.is-page__net-income--negative]="incomeStatement()!.netIncome < 0">
+              <span>Net Income</span>
+              <span class="is-page__amount">{{ incomeStatement()!.netIncome | number: '1.2-2' }}</span>
+            </div>
+          </p-card>
+        }
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './income-statement.page.scss',
+})
+export class IncomeStatementPage {
+  private readonly incomeStatementService = inject(IncomeStatementService);
+  private readonly fiscalYearService = inject(FiscalYearService);
+
+  protected readonly fiscalYears = signal<FiscalYear[]>([]);
+  protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
+  protected readonly selectedFiscalYearId = signal<string | null>(null);
+  protected readonly selectedFiscalPeriodId = signal<string | null>(null);
+  protected readonly incomeStatement = signal<IncomeStatement | null>(null);
+  protected readonly loading = signal(false);
+
+  constructor() {
+    this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+  }
+
+  protected onFiscalYearChange(fiscalYearId: string | null): void {
+    this.selectedFiscalYearId.set(fiscalYearId);
+    this.selectedFiscalPeriodId.set(null);
+    this.incomeStatement.set(null);
+
+    if (fiscalYearId) {
+      this.fiscalYearService.listPeriods(fiscalYearId).subscribe((periods) => this.fiscalPeriods.set(periods));
+    } else {
+      this.fiscalPeriods.set([]);
+    }
+  }
+
+  protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
+    this.selectedFiscalPeriodId.set(fiscalPeriodId);
+
+    if (fiscalPeriodId === null) {
+      this.incomeStatement.set(null);
+      return;
+    }
+
+    this.loading.set(true);
+    this.incomeStatementService.get(fiscalPeriodId).subscribe({
+      next: (incomeStatement) => {
+        this.incomeStatement.set(incomeStatement);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.incomeStatement.set(null);
+        this.loading.set(false);
+      },
+    });
+  }
+}

@@ -2,6 +2,7 @@ using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Emr.MedicationAdministrations.Commands;
 using GreenLand.Application.Features.Emr.MedicationAdministrations.Queries;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Application.Features.Emr.MedicationAdministrations.Queries.GetDueMedicationWorklist;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,6 +27,14 @@ public sealed class MedicationAdministrationsController(ISender sender) : Contro
     public async Task<IActionResult> RecordNotGiven(Guid id, [FromBody] RecordNotGivenRequest request, CancellationToken cancellationToken)
         => (await sender.Send(new RecordAdministrationNotGivenCommand(
             id, request.Status, request.Reason, request.ReasonItemId, request.Notes), cancellationToken)).ToActionResult(this);
+
+    [HttpGet("due-worklist")]
+    public async Task<IActionResult> GetDueWorklist([FromQuery] int lookaheadMinutes, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetDueMedicationWorklistQuery(lookaheadMinutes == 0 ? 60 : lookaheadMinutes), cancellationToken);
+        return result.ToActionResult(this);
+    }
 
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(Guid patientId, [FromQuery] MedicationAdministrationStatus? status, CancellationToken cancellationToken)

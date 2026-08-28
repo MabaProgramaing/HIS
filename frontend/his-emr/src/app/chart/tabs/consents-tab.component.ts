@@ -1,22 +1,31 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { ConsentGivenBy, ConsentService, PatientConsent } from '../../consents/consent.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 @Component({
   selector: 'his-emr-consents-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="consents-tab">
-      <section class="consents-tab__form">
-        <h2>Capture Consent</h2>
-        <form [formGroup]="form" (ngSubmit)="capture()">
+      <his-emr-section heading="Consents in force" [count]="loading() ? null : activeConsents().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Capture consent' }}
+          </gl-button>
+        }
+
+        @if (formOpen()) {
+        <form class="consents-tab__inline-form" [formGroup]="form" (ngSubmit)="capture()">
           <his-emr-clinical-lookup [source]="consentTypeSource" label="Consent Type" [required]="true"
             [item]="consentTypeItem()" (itemChange)="consentTypeItem.set($event)" />
           @if (!consentTypeItem()) {
@@ -38,28 +47,40 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 
           <gl-button [loading]="acting()" [disabled]="!canCapture()" (pressed)="capture()">Capture Consent</gl-button>
         </form>
-      </section>
+        }
 
-      <section>
-        <h2>Consents</h2>
         @if (loading()) {
-          <p>Loading...</p>
-        } @else if (consents().length === 0) {
-          <p class="consents-tab__empty">No consents recorded.</p>
+          <p class="consents-tab__meta">Loading consents…</p>
+        } @else if (activeConsents().length === 0) {
+          <his-emr-empty
+            message="No consent is currently in force."
+            hint="Procedures and restricted services need a recorded consent before they go ahead."
+            [actionLabel]="canWrite() && !formOpen() ? 'Capture consent' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="consents()">
+          <p-table [value]="activeConsents()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Type</th><th>Given By</th><th>Witness</th><th>Status</th><th>Actions</th></tr>
+              <tr>
+                <th>Consent</th>
+                <th>Version</th>
+                <th>Given by</th>
+                <th>Witness</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th class="consents-tab__actions-col">Actions</th>
+              </tr>
             </ng-template>
             <ng-template #body let-consent>
               <tr>
-                <td>{{ consent.consentedAt | slice: 0 : 16 }}</td>
-                <td>{{ consent.consentTypeName }} (v{{ consent.version }})</td>
+                <td class="consents-tab__name">{{ consent.consentTypeName }}</td>
+                <td class="consents-tab__code">v{{ consent.version }}</td>
                 <td>{{ consent.givenBy }}{{ consent.guardianName ? ' — ' + consent.guardianName : '' }}</td>
                 <td>{{ consent.witnessName ?? '—' }}</td>
-                <td>{{ consent.status }}</td>
-                <td>
-                  @if (consent.status === 'Active') {
+                <td>{{ consent.consentedAt | slice: 0 : 16 }}</td>
+                <td><his-emr-status-badge [value]="consent.status" /></td>
+                <td class="consents-tab__actions-col">
+                  @if (canWrite()) {
                     <gl-button variant="danger" (pressed)="withdraw(consent)">Withdraw</gl-button>
                   }
                 </td>
@@ -67,7 +88,32 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
             </ng-template>
           </p-table>
         }
-      </section>
+      </his-emr-section>
+
+      @if (pastConsents().length > 0) {
+        <his-emr-section heading="Withdrawn / expired consents" [count]="pastConsents().length">
+          <p-table [value]="pastConsents()" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>Consent</th>
+                <th>Version</th>
+                <th>Given by</th>
+                <th>Date</th>
+                <th>Status</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-consent>
+              <tr class="gl-row--inactive">
+                <td>{{ consent.consentTypeName }}</td>
+                <td class="consents-tab__code">v{{ consent.version }}</td>
+                <td>{{ consent.givenBy }}</td>
+                <td>{{ consent.consentedAt | slice: 0 : 16 }}</td>
+                <td><his-emr-status-badge [value]="consent.status" /></td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </his-emr-section>
+      }
     </div>
   `,
 })
@@ -76,10 +122,16 @@ export class ConsentsTabComponent implements OnInit {
 
   private readonly consentService = inject(ConsentService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly consents = signal<PatientConsent[]>([]);
   protected readonly loading = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:consents:write'));
+
+  protected readonly activeConsents = computed(() => this.consents().filter((consent) => consent.status === 'Active'));
+  protected readonly pastConsents = computed(() => this.consents().filter((consent) => consent.status !== 'Active'));
   protected readonly acting = signal(false);
 
   protected readonly givenByOptions: ConsentGivenBy[] = ['Patient', 'Guardian'];

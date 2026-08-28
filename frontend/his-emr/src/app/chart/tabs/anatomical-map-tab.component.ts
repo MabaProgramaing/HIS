@@ -21,6 +21,7 @@ import { AnatomicalAnnotation } from '../../anatomical-annotations/anatomical-an
 import { AnatomicalAnnotationService } from '../../anatomical-annotations/anatomical-annotation.service';
 import { BodyMapComponent } from '../body-map/body-map.component';
 import { BodyRegion } from '../body-map/body-map.models';
+import { SectionCardComponent } from '../../shared/section-card.component';
 
 /**
  * v1 simplified body map (blueprint §6): AnteriorBody/PosteriorBody only. The structure
@@ -30,10 +31,10 @@ import { BodyRegion } from '../body-map/body-map.models';
 @Component({
   selector: 'his-emr-anatomical-map-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule],
+  imports: [InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule, SectionCardComponent],
   template: `
     <div class="anatomical-map-tab">
-      <section class="anatomical-map-tab__map">
+      <his-emr-section heading="Body map" class="anatomical-map-tab__map">
         <div class="anatomical-map-tab__view-toggle">
           <gl-button
             [variant]="view() === 'AnteriorBody' ? 'primary' : 'secondary'"
@@ -69,9 +70,9 @@ import { BodyRegion } from '../body-map/body-map.models';
             placeholder="Select structure..."
           />
         </label>
-      </section>
+      </his-emr-section>
 
-      <section class="anatomical-map-tab__detail">
+      <his-emr-section heading="Findings for the selected region" class="anatomical-map-tab__detail">
         @if (selectedStructureId()) {
           <h2>Record Finding — {{ selectedStructureName() }}</h2>
           <form [formGroup]="form" (ngSubmit)="recordFinding()">
@@ -136,7 +137,7 @@ import { BodyRegion } from '../body-map/body-map.models';
             </ng-template>
           </p-table>
         }
-      </section>
+      </his-emr-section>
     </div>
   `,
 })
