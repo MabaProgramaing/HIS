@@ -44,6 +44,8 @@ public static class DependencyInjection
         services.AddScoped<IPhysicianClinicalStatusProvider, PhysicianClinicalStatusProvider>();
         services.AddScoped<GreenLand.Application.Features.Inventory.Picking.IPickLotSuggestionService,
             GreenLand.Application.Features.Inventory.Picking.PickLotSuggestionService>();
+        services.AddScoped<GreenLand.Application.Features.Inventory.PatientConsumption.IClinicalConsumptionAdapter,
+            GreenLand.Application.Features.Inventory.PatientConsumption.ClinicalConsumptionAdapter>();
 
         // The supported cross-module stock-movement port: Inventory keeps ownership of the ledger
         // while Pharmacy (and any future consumer) initiates movements under its own permission.

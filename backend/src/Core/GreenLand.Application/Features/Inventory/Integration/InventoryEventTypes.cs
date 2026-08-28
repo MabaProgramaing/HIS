@@ -27,6 +27,23 @@ public static class InventoryEventTypes
     public const string MinimumShelfLifeViolationDetected = "Inventory.Stock.MinimumShelfLifeViolation.v1";
     public const string ProcedureMaterialDemandCalculated = "Inventory.Procedure.MaterialDemandCalculated.v1";
     public const string ProcedureMaterialsReserved = "Inventory.Procedure.MaterialsReserved.v1";
+    public const string PatientItemConsumed = "Inventory.Patient.ItemConsumed.v1";
+    public const string PatientItemConsumptionReversed = "Inventory.Patient.ItemConsumptionReversed.v1";
+    public const string UnusedItemReturned = "Inventory.Patient.UnusedItemReturned.v1";
+    public const string StockReturned = "Inventory.Stock.Returned.v1";
+
+    /// <summary>Irreversible: the goods are gone. Finance write-off and waste reporting consume this.</summary>
+    public const string StockDisposed = "Inventory.Stock.Disposed.v1";
+
+    /// <summary>The event clinical systems act on: a batch is recalled, and patients may have had it.</summary>
+    public const string ProductRecallActivated = "Inventory.Recall.Activated.v1";
+
+    public const string ProductRecallClosed = "Inventory.Recall.Closed.v1";
+
+    public const string ProductRecallCancelled = "Inventory.Recall.Cancelled.v1";
+
+    /// <summary>Ownership passed from supplier to hospital; this is what creates the payable.</summary>
+    public const string ConsignmentStockConsumed = "Inventory.Consignment.StockConsumed.v1";
     public const string StockIssued = "Inventory.Stock.Issued.v1";
     public const string StockTransferred = "Inventory.Stock.Transferred.v1";
     public const string StockLowDetected = "Inventory.Stock.LowDetected.v1";

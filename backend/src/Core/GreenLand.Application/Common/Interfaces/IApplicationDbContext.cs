@@ -92,6 +92,21 @@ public interface IApplicationDbContext
 
     DbSet<KitComponent> KitComponents { get; }
 
+    DbSet<PatientConsumption> PatientConsumptions { get; }
+
+    DbSet<ReturnTransaction> ReturnTransactions { get; }
+    DbSet<DisposalRequest> DisposalRequests { get; }
+
+    DbSet<ProductRecall> ProductRecalls { get; }
+
+    DbSet<ProductRecallLot> ProductRecallLots { get; }
+
+    DbSet<ConsignmentAgreement> ConsignmentAgreements { get; }
+
+    DbSet<ConsignmentAgreementLine> ConsignmentAgreementLines { get; }
+
+    DbSet<ConsignmentConsumption> ConsignmentConsumptions { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

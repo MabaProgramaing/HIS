@@ -1,6 +1,221 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 60: procedure templates, kits, demand calculation)_
+_Last updated: 2026-08-28 (Phase 65: consignment and vendor-managed inventory)_
+
+- **P65 (2026-08-28): consignment and VMI — stock we hold but do not own (spec §22).**
+
+  The arrangement exists because **possession and ownership come apart**. The supplier's stock sits on
+  our shelves, on hand and pickable and counted like anything else, but the hospital owes nothing for
+  it until it is used. Getting that wrong in either direction is expensive: treat it as owned and the
+  balance sheet carries inventory we do not own; treat it as absent and clinicians cannot find stock
+  that is physically there.
+
+  **Ownership is deliberately not a stock status.** Status answers *is this usable* — available,
+  quarantined, recall-held — and a consigned batch has a usability status of its own; it can perfectly
+  well be quarantined. Making ownership a status would double every bucket and conflate two orthogonal
+  questions. It rides on `StockLot.ConsignmentAgreementId` instead, because a batch arrives whole under
+  one agreement and the marker has to survive the stock moving between statuses and locations.
+
+  **Consumption is where ownership transfers**, creating a `ConsignmentConsumption` — the payable —
+  at a price **frozen from the agreement at that moment**. Agreement prices change, and re-deriving the
+  price at invoicing time would silently re-bill history at today's rate; a unit used at last quarter's
+  price is owed at last quarter's price, and a test pins exactly that. Partial draws leave the rest of
+  the batch with the supplier; only an outright purchase clears the lot's marker.
+
+  **Termination is refused while the supplier's stock is still on the shelf.** Ending the paperwork
+  does not settle their goods, and orphaned consigned batches are stock nobody can account for.
+  Suspension is the softer move: it stops new deliveries without retroactively changing who owns what
+  is already there. Disputing a charge does not reverse the movement — the goods were used regardless
+  of who is right about the price.
+
+  **Replenishment advice is VMI-only and advisory.** Under vendor-managed inventory the supplier
+  watches the levels and delivers unasked, so this is a report they act on. Under plain consignment the
+  hospital orders, and issuing advice for those agreements would misstate whose job it is — a test
+  covers that distinction.
+
+  Backend: `ConsignmentAgreement` + line + `ConsignmentConsumption`, the lot ownership marker, a domain
+  event, EF configuration, the feature (agreement CRUD/lifecycle, consign-lot, consumption, invoice /
+  settle / dispute, held-stock and replenishment reads), `ConsignmentController`, an outbox translator,
+  the additive `AddConsignment` migration, and 19 application tests. Frontend: `/consignment` with
+  agreements, settlement, and replenishment tabs. Seeded with one active VMI agreement holding real
+  stock plus a consumption awaiting settlement.
+
+- **P65 fix: the seeders were silently producing nothing (found by a new seeder test).**
+
+  Writing the seeder test for P62–P65 exposed that `InventorySeeder` **never created a single
+  `StockLot`** — lot numbers existed only as loose strings on transactions — and **never projected its
+  ledger rows into `StockBalances`**, because it appends transactions directly rather than going
+  through the command handlers that call `StockBalanceProjector`.
+
+  Everything downstream that reads balances or batches was therefore a no-op on a fresh database: the
+  P58 distribution seeder, and the new returns, disposal, recall and consignment seeders. They were not
+  failing — they were quietly returning early, which is worse. Fixed by creating real `StockLot` rows
+  in the opening-balance seeder and projecting seeded ledger rows into balances at two points, before
+  each group of balance-reading seeders. The disposal seeder also stopped scavenging quarantined stock
+  that does not exist on a fresh database (the inspection seeder ships rejected stock straight back to
+  the supplier) and now quarantines an expired batch of its own.
+
+- **P64 (2026-08-28): `ProductRecall` — blocking the shelf and finding the patients (spec §21.3, §29).**
+
+  Most of the recall machinery was already here and **unreachable**: `StockLot.IsRecallBlocked`, the
+  `RecallBlockOut` / `RecallReleaseIn` ledger types, and refusal checks in picking, lot suggestion and
+  patient consumption. Nothing set the flag — only tests called `BlockForRecall()`. This phase supplies
+  the document that drives all of it, rather than adding a parallel mechanism beside it.
+
+  **A recall asks two questions and only one is about stock.** *What is still on the shelf* is answered
+  by activation: every affected lot is flagged, and each warehouse holding it moves its available
+  quantity into `RecallHold` through a paired `RecallBlockOut` / `StatusChangeIn`. The flag alone would
+  not do — it stops new issues, but the balance would still read as available to anyone looking at the
+  numbers instead of the flag. *Which patients already received it* is answered by
+  `GET /recalls/{id}/impact`, read from the consumption records — and no amount of stock blocking helps
+  a patient dosed last week, which is why that is a first-class endpoint rather than a footnote. It
+  returns **identifiers only**, never clinical content (spec §41), and excludes consumption that names
+  no patient, because an unattributable row cannot be followed up.
+
+  **A batch with nothing left on the shelf is still recorded, with zero blocked.** That is not a no-op:
+  it is the case where the whole batch already reached patients, which is exactly what the impact
+  report exists to surface.
+
+  **Withdrawal is real, closure is not release.** Manufacturers retract notices, and recalled stock is
+  *held*, never destroyed — so cancelling an active recall unflags the lots and returns the stock to
+  available. Closing does the opposite: it records that every affected unit was accounted for and
+  deliberately leaves the stock held. Destroying it is a `DisposalRequest`, with its own approval.
+
+  Naming lot ids on activation scopes the recall to the batches a notice identifies; omitting them
+  catches every lot of the item, which is the right reading of a notice that names no batch.
+
+  Backend: `ProductRecall` + `ProductRecallLot`, three domain events, EF configuration,
+  `ProductRecallFeature` (create / activate / close / cancel / get / list / impact), `RecallsController`,
+  three outbox translators, the additive `AddProductRecall` migration, and 13 application tests.
+  Frontend: `/recalls` list with status and classification filters and an impact dialog showing blocked
+  batches beside affected patients. Seeded with one active Class II recall against a real lot.
+
+  One EF trap worth recording: adding a child into the aggregate's field-backed collection leaves EF
+  tracking it as `Modified`, so `SaveChanges` UPDATEs a row that was never inserted. The new lot is
+  registered through its DbSet as well.
+
+- **P63 (2026-08-28): `DisposalRequest` — destroying stock, gated on approval (spec §21.2, §34).**
+
+  Disposal is the only movement in the module with **no reversing entry**. Every other mistake can be
+  corrected by another movement; once goods are incinerated there is nothing to put back. So the
+  authorization comes *before* the ledger write, never after: `MarkDisposed` refuses to run from any
+  status but `Approved`, and that guard lives in the aggregate rather than a handler because it is the
+  rule the whole document exists to enforce.
+
+  **Four verbs, four permissions** (`:read` / `:write` / `:approve` / `:dispose`). The person who wants
+  stock gone, the person who agrees it should go, and the person who confirms it did should not have to
+  be the same person. Approval **authorizes** the destruction; it does not perform it. Collapsing the
+  two would have the system claim stock was destroyed the moment a manager clicked approve, which is
+  both false and unauditable.
+
+  **Availability is checked twice, and the second check is not redundant.** At creation, so a request
+  cannot be raised for stock that is not there; and again at destruction under the concurrency lock,
+  because an approval can sit for days and what was approved may since have been released, transferred,
+  or written off. A test covers exactly that: approve five quarantined units, release them, and the
+  disposal is refused rather than driving the balance negative.
+
+  **Destruction evidence is structured, not a note.** Waste stream (`DisposalMethod` — pharmaceutical,
+  cytotoxic, sharps, incineration…), witness, and certificate-of-destruction reference are their own
+  fields, because they are what an inspector asks for and free text cannot be queried when they do. A
+  witness who is the same person as the disposer is rejected: a single-signed destruction is not
+  evidence.
+
+  **Workflow.** `inventory-disposal-approval` fills in the `DisposalRequest` entity type that was
+  already reserved in the platform's starter catalog, with start and outcome handlers alongside the
+  codes. Unlike the purchase-order and quarantine seams it is seeded **published**, with
+  self-approval disallowed — for something irreversible the safe default is that a second person signs,
+  not that it passes unchecked. Quantity, reason, method and estimated value all go into the start
+  context so a facility can branch on spend or on regulated waste streams without a contract change.
+
+  Backend: entity, `DisposalRequestedDomainEvent` + `StockDisposedDomainEvent`, EF configuration,
+  `DisposalRequestFeature` (create / submit / approve / reject / dispose / cancel / get / list),
+  `DisposalsController`, the `Inventory.Stock.Disposed.v1` outbox translator, the workflow seam, the
+  additive `AddDisposalRequest` migration, and 15 application tests. Frontend: `/disposals` list with
+  status and reason filters, a create dialog, and per-status inline actions gated on the four
+  permissions, with the destruction dialog warning that the write-off is permanent. Seeded with one
+  request awaiting a signature and one already destroyed with its certificate on file.
+
+- **P62 (2026-08-28): `ReturnTransaction` — stock coming back, and whether it may be used again
+  (spec §21.1, §34).**
+
+  Departments over-order, patients leave doses untaken, pharmacies send packs back, transfers get
+  mis-keyed. All four are recorded the same way: an explicit **inbound ledger entry that reverses the
+  business effect without erasing the original issue**. The issue stays exactly as posted, so the
+  ledger reads "it went out, then it came back" rather than "it never left" — which is what an auditor
+  needs to see and what a reversal-by-deletion would destroy.
+
+  **Disposition is a separate decision from the return.** Coming back is not the same as being usable
+  again, so `ReturnedCondition` (what physically arrived) and `ReturnDisposition` (what we do about it)
+  are distinct fields, and the domain refuses to conflate them: only `SealedUnopened` stock may go
+  straight to `ReturnToAvailable`. Anything opened, damaged, expired, temperature-compromised,
+  contaminated, or of unknown provenance is rejected if the caller asks for available, and defaults
+  conservatively — expired and contaminated to `Dispose`, everything else to `Quarantine`. That guard
+  lives in `ReturnTransaction.Create`, not in a handler, because it is the rule that keeps returned
+  stock from reaching a patient on a caller's say-so. `defaultDispositionFor` is mirrored client-side so
+  the form shows the same answer the API would pick.
+
+  **Posting is its own permission** (`inventory:returns:post`, alongside `:read`/`:write`). Recording
+  that goods came back and deciding they may be dispensed again are different acts, and only the second
+  puts stock back in front of a patient. Nothing moves until posting, so a return can be raised at
+  hand-over and settled once someone has actually looked at the goods; the posted quantity lands in the
+  status its disposition dictates (Available / Quarantine / Damaged / RecallHold). A draft can be
+  cancelled; a posted return cannot — the stock has physically moved, so undoing it is another
+  movement, not a deleted row.
+
+  Backend: entity, `StockReturnedDomainEvent`, EF configuration, `ReturnTransactionFeature` (create /
+  post / cancel / get / list), `ReturnsController`, the additive `AddReturnTransaction` migration, and
+  13 application tests. Frontend: `/returns` list with type and status filters, a create dialog whose
+  disposition tracks the selected condition, and inline post/cancel gated on permission. Seeded with two
+  drafts sitting either side of the rule — a sealed ward over-order and a crushed pharmacy pack.
+
+- **P61 (2026-08-28): PatientConsumption + inbound clinical contracts + trace chain (spec §12.2,
+  §12.3, §13.2, §29, §41).**
+
+  **`PatientConsumption`** is the link between the stock ledger and the clinical record, and it is
+  deliberately thin. It stores patient, encounter, admission, procedure and provider **identifiers
+  only** — never names, diagnoses, or any other clinical content (spec §41). Inventory has no business
+  holding that data, and a module that accumulated it would quietly become a second, unguarded patient
+  record. The lot or serial *is* captured, because that is the point: when a batch is recalled, this is
+  the row that answers which patients received it.
+
+  **Three inbound contracts, all inbox-guarded** (spec §40.2). `RecordPatientConsumption` (EMR/OR) and
+  `RecordPharmacyDispenseConsumption` share the ledger effect but differ in what they check first: the
+  pharmacy path validates the batch against recall and expiry **before any deduction** (spec §13.2),
+  because a dispense of recalled stock discovered afterwards has already reached a patient. Replay
+  returns the existing record rather than failing — at-least-once delivery is the normal case, not an
+  error, and a sender that gets a failure will simply retry forever.
+
+  **`ReversePatientConsumption` respects return eligibility.** The caller states whether the stock
+  physically came back; a return leg posts only when it did. An unopened box goes back on the shelf, an
+  opened vial does not, and the record cannot tell which — so reversing the paperwork while silently
+  re-creating discarded stock would corrupt the balance. The UI defaults the checkbox to unticked for
+  the same reason.
+
+  **`GetTraceChain`** answers both directions (spec §12.3, §29): backward through inspection, goods
+  receipt, purchase order and supplier; forward through every movement, patient and supplier return the
+  batch reached. Entry by lot number, lot id, serial, or patient. It is gated on
+  `inventory:patient-consumption:read` rather than plain ledger read, because a trace chain terminates
+  in patient identifiers and therefore carries the same authorization weight as the consumption report.
+  Returned as a flat timeline rather than a nested tree — the question a recall actually asks is "in
+  what order did this happen and who ended up with it".
+
+  **`IClinicalConsumptionAdapter`** is the whole inventory-side integration surface, with a wire
+  contract deliberately kept primitive-typed and flat so internal refactors are not breaking changes for
+  EMR, Pharmacy, OR and Lab. A `NoOpClinicalConsumptionAdapter` proves the shape without touching stock
+  (spec Appendix B), which lets a sender validate its payload and idempotency key before a live message
+  deducts anything. **Nothing in this phase modifies EMR, Pharmacy, OR or Lab.**
+
+  **Events:** `PatientItemConsumed`, `PatientItemConsumptionReversed` (carrying `ReturnedToStock`, since
+  billing reverses either way but stock only returns when the item was returnable), and
+  `UnusedItemReturned`, all with outbox translators. **Migration** `AddPatientConsumption`: one new
+  table, purely additive. **Permissions:** `inventory:patient-consumption:read` (clinical) and
+  `inventory:integration:consume` (service-to-service). **Frontend:** consumption report with a reverse
+  dialog, and a trace explorer searching by lot/serial/patient and rendering both directions as
+  timelines; two nav entries, En/Ar keys. **Tests:** 16 application, covering the spec's "Procedure
+  Consumption" and "Duplicate Message" scenarios plus the controlled-batch gate (recalled and expired
+  both rejected with nothing deducted), pharmacy replay, reverse with and without return-to-stock,
+  double-reversal rejection, and trace chain forward, backward, and by patient. Full backend suite 1118
+  domain + 1171 application green. Frontend build, lint, and 7 tests (incl. i18n parity) green.
 
 - **P60 (2026-08-28): ProcedureTemplate / medical BOM + kits + demand calculation (spec §10.1, §10.3,
   §11.1).** Opens SPEC PHASE 4 (Clinical Consumption).

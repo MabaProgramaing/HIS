@@ -448,6 +448,102 @@ public sealed class ProcedureMaterialsReservedToOutboxHandler(
     }
 }
 
+public sealed class PatientItemConsumedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<PatientItemConsumedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<PatientItemConsumedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.PatientItemConsumed, "PatientConsumption", e.PatientConsumptionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["sourceWarehouseId"] = e.SourceWarehouseId.ToString(),
+                    ["patientId"] = e.PatientId?.ToString() ?? string.Empty,
+                    ["procedureId"] = e.ProcedureId?.ToString() ?? string.Empty,
+                    ["source"] = e.Source,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class PatientItemConsumptionReversedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<PatientItemConsumptionReversedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<PatientItemConsumptionReversedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.PatientItemConsumptionReversed, "PatientConsumption", e.PatientConsumptionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["sourceWarehouseId"] = e.SourceWarehouseId.ToString(),
+                    ["patientId"] = e.PatientId?.ToString() ?? string.Empty,
+                    ["returnedToStock"] = e.ReturnedToStock ? "true" : "false",
+                    ["reason"] = e.Reason,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class UnusedItemReturnedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<UnusedItemReturnedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<UnusedItemReturnedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.UnusedItemReturned, "PatientConsumption", e.PatientConsumptionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["patientId"] = e.PatientId?.ToString() ?? string.Empty,
+                    ["procedureId"] = e.ProcedureId?.ToString() ?? string.Empty,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class StockReturnedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<StockReturnedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<StockReturnedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.StockReturned, "ReturnTransaction", e.ReturnTransactionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["returnType"] = e.ReturnType,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["disposition"] = e.Disposition,
+                    ["targetStatus"] = e.TargetStatus,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
 public sealed class StockIssuedToOutboxHandler(
     IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
     : INotificationHandler<DomainEventNotification<StockIssuedDomainEvent>>
@@ -530,6 +626,123 @@ public sealed class CycleCountCompletedToOutboxHandler(
                     ["warehouseId"] = e.WarehouseId.ToString(),
                     ["lineCount"] = e.LineCount.ToString(),
                     ["varianceLineCount"] = e.VarianceLineCount.ToString(),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+
+public sealed class StockDisposedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<StockDisposedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<StockDisposedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.StockDisposed, "DisposalRequest", e.DisposalRequestId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["reason"] = e.Reason,
+                    ["method"] = e.Method,
+                    ["disposedAt"] = e.DisposedAt.ToString("O", CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+
+public sealed class ProductRecallActivatedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ProductRecallActivatedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ProductRecallActivatedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ProductRecallActivated, "ProductRecall", e.ProductRecallId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["source"] = e.Source,
+                    ["classification"] = e.Classification,
+                    ["reason"] = e.Reason,
+                    ["activatedAt"] = e.ActivatedAt.ToString("O", CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class ProductRecallClosedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ProductRecallClosedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ProductRecallClosedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ProductRecallClosed, "ProductRecall", e.ProductRecallId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["totalQuantityBlocked"] = e.TotalQuantityBlocked.ToString(CultureInfo.InvariantCulture),
+                    ["closedAt"] = e.ClosedAt.ToString("O", CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class ProductRecallCancelledToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ProductRecallCancelledDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ProductRecallCancelledDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ProductRecallCancelled, "ProductRecall", e.ProductRecallId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+
+public sealed class ConsignmentStockConsumedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ConsignmentStockConsumedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ConsignmentStockConsumedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ConsignmentStockConsumed, "ConsignmentConsumption", e.ConsignmentConsumptionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["consignmentAgreementId"] = e.ConsignmentAgreementId.ToString(),
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["unitPrice"] = e.UnitPrice.ToString(CultureInfo.InvariantCulture),
+                    ["currencyCode"] = e.CurrencyCode,
+                    ["totalValue"] = e.TotalValue.ToString(CultureInfo.InvariantCulture),
+                    ["consumedAt"] = e.ConsumedAt.ToString("O", CultureInfo.InvariantCulture),
                 },
                 correlation, currentUser),
             cancellationToken);
