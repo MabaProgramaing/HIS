@@ -1,6 +1,39 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 61: patient consumption, clinical contracts, trace chain)_
+_Last updated: 2026-08-28 (Phase 62: returns and disposition)_
+
+- **P62 (2026-08-28): `ReturnTransaction` — stock coming back, and whether it may be used again
+  (spec §21.1, §34).**
+
+  Departments over-order, patients leave doses untaken, pharmacies send packs back, transfers get
+  mis-keyed. All four are recorded the same way: an explicit **inbound ledger entry that reverses the
+  business effect without erasing the original issue**. The issue stays exactly as posted, so the
+  ledger reads "it went out, then it came back" rather than "it never left" — which is what an auditor
+  needs to see and what a reversal-by-deletion would destroy.
+
+  **Disposition is a separate decision from the return.** Coming back is not the same as being usable
+  again, so `ReturnedCondition` (what physically arrived) and `ReturnDisposition` (what we do about it)
+  are distinct fields, and the domain refuses to conflate them: only `SealedUnopened` stock may go
+  straight to `ReturnToAvailable`. Anything opened, damaged, expired, temperature-compromised,
+  contaminated, or of unknown provenance is rejected if the caller asks for available, and defaults
+  conservatively — expired and contaminated to `Dispose`, everything else to `Quarantine`. That guard
+  lives in `ReturnTransaction.Create`, not in a handler, because it is the rule that keeps returned
+  stock from reaching a patient on a caller's say-so. `defaultDispositionFor` is mirrored client-side so
+  the form shows the same answer the API would pick.
+
+  **Posting is its own permission** (`inventory:returns:post`, alongside `:read`/`:write`). Recording
+  that goods came back and deciding they may be dispensed again are different acts, and only the second
+  puts stock back in front of a patient. Nothing moves until posting, so a return can be raised at
+  hand-over and settled once someone has actually looked at the goods; the posted quantity lands in the
+  status its disposition dictates (Available / Quarantine / Damaged / RecallHold). A draft can be
+  cancelled; a posted return cannot — the stock has physically moved, so undoing it is another
+  movement, not a deleted row.
+
+  Backend: entity, `StockReturnedDomainEvent`, EF configuration, `ReturnTransactionFeature` (create /
+  post / cancel / get / list), `ReturnsController`, the additive `AddReturnTransaction` migration, and
+  13 application tests. Frontend: `/returns` list with type and status filters, a create dialog whose
+  disposition tracks the selected condition, and inline post/cancel gated on permission. Seeded with two
+  drafts sitting either side of the rule — a sealed ward over-order and a crushed pharmacy pack.
 
 - **P61 (2026-08-28): PatientConsumption + inbound clinical contracts + trace chain (spec §12.2,
   §12.3, §13.2, §29, §41).**

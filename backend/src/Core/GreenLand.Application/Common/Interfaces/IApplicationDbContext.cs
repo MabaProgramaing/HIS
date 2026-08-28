@@ -93,6 +93,8 @@ public interface IApplicationDbContext
 
     DbSet<PatientConsumption> PatientConsumptions { get; }
 
+    DbSet<ReturnTransaction> ReturnTransactions { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

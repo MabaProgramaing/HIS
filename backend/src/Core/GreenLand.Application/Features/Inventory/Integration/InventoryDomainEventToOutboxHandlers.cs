@@ -519,6 +519,31 @@ public sealed class UnusedItemReturnedToOutboxHandler(
     }
 }
 
+public sealed class StockReturnedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<StockReturnedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<StockReturnedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.StockReturned, "ReturnTransaction", e.ReturnTransactionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["returnType"] = e.ReturnType,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["disposition"] = e.Disposition,
+                    ["targetStatus"] = e.TargetStatus,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
 public sealed class StockIssuedToOutboxHandler(
     IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
     : INotificationHandler<DomainEventNotification<StockIssuedDomainEvent>>

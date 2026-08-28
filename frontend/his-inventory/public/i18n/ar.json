@@ -504,7 +504,8 @@
     "pickingPolicies": "سياسات التجهيز",
     "procedureTemplates": "قوالب الإجراءات",
     "consumptionReport": "الاستهلاك",
-    "traceExplorer": "متتبع التسلسل"
+    "traceExplorer": "متتبع التسلسل",
+    "returns": "المرتجعات"
   },
   "goodsReceipts": {
     "list": {
@@ -1789,6 +1790,60 @@
       "Movement": "حركة",
       "Consumption": "استخدام على مريض",
       "SupplierReturn": "مرتجع"
+    }
+  },
+  "returns": {
+    "subtitle": "المخزون العائد من الأقسام أو المرضى أو الصيدلية أو التحويلات المصححة.",
+    "create": "تسجيل مرتجع",
+    "createDialogTitle": "تسجيل مرتجع",
+    "searchPlaceholder": "البحث برقم المرتجع أو مرجع المستند",
+    "allTypes": "كل الأنواع",
+    "allStatuses": "كل الحالات",
+    "type": "نوع المرتجع",
+    "condition": "الحالة الفعلية",
+    "disposition": "قرار التصرف",
+    "sourceDocument": "مرجع المستند المصدر",
+    "postImmediately": "الترحيل إلى السجل فوراً",
+    "post": "ترحيل",
+    "dispositionHint": "المخزون المغلق غير المفتوح فقط يمكن إعادته مباشرة إلى المتاح. ما عداه يجب عزله أو إتلافه.",
+    "postConfirmTitle": "ترحيل هذا المرتجع؟",
+    "postConfirmMessage": "الترحيل يسجل حركة وارد في السجل ويضع الكمية في الحالة التي يفرضها قرار التصرف. لا يمكن إلغاؤه بعد ذلك.",
+    "createdToast": "تم تسجيل المرتجع.",
+    "postedToast": "تم ترحيل المرتجع.",
+    "cancelledToast": "تم إلغاء المرتجع.",
+    "createError": "تعذر تسجيل المرتجع.",
+    "postError": "تعذر ترحيل المرتجع.",
+    "cancelError": "تعذر إلغاء المرتجع.",
+    "loadError": "تعذر تحميل المرتجعات.",
+    "emptyTitle": "لا توجد مرتجعات",
+    "emptySubtitle": "ستظهر هنا المرتجعات الواردة من الأقسام أو المرضى أو الصيدلية.",
+    "typeValue": {
+      "DepartmentToWarehouse": "من قسم إلى مستودع",
+      "PatientUnused": "غير مستخدم من مريض",
+      "WarehouseToSupplier": "من مستودع إلى مورد",
+      "PharmacyReturn": "مرتجع صيدلية",
+      "TransferCorrection": "تصحيح تحويل",
+      "Other": "أخرى"
+    },
+    "conditionValue": {
+      "SealedUnopened": "مغلق غير مفتوح",
+      "OpenedUnused": "مفتوح غير مستخدم",
+      "Damaged": "تالف",
+      "Expired": "منتهي الصلاحية",
+      "TemperatureCompromised": "اختل حفظه الحراري",
+      "Contaminated": "ملوث",
+      "Unknown": "غير معروف"
+    },
+    "dispositionValue": {
+      "ReturnToAvailable": "إعادة إلى المتاح",
+      "Quarantine": "عزل",
+      "Dispose": "إتلاف",
+      "RemainBlocked": "يبقى محجوباً"
+    },
+    "statusValue": {
+      "Draft": "مسودة",
+      "Posted": "مُرحّل",
+      "Cancelled": "ملغى"
     }
   }
 }

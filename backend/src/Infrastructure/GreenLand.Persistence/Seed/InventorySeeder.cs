@@ -112,6 +112,7 @@ public static class InventorySeeder
         await SeedDistributionHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedPickingPoliciesAsync(dbContext, cancellationToken);
         await SeedProcedureTemplatesAsync(dbContext, itemsByCode, cancellationToken);
+        await SeedReturnsAsync(dbContext, warehousesByCode, cancellationToken);
     }
 
     /// <summary>
@@ -163,6 +164,67 @@ public static class InventorySeeder
         template.PublishVersion(version.VersionNumber);
 
         dbContext.ProcedureTemplates.Add(template);
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds two returns that sit either side of the disposition rule: sealed stock a ward never
+    /// opened, which may go straight back to available, and a damaged pack that may not. Both are left
+    /// as drafts so the screen opens with something to decide on rather than a finished history.
+    /// </summary>
+    private static async Task SeedReturnsAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.ReturnTransactions.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("MAIN", out var mainWarehouseId))
+            return;
+
+        var stocked = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.WarehouseId == mainWarehouseId && b.StockStatus == StockStatus.Available && b.QuantityOnHand >= 5)
+            .Select(b => new { b.ItemId, b.StockLotId })
+            .Take(2)
+            .ToListAsync(ct);
+
+        if (stocked.Count < 2)
+            return;
+
+        var uomByItem = await dbContext.Items.AsNoTracking()
+            .Where(i => stocked.Select(x => x.ItemId).Contains(i.Id))
+            .Select(i => new { i.Id, i.BaseUomId })
+            .ToDictionaryAsync(i => i.Id, i => i.BaseUomId, ct);
+
+        var now = DateTimeOffset.UtcNow;
+
+        dbContext.ReturnTransactions.Add(ReturnTransaction.Create(
+            id => $"SEED-RET-{id.ToString()[^8..]}",
+            ReturnType.DepartmentToWarehouse,
+            stocked[0].ItemId,
+            2m,
+            uomByItem[stocked[0].ItemId],
+            mainWarehouseId,
+            now.AddDays(-1),
+            "Ward over-ordered; packs never left the trolley.",
+            ReturnedCondition.SealedUnopened,
+            stockLotId: stocked[0].StockLotId,
+            sourceDocumentReference: "SEED-DRQ"));
+
+        dbContext.ReturnTransactions.Add(ReturnTransaction.Create(
+            id => $"SEED-RET-{id.ToString()[^8..]}",
+            ReturnType.PharmacyReturn,
+            stocked[1].ItemId,
+            1m,
+            uomByItem[stocked[1].ItemId],
+            mainWarehouseId,
+            now.AddHours(-6),
+            "Outer packaging crushed in transit; contents not verified.",
+            ReturnedCondition.Damaged,
+            stockLotId: stocked[1].StockLotId,
+            evidenceNote: "Photograph filed with the pharmacy incident log."));
+
         await dbContext.SaveChangesAsync(ct);
     }
 

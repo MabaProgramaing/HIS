@@ -504,7 +504,8 @@
     "pickingPolicies": "Picking Policies",
     "procedureTemplates": "Procedure Templates",
     "consumptionReport": "Consumption",
-    "traceExplorer": "Trace Explorer"
+    "traceExplorer": "Trace Explorer",
+    "returns": "Returns"
   },
   "goodsReceipts": {
     "list": {
@@ -1789,6 +1790,60 @@
       "Movement": "Movement",
       "Consumption": "Patient use",
       "SupplierReturn": "Return"
+    }
+  },
+  "returns": {
+    "subtitle": "Stock coming back from departments, patients, pharmacies, or corrected transfers.",
+    "create": "Record return",
+    "createDialogTitle": "Record a return",
+    "searchPlaceholder": "Search by return number or source document",
+    "allTypes": "All types",
+    "allStatuses": "All statuses",
+    "type": "Return type",
+    "condition": "Condition",
+    "disposition": "Disposition",
+    "sourceDocument": "Source document reference",
+    "postImmediately": "Post to the ledger immediately",
+    "post": "Post",
+    "dispositionHint": "Only sealed, unopened stock can go straight back to available. Anything else must be quarantined or disposed of.",
+    "postConfirmTitle": "Post this return?",
+    "postConfirmMessage": "Posting writes an inbound ledger entry and places the quantity in the status this disposition dictates. This cannot be cancelled afterwards.",
+    "createdToast": "Return recorded.",
+    "postedToast": "Return posted.",
+    "cancelledToast": "Return cancelled.",
+    "createError": "The return could not be recorded.",
+    "postError": "The return could not be posted.",
+    "cancelError": "The return could not be cancelled.",
+    "loadError": "Returns could not be loaded.",
+    "emptyTitle": "No returns recorded",
+    "emptySubtitle": "Returns raised from departments, patients, or pharmacies will appear here.",
+    "typeValue": {
+      "DepartmentToWarehouse": "Department to warehouse",
+      "PatientUnused": "Patient unused",
+      "WarehouseToSupplier": "Warehouse to supplier",
+      "PharmacyReturn": "Pharmacy return",
+      "TransferCorrection": "Transfer correction",
+      "Other": "Other"
+    },
+    "conditionValue": {
+      "SealedUnopened": "Sealed, unopened",
+      "OpenedUnused": "Opened, unused",
+      "Damaged": "Damaged",
+      "Expired": "Expired",
+      "TemperatureCompromised": "Temperature compromised",
+      "Contaminated": "Contaminated",
+      "Unknown": "Unknown"
+    },
+    "dispositionValue": {
+      "ReturnToAvailable": "Return to available",
+      "Quarantine": "Quarantine",
+      "Dispose": "Dispose",
+      "RemainBlocked": "Remain blocked"
+    },
+    "statusValue": {
+      "Draft": "Draft",
+      "Posted": "Posted",
+      "Cancelled": "Cancelled"
     }
   }
 }

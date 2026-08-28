@@ -231,6 +231,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./requisitions/requisition-detail.page').then((m) => m.RequisitionDetailPage),
       },
       {
+        path: 'returns',
+        loadComponent: () => import('./returns/return-list.page').then((m) => m.ReturnListPage),
+      },
+      {
         path: 'rfqs',
         loadComponent: () => import('./rfqs/rfq-list.page').then((m) => m.RfqListPage),
       },

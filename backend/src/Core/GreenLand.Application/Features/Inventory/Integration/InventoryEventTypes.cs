@@ -30,6 +30,7 @@ public static class InventoryEventTypes
     public const string PatientItemConsumed = "Inventory.Patient.ItemConsumed.v1";
     public const string PatientItemConsumptionReversed = "Inventory.Patient.ItemConsumptionReversed.v1";
     public const string UnusedItemReturned = "Inventory.Patient.UnusedItemReturned.v1";
+    public const string StockReturned = "Inventory.Stock.Returned.v1";
     public const string StockIssued = "Inventory.Stock.Issued.v1";
     public const string StockTransferred = "Inventory.Stock.Transferred.v1";
     public const string StockLowDetected = "Inventory.Stock.LowDetected.v1";
