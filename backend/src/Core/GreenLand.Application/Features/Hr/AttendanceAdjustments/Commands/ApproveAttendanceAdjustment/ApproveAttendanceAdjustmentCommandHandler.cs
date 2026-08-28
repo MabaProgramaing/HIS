@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.Attendance;
+using GreenLand.Application.Features.Workflow.Integration.HrAttendanceAdjustment;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 
@@ -26,6 +27,14 @@ public sealed class ApproveAttendanceAdjustmentCommandHandler(IUnitOfWork unitOf
 
         if (adjustment.Status != AttendanceAdjustmentStatus.Pending || adjustment.CurrentStage is null)
             return Result.Failure(Error.Conflict("AttendanceAdjustmentRequest.NotPendingApproval", "This request is not awaiting approval."));
+
+        // Once the shared workflow platform has actually started an instance for this request, it owns the
+        // decision until a terminal outcome comes back through ApplyAttendanceAdjustmentWorkflowOutcomeHandler
+        // (which calls this same handler directly -- by then the instance is terminal and this check passes).
+        if (await AttendanceAdjustmentWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, adjustment.Id, cancellationToken))
+            return Result.Failure(Error.Conflict(
+                "AttendanceAdjustmentRequest.RoutedThroughWorkflowPlatform",
+                "This request is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
 
         var approverExists = await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is not null;
 

@@ -3,10 +3,15 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Entities.Hr;
 
 /// <summary>
-/// A request for an employee to be granted a <see cref="ClinicalPrivilege"/> (spec §26), running through a
-/// configurable governance chain (<see cref="PrivilegeApprovalStage"/>) that mirrors
-/// <see cref="RecruitmentRequisition"/>'s approval-chain pattern. Approval at the final stage creates the
-/// employee's actual <see cref="PrivilegeHistory"/> grant record.
+/// A request for an employee to be granted a <see cref="ClinicalPrivilege"/> (spec §11.3), running through a
+/// 5-stage governance chain (<see cref="PrivilegeApprovalStage"/>: Credential Review → Department Head →
+/// Medical Director → Credentials Committee → Medical Executive Committee) -- routed through the shared
+/// workflow platform's "hr-privilege-approval" definition (Credentialing Officer role, then the employee's
+/// own department head via org data, then Medical Director / Credentials Committee Chair / Medical Executive
+/// Committee Chair roles in turn) when it can resolve every stage's assignee, degrading to HR's own
+/// Approve/Reject screens otherwise -- see
+/// <c>Features/Workflow/Integration/HrPrivilege/StartPrivilegeApprovalWorkflowHandler</c>. Approval at the
+/// final stage creates the employee's actual <see cref="PrivilegeHistory"/> grant record.
 /// </summary>
 public sealed class PrivilegeRequest : AuditableEntity
 {
@@ -54,6 +59,8 @@ public sealed class PrivilegeRequest : AuditableEntity
     {
         if (Status != PrivilegeRequestStatus.Draft)
             throw new InvalidOperationException("Only a draft request can be submitted for approval.");
+
+        AddDomainEvent(new Events.PrivilegeRequestSubmittedForApprovalDomainEvent(Id, EmployeeId));
 
         Status = PrivilegeRequestStatus.PendingApproval;
         CurrentApprovalStage = PrivilegeApprovalStage.CredentialReview;

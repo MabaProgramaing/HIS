@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Workflow.Integration.HrRequisition;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,7 @@ namespace GreenLand.Application.Features.Hr.Requisitions.Commands.ApproveRequisi
 /// that the position the requisition targets is still vacant -- it could have been filled or frozen by
 /// another process while the requisition was moving through approval.
 /// </summary>
-public sealed class ApproveRequisitionStageCommandHandler(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+public sealed class ApproveRequisitionStageCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<ApproveRequisitionStageCommand, Result>
 {
     public async Task<Result> Handle(ApproveRequisitionStageCommand request, CancellationToken cancellationToken)
@@ -26,6 +27,14 @@ public sealed class ApproveRequisitionStageCommandHandler(IUnitOfWork unitOfWork
 
         if (requisition.Status != RequisitionStatus.PendingApproval || requisition.CurrentApprovalStage is null)
             return Result.Failure(Error.Conflict("Requisition.NotPendingApproval", "This requisition is not awaiting approval."));
+
+        // Once the shared workflow platform has actually started an instance for this requisition, it owns
+        // the decision until a terminal outcome comes back through ApplyRequisitionWorkflowOutcomeHandler
+        // (which calls this same handler directly -- by then the instance is terminal and this check passes).
+        if (await RequisitionWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, requisition.Id, cancellationToken))
+            return Result.Failure(Error.Conflict(
+                "Requisition.RoutedThroughWorkflowPlatform",
+                "This requisition is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
 
         var approverExists = await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is not null;
 
