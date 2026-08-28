@@ -3,12 +3,14 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.CreateFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.DisposeFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RecordAssetImpairment;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.RevalueFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RunDepreciation;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.SellFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.TransferFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListAssetImpairments;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListDepreciationEntries;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListFixedAssets;
+using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListRevaluationEntries;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -144,4 +146,30 @@ public sealed class FixedAssetsController(ISender sender) : ControllerBase
     }
 
     public sealed record TransferFixedAssetRequest(Guid? CostCenterId);
+
+    /// <summary>Lists the asset's revaluation ledger, newest first.</summary>
+    [HttpGet("{id:guid}/revaluations")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListRevaluations(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListRevaluationEntriesQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Adjusts the asset's carrying value up or down. A positive amount posts Dr the
+    /// asset's own cost account / Cr the caller-chosen Revaluation Adjustment account; a negative
+    /// amount posts the reverse. The asset stays Active.</summary>
+    [HttpPost("{id:guid}/revaluations")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Revalue(Guid id, [FromBody] RevalueFixedAssetRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new RevalueFixedAssetCommand(id, request.FiscalPeriodId, request.RevaluationDate, request.AdjustmentAmount, request.RevaluationAccountId, request.Description),
+            cancellationToken);
+        return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record RevalueFixedAssetRequest(Guid FiscalPeriodId, DateOnly RevaluationDate, decimal AdjustmentAmount, Guid RevaluationAccountId, string? Description);
 }

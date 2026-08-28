@@ -15,7 +15,7 @@ import { CostCenterService } from '../cost-centers/cost-center.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { AssetImpairment, DepreciationEntry, FixedAsset } from './fixed-asset.models';
+import { AssetImpairment, DepreciationEntry, FixedAsset, RevaluationEntry } from './fixed-asset.models';
 import { FixedAssetService } from './fixed-asset.service';
 
 function today(): string {
@@ -146,6 +146,13 @@ function today(): string {
                 <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
               </p-select>
             </label>
+            <label class="fa-page__field fa-page__toolbar-field">
+              Revaluation Account (used when revaluing an asset below)
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="revaluationAccountId()" (ngModelChange)="revaluationAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+                <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+              </p-select>
+            </label>
           </div>
           @if (assets().length === 0) {
             <div class="fa-page__empty">
@@ -186,6 +193,7 @@ function today(): string {
                       <p-button severity="warn" [text]="true" label="Sell" (onClick)="onSelectAsset(asset)" />
                       <p-button severity="warn" [text]="true" label="Impair" (onClick)="onSelectAsset(asset)" />
                       <p-button severity="secondary" [text]="true" label="Transfer" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="secondary" [text]="true" label="Revalue" (onClick)="onSelectAsset(asset)" />
                       <p-button severity="danger" [text]="true" label="Dispose" (onClick)="dispose(asset)" />
                     }
                   </td>
@@ -295,6 +303,51 @@ function today(): string {
               </label>
             </div>
           </p-card>
+
+          <p-card [header]="'Revaluation Ledger -- ' + selectedAsset()!.code">
+            @if (revaluations().length === 0) {
+              <div class="fa-page__empty">
+                <p class="billing-empty__subtitle">No revaluations have been recorded yet for this asset.</p>
+              </div>
+            } @else {
+              <p-table [value]="revaluations()" dataKey="id" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Date</th>
+                    <th>Amount</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-entry>
+                  <tr>
+                    <td>{{ entry.revaluationDate }}</td>
+                    <td class="fa-page__amount-col">{{ entry.amount | number: '1.2-2' }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+
+          @if (selectedAsset()!.status === 'Active') {
+            <p-card [header]="'Revalue Asset -- ' + selectedAsset()!.code">
+              <p class="fa-page__subtitle">Adjusts the asset's carrying value. A positive amount posts Dr the asset's own cost account / Cr the Revaluation Account above; a negative amount posts the reverse. Current cost: {{ selectedAsset()!.acquisitionCost | number: '1.2-2' }}.</p>
+              <form [formGroup]="revalueForm" (ngSubmit)="revalueAsset()" class="fa-page__form">
+                <div class="fa-page__row">
+                  <label class="fa-page__field">
+                    Adjustment Amount <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" step="0.01" formControlName="adjustmentAmount" placeholder="Positive to increase, negative to decrease" />
+                  </label>
+                  <label class="fa-page__field">
+                    Description
+                    <input pInputText formControlName="description" />
+                  </label>
+                </div>
+                <div class="fa-page__form-actions">
+                  <span></span>
+                  <p-button type="submit" [loading]="revaluing()" [disabled]="revalueForm.invalid" label="Revalue Asset" severity="warn" />
+                </div>
+              </form>
+            </p-card>
+          }
         }
       </div>
     </gl-app-shell-layout>
@@ -319,14 +372,17 @@ export class FixedAssetListPage {
   protected readonly selectedAsset = signal<FixedAsset | null>(null);
   protected readonly depreciationEntries = signal<DepreciationEntry[]>([]);
   protected readonly impairments = signal<AssetImpairment[]>([]);
+  protected readonly revaluations = signal<RevaluationEntry[]>([]);
   protected readonly loading = signal(false);
   protected readonly creating = signal(false);
   protected readonly selling = signal(false);
   protected readonly impairing = signal(false);
+  protected readonly revaluing = signal(false);
   protected readonly lossOnDisposalAccountId = signal<string | null>(null);
   protected readonly proceedsAccountId = signal<string | null>(null);
   protected readonly gainOrLossAccountId = signal<string | null>(null);
   protected readonly impairmentLossAccountId = signal<string | null>(null);
+  protected readonly revaluationAccountId = signal<string | null>(null);
 
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
 
@@ -337,6 +393,11 @@ export class FixedAssetListPage {
 
   protected readonly impairmentForm = this.formBuilder.nonNullable.group({
     impairmentAmount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    description: [''],
+  });
+
+  protected readonly revalueForm = this.formBuilder.nonNullable.group({
+    adjustmentAmount: [null as number | null, [Validators.required]],
     description: [''],
   });
 
@@ -378,6 +439,7 @@ export class FixedAssetListPage {
     this.selectedAsset.set(asset);
     this.fixedAssetService.listDepreciationEntries(asset.id).subscribe((entries) => this.depreciationEntries.set(entries));
     this.fixedAssetService.listImpairments(asset.id).subscribe((entries) => this.impairments.set(entries));
+    this.fixedAssetService.listRevaluations(asset.id).subscribe((entries) => this.revaluations.set(entries));
   }
 
   protected createAsset(): void {
@@ -595,6 +657,62 @@ export class FixedAssetListPage {
         error: (err) => {
           this.toastService.error(err?.error?.detail ?? 'Failed to record impairment.');
           this.impairing.set(false);
+        },
+      });
+  }
+
+  protected revalueAsset(): void {
+    const asset = this.selectedAsset();
+
+    if (this.revalueForm.invalid || asset === null) {
+      return;
+    }
+
+    const value = this.revalueForm.getRawValue();
+    const adjustmentAmount = value.adjustmentAmount;
+
+    if (adjustmentAmount === null) {
+      return;
+    }
+
+    const fiscalPeriodId = this.fiscalPeriods()[0]?.id;
+    const revaluationAccountId = this.revaluationAccountId();
+
+    if (!fiscalPeriodId) {
+      this.toastService.error('No fiscal period available.');
+      return;
+    }
+
+    if (!revaluationAccountId) {
+      this.toastService.error('Select a Revaluation account first.');
+      return;
+    }
+
+    this.revaluing.set(true);
+
+    this.fixedAssetService
+      .revalue(
+        asset.id,
+        { fiscalPeriodId, revaluationDate: today(), adjustmentAmount, revaluationAccountId, description: value.description || null },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Asset revalued.');
+          this.revalueForm.reset({ adjustmentAmount: null, description: '' });
+          this.revaluing.set(false);
+          this.fixedAssetService.list().subscribe((assets) => {
+            this.assets.set(assets);
+            const refreshed = assets.find((a) => a.id === asset.id);
+            if (refreshed) {
+              this.selectedAsset.set(refreshed);
+            }
+          });
+          this.fixedAssetService.listRevaluations(asset.id).subscribe((entries) => this.revaluations.set(entries));
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to revalue asset.');
+          this.revaluing.set(false);
         },
       });
   }

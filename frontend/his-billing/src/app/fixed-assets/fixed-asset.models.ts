@@ -86,3 +86,19 @@ export interface RecordAssetImpairmentRequest {
 export interface TransferFixedAssetRequest {
   costCenterId: string | null;
 }
+
+export interface RevaluationEntry {
+  id: string;
+  fixedAssetId: string;
+  revaluationDate: string;
+  amount: number;
+  journalEntryId: string;
+}
+
+export interface RevalueFixedAssetRequest {
+  fiscalPeriodId: string;
+  revaluationDate: string;
+  adjustmentAmount: number;
+  revaluationAccountId: string;
+  description: string | null;
+}

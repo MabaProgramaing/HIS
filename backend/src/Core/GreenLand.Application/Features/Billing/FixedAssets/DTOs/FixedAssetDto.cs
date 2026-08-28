@@ -28,3 +28,5 @@ public sealed record FixedAssetDto(
 public sealed record DepreciationEntryDto(Guid Id, Guid FixedAssetId, DateOnly PeriodEndDate, decimal Amount, Guid JournalEntryId);
 
 public sealed record AssetImpairmentDto(Guid Id, Guid FixedAssetId, DateOnly ImpairmentDate, decimal Amount, Guid JournalEntryId);
+
+public sealed record RevaluationEntryDto(Guid Id, Guid FixedAssetId, DateOnly RevaluationDate, decimal Amount, Guid JournalEntryId);

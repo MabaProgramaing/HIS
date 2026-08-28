@@ -8,6 +8,8 @@ import {
   DisposeFixedAssetRequest,
   FixedAsset,
   RecordAssetImpairmentRequest,
+  RevaluationEntry,
+  RevalueFixedAssetRequest,
   RunDepreciationRequest,
   SellFixedAssetRequest,
   TransferFixedAssetRequest,
@@ -51,5 +53,13 @@ export class FixedAssetService {
 
   transfer(fixedAssetId: string, request: TransferFixedAssetRequest): Observable<void> {
     return this.apiClient.put<void>(`/billing/fixed-assets/${fixedAssetId}/cost-center`, request);
+  }
+
+  listRevaluations(fixedAssetId: string): Observable<RevaluationEntry[]> {
+    return this.apiClient.get<RevaluationEntry[]>(`/billing/fixed-assets/${fixedAssetId}/revaluations`);
+  }
+
+  revalue(fixedAssetId: string, request: RevalueFixedAssetRequest, idempotencyKey: string): Observable<{ journalEntryId: string }> {
+    return this.apiClient.post<{ journalEntryId: string }>(`/billing/fixed-assets/${fixedAssetId}/revaluations`, request, idempotencyKey);
   }
 }

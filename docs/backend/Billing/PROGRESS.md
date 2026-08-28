@@ -61,7 +61,7 @@ Confirmed by direct codebase inventory:
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; no one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
-| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger) (Revaluation/Split/Merge still not built) |
+| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value (Split/Merge still not built) |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet won't balance, Cash Flow's `BeginningCash` stays zero, and Statement of Changes in Equity shows Net Income as explicitly unclosed until Period-End Closing/Opening Balances (§116-119, §5) exist; Retained Earnings and all of §68-77's broader Reporting Engine not started |
@@ -2238,6 +2238,55 @@ value fix only). Verified live: registered a real asset, ran depreciation, confi
 response's own `journalEntryId` now resolves via `GET /journal-entries/{id}` (previously a 404) --
 then reversed the test entry as cleanup.
 
+## Vertical slice done end-to-end: Fixed Assets (Revaluation)
+
+Picked up the last of Fixed Assets' own remaining §37 items short of Split/Merge: Revaluation --
+adjusting an asset's carrying value up or down to reflect a fair-value reassessment, without
+disposing it. Kept to the simplest version that's still real: no separate equity-vs-P&L accounts,
+just one caller-chosen "Revaluation Adjustment" account for both directions (Dr the asset's own
+cost account / Cr that account for an increase, the reverse for a decrease) -- the same
+one-shared-account shape Sale's own Gain/Loss account already established, rather than modeling
+IFRS's full revaluation-surplus-in-equity treatment.
+
+- **Zero coordination needed, proven not just asserted**: `Revalue(adjustmentAmount)` is a one-line
+  mutator on `FixedAsset` that adds the adjustment directly onto `AcquisitionCost`. Because
+  `MonthlyDepreciationAmount`, `NetBookValue`, and `RunDepreciation`'s own remaining-depreciable
+  clamp all already read `AcquisitionCost` live off the entity rather than a cached/stored value,
+  none of those three needed a single line changed to pick up a revaluation automatically. This
+  was proven with two dedicated integration tests rather than left as a doc-comment claim: one
+  asserts `MonthlyDepreciationAmount` changes correctly the instant `Revalue` returns (before any
+  other command runs), the other asserts a subsequent `RunDepreciation` posts the new
+  (post-revaluation) monthly amount with no changes needed on that handler.
+- **New immutable ledger entity** -- `RevaluationEntry` mirrors `DepreciationEntry`/
+  `AssetImpairment`'s exact shape (FixedAssetId, RevaluationDate, Amount, JournalEntryId, a unique
+  index on FixedAssetId+RevaluationDate), same as those two. `Amount` is signed (positive for an
+  increase, negative for a decrease) rather than split into two separate ledger types, since the
+  sign alone is enough to reconstruct the JE's Dr/Cr direction.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1042/1042 (11 new: 6 `FixedAsset.Revalue_*` tests, 5 `RevaluationEntryTests`), full Application
+  suite 1091/1091 (7 new `RevalueFixedAssetLifecycleTests`, including the two zero-coordination
+  proofs above). Migration `AddRevaluationEntries` (one new table only) applied to the live
+  database; `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:
+  production` clean -- extends the existing `fixed-assets` route (only the backend was restarted),
+  adding a Revaluation Account toolbar selector, a Revalue row action, a Revaluation Ledger card,
+  and a Revalue Asset form to the existing page.
+  Live end-to-end against the running API: created a real "Revaluation Adjustment" GL account
+  (none existed yet), posted a real upward revaluation (+1000: cost 6000 -> 7000, confirmed
+  `MonthlyDepreciationAmount` 500 -> 583.33 and `NetBookValue` recalculated with no other command
+  touched) and a real downward one (-300: cost 7000 -> 6700), confirmed both JEs' Dr/Cr lines
+  against the asset's own cost account and the Revaluation Adjustment account, cross-checked the
+  Trial Balance for the period against both entries, then reversed both test JEs as cleanup (the
+  reversal corrects the GL only -- it does not undo the `AcquisitionCost` mutation or remove the
+  `RevaluationEntry` rows, the same "reversal is a GL correction, not a domain undo" behavior every
+  other posting slice this session already has). Also drove the new Revalue Asset form through a
+  real browser session end-to-end -- selected the Revaluation Account from the toolbar dropdown,
+  entered an adjustment amount, submitted, and confirmed the table's Cost/Monthly Dep./Net Book
+  Value columns updated live from the real API response -- then reversed that JE too.
+
+**Not** part of this slice: Split/Merge (the last remaining §37 item), Declining/Double-Declining
+Balance and Units of Production depreciation methods, and Asset Categories/Depreciation Schedules
+as their own entities -- all unchanged from the original slice's own note.
+
 ## Session log
 
 ### 2026-08-25
@@ -3609,3 +3658,28 @@ then reversed the test entry as cleanup.
   to already have real work underway on the Inventory side -- any further Billing-side Purchasing
   work should start by reading what Inventory's `PurchaseOrder`/`PurchaseRequisition` pipeline
   already covers, not by assuming Billing needs its own parallel entities.
+
+### 2026-08-28 (continued once again)
+- Took Fixed Asset Revaluation next -- the last of Fixed Assets' own remaining §37 items short of
+  Split/Merge, despite being flagged as "meaningfully more complex" two slices ago; scoped it down
+  to the simplest version that's still real (one shared Revaluation Adjustment account, a direct
+  `AcquisitionCost` mutation, no equity-vs-P&L split) rather than the fuller IFRS treatment, which
+  brought it back in line with the rest of this session's Fixed Assets slices.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets
+  (Revaluation)" above): `FixedAsset.Revalue`, the new `RevaluationEntry` ledger entity,
+  `RevalueFixedAssetCommand`/Handler/Validator, `ListRevaluationEntriesQuery`, controller endpoints,
+  migration `AddRevaluationEntries`, and a Revaluation Account selector/Revalue action/Revaluation
+  Ledger card/Revalue Asset form added to the existing Fixed Assets page. Proved the "zero
+  coordination needed" design claim with two dedicated integration tests rather than just asserting
+  it in a doc comment.
+- Verified live end-to-end against the running API and in a real browser session: created a real
+  Revaluation Adjustment GL account, posted a real upward and a real downward revaluation via both
+  curl and the actual UI form, confirmed the JE math, the live-recalculated
+  `MonthlyDepreciationAmount`/`NetBookValue`, and the Trial Balance cross-check, then reversed all
+  test journal entries as cleanup. Full test suite confirmed clean: Domain 1042/1042, Application
+  1091/1091.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' last §37 item (Split/Merge --
+  still flagged as meaningfully more complex, may need its own careful scoping), one-to-many bank
+  matching, Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership is resolved
+  with the team, now further informed that real concurrent Purchasing work already exists on the
+  Inventory side.

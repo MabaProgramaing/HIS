@@ -470,6 +470,8 @@ public interface IApplicationDbContext
 
     DbSet<AssetImpairment> AssetImpairments { get; }
 
+    DbSet<RevaluationEntry> RevaluationEntries { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }

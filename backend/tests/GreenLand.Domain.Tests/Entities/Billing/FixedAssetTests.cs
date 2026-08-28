@@ -153,4 +153,59 @@ public class FixedAssetTests
 
         Assert.Null(asset.CostCenterId);
     }
+
+    [Fact]
+    public void Revalue_PositiveAdjustment_IncreasesAcquisitionCost()
+    {
+        var asset = CreateAsset(cost: 12000m);
+
+        asset.Revalue(3000m);
+
+        Assert.Equal(15000m, asset.AcquisitionCost);
+    }
+
+    [Fact]
+    public void Revalue_NegativeAdjustment_DecreasesAcquisitionCost()
+    {
+        var asset = CreateAsset(cost: 12000m);
+
+        asset.Revalue(-2000m);
+
+        Assert.Equal(10000m, asset.AcquisitionCost);
+    }
+
+    [Fact]
+    public void Revalue_ChangesMonthlyDepreciationAmountGoingForward()
+    {
+        var asset = CreateAsset(cost: 12000m, residual: 0m, usefulLifeMonths: 12); // 1000/month
+
+        asset.Revalue(1200m); // new cost 13200
+
+        Assert.Equal(1100m, asset.MonthlyDepreciationAmount); // 13200 / 12
+    }
+
+    [Fact]
+    public void Revalue_ZeroAdjustment_Throws()
+    {
+        var asset = CreateAsset();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => asset.Revalue(0m));
+    }
+
+    [Fact]
+    public void Revalue_WouldDropAtOrBelowResidualValue_Throws()
+    {
+        var asset = CreateAsset(cost: 12000m, residual: 2000m);
+
+        Assert.Throws<ArgumentException>(() => asset.Revalue(-10000m)); // new cost 2000, equals residual
+    }
+
+    [Fact]
+    public void Revalue_DisposedAsset_Throws()
+    {
+        var asset = CreateAsset();
+        asset.MarkDisposed();
+
+        Assert.Throws<InvalidOperationException>(() => asset.Revalue(1000m));
+    }
 }

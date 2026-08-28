@@ -15,6 +15,15 @@ namespace GreenLand.Domain.Entities.Billing;
 /// <see cref="Create"/> time -- the same after-the-fact-dimension pattern
 /// <c>Salesperson.SalesTerritoryId</c>/<c>SalesTeamId</c> already established; only the current
 /// location is tracked, no separate transfer-history ledger, the simplest version that's still real.
+/// <see cref="Revalue"/> adjusts <see cref="AcquisitionCost"/> itself (spec §37 Revaluation) --
+/// <see cref="MonthlyDepreciationAmount"/> and every write-off's own "clear the full cost" line both
+/// read this property live, so a revaluation needs no coordinated change anywhere else; unlike
+/// <see cref="AssetImpairment"/> (which reduces net book value via the accumulated-depreciation
+/// account instead), Revaluation changes the cost basis itself. No revaluation-surplus-vs-loss
+/// account split, no reversal-of-a-prior-revaluation tracking, and no separate "original cost" kept
+/// once revalued -- all documented simplifications, the same "simplest version that's still real"
+/// reasoning <see cref="TransferToCostCenter"/> already follows (only the current state matters
+/// here, not a memo of what it used to be).
 /// </summary>
 public sealed class FixedAsset : AuditableEntity
 {
@@ -117,4 +126,24 @@ public sealed class FixedAsset : AuditableEntity
     }
 
     public void TransferToCostCenter(Guid? costCenterId) => CostCenterId = costCenterId;
+
+    /// <summary>Adjusts <see cref="AcquisitionCost"/> up (positive) or down (negative). The resulting
+    /// cost must stay above <see cref="ResidualValue"/> -- the same invariant <see cref="Create"/>
+    /// itself enforces.</summary>
+    public void Revalue(decimal adjustmentAmount)
+    {
+        if (Status != FixedAssetStatus.Active)
+            throw new InvalidOperationException($"Cannot revalue an asset in {Status} status.");
+
+        if (adjustmentAmount == 0)
+            throw new ArgumentOutOfRangeException(nameof(adjustmentAmount), "Revaluation adjustment cannot be zero.");
+
+        var newAcquisitionCost = AcquisitionCost + adjustmentAmount;
+
+        if (newAcquisitionCost <= ResidualValue)
+            throw new ArgumentException(
+                "Revaluation would leave the acquisition cost at or below the residual value.", nameof(adjustmentAmount));
+
+        AcquisitionCost = newAcquisitionCost;
+    }
 }
