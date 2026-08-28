@@ -500,8 +500,6 @@ public interface IApplicationDbContext
 
     DbSet<Notification> Notifications { get; }
 
-    DbSet<IntegrationMessageLog> IntegrationMessageLogs { get; }
-
     DbSet<FacilityBankAccount> FacilityBankAccounts { get; }
 
     DbSet<NumberingSequence> NumberingSequences { get; }

@@ -1,13 +1,13 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.Integration.DTOs;
-using GreenLand.Domain.Entities.Hr;
+using GreenLand.Domain.Entities.Integration;
 
 namespace GreenLand.Application.Features.Hr.Integration.Queries.ListIntegrationMessages;
 
 public sealed record ListIntegrationMessagesQuery(
     string? EventType,
-    IntegrationMessageStatus? Status,
+    OutboxMessageStatus? Status,
     Guid? CorrelationId,
     DateTimeOffset? FromDate,
     DateTimeOffset? ToDate,

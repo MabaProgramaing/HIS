@@ -3966,9 +3966,9 @@
       "payrollFinalized": "اعتماد الرواتب"
     },
     "statuses": {
-      "delivered": "تم التسليم",
-      "failed": "فشل",
-      "deadLettered": "غير قابل للتسليم"
+      "pending": "قيد الانتظار",
+      "published": "تم النشر",
+      "failed": "فشل"
     },
     "toast": {
       "loadFailed": "فشل تحميل رسائل مركز التكامل."

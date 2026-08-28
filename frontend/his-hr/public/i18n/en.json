@@ -3966,9 +3966,9 @@
       "payrollFinalized": "Payroll Finalized"
     },
     "statuses": {
-      "delivered": "Delivered",
-      "failed": "Failed",
-      "deadLettered": "Dead Lettered"
+      "pending": "Pending",
+      "published": "Published",
+      "failed": "Failed"
     },
     "toast": {
       "loadFailed": "Failed to load integration hub messages."
