@@ -95,7 +95,8 @@ try
 
     builder.Services.AddHealthChecks()
         .AddNpgSql(connectionString, name: "postgresql", tags: ["ready"])
-        .AddRedis(redisConnectionString, name: "redis", tags: ["ready"]);
+        .AddRedis(redisConnectionString, name: "redis", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.OutboxHealthCheck>("outbox", tags: ["ready"]);
 
     builder.Services.AddResponseCompression(options =>
     {
