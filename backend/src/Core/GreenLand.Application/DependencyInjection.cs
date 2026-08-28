@@ -5,6 +5,7 @@ using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Services;
 using GreenLand.Application.Features.Hr.BusinessRules;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Hr.ComplianceExceptions.Jobs;
 using GreenLand.Application.Features.Hr.Notifications;
 using GreenLand.Application.Features.Hr.Notifications.Jobs;
@@ -43,6 +44,10 @@ public static class DependencyInjection
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPhysicianClinicalStatusProvider, PhysicianClinicalStatusProvider>();
+
+        // The supported cross-module stock-movement port: Inventory keeps ownership of the ledger
+        // while Pharmacy (and any future consumer) initiates movements under its own permission.
+        services.AddScoped<IInventoryStockGateway, InventoryStockGateway>();
 
         // Hangfire's AspNetCore job activator can construct an unregistered concrete type via its
         // constructor anyway, but registering these explicitly keeps them discoverable here alongside

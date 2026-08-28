@@ -8,6 +8,7 @@ import { MessageModule } from 'primeng/message';
 import { FormularyService } from '../formulary/formulary.service';
 import { MedicationService } from '../medications/medication.service';
 import { LocationService } from '../locations/location.service';
+import { QueueService } from '../queue/queue.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { ProductService } from '../products/product.service';
 
@@ -17,14 +18,14 @@ interface CatalogCounts {
   products: number;
   formularyRestricted: number;
   locations: number;
+  awaitingVerification: number;
 }
 
 /**
- * The module landing page. Deliberately a catalog-readiness view rather than an operational
- * dashboard: order queues, verification turnaround and dispensing KPIs (spec §46.1) belong to the
- * dispensing phase and would be empty tiles until then. What it does show is what the pharmacy has
- * governed so far, plus the one thing that blocks dispensing -- medications with no formulary
- * decision at all.
+ * The module landing page: what the pharmacy has governed, and the one operational number that
+ * decides whether anyone can work today -- orders with no verification for their current version.
+ * Turnaround and workload KPIs (spec §46.1) wait for the analytics phase; a tile that cannot be
+ * acted on is furniture.
  */
 @Component({
   selector: 'his-pharmacy-dashboard-page',
@@ -45,6 +46,14 @@ interface CatalogCounts {
         </header>
 
         <div class="pharmacy-kpi-grid">
+          <article class="pharmacy-kpi-card pharmacy-kpi-card--warning">
+            <div class="pharmacy-kpi-card__label">
+              <span class="pharmacy-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
+              {{ 'dashboard.awaitingVerification' | translate }}
+            </div>
+            <div class="pharmacy-kpi-card__value">{{ counts().awaitingVerification }}</div>
+          </article>
+
           <article class="pharmacy-kpi-card">
             <div class="pharmacy-kpi-card__label">
               <span class="pharmacy-kpi-card__icon"><i class="pi pi-book" aria-hidden="true"></i></span>
@@ -91,6 +100,7 @@ interface CatalogCounts {
         <section class="pharmacy-dashboard__links">
           <h2>{{ 'dashboard.quickLinks' | translate }}</h2>
           <div class="pharmacy-dashboard__link-row">
+            <p-button [text]="true" icon="pi pi-list-check" [label]="'nav.queue' | translate" routerLink="/queue" />
             <p-button [text]="true" icon="pi pi-book" [label]="'nav.medications' | translate" routerLink="/medications" />
             <p-button [text]="true" icon="pi pi-box" [label]="'nav.products' | translate" routerLink="/products" />
             <p-button [text]="true" icon="pi pi-verified" [label]="'nav.formulary' | translate" routerLink="/formulary" />
@@ -107,6 +117,7 @@ export class PharmacyDashboardPage {
   private readonly productService = inject(ProductService);
   private readonly formularyService = inject(FormularyService);
   private readonly locationService = inject(LocationService);
+  private readonly queueService = inject(QueueService);
 
   protected readonly counts = signal<CatalogCounts>({
     medications: 0,
@@ -114,6 +125,7 @@ export class PharmacyDashboardPage {
     products: 0,
     formularyRestricted: 0,
     locations: 0,
+    awaitingVerification: 0,
   });
 
   constructor() {
@@ -125,6 +137,7 @@ export class PharmacyDashboardPage {
       products: this.productService.list({ isActive: true, limit: 200 }),
       restricted: this.formularyService.list({ status: 'Restricted' }),
       locations: this.locationService.list({ isActive: true }),
+      awaitingVerification: this.queueService.queue({ awaitingVerificationOnly: true, limit: 500 }),
     }).subscribe({
       next: (result) =>
         this.counts.set({
@@ -133,6 +146,7 @@ export class PharmacyDashboardPage {
           products: result.products.length,
           formularyRestricted: result.restricted.length,
           locations: result.locations.length,
+          awaitingVerification: result.awaitingVerification.length,
         }),
       error: () => undefined,
     });

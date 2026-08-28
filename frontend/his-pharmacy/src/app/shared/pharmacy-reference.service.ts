@@ -25,7 +25,9 @@ export type PharmacyLookupCatalog =
   | 'pregnancy-category'
   | 'patient-type'
   | 'medication-ingredient'
-  | 'specialty';
+  | 'specialty'
+  | 'reason-alert-override'
+  | 'reason-cancellation';
 
 @Injectable({ providedIn: 'root' })
 export class PharmacyReferenceService {

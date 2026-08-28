@@ -45,7 +45,7 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | --- | --- | --- |
 | 0 — Foundation | Module skeleton, permissions, pharmacy locations, boundaries documented | **Done** |
 | 1 — Medication master & formulary | Concepts, ingredients, routes, synonyms, products, formulary decisions + restrictions, alternatives, structured search | **Done** |
-| 2 — Core dispensing | Order intake, pharmacy queue, verification, clarification, prepare/finalize dispense, Inventory issue, Billing events | Not started |
+| 2 — Core dispensing | Order intake, pharmacy queue, verification, clarification, finalize dispense, Inventory issue | **Done** (Billing charge events deferred — see gaps) |
 | 3 — Inpatient advanced | Unit dose, partial fills, ward delivery, returns, eMAR/BCMA integration | Not started |
 | 4 — Medication safety & clinical pharmacy | CDS integration, interventions, high-alert/LASA, renal/pediatric review, stewardship | Not started |
 | 5 — Controlled drugs | Register, reconciliation, discrepancies, witnessed waste/destruction | Not started |
@@ -117,18 +117,86 @@ history), alternatives, pharmacy locations. Bilingual (en/ar) with a parity test
 and one shared `his-pharmacy-lookup` autocomplete with `forceSelection` so a reference field can only
 ever submit a real catalog id.
 
-## What phase 2 has to establish
+## Delivered in phase 2
 
-Recorded here because these are decisions, not implementation details:
+### Domain
 
-- **Order intake.** `MedicationConcept.MedicationDefinitionId` is the mapping from an EMR
-  `MedicationOrder` to a pharmacy concept. Orders arriving without a definition id cannot be resolved
-  structurally and must be surfaced for pharmacist mapping rather than name-matched.
-- **Stock gateway.** Dispense finalization must go through an Inventory-owned operation that takes an
-  idempotency/source key and returns the `InventoryTransactionId`, persisted on the dispense line. The
-  existing `PostInventoryTransactionCommand` carries `inventory:ledger:write`, so phase 2 needs an
-  Inventory-side gateway service that pharmacy calls under its own permission.
-- **Recovery states.** If the stock call is asynchronous or fails, the dispense must sit in an explicit
-  `PendingStockCommit` / `FailedStockCommit` state — never "final" without a reconciled movement (§51).
-- **Outbox.** `OutboxMessage`/`InboxMessage` already exist; pharmacy events (§49.2) publish through the
-  transactional outbox in the same transaction as the business state.
+| Entity | Purpose |
+| --- | --- |
+| `PharmacyOrder` | Pharmacy's working record for one clinical order: queue status, version, quantities (§15, §48) |
+| `PharmacyVerification` | A pharmacist's decision on one *version* of an order (§16) |
+| `VerificationIssue` | Structured finding + severity + governed override (§16, §17) |
+| `PrescriberClarification` | The question/answer lifecycle with the prescriber (§16) |
+| `Dispense` / `DispenseLine` | The fulfilment document and its product/lot/transaction traceability (§10, §24) |
+
+The decisions worth knowing:
+
+- **Fulfilment status and clinical decision are separate.** `PharmacyOrderStatus` says where the order
+  is in the pipeline; `VerificationOutcome` says what the pharmacist decided. An order can be verified
+  and still be waiting for stock, and conflating the two would make "verified" mean two things.
+- **A verification belongs to an order version.** `PharmacyOrder.OrderVersion` bumps on any
+  clinically significant amendment, and both the verify command and the dispense guard check it — so a
+  changed order cannot inherit a review of its earlier text (§15, §53.5).
+- **A dispense is never final without a reconciled movement.** `Dispense` goes Draft →
+  PendingStockCommit → Finalized, with `FailedStockCommit` as an explicit recovery state (§51). If any
+  Inventory issue fails, the whole command fails and nothing commits.
+- **Every dispense line carries its own idempotency key.** `DispenseLine.StockSourceKey` is derived
+  from the line id, and `InventoryStockGateway` returns the already-posted movement when it sees the
+  key again — at-least-once transport never becomes at-least-once stock movement (§51, §53.5).
+- **Intake never name-matches.** An EMR order resolves to a pharmacy concept only through
+  `MedicationConcept.MedicationDefinitionId`. An order that cannot be resolved enters the queue
+  *unresolved* and a pharmacist maps it explicitly; it cannot be verified or dispensed until then.
+
+### The Inventory stock gateway
+
+`IInventoryStockGateway` (in `Features/Inventory/Common`) is the supported cross-module port: Inventory
+keeps ownership of the ledger, and Pharmacy initiates movements under its own permission (§8.1, §47).
+It enforces the rules that must not be re-implemented per caller — no negative stock, no expired lot,
+no recall-blocked lot, FEFO ordering for eligible lots — and returns the transaction id the caller
+persists.
+
+### Guards on finalizing a dispense
+
+Refused, each with its own error code, when: the order is not in a dispensable status; the medication
+is unmapped; there is no verification for the current order version; a clarification is still open; the
+quantity exceeds the remainder; the product is not a form of the ordered medication; or the location is
+not authorized for a controlled or hazardous medication.
+
+### Permissions
+
+`pharmacy:orders:{read,manage}`, `pharmacy:verification:{read,perform}`,
+`pharmacy:dispensing:{read,dispense}`. Dispensing is separate from reading because it issues stock.
+
+### Frontend
+
+Order queue (STAT-first, with unmapped/awaiting-verification filters) and a single order-review screen
+carrying the safety context, the verification form with structured findings and governed overrides, the
+prescriber conversation, and the dispense panel with FEFO-suggested lots. The dispense panel only
+renders once the order is actually dispensable, so the UI never offers an action the server refuses.
+
+## Known gaps and deferrals
+
+- **Billing charge events.** Phase 2 emits no `Pharmacy.Dispense.Finalized` charge event yet. The
+  transactional outbox exists (`OutboxMessage`/`InboxMessage`); wiring pharmacy's event catalog (§49.2)
+  through it is the first task of the next pass, along with the reversal/credit path (§41).
+- **Order priority.** The EMR `MedicationOrder` carries no priority field, so orders arrive Routine and
+  the pharmacy re-grades them (`SetOrderPriorityCommand`). Prescriber-set urgency needs an EMR change.
+- **Requested quantity.** `MedicationOrder` expresses dose and frequency but not a dispense quantity,
+  so inpatient orders arrive with `RequestedQuantity = null` and are treated as continuing supply —
+  every dispense is a partial fill. Outpatient prescriptions need a quantity on the clinical order
+  before "fully dispensed" can mean anything for them.
+- **Returns and reversals.** `Dispense.MarkReversed`, `PharmacyOrder.ReverseDispensed` and
+  `IInventoryStockGateway.ReturnAsync` exist and are tested at the unit level, but the return/waste
+  business flow (§28) is phase 3.
+- **Decision support.** Verification findings are the pharmacist's own judgement. The
+  `DecisionSupportDegraded` flag and the `RuleSource`/`RuleVersion` columns are in place for a real
+  knowledge source, but nothing computes interactions or dose ranges yet — the spec forbids implying
+  checks that did not run (§17), so the system says so rather than pretending.
+
+## What the next phases have to establish
+
+- **Outbox events.** Pharmacy events (§49.2) publish through the transactional outbox in the same
+  transaction as the business state; consumers deduplicate by `EventId`.
+- **Controlled-drug register.** Phase 5 adds the custody layer on top of the Inventory movement — the
+  physical quantity stays reconciled to Inventory while pharmacy keeps the legally required register,
+  reconciliation and witnessed-waste records (§22).

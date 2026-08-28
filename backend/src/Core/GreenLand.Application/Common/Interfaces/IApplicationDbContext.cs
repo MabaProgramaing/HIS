@@ -710,5 +710,16 @@ public interface IApplicationDbContext
     DbSet<FormularyRestriction> FormularyRestrictions { get; }
 
     DbSet<MedicationAlternative> MedicationAlternatives { get; }
+    DbSet<PharmacyOrder> PharmacyOrders { get; }
+
+    DbSet<PharmacyVerification> PharmacyVerifications { get; }
+
+    DbSet<VerificationIssue> VerificationIssues { get; }
+
+    DbSet<PrescriberClarification> PrescriberClarifications { get; }
+
+    DbSet<Dispense> Dispenses { get; }
+
+    DbSet<DispenseLine> DispenseLines { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

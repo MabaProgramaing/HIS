@@ -55,6 +55,8 @@ public static class PharmacyLookupCatalogs
         "patient-type",
         "medication-ingredient",
         "specialty",
+        "reason-alert-override",
+        "reason-cancellation",
     };
 
     public static bool IsAllowed(string? catalogCode) =>

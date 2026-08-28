@@ -706,6 +706,17 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<FormularyRestriction> FormularyRestrictions => Set<FormularyRestriction>();
 
     public DbSet<MedicationAlternative> MedicationAlternatives => Set<MedicationAlternative>();
+    public DbSet<PharmacyOrder> PharmacyOrders => Set<PharmacyOrder>();
+
+    public DbSet<PharmacyVerification> PharmacyVerifications => Set<PharmacyVerification>();
+
+    public DbSet<VerificationIssue> VerificationIssues => Set<VerificationIssue>();
+
+    public DbSet<PrescriberClarification> PrescriberClarifications => Set<PrescriberClarification>();
+
+    public DbSet<Dispense> Dispenses => Set<Dispense>();
+
+    public DbSet<DispenseLine> DispenseLines => Set<DispenseLine>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
