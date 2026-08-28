@@ -11,6 +11,10 @@ namespace GreenLand.Domain.Entities.Hr;
 /// definition (Payroll Officer role, then Payroll Finalizer role) -- see
 /// <c>Features/Workflow/Integration/HrPayroll/ApplyPayrollWorkflowOutcomeHandler</c>, which replays both
 /// stage decisions through <c>ApprovePayrollRunCommandHandler</c> once the platform instance completes.
+/// <see cref="CreatedByUserId"/> gives the fallback path (and <c>PostPayrollRunCommandHandler</c>, which sits
+/// entirely outside the workflow platform's scope) a real maker/checker check even when no Payroll
+/// Officer/Finalizer role has been assigned yet -- the same person who created the run can never also be the
+/// one who approves, rejects, or posts it.
 /// <see cref="Cancel"/> only works pre-<see cref="PayrollRunStatus.Finalized"/>
 /// -- nothing consequential has happened yet. Once <see cref="Lock"/>ed, a run (and every child
 /// <see cref="Payslip"/>) has no numeric-edit path at all: the only ways to correct it are a brand-new run
@@ -21,6 +25,11 @@ public sealed class PayrollRun : AuditableEntity
     public string PayrollRunNumber { get; private set; } = null!;
 
     public Guid? FacilityId { get; private set; }
+
+    /// <summary>The AppUser who created this run, if known -- see the class doc comment's maker/checker note.
+    /// Null for system-derived runs (<see cref="CreateReversal"/>) that never went through a fresh human
+    /// creation decision.</summary>
+    public Guid? CreatedByUserId { get; private set; }
 
     public PayrollRunType RunType { get; private set; }
 
@@ -55,7 +64,8 @@ public sealed class PayrollRun : AuditableEntity
     }
 
     public static PayrollRun Create(
-        string payrollRunNumber, Guid? facilityId, PayrollRunType runType, DateOnly payPeriodStart, DateOnly payPeriodEnd, Guid? adjustsPayrollRunId)
+        string payrollRunNumber, Guid? facilityId, PayrollRunType runType, DateOnly payPeriodStart, DateOnly payPeriodEnd, Guid? adjustsPayrollRunId,
+        Guid? createdByUserId = null)
     {
         if (string.IsNullOrWhiteSpace(payrollRunNumber))
             throw new ArgumentException("Payroll run number is required.", nameof(payrollRunNumber));
@@ -71,6 +81,7 @@ public sealed class PayrollRun : AuditableEntity
             PayPeriodStart = payPeriodStart,
             PayPeriodEnd = payPeriodEnd,
             AdjustsPayrollRunId = adjustsPayrollRunId,
+            CreatedByUserId = createdByUserId,
             Status = PayrollRunStatus.Draft
         };
     }

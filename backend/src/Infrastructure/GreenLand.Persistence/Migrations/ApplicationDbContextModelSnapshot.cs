@@ -15776,6 +15776,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("CurrentApprovalStage")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");

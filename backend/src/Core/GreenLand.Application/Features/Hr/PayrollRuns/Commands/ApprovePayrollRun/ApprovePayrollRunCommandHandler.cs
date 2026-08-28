@@ -28,8 +28,15 @@ public sealed class ApprovePayrollRunCommandHandler(IUnitOfWork unitOfWork, IApp
                 "PayrollRun.RoutedThroughWorkflowPlatform",
                 "This run is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
 
-        if (await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is null)
+        var approver = await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken);
+
+        if (approver is null)
             return Result.Failure(Error.Validation("PayrollRun.InvalidApprover", "The specified approver does not exist."));
+
+        // The core maker/checker requirement even outside the workflow platform's scope: whoever created
+        // this run can never also be the one who approves it.
+        if (run.CreatedByUserId is not null && approver.AppUserId == run.CreatedByUserId)
+            return Result.Failure(Error.Forbidden("PayrollRun.CannotDecideOwnRun", "You cannot approve a payroll run you created."));
 
         var stage = run.CurrentApprovalStage.Value;
         var now = dateTimeProvider.UtcNow;

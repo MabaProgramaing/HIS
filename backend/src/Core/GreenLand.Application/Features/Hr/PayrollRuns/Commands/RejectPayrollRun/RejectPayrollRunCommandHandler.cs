@@ -25,8 +25,13 @@ public sealed class RejectPayrollRunCommandHandler(IUnitOfWork unitOfWork, IAppl
                 "PayrollRun.RoutedThroughWorkflowPlatform",
                 "This run is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
 
-        if (await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is null)
+        var approver = await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken);
+
+        if (approver is null)
             return Result.Failure(Error.Validation("PayrollRun.InvalidApprover", "The specified approver does not exist."));
+
+        if (run.CreatedByUserId is not null && approver.AppUserId == run.CreatedByUserId)
+            return Result.Failure(Error.Forbidden("PayrollRun.CannotDecideOwnRun", "You cannot reject a payroll run you created."));
 
         var stage = run.CurrentApprovalStage.Value;
         var now = dateTimeProvider.UtcNow;
