@@ -472,6 +472,113 @@ required return reason, and additive amendment of a signed summary.
 
 ---
 
+## Second gap-closure pass
+
+The remaining gaps recorded in the module status report, addressed in the same §93 format.
+
+### Emergency department board (§44)
+
+**Screen.** `/ed-board`.
+
+**What it does.** Triage already recorded acuity and isolation; nobody could see the department as a
+whole. Every open emergency encounter now appears with its triage, ordered sickest first then
+longest waiting. A patient who has never been triaged sits mid-board rather than sorted out of
+sight, and any wait over four hours is flagged whatever the acuity, because a long wait is itself a
+clinical risk. Each row carries isolation, unacknowledged critical results, active alerts, allergies
+and open orders, and opens the chart at the triage tab.
+
+**API.** `GET /emr/triage/ed-board`. No new domain — this is a read over data that already existed.
+
+**Verification.** PASS — 3 handler tests cover the ordering, the untriaged case, and the exclusion
+of closed and non-emergency encounters.
+
+### Nursing shift handover (§37)
+
+**Screen.** `/handover`.
+
+**What it does.** Handover is the moment care is transferred, and until now it lived in notes
+written for another purpose. It is now an SBAR record per patient per shift, and it is
+*acknowledged* by the incoming nurse rather than merely written — until that happens the bed is
+outstanding, and the board says how many still are. Once acknowledged the narrative is frozen,
+because a handover that can be edited afterwards is not a handover. The safety counts beside each
+bed come from live data, not from what the outgoing nurse remembered to type.
+
+**Domain.** `NursingHandover` (SBAR + watch items + acknowledgement), `NursingShift`.
+
+**Permissions.** `emr:handover:read` / `:write`.
+
+**Verification.** PASS — 6 domain tests on the freeze and single-acknowledgement rules, 2 handler
+tests on the board.
+
+### Access log (§86)
+
+**Screen.** The Access Log tab under Notes & Documents.
+
+**What it does.** The audit trail has always been written — chart views, sensitive-record access,
+break-glass — and nobody inside the EMR could read it, which makes the deterrent value of auditing
+close to zero. Break-glass and sensitive access are separated out at the top because those are the
+entries a privacy officer is looking for; the rest is a filterable history with a refused-attempts
+filter. Reading it is itself an audited chart access.
+
+**Permissions.** `emr:audit:read`, separate from the admin-wide `admin:audit:read`.
+
+**Verification.** PASS — 1 handler test on scoping, ordering and the sensitive flag.
+
+### Record corrections (§87)
+
+**Screens.** The Corrections tab on the chart, and `/record-corrections` for review.
+
+**What it does.** A signed record is never quietly edited, so a clinician who spots an error raises
+a request — what is wrong, what it should say, and a coded reason — which a second clinician
+approves or rejects. Nobody can review their own request, a rejection must say why, and a decision
+is final. Approval *authorises* the correction; the change is still made through the owning record's
+own amendment path, with this decision as its justification.
+
+**Verification.** PASS — 6 domain tests.
+
+### Positive patient identification (§85)
+
+**Where.** The eMAR dose confirmation and the surgery start.
+
+**What it does.** "Right patient" is the first of the five rights, and a confirmation dialog only
+proves someone read a name off a screen. Both actions now ask for the identifier on the patient's
+wristband and stay disabled until it matches. A barcode scanner is a keyboard — it types the MRN and
+presses Enter — so scanning and typing are the same input and no scanner hardware is needed. It is
+deliberately overridable: a nurse can state the band is absent and proceed, because a check that
+cannot be overridden at the bedside gets worked around instead. The override is explicit, not silent.
+
+### Clinical decision support (§61, §62)
+
+**Screen.** `/decision-support`.
+
+**What changed.** The two original rules matched drug names as text. Real checking needs knowledge,
+and that knowledge is not something this system may invent, so it is modelled as reference data the
+hospital pharmacy owns: drug interaction rules (medication-to-medication or class-to-class), allergy
+cross-reactivity rules, and dose limits with optional route, age band and weight-based ceiling.
+Every rule records its source; rules are retired rather than deleted so a rule that once fired still
+explains an alert someone acted on.
+
+Five checks now run at prescribing. Two are structural and always work — an exact duplicate, and a
+second drug from the same therapeutic class. Three consult the knowledge base and produce nothing
+when it is empty. **That silence is deliberate and is stated on both the admin page and the alerts
+tab, so it is never read as clearance.** Medications gained a therapeutic class from a new seeded
+catalog, which is what lets class-level rules match; the admin page reports how many medications are
+still unclassified.
+
+**Verification.** PASS — 8 handler tests, including one asserting that nothing is invented when the
+knowledge base is empty.
+
+### Initial bundle size
+
+The per-tab SCSS loop emitted 38 near-identical copies of the same rules. They are now expressed
+once, by shape, with attribute selectors — 98 kB of duplicated CSS removed (171.9 kB to 73.9 kB)
+with no change in behaviour. The initial bundle is 681 kB raw / 148 kB over the wire. The remaining
+raw size is Angular plus PrimeNG plus the shared library, all needed at boot; going under the 500 kB
+raw budget would be a framework-level decision, not a tweak, so the budget is left warning rather
+than quietly raised.
+
+---
+
 ## Documented backend gaps (§94)
 
 Nothing on these screens is faked. Where the UI would have needed data the domain does not hold,
@@ -483,3 +590,18 @@ the screen says so instead:
 2. **Clinician pickers** — there is no user-directory lookup in the EMR, so the surgeon on a
    booking and the consultant on a consultation are entered as user ids (the surgeon defaults to
    the signed-in user). This is a known gap, not a design choice.
+3. **The decision-support knowledge base ships empty.** The engine is real; the pharmacology is not
+   supplied, because inventing it would be worse than having none. The hospital loads its own rules.
+
+## Still open
+
+1. **No PACS image viewer.** A radiology report can carry an external image reference, shown as a
+   link. An embedded viewer needs a PACS to talk to; there is none to integrate with here, so this
+   cannot be built rather than has not been.
+2. **Specialty workspaces are still thin.** No ICU workspace, no paediatric growth charts, and
+   obstetrics remains a pregnancy record. Weight-based dosing is now partly covered by the dose
+   rules. Growth charts additionally need percentile reference data, which is the same
+   load-your-own-reference shape as the decision-support rules.
+3. **No browser QA pass.** Verification has been build, lint, unit tests, route checks, endpoint
+   registration and bundle inspection. No pass has driven the redesigned screens with real data in
+   a real browser session.
