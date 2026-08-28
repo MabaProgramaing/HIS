@@ -92,6 +92,6 @@ public sealed class RunDepreciationCommandHandler(IApplicationDbContext dbContex
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(entry.Id);
+        return Result.Success(journalEntry.Id);
     }
 }

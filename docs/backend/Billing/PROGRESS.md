@@ -57,7 +57,7 @@ Confirmed by direct codebase inventory:
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Sales Territories and Sales Teams (§19) are two independent, structurally identical reporting dimensions a salesperson can be assigned to after the fact -- neither nested under the other -- each with its own Performance rollup summing every assigned salesperson's actually-posted revenue for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q) is now the only unbuilt item spec §19 lists. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
-| 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
+| 12 | Purchasing | §20-21, §122-123, §185 | Not Started **from Billing's side** -- but note: `GreenLand.Domain.Entities.Inventory` already has a real `PurchaseRequisition`/`PurchaseOrder` pipeline (with lines, approval workflow, Create/Submit/Approve/Cancel commands under `Features/Inventory/PurchaseOrders`), built by a concurrent Inventory-side effort (see commit `3ce29ee2` "Add purchase requisitions with a workflow approval boundary", 2026-08-27). **Before starting any Billing-side Purchasing work, check for a Billing-namespaced `PurchaseRequisition`/`PurchaseOrder` -- attempting to add one collided at compile time with the Inventory one (`DbSet<PurchaseRequisition>` ambiguous-reference / duplicate-member errors) on 2026-08-28 and had to be fully reverted.** What (if anything) is still missing on the Billing side -- e.g. wiring Inventory's PO pipeline into Billing's own Supplier/PurchaseInvoice/GL posting -- has not been scoped; that would also cross into Inventory's own domain, which this session has deliberately avoided pending ownership resolution with the team |
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; no one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
@@ -2218,6 +2218,26 @@ is, structurally, exactly the "after-the-fact dimension" pattern `Salesperson.Sa
 Double-Declining Balance and Units of Production depreciation methods, and Asset Categories/
 Depreciation Schedules as their own entities -- all unchanged from the original slice's own note.
 
+## Bug fix: RunDepreciation's own mislabeled journalEntryId response
+
+Found live while building the Impairment slice (which mirrored the same mistake and got fixed
+there first): `RunDepreciationCommandHandler` returned `entry.Id` -- the newly-created
+`DepreciationEntry` ledger row's own id -- but the controller mapped that value to a response field
+literally named `journalEntryId`. Any caller looking up the posted entry via
+`GET /journal-entries/{id}` using that value got a 404. Flagged as a separate follow-up task at the
+time rather than fixed inline, to avoid scope-creeping the Impairment slice; picked up here as its
+own small, self-contained fix once nothing else claimed it.
+
+Fixed by returning `journalEntry.Id` instead, matching the already-correct pattern
+`DisposeFixedAssetCommandHandler`/`SellFixedAssetCommandHandler`/`RecordAssetImpairmentCommandHandler`
+all use. Locked in with a new assertion in the existing `FixedAssetLifecycleTests`
+(`FullLifecycle_CreateDepreciateDispose_TracksBalancesAndPostsCorrectly`) asserting the returned id
+equals the actual posted journal entry's own id. `dotnet build`/`dotnet test` clean (Domain
+unchanged 1031/1031; Application 1084/1084, no new tests, one strengthened). No migration (return-
+value fix only). Verified live: registered a real asset, ran depreciation, confirmed the POST
+response's own `journalEntryId` now resolves via `GET /journal-entries/{id}` (previously a 404) --
+then reversed the test entry as cleanup.
+
 ## Session log
 
 ### 2026-08-25
@@ -3557,3 +3577,35 @@ Depreciation Schedules as their own entities -- all unchanged from the original 
   Inventory), Budget's/Tax's own flagged follow-ups, the flagged `RunDepreciation` journalEntryId bug
   fix (already spun off as its own task), or Step 10 (Inventory) once ownership is resolved with the
   team.
+
+### 2026-08-28 (continued yet another time)
+- Investigated Purchasing (spec §20-21) as the next candidate, having ruled out Fixed Assets'
+  remaining §37 items (Revaluation/Split/Merge -- both meaningfully more complex than anything built
+  so far, real risk of a half-finished implementation) and reconfirmed one-to-many bank matching's
+  regression risk. Research concluded the front half of the pipeline (Requisition through PO
+  Approval) needed only a read-only Inventory `Item` reference, the same precedent `PriceListLine`
+  already established, and posts nothing to the GL -- so started building a Billing-namespaced
+  `PurchaseRequisition` aggregate mirroring `JournalEntry`'s own header+lines+state-machine shape.
+- **Discovered mid-build, via a compile-time ambiguous-reference error, that
+  `GreenLand.Domain.Entities.Inventory` already has a real, working `PurchaseRequisition`/
+  `PurchaseOrder` pipeline** (lines, approval workflow, full CRUD + Submit/Approve/Cancel commands
+  under `Features/Inventory/PurchaseOrders`) -- built by a concurrent Inventory-side effort (commit
+  `3ce29ee2`, "Add purchase requisitions with a workflow approval boundary", 2026-08-27, the day
+  before). The research pass that scoped this slice checked Item/Supplier reference precedent but
+  never checked whether Purchasing itself already existed under Inventory -- a real gap.
+- Immediately reverted all new Billing.PurchaseRequisition files (domain entities, EF config, DTOs,
+  commands, queries, controller, tests) and the three shared files they'd touched
+  (`IApplicationDbContext.cs`, `ApplicationDbContext.cs`, `IdentitySeeder.cs`) via `git checkout --`,
+  confirmed a clean `git status` and a clean `dotnet build` afterward. Documented the discovery in
+  the Purchasing roadmap row above so no future session repeats the same collision.
+- Pivoted to the small, well-scoped `RunDepreciation` journalEntryId bug fix flagged two slices ago
+  (see "Bug fix: RunDepreciation's own mislabeled journalEntryId response" above) -- confirmed nobody
+  else had picked it up yet (`git log` still showed the bug present), fixed it, strengthened the
+  existing lifecycle test to lock it in, and verified live against the running API.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' last two §37 items
+  (Revaluation, Split/Merge -- both flagged as meaningfully more complex, may need their own careful
+  scoping rather than a quick pick), one-to-many bank matching, Budget's/Tax's own flagged follow-
+  ups, or Step 10 (Inventory) once ownership is resolved with the team. Purchasing is now understood
+  to already have real work underway on the Inventory side -- any further Billing-side Purchasing
+  work should start by reading what Inventory's `PurchaseOrder`/`PurchaseRequisition` pipeline
+  already covers, not by assuming Billing needs its own parallel entities.
