@@ -74,7 +74,7 @@ public sealed class ApplyLeaveWorkflowOutcomeHandler(
 
         try
         {
-            var handler = new RejectLeaveRequestCommandHandler(unitOfWork, dateTimeProvider, notificationService);
+            var handler = new RejectLeaveRequestCommandHandler(unitOfWork, dbContext, dateTimeProvider, notificationService);
             var result = await handler.Handle(
                 new RejectLeaveRequestCommand(context.Value.LeaveRequestId, context.Value.ApproverEmployeeId,
                     domainEvent.Reason ?? "Rejected via the workflow platform."),

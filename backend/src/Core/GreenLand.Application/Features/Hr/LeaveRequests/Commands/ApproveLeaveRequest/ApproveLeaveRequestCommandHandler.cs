@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.Attendance;
 using GreenLand.Application.Features.Hr.LeaveBalances;
+using GreenLand.Application.Features.Workflow.Integration.HrLeave;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,15 @@ public sealed class ApproveLeaveRequestCommandHandler(
 
         if (leaveRequest.Status != LeaveRequestStatus.Pending || leaveRequest.CurrentStage is null)
             return Result.Failure(Error.Conflict("LeaveRequest.NotPendingApproval", "This request is not awaiting approval."));
+
+        // Once the shared workflow platform has actually started an instance for this request, it owns
+        // the decision until a terminal outcome comes back through ApplyLeaveWorkflowOutcomeHandler (which
+        // calls this same handler directly -- by then the instance is terminal and this check passes).
+        // A direct decision here while the platform instance is still active would leave its task orphaned.
+        if (await LeaveWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, leaveRequest.Id, cancellationToken))
+            return Result.Failure(Error.Conflict(
+                "LeaveRequest.RoutedThroughWorkflowPlatform",
+                "This request is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
 
         if (await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is null)
             return Result.Failure(Error.Validation("LeaveRequest.InvalidApprover", "The specified approver does not exist."));

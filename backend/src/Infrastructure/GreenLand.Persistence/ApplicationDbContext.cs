@@ -6,6 +6,7 @@ using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
 using Microsoft.EntityFrameworkCore;
@@ -558,22 +559,6 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ServiceBreak> ServiceBreaks => Set<ServiceBreak>();
 
-    // HR's own maker-checker/approval-routing engine -- see the IApplicationDbContext doc comment on
-    // WorkflowDefinitions for why this coexists with the generic cross-module Platform* engine below.
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowDefinition> WorkflowDefinitions => Set<GreenLand.Domain.Entities.Hr.WorkflowDefinition>();
-
-    public DbSet<WorkflowStepDefinition> WorkflowStepDefinitions => Set<WorkflowStepDefinition>();
-
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowInstance> WorkflowInstances => Set<GreenLand.Domain.Entities.Hr.WorkflowInstance>();
-
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowStepInstance> WorkflowStepInstances => Set<GreenLand.Domain.Entities.Hr.WorkflowStepInstance>();
-
-    public DbSet<WorkflowStepDecision> WorkflowStepDecisions => Set<WorkflowStepDecision>();
-
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowDelegation> WorkflowDelegations => Set<GreenLand.Domain.Entities.Hr.WorkflowDelegation>();
-
-    public DbSet<WorkflowEscalationEvent> WorkflowEscalationEvents => Set<WorkflowEscalationEvent>();
-
     public DbSet<BusinessRuleDefinition> BusinessRuleDefinitions => Set<BusinessRuleDefinition>();
 
     public DbSet<Notification> Notifications => Set<Notification>();
@@ -721,6 +706,34 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<MedicationDoseRule> MedicationDoseRules => Set<MedicationDoseRule>();
 
+    public DbSet<PharmacyLocation> PharmacyLocations => Set<PharmacyLocation>();
+
+    public DbSet<MedicationConcept> MedicationConcepts => Set<MedicationConcept>();
+
+    public DbSet<MedicationConceptIngredient> MedicationConceptIngredients => Set<MedicationConceptIngredient>();
+
+    public DbSet<MedicationConceptRoute> MedicationConceptRoutes => Set<MedicationConceptRoute>();
+
+    public DbSet<MedicationSynonym> MedicationSynonyms => Set<MedicationSynonym>();
+
+    public DbSet<MedicationProduct> MedicationProducts => Set<MedicationProduct>();
+
+    public DbSet<FormularyEntry> FormularyEntries => Set<FormularyEntry>();
+
+    public DbSet<FormularyRestriction> FormularyRestrictions => Set<FormularyRestriction>();
+
+    public DbSet<MedicationAlternative> MedicationAlternatives => Set<MedicationAlternative>();
+    public DbSet<PharmacyOrder> PharmacyOrders => Set<PharmacyOrder>();
+
+    public DbSet<PharmacyVerification> PharmacyVerifications => Set<PharmacyVerification>();
+
+    public DbSet<VerificationIssue> VerificationIssues => Set<VerificationIssue>();
+
+    public DbSet<PrescriberClarification> PrescriberClarifications => Set<PrescriberClarification>();
+
+    public DbSet<Dispense> Dispenses => Set<Dispense>();
+
+    public DbSet<DispenseLine> DispenseLines => Set<DispenseLine>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

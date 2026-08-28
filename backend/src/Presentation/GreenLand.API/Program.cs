@@ -7,7 +7,6 @@ using GreenLand.Application;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Hr.ComplianceExceptions.Jobs;
 using GreenLand.Application.Features.Hr.Notifications.Jobs;
-using GreenLand.Application.Features.Hr.Workflows.Jobs;
 using GreenLand.Identity;
 using GreenLand.Infrastructure;
 using GreenLand.Infrastructure.Services;
@@ -196,6 +195,8 @@ try
 
         await ClinicalReferenceSeeder.SeedAsync(dbContext);
 
+        await PharmacyReferenceSeeder.SeedAsync(dbContext);
+
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.
         if (app.Environment.IsDevelopment())
@@ -221,11 +222,6 @@ try
         // Compliance Exceptions (spec §209) -- daily automatic expiry of exceptions past their ExpirationDate.
         recurringJobManager.AddOrUpdate<ComplianceExceptionExpiryJob>(
             "hr-compliance-exception-expiry", job => job.RunAsync(CancellationToken.None), Cron.Daily());
-
-        // Escalation Engine (spec §103) -- runs far more often than the expiry scans above since an overdue
-        // approval's SLA clock is measured in hours, not weeks.
-        recurringJobManager.AddOrUpdate<WorkflowEscalationNotificationJob>(
-            "hr-workflow-escalation-notifications", job => job.RunAsync(CancellationToken.None), Cron.MinuteInterval(15));
     }
 
     app.UseSerilogRequestLogging();

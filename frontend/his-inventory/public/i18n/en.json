@@ -471,6 +471,14 @@
       "unitConversionsHint": "Define how this item converts between purchase, stock and issue units."
     }
   },
+  "navGroup": {
+    "overview": "Overview",
+    "masterData": "Master Data",
+    "procurement": "Procurement",
+    "receivingQuality": "Receiving & Quality",
+    "stockOperations": "Stock Operations",
+    "monitoringReports": "Monitoring & Reports"
+  },
   "nav": {
     "dashboard": "Dashboard",
     "items": "Items",
@@ -508,6 +516,11 @@
     "returns": "Returns",
     "disposals": "Disposals",
     "recalls": "Recalls"
+  },
+  "navSearch": {
+    "placeholder": "Search the menu…",
+    "noResults": "Nothing in the menu matches.",
+    "clear": "Clear search"
   },
   "goodsReceipts": {
     "list": {

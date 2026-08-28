@@ -8,10 +8,11 @@ import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
 })
 export class WorkflowNavComponent {
   protected readonly items: ModuleNavItem[] = [
-    { label: 'My Inbox', icon: 'pi-inbox', routerLink: '/inbox' },
+    { label: 'My Inbox', icon: 'pi-inbox', routerLink: '/inbox', group: 'My Work' },
     { label: 'Notifications', icon: 'pi-bell', routerLink: '/notifications' },
-    { label: 'Instances', icon: 'pi-sitemap', routerLink: '/instances' },
-    { label: 'Definitions', icon: 'pi-file-edit', routerLink: '/definitions' },
     { label: 'Delegations', icon: 'pi-user-plus', routerLink: '/delegations' },
+
+    { label: 'Instances', icon: 'pi-sitemap', routerLink: '/instances', group: 'Administration' },
+    { label: 'Definitions', icon: 'pi-file-edit', routerLink: '/definitions' },
   ];
 }

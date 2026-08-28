@@ -1,0 +1,33 @@
+@use '../shared/pharmacy-page' as page;
+
+.pharmacy-dashboard {
+  @include page.shell;
+}
+
+.pharmacy-dashboard__header {
+  @include page.page-header;
+}
+
+.pharmacy-dashboard__subtitle {
+  @include page.page-subtitle;
+}
+
+.pharmacy-dashboard__links {
+  @include page.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-5);
+
+  h2 {
+    margin: 0;
+    font-size: var(--gl-font-size-lg);
+    font-weight: 700;
+  }
+}
+
+.pharmacy-dashboard__link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+}

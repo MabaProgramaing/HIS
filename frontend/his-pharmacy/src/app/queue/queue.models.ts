@@ -1,0 +1,243 @@
+import { FormularyStatus } from '../medications/medication.models';
+
+export type OrderPriority = 'Routine' | 'Urgent' | 'Stat';
+
+export type MedicationRoute =
+  | 'Oral'
+  | 'Intravenous'
+  | 'Intramuscular'
+  | 'Subcutaneous'
+  | 'Topical'
+  | 'Inhalation'
+  | 'Rectal'
+  | 'Ophthalmic'
+  | 'Otic'
+  | 'Nasal'
+  | 'Other';
+
+export type PharmacyOrderStatus =
+  | 'Received'
+  | 'UnderReview'
+  | 'WaitingForClarification'
+  | 'ReadyForPreparation'
+  | 'Prepared'
+  | 'ReadyForPickup'
+  | 'PartiallyDispensed'
+  | 'Dispensed'
+  | 'Rejected'
+  | 'OnHold'
+  | 'Cancelled';
+
+export interface PharmacyQueueItem {
+  id: string;
+  medicationOrderId: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  encounterId: string;
+  medicationConceptId: string | null;
+  medicationDisplay: string;
+  doseDisplay: string | null;
+  route: MedicationRoute;
+  frequencyDisplay: string | null;
+  startDate: string;
+  endDate: string | null;
+  priority: OrderPriority;
+  status: PharmacyOrderStatus;
+  orderVersion: number;
+  receivedAt: string;
+  requestedQuantity: number | null;
+  dispensedQuantity: number;
+  remainingQuantity: number | null;
+  pharmacyLocationId: string | null;
+  pharmacyLocationName: string | null;
+  isControlled: boolean;
+  isHighAlert: boolean;
+  formularyStatus: FormularyStatus | null;
+  requiresFormularyApproval: boolean;
+  isVerifiedForCurrentVersion: boolean;
+  openClarificationCount: number;
+  instructions: string | null;
+}
+
+export type VerificationOutcome =
+  | 'Verified'
+  | 'VerifiedWithIntervention'
+  | 'ClarificationRequired'
+  | 'NotVerified'
+  | 'OnHold';
+
+export type VerificationIssueType =
+  | 'Allergy'
+  | 'DrugInteraction'
+  | 'DuplicateTherapy'
+  | 'DoseOutOfRange'
+  | 'RouteMismatch'
+  | 'FrequencyConcern'
+  | 'RenalAdjustment'
+  | 'HepaticAdjustment'
+  | 'PediatricDosing'
+  | 'PregnancyOrLactation'
+  | 'FormularyRestriction'
+  | 'NonFormulary'
+  | 'ControlledSubstance'
+  | 'HighAlertMedication'
+  | 'LasaRisk'
+  | 'AntimicrobialStewardship'
+  | 'MonitoringRequired'
+  | 'IncompatibilityOrStability'
+  | 'ProductUnavailable'
+  | 'Other';
+
+export type VerificationIssueSeverity = 'Informational' | 'Monitor' | 'Significant' | 'Contraindicated';
+
+export type ClarificationStatus = 'Open' | 'Answered' | 'Withdrawn';
+
+export interface VerificationIssue {
+  id: string;
+  issueType: VerificationIssueType;
+  severity: VerificationIssueSeverity;
+  detail: string | null;
+  relatedMedicationConceptId: string | null;
+  relatedMedicationName: string | null;
+  ruleSource: string | null;
+  ruleVersion: string | null;
+  isOverridden: boolean;
+  requiresOverrideReason: boolean;
+  overrideReasonItemId: string | null;
+  overrideReasonName: string | null;
+  overrideNotes: string | null;
+  overriddenAt: string | null;
+}
+
+export interface PharmacyVerification {
+  id: string;
+  pharmacyOrderId: string;
+  orderVersion: number;
+  pharmacistUserId: string;
+  pharmacistName: string;
+  outcome: VerificationOutcome;
+  verifiedAt: string;
+  notes: string | null;
+  decisionSupportDegraded: boolean;
+  appliesToCurrentOrderVersion: boolean;
+  issues: VerificationIssue[];
+}
+
+export interface PrescriberClarification {
+  id: string;
+  pharmacyOrderId: string;
+  orderVersion: number;
+  issueType: VerificationIssueType;
+  question: string;
+  raisedByUserId: string;
+  raisedByName: string;
+  raisedAt: string;
+  prescriberUserId: string | null;
+  status: ClarificationStatus;
+  response: string | null;
+  respondedAt: string | null;
+}
+
+export interface VerificationContext {
+  pharmacyOrderId: string;
+  orderVersion: number;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  dateOfBirth: string | null;
+  medicationDisplay: string;
+  medicationConceptId: string | null;
+  isControlled: boolean;
+  isHighAlert: boolean;
+  isHazardous: boolean;
+  requiresRenalAdjustment: boolean;
+  requiresHepaticAdjustment: boolean;
+  lasaGroupItemId: string | null;
+  formularyStatus: FormularyStatus | null;
+  requiresFormularyApproval: boolean;
+  activeAllergies: string[];
+  otherActiveMedications: string[];
+  latestVerification: PharmacyVerification | null;
+  openClarifications: PrescriberClarification[];
+}
+
+export interface VerificationIssueInput {
+  issueType: VerificationIssueType;
+  severity: VerificationIssueSeverity;
+  detail: string | null;
+  relatedMedicationConceptId: string | null;
+  override: boolean;
+  overrideReasonItemId: string | null;
+  overrideNotes: string | null;
+}
+
+export interface VerifyOrderRequest {
+  pharmacyOrderId: string;
+  orderVersion: number;
+  outcome: VerificationOutcome;
+  notes: string | null;
+  decisionSupportDegraded: boolean;
+  issues: VerificationIssueInput[];
+}
+
+export type DispenseStatus =
+  | 'Draft'
+  | 'PendingStockCommit'
+  | 'FailedStockCommit'
+  | 'Finalized'
+  | 'PartiallyFinalized'
+  | 'Cancelled'
+  | 'Reversed';
+
+export interface DispensableLot {
+  stockLotId: string;
+  lotNumber: string;
+  expiryDate: string | null;
+  availableQuantity: number;
+  isFefoSuggestion: boolean;
+}
+
+export interface DispenseLine {
+  id: string;
+  medicationConceptId: string;
+  medicationName: string;
+  medicationProductId: string;
+  productBrandName: string;
+  inventoryItemId: string;
+  quantity: number;
+  stockLotId: string | null;
+  lotNumber: string | null;
+  expiryDate: string | null;
+  inventoryTransactionId: string | null;
+  isLotOverride: boolean;
+}
+
+export interface Dispense {
+  id: string;
+  number: string;
+  pharmacyOrderId: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  pharmacyLocationId: string;
+  pharmacyLocationName: string;
+  status: DispenseStatus;
+  dispensedByUserId: string;
+  dispensedByName: string;
+  checkedByUserId: string | null;
+  checkedByName: string | null;
+  finalizedAt: string | null;
+  notes: string | null;
+  stockCommitError: string | null;
+  reversalOfDispenseId: string | null;
+  lines: DispenseLine[];
+}
+
+export interface FinalizeDispenseRequest {
+  pharmacyOrderId: string;
+  pharmacyLocationId: string;
+  lines: { medicationProductId: string; quantity: number; stockLotId: string | null; lotOverrideReasonItemId: string | null }[];
+  checkedByUserId: string | null;
+  notes: string | null;
+}

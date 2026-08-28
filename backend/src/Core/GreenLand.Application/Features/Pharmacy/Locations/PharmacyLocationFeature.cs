@@ -1,0 +1,329 @@
+using FluentValidation;
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Pharmacy;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Pharmacy.Locations;
+
+// ---- DTOs ------------------------------------------------------------------------------------
+
+public sealed record PharmacyLocationDto(
+    Guid Id,
+    string Code,
+    string NameEn,
+    string? NameAr,
+    PharmacyServiceType ServiceType,
+    Guid WarehouseId,
+    string WarehouseCode,
+    string WarehouseName,
+    string? WarehouseArabicName,
+    Guid? WarehouseLocationId,
+    string? WarehouseLocationName,
+    Guid? ResponsiblePharmacistUserId,
+    string? ResponsiblePharmacistName,
+    bool OperatesAroundTheClock,
+    TimeOnly? OpensAt,
+    TimeOnly? ClosesAt,
+    bool AllowsControlledDrugs,
+    bool AllowsHazardous,
+    bool AllowsCompounding,
+    int FulfillmentPriority,
+    bool IsActive);
+
+// ---- Queries ---------------------------------------------------------------------------------
+
+public sealed record ListPharmacyLocationsQuery(
+    string? Search = null,
+    PharmacyServiceType? ServiceType = null,
+    bool? IsActive = null) : IQuery<Result<IReadOnlyList<PharmacyLocationDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:locations:read";
+}
+
+public sealed record GetPharmacyLocationQuery(Guid Id)
+    : IQuery<Result<PharmacyLocationDto>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:locations:read";
+}
+
+internal static class PharmacyLocationProjection
+{
+    /// <summary>
+    /// Resolves the Inventory warehouse/location labels and the responsible pharmacist name in the
+    /// same query, so a screen never has to fan out per row to name the warehouse it points at.
+    /// </summary>
+    internal static IQueryable<PharmacyLocationDto> Project(IApplicationDbContext dbContext) =>
+        from location in dbContext.PharmacyLocations.AsNoTracking()
+        join warehouse in dbContext.Warehouses.AsNoTracking() on location.WarehouseId equals warehouse.Id
+        from storage in dbContext.WarehouseLocations.AsNoTracking()
+            .Where(l => l.Id == location.WarehouseLocationId).DefaultIfEmpty()
+        from pharmacist in dbContext.AppUsers.AsNoTracking()
+            .Where(u => u.Id == location.ResponsiblePharmacistUserId).DefaultIfEmpty()
+        select new PharmacyLocationDto(
+            location.Id,
+            location.Code,
+            location.NameEn,
+            location.NameAr,
+            location.ServiceType,
+            location.WarehouseId,
+            warehouse.Code,
+            warehouse.Name,
+            warehouse.ArabicName,
+            location.WarehouseLocationId,
+            storage != null ? storage.Name : null,
+            location.ResponsiblePharmacistUserId,
+            pharmacist != null ? pharmacist.Name.FirstName + " " + pharmacist.Name.LastName : null,
+            location.OperatesAroundTheClock,
+            location.OpensAt,
+            location.ClosesAt,
+            location.AllowsControlledDrugs,
+            location.AllowsHazardous,
+            location.AllowsCompounding,
+            location.FulfillmentPriority,
+            location.IsActive);
+}
+
+public sealed class ListPharmacyLocationsQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<ListPharmacyLocationsQuery, Result<IReadOnlyList<PharmacyLocationDto>>>
+{
+    public async Task<Result<IReadOnlyList<PharmacyLocationDto>>> Handle(
+        ListPharmacyLocationsQuery request, CancellationToken cancellationToken)
+    {
+        var query = PharmacyLocationProjection.Project(dbContext);
+
+        if (request.ServiceType is { } serviceType)
+            query = query.Where(l => l.ServiceType == serviceType);
+
+        if (request.IsActive is { } isActive)
+            query = query.Where(l => l.IsActive == isActive);
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLowerInvariant();
+            query = query.Where(l =>
+                l.Code.ToLower().Contains(term)
+                || l.NameEn.ToLower().Contains(term)
+                || (l.NameAr != null && l.NameAr.ToLower().Contains(term)));
+        }
+
+        var rows = await query
+            .OrderBy(l => l.FulfillmentPriority).ThenBy(l => l.NameEn)
+            .ToListAsync(cancellationToken);
+
+        return Result.Success<IReadOnlyList<PharmacyLocationDto>>(rows);
+    }
+}
+
+public sealed class GetPharmacyLocationQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<GetPharmacyLocationQuery, Result<PharmacyLocationDto>>
+{
+    public async Task<Result<PharmacyLocationDto>> Handle(
+        GetPharmacyLocationQuery request, CancellationToken cancellationToken)
+    {
+        var row = await PharmacyLocationProjection.Project(dbContext)
+            .FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
+
+        return row is null
+            ? Result.Failure<PharmacyLocationDto>(Error.NotFound(
+                "PharmacyLocation.NotFound", "The requested pharmacy location does not exist."))
+            : Result.Success(row);
+    }
+}
+
+// ---- Warehouse lookup ------------------------------------------------------------------------
+
+public sealed record PharmacyWarehouseDto(Guid Id, string Code, string Name, string? ArabicName);
+
+/// <summary>
+/// The Inventory warehouses a pharmacy location can be attached to (spec §4). Read-only and gated by
+/// the pharmacy permission, so configuring a pharmacy location does not require a general Inventory
+/// grant (spec §47); the warehouse master itself stays Inventory-owned.
+/// </summary>
+public sealed record SearchPharmacyWarehousesQuery(string? Search, int Limit = 20)
+    : IQuery<Result<IReadOnlyList<PharmacyWarehouseDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:locations:read";
+}
+
+public sealed class SearchPharmacyWarehousesQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<SearchPharmacyWarehousesQuery, Result<IReadOnlyList<PharmacyWarehouseDto>>>
+{
+    public async Task<Result<IReadOnlyList<PharmacyWarehouseDto>>> Handle(
+        SearchPharmacyWarehousesQuery request, CancellationToken cancellationToken)
+    {
+        var query = dbContext.Warehouses.AsNoTracking().Where(w => w.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLowerInvariant();
+            query = query.Where(w =>
+                w.Code.ToLower().Contains(term)
+                || w.Name.ToLower().Contains(term)
+                || (w.ArabicName != null && w.ArabicName.ToLower().Contains(term)));
+        }
+
+        var rows = await query
+            .OrderBy(w => w.Name)
+            .Take(Math.Clamp(request.Limit, 1, 50))
+            .Select(w => new PharmacyWarehouseDto(w.Id, w.Code, w.Name, w.ArabicName))
+            .ToListAsync(cancellationToken);
+
+        return Result.Success<IReadOnlyList<PharmacyWarehouseDto>>(rows);
+    }
+}
+
+// ---- Create / update -------------------------------------------------------------------------
+
+public sealed record SavePharmacyLocationCommand(
+    Guid? Id,
+    string Code,
+    string NameEn,
+    string? NameAr,
+    PharmacyServiceType ServiceType,
+    Guid WarehouseId,
+    Guid? WarehouseLocationId,
+    Guid? ResponsiblePharmacistUserId,
+    bool OperatesAroundTheClock,
+    TimeOnly? OpensAt,
+    TimeOnly? ClosesAt,
+    bool AllowsControlledDrugs,
+    bool AllowsHazardous,
+    bool AllowsCompounding,
+    int FulfillmentPriority) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:locations:write";
+
+    public string EntityName => "PharmacyLocation";
+
+    public string? EntityId => Id?.ToString();
+}
+
+public sealed class SavePharmacyLocationCommandValidator : AbstractValidator<SavePharmacyLocationCommand>
+{
+    public SavePharmacyLocationCommandValidator()
+    {
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(32);
+        RuleFor(x => x.NameEn).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.NameAr).MaximumLength(200);
+        RuleFor(x => x.ServiceType).IsInEnum();
+        RuleFor(x => x.WarehouseId).NotEmpty();
+        RuleFor(x => x.FulfillmentPriority).InclusiveBetween(1, 1000);
+        RuleFor(x => x.OpensAt).NotNull().When(x => !x.OperatesAroundTheClock && x.ClosesAt is not null);
+        RuleFor(x => x.ClosesAt).NotNull().When(x => !x.OperatesAroundTheClock && x.OpensAt is not null);
+    }
+}
+
+public sealed class SavePharmacyLocationCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+    : IRequestHandler<SavePharmacyLocationCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(SavePharmacyLocationCommand request, CancellationToken cancellationToken)
+    {
+        var warehouseExists = await dbContext.Warehouses.AsNoTracking()
+            .AnyAsync(w => w.Id == request.WarehouseId, cancellationToken);
+
+        if (!warehouseExists)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "PharmacyLocation.InvalidWarehouse", "The specified Inventory warehouse does not exist."));
+        }
+
+        if (request.WarehouseLocationId is { } storageId)
+        {
+            var storageValid = await dbContext.WarehouseLocations.AsNoTracking()
+                .AnyAsync(l => l.Id == storageId && l.WarehouseId == request.WarehouseId, cancellationToken);
+
+            if (!storageValid)
+            {
+                return Result.Failure<Guid>(Error.Validation(
+                    "PharmacyLocation.InvalidWarehouseLocation",
+                    "The specified storage location does not belong to the selected warehouse."));
+            }
+        }
+
+        var code = request.Code.Trim().ToUpperInvariant();
+        var codeTaken = await dbContext.PharmacyLocations.AsNoTracking()
+            .AnyAsync(l => l.Code == code && (request.Id == null || l.Id != request.Id), cancellationToken);
+
+        if (codeTaken)
+        {
+            return Result.Failure<Guid>(Error.Conflict(
+                "PharmacyLocation.DuplicateCode", $"A pharmacy location with code '{code}' already exists."));
+        }
+
+        try
+        {
+            if (request.Id is { } id)
+            {
+                var existing = await dbContext.PharmacyLocations.FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
+
+                if (existing is null)
+                {
+                    return Result.Failure<Guid>(Error.NotFound(
+                        "PharmacyLocation.NotFound", "The requested pharmacy location does not exist."));
+                }
+
+                existing.Update(
+                    request.NameEn, request.NameAr, request.ServiceType, request.WarehouseId,
+                    request.WarehouseLocationId, request.ResponsiblePharmacistUserId,
+                    request.OperatesAroundTheClock, request.OpensAt, request.ClosesAt,
+                    request.AllowsControlledDrugs, request.AllowsHazardous, request.AllowsCompounding,
+                    request.FulfillmentPriority);
+
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                return Result.Success(existing.Id);
+            }
+
+            var location = PharmacyLocation.Create(
+                code, request.NameEn, request.ServiceType, request.WarehouseId, request.NameAr,
+                request.WarehouseLocationId, request.ResponsiblePharmacistUserId,
+                request.OperatesAroundTheClock, request.OpensAt, request.ClosesAt,
+                request.AllowsControlledDrugs, request.AllowsHazardous, request.AllowsCompounding,
+                request.FulfillmentPriority);
+
+            await unitOfWork.Repository<PharmacyLocation>().AddAsync(location, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return Result.Success(location.Id);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure<Guid>(Error.Validation("PharmacyLocation.InvalidRequest", ex.Message));
+        }
+    }
+}
+
+// ---- Activation ------------------------------------------------------------------------------
+
+public sealed record SetPharmacyLocationActiveCommand(Guid Id, bool IsActive)
+    : ICommand<Result>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:locations:write";
+
+    public string EntityName => "PharmacyLocation";
+
+    public string? EntityId => Id.ToString();
+}
+
+public sealed class SetPharmacyLocationActiveCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+    : IRequestHandler<SetPharmacyLocationActiveCommand, Result>
+{
+    public async Task<Result> Handle(SetPharmacyLocationActiveCommand request, CancellationToken cancellationToken)
+    {
+        var location = await dbContext.PharmacyLocations.FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
+
+        if (location is null)
+            return Result.Failure(Error.NotFound("PharmacyLocation.NotFound", "The requested pharmacy location does not exist."));
+
+        if (request.IsActive)
+            location.Activate();
+        else
+            location.Deactivate();
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

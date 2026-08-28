@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
 
+/**
+ * Billing module navigation. Thirty links in one strip is a wall, so they are grouped the way an
+ * accounts department is organised -- the ledger itself, then what is owed to us, then what we owe,
+ * then cash, then the statements that come out of all of it -- and each group collapses.
+ */
 @Component({
   selector: 'his-billing-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -9,35 +14,41 @@ import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
 })
 export class BillingNavComponent {
   protected readonly items: ModuleNavItem[] = [
-    { label: 'Chart of Accounts', icon: 'pi-sitemap', routerLink: '/accounts' },
+    { label: 'Chart of Accounts', icon: 'pi-sitemap', routerLink: '/accounts', group: 'General Ledger' },
+    { label: 'Journal Entries', icon: 'pi-book', routerLink: '/journal-entries' },
+    { label: 'Fiscal Years', icon: 'pi-calendar', routerLink: '/fiscal-years' },
     { label: 'Currencies', icon: 'pi-money-bill', routerLink: '/currencies' },
     { label: 'Exchange Rates', icon: 'pi-percentage', routerLink: '/exchange-rates' },
-    { label: 'Fiscal Years', icon: 'pi-calendar', routerLink: '/fiscal-years' },
-    { label: 'Journal Entries', icon: 'pi-book', routerLink: '/journal-entries' },
     { label: 'Cost Centers', icon: 'pi-sitemap', routerLink: '/cost-centers' },
     { label: 'Profit Centers', icon: 'pi-chart-line', routerLink: '/profit-centers' },
-    { label: 'Customers', icon: 'pi-users', routerLink: '/customers' },
+
+    { label: 'Customers', icon: 'pi-users', routerLink: '/customers', group: 'Receivables' },
     { label: 'Sales Invoices', icon: 'pi-file', routerLink: '/sales-invoices' },
     { label: 'Customer Payments', icon: 'pi-wallet', routerLink: '/customer-payments' },
-    { label: 'Suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
+    { label: 'Price Lists', icon: 'pi-tags', routerLink: '/price-lists' },
+    { label: 'Salespeople', icon: 'pi-user', routerLink: '/salespeople' },
+
+    { label: 'Suppliers', icon: 'pi-truck', routerLink: '/suppliers', group: 'Payables' },
     { label: 'Purchase Invoices', icon: 'pi-file-import', routerLink: '/purchase-invoices' },
     { label: 'Supplier Payments', icon: 'pi-wallet', routerLink: '/supplier-payments' },
-    { label: 'Bank Accounts', icon: 'pi-building-columns', routerLink: '/bank-accounts' },
+
+    { label: 'Bank Accounts', icon: 'pi-building-columns', routerLink: '/bank-accounts', group: 'Treasury' },
     { label: 'Bank Reconciliation', icon: 'pi-check-circle', routerLink: '/bank-reconciliations' },
     { label: 'Petty Cash', icon: 'pi-wallet', routerLink: '/petty-cash' },
     { label: 'Cheques', icon: 'pi-file', routerLink: '/cheques' },
-    { label: 'Price Lists', icon: 'pi-tags', routerLink: '/price-lists' },
-    { label: 'Salespeople', icon: 'pi-user', routerLink: '/salespeople' },
-    { label: 'Fixed Assets', icon: 'pi-box', routerLink: '/fixed-assets' },
+
+    { label: 'Fixed Assets', icon: 'pi-box', routerLink: '/fixed-assets', group: 'Assets & Budgets' },
     { label: 'Budgets', icon: 'pi-wallet', routerLink: '/budgets' },
-    { label: 'Trial Balance', icon: 'pi-chart-bar', routerLink: '/trial-balance' },
+
+    { label: 'Trial Balance', icon: 'pi-chart-bar', routerLink: '/trial-balance', group: 'Financial Statements' },
     { label: 'Balance Sheet', icon: 'pi-book', routerLink: '/balance-sheet' },
     { label: 'Income Statement', icon: 'pi-chart-line', routerLink: '/income-statement' },
     { label: 'Cash Flow Statement', icon: 'pi-wallet', routerLink: '/cash-flow-statement' },
-    { label: 'AR Aging', icon: 'pi-users', routerLink: '/ar-aging' },
+    { label: 'Changes in Equity', icon: 'pi-chart-line', routerLink: '/statement-of-changes-in-equity' },
+
+    { label: 'AR Aging', icon: 'pi-users', routerLink: '/ar-aging', group: 'Aging & Reconciliation' },
     { label: 'AP Aging', icon: 'pi-truck', routerLink: '/ap-aging' },
     { label: 'AR Reconciliation', icon: 'pi-check-circle', routerLink: '/ar-reconciliation' },
     { label: 'AP Reconciliation', icon: 'pi-check-circle', routerLink: '/ap-reconciliation' },
-    { label: 'Changes in Equity', icon: 'pi-chart-line', routerLink: '/statement-of-changes-in-equity' },
   ];
 }

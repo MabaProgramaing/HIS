@@ -485,6 +485,33 @@ public static class IdentitySeeder
         ("billing:budgets:write", "Create budgets and add budget lines.")
     ];
 
+    /// <summary>
+    /// Pharmacy grants are split by function and by risk class (spec §47): controlled-drug and
+    /// hazardous operations are separate from routine dispensing, and formulary governance is
+    /// separate from reading the catalog, so segregation of duties can be expressed by role rather
+    /// than assumed.
+    /// </summary>
+    private static readonly (string Code, string Description)[] PharmacyPermissions =
+    [
+        ("pharmacy:reference-data:read", "Use pharmacy reference lookups (dose form, storage condition, controlled category) in pharmacy forms."),
+        ("pharmacy:locations:read", "View pharmacy service locations and their Inventory warehouse links."),
+        ("pharmacy:locations:write", "Create, update, and deactivate pharmacy service locations."),
+        ("pharmacy:medications:read", "Search and view the medication concept master."),
+        ("pharmacy:medications:write", "Create, update, and deactivate medication concepts, ingredients, routes, and synonyms."),
+        ("pharmacy:products:read", "View pharmaceutical products and their Inventory item links."),
+        ("pharmacy:products:write", "Create, update, and deactivate pharmaceutical products."),
+        ("pharmacy:formulary:read", "View formulary status, restrictions, and decision history."),
+        ("pharmacy:formulary:govern", "Record and supersede formulary decisions and their restrictions -- the governance side, distinct from reading the formulary."),
+        ("pharmacy:alternatives:read", "View therapeutic and generic substitution relationships."),
+        ("pharmacy:alternatives:write", "Maintain therapeutic and generic substitution relationships."),
+        ("pharmacy:orders:read", "View the pharmacy order queue and order detail."),
+        ("pharmacy:orders:manage", "Map an order to a catalog medication, route it to a pharmacy location, and re-grade its priority."),
+        ("pharmacy:verification:read", "View the pharmacist verification context, history, and prescriber clarifications."),
+        ("pharmacy:verification:perform", "Record a pharmacist verification, override findings, and raise or answer prescriber clarifications."),
+        ("pharmacy:dispensing:read", "View dispenses and dispensable stock lots."),
+        ("pharmacy:dispensing:dispense", "Finalize a dispense -- issues stock from Inventory, so it is a distinct grant from reading dispenses.")
+    ];
+
     private const string AdministratorRoleName = "Administrator";
 
     /// <summary>
@@ -510,7 +537,7 @@ public static class IdentitySeeder
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
         var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
-            .Concat(BillingPermissions).Concat(AuditLogPermissions).Concat(WorkflowPermissions);
+            .Concat(BillingPermissions).Concat(AuditLogPermissions).Concat(WorkflowPermissions).Concat(PharmacyPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))

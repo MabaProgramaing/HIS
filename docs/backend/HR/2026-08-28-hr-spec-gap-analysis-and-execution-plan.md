@@ -1,0 +1,137 @@
+# HR Requirements Spec — Gap Analysis & Execution Plan
+
+**Source spec:** `docs/Hospital_HR_Management_System_Requirements_EN_Shared_Platform_Ready.docx` (55 sections, full hospital HR functional+technical spec).
+
+**Method:** 13 parallel research passes, each reading the exact spec text and cross-referencing it against the real frontend (`frontend/his-hr`) and backend (`backend/src/**/Hr`, plus the sibling `Workflow` module) code — not assumptions. Full evidence trails (file/line citations) live in `docs/backend/HR/gap-analysis-reports/` for anyone who needs to verify a specific finding.
+
+**Headline finding:** the existing HR module already implements the large majority of this 55-section spec, often to a high standard (append-only ledgers, effective-dated history, real KPI formulas, no mock data). The system is not being built from scratch — it's being audited and hardened. The one genuinely severe, structural problem is the workflow/approval architecture (below); everything else is a punch list of specific, scoped gaps.
+
+---
+
+## 1. The critical architecture conflict — Workflow/Approval/BusinessRules
+
+The spec's Section 3 is an explicit **MANDATORY** rule: HR must never build its own generic Workflow/Approval/Delegation/Escalation/Notification engine — only domain states + events + integration ports, ready to plug into a future centralized shared platform.
+
+**What we found:**
+
+1. A **real, well-built shared Workflow platform already exists**, separate from HR: `Entities/Workflow/`, `Controllers/Workflow/`, and a dedicated `his-workflow` frontend app. It supports named versioned definitions, sequential/parallel/quorum approval, delegation, SLA/escalation timers, a generic task inbox, and templated multi-channel notifications with retry — 601+ passing tests, genuinely production-grade in scope. It is **not vaporware**; the "future platform" the spec describes already exists today.
+2. **One day before that platform's HR integration was wired up**, HR built its **own separate, near-identical generic engine** inside `Entities/Hr/`: `WorkflowDefinition`, `WorkflowInstance`, `WorkflowStepDefinition/Instance`, `WorkflowDelegation`, `WorkflowEscalationEvent`, plus a `BusinessRuleDefinition` rule engine and its own `Notification` system — exposed at `/hr/workflow-definitions` and `/hr/workflows/*`, and actively used by HR's own `my-approvals` and `workflow-definitions` frontend pages. This is exactly the forbidden pattern.
+3. Today, **three different approval mechanisms coexist** in HR:
+   - `CompensationChangeRequest` → routed through HR's own local generic engine.
+   - `LeaveRequest` → has a **shadow** integration to the *real* shared platform (best-effort, silently skipped if unconfigured) **plus** its own fully hardcoded 2-stage approval machine, which is what the UI actually uses today.
+   - `PayrollRun`, `PrivilegeRequest`, `RecruitmentRequisition`, `ExpenseClaim`, `AttendanceAdjustmentRequest` → each hardcodes its own fixed-stage approval directly in command handlers, bypassing both engines.
+
+**Blast radius:** ≈65 files are the core violation (HR-local generic engine + its consumers + `my-approvals`/`workflow-definitions` frontend). A further ≈27 files (`BusinessRuleDefinition`) are lower-confidence — it's a credential-requirement rules table, not approval routing, and may not need removal. ≈16 files are a legitimate, narrow "notify user X" utility worth keeping. The 6 per-feature approval entities (`LeaveRequestApproval`, `PayrollRunApproval`, etc. — 12 files) are already the *correct* target shape (domain-owned status + audit trail) — their only problem is that routing logic is hardcoded inline instead of delegated via domain events.
+
+### Recommended restructuring plan
+
+The codebase already contains the reference pattern to copy: `Features/Workflow/Integration/HrLeave/*` (a domain-event listener that starts a platform `WorkflowInstance`, and an outcome-applier that calls HR's own approve/reject command — no duplicated logic, no direct cross-module writes).
+
+1. **Cut Leave over fully.** Make the shared-platform integration the *only* path (remove the "always available, shadow" fallback framing) and retire `LeaveRequestApprovalStage`'s role as the UI's source of truth — or, if a published workflow definition isn't guaranteed to exist in every environment yet, keep the current hardcoded stage machine as an explicit interim state but stop advertising the shadow integration as done.
+2. **Port `CompensationChangeRequest` off the HR-local engine** onto the same `HrLeave`-style integration pattern, then **delete the ≈65-file HR-local generic engine** (`Entities/Hr/Workflow*`, `Features/Hr/Workflows/**`, the two `Controllers/Hr/Workflow*Controller.cs`, and the `my-approvals`/`workflow-definitions` frontend pages), replacing them with links into the shared `his-workflow` app / `Controllers/Workflow` endpoints.
+3. **Port `PayrollRun`, `PrivilegeRequest`, `RecruitmentRequisition`, `ExpenseClaim`, `AttendanceAdjustmentRequest`** onto the same pattern one at a time — each needs a `Submitted` domain event + an outcome-applier calling the existing approve/reject command. This likely requires adding a `DepartmentHead`/position-based approver resolver to the shared platform (only `DirectManager`/`Role`/`SpecificUser`/`Initiator`/`ContextUser` exist today) if any of these flows need department-head routing.
+4. Leave the 6 domain-owned approval-stage entities as-is — they don't need to disappear, only their *routing* needs to move.
+
+**This is a genuinely large, cross-cutting refactor touching live approval flows for Leave, Payroll, Privileges, Requisitions, Expenses, and Attendance.** Recommend doing it as its own dedicated, sequenced piece of work (Leave first, since the integration scaffolding already exists for it) rather than folding it into the general punch list below — and confirming with the user before starting, since it changes how real approvals behave end-to-end.
+
+### Progress
+
+**Step 1 (Leave) — done.** Investigation found the `hr-leave-approval` definition is already seeded/published (`WorkflowDefinitionSeeder.cs`) and the `HrLeave` integration seam (`StartLeaveApprovalWorkflowHandler` / `ApplyLeaveWorkflowOutcomeHandler`) already exists and is well-built — the platform genuinely does start and resolve leave approvals today. The actual defect was that HR's own direct `ApproveLeaveRequestCommandHandler`/`RejectLeaveRequestCommandHandler` had no awareness of this, so a manager could decide a leave request directly (via MSS or the leave-requests admin screen) while the platform still had an active, undecided task open for the same request — leaving the platform's task permanently orphaned. Fixed by:
+- New `LeaveWorkflowRoutingGuard` (`Features/Workflow/Integration/HrLeave/`): both direct handlers now refuse a decision (`LeaveRequest.RoutedThroughWorkflowPlatform`) while an active platform `WorkflowInstance` owns the request — but the check still passes for `ApplyLeaveWorkflowOutcomeHandler`'s own call, since by then the instance is already terminal. Requests for which no instance was ever started (unlinked manager, etc.) are completely unaffected — HR's own screens remain the fallback exactly as designed.
+- MSS's `listPendingLeaveApprovals` now excludes requests an active platform instance owns, so managers only ever see an Approve/Reject button they can actually act on; the (lower-traffic) HR admin leave-requests list was not filtered the same way yet — noted below.
+- 4 new tests added to `HrLeaveWorkflowIntegrationTests.cs`; full Application test suite (1043 tests) passes.
+
+**Still open for Leave:** filter the HR-admin leave-requests screen the same way MSS was filtered (low traffic, so lower priority — today an HR officer would get a clear conflict error rather than a silent failure, which is acceptable but not ideal).
+
+**Step 2 (CompensationChangeRequest) — done.** This was the only real business-feature consumer of the HR-local generic engine (`IWorkflowRuntime`). Ported onto the same `HrLeave`-style pattern:
+- New `CompensationChangeRequestSubmittedDomainEvent` + `Features/Workflow/Integration/HrCompensation/` (`StartCompensationApprovalWorkflowHandler`, `ApplyCompensationWorkflowOutcomeHandler`, `CompensationWorkflowRoutingGuard`, `CompensationWorkflowStepNameResolver`). A new `hr-compensation-change-approval` definition is seeded/published in `WorkflowDefinitionSeeder.cs` (single direct-manager approval step, mirroring leave).
+- One real wrinkle Leave didn't have: the shared engine advances a "Returned" (send-back-for-revision) decision the exact same way as "Approved" — there's no distinct terminal instance status for it. `ApplyCompensationWorkflowOutcomeHandler` disambiguates by reading the actual last recorded `WorkflowDecision` instead of assuming `Completed` always means `Approved`, and a new `ReturnCompensationChangeRequestForModificationCommandHandler` applies that specific outcome. Covered by a dedicated test (`ManagerReturnsForModification_OutcomeReturnsRatherThanApproves`).
+- `Approve`/`Reject`/`Submit`/`Cancel` handlers no longer touch `IWorkflowRuntime` at all; `Cancel` now cancels the active platform instance too (via a direct `CancelWorkflowInstanceCommandHandler` call, bypassing its admin-only permission the same way `ApplyLeaveWorkflowOutcomeHandler` bypasses `hr:leave-requests:write`).
+- Three read models (`ListCompensationChangeRequestsQueryHandler`, `GetCompensationChangeRequestByIdQueryHandler`, `MssListPendingSalaryReviewsQueryHandler`) that used to derive "current stage" via a SQL join against the local engine's `WorkflowStepDefinitions` table now use `CompensationWorkflowStepNameResolver`, since the shared platform has no normalized step table (steps live in each definition version's JSON graph) — it batches the distinct graphs a page of pending requests could be on and parses each once. `ListCompensationChangeRequestApprovalsQueryHandler` was rewritten the same way against `WorkflowApprovalDecision`.
+- Also fully removed: `EmployeeService.listDirectory()`/`EmployeeDirectoryEntry` (frontend) and `ListEmployeeDirectoryQuery`/Handler + the `GET /hr/employees/directory` endpoint (backend) — a picker built solely for the deleted My Approvals delegate-selector, with zero other callers.
+- 10 new tests in `HrCompensationWorkflowIntegrationTests.cs`; the two old local-engine-specific test files (`CompensationWorkflowRetrofitTests`, `WorkflowMakerCheckerTests` — 5 tests) were deleted since they tested behavior (a 2-step HR/Finance role-routed chain with conditional skip, and HR-local self-approval rejection) that no longer exists by design; self-approval prevention is already covered generically by the shared engine's own `ApprovalPolicyTests`.
+
+**Step 3 (delete the local engine) — done.** With Compensation migrated, `IWorkflowRuntime` had zero remaining business consumers. Removed in one pass (~90 files touched, including the compensation migration above):
+- 13 domain entities/enums (`Entities/Hr/Workflow*.cs`), 7 EF configurations, 39 files under `Features/Hr/Workflows/**`, 2 controllers (`WorkflowDefinitionsController`, `WorkflowInstancesController` under `Controllers/Hr/`), the `IWorkflowRuntime`/`WorkflowRuntimeService` DI registration, the `WorkflowEscalationNotificationJob` recurring-job registration (the shared platform's own `WorkflowTimerHostedService` already covers SLA/escalation generically), and 7 now-dangling `IApplicationDbContext`/`ApplicationDbContext` DbSet declarations.
+- A new reversible EF migration (`RemoveHrLocalWorkflowEngine`) drops the 7 orphaned `hr` schema tables. **Not yet applied to a real database in this session** — Docker wasn't running, so this was verified by successful `dotnet ef migrations add` scaffolding + full test suite against the SQLite fixture, not a live `dotnet ef database update`. Apply and verify against a real Postgres instance before deploying.
+- Frontend: deleted `my-approvals/` and `workflow-definitions/` entirely, removed their routes and nav entries (`hr-nav.component.ts`), removed the now-unused `showWorkflowAccess`/`showWorkflowsManage` permission checks. `business-rules` and `notifications` were left untouched (per the gap-analysis: lower-confidence/defensible-utility pieces, not part of this violation).
+- Full backend rebuild (0 errors) + 1046 Application tests pass (net: +14 new tests, -10 obsolete tests from the pre-migration count) + `nx build his-hr` succeeds.
+
+**Not started:** porting `PayrollRun`/`PrivilegeRequest`/`RecruitmentRequisition`/`ExpenseClaim`/`AttendanceAdjustmentRequest` onto the shared platform (these never used the HR-local generic engine — they each hardcode their own fixed-stage approval directly in command handlers, which is a smaller, separate piece of work per entity, not blocked by anything above).
+
+---
+
+## 2. Everything else: prioritized punch list
+
+Organized by risk, not by spec section number, since "implement point by point" should mean "fix the riskiest thing next," not "follow the document's table of contents."
+
+### P0 — Compliance / financial-integrity / patient-safety risk (fix first, after the workflow decision above)
+
+| # | Gap | Where | Why it matters |
+|---|---|---|---|
+| 1 | Payroll has **no maker/checker separation**: `ApproverId` is client-supplied and never checked against the run's creator; Create/Approve/Post all share one permission code | `ApprovePayrollRunCommandHandler.cs`, `PostPayrollRunCommandHandler.cs` | One user can create, approve, and post the same payroll run alone |
+| 2 | The seeded `Administrator` role gets **every permission unconditionally**, including payroll/occupational-health/disciplinary | `IdentitySeeder.cs` | Contradicts the explicit "infra admins ≠ business access" rule |
+| 3 | `AuditLog` infrastructure is sound and append-only, but **zero HR commands implement `IAuditableAction`** | `AuditLoggingBehavior.cs` / all of `Features/Hr/**` | Payroll approvals, terminations, disciplinary actions, bank-info changes leave no audit trail today |
+| 4 | Occupational health has **no minimized-vs-detailed access split and no audit-on-read** — one flat permission sees everything or nothing | `OccupationalHealthController.cs` | The exact two-tier pattern already exists for Disciplinary Cases — just needs to be applied here too |
+| 5 | Payslip **bank account is never masked**; bank-payment detail screen renders it unmasked in the UI | `PayslipDto`, `payroll-bank-payment-detail.page.ts` | PII exposure |
+| 6 | Overtime/night/weekend/holiday premiums **stack without restriction** — the same worked minutes can be paid 4 times over | `AttendanceCalculator.cs` | Real payroll overpayment risk |
+| 7 | "Retroactive/off-cycle" payroll runs are a **label only** — the engine recomputes the full period against *current* data instead of calculating a delta against the original | `PayrollCalculationRunner.cs` | Silent incorrect back-pay/correction amounts |
+| 8 | Shift swaps have **zero eligibility validation** (skill/credential/rest-rules) despite the entity's own doc-comment claiming it happens | `CreateShiftSwapRequestCommandHandler.cs` | A hospital could unknowingly staff an unqualified person via a "blind" swap |
+| 9 | Expired/invalid mandatory credentials are **never hard-blocked** — only an informational warning on roster conflicts, hardcoded to a 90-day window in the UI | `RosterConflictDetector.cs`, `credential-list.page.ts` | An expired-license clinician can still be scheduled |
+| 10 | `ConfidentialityLevel` on employee documents is **stored but never enforced** as an access gate | `Features/Hr/Documents/**` | A "Restricted" document is downloadable by anyone with ordinary document-read access |
+| 11 | HR domain events **bypass the real transactional Outbox** entirely, writing to a separate, non-transactional, no-retry log instead | `IntegrationMessageLogWriter.cs` vs `OutboxDispatcher.cs` | A transient failure silently drops an event after the business change is already committed |
+
+### P1 — Significant functional/data-model gaps
+
+- No candidate→employee conversion — accepted offers still require full manual re-entry into `HireEmployeeCommand`.
+- No mandatory-onboarding-gate before employee activation (`SetEmployeeActiveCommandHandler` is a bare toggle).
+- `EmploymentStatus` enum covers 4 of the spec's 9 states (missing Pre-hire, Seconded, Notice Period, Retired, Deceased); `ContractStatus` missing `PendingSignature`; `PositionStatus` missing `PartiallyFilled`/`Future`.
+- No org-structure-level effective dating (only employee-assignment level); no OrgUnit head/acting-manager concept; circular-hierarchy prevention exists for OrgUnit but not for multi-hop Position reporting chains.
+- Loans/advances are a single mutable balance field, not an append-only repayment ledger (unlike leave balances, which do this correctly).
+- No `AttendancePeriod` Open/Review/Closed/Exported state machine — only payroll-run locking incidentally protects some of this.
+- **No Staff Directory / org-chart feature exists at all** (spec §29) — genuinely absent, not a naming difference, and there's no effective-dated manager-history table to build one on top of even if added.
+- Performance review lifecycle has 4 states, not the spec's 6 (no self-review or calibration state); manager/employee comments have no role/stage-based visibility restriction at all.
+- No competency "level scale" (Novice/Intermediate/Expert) — only a presence/status check, so gap analysis is binary, not level-based.
+- No Request-Type registry — every HR request type (leave, overtime, transfer, bank-change, etc.) is its own hardcoded feature; several types (transfer/secondment, resignation) don't exist as distinct requests at all.
+- **No policy versioning anywhere** — leave/payroll/overtime policy records are mutated in place with no effective-dating, so a rule change silently affects how *past* periods would be explained/recalculated.
+- The `Money` value object (proper amount+currency) exists in the codebase but is used nowhere in HR — payroll/compensation entities are bare `decimal`, no currency field.
+- No duplicate-detection for HR employees or candidates, despite the exact same pattern already existing for EMR patients in this codebase.
+
+### P2 — Real but lower-urgency
+
+- No cross-scenario workforce-planning comparison; no dedicated "Workforce Operations" dashboard (today's coverage/on-call/unresolved punches).
+- Reports have no field/row-level permission restriction and exports are unaudited.
+- KPI formulas are all real (no mock data anywhere — verified) but documented only in code comments, not in any admin-facing dictionary.
+- No bulk-import/migration tooling for employees, opening leave balances, or historical contracts (everything is one-record-at-a-time today).
+- No retention/archival/legal-hold concept at all.
+- Health checks only cover DB/Redis — no visibility into outbox backlog, background-job health, or attendance-ingestion backlog.
+- Rest-period/max-consecutive-hours roster rules are hardcoded constants, not policy-configurable.
+- On-call assignments are missing priority/backup-person/location fields.
+- No multi-calendar model (weekend definitions live per-shift, not per-facility); no holiday effective-dating/versioning.
+
+---
+
+## 3. What's already solid (verified, not just assumed)
+
+Worth stating plainly so future work doesn't waste time "fixing" things that are fine:
+
+- **Leave balance ledger** — a genuine 9-entry-type append-only ledger with a single enforced write path (`LeaveLedgerPoster`). Exemplary.
+- **Raw attendance punches** — a truly immutable, append-only table, cleanly separated from derived/calculated results.
+- **Rehire** — creates a new employee record linked to the prior one, preserving full history, with an explicit `ServiceBreak` concept.
+- **Offboarding clearance** — genuine multi-department checkpoints (asset return, finance, access, loans, leave, +conditional pharmacy/lab/library) that all must clear before termination — correctly avoids building a generic workflow engine for this.
+- **Transfer/promotion** — genuinely effective-dated and history-preserving, never overwrites the prior assignment.
+- **Credential/contract renewal history** — versioned, superseded-not-deleted.
+- **Payroll finalization immutability** — enforced in the domain layer, not just hidden UI buttons.
+- **All checked dashboard/report KPIs** — real formulas against live data, several with candid doc-comments admitting their own simplifications rather than hiding them. No fake numbers found anywhere.
+- **Server-side PII masking** on employee bank/national-ID/passport fields, gated by a dedicated permission tier, separate from ordinary read/write.
+
+---
+
+## 4. Suggested execution order
+
+1. **Confirm and execute the Workflow/Approval restructuring** (Section 1 above) — this is architecturally foundational and several P0 items (payroll maker/checker, requisition approval) are entangled with it.
+2. **P0 list** — each item is small and independent; can be done as a fast sequence of focused fixes.
+3. **P1 list** — larger, some touch the data model (enum expansions, policy versioning, Money value object) and deserve individual scoping before starting.
+4. **P2 list** — pick up opportunistically or when a specific need arises.
+
+Full per-section evidence (with exact file/line citations) is preserved in `docs/backend/HR/gap-analysis-reports/` for reference during implementation.
