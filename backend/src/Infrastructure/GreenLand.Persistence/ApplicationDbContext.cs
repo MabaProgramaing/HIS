@@ -67,6 +67,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<SupplierReturnLine> SupplierReturnLines => Set<SupplierReturnLine>();
 
+    public DbSet<PurchaseInvoiceReference> PurchaseInvoiceReferences => Set<PurchaseInvoiceReference>();
+
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
 
     public DbSet<WarehouseTransfer> WarehouseTransfers => Set<WarehouseTransfer>();

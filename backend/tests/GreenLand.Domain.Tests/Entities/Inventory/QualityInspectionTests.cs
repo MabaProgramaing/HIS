@@ -6,6 +6,7 @@ public class QualityInspectionTests
 {
     private static readonly Guid GoodsReceiptId = Guid.NewGuid();
     private static readonly Guid InspectorUserId = Guid.NewGuid();
+    private static readonly Guid PurchaseOrderId = Guid.NewGuid();
 
     private static QualityInspection CreateInspection() =>
         QualityInspection.Create(id => $"QI-{id}", GoodsReceiptId, InspectorUserId, DateTimeOffset.UtcNow);
@@ -136,7 +137,7 @@ public class QualityInspectionTests
     {
         var inspection = CreateInspection();
 
-        Assert.Throws<InvalidOperationException>(() => inspection.Complete(allReceiptLinesInspected: true));
+        Assert.Throws<InvalidOperationException>(() => inspection.Complete(allReceiptLinesInspected: true, PurchaseOrderId));
     }
 
     [Fact]
@@ -144,9 +145,9 @@ public class QualityInspectionTests
     {
         var inspection = CreateInspection();
         inspection.AddLine(Guid.NewGuid(), Guid.NewGuid(), 10m, 10m, 0m);
-        inspection.Complete(allReceiptLinesInspected: true);
+        inspection.Complete(allReceiptLinesInspected: true, PurchaseOrderId);
 
-        Assert.Throws<InvalidOperationException>(() => inspection.Complete(allReceiptLinesInspected: true));
+        Assert.Throws<InvalidOperationException>(() => inspection.Complete(allReceiptLinesInspected: true, PurchaseOrderId));
     }
 
     [Fact]
@@ -154,7 +155,7 @@ public class QualityInspectionTests
     {
         var inspection = CreateInspection();
         inspection.AddLine(Guid.NewGuid(), Guid.NewGuid(), 10m, 10m, 0m);
-        inspection.Complete(allReceiptLinesInspected: false);
+        inspection.Complete(allReceiptLinesInspected: false, PurchaseOrderId);
 
         Assert.Throws<InvalidOperationException>(() => inspection.AddLine(Guid.NewGuid(), Guid.NewGuid(), 5m, 5m, 0m));
     }

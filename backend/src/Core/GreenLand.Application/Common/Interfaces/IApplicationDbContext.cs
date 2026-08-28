@@ -63,6 +63,8 @@ public interface IApplicationDbContext
 
     DbSet<SupplierReturnLine> SupplierReturnLines { get; }
 
+    DbSet<PurchaseInvoiceReference> PurchaseInvoiceReferences { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

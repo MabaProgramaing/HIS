@@ -493,7 +493,8 @@
     "rfqs": "RFQs",
     "qualityInspections": "Quality Inspections",
     "quarantine": "Quarantine",
-    "supplierReturns": "Supplier Returns"
+    "supplierReturns": "Supplier Returns",
+    "invoiceMatching": "Invoice Matching"
   },
   "goodsReceipts": {
     "list": {
@@ -1320,6 +1321,42 @@
       "emptySubtitle": "Nothing has been returned to a supplier yet.",
       "notFound": "This supplier return was not found.",
       "loadError": "Could not load supplier returns."
+    }
+  },
+  "invoiceMatching": {
+    "subtitle": "Orders whose deliveries have cleared inspection, matched against what suppliers invoiced.",
+    "varianceOnly": "Variances only",
+    "readyReceipts": "Ready receipts",
+    "ordered": "Ordered",
+    "received": "Received",
+    "accepted": "Accepted",
+    "invoiced": "Invoiced",
+    "invoices": "Invoices",
+    "invoiceNumber": "Invoice number",
+    "invoiceDate": "Invoice date",
+    "amount": "Amount",
+    "variance": "Variance",
+    "byItem": "By item",
+    "viewMatch": "View match",
+    "captureInvoice": "Capture invoice",
+    "captureDialogTitle": "Capture supplier invoice",
+    "matchDialogTitle": "Three-way match",
+    "quantityTolerance": "Quantity tolerance (0-1)",
+    "priceTolerance": "Price tolerance (0-1)",
+    "varianceNotice": "This order has invoices outside tolerance against what was accepted.",
+    "noInvoices": "No invoices have been captured against this order yet.",
+    "capturedToast": "Invoice reference captured.",
+    "captureError": "Could not capture the invoice reference.",
+    "matchLoadError": "Could not load the match data.",
+    "emptyTitle": "Nothing ready to match",
+    "emptySubtitle": "Orders appear here once their deliveries have been inspected.",
+    "loadError": "Could not load the matching worklist.",
+    "status": {
+      "Unmatched": "Not matched",
+      "Matched": "Matched",
+      "VarianceQuantity": "Quantity variance",
+      "VariancePrice": "Price variance",
+      "VarianceBoth": "Quantity and price variance"
     }
   }
 }

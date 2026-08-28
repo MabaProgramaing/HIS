@@ -139,8 +139,10 @@ public sealed class QualityInspection : AuditableEntity
     /// Finalises the inspection and raises the outcome events. The command posts the matching ledger
     /// status-moves; this only closes the record and announces what was decided, so the events
     /// dispatch in the same transaction as the stock movement they describe.
+    /// <paramref name="purchaseOrderId"/> is passed in because an inspection is anchored to a receipt,
+    /// not an order, but the ready-for-matching announcement is what procurement keys off.
     /// </summary>
-    public void Complete(bool allReceiptLinesInspected)
+    public void Complete(bool allReceiptLinesInspected, Guid purchaseOrderId)
     {
         if (Status == QualityInspectionStatus.Completed)
             throw new InvalidOperationException("This inspection has already been completed.");
@@ -161,6 +163,14 @@ public sealed class QualityInspection : AuditableEntity
 
         if (TotalQuarantinedQuantity > 0)
             AddDomainEvent(new StockQuarantinedDomainEvent(Id, Number, GoodsReceiptId, TotalQuarantinedQuantity));
+
+        // Only a fully inspected receipt can be matched: the three-way match compares the invoice
+        // against accepted quantity, which is not settled while batches are still awaiting a decision.
+        if (allReceiptLinesInspected)
+        {
+            AddDomainEvent(new GoodsReceiptReadyForMatchingDomainEvent(
+                GoodsReceiptId, Number, purchaseOrderId, TotalAcceptedQuantity));
+        }
     }
 }
 

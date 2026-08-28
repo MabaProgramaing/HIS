@@ -269,6 +269,26 @@ public sealed class SupplierReturnCompletedToOutboxHandler(
     }
 }
 
+public sealed class GoodsReceiptReadyForMatchingToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<GoodsReceiptReadyForMatchingDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<GoodsReceiptReadyForMatchingDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.GoodsReceiptReadyForMatching, "GoodsReceipt", e.GoodsReceiptId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
+                    ["acceptedQuantity"] = e.AcceptedQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
 public sealed class StockIssuedToOutboxHandler(
     IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
     : INotificationHandler<DomainEventNotification<StockIssuedDomainEvent>>

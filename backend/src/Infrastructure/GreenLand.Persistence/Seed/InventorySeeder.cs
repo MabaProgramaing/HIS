@@ -308,7 +308,7 @@ public static class InventorySeeder
                 disposition: rejected > 0 ? RejectedMaterialDisposition.SupplierReturn : RejectedMaterialDisposition.Pending);
         }
 
-        inspection.Complete(allReceiptLinesInspected: true);
+        inspection.Complete(allReceiptLinesInspected: true, purchaseOrderId);
         receipt.RecordInspection(allLinesInspected: true);
         dbContext.QualityInspections.Add(inspection);
 

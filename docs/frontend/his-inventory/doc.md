@@ -1,6 +1,44 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 55: QualityInspection, quarantine, supplier returns)_
+_Last updated: 2026-08-28 (Phase 56: three-way match data)_
+
+- **P56 (2026-08-28): 3-way match data + GoodsReceiptReadyForMatching (spec §6.10, §25.2, §32.2).**
+  **`PurchaseInvoiceReference`**: PO, optional GRN, supplier invoice number/date, invoiced quantity and
+  amount, currency, per-reference quantity and price tolerances, and a derived `MatchStatus`
+  (Unmatched / Matched / VarianceQuantity / VariancePrice / VarianceBoth). Inventory does **not** own AP
+  — no posting, approval, or payment state is stored — it owns only the two sides of the comparison an
+  AP layer cannot compute for itself. Tolerances live on the reference rather than globally because
+  tolerance is a per-supplier, per-contract term.
+
+  **The match is against accepted, not received.** `ThreeWayMatchCalculator` joins receipt lines to
+  their inspection lines and takes the accepted quantity; an uninspected batch contributes zero, because
+  it has arrived but is not yet claimable. That is the whole point — being invoiced for goods that
+  failed inspection is exactly what the three-way match exists to catch, and comparing against received
+  quantity would let it through. `GetThreeWayMatchQuery` returns ordered vs received vs accepted vs
+  invoiced, per item and in total, with the captured invoices and their status;
+  `GetMatchingWorklistQuery` lists orders whose receipts are fully `Inspected` (with a variance-only
+  filter). `CaptureInvoiceReferenceCommand` records an invoice and evaluates the match immediately,
+  rejecting a duplicate invoice number on the same order (unique index backs it) and a receipt that
+  belongs to a different order.
+
+  **`GoodsReceiptReadyForMatchingDomainEvent`** fires from `QualityInspection.Complete` — on inspection,
+  not on receipt, since accepted quantity is not settled until inspection ends — with an outbox
+  translator and versioned type. `Complete` gained a `purchaseOrderId` parameter for it: an inspection is
+  anchored to a receipt, not an order, but the announcement is what procurement keys off.
+  **Migration** `AddPurchaseInvoiceReference`: one new table, purely additive.
+  **Permissions:** `inventory:invoice-matching:read|write`. **Frontend:** a matching worklist with the
+  variance filter, a three-way match dialog (totals plus per-item breakdown plus captured invoices), and
+  a capture-invoice form that pre-fills the accepted quantity so any difference is a deliberate edit;
+  nav entry, En/Ar keys. **Tests:** 11 domain (tolerance boundaries, over- and under-billing, invoicing
+  against nothing accepted, recomputation) + 9 application (match reads accepted not received;
+  uninspected receipt contributes nothing; billed-for-rejected-goods flags variance; within-tolerance
+  matches; duplicate invoice rejected; worklist appears only post-inspection and filters to variances;
+  receipt-on-another-order rejected). Full backend suite 1029 domain + 1079 application green. Frontend
+  build, lint, and 7 tests (incl. i18n parity) green.
+
+  _Not built: the `InvoiceVarianceDetected` inbound contract. It is consumed *from* a future matching
+  layer that does not exist yet, and an inbox handler with no sender and no agreed payload would be
+  guesswork — the outbound half (ReadyForMatching) is what other modules actually need today._
 
 - **P55 (2026-08-28): QualityInspection + Quarantine + SupplierReturn (spec §6.8, §6.9, §21, §31.2).**
   P54 left received stock sitting in `PendingInspection` with nothing able to release it; this is the

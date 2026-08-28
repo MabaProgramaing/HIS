@@ -493,7 +493,8 @@
     "rfqs": "طلبات عروض الأسعار",
     "qualityInspections": "فحوصات الجودة",
     "quarantine": "الحجر",
-    "supplierReturns": "مرتجعات الموردين"
+    "supplierReturns": "مرتجعات الموردين",
+    "invoiceMatching": "مطابقة الفواتير"
   },
   "goodsReceipts": {
     "list": {
@@ -1320,6 +1321,42 @@
       "emptySubtitle": "لم يتم إرجاع أي شيء لمورد بعد.",
       "notFound": "لم يُعثر على المرتجع.",
       "loadError": "تعذر تحميل المرتجعات."
+    }
+  },
+  "invoiceMatching": {
+    "subtitle": "الطلبات التي اجتازت تسليماتها الفحص، مقارنةً بما فوتره الموردون.",
+    "varianceOnly": "الفروقات فقط",
+    "readyReceipts": "سندات جاهزة",
+    "ordered": "المطلوب",
+    "received": "المستلم",
+    "accepted": "المقبول",
+    "invoiced": "المفوتر",
+    "invoices": "الفواتير",
+    "invoiceNumber": "رقم الفاتورة",
+    "invoiceDate": "تاريخ الفاتورة",
+    "amount": "المبلغ",
+    "variance": "الفرق",
+    "byItem": "حسب الصنف",
+    "viewMatch": "عرض المطابقة",
+    "captureInvoice": "تسجيل فاتورة",
+    "captureDialogTitle": "تسجيل فاتورة مورد",
+    "matchDialogTitle": "المطابقة الثلاثية",
+    "quantityTolerance": "سماحية الكمية (0-1)",
+    "priceTolerance": "سماحية السعر (0-1)",
+    "varianceNotice": "يوجد في هذا الطلب فواتير خارج السماحية مقارنةً بالمقبول.",
+    "noInvoices": "لم تُسجل أي فاتورة على هذا الطلب بعد.",
+    "capturedToast": "تم تسجيل مرجع الفاتورة.",
+    "captureError": "تعذر تسجيل مرجع الفاتورة.",
+    "matchLoadError": "تعذر تحميل بيانات المطابقة.",
+    "emptyTitle": "لا شيء جاهز للمطابقة",
+    "emptySubtitle": "تظهر الطلبات هنا بعد فحص تسليماتها.",
+    "loadError": "تعذر تحميل قائمة المطابقة.",
+    "status": {
+      "Unmatched": "غير مطابق",
+      "Matched": "مطابق",
+      "VarianceQuantity": "فرق في الكمية",
+      "VariancePrice": "فرق في السعر",
+      "VarianceBoth": "فرق في الكمية والسعر"
     }
   }
 }

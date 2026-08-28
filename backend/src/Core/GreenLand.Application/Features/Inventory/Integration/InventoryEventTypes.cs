@@ -18,6 +18,7 @@ public static class InventoryEventTypes
     public const string StockQuarantined = "Inventory.Stock.Quarantined.v1";
     public const string QuarantineReleased = "Inventory.Stock.QuarantineReleased.v1";
     public const string SupplierReturnCompleted = "Inventory.SupplierReturn.Completed.v1";
+    public const string GoodsReceiptReadyForMatching = "Inventory.GoodsReceipt.ReadyForMatching.v1";
     public const string StockIssued = "Inventory.Stock.Issued.v1";
     public const string StockTransferred = "Inventory.Stock.Transferred.v1";
     public const string StockLowDetected = "Inventory.Stock.LowDetected.v1";

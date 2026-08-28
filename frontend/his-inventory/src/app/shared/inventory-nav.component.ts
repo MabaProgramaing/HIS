@@ -38,6 +38,7 @@ export class InventoryNavComponent {
     { key: 'nav.qualityInspections', icon: 'pi-verified', routerLink: '/quality-inspections' },
     { key: 'nav.quarantine', icon: 'pi-ban', routerLink: '/quarantine' },
     { key: 'nav.supplierReturns', icon: 'pi-replay', routerLink: '/supplier-returns' },
+    { key: 'nav.invoiceMatching', icon: 'pi-file-check', routerLink: '/invoice-matching' },
     { key: 'nav.warehouseTransfers', icon: 'pi-arrow-right-arrow-left', routerLink: '/warehouse-transfers' },
     { key: 'nav.cycleCounts', icon: 'pi-list-check', routerLink: '/cycle-counts' },
     { key: 'nav.adjustments', icon: 'pi-sliders-h', routerLink: '/adjustments' },

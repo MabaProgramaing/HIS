@@ -199,7 +199,7 @@ public sealed class RecordQualityInspectionCommandHandler(
 
         var allReceiptLinesInspected = goodsReceipt.Lines.All(l => inspectedLineIds.Contains(l.Id));
 
-        inspection.Complete(allReceiptLinesInspected);
+        inspection.Complete(allReceiptLinesInspected, goodsReceipt.PurchaseOrderId);
         goodsReceipt.RecordInspection(allReceiptLinesInspected);
 
         await unitOfWork.Repository<QualityInspection>().AddAsync(inspection, cancellationToken);
