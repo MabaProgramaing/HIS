@@ -450,7 +450,19 @@ public static class IdentitySeeder
         ("Payroll Officer", "Reviews a calculated payroll run before it goes to Finance for final authorization.",
             ["module:hr", "hr:payroll-runs:read", "hr:payroll-runs:write", "hr:payslips:read"]),
         ("Payroll Finalizer", "Gives the final authorization on a payroll run before it becomes immutable -- segregated from routine data entry.",
-            ["module:hr", "hr:payroll-runs:read", "hr:payroll-runs:write", "hr:payslips:read", "hr:bank-payments:read", "hr:bank-payments:write"])
+            ["module:hr", "hr:payroll-runs:read", "hr:payroll-runs:write", "hr:payslips:read", "hr:bank-payments:read", "hr:bank-payments:write"]),
+
+        // Not automatically granted to anyone (same rationale as the payroll pair above): these let an
+        // administrator assign real HR/finance/executive staff to the three review stages the
+        // "hr-requisition-approval" shared workflow definition resolves by role -- see
+        // HrRequisitionWorkflowCodes' doc comments. The department-manager stage needs no role since it
+        // resolves the hiring manager's own manager from org data instead.
+        ("HR Officer", "Reviews a recruitment requisition after the hiring manager's own manager approves it.",
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write"]),
+        ("Finance Approver", "Approves the budget for a recruitment requisition before executive authorization.",
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write"]),
+        ("Executive Approver", "Gives the final headcount authorization on a recruitment requisition before it can be published.",
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write"])
     ];
 
     public static async Task SeedAsync(

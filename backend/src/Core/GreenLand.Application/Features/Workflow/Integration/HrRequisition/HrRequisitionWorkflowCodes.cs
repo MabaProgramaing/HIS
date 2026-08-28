@@ -1,0 +1,21 @@
+namespace GreenLand.Application.Features.Workflow.Integration.HrRequisition;
+
+/// <summary>The HR requisition onboarding contract, mirroring <c>HrLeaveWorkflowCodes</c>: stable codes both
+/// sides agree on.</summary>
+public static class HrRequisitionWorkflowCodes
+{
+    public const string DefinitionCode = "hr-requisition-approval";
+    public const string SourceModule = "hr";
+    public const string EntityType = "RecruitmentRequisition";
+
+    /// <summary>Stage 2 (spec §11 "HR"). Not seeded as an AppUser role membership by default -- an
+    /// administrator must assign it before the platform can resolve this stage's assignee.</summary>
+    public const string HrReviewerRole = "HR Officer";
+
+    /// <summary>Stage 3 (spec §11 "Finance").</summary>
+    public const string FinanceReviewerRole = "Finance Approver";
+
+    /// <summary>Stage 4 (spec §11 "Executive") -- the final headcount authorization before the position can
+    /// be published for candidates.</summary>
+    public const string ExecutiveReviewerRole = "Executive Approver";
+}

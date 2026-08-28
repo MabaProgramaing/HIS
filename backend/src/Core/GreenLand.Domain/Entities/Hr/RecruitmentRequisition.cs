@@ -5,7 +5,11 @@ namespace GreenLand.Domain.Entities.Hr;
 /// <summary>
 /// A request to fill a specific vacant <see cref="Position"/> (spec §11). Runs through a sequential
 /// approval chain (<see cref="RequisitionApprovalStage"/>: Department Manager → HR → Finance → Executive)
-/// before it can be published for candidates to apply against.
+/// before it can be published for candidates to apply against -- routed through the shared workflow
+/// platform's "hr-requisition-approval" definition (the hiring manager's own manager, then HR Officer,
+/// Finance Approver, and Executive Approver roles in turn) when it can resolve every stage's assignee,
+/// degrading to HR's own Approve/Reject screens otherwise -- see
+/// <c>Features/Workflow/Integration/HrRequisition/StartRequisitionApprovalWorkflowHandler</c>.
 /// </summary>
 public sealed class RecruitmentRequisition : AuditableEntity
 {
@@ -159,6 +163,8 @@ public sealed class RecruitmentRequisition : AuditableEntity
     {
         if (Status != RequisitionStatus.Draft)
             throw new InvalidOperationException("Only a draft requisition can be submitted for approval.");
+
+        AddDomainEvent(new Events.RequisitionSubmittedForApprovalDomainEvent(Id, HiringManagerId));
 
         Status = RequisitionStatus.PendingApproval;
         CurrentApprovalStage = RequisitionApprovalStage.DepartmentManager;

@@ -107,6 +107,75 @@ public static class WorkflowDefinitionSeeder
         """;
 
     /// <summary>
+    /// HR requisition approval (spec §11): a genuine 4-stage sequential chain (Department Manager — the
+    /// hiring manager's own manager, resolved from org data under the "hiringManagerId" context key rather
+    /// than the default "employeeId" since the subject employee here is the vacancy, not the approval's
+    /// context — then HR Officer, Finance Approver, and Executive Approver roles in turn) -- replacing the
+    /// earlier hardcoded <see cref="Domain.Entities.Hr.RequisitionApprovalStage"/> progression driven purely
+    /// by whichever employee id the client passed in. None of the three role stages are granted to any
+    /// AppUser by this seeder -- an administrator must assign "HR Officer", "Finance Approver", and
+    /// "Executive Approver" to actual staff (see <c>HrRequisitionWorkflowCodes</c>'s doc comments) before
+    /// this can route past the department-manager stage; until then HR's own Approve/Reject screens remain
+    /// the path.
+    /// </summary>
+    private const string HrRequisitionApprovalSteps = """
+        {
+          "start": "departmentManagerReview",
+          "steps": [
+            {
+              "key": "departmentManagerReview",
+              "type": "Approval",
+              "name": "Department manager review",
+              "taskTitle": "Approve requisition {{requisitionNumber}}",
+              "assignee": { "resolver": "DirectManager", "contextKey": "hiringManagerId" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 48,
+              "reminderAtPercent": 50,
+              "next": "hrReview"
+            },
+            {
+              "key": "hrReview",
+              "type": "Approval",
+              "name": "HR Officer review",
+              "taskTitle": "Review requisition {{requisitionNumber}}",
+              "assignee": { "resolver": "Role", "roleName": "HR Officer" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 48,
+              "reminderAtPercent": 50,
+              "next": "financeReview"
+            },
+            {
+              "key": "financeReview",
+              "type": "Approval",
+              "name": "Finance Approver review",
+              "taskTitle": "Approve budget for requisition {{requisitionNumber}}",
+              "assignee": { "resolver": "Role", "roleName": "Finance Approver" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 48,
+              "reminderAtPercent": 50,
+              "next": "executiveReview"
+            },
+            {
+              "key": "executiveReview",
+              "type": "Approval",
+              "name": "Executive Approver authorization",
+              "taskTitle": "Authorize headcount for requisition {{requisitionNumber}}",
+              "assignee": { "resolver": "Role", "roleName": "Executive Approver" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 72,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
+    /// <summary>
     /// Inventory adjustment approval (spec §24): the proposing user's supervisor (supplied by
     /// Inventory in the start context as the "proposerUserId" — the module computes the approver
     /// identity, keeping the engine out of Inventory's org tables) approves any adjustment that
@@ -195,6 +264,12 @@ public static class WorkflowDefinitionSeeder
 
         await SeedDefinitionAsync(
             dbContext, publisher.Value,
+            "hr-requisition-approval", "HR Requisition Approval", "hr", "RecruitmentRequisition",
+            "Routes a submitted recruitment requisition through the hiring manager's own manager, then HR Officer, Finance Approver, and Executive Approver review, before the position can be published.",
+            HrRequisitionApprovalSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
             "inventory-adjustment-approval", "Inventory Adjustment Approval", "inventory", "InventoryAdjustment",
             "Routes a proposed inventory adjustment to the proposer's supervisor for authorization before it is posted.",
             InventoryAdjustmentApprovalSteps, cancellationToken);
@@ -233,6 +308,7 @@ public static class WorkflowDefinitionSeeder
             ("hr", "EmployeeTransfer", "Employee Transfer"),
             ("hr", "CompensationChangeRequest", "Compensation Change Request"),
             ("hr", "PayrollRun", "Payroll Run"),
+            ("hr", "RecruitmentRequisition", "Recruitment Requisition"),
             ("inventory", "PurchaseOrder", "Purchase Order"),
             ("inventory", "PurchaseRequisition", "Purchase Requisition"),
             ("inventory", "WarehouseTransfer", "Warehouse Transfer"),
