@@ -1,5 +1,5 @@
 /**
- * The chart's two-level navigation (Master EMR Spec §9). Thirty-five equally-weighted tabs in one
+ * The chart's two-level navigation (Master EMR Spec §9). Thirty-six equally-weighted tabs in one
  * strip is unusable, so the clinical areas are grouped the way a clinician thinks about the chart
  * -- what is happening now, the stay, the clinical picture, documentation, orders, drugs, nursing,
  * procedures, coordination -- and only the selected group's tabs are shown.
@@ -33,6 +33,7 @@ export type ChartTab =
   | 'admissions'
   | 'mar'
   | 'procedures'
+  | 'surgery'
   | 'immunizations'
   | 'devices'
   | 'consents'
@@ -131,6 +132,7 @@ export const CHART_GROUPS: ChartGroup[] = [
     label: 'Procedures',
     tabs: [
       { key: 'procedures', label: 'Procedures', permission: 'emr:procedures:read' },
+      { key: 'surgery', label: 'Surgery', permission: 'emr:surgery:read' },
       { key: 'immunizations', label: 'Immunizations', permission: 'emr:immunizations:read' },
       { key: 'devices', label: 'Devices & Implants', permission: 'emr:devices:read' },
     ],

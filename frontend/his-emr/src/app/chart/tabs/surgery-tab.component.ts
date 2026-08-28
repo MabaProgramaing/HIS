@@ -1,0 +1,783 @@
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { DatePipe, SlicePipe } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { CheckboxModule } from 'primeng/checkbox';
+import { TextareaModule } from 'primeng/textarea';
+import {
+  AuthService,
+  ButtonComponent,
+  ConfirmDialogService,
+  InputComponent,
+  PermissionService,
+  ToastService,
+} from '@greenland/his-shared';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { ConsentService, PatientConsent } from '../../consents/consent.service';
+import { Encounter } from '../../encounters/encounter.models';
+import { EncounterService } from '../../encounters/encounter.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { AnaesthesiaRecordComponent } from '../../surgery/anaesthesia-record.component';
+import { SurgeryService } from '../../surgery/surgery.service';
+import {
+  LATERALITY_OPTIONS,
+  Laterality,
+  PROCEDURE_OUTCOME_OPTIONS,
+  ProcedureOutcome,
+  SurgeryCase,
+  surgeryStage,
+} from '../../surgery/surgery.models';
+
+/**
+ * The operative workspace (spec §29). A surgical case is not one form: it is booked, prepared,
+ * performed, recovered and finally signed, by different people at different times. The workspace
+ * therefore shows only the stage the case has actually reached, and the stage that follows is
+ * unreachable until the current one is recorded -- an operation cannot be started without both
+ * consent and the safety checklist, and a case cannot be closed without an operative report.
+ */
+@Component({
+  selector: 'his-emr-surgery-tab',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ReactiveFormsModule,
+    DatePipe,
+    SlicePipe,
+    ButtonComponent,
+    InputComponent,
+    SelectModule,
+    TableModule,
+    CheckboxModule,
+    TextareaModule,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+    AnaesthesiaRecordComponent,
+  ],
+  template: `
+    <div class="surgery-tab">
+      <his-emr-section heading="Surgical cases" [count]="loading() ? null : cases().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="bookOpen.set(!bookOpen())">
+            {{ bookOpen() ? 'Cancel' : 'Book case' }}
+          </gl-button>
+        }
+
+        @if (bookOpen()) {
+          <form [formGroup]="bookForm" (ngSubmit)="book()">
+            <his-emr-clinical-lookup
+              [source]="procedureSource"
+              label="Planned procedure"
+              [required]="true"
+              [item]="plannedProcedureItem()"
+              (itemChange)="plannedProcedureItem.set($event)"
+            />
+
+            <label class="surgery-tab__field" for="surgery-tab-scheduled">
+              Scheduled for
+              <input id="surgery-tab-scheduled" type="datetime-local" formControlName="scheduledFor" class="surgery-tab__datetime" />
+            </label>
+
+            <label class="surgery-tab__field" for="surgery-tab-laterality">
+              Laterality
+              <p-select inputId="surgery-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
+            </label>
+
+            <his-emr-clinical-lookup
+              [source]="siteSource"
+              label="Surgical site"
+              [item]="siteItem()"
+              (itemChange)="siteItem.set($event)"
+            />
+
+            <his-emr-clinical-lookup
+              [source]="diagnosisSource"
+              label="Pre-operative diagnosis"
+              [item]="preOpDiagnosisItem()"
+              (itemChange)="preOpDiagnosisItem.set($event)"
+            />
+
+            @if (encounters().length > 0) {
+              <label class="surgery-tab__field" for="surgery-tab-encounter">
+                Encounter
+                <p-select
+                  inputId="surgery-tab-encounter"
+                  formControlName="encounterId"
+                  [options]="encounterOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="No encounter"
+                  [showClear]="true"
+                />
+              </label>
+            }
+
+            <gl-input label="Primary surgeon (user id)" formControlName="primarySurgeonId" />
+            <gl-input label="Assistants" formControlName="assistants" />
+            <gl-input label="Theatre" formControlName="theatreLocation" />
+
+            <div class="surgery-tab__form-actions">
+              <gl-button [loading]="acting()" [disabled]="!canBook()" (pressed)="book()">Book case</gl-button>
+            </div>
+          </form>
+        }
+
+        @if (loading()) {
+          <p class="surgery-tab__meta">Loading surgical cases…</p>
+        } @else if (cases().length === 0) {
+          <his-emr-empty
+            message="No surgical case on this chart."
+            hint="Booked cases appear on the theatre list once they exist."
+            [actionLabel]="canWrite() && !bookOpen() ? 'Book case' : null"
+            (action)="bookOpen.set(true)"
+          />
+        } @else {
+          <p-table [value]="cases()" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>Scheduled</th>
+                <th>Procedure</th>
+                <th>Site</th>
+                <th>Surgeon</th>
+                <th>Report</th>
+                <th>Status</th>
+                <th class="surgery-tab__actions-col">Actions</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-surgeryCase>
+              <tr
+                [class.gl-row--inactive]="surgeryCase.status === 'Cancelled'"
+                [class.gl-row--warning]="surgeryCase.status === 'InTheatre' || surgeryCase.status === 'InRecovery'"
+              >
+                <td>{{ surgeryCase.scheduledFor | slice: 0 : 16 }}</td>
+                <td class="surgery-tab__name">{{ surgeryCase.plannedProcedureName }}</td>
+                <td>{{ siteLabel(surgeryCase) }}</td>
+                <td>{{ surgeryCase.primarySurgeonName ?? '—' }}</td>
+                <td>{{ surgeryCase.reportSignedAt ? 'Signed' : (surgeryCase.operativeReport ? 'Unsigned' : '—') }}</td>
+                <td><his-emr-status-badge [value]="surgeryCase.status" /></td>
+                <td class="surgery-tab__actions-col">
+                  <gl-button variant="secondary" (pressed)="open(surgeryCase)">Open</gl-button>
+                  @if (canWrite() && (surgeryCase.status === 'Booked' || surgeryCase.status === 'InTheatre')) {
+                    <gl-button variant="danger" (pressed)="cancel(surgeryCase)">Cancel</gl-button>
+                  }
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+      </his-emr-section>
+
+      @if (selected(); as surgeryCase) {
+        <his-emr-section
+          [heading]="surgeryCase.plannedProcedureName"
+          [subtitle]="stageLabel(surgeryCase)"
+        >
+          <div section-actions class="surgery-tab__case-actions">
+            <his-emr-status-badge [value]="surgeryCase.status" />
+            <gl-button variant="secondary" (pressed)="selected.set(null)">Close</gl-button>
+          </div>
+
+          @if (stage(surgeryCase) === 'pre') {
+            <form [formGroup]="preOpForm" (ngSubmit)="savePreOperative(surgeryCase.id)">
+              <label class="surgery-tab__field" for="surgery-tab-consent">
+                Consent
+                <p-select
+                  inputId="surgery-tab-consent"
+                  formControlName="consentId"
+                  [options]="consentOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select the recorded consent…"
+                  [showClear]="true"
+                />
+              </label>
+
+              <label class="surgery-tab__field surgery-tab__field--inline" for="surgery-tab-checklist">
+                <p-checkbox inputId="surgery-tab-checklist" formControlName="safetyChecklistCompleted" [binary]="true" />
+                Surgical safety checklist completed
+              </label>
+
+              <his-emr-clinical-lookup
+                [source]="asaSource"
+                label="ASA physical status"
+                [item]="asaItem()"
+                (itemChange)="asaItem.set($event)"
+              />
+
+              <gl-input label="Pre-operative assessment" formControlName="preOperativeAssessment" />
+              <gl-input label="Pre-operative risks" formControlName="preOperativeRisks" />
+
+              @if (!readyToStart()) {
+                <p class="surgery-tab__gap-notice">
+                  {{ readinessNotice() }}
+                </p>
+              }
+
+              @if (canWrite()) {
+                <div class="surgery-tab__form-actions">
+                  <gl-button variant="secondary" [loading]="acting()" (pressed)="savePreOperative(surgeryCase.id)">
+                    Save pre-operative record
+                  </gl-button>
+                  <gl-button [loading]="acting()" [disabled]="!readyToStart()" (pressed)="start(surgeryCase)">
+                    Start operation
+                  </gl-button>
+                </div>
+              }
+            </form>
+          }
+
+          @if (stage(surgeryCase) === 'intra') {
+            <form [formGroup]="intraOpForm" (ngSubmit)="saveIntraOperative(surgeryCase.id)">
+              <his-emr-clinical-lookup
+                [source]="procedureSource"
+                label="Procedure actually performed"
+                [item]="performedProcedureItem()"
+                (itemChange)="performedProcedureItem.set($event)"
+              />
+
+              <label class="surgery-tab__field surgery-tab__field--wide" for="surgery-tab-findings">
+                Operative findings
+                <textarea id="surgery-tab-findings" pTextarea formControlName="operativeFindings" rows="4"></textarea>
+              </label>
+
+              <gl-input label="Implants used" formControlName="implantsUsed" />
+              <gl-input label="Materials used" formControlName="materialsUsed" />
+              <gl-input label="Estimated blood loss" formControlName="estimatedBloodLoss" />
+              <gl-input label="Intra-operative complications" formControlName="intraOperativeComplications" />
+
+              @if (canWrite()) {
+                <div class="surgery-tab__form-actions">
+                  <gl-button variant="secondary" [loading]="acting()" (pressed)="saveIntraOperative(surgeryCase.id)">
+                    Save intra-operative record
+                  </gl-button>
+                  <gl-button [loading]="acting()" (pressed)="moveToRecovery(surgeryCase.id)">Move to recovery</gl-button>
+                </div>
+              }
+            </form>
+          }
+
+          @if (stage(surgeryCase) === 'post') {
+            <form [formGroup]="postOpForm" (ngSubmit)="savePostOperative(surgeryCase.id)">
+              <his-emr-clinical-lookup
+                [source]="diagnosisSource"
+                label="Post-operative diagnosis"
+                [item]="postOpDiagnosisItem()"
+                (itemChange)="postOpDiagnosisItem.set($event)"
+              />
+
+              <label class="surgery-tab__field" for="surgery-tab-outcome">
+                Outcome
+                <p-select
+                  inputId="surgery-tab-outcome"
+                  formControlName="outcome"
+                  [options]="outcomeOptions"
+                  placeholder="Select outcome…"
+                  [showClear]="true"
+                />
+              </label>
+
+              <gl-input label="Recovery notes" formControlName="recoveryNotes" />
+              <gl-input label="Post-operative instructions" formControlName="postOperativeInstructions" />
+
+              <label class="surgery-tab__field surgery-tab__field--wide" for="surgery-tab-report">
+                Operative report
+                <textarea id="surgery-tab-report" pTextarea formControlName="operativeReport" rows="8"></textarea>
+              </label>
+
+              @if (canWrite()) {
+                <div class="surgery-tab__form-actions">
+                  <gl-button variant="secondary" [loading]="acting()" (pressed)="savePostOperative(surgeryCase.id)">
+                    Save post-operative record
+                  </gl-button>
+                  @if (canSign()) {
+                    <gl-button [loading]="acting()" [disabled]="!hasReport()" (pressed)="signReport(surgeryCase)">
+                      Sign operative report
+                    </gl-button>
+                  }
+                </div>
+              }
+
+              @if (!hasReport()) {
+                <p class="surgery-tab__gap-notice">
+                  The case cannot be closed until the operative report is written.
+                </p>
+              }
+            </form>
+          }
+
+          @if (stage(surgeryCase) === 'closed') {
+            <dl class="surgery-tab__summary">
+              <div><dt>Performed</dt><dd>{{ surgeryCase.performedProcedureName ?? surgeryCase.plannedProcedureName }}</dd></div>
+              <div><dt>Started</dt><dd>{{ surgeryCase.startedAt ? (surgeryCase.startedAt | date: 'short') : '—' }}</dd></div>
+              <div><dt>Ended</dt><dd>{{ surgeryCase.endedAt ? (surgeryCase.endedAt | date: 'short') : '—' }}</dd></div>
+              <div><dt>Outcome</dt><dd>{{ surgeryCase.outcome ?? '—' }}</dd></div>
+              <div><dt>Blood loss</dt><dd>{{ surgeryCase.estimatedBloodLoss ?? '—' }}</dd></div>
+              <div><dt>Complications</dt><dd>{{ surgeryCase.intraOperativeComplications ?? 'None recorded' }}</dd></div>
+              <div><dt>Implants</dt><dd>{{ surgeryCase.implantsUsed ?? 'None recorded' }}</dd></div>
+              <div>
+                <dt>Report signed</dt>
+                <dd>{{ surgeryCase.reportSignedAt ? (surgeryCase.reportSignedAt | date: 'short') : 'Not signed' }}</dd>
+              </div>
+              @if (surgeryCase.cancellationReason) {
+                <div><dt>Cancelled because</dt><dd>{{ surgeryCase.cancellationReason }}</dd></div>
+              }
+            </dl>
+
+            @if (surgeryCase.operativeFindings) {
+              <h4 class="surgery-tab__heading">Operative findings</h4>
+              <p class="surgery-tab__text">{{ surgeryCase.operativeFindings }}</p>
+            }
+
+            @if (surgeryCase.operativeReport) {
+              <h4 class="surgery-tab__heading">Operative report</h4>
+              <p class="surgery-tab__text">{{ surgeryCase.operativeReport }}</p>
+            }
+
+            @if (surgeryCase.postOperativeInstructions) {
+              <h4 class="surgery-tab__heading">Post-operative instructions</h4>
+              <p class="surgery-tab__text">{{ surgeryCase.postOperativeInstructions }}</p>
+            }
+          }
+        </his-emr-section>
+
+        @if (canReadAnaesthesia()) {
+          <his-emr-anaesthesia-record [surgeryCaseId]="surgeryCase.id" />
+        }
+      }
+    </div>
+  `,
+})
+export class SurgeryTabComponent implements OnInit {
+  @Input({ required: true }) patientId!: string;
+
+  private readonly surgeryService = inject(SurgeryService);
+  private readonly consentService = inject(ConsentService);
+  private readonly encounterService = inject(EncounterService);
+  private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly permissionService = inject(PermissionService);
+  private readonly authService = inject(AuthService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly cases = signal<SurgeryCase[]>([]);
+  protected readonly consents = signal<PatientConsent[]>([]);
+  protected readonly encounters = signal<Encounter[]>([]);
+  protected readonly selected = signal<SurgeryCase | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly acting = signal(false);
+  protected readonly bookOpen = signal(false);
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:surgery:write'));
+  protected readonly canSign = computed(() => this.permissionService.hasPermission('emr:surgery:sign'));
+  protected readonly canReadAnaesthesia = computed(() => this.permissionService.hasPermission('emr:anaesthesia:read'));
+
+  protected readonly lateralityOptions = LATERALITY_OPTIONS;
+  protected readonly outcomeOptions = PROCEDURE_OUTCOME_OPTIONS;
+
+  protected readonly procedureSource: ClinicalLookupSource = { kind: 'procedures' };
+  protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
+  protected readonly siteSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'anatomical-site' };
+  protected readonly asaSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'asa-classification' };
+
+  protected readonly plannedProcedureItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly performedProcedureItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly preOpDiagnosisItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly postOpDiagnosisItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly siteItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly asaItem = signal<ClinicalLookupItem | null>(null);
+
+  /** Only an active consent can be attached; a withdrawn one is not consent. */
+  protected readonly consentOptions = computed(() =>
+    this.consents()
+      .filter((consent) => consent.status === 'Active')
+      .map((consent) => ({
+        label: `${consent.consentTypeName} — ${consent.consentedAt.slice(0, 10)}`,
+        value: consent.id,
+      })),
+  );
+
+  protected readonly encounterOptions = computed(() =>
+    this.encounters().map((encounter) => ({
+      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
+      value: encounter.id,
+    })),
+  );
+
+  protected readonly bookForm = this.formBuilder.nonNullable.group({
+    scheduledFor: ['', Validators.required],
+    laterality: ['NotApplicable' as Laterality, Validators.required],
+    encounterId: [null as string | null],
+    primarySurgeonId: ['', Validators.required],
+    assistants: [''],
+    theatreLocation: [''],
+  });
+
+  protected readonly preOpForm = this.formBuilder.nonNullable.group({
+    consentId: [null as string | null],
+    safetyChecklistCompleted: [false],
+    preOperativeAssessment: [''],
+    preOperativeRisks: [''],
+  });
+
+  protected readonly intraOpForm = this.formBuilder.nonNullable.group({
+    operativeFindings: [''],
+    implantsUsed: [''],
+    materialsUsed: [''],
+    estimatedBloodLoss: [''],
+    intraOperativeComplications: [''],
+  });
+
+  protected readonly postOpForm = this.formBuilder.nonNullable.group({
+    outcome: [null as ProcedureOutcome | null],
+    recoveryNotes: [''],
+    postOperativeInstructions: [''],
+    operativeReport: [''],
+  });
+
+  ngOnInit(): void {
+    this.load();
+
+    this.bookForm.patchValue({ primarySurgeonId: this.authService.currentUser()?.userId ?? '' });
+
+    this.consentService.listForPatient(this.patientId).subscribe((consents) => this.consents.set(consents));
+
+    this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
+      this.encounters.set([...page.items]);
+    });
+  }
+
+  protected stage(surgeryCase: SurgeryCase): 'pre' | 'intra' | 'post' | 'closed' {
+    return surgeryStage(surgeryCase.status);
+  }
+
+  protected stageLabel(surgeryCase: SurgeryCase): string {
+    switch (this.stage(surgeryCase)) {
+      case 'pre':
+        return 'pre-operative preparation';
+      case 'intra':
+        return 'in theatre';
+      case 'post':
+        return 'recovery and operative report';
+      default:
+        return surgeryCase.status === 'Cancelled' ? 'cancelled' : 'closed record';
+    }
+  }
+
+  protected siteLabel(surgeryCase: SurgeryCase): string {
+    const laterality = surgeryCase.laterality === 'NotApplicable' ? null : surgeryCase.laterality;
+    return [laterality, surgeryCase.anatomicalSite].filter(Boolean).join(' ') || '—';
+  }
+
+  protected canBook(): boolean {
+    return this.bookForm.valid && this.plannedProcedureItem() !== null;
+  }
+
+  protected readyToStart(): boolean {
+    const value = this.preOpForm.getRawValue();
+    const surgeryCase = this.selected();
+
+    const consentRecorded = value.consentId !== null || surgeryCase?.consentId !== null;
+    const checklistDone = value.safetyChecklistCompleted || surgeryCase?.safetyChecklistCompleted === true;
+
+    return consentRecorded && checklistDone;
+  }
+
+  protected readinessNotice(): string {
+    const value = this.preOpForm.getRawValue();
+    const surgeryCase = this.selected();
+    const missing: string[] = [];
+
+    if (value.consentId === null && surgeryCase?.consentId === null) {
+      missing.push('consent');
+    }
+
+    if (!value.safetyChecklistCompleted && surgeryCase?.safetyChecklistCompleted !== true) {
+      missing.push('the surgical safety checklist');
+    }
+
+    return `The operation cannot be started without ${missing.join(' and ')}. Save the pre-operative record first.`;
+  }
+
+  protected hasReport(): boolean {
+    return this.postOpForm.getRawValue().operativeReport.trim().length > 0 || (this.selected()?.operativeReport ?? '') !== '';
+  }
+
+  protected book(): void {
+    if (!this.canBook()) {
+      return;
+    }
+
+    const value = this.bookForm.getRawValue();
+    this.acting.set(true);
+
+    this.surgeryService
+      .book({
+        patientId: this.patientId,
+        scheduledFor: new Date(value.scheduledFor).toISOString(),
+        primarySurgeonId: value.primarySurgeonId,
+        laterality: value.laterality,
+        plannedProcedureDefinitionId: this.plannedProcedureItem()?.id ?? null,
+        plannedProcedureName: null,
+        encounterId: value.encounterId,
+        admissionId: null,
+        preOperativeDiagnosisId: this.preOpDiagnosisItem()?.id ?? null,
+        preOperativeDiagnosisText: null,
+        anatomicalSiteItemId: this.siteItem()?.id ?? null,
+        anatomicalSite: this.siteItem()?.nameEn ?? null,
+        assistants: value.assistants || null,
+        theatreLocation: value.theatreLocation || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Surgical case booked.');
+          this.acting.set(false);
+          this.bookOpen.set(false);
+          this.plannedProcedureItem.set(null);
+          this.preOpDiagnosisItem.set(null);
+          this.siteItem.set(null);
+          this.bookForm.reset({
+            scheduledFor: '',
+            laterality: 'NotApplicable',
+            encounterId: null,
+            primarySurgeonId: this.authService.currentUser()?.userId ?? '',
+            assistants: '',
+            theatreLocation: '',
+          });
+          this.load();
+        },
+        error: () => {
+          this.toastService.error('Failed to book the case. Nothing was saved.');
+          this.acting.set(false);
+        },
+      });
+  }
+
+  protected open(surgeryCase: SurgeryCase): void {
+    this.selected.set(surgeryCase);
+    this.asaItem.set(null);
+    this.performedProcedureItem.set(null);
+    this.postOpDiagnosisItem.set(null);
+
+    this.preOpForm.reset({
+      consentId: surgeryCase.consentId,
+      safetyChecklistCompleted: surgeryCase.safetyChecklistCompleted,
+      preOperativeAssessment: surgeryCase.preOperativeAssessment ?? '',
+      preOperativeRisks: surgeryCase.preOperativeRisks ?? '',
+    });
+
+    this.intraOpForm.reset({
+      operativeFindings: surgeryCase.operativeFindings ?? '',
+      implantsUsed: surgeryCase.implantsUsed ?? '',
+      materialsUsed: surgeryCase.materialsUsed ?? '',
+      estimatedBloodLoss: surgeryCase.estimatedBloodLoss ?? '',
+      intraOperativeComplications: surgeryCase.intraOperativeComplications ?? '',
+    });
+
+    this.postOpForm.reset({
+      outcome: surgeryCase.outcome,
+      recoveryNotes: surgeryCase.recoveryNotes ?? '',
+      postOperativeInstructions: surgeryCase.postOperativeInstructions ?? '',
+      operativeReport: surgeryCase.operativeReport ?? '',
+    });
+  }
+
+  protected savePreOperative(id: string): void {
+    const value = this.preOpForm.getRawValue();
+    this.acting.set(true);
+
+    this.surgeryService
+      .recordPreOperative(id, {
+        consentId: value.consentId,
+        safetyChecklistCompleted: value.safetyChecklistCompleted,
+        preOperativeAssessment: value.preOperativeAssessment || null,
+        asaClassificationItemId: this.asaItem()?.id ?? null,
+        asaClassification: this.asaItem()?.nameEn ?? null,
+        preOperativeRisks: value.preOperativeRisks || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Pre-operative record saved.');
+          this.acting.set(false);
+          this.reloadSelected(id);
+        },
+        error: () => {
+          this.toastService.error('Failed to save the pre-operative record. No change was saved.');
+          this.acting.set(false);
+        },
+      });
+  }
+
+  protected start(surgeryCase: SurgeryCase): void {
+    this.confirmDialogService
+      .confirm({
+        title: 'Start this operation?',
+        message: `${surgeryCase.plannedProcedureName} — ${this.siteLabel(surgeryCase)}. Confirm that this is the right patient, the right procedure and the right side.`,
+        confirmLabel: 'Start',
+      })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.acting.set(true);
+
+        this.surgeryService.start(surgeryCase.id).subscribe({
+          next: () => {
+            this.toastService.success('Operation started.');
+            this.acting.set(false);
+            this.reloadSelected(surgeryCase.id);
+          },
+          error: () => {
+            this.toastService.error('Failed to start the operation. Check that consent and the checklist are both recorded.');
+            this.acting.set(false);
+          },
+        });
+      });
+  }
+
+  protected saveIntraOperative(id: string): void {
+    const value = this.intraOpForm.getRawValue();
+    this.acting.set(true);
+
+    this.surgeryService
+      .recordIntraOperative(id, {
+        performedProcedureDefinitionId: this.performedProcedureItem()?.id ?? null,
+        performedProcedureName: this.performedProcedureItem()?.nameEn ?? null,
+        operativeFindings: value.operativeFindings || null,
+        implantsUsed: value.implantsUsed || null,
+        materialsUsed: value.materialsUsed || null,
+        estimatedBloodLoss: value.estimatedBloodLoss || null,
+        intraOperativeComplications: value.intraOperativeComplications || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Intra-operative record saved.');
+          this.acting.set(false);
+          this.reloadSelected(id);
+        },
+        error: () => {
+          this.toastService.error('Failed to save the intra-operative record. No change was saved.');
+          this.acting.set(false);
+        },
+      });
+  }
+
+  protected moveToRecovery(id: string): void {
+    this.acting.set(true);
+
+    this.surgeryService.moveToRecovery(id).subscribe({
+      next: () => {
+        this.toastService.success('Case moved to recovery.');
+        this.acting.set(false);
+        this.reloadSelected(id);
+      },
+      error: () => {
+        this.toastService.error('Failed to move the case to recovery. No change was saved.');
+        this.acting.set(false);
+      },
+    });
+  }
+
+  protected savePostOperative(id: string): void {
+    const value = this.postOpForm.getRawValue();
+    this.acting.set(true);
+
+    this.surgeryService
+      .recordPostOperative(id, {
+        postOperativeDiagnosisId: this.postOpDiagnosisItem()?.id ?? null,
+        postOperativeDiagnosisText: null,
+        recoveryNotes: value.recoveryNotes || null,
+        postOperativeInstructions: value.postOperativeInstructions || null,
+        outcome: value.outcome,
+        operativeReport: value.operativeReport || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Post-operative record saved.');
+          this.acting.set(false);
+          this.reloadSelected(id);
+        },
+        error: () => {
+          this.toastService.error('Failed to save the post-operative record. No change was saved.');
+          this.acting.set(false);
+        },
+      });
+  }
+
+  protected signReport(surgeryCase: SurgeryCase): void {
+    this.confirmDialogService
+      .confirm({
+        title: 'Sign the operative report?',
+        message:
+          'Signing closes the case and makes the operative report part of the permanent record. It can no longer be edited.',
+        confirmLabel: 'Sign',
+      })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.acting.set(true);
+
+        this.surgeryService.signReport(surgeryCase.id).subscribe({
+          next: () => {
+            this.toastService.success('Operative report signed.');
+            this.acting.set(false);
+            this.reloadSelected(surgeryCase.id);
+          },
+          error: () => {
+            this.toastService.error('Failed to sign the operative report. Save the report first.');
+            this.acting.set(false);
+          },
+        });
+      });
+  }
+
+  protected cancel(surgeryCase: SurgeryCase): void {
+    this.confirmDialogService
+      .confirm({
+        title: 'Cancel this case?',
+        message: `${surgeryCase.plannedProcedureName} scheduled for ${surgeryCase.scheduledFor.slice(0, 16).replace('T', ' ')}. The case stays on the record as cancelled.`,
+        confirmLabel: 'Cancel case',
+      })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.surgeryService.cancel(surgeryCase.id, 'Cancelled by the surgical team').subscribe({
+          next: () => {
+            this.toastService.success('Case cancelled.');
+            this.load();
+          },
+          error: () => this.toastService.error('Failed to cancel the case. No change was saved.'),
+        });
+      });
+  }
+
+  private reloadSelected(id: string): void {
+    this.surgeryService.getById(id).subscribe((surgeryCase) => {
+      this.open(surgeryCase);
+      this.cases.update((current) => current.map((existing) => (existing.id === id ? surgeryCase : existing)));
+    });
+  }
+
+  private load(): void {
+    this.loading.set(true);
+
+    this.surgeryService.listForPatient(this.patientId).subscribe({
+      next: (cases) => {
+        this.cases.set(cases);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.toastService.error('Failed to load surgical cases.');
+        this.loading.set(false);
+      },
+    });
+  }
+}

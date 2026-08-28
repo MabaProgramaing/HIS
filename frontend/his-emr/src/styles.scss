@@ -18,15 +18,15 @@ p-table {
 }
 
 // ---------------------------------------------------------------------------
-// Chart tabs. All 25 tab components share one BEM vocabulary (X-tab,
+// Chart tabs. All 36 tab components share one BEM vocabulary (X-tab,
 // X-tab__form, X-tab__field, ...) but none carries its own stylesheet, so the
-// shared shapes are generated here once instead of 25 identical files.
+// shared shapes are generated here once instead of 36 identical files.
 // ---------------------------------------------------------------------------
 
 $chart-tabs: alerts, allergies, anatomical-map, assessments, care-plans, clinical-notes, consultations, diagnoses,
   documents, encounters, fhir-export, imaging, intake-output, lab-results, medical-history, medication-reconciliation,
   medications, orders, overview, pathology, pregnancy, problems, referrals, timeline, vitals, wound-assessments,
-  admissions, mar, procedures, immunizations, devices, consents, follow-ups, discharge, triage;
+  admissions, mar, procedures, surgery, immunizations, devices, consents, follow-ups, discharge, triage;
 
 @each $t in $chart-tabs {
   .#{$t}-tab {
@@ -2593,4 +2593,189 @@ $acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
   display: flex;
   align-items: center;
   gap: var(--gl-space-2);
+}
+
+
+// --- Operative workspace and anaesthetic record (spec §29-§30) --------------
+
+.surgery-tab__datetime {
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font: inherit;
+  background: var(--gl-color-bg);
+  color: inherit;
+}
+
+.surgery-tab__form-actions,
+.anaesthesia__form-actions,
+.order-sets__form-actions,
+.orders-tab__form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+}
+
+.surgery-tab__case-actions,
+.anaesthesia__actions,
+.order-sets__set-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.surgery-tab__gap-notice {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.surgery-tab__summary,
+.anaesthesia__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--gl-space-3);
+  margin: 0 0 var(--gl-space-4);
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.surgery-tab__heading,
+.anaesthesia__heading,
+.orders-tab__heading,
+.discharge-tab__heading {
+  margin: var(--gl-space-4) 0 var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gl-color-text-muted);
+}
+
+.surgery-tab__text,
+.anaesthesia__text,
+.discharge-tab__amendments {
+  margin: 0 0 var(--gl-space-3);
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.anaesthesia__field,
+.order-sets__field {
+  @include forms.field-label;
+
+  &:has(textarea) {
+    grid-column: 1 / -1;
+  }
+}
+
+.anaesthesia__field--inline,
+.order-sets__field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.anaesthesia__field--wide {
+  grid-column: 1 / -1;
+}
+
+.anaesthesia__meta,
+.order-sets__meta,
+.anaesthesia__type {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+// The intra-operative chart is a timeline: the sequence is the record.
+.anaesthesia__timeline {
+  list-style: none;
+  margin: 0 0 var(--gl-space-4);
+  padding: 0;
+  border-inline-start: 2px solid var(--gl-color-border);
+}
+
+.anaesthesia__event {
+  display: grid;
+  grid-template-columns: 4rem 9rem 1fr;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-2) var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+
+  & + & {
+    border-top: 1px solid var(--gl-color-border);
+  }
+}
+
+.anaesthesia__event--incident {
+  background: color-mix(in srgb, var(--gl-color-danger) 12%, transparent);
+  font-weight: 600;
+}
+
+.anaesthesia__event-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.anaesthesia__event-type {
+  color: var(--gl-color-text-muted);
+}
+
+.anaesthesia__event-detail {
+  display: block;
+  color: var(--gl-color-text-muted);
+}
+
+.orders-tab__pick-col {
+  width: 3rem;
+}
+
+// --- Order-set administration (spec §23) --------------------------------------
+
+.order-sets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.order-sets__header h1 {
+  margin: 0;
+}
+
+.order-sets__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  max-width: 70ch;
+}
+
+.order-sets section form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+}
+
+.order-sets__name {
+  font-weight: 600;
+}
+
+.order-sets__actions-col {
+  text-align: end;
+  white-space: nowrap;
 }

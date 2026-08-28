@@ -58,6 +58,7 @@ import { ConsentsTabComponent } from './tabs/consents-tab.component';
 import { FollowUpsTabComponent } from './tabs/follow-ups-tab.component';
 import { DischargeTabComponent } from './tabs/discharge-tab.component';
 import { TriageTabComponent } from './tabs/triage-tab.component';
+import { SurgeryTabComponent } from './tabs/surgery-tab.component';
 
 /**
  * The patient chart -- the clinician's workspace. The banner and its clinical context load first
@@ -103,6 +104,7 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
     AdmissionsTabComponent,
     MarTabComponent,
     ProceduresTabComponent,
+    SurgeryTabComponent,
     ImmunizationsTabComponent,
     DevicesTabComponent,
     ConsentsTabComponent,
@@ -318,6 +320,9 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
               }
               @case ('procedures') {
                 <his-emr-procedures-tab [patientId]="id" />
+              }
+              @case ('surgery') {
+                <his-emr-surgery-tab [patientId]="id" />
               }
               @case ('immunizations') {
                 <his-emr-immunizations-tab [patientId]="id" />

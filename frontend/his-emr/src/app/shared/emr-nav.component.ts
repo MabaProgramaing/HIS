@@ -36,7 +36,9 @@ export class EmrNavComponent {
       routerLink: '/draft-discharge-summaries',
       permission: 'emr:discharge:read',
     },
+    { label: 'Theatre List', icon: 'pi-briefcase', routerLink: '/theatre-list', permission: 'emr:surgery:read' },
     { label: 'Note Templates', icon: 'pi-book', routerLink: '/note-templates', permission: 'emr:clinical-note-templates:read' },
+    { label: 'Order Sets', icon: 'pi-list-check', routerLink: '/order-sets', permission: 'emr:order-sets:manage' },
     { label: 'Reference Data', icon: 'pi-database', routerLink: '/reference-data', permission: 'emr:reference-data:read' },
     { label: 'Wards & Beds', icon: 'pi-th-large', routerLink: '/adt-structure', permission: 'emr:adt:manage' },
   ];

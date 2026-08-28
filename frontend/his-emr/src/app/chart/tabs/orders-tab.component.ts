@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { CheckboxModule } from 'primeng/checkbox';
 import { forkJoin } from 'rxjs';
 import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import {
@@ -23,6 +24,8 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { ClinicianOrderFavourite, OrderSet, OrderSetItem } from '../../order-sets/order-set.models';
+import { OrderSetService } from '../../order-sets/order-set.service';
 
 interface BasketEntry {
   key: string;
@@ -43,19 +46,21 @@ interface BasketEntry {
  * What is in flight leads; finished and cancelled orders are history. Any past order can be
  * repeated into the basket, which covers "recent orders" from real data.
  *
- * Missing backend capability: order sets and per-clinician favourites (spec §23) have no domain
- * representation yet, so this screen offers neither rather than faking them.
+ * Published order sets and this clinician's own favourites load into the same basket (spec §23), so
+ * a protocol is reviewed and adjusted before it is placed rather than firing off as a batch.
  */
 @Component({
   selector: 'his-emr-orders-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
+    FormsModule,
     ButtonComponent,
     InputComponent,
     SlicePipe,
     SelectModule,
     TableModule,
+    CheckboxModule,
     ClinicalLookupComponent,
     SectionCardComponent,
     StatusBadgeComponent,
@@ -155,8 +160,102 @@ interface BasketEntry {
               <gl-input label="Clinical Indication" formControlName="clinicalIndication" />
               <gl-input label="Instructions" formControlName="instructions" />
 
-              <gl-button [disabled]="!canAddToBasket()" (pressed)="addToBasket()">Add to basket</gl-button>
+              <div class="orders-tab__form-actions">
+                <gl-button [disabled]="!canAddToBasket()" (pressed)="addToBasket()">Add to basket</gl-button>
+                @if (orderableItem()) {
+                  <gl-button variant="secondary" (pressed)="saveAsFavourite()">Save as favourite</gl-button>
+                }
+              </div>
             </form>
+          }
+        </his-emr-section>
+
+        <his-emr-section heading="Order sets and favourites" [subtitle]="protocolSubtitle()">
+          @if (orderSets().length === 0 && favourites().length === 0) {
+            <his-emr-empty
+              message="No published order sets, and nothing saved as a favourite."
+              hint="Order sets are published under Order Sets in the module menu; a favourite is saved from the order entry form above."
+            />
+          }
+
+          @if (orderSets().length > 0) {
+            <label class="orders-tab__field" for="orders-tab-set">
+              Order set
+              <p-select
+                inputId="orders-tab-set"
+                [options]="orderSetOptions()"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Select an order set..."
+                [showClear]="true"
+                [ngModel]="selectedSetId()"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="selectSet($event)"
+              />
+            </label>
+          }
+
+          @if (selectedSet(); as set) {
+            @if (set.description) {
+              <p class="orders-tab__meta">{{ set.description }}</p>
+            }
+            <p-table [value]="set.items" styleClass="gl-dense">
+              <ng-template #header>
+                <tr>
+                  <th class="orders-tab__pick-col">Use</th>
+                  <th>Order</th>
+                  <th>Category</th>
+                  <th>Priority</th>
+                  <th>Instructions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-item>
+                <tr>
+                  <td class="orders-tab__pick-col">
+                    <p-checkbox
+                      [binary]="true"
+                      [ngModel]="isItemSelected(item.id)"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="toggleItem(item.id)"
+                    />
+                  </td>
+                  <td class="orders-tab__name">{{ item.orderableName }}</td>
+                  <td>{{ item.orderType }}</td>
+                  <td><his-emr-status-badge [value]="item.defaultPriority" kind="severity" /></td>
+                  <td>{{ item.defaultInstructions ?? '—' }}</td>
+                </tr>
+              </ng-template>
+            </p-table>
+            <div class="orders-tab__actions">
+              <gl-button [disabled]="selectedItemCount() === 0" (pressed)="addSetToBasket(set)">
+                Add {{ selectedItemCount() }} of {{ set.items.length }} to basket
+              </gl-button>
+            </div>
+          }
+
+          @if (favourites().length > 0) {
+            <h4 class="orders-tab__heading">My favourites</h4>
+            <p-table [value]="favourites()" styleClass="gl-dense">
+              <ng-template #header>
+                <tr>
+                  <th>Order</th>
+                  <th>Category</th>
+                  <th>Priority</th>
+                  <th class="orders-tab__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-favourite>
+                <tr>
+                  <td class="orders-tab__name">{{ favourite.orderableName }}</td>
+                  <td>{{ favourite.orderType }}</td>
+                  <td><his-emr-status-badge [value]="favourite.defaultPriority" kind="severity" /></td>
+                  <td class="orders-tab__actions-col">
+                    <gl-button variant="secondary" (pressed)="addFavouriteToBasket(favourite)">Add to basket</gl-button>
+                    <gl-button variant="danger" (pressed)="removeFavourite(favourite)">Remove</gl-button>
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
           }
         </his-emr-section>
       }
@@ -275,6 +374,7 @@ export class OrdersTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
 
   private readonly orderService = inject(ClinicalOrderService);
+  private readonly orderSetService = inject(OrderSetService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
@@ -283,6 +383,10 @@ export class OrdersTabComponent implements OnInit {
   protected readonly orders = signal<ClinicalOrder[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
   protected readonly basket = signal<BasketEntry[]>([]);
+  protected readonly orderSets = signal<OrderSet[]>([]);
+  protected readonly favourites = signal<ClinicianOrderFavourite[]>([]);
+  protected readonly selectedSetId = signal<string | null>(null);
+  protected readonly selectedItemIds = signal<ReadonlySet<string>>(new Set());
   protected readonly loading = signal(false);
   protected readonly placing = signal(false);
   protected readonly transitioning = signal(false);
@@ -329,6 +433,19 @@ export class OrdersTabComponent implements OnInit {
     })),
   );
 
+  protected readonly orderSetOptions = computed(() =>
+    this.orderSets().map((set) => ({
+      label: `${set.name} (v${set.version})${set.specialty ? ' — ' + set.specialty : ''}`,
+      value: set.id,
+    })),
+  );
+
+  protected readonly selectedSet = computed(() => this.orderSets().find((set) => set.id === this.selectedSetId()) ?? null);
+  protected readonly selectedItemCount = computed(() => this.selectedItemIds().size);
+  protected readonly protocolSubtitle = computed(() =>
+    `${this.orderSets().length} published set${this.orderSets().length === 1 ? '' : 's'}, ${this.favourites().length} favourite${this.favourites().length === 1 ? '' : 's'}`,
+  );
+
   private nextCursor: string | null = null;
   private basketSequence = 0;
 
@@ -365,6 +482,170 @@ export class OrdersTabComponent implements OnInit {
     this.form.controls.orderType.valueChanges.subscribe((orderType) => {
       this.selectedOrderType.set(orderType);
       this.orderableItem.set(null);
+    });
+
+    this.loadProtocols();
+  }
+
+  protected selectSet(id: string | null): void {
+    this.selectedSetId.set(id);
+
+    const set = this.orderSets().find((candidate) => candidate.id === id);
+    this.selectedItemIds.set(new Set(set?.items.filter((item) => item.selectedByDefault).map((item) => item.id) ?? []));
+  }
+
+  protected isItemSelected(itemId: string): boolean {
+    return this.selectedItemIds().has(itemId);
+  }
+
+  protected toggleItem(itemId: string): void {
+    this.selectedItemIds.update((current) => {
+      const next = new Set(current);
+
+      if (next.has(itemId)) {
+        next.delete(itemId);
+      } else {
+        next.add(itemId);
+      }
+
+      return next;
+    });
+  }
+
+  /** Pulls the ticked members of a set into the basket, where they are reviewed like any other order. */
+  protected addSetToBasket(set: OrderSet): void {
+    const encounterId = this.requireEncounter();
+
+    if (!encounterId) {
+      return;
+    }
+
+    const chosen = set.items.filter((item) => this.selectedItemIds().has(item.id));
+    const indication = this.form.getRawValue().clinicalIndication.trim() || set.indication || set.name;
+
+    this.basket.update((current) => [
+      ...current,
+      ...chosen.map((item) => this.entryFromItem(item, set, encounterId, indication)),
+    ]);
+
+    this.toastService.success(`${chosen.length} order${chosen.length === 1 ? '' : 's'} added from ${set.name}.`);
+  }
+
+  protected addFavouriteToBasket(favourite: ClinicianOrderFavourite): void {
+    const encounterId = this.requireEncounter();
+
+    if (!encounterId) {
+      return;
+    }
+
+    const indication = this.form.getRawValue().clinicalIndication.trim() || favourite.orderableName;
+
+    this.basket.update((current) => [
+      ...current,
+      {
+        key: `basket-${this.basketSequence++}`,
+        orderType: favourite.orderType,
+        priority: favourite.defaultPriority,
+        orderableName: favourite.orderableName,
+        clinicalIndication: indication,
+        instructions: favourite.defaultInstructions,
+        request: {
+          patientId: this.patientId,
+          encounterId,
+          orderType: favourite.orderType,
+          priority: favourite.defaultPriority,
+          clinicalIndication: indication,
+          requestedAt: null,
+          instructions: favourite.defaultInstructions,
+          relatedDiagnosisId: null,
+          labTestDefinitionId: favourite.labTestDefinitionId,
+          radiologyStudyDefinitionId: favourite.radiologyStudyDefinitionId,
+          procedureDefinitionId: favourite.procedureDefinitionId,
+        },
+      },
+    ]);
+  }
+
+  protected saveAsFavourite(): void {
+    const orderable = this.orderableItem();
+
+    if (!orderable) {
+      return;
+    }
+
+    const value = this.form.getRawValue();
+
+    this.orderSetService
+      .addFavourite({
+        orderType: value.orderType,
+        defaultPriority: value.priority,
+        labTestDefinitionId: value.orderType === 'Laboratory' ? orderable.id : null,
+        radiologyStudyDefinitionId: value.orderType === 'Imaging' ? orderable.id : null,
+        procedureDefinitionId: value.orderType === 'Procedure' ? orderable.id : null,
+        orderableName: null,
+        defaultInstructions: value.instructions || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success(`${orderable.nameEn} saved to your favourites.`);
+          this.loadProtocols();
+        },
+        error: () => this.toastService.error('Failed to save the favourite.'),
+      });
+  }
+
+  protected removeFavourite(favourite: ClinicianOrderFavourite): void {
+    this.orderSetService.removeFavourite(favourite.id).subscribe({
+      next: () => this.favourites.update((current) => current.filter((entry) => entry.id !== favourite.id)),
+      error: () => this.toastService.error('Failed to remove the favourite.'),
+    });
+  }
+
+  private entryFromItem(item: OrderSetItem, set: OrderSet, encounterId: string, indication: string): BasketEntry {
+    return {
+      key: `basket-${this.basketSequence++}`,
+      orderType: item.orderType,
+      priority: item.defaultPriority,
+      orderableName: item.orderableName,
+      clinicalIndication: indication,
+      instructions: item.defaultInstructions,
+      request: {
+        patientId: this.patientId,
+        encounterId,
+        orderType: item.orderType,
+        priority: item.defaultPriority,
+        clinicalIndication: indication,
+        requestedAt: null,
+        instructions: item.defaultInstructions,
+        relatedDiagnosisId: null,
+        labTestDefinitionId: item.labTestDefinitionId,
+        radiologyStudyDefinitionId: item.radiologyStudyDefinitionId,
+        procedureDefinitionId: item.procedureDefinitionId,
+      },
+    };
+  }
+
+  private requireEncounter(): string | null {
+    const encounterId = this.form.getRawValue().encounterId;
+
+    if (!encounterId) {
+      this.toastService.error('Select an encounter in order entry first.');
+      this.formOpen.set(true);
+      return null;
+    }
+
+    return encounterId;
+  }
+
+  private loadProtocols(): void {
+    this.orderSetService.list().subscribe({
+      next: (sets) => this.orderSets.set(sets),
+      error: () => this.orderSets.set([]),
+    });
+
+    this.orderSetService.listFavourites().subscribe({
+      next: (favourites) => this.favourites.set(favourites),
+      error: () => this.favourites.set([]),
     });
   }
 

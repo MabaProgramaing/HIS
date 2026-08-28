@@ -294,6 +294,47 @@ public static class ClinicalReferenceSeeder
                 ("TRANSFUSION", "Blood transfusion consent", "موافقة نقل دم"),
                 ("PRIVACY", "Privacy consent", "موافقة خصوصية"),
             }),
+            ("asa-classification", "ASA Physical Status", "التصنيف الفيزيائي ASA", new (string, string, string?)[]
+            {
+                ("ASA-1", "ASA I - healthy patient", "ASA I - مريض سليم"),
+                ("ASA-2", "ASA II - mild systemic disease", "ASA II - مرض جهازي بسيط"),
+                ("ASA-3", "ASA III - severe systemic disease", "ASA III - مرض جهازي شديد"),
+                ("ASA-4", "ASA IV - severe systemic disease, constant threat to life", "ASA IV - مرض جهازي شديد يهدد الحياة"),
+                ("ASA-5", "ASA V - moribund, not expected to survive without the operation", "ASA V - محتضر لا يتوقع بقاؤه دون العملية"),
+                ("ASA-6", "ASA VI - declared brain-dead, organ donor", "ASA VI - وفاة دماغية، متبرع بالأعضاء"),
+                ("ASA-1E", "ASA I E - emergency", "ASA I E - طارئ"),
+                ("ASA-2E", "ASA II E - emergency", "ASA II E - طارئ"),
+                ("ASA-3E", "ASA III E - emergency", "ASA III E - طارئ"),
+                ("ASA-4E", "ASA IV E - emergency", "ASA IV E - طارئ"),
+                ("ASA-5E", "ASA V E - emergency", "ASA V E - طارئ"),
+            }),
+            ("airway-assessment", "Airway Assessment", "تقييم المجرى الهوائي", new (string, string, string?)[]
+            {
+                ("MALLAMPATI-1", "Mallampati I", "مالامباتي I"),
+                ("MALLAMPATI-2", "Mallampati II", "مالامباتي II"),
+                ("MALLAMPATI-3", "Mallampati III", "مالامباتي III"),
+                ("MALLAMPATI-4", "Mallampati IV", "مالامباتي IV"),
+                ("LIMITED-MOUTH-OPENING", "Limited mouth opening", "فتح فم محدود"),
+                ("LIMITED-NECK-EXTENSION", "Limited neck extension", "بسط رقبة محدود"),
+                ("PREVIOUS-DIFFICULT-AIRWAY", "Previously documented difficult airway", "مجرى هوائي صعب موثق سابقا"),
+                ("EDENTULOUS", "Edentulous", "بلا أسنان"),
+                ("BEARD", "Beard", "لحية"),
+                ("OBSTRUCTIVE-SLEEP-APNOEA", "Obstructive sleep apnoea", "انقطاع النفس الانسدادي النومي"),
+            }),
+            ("anatomical-site", "Surgical Sites", "مواقع العمليات", new (string, string, string?)[]
+            {
+                ("HEAD", "Head", "الرأس"), ("NECK", "Neck", "الرقبة"),
+                ("EYE", "Eye", "العين"), ("EAR", "Ear", "الأذن"),
+                ("CHEST", "Chest", "الصدر"), ("BREAST", "Breast", "الثدي"),
+                ("ABDOMEN", "Abdomen", "البطن"), ("PELVIS", "Pelvis", "الحوض"),
+                ("SPINE", "Spine", "العمود الفقري"), ("SHOULDER", "Shoulder", "الكتف"),
+                ("ARM", "Arm", "الذراع"), ("ELBOW", "Elbow", "المرفق"),
+                ("FOREARM", "Forearm", "الساعد"), ("WRIST", "Wrist", "الرسغ"),
+                ("HAND", "Hand", "اليد"), ("HIP", "Hip", "الورك"),
+                ("THIGH", "Thigh", "الفخذ"), ("KNEE", "Knee", "الركبة"),
+                ("LEG", "Leg", "الساق"), ("ANKLE", "Ankle", "الكاحل"),
+                ("FOOT", "Foot", "القدم"), ("PERINEUM", "Perineum", "العجان"),
+            }),
         };
 
         var existingCatalogs = await dbContext.ClinicalCatalogs.AsNoTracking()

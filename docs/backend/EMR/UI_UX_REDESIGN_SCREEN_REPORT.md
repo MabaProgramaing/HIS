@@ -389,16 +389,97 @@ withdrawn, open vs answered consultations and referrals, and so on).
   and tiles are real buttons or focusable rows with visible focus rings; the search box is a form
   so Enter submits natively.
 
+## Screens added after the redesign — closing the documented gaps
+
+The four gaps documented under §94 during the redesign have since been built, domain first and then
+screen. Each is reported here in the same §93 format.
+
+### Order sets and clinician favourites (§23)
+
+**Screens.** `/order-sets` (administration) and the *Order sets and favourites* panel inside the
+Orders tab.
+
+**What it does.** Administration drafts a set, adds catalog-resolved items to it, and publishes it.
+A published set is immutable — clinicians have ordered from it, so rewriting it would rewrite what
+those orders meant. Changing one means *revising* it, which copies it into a draft at the next
+version number and leaves the published version exactly as it was until the new one is published.
+At the bedside the clinician picks a set, unticks whatever does not apply, and the chosen members
+land in the ordinary order basket, where they are reviewed and adjusted like any other order rather
+than firing off as a batch. A single orderable can be saved as a personal favourite from the order
+entry form and added to the basket from there.
+
+**Permissions.** Authoring is `emr:order-sets:manage`; using a set or keeping favourites is
+`emr:orders:write`. The administration entry disappears from the module menu without the manage
+permission.
+
+**API.** `/emr/order-sets` (list, get, create, update, add/remove item, publish, retire, revise) and
+`/emr/order-sets/favourites`.
+
+**Verification.** PASS — build, lint, tests green; `OrderSetLifecycleTests` (4) cover
+draft → publish → revise and the immutability of a published set.
+
+### Operative workspace (§29)
+
+**Screens.** The Surgery tab under Procedures, plus the cross-patient `/theatre-list`.
+
+**What it does.** A surgical case is not one form: it is booked, prepared, performed, recovered and
+finally signed, by different people at different times. The workspace therefore shows only the
+stage the case has actually reached — pre-operative, in theatre, recovery, or the closed record —
+and each transition is gated on the thing that makes it safe. The operation cannot be started
+without both a recorded consent and a completed safety checklist, and starting it asks the surgeon
+to confirm patient, procedure and side. The case cannot be closed until an operative report is
+written, and signing it makes the report permanent. The theatre list shows every booked case in
+scheduled order and names which of consent or checklist is still outstanding, rather than leaving
+that to be discovered in the anaesthetic room.
+
+**Structured data.** Planned and performed procedure, pre- and post-operative diagnosis, surgical
+site and ASA physical status all resolve against masters. Three catalogs were seeded for this:
+`asa-classification`, `airway-assessment` and `anatomical-site`.
+
+**Permissions.** `emr:surgery:read` / `:write`; signing the operative report needs
+`emr:surgery:sign`.
+
+**Verification.** PASS — `SurgeryCaseWorkflowTests` (5) cover the stage order, the consent and
+checklist gate, and the refusal to sign an unwritten report.
+
+### Anaesthetic record (§30)
+
+**Screen.** The Anaesthesia panel inside an open surgical case.
+
+**What it does.** Three stages: the pre-operative assessment (type, ASA, airway, fasting, plan,
+risks), the intra-operative chart, and the recovery handover with an Aldrete score. The middle
+stage is a timeline, not a form — induction, airway secured, drugs, fluids, observations, incidents
+and emergence are each stamped with the time they happened, because that sequence *is* the record.
+Incidents are visually distinct in the timeline. Completing the record closes it to further events.
+
+**Permissions.** `emr:anaesthesia:read` / `:write`. A case with no anaesthetic record yet is the
+normal starting state and is shown as an empty state, not an error.
+
+**Verification.** PASS.
+
+### Discharge summary review and amendment (§49)
+
+**Screen.** The Discharge tab.
+
+**What it does.** The summary now moves Draft → In review → Final, and Final → Amended. Sending it
+for review freezes the text while a second clinician reads it; the reviewer either approves and
+finalises, or returns it with a reason, which is shown to the author when they reopen it. Once
+finalised the text is never rewritten — an amendment is appended underneath it with a coded reason
+from the `reason-amendment` catalog, and the original wording stays exactly as it was signed.
+
+**Verification.** PASS — `DischargeSummaryReviewTests` (5) cover the freeze under review, the
+required return reason, and additive amendment of a signed summary.
+
+---
+
 ## Documented backend gaps (§94)
 
 Nothing on these screens is faked. Where the UI would have needed data the domain does not hold,
 the screen says so instead:
 
-1. **Order sets and clinician favourites** (§23) — no domain model; CPOE offers a basket and
-   repeat-past-order instead.
-2. **Discharge summary review state** (§49) — the domain has Draft → Final only.
-3. **Surgery / operative and anaesthesia workspaces** (§29, §30) — no domain model yet; carried
-   over from the deferred list in the structured-data phase.
-4. **Provider names on some clinical records** — added for encounters, admissions, medication
+1. **Provider names on some clinical records** — added for encounters, admissions, medication
    orders, vitals, notes and consultations; other record types still expose only the provider id
    and therefore do not show a provider column.
+2. **Clinician pickers** — there is no user-directory lookup in the EMR, so the surgeon on a
+   booking and the consultant on a consultation are entered as user ids (the surgeon defaults to
+   the signed-in user). This is a known gap, not a design choice.

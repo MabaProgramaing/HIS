@@ -69,16 +69,24 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               </tr>
             </ng-template>
             <ng-template #body let-summary>
-              <tr [class.gl-row--warning]="summary.status === 'Draft'">
+              <tr [class.gl-row--warning]="summary.status === 'Draft' || summary.status === 'InReview'">
                 <td>{{ summary.preparedAt | slice: 0 : 10 }}</td>
                 <td>{{ summary.finalDiagnosisText ?? 'Not recorded' }}</td>
                 <td><his-emr-status-badge [value]="summary.status" /></td>
                 <td class="discharge-tab__actions-col">
                   @if (summary.status === 'Draft' && canWrite()) {
                     <gl-button variant="secondary" (pressed)="openEditor(summary)">Edit</gl-button>
+                    <gl-button variant="secondary" (pressed)="submitForReview(summary)">Send for review</gl-button>
                     <gl-button (pressed)="finalize(summary)">Finalize</gl-button>
+                  } @else if (summary.status === 'InReview' && canWrite()) {
+                    <gl-button variant="secondary" (pressed)="openEditor(summary)">Review</gl-button>
+                    <gl-button variant="danger" (pressed)="openReturnForm(summary)">Return</gl-button>
+                    <gl-button (pressed)="finalize(summary)">Approve and finalize</gl-button>
                   } @else {
                     <gl-button variant="secondary" (pressed)="openEditor(summary)">View</gl-button>
+                    @if (canWrite()) {
+                      <gl-button variant="secondary" (pressed)="openAmendForm(summary)">Amend</gl-button>
+                    }
                   }
                 </td>
               </tr>
@@ -100,6 +108,18 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           @if (summary.status === 'Draft' && missingSections().length > 0) {
             <p class="discharge-tab__gap-notice">
               Not yet complete: {{ missingSections().join(', ') }}.
+            </p>
+          }
+
+          @if (summary.returnedForChangesReason) {
+            <p class="discharge-tab__gap-notice">
+              Returned by the reviewer: {{ summary.returnedForChangesReason }}
+            </p>
+          }
+
+          @if (summary.status === 'InReview') {
+            <p class="discharge-tab__gap-notice">
+              Under review — the text is frozen while a second clinician reads it.
             </p>
           }
 
@@ -155,9 +175,59 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             @if (summary.status === 'Draft') {
               <div class="discharge-tab__actions">
                 <gl-button variant="secondary" [loading]="acting()" (pressed)="save(summary.id)">Save draft</gl-button>
+                <gl-button variant="secondary" [loading]="acting()" (pressed)="submitForReview(summary)">
+                  Send for review
+                </gl-button>
                 <gl-button [loading]="acting()" (pressed)="finalize(summary)">Finalize</gl-button>
               </div>
             }
+
+            @if (summary.status === 'InReview' && canWrite()) {
+              <div class="discharge-tab__actions">
+                <gl-button variant="danger" [loading]="acting()" (pressed)="openReturnForm(summary)">
+                  Return for changes
+                </gl-button>
+                <gl-button [loading]="acting()" (pressed)="finalize(summary)">Approve and finalize</gl-button>
+              </div>
+            }
+          </form>
+
+          @if (summary.amendments) {
+            <h4 class="discharge-tab__heading">Amendments</h4>
+            <p class="discharge-tab__amendments">{{ summary.amendments }}</p>
+          }
+        </his-emr-section>
+      }
+
+      @if (returning(); as summary) {
+        <his-emr-section heading="Return for changes">
+          <form class="discharge-tab__inline-form" [formGroup]="returnForm" (ngSubmit)="submitReturn(summary.id)">
+            <gl-input label="What needs changing" formControlName="reason" />
+            <gl-button variant="danger" [loading]="acting()" [disabled]="returnForm.invalid" (pressed)="submitReturn(summary.id)">
+              Return to the author
+            </gl-button>
+            <gl-button variant="secondary" (pressed)="returning.set(null)">Cancel</gl-button>
+          </form>
+        </his-emr-section>
+      }
+
+      @if (amending(); as summary) {
+        <his-emr-section heading="Amend the discharge summary" subtitle="the signed text stays exactly as it is">
+          <form class="discharge-tab__inline-form" [formGroup]="amendForm" (ngSubmit)="submitAmendment(summary.id)">
+            <gl-input label="Amendment" formControlName="amendment" />
+            <his-emr-clinical-lookup
+              [source]="amendmentReasonSource"
+              label="Reason"
+              [item]="amendmentReasonItem()"
+              (itemChange)="amendmentReasonItem.set($event)"
+            />
+            @if (!amendmentReasonItem()) {
+              <gl-input label="Reason (other — free text)" formControlName="reason" />
+            }
+            <gl-button [loading]="acting()" [disabled]="!canAmend()" (pressed)="submitAmendment(summary.id)">
+              Add amendment
+            </gl-button>
+            <gl-button variant="secondary" (pressed)="amending.set(null)">Cancel</gl-button>
           </form>
         </his-emr-section>
       }
@@ -210,9 +280,13 @@ export class DischargeTabComponent implements OnInit {
   });
   protected readonly acting = signal(false);
   protected readonly editing = signal<DischargeSummary | null>(null);
+  protected readonly returning = signal<DischargeSummary | null>(null);
+  protected readonly amending = signal<DischargeSummary | null>(null);
 
   protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
+  protected readonly amendmentReasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-amendment' };
   protected readonly finalDiagnosisItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly amendmentReasonItem = signal<ClinicalLookupItem | null>(null);
 
   protected readonly encounterOptions = computed(() =>
     this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
@@ -220,6 +294,15 @@ export class DischargeTabComponent implements OnInit {
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
     encounterId: [null as string | null, Validators.required],
+  });
+
+  protected readonly returnForm = this.formBuilder.nonNullable.group({
+    reason: ['', Validators.required],
+  });
+
+  protected readonly amendForm = this.formBuilder.nonNullable.group({
+    amendment: ['', Validators.required],
+    reason: [''],
   });
 
   protected readonly editForm = this.formBuilder.nonNullable.group({
@@ -293,6 +376,7 @@ export class DischargeTabComponent implements OnInit {
       warningSigns: summary.warningSigns ?? '',
     });
 
+    // The text is frozen from the moment it goes for review; after that it is only ever amended.
     if (summary.status === 'Draft') {
       this.editForm.enable();
     } else {
@@ -368,6 +452,93 @@ export class DischargeTabComponent implements OnInit {
           error: () => this.toastService.error('Failed to finalize the discharge summary. No change was saved.'),
         });
       });
+  }
+
+  protected submitForReview(summary: DischargeSummary): void {
+    this.confirmDialogService
+      .confirm({
+        title: 'Send this summary for review?',
+        message: 'The text is frozen while a second clinician reads it. They can approve it or return it to you.',
+        confirmLabel: 'Send for review',
+      })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.summaryService.submitForReview(summary.id).subscribe({
+          next: () => {
+            this.toastService.success('Sent for review.');
+            this.closeEditor();
+            this.load();
+          },
+          error: () => this.toastService.error('Failed to send the summary for review. No change was saved.'),
+        });
+      });
+  }
+
+  protected openReturnForm(summary: DischargeSummary): void {
+    this.returnForm.reset({ reason: '' });
+    this.returning.set(summary);
+    this.amending.set(null);
+  }
+
+  protected submitReturn(id: string): void {
+    if (this.returnForm.invalid) {
+      return;
+    }
+
+    this.acting.set(true);
+
+    this.summaryService.returnForChanges(id, this.returnForm.getRawValue().reason).subscribe({
+      next: () => {
+        this.toastService.success('Returned to the author.');
+        this.acting.set(false);
+        this.returning.set(null);
+        this.closeEditor();
+        this.load();
+      },
+      error: () => {
+        this.toastService.error('Failed to return the summary. No change was saved.');
+        this.acting.set(false);
+      },
+    });
+  }
+
+  protected openAmendForm(summary: DischargeSummary): void {
+    this.amendForm.reset({ amendment: '', reason: '' });
+    this.amendmentReasonItem.set(null);
+    this.amending.set(summary);
+    this.returning.set(null);
+  }
+
+  protected canAmend(): boolean {
+    const value = this.amendForm.getRawValue();
+    return value.amendment.trim().length > 0 && (this.amendmentReasonItem() !== null || value.reason.trim().length > 0);
+  }
+
+  protected submitAmendment(id: string): void {
+    if (!this.canAmend()) {
+      return;
+    }
+
+    const value = this.amendForm.getRawValue();
+    const reason = this.amendmentReasonItem()?.nameEn ?? value.reason;
+    this.acting.set(true);
+
+    this.summaryService.amend(id, value.amendment, reason).subscribe({
+      next: () => {
+        this.toastService.success('Amendment added.');
+        this.acting.set(false);
+        this.amending.set(null);
+        this.closeEditor();
+        this.load();
+      },
+      error: () => {
+        this.toastService.error('Failed to add the amendment. Nothing was saved.');
+        this.acting.set(false);
+      },
+    });
   }
 
   private load(): void {
