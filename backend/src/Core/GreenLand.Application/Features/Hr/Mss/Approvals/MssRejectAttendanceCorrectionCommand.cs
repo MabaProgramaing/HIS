@@ -12,7 +12,8 @@ public sealed record MssRejectAttendanceCorrectionCommand(Guid AttendanceAdjustm
     public string PermissionCode => "hr:mss:access";
 }
 
-public sealed class MssRejectAttendanceCorrectionCommandHandler(ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+public sealed class MssRejectAttendanceCorrectionCommandHandler(
+    ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<MssRejectAttendanceCorrectionCommand, Result>
 {
     public async Task<Result> Handle(MssRejectAttendanceCorrectionCommand request, CancellationToken cancellationToken)
@@ -35,6 +36,6 @@ public sealed class MssRejectAttendanceCorrectionCommandHandler(ICurrentEmployee
 
         var command = new RejectAttendanceAdjustmentCommand(request.AttendanceAdjustmentRequestId, teamResult.Value.Manager.Id, request.Comments);
 
-        return await new RejectAttendanceAdjustmentCommandHandler(unitOfWork, dateTimeProvider).Handle(command, cancellationToken);
+        return await new RejectAttendanceAdjustmentCommandHandler(unitOfWork, dbContext, dateTimeProvider).Handle(command, cancellationToken);
     }
 }

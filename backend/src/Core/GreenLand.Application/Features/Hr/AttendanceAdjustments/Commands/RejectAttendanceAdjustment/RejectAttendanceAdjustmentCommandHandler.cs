@@ -1,11 +1,12 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Workflow.Integration.HrAttendanceAdjustment;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 
 namespace GreenLand.Application.Features.Hr.AttendanceAdjustments.Commands.RejectAttendanceAdjustment;
 
-public sealed class RejectAttendanceAdjustmentCommandHandler(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+public sealed class RejectAttendanceAdjustmentCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<RejectAttendanceAdjustmentCommand, Result>
 {
     public async Task<Result> Handle(RejectAttendanceAdjustmentCommand request, CancellationToken cancellationToken)
@@ -19,6 +20,11 @@ public sealed class RejectAttendanceAdjustmentCommandHandler(IUnitOfWork unitOfW
 
         if (adjustment.Status != AttendanceAdjustmentStatus.Pending || adjustment.CurrentStage is null)
             return Result.Failure(Error.Conflict("AttendanceAdjustmentRequest.NotPendingApproval", "This request is not awaiting approval."));
+
+        if (await AttendanceAdjustmentWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, adjustment.Id, cancellationToken))
+            return Result.Failure(Error.Conflict(
+                "AttendanceAdjustmentRequest.RoutedThroughWorkflowPlatform",
+                "This request is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
 
         var approverExists = await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is not null;
 

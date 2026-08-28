@@ -13,7 +13,11 @@ namespace GreenLand.Domain.Entities.Hr;
 /// recording a real paid-at timestamp; it deliberately does not also fabricate a payslip line -- unlike
 /// Loans/Advances, the spec never says "integrate with payroll" for expense reimbursement, and this build's
 /// bank-payment/off-cycle-payment machinery (spec §57) has no honest way to disburse outside a payroll run
-/// today, so this stays a standalone record rather than a fabricated integration.
+/// today, so this stays a standalone record rather than a fabricated integration. The Manager/Finance chain
+/// is routed through the shared workflow platform's "hr-expense-claim-approval" definition (the claimant's
+/// own direct manager, then the Finance Approver role -- the same role Requisition's finance stage uses)
+/// when it can resolve both stages' assignees, degrading to HR's own Approve/Reject screens otherwise -- see
+/// <c>Features/Workflow/Integration/HrExpenseClaim/StartExpenseClaimApprovalWorkflowHandler</c>.
 /// </summary>
 public sealed class ExpenseClaim : AuditableEntity
 {
@@ -84,6 +88,8 @@ public sealed class ExpenseClaim : AuditableEntity
 
         if (TotalAmount <= 0)
             throw new InvalidOperationException("A claim with no expense lines cannot be submitted.");
+
+        AddDomainEvent(new Events.ExpenseClaimSubmittedForApprovalDomainEvent(Id, EmployeeId));
 
         Status = ExpenseClaimStatus.Pending;
         CurrentStage = ExpenseApprovalStage.ManagerReview;
