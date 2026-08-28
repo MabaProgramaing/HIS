@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.OccupationalHealth.DTOs;
@@ -7,7 +8,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.OccupationalHealth.Queries.GetDueOccupationalHealthAssessments;
 
-public sealed class GetDueOccupationalHealthAssessmentsQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+/// <summary>Masks Notes/RestrictionDetails/CancellationReason (spec §82) unless the caller holds
+/// <c>hr:occupational-health:details:read</c>; see <see cref="GetOccupationalHealthAssessmentById.GetOccupationalHealthAssessmentByIdQueryHandler"/>
+/// for the same treatment on a single assessment.</summary>
+public sealed class GetDueOccupationalHealthAssessmentsQueryHandler(
+    IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider, ICurrentUserService currentUser, IAuditService auditService)
     : IRequestHandler<GetDueOccupationalHealthAssessmentsQuery, Result<PagedResult<OccupationalHealthAssessmentDto>>>
 {
     public async Task<Result<PagedResult<OccupationalHealthAssessmentDto>>> Handle(GetDueOccupationalHealthAssessmentsQuery request, CancellationToken cancellationToken)
@@ -36,6 +41,17 @@ public sealed class GetDueOccupationalHealthAssessmentsQueryHandler(IApplication
                 x.a.RestrictionDetails, x.a.RestrictionStartDate, x.a.RestrictionEndDate, x.a.NextAssessmentDueDate,
                 x.a.CompletedAt, x.a.CancelledAt, x.a.CancellationReason, x.a.CreatedAt))
             .ToListAsync(cancellationToken);
+
+        if (!currentUser.HasPermission(OccupationalHealthAssessmentDto.DetailsPermissionCode))
+            items = items.Select(x => x.WithDetailsMasked()).ToList();
+        else if (items.Count > 0)
+        {
+            await auditService.RecordAsync(
+                AuditEventTypes.HrOccupationalHealthDetailsViewed, AuditResults.Success,
+                actorUserId: currentUser.UserId, actorUsername: currentUser.Username,
+                metadata: $"{{\"assessmentIds\":[{string.Join(",", items.Select(x => $"\"{x.Id}\""))}]}}",
+                cancellationToken: cancellationToken);
+        }
 
         return Result.Success(new PagedResult<OccupationalHealthAssessmentDto>(items, totalCount, request.PageNumber, request.PageSize));
     }

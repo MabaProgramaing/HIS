@@ -43,6 +43,12 @@ public static class AuditEventTypes
     /// disciplinary case's free-text notes (spec §204 case notes security) -- never recorded for a caller
     /// without that permission, since they never see the notes' real content.</summary>
     public const string HrDisciplinaryCaseNotesViewed = "hr.disciplinary.case-notes.viewed";
+
+    /// <summary>Recorded whenever a caller who holds <c>hr:occupational-health:details:read</c> actually
+    /// reads an occupational health assessment's free-text detail fields (spec §82 minimized-vs-detailed
+    /// access) -- never recorded for a caller without that permission, since they never see the real
+    /// content.</summary>
+    public const string HrOccupationalHealthDetailsViewed = "hr.occupational-health.details.viewed";
 }
 
 public static class AuditResults

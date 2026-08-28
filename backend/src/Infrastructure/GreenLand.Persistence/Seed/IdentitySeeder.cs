@@ -269,6 +269,7 @@ public static class IdentitySeeder
         ("hr:grievances:write", "File grievances and drive them through investigation, escalation, resolution, dismissal, and appeal."),
         ("hr:occupational-health:read", "View occupational health assessments."),
         ("hr:occupational-health:write", "Schedule, complete, and cancel occupational health assessments."),
+        ("hr:occupational-health:details:read", "View the free-text detail fields (notes, restriction details, cancellation reason) on an occupational health assessment -- a separate tier from the blanket hr:occupational-health:read (spec §82 minimized-vs-detailed access)."),
         ("hr:vaccinations:read", "View employee vaccination records."),
         ("hr:vaccinations:write", "Record vaccination doses and titer/immunity results."),
         ("hr:exposure-incidents:read", "View exposure incidents and their follow-up tests."),
