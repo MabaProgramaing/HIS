@@ -33,8 +33,16 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./compounding/compounding.page').then((m) => m.CompoundingPage),
       },
       {
+        path: 'compounding/:id',
+        loadComponent: () => import('./compounding/order-detail.page').then((m) => m.CompoundingOrderDetailPage),
+      },
+      {
         path: 'formulas',
         loadComponent: () => import('./compounding/formulas.page').then((m) => m.FormulasPage),
+      },
+      {
+        path: 'nutrition-profiles',
+        loadComponent: () => import('./compounding/nutrition-profiles.page').then((m) => m.NutritionProfilesPage),
       },
       {
         path: 'medications',

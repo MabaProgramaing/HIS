@@ -61,6 +61,9 @@ public static class PharmacyLookupCatalogs
         "reason-pharmacy-return",
         "reason-controlled-discrepancy",
         "reason-preparation-rejection",
+        "preparation-safety-check",
+        "bsa-formula",
+        "nutrition-component-type",
     };
 
     public static bool IsAllowed(string? catalogCode) =>

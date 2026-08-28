@@ -146,10 +146,16 @@ public sealed class CompoundingProductionController(ISender sender) : Controller
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Releases a preparation. A hazardous one must carry the confirmed double-check dimensions --
+    /// drug, dose, patient, diluent, concentration and calculated volume (spec §35).
+    /// </summary>
     [HttpPost("preparations/{id:guid}/release")]
-    public async Task<IActionResult> Release(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Release(
+        Guid id, [FromBody] ReleasePreparationRequest? request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ReleasePreparationCommand(id), cancellationToken);
+        var command = new ReleasePreparationCommand(id, request?.ConfirmedChecks, request?.CheckNotes);
+        var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -178,3 +184,126 @@ public sealed class CompoundingProductionController(ISender sender) : Controller
 }
 
 public sealed record PreparationDecisionRequest(Guid ReasonItemId, string? Notes);
+
+public sealed record ReleasePreparationRequest(
+    IReadOnlyList<PreparationCheckDimension>? ConfirmedChecks,
+    string? CheckNotes);
+
+/// <summary>
+/// The hazardous and nutrition layer over a compounding order (spec §35, §36): the patient parameters
+/// a batch is dosed against, the containment checklist, and the structured nutrition components with
+/// the totals the governed configuration makes of them.
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/pharmacy/compounding")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class PreparationSafetyController(ISender sender) : ControllerBase
+{
+    [HttpGet("orders/{compoundingOrderId:guid}/parameters")]
+    public async Task<IActionResult> GetParameters(Guid compoundingOrderId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPreparationClinicalContextQuery(compoundingOrderId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>The chart values available to import, with the time each was taken.</summary>
+    [HttpGet("patients/{patientId:guid}/chart-parameters")]
+    public async Task<IActionResult> ChartParameters(
+        Guid patientId, [FromQuery] int labLimit, CancellationToken cancellationToken)
+    {
+        var query = new GetChartParametersQuery(patientId, labLimit == 0 ? 10 : labLimit);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("orders/{compoundingOrderId:guid}/parameters")]
+    public async Task<IActionResult> SaveParameters(
+        Guid compoundingOrderId, [FromBody] PreparationParametersRequest request, CancellationToken cancellationToken)
+    {
+        var command = new RecordPreparationParametersCommand(
+            compoundingOrderId, request.HeightCm, request.WeightKg, request.MeasuredAt, request.SourceVitalSignsId,
+            request.BodySurfaceAreaM2, request.BsaFormulaItemId, request.LabValues ?? [], request.Notes);
+
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("orders/{compoundingOrderId:guid}/parameters/verify")]
+    public async Task<IActionResult> VerifyParameters(Guid compoundingOrderId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new VerifyPreparationParametersCommand(compoundingOrderId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("orders/{compoundingOrderId:guid}/safety-checks")]
+    public async Task<IActionResult> SafetyChecks(Guid compoundingOrderId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListPreparationSafetyChecksQuery(compoundingOrderId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("safety-checks/{id:guid}")]
+    public async Task<IActionResult> AnswerSafetyCheck(
+        Guid id, [FromBody] SafetyCheckAnswerRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AnswerSafetyCheckCommand(id, request.Status, request.Notes), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("orders/{compoundingOrderId:guid}/nutrition")]
+    public async Task<IActionResult> Nutrition(Guid compoundingOrderId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetNutritionOrderQuery(compoundingOrderId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("orders/{compoundingOrderId:guid}/nutrition")]
+    public async Task<IActionResult> SaveNutrition(
+        Guid compoundingOrderId, [FromBody] NutritionComponentsRequest request, CancellationToken cancellationToken)
+    {
+        var command = new SaveNutritionComponentsCommand(compoundingOrderId, request.Components);
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("nutrition-profiles")]
+    public async Task<IActionResult> NutritionProfiles([FromQuery] bool? isActive, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListNutritionProfilesQuery(isActive), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("nutrition-profiles")]
+    public async Task<IActionResult> SaveNutritionProfile(
+        SaveNutritionProfileCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("nutrition-profiles/{id:guid}/active")]
+    public async Task<IActionResult> SetNutritionProfileActive(
+        Guid id, [FromBody] ActiveStateRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetNutritionProfileActiveCommand(id, request.IsActive), cancellationToken);
+        return result.ToActionResult(this);
+    }
+}
+
+public sealed record PreparationParametersRequest(
+    decimal? HeightCm,
+    decimal? WeightKg,
+    DateTimeOffset? MeasuredAt,
+    Guid? SourceVitalSignsId,
+    decimal? BodySurfaceAreaM2,
+    Guid? BsaFormulaItemId,
+    IReadOnlyList<PreparationLabValueInput>? LabValues,
+    string? Notes);
+
+public sealed record SafetyCheckAnswerRequest(SafetyCheckStatus Status, string? Notes);
+
+public sealed record NutritionComponentsRequest(IReadOnlyList<NutritionComponentInput> Components);
+
+public sealed record ActiveStateRequest(bool IsActive);

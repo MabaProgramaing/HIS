@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -25,6 +26,8 @@ import {
   CompoundingFormula,
   CompoundingOrder,
   CompoundingOrderStatus,
+  PREPARATION_CHECK_DIMENSIONS,
+  PreparationCheckDimension,
   PreparationIngredientInput,
   PreparationStatus,
 } from './compounding.models';
@@ -51,6 +54,7 @@ interface PreparationIngredientRow extends PreparationIngredientInput {
     FormsModule,
     PharmacyNavComponent,
     PharmacyLookupComponent,
+    RouterLink,
     ButtonModule,
     CheckboxModule,
     DialogModule,
@@ -155,6 +159,7 @@ interface PreparationIngredientRow extends PreparationIngredientInput {
                 />
               </td>
               <td>
+                <a class="compounding__link" [routerLink]="['/compounding', order.id]">{{ 'compounding.open' | translate }}</a>
                 @if (canPrepare() && (order.status === 'Requested' || order.status === 'InPreparation')) {
                   <p-button [text]="true" [label]="'compounding.record' | translate" (onClick)="openRecord(order)" />
                   @if (order.status === 'Requested') {
@@ -237,7 +242,7 @@ interface PreparationIngredientRow extends PreparationIngredientInput {
               </td>
               <td>
                 @if (preparation.status === 'AwaitingCheck' && canRelease()) {
-                  <p-button [text]="true" [label]="'compounding.release' | translate" (onClick)="release(preparation)" />
+                  <p-button [text]="true" [label]="'compounding.release' | translate" (onClick)="openRelease(preparation)" />
                   <p-button
                     [text]="true"
                     severity="danger"
@@ -419,6 +424,43 @@ interface PreparationIngredientRow extends PreparationIngredientInput {
         </p-dialog>
 
         <p-dialog
+          [(visible)]="releaseVisible"
+          [modal]="true"
+          [style]="{ width: '34rem' }"
+          [header]="'compounding.release' | translate"
+        >
+          <div class="compounding__form">
+            <p class="compounding__hint">{{ 'compounding.doubleCheckHint' | translate }}</p>
+
+            @for (dimension of checkDimensions; track dimension) {
+              <label class="compounding__toggle" [for]="'release-check-' + dimension">
+                <p-checkbox
+                  [inputId]="'release-check-' + dimension"
+                  [binary]="true"
+                  [ngModel]="isChecked(dimension)"
+                  (ngModelChange)="toggleCheck(dimension)"
+                />
+                {{ 'compounding.checkDimensions.' + dimension | translate }}
+              </label>
+            }
+
+            <label class="compounding__field" for="release-notes">
+              {{ 'common.notes' | translate }}
+              <textarea id="release-notes" pTextarea rows="2" [(ngModel)]="releaseNotes"></textarea>
+            </label>
+
+            @if (releaseError(); as message) {
+              <p-message severity="error" [closable]="false">{{ message }}</p-message>
+            }
+
+            <div class="compounding__actions">
+              <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="releaseVisible.set(false)" />
+              <p-button [label]="'compounding.release' | translate" (onClick)="submitRelease()" />
+            </div>
+          </div>
+        </p-dialog>
+
+        <p-dialog
           [(visible)]="decisionVisible"
           [modal]="true"
           [style]="{ width: '34rem' }"
@@ -485,6 +527,13 @@ export class CompoundingPage {
   protected readonly recordIngredients = signal<PreparationIngredientRow[]>([]);
   protected readonly ingredientProductId = signal<string | null>(null);
   protected readonly ingredientQuantity = signal<number | null>(null);
+
+  protected readonly checkDimensions = PREPARATION_CHECK_DIMENSIONS;
+  protected readonly releaseVisible = signal(false);
+  protected readonly releaseError = signal<string | null>(null);
+  protected readonly releaseTargetId = signal<string | null>(null);
+  protected readonly releaseNotes = signal('');
+  protected readonly confirmedChecks = signal<PreparationCheckDimension[]>([]);
 
   protected readonly decisionVisible = signal(false);
   protected readonly decisionError = signal<string | null>(null);
@@ -694,15 +743,44 @@ export class CompoundingPage {
       });
   }
 
-  protected release(preparation: CompoundedPreparation): void {
-    this.compoundingService.release(preparation.id, crypto.randomUUID()).subscribe({
-      next: () => {
-        this.toastService.success(this.translate.instant('compounding.releasedToast'));
-        this.load();
-      },
-      error: (error: { message?: string }) =>
-        this.toastService.error(error?.message || this.translate.instant('compounding.saveError')),
-    });
+  protected openRelease(preparation: CompoundedPreparation): void {
+    this.releaseError.set(null);
+    this.releaseTargetId.set(preparation.id);
+    this.releaseNotes.set('');
+    this.confirmedChecks.set([]);
+    this.releaseVisible.set(true);
+  }
+
+  protected isChecked(dimension: PreparationCheckDimension): boolean {
+    return this.confirmedChecks().includes(dimension);
+  }
+
+  protected toggleCheck(dimension: PreparationCheckDimension): void {
+    const current = this.confirmedChecks();
+
+    this.confirmedChecks.set(
+      current.includes(dimension) ? current.filter((value) => value !== dimension) : [...current, dimension],
+    );
+  }
+
+  protected submitRelease(): void {
+    const id = this.releaseTargetId();
+
+    if (!id) {
+      return;
+    }
+
+    this.compoundingService
+      .release(id, this.confirmedChecks(), this.releaseNotes().trim() || null, crypto.randomUUID())
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('compounding.releasedToast'));
+          this.releaseVisible.set(false);
+          this.load();
+        },
+        error: (error: { message?: string }) =>
+          this.releaseError.set(error?.message || this.translate.instant('compounding.saveError')),
+      });
   }
 
   protected openDecision(preparation: CompoundedPreparation, mode: 'reject' | 'quarantine'): void {

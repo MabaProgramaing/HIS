@@ -105,6 +105,8 @@ public sealed class CompoundingOrderConfiguration : IEntityTypeConfiguration<Com
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(24).IsRequired();
         builder.Property(x => x.RequestedAt).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(2000);
+        builder.Property(x => x.TotalVolumeMl).HasPrecision(18, 3);
+        builder.Property(x => x.InfusionRateMlPerHour).HasPrecision(18, 3);
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<CompoundingFormulaVersion>().WithMany()
@@ -136,6 +138,9 @@ public sealed class CompoundedPreparationConfiguration : IEntityTypeConfiguratio
         builder.Property(x => x.ActualYield).HasPrecision(18, 4).IsRequired();
         builder.Property(x => x.YieldVariance).HasPrecision(18, 4).IsRequired();
         builder.Property(x => x.WorkAreaReference).HasMaxLength(200);
+        builder.Property(x => x.TotalVolumeMl).HasPrecision(18, 3);
+        builder.Property(x => x.TotalKilocalories).HasPrecision(18, 3);
+        builder.Property(x => x.OsmolarityMOsmPerL).HasPrecision(18, 3);
         builder.Property(x => x.RejectionNotes).HasMaxLength(2000);
         builder.Property(x => x.Notes).HasMaxLength(2000);
         builder.Property(x => x.RowVersion).IsConcurrencyToken();

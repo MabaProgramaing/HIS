@@ -34,7 +34,8 @@
     "interventions": "Interventions",
     "controlled": "Controlled drugs",
     "compounding": "Compounding",
-    "formulas": "Master formulas"
+    "formulas": "Master formulas",
+    "nutritionProfiles": "Nutrition configuration"
   },
   "navGroup": {
     "overview": "Overview",
@@ -685,6 +686,84 @@
       "versionSavedToast": "Formula version saved.",
       "publishedToast": "Formula version published.",
       "retiredToast": "Formula version retired."
+    },
+    "open": "Open",
+    "doubleCheckHint": "Confirm each item independently. A hazardous preparation cannot be released until all six are confirmed.",
+    "checkDimensions": {
+      "Drug": "Drug",
+      "Dose": "Dose",
+      "Patient": "Patient",
+      "Diluent": "Diluent",
+      "Concentration": "Concentration",
+      "CalculatedVolume": "Calculated volume"
+    },
+    "parameters": {
+      "title": "Patient parameters",
+      "edit": "Record parameters",
+      "weight": "Weight (kg)",
+      "height": "Height (cm)",
+      "bsa": "Body surface area (m²)",
+      "bsaFormula": "BSA formula",
+      "bsaFormulaHint": "The system records which governed formula produced the value; it does not calculate body surface area itself.",
+      "measuredAt": "Measured at",
+      "observedAt": "Observed at",
+      "labTest": "Test",
+      "labValue": "Value",
+      "abnormal": "Abnormal",
+      "importFromChart": "Import from the chart",
+      "importHint": "Import carries the chart values across with the time they were taken, not the time they were copied.",
+      "verify": "Verify parameters",
+      "verifiedBy": "Verified by",
+      "notVerified": "These parameters have not been verified. A hazardous batch cannot be prepared until they are.",
+      "none": "No patient parameters have been recorded for this order yet.",
+      "savedToast": "Patient parameters recorded. Any earlier verification has been cleared.",
+      "verifiedToast": "Patient parameters verified."
+    },
+    "safety": {
+      "title": "Hazardous handling checklist",
+      "hint": "Every mandatory item must be answered before the batch can be prepared.",
+      "check": "Check",
+      "answeredBy": "Answered by",
+      "confirm": "Confirm",
+      "notApplicable": "Not applicable",
+      "notApplicableHint": "A mandatory check marked not applicable has to say why.",
+      "reason": "Reason",
+      "empty": "No checklist items are configured.",
+      "statuses": {
+        "Pending": "Pending",
+        "Confirmed": "Confirmed",
+        "NotApplicable": "Not applicable"
+      }
+    },
+    "nutrition": {
+      "title": "Nutrition components",
+      "edit": "Edit components",
+      "component": "Component",
+      "amount": "Amount",
+      "unit": "Unit",
+      "profile": "Configuration",
+      "configured": "Configured",
+      "unconfigured": "No profile",
+      "totalVolume": "Total volume (mL)",
+      "totalKcal": "Total kcal",
+      "osmolarity": "Osmolarity (mOsm/L)",
+      "cannotCalculate": "Nothing is calculated while a component has no governed profile:",
+      "empty": "No components have been ordered yet.",
+      "savedToast": "Nutrition components saved."
+    },
+    "profiles": {
+      "title": "Nutrition configuration",
+      "subtitle": "The governed factors a TPN calculation is allowed to use. A component with no profile is reported, never guessed at.",
+      "new": "New profile",
+      "formTitle": "Nutrition profile",
+      "kcal": "kcal per unit",
+      "mosm": "mOsm per unit",
+      "ml": "mL per unit",
+      "reference": "Reference",
+      "referenceHint": "Where the factors come from — a monograph, a manufacturer insert, a pharmacy decision.",
+      "empty": "No nutrition profiles are configured yet.",
+      "loadError": "The nutrition configuration could not be loaded.",
+      "savedToast": "Nutrition profile saved."
     }
   }
 }

@@ -47,6 +47,7 @@ export class PharmacyNavComponent {
     { key: 'nav.formulas', icon: 'pi-file-edit', routerLink: '/formulas' },
 
     { key: 'nav.locations', icon: 'pi-building', routerLink: '/locations', groupKey: 'navGroup.configuration' },
+    { key: 'nav.nutritionProfiles', icon: 'pi-calculator', routerLink: '/nutrition-profiles' },
   ];
 
   protected readonly items = computed<ModuleNavItem[]>(() => {

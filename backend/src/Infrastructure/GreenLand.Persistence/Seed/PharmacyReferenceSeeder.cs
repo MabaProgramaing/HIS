@@ -127,6 +127,39 @@ public static class PharmacyReferenceSeeder
                 ("EXPIRED-INGREDIENT", "Expired ingredient used", "استخدام مكوّن منتهي"),
                 ("ENVIRONMENTAL-EXCURSION", "Environmental excursion", "خروج عن الظروف البيئية"),
             }),
+            ("preparation-safety-check", "Hazardous Preparation Checks", "فحوص التحضير الخطر", new (string, string, string?)[]
+            {
+                ("PPE-WORN", "Personal protective equipment worn", "ارتداء معدات الوقاية الشخصية"),
+                ("BSC-CERTIFIED", "Biological safety cabinet in date", "خزانة السلامة البيولوجية سارية المعايرة"),
+                ("CSTD-USED", "Closed-system transfer device used", "استخدام جهاز نقل مغلق"),
+                ("SPILL-KIT", "Spill kit available in the area", "توفر عدة معالجة الانسكاب"),
+                ("WASTE-CONTAINER", "Hazardous waste container in place", "توفر حاوية النفايات الخطرة"),
+                ("AREA-CLEARED", "Work area cleared of other products", "إخلاء منطقة العمل من المنتجات الأخرى"),
+            }),
+            ("bsa-formula", "Body Surface Area Formulas", "معادلات مساحة سطح الجسم", new (string, string, string?)[]
+            {
+                ("MOSTELLER", "Mosteller", "موستيلر"),
+                ("DUBOIS", "Du Bois", "دو بوا"),
+                ("HAYCOCK", "Haycock", "هايكوك"),
+                ("BOYD", "Boyd", "بويد"),
+                ("GEHAN-GEORGE", "Gehan and George", "غيهان وجورج"),
+            }),
+            ("nutrition-component-type", "Nutrition Components", "مكونات التغذية", new (string, string, string?)[]
+            {
+                ("AMINO-ACID", "Amino acids", "الأحماض الأمينية"),
+                ("DEXTROSE", "Dextrose", "الدكستروز"),
+                ("LIPID", "Lipid emulsion", "مستحلب الدهون"),
+                ("SODIUM", "Sodium", "الصوديوم"),
+                ("POTASSIUM", "Potassium", "البوتاسيوم"),
+                ("CALCIUM", "Calcium", "الكالسيوم"),
+                ("MAGNESIUM", "Magnesium", "المغنيسيوم"),
+                ("PHOSPHATE", "Phosphate", "الفوسفات"),
+                ("CHLORIDE", "Chloride", "الكلوريد"),
+                ("ACETATE", "Acetate", "الأسيتات"),
+                ("TRACE-ELEMENTS", "Trace elements", "العناصر النزرة"),
+                ("MULTIVITAMIN", "Multivitamins", "الفيتامينات المتعددة"),
+                ("STERILE-WATER", "Sterile water", "ماء معقم"),
+            }),
             ("medication-ingredient", "Medication Ingredients", "المكونات الدوائية", new (string, string, string?)[]
             {
                 ("PARACETAMOL", "Paracetamol", "باراسيتامول"),

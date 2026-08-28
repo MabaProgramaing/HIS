@@ -761,6 +761,18 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<CompoundedPreparation> CompoundedPreparations => Set<CompoundedPreparation>();
 
     public DbSet<CompoundingIngredientUse> CompoundingIngredientUses => Set<CompoundingIngredientUse>();
+
+    public DbSet<PreparationClinicalContext> PreparationClinicalContexts => Set<PreparationClinicalContext>();
+
+    public DbSet<PreparationLabValue> PreparationLabValues => Set<PreparationLabValue>();
+
+    public DbSet<PreparationSafetyCheck> PreparationSafetyChecks => Set<PreparationSafetyCheck>();
+
+    public DbSet<PreparationVerificationCheck> PreparationVerificationChecks => Set<PreparationVerificationCheck>();
+
+    public DbSet<NutritionComponentProfile> NutritionComponentProfiles => Set<NutritionComponentProfile>();
+
+    public DbSet<NutritionOrderComponent> NutritionOrderComponents => Set<NutritionOrderComponent>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

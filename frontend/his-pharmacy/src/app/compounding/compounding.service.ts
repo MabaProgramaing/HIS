@@ -2,16 +2,26 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
+  ChartParameters,
   CompoundedPreparation,
   CompoundingFormula,
   CompoundingOrder,
   CompoundingOrderStatus,
   CompoundingType,
   CreateCompoundingOrderRequest,
+  NutritionComponentInput,
+  NutritionComponentProfile,
+  NutritionOrder,
+  PreparationCheckDimension,
+  PreparationClinicalContext,
+  PreparationParametersRequest,
+  PreparationSafetyCheck,
   PreparationStatus,
   RecordPreparationRequest,
+  SafetyCheckStatus,
   SaveFormulaRequest,
   SaveFormulaVersionRequest,
+  SaveNutritionProfileRequest,
 } from './compounding.models';
 
 @Injectable({ providedIn: 'root' })
@@ -60,6 +70,10 @@ export class CompoundingService {
     });
   }
 
+  order(id: string): Observable<CompoundingOrder> {
+    return this.apiClient.get<CompoundingOrder>(`/pharmacy/compounding/orders/${id}`);
+  }
+
   createOrder(request: CreateCompoundingOrderRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/pharmacy/compounding/orders', request, idempotencyKey);
   }
@@ -83,8 +97,76 @@ export class CompoundingService {
     return this.apiClient.post<{ id: string }>('/pharmacy/compounding/preparations', request, idempotencyKey);
   }
 
-  release(id: string, idempotencyKey: string): Observable<void> {
-    return this.apiClient.post<void>(`/pharmacy/compounding/preparations/${id}/release`, {}, idempotencyKey);
+  release(
+    id: string,
+    confirmedChecks: PreparationCheckDimension[],
+    checkNotes: string | null,
+    idempotencyKey: string,
+  ): Observable<void> {
+    return this.apiClient.post<void>(
+      `/pharmacy/compounding/preparations/${id}/release`,
+      { confirmedChecks, checkNotes },
+      idempotencyKey,
+    );
+  }
+
+  parameters(compoundingOrderId: string): Observable<PreparationClinicalContext> {
+    return this.apiClient.get<PreparationClinicalContext>(
+      `/pharmacy/compounding/orders/${compoundingOrderId}/parameters`,
+    );
+  }
+
+  chartParameters(patientId: string): Observable<ChartParameters> {
+    return this.apiClient.get<ChartParameters>(`/pharmacy/compounding/patients/${patientId}/chart-parameters`, {
+      labLimit: 10,
+    });
+  }
+
+  saveParameters(compoundingOrderId: string, request: PreparationParametersRequest): Observable<{ id: string }> {
+    return this.apiClient.put<{ id: string }>(
+      `/pharmacy/compounding/orders/${compoundingOrderId}/parameters`,
+      request,
+    );
+  }
+
+  verifyParameters(compoundingOrderId: string, idempotencyKey: string): Observable<void> {
+    return this.apiClient.post<void>(
+      `/pharmacy/compounding/orders/${compoundingOrderId}/parameters/verify`,
+      {},
+      idempotencyKey,
+    );
+  }
+
+  safetyChecks(compoundingOrderId: string): Observable<PreparationSafetyCheck[]> {
+    return this.apiClient.get<PreparationSafetyCheck[]>(
+      `/pharmacy/compounding/orders/${compoundingOrderId}/safety-checks`,
+    );
+  }
+
+  answerSafetyCheck(id: string, status: SafetyCheckStatus, notes: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/pharmacy/compounding/safety-checks/${id}`, { status, notes });
+  }
+
+  nutrition(compoundingOrderId: string): Observable<NutritionOrder> {
+    return this.apiClient.get<NutritionOrder>(`/pharmacy/compounding/orders/${compoundingOrderId}/nutrition`);
+  }
+
+  saveNutrition(compoundingOrderId: string, components: NutritionComponentInput[]): Observable<void> {
+    return this.apiClient.put<void>(`/pharmacy/compounding/orders/${compoundingOrderId}/nutrition`, { components });
+  }
+
+  nutritionProfiles(isActive: boolean | null = null): Observable<NutritionComponentProfile[]> {
+    return this.apiClient.get<NutritionComponentProfile[]>('/pharmacy/compounding/nutrition-profiles', {
+      isActive: isActive ?? undefined,
+    });
+  }
+
+  saveNutritionProfile(request: SaveNutritionProfileRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/pharmacy/compounding/nutrition-profiles', request, idempotencyKey);
+  }
+
+  setNutritionProfileActive(id: string, isActive: boolean): Observable<void> {
+    return this.apiClient.put<void>(`/pharmacy/compounding/nutrition-profiles/${id}/active`, { isActive });
   }
 
   reject(id: string, reasonItemId: string, notes: string | null, idempotencyKey: string): Observable<void> {

@@ -194,3 +194,153 @@ export interface RecordPreparationRequest {
   yieldVarianceAcknowledged: boolean;
   notes: string | null;
 }
+
+export type SafetyCheckStatus = 'Pending' | 'Confirmed' | 'NotApplicable';
+
+export type PreparationCheckDimension =
+  | 'Drug'
+  | 'Dose'
+  | 'Patient'
+  | 'Diluent'
+  | 'Concentration'
+  | 'CalculatedVolume';
+
+export const PREPARATION_CHECK_DIMENSIONS: PreparationCheckDimension[] = [
+  'Drug',
+  'Dose',
+  'Patient',
+  'Diluent',
+  'Concentration',
+  'CalculatedVolume',
+];
+
+export interface PreparationLabValue {
+  id: string;
+  laboratoryResultId: string | null;
+  testName: string;
+  numericValue: number | null;
+  textValue: string | null;
+  unit: string | null;
+  observedAt: string | null;
+  isAbnormal: boolean;
+}
+
+export interface PreparationClinicalContext {
+  id: string;
+  compoundingOrderId: string;
+  heightCm: number | null;
+  weightKg: number | null;
+  measuredAt: string | null;
+  sourceVitalSignsId: string | null;
+  bodySurfaceAreaM2: number | null;
+  bsaFormulaItemId: string | null;
+  bsaFormulaName: string | null;
+  verifiedByUserId: string | null;
+  verifiedByName: string | null;
+  verifiedAt: string | null;
+  isVerified: boolean;
+  notes: string | null;
+  labValues: PreparationLabValue[];
+}
+
+export interface ChartParameters {
+  vitalSignsId: string | null;
+  heightCm: number | null;
+  weightKg: number | null;
+  recordedAt: string | null;
+  recentLabValues: PreparationLabValue[];
+}
+
+export interface PreparationLabValueInput {
+  testName: string;
+  numericValue: number | null;
+  textValue: string | null;
+  unit: string | null;
+  observedAt: string | null;
+  isAbnormal: boolean;
+  laboratoryResultId: string | null;
+  labTestDefinitionId: string | null;
+}
+
+export interface PreparationParametersRequest {
+  heightCm: number | null;
+  weightKg: number | null;
+  measuredAt: string | null;
+  sourceVitalSignsId: string | null;
+  bodySurfaceAreaM2: number | null;
+  bsaFormulaItemId: string | null;
+  labValues: PreparationLabValueInput[];
+  notes: string | null;
+}
+
+export interface PreparationSafetyCheck {
+  id: string;
+  safetyCheckItemId: string;
+  safetyCheckName: string;
+  status: SafetyCheckStatus;
+  isMandatory: boolean;
+  confirmedByUserId: string | null;
+  confirmedByName: string | null;
+  confirmedAt: string | null;
+  notes: string | null;
+}
+
+export interface NutritionComponentProfile {
+  id: string;
+  nutritionComponentItemId: string;
+  componentName: string;
+  unitItemId: string;
+  unitName: string;
+  kilocaloriesPerUnit: number | null;
+  milliosmolesPerUnit: number | null;
+  millilitresPerUnit: number | null;
+  reference: string | null;
+  isActive: boolean;
+}
+
+export interface SaveNutritionProfileRequest {
+  id: string | null;
+  nutritionComponentItemId: string;
+  unitItemId: string;
+  kilocaloriesPerUnit: number | null;
+  milliosmolesPerUnit: number | null;
+  millilitresPerUnit: number | null;
+  reference: string | null;
+}
+
+export interface NutritionComponent {
+  id: string;
+  nutritionComponentItemId: string;
+  componentName: string;
+  medicationProductId: string | null;
+  productBrandName: string | null;
+  amount: number;
+  unitItemId: string;
+  unitName: string;
+  displayOrder: number;
+  notes: string | null;
+  hasProfile: boolean;
+}
+
+export interface NutritionCalculation {
+  totalVolumeMl: number | null;
+  totalKilocalories: number | null;
+  totalMilliosmoles: number | null;
+  osmolarityMOsmPerL: number | null;
+  unconfiguredComponents: string[];
+}
+
+export interface NutritionOrder {
+  compoundingOrderId: string;
+  components: NutritionComponent[];
+  calculation: NutritionCalculation;
+}
+
+export interface NutritionComponentInput {
+  nutritionComponentItemId: string;
+  amount: number;
+  unitItemId: string;
+  medicationProductId: string | null;
+  displayOrder: number;
+  notes: string | null;
+}

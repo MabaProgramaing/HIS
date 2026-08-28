@@ -35,6 +35,18 @@ public sealed class CompoundingOrder : AuditableEntity
     /// <summary>When the preparation is needed by -- drives the compounding queue's order.</summary>
     public DateTimeOffset? RequiredBy { get; private set; }
 
+    /// <summary>Finished volume of a patient-specific admixture, in millilitres (spec §34).</summary>
+    public decimal? TotalVolumeMl { get; private set; }
+
+    /// <summary>Infusion rate in millilitres per hour, when the order specifies one (spec §34).</summary>
+    public decimal? InfusionRateMlPerHour { get; private set; }
+
+    /// <summary>Infusion duration in minutes, when the order specifies a duration instead of a rate.</summary>
+    public int? InfusionDurationMinutes { get; private set; }
+
+    /// <summary>When the preparation is to be administered -- what the beyond-use date has to cover.</summary>
+    public DateTimeOffset? AdministerAt { get; private set; }
+
     public string? Notes { get; private set; }
 
     private CompoundingOrder()
@@ -52,7 +64,11 @@ public sealed class CompoundingOrder : AuditableEntity
         Guid? encounterId = null,
         Guid? pharmacyOrderId = null,
         DateTimeOffset? requiredBy = null,
-        string? notes = null)
+        string? notes = null,
+        decimal? totalVolumeMl = null,
+        decimal? infusionRateMlPerHour = null,
+        int? infusionDurationMinutes = null,
+        DateTimeOffset? administerAt = null)
     {
         if (string.IsNullOrWhiteSpace(number))
             throw new ArgumentException("A compounding order number is required.", nameof(number));
@@ -74,6 +90,15 @@ public sealed class CompoundingOrder : AuditableEntity
         if (pharmacyOrderId is not null && patientId is null)
             throw new ArgumentException("A preparation against a pharmacy order must name its patient.", nameof(patientId));
 
+        if (totalVolumeMl is <= 0)
+            throw new ArgumentException("Total volume must be greater than zero.", nameof(totalVolumeMl));
+
+        if (infusionRateMlPerHour is <= 0)
+            throw new ArgumentException("Infusion rate must be greater than zero.", nameof(infusionRateMlPerHour));
+
+        if (infusionDurationMinutes is <= 0)
+            throw new ArgumentException("Infusion duration must be greater than zero.", nameof(infusionDurationMinutes));
+
         return new CompoundingOrder
         {
             Number = number.Trim(),
@@ -87,6 +112,10 @@ public sealed class CompoundingOrder : AuditableEntity
             RequestedAt = requestedAt,
             RequiredBy = requiredBy,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
+            TotalVolumeMl = totalVolumeMl,
+            InfusionRateMlPerHour = infusionRateMlPerHour,
+            InfusionDurationMinutes = infusionDurationMinutes,
+            AdministerAt = administerAt,
             Status = CompoundingOrderStatus.Requested,
         };
     }

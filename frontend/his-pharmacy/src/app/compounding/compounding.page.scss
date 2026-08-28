@@ -77,3 +77,13 @@
   text-align: center;
   color: var(--gl-color-text-muted);
 }
+
+.compounding__link {
+  color: var(--gl-color-primary);
+  font-size: var(--gl-font-size-sm);
+  text-decoration: none;
+}
+
+.compounding__link:hover {
+  text-decoration: underline;
+}

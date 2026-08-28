@@ -50,7 +50,7 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | 4 — Medication safety & clinical pharmacy | CDS integration, interventions, high-alert/LASA double check, stewardship visibility | **Done** |
 | 5 — Controlled drugs | Perpetual register, shift reconciliation, discrepancies, witnessed waste/destruction | **Done** |
 | 6 — Compounding | Non-sterile, sterile/IV admixture, formula versioning, ingredient traceability | **Done** |
-| 7 — Oncology/TPN | Hazardous and nutrition preparation | Not started |
+| 7 — Oncology/TPN | Hazardous and nutrition preparation | **Done** |
 | 8 — Recalls/shortages/automation | Recall tracing, shortage alternatives, ADC/device adapters | Not started |
 | 9 — Analytics | Dashboards, KPIs, read models | Not started |
 
@@ -394,6 +394,68 @@ catch it otherwise.
 `/pharmacy/reference/units-of-measure`: an ingredient is consumed from stock, so its quantity has to be
 expressed in the unit Inventory holds it in rather than in a pharmacy-local list.
 
+## Delivered in phase 7
+
+### The system does not calculate a dose
+
+The requirement is explicit that treatment protocols, dose formulas and safety thresholds belong to
+qualified clinical leadership, not to a vendor (spec §35). So body surface area is **recorded, not
+computed**: `PreparationClinicalContext` holds the value together with the governed formula that
+produced it, named from the `bsa-formula` catalog, and refuses a BSA that does not name one — a number
+nobody can check is worse than no number.
+
+The same principle shapes the nutrition side (§36). `NutritionComponentProfile` is admin-managed
+configuration: kilocalories, milliosmoles and millilitres contributed by one unit of one component.
+`NutritionCalculator` does nothing but multiply an amount by a configured factor and add up. No
+constant about dextrose or amino acids exists anywhere in the code.
+
+And when the configuration cannot answer, the system says so. A component with no active profile for
+the unit it was ordered in suppresses **every** figure and is named back to the caller. A partial total
+would read as the whole bag.
+
+### Patient parameters are imported, not retyped
+
+`GetChartParametersQuery` reads the latest height/weight from `VitalSigns` and recent final results
+from `LaboratoryResult`; the import carries the time each reading was **taken**, not the time it was
+copied. A chemotherapy dose calculated against last month's weight is the failure this record exists
+to make visible.
+
+- The parameters are then verified by a pharmacist as a separate, attributed act.
+- **Recording new parameters clears the verification.** A pharmacist verified the numbers they saw.
+- A hazardous batch cannot be recorded until the parameters exist *and* are verified.
+
+### The containment checklist is structured
+
+`PreparationSafetyCheck` gives each hazardous order a row per configured checklist item
+(`preparation-safety-check` catalog), attached when the order is requested so it is in front of the
+preparer rather than produced afterwards as paperwork (§35). "Not applicable" is a real answer and is
+recorded as one — but on a mandatory item it has to say why, because that is how a containment control
+gets skipped quietly. No mandatory item may still be pending when the batch is recorded.
+
+### Six checks, not one flag
+
+Release of a hazardous preparation writes a `PreparationVerificationCheck` row per dimension the
+requirement names — drug, dose, patient, diluent, concentration, calculated volume (§35). The command
+refuses release unless all six are confirmed. Recording them individually is the point: afterwards it
+is visible what the second pharmacist actually checked, and the checker still can never be the
+preparer.
+
+### Admixture and nutrition detail on the order
+
+`CompoundingOrder` gained the patient-specific administration parameters §34 asks for — total volume,
+infusion rate or duration, and the time it is to be administered, which is what the beyond-use date
+has to cover. `NutritionOrderComponent` holds this patient's structured components with coded units;
+the formula version still supplies the procedure, packaging and stability rule.
+
+A nutrition batch snapshots its calculated total volume, kilocalories and osmolarity onto the
+`CompoundedPreparation` at record time, so the batch record stays readable after the configuration
+moves on.
+
+### Reference data
+
+`preparation-safety-check`, `bsa-formula` and `nutrition-component-type` are seeded bilingually and
+allow-listed on the pharmacy lookup endpoint.
+
 ## Known gaps and deferrals
 
 - **Unit-dose cycle fill (§25).** Partial fills work, but there is no "propose the doses due in the
@@ -412,17 +474,24 @@ expressed in the unit Inventory holds it in rather than in a pharmacy-local list
   clinical case, and a full reversal is a correction path that needs its own audit rules.
 - **Renal and paediatric dosing review (§20).** The concept carries `RequiresRenalAdjustment` /
   `RequiresHepaticAdjustment` and the EMR's dose rules support weight-based limits, but pharmacy does
-  not yet pull the patient's weight and renal function into the verification screen. Until it does,
-  those flags are a prompt to the pharmacist, not a calculation.
+  not yet pull the patient's weight and renal function into the *verification* screen. Phase 7 built
+  exactly that import for compounding (`GetChartParametersQuery`), so wiring it into verification is
+  now a screen change rather than a new capability.
+- **Oncology protocol and cycle context (§35).** A preparation can name the pharmacy order it fulfils,
+  but there is no regimen/protocol library and no cycle/day context — the requirement asks for the link
+  "where available", and building an approved-protocol catalogue is a clinical-governance project in
+  its own right rather than a pharmacy screen.
+- **Parameter staleness policy (§35).** `PreparationClinicalContext.IsFreshAt` exists and takes the
+  maximum age from its caller, but no configured policy supplies one yet, so a stale weight is visible
+  (its measurement time is shown) rather than refused.
+- **Environmental monitoring and clean-room records (§34).** The work area is captured on the
+  preparation and the containment checklist is structured, but §34 explicitly allows a dedicated
+  quality system to own environmental monitoring; nothing is integrated.
 - **Restricted-antimicrobial authorization (§23).** The level is visible; routing the authorization
   through the shared workflow platform is not wired yet.
 
 ## What the next phases have to establish
 
-- **Oncology and TPN (phase 7).** Compounding already carries the hazardous type, the sterile-facility
-  gate and the ingredient traceability these need. What remains is dose-band and BSA-based verification
-  for oncology, the nutrition calculations for TPN, and the protocol/cycle context an oncology order
-  is written against (§35, §36).
 - **Recall tracing (phase 8).** `DispenseLine` is indexed by `StockLotId` precisely so "which patients
   received this lot" is a single query (§39). `CompoundingIngredientUse` is indexed the same way, so a
   recalled ingredient lot reaches the batches it went into. The recall record and its workflow are what

@@ -48,6 +48,17 @@ public sealed class CompoundedPreparation : AuditableEntity
     /// <summary>The work area or hood used, for a sterile or hazardous preparation (spec §34, §35).</summary>
     public string? WorkAreaReference { get; private set; }
 
+    /// <summary>
+    /// Nutrition values calculated for this batch from the governed component profiles (spec §36),
+    /// snapshotted so the batch record stays readable after the configuration moves on. Null when the
+    /// preparation is not a nutrition compound or the configuration could not supply them.
+    /// </summary>
+    public decimal? TotalVolumeMl { get; private set; }
+
+    public decimal? TotalKilocalories { get; private set; }
+
+    public decimal? OsmolarityMOsmPerL { get; private set; }
+
     /// <summary>Coded reason, required when a preparation is rejected, quarantined or destroyed.</summary>
     public Guid? RejectionReasonItemId { get; private set; }
 
@@ -104,6 +115,20 @@ public sealed class CompoundedPreparation : AuditableEntity
             Notes = Trimmed(notes),
             Status = PreparationStatus.AwaitingCheck,
         };
+    }
+
+    /// <summary>
+    /// Records what the governed nutrition configuration calculated for this batch (spec §36). Kept
+    /// separate from creation because the calculation reads configuration the entity cannot see.
+    /// </summary>
+    public void RecordNutritionTotals(decimal? totalVolumeMl, decimal? totalKilocalories, decimal? osmolarityMOsmPerL)
+    {
+        if (totalVolumeMl is < 0 || totalKilocalories is < 0 || osmolarityMOsmPerL is < 0)
+            throw new ArgumentException("Calculated nutrition totals cannot be negative.", nameof(totalVolumeMl));
+
+        TotalVolumeMl = totalVolumeMl;
+        TotalKilocalories = totalKilocalories;
+        OsmolarityMOsmPerL = osmolarityMOsmPerL;
     }
 
     /// <summary>

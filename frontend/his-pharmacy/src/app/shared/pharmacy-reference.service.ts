@@ -31,7 +31,10 @@ export type PharmacyLookupCatalog =
   | 'reason-pharmacy-waste'
   | 'reason-pharmacy-return'
   | 'reason-controlled-discrepancy'
-  | 'reason-preparation-rejection';
+  | 'reason-preparation-rejection'
+  | 'preparation-safety-check'
+  | 'bsa-formula'
+  | 'nutrition-component-type';
 
 /** An Inventory unit of measure, for the quantities a compounding formula is written in. */
 export interface PharmacyUnitOfMeasure {

@@ -239,7 +239,11 @@ public sealed record CreateCompoundingOrderCommand(
     Guid? EncounterId = null,
     Guid? PharmacyOrderId = null,
     DateTimeOffset? RequiredBy = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null,
+    decimal? TotalVolumeMl = null,
+    decimal? InfusionRateMlPerHour = null,
+    int? InfusionDurationMinutes = null,
+    DateTimeOffset? AdministerAt = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:compounding:prepare";
 
@@ -256,6 +260,9 @@ public sealed class CreateCompoundingOrderCommandValidator : AbstractValidator<C
         RuleFor(x => x.PharmacyLocationId).NotEmpty();
         RuleFor(x => x.RequestedQuantity).GreaterThan(0);
         RuleFor(x => x.Notes).MaximumLength(2000);
+        RuleFor(x => x.TotalVolumeMl).GreaterThan(0).When(x => x.TotalVolumeMl is not null);
+        RuleFor(x => x.InfusionRateMlPerHour).GreaterThan(0).When(x => x.InfusionRateMlPerHour is not null);
+        RuleFor(x => x.InfusionDurationMinutes).GreaterThan(0).When(x => x.InfusionDurationMinutes is not null);
     }
 }
 
@@ -310,9 +317,16 @@ public sealed class CreateCompoundingOrderCommandHandler(
             var order = CompoundingOrder.Create(
                 number, request.CompoundingFormulaVersionId, request.PharmacyLocationId, request.RequestedQuantity,
                 userId, clock.UtcNow, request.PatientId, request.EncounterId, request.PharmacyOrderId,
-                request.RequiredBy, request.Notes);
+                request.RequiredBy, request.Notes, request.TotalVolumeMl, request.InfusionRateMlPerHour,
+                request.InfusionDurationMinutes, request.AdministerAt);
 
             await unitOfWork.Repository<CompoundingOrder>().AddAsync(order, cancellationToken);
+
+            // The containment checklist is attached at request time so it is in front of the preparer
+            // before they start, not produced afterwards as paperwork (spec §35).
+            if (version.CompoundingType is CompoundingType.Hazardous)
+                await SafetyChecklistBuilder.AddChecklistAsync(dbContext, order.Id, cancellationToken);
+
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
             return Result.Success(order.Id);
@@ -672,6 +686,16 @@ public sealed class RecordPreparationCommandHandler(
         if (location is null)
             return Result.Failure<Guid>(Error.Validation("CompoundedPreparation.InvalidLocation", "The order's pharmacy location is not active."));
 
+        var formula = await dbContext.CompoundingFormulas.AsNoTracking()
+            .FirstOrDefaultAsync(f => f.Id == version.CompoundingFormulaId, cancellationToken);
+
+        if (formula is null)
+            return Result.Failure<Guid>(Error.NotFound("CompoundingFormula.NotFound", "The order's formula no longer exists."));
+
+        var hazardGuard = await CheckHazardousPreconditionsAsync(order, formula, cancellationToken);
+        if (hazardGuard is not null)
+            return Result.Failure<Guid>(hazardGuard);
+
         var recipe = await dbContext.CompoundingFormulaIngredients.AsNoTracking()
             .Where(i => i.CompoundingFormulaVersionId == version.Id)
             .ToListAsync(cancellationToken);
@@ -711,6 +735,15 @@ public sealed class RecordPreparationCommandHandler(
         }
 
         await unitOfWork.Repository<CompoundedPreparation>().AddAsync(preparation, cancellationToken);
+
+        // A nutrition batch carries what the governed configuration made of it, snapshotted here so the
+        // batch record stays readable after the configuration moves on (spec §36).
+        if (formula.CompoundingType is CompoundingType.ParenteralNutrition)
+        {
+            var nutrition = await NutritionCalculator.CalculateAsync(dbContext, order.Id, cancellationToken);
+            preparation.RecordNutritionTotals(
+                nutrition.TotalVolumeMl, nutrition.TotalKilocalories, nutrition.OsmolarityMOsmPerL);
+        }
 
         var uses = new List<CompoundingIngredientUse>();
 
@@ -761,6 +794,40 @@ public sealed class RecordPreparationCommandHandler(
         return Result.Success(preparation.Id);
     }
 
+    /// <summary>
+    /// What a hazardous batch has to have in place before anyone starts (spec §35): patient parameters
+    /// that a pharmacist has verified, and a containment checklist with nothing still unanswered.
+    /// </summary>
+    private async Task<Error?> CheckHazardousPreconditionsAsync(
+        CompoundingOrder order, CompoundingFormula formula, CancellationToken cancellationToken)
+    {
+        if (formula.CompoundingType is not CompoundingType.Hazardous)
+            return null;
+
+        var context = await dbContext.PreparationClinicalContexts.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.CompoundingOrderId == order.Id, cancellationToken);
+
+        if (context is null || !context.IsVerified)
+        {
+            return Error.Conflict(
+                "CompoundedPreparation.ParametersNotVerified",
+                "Record the patient parameters and have a pharmacist verify them before preparing a hazardous batch.");
+        }
+
+        var unanswered = await dbContext.PreparationSafetyChecks.AsNoTracking()
+            .AnyAsync(c => c.CompoundingOrderId == order.Id && c.IsMandatory && c.Status == SafetyCheckStatus.Pending,
+                cancellationToken);
+
+        if (unanswered)
+        {
+            return Error.Conflict(
+                "CompoundedPreparation.SafetyChecklistIncomplete",
+                "Every mandatory hazardous-handling check must be answered before preparing this batch.");
+        }
+
+        return null;
+    }
+
     private async Task<Result<Dictionary<Guid, ProductRow>>> LoadProductsAsync(
         RecordPreparationCommand request, CancellationToken cancellationToken)
     {
@@ -805,8 +872,15 @@ public sealed class RecordPreparationCommandHandler(
 
 // ---- Final check ---------------------------------------------------------------------------------
 
-public sealed record ReleasePreparationCommand(Guid Id)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+/// <summary>
+/// Releases a preparation after the independent check (spec §34, §35). <paramref name="ConfirmedChecks"/>
+/// carries the dimensions the checker confirmed one by one; a hazardous preparation cannot be released
+/// without all of them, because "checked" as a single flag is not the control the requirement asks for.
+/// </summary>
+public sealed record ReleasePreparationCommand(
+    Guid Id,
+    IReadOnlyList<PreparationCheckDimension>? ConfirmedChecks = null,
+    string? CheckNotes = null) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:compounding:release";
 
@@ -887,6 +961,21 @@ public sealed class PreparationLifecycleHandler(
         if (preparation is null)
             return Result.Failure(Error.NotFound("CompoundedPreparation.NotFound", "The requested preparation does not exist."));
 
+        var confirmed = request.ConfirmedChecks ?? [];
+
+        var isHazardous = await dbContext.CompoundingFormulaVersions.AsNoTracking()
+            .Where(v => v.Id == preparation.CompoundingFormulaVersionId)
+            .Join(dbContext.CompoundingFormulas.AsNoTracking(), v => v.CompoundingFormulaId, f => f.Id,
+                (v, f) => f.CompoundingType)
+            .FirstOrDefaultAsync(cancellationToken) is CompoundingType.Hazardous;
+
+        if (isHazardous && PreparationCheckDimensions.All.Any(dimension => !confirmed.Contains(dimension)))
+        {
+            return Result.Failure(Error.Validation(
+                "CompoundedPreparation.DoubleCheckIncomplete",
+                "Releasing a hazardous preparation requires confirming the drug, dose, patient, diluent, concentration and calculated volume."));
+        }
+
         try
         {
             preparation.Release(checkerId, clock.UtcNow);
@@ -898,6 +987,14 @@ public sealed class PreparationLifecycleHandler(
         catch (InvalidOperationException ex)
         {
             return Result.Failure(Error.Conflict("CompoundedPreparation.CannotRelease", ex.Message));
+        }
+
+        // Each confirmed dimension is its own attributed row: afterwards it is visible exactly what the
+        // second pharmacist checked, not merely that they pressed a button.
+        foreach (var dimension in confirmed.Distinct())
+        {
+            dbContext.PreparationVerificationChecks.Add(PreparationVerificationCheck.Create(
+                preparation.Id, dimension, checkerId, clock.UtcNow, request.CheckNotes));
         }
 
         var order = await dbContext.CompoundingOrders
