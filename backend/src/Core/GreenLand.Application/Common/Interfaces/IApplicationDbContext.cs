@@ -53,6 +53,20 @@ public interface IApplicationDbContext
 
     DbSet<GoodsReceipt> GoodsReceipts { get; }
 
+    DbSet<ReceiptDiscrepancy> ReceiptDiscrepancies { get; }
+
+    DbSet<QualityInspection> QualityInspections { get; }
+
+    DbSet<QualityInspectionLine> QualityInspectionLines { get; }
+
+    DbSet<SupplierReturn> SupplierReturns { get; }
+
+    DbSet<SupplierReturnLine> SupplierReturnLines { get; }
+
+    DbSet<PurchaseInvoiceReference> PurchaseInvoiceReferences { get; }
+
+    DbSet<StockReservation> StockReservations { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

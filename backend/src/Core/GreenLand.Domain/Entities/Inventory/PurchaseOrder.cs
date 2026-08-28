@@ -314,6 +314,13 @@ public sealed class PurchaseOrder : AuditableEntity
             : PurchaseOrderStatus.PartiallyReceived;
     }
 
+    /// <summary>Undoes a line's receipt when its goods receipt is voided, reopening that quantity.</summary>
+    public void ReverseReceipt(Guid lineId, decimal quantity)
+    {
+        Line(lineId).ReverseReceipt(quantity);
+        DemoteFromFullyReceivedIfReopened();
+    }
+
     /// <summary>Records inspection rejection against a line, reopening that quantity (spec §6.5).</summary>
     public void RecordRejection(Guid lineId, decimal quantity)
     {

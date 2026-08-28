@@ -57,6 +57,20 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
 
+    public DbSet<ReceiptDiscrepancy> ReceiptDiscrepancies => Set<ReceiptDiscrepancy>();
+
+    public DbSet<QualityInspection> QualityInspections => Set<QualityInspection>();
+
+    public DbSet<QualityInspectionLine> QualityInspectionLines => Set<QualityInspectionLine>();
+
+    public DbSet<SupplierReturn> SupplierReturns => Set<SupplierReturn>();
+
+    public DbSet<SupplierReturnLine> SupplierReturnLines => Set<SupplierReturnLine>();
+
+    public DbSet<PurchaseInvoiceReference> PurchaseInvoiceReferences => Set<PurchaseInvoiceReference>();
+
+    public DbSet<StockReservation> StockReservations => Set<StockReservation>();
+
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
 
     public DbSet<WarehouseTransfer> WarehouseTransfers => Set<WarehouseTransfer>();

@@ -77,7 +77,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         po.RecordReceipt(poLineId, actualReceived);
         _fixture.DbContext.SaveChanges();
 
-        var receipt = GoodsReceipt.Create(id => $"GRN-{id.ToString()[^8..]}", po.Id, receivedAt);
+        var receipt = GoodsReceipt.Create(id => $"GRN-{id.ToString()[^8..]}", po.Id, po.WarehouseId, receivedAt);
         receipt.AddLine(poLineId, itemId, actualReceived, unitCost: unitCost);
         _fixture.DbContext.GoodsReceipts.Add(receipt);
         _fixture.DbContext.SaveChanges();

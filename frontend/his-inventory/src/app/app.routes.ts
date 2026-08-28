@@ -56,6 +56,35 @@ export const appRoutes: Route[] = [
           import('./goods-receipts/goods-receipt-list.page').then((m) => m.GoodsReceiptListPage),
       },
       {
+        path: 'goods-receipts/:id',
+        loadComponent: () =>
+          import('./goods-receipts/goods-receipt-detail.page').then((m) => m.GoodsReceiptDetailPage),
+      },
+      {
+        path: 'quality-inspections',
+        loadComponent: () => import('./quality/inspection-worklist.page').then((m) => m.InspectionWorklistPage),
+      },
+      {
+        path: 'quarantine',
+        loadComponent: () => import('./quality/quarantine.page').then((m) => m.QuarantinePage),
+      },
+      {
+        path: 'supplier-returns',
+        loadComponent: () => import('./quality/supplier-return-list.page').then((m) => m.SupplierReturnListPage),
+      },
+      {
+        path: 'supplier-returns/:id',
+        loadComponent: () => import('./quality/supplier-return-detail.page').then((m) => m.SupplierReturnDetailPage),
+      },
+      {
+        path: 'reservations',
+        loadComponent: () => import('./reservations/reservation-list.page').then((m) => m.ReservationListPage),
+      },
+      {
+        path: 'invoice-matching',
+        loadComponent: () => import('./invoice-matching/invoice-matching.page').then((m) => m.InvoiceMatchingPage),
+      },
+      {
         path: 'suppliers',
         loadComponent: () => import('./suppliers/supplier-list.page').then((m) => m.SupplierListPage),
       },

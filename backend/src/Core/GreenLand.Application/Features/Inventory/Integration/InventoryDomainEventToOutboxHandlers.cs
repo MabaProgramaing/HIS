@@ -1,3 +1,4 @@
+using System.Globalization;
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
@@ -93,6 +94,240 @@ public sealed class GoodsReceivedToOutboxHandler(
                     ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
                     ["warehouseId"] = e.WarehouseId.ToString(),
                     ["lineCount"] = e.LineCount.ToString(),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class PartialReceiptRecordedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<PartialReceiptRecordedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<PartialReceiptRecordedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.PartialReceiptRecorded, "GoodsReceipt", e.GoodsReceiptId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
+                    ["openQuantity"] = e.OpenQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class ReceiptDiscrepancyDetectedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ReceiptDiscrepancyDetectedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ReceiptDiscrepancyDetectedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ReceiptDiscrepancyDetected, "GoodsReceipt", e.GoodsReceiptId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
+                    ["discrepancyType"] = e.DiscrepancyType.ToString(),
+                    ["description"] = e.Description,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class QualityInspectionCompletedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<QualityInspectionCompletedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<QualityInspectionCompletedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.QualityInspectionCompleted, "QualityInspection", e.QualityInspectionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["goodsReceiptId"] = e.GoodsReceiptId.ToString(),
+                    ["inspectorUserId"] = e.InspectorUserId.ToString(),
+                    ["acceptedQuantity"] = e.AcceptedQuantity.ToString(CultureInfo.InvariantCulture),
+                    ["rejectedQuantity"] = e.RejectedQuantity.ToString(CultureInfo.InvariantCulture),
+                    ["allReceiptLinesInspected"] = e.AllReceiptLinesInspected ? "true" : "false",
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class QualityAcceptedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<QualityAcceptedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<QualityAcceptedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.QualityAccepted, "QualityInspection", e.QualityInspectionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["goodsReceiptId"] = e.GoodsReceiptId.ToString(),
+                    ["acceptedQuantity"] = e.AcceptedQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class QualityRejectedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<QualityRejectedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<QualityRejectedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.QualityRejected, "QualityInspection", e.QualityInspectionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["goodsReceiptId"] = e.GoodsReceiptId.ToString(),
+                    ["rejectedQuantity"] = e.RejectedQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class StockQuarantinedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<StockQuarantinedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<StockQuarantinedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.StockQuarantined, "QualityInspection", e.QualityInspectionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["goodsReceiptId"] = e.GoodsReceiptId.ToString(),
+                    ["quarantinedQuantity"] = e.QuarantinedQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class QuarantineReleasedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<QuarantineReleasedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<QuarantineReleasedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.QuarantineReleased, "Stock", e.ItemId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["stockLotId"] = e.StockLotId?.ToString() ?? string.Empty,
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["releasedByUserId"] = e.ReleasedByUserId.ToString(),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class SupplierReturnCompletedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<SupplierReturnCompletedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<SupplierReturnCompletedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.SupplierReturnCompleted, "SupplierReturn", e.SupplierReturnId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["supplierId"] = e.SupplierId.ToString(),
+                    ["goodsReceiptId"] = e.GoodsReceiptId?.ToString() ?? string.Empty,
+                    ["purchaseOrderId"] = e.PurchaseOrderId?.ToString() ?? string.Empty,
+                    ["totalQuantity"] = e.TotalQuantity.ToString(CultureInfo.InvariantCulture),
+                    ["totalValue"] = e.TotalValue?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class GoodsReceiptReadyForMatchingToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<GoodsReceiptReadyForMatchingDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<GoodsReceiptReadyForMatchingDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.GoodsReceiptReadyForMatching, "GoodsReceipt", e.GoodsReceiptId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
+                    ["acceptedQuantity"] = e.AcceptedQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class StockReservedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<StockReservedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<StockReservedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.StockReserved, "StockReservation", e.ReservationId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["reservationType"] = e.ReservationType,
+                    ["holdsStock"] = e.HoldsStock ? "true" : "false",
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class ReservationReleasedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ReservationReleasedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ReservationReleasedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ReservationReleased, "StockReservation", e.ReservationId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["releasedQuantity"] = e.ReleasedQuantity.ToString(CultureInfo.InvariantCulture),
+                    ["expired"] = e.Expired ? "true" : "false",
                 },
                 correlation, currentUser),
             cancellationToken);

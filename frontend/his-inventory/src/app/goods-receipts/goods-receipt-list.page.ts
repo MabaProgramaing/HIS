@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -7,12 +7,32 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
+import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { GoodsReceipt, GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
+import { GoodsReceipt, GoodsReceiptStatus, GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
+
+type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
+
+const GOODS_RECEIPT_STATUSES: readonly GoodsReceiptStatus[] = [
+  'PendingInspection',
+  'PartiallyInspected',
+  'Inspected',
+  'Posted',
+  'Voided',
+];
+
+const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
+  Posted: 'info',
+  Voided: 'danger',
+  PendingInspection: 'warn',
+  PartiallyInspected: 'warn',
+  Inspected: 'success',
+};
 
 @Component({
   selector: 'his-inventory-goods-receipt-list-page',
@@ -26,7 +46,9 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
     ButtonModule,
     IconFieldModule,
     InputIconModule,
+    CheckboxModule,
     InputTextModule,
+    SelectModule,
     TableModule,
     TagModule,
     PrintableDocumentComponent,
@@ -57,6 +79,26 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
               (ngModelChange)="onSearchChange($event)"
             />
           </p-iconfield>
+
+          <p-select
+            [ngModel]="statusFilter()"
+            (ngModelChange)="onStatusFilterChange($event)"
+            [options]="statusOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [showClear]="true"
+            [placeholder]="'goodsReceipts.list.allStatuses' | translate"
+          />
+
+          <label class="goods-receipt-list__toggle" for="grn-open-discrepancies">
+            <p-checkbox
+              inputId="grn-open-discrepancies"
+              [binary]="true"
+              [ngModel]="openDiscrepanciesOnly()"
+              (ngModelChange)="onOpenDiscrepanciesChange($event)"
+            />
+            {{ 'goodsReceipts.list.openDiscrepanciesOnly' | translate }}
+          </label>
         </div>
 
         <div class="goods-receipt-list__card">
@@ -68,7 +110,10 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                 <th>{{ 'common.supplier' | translate }}</th>
                 <th>{{ 'common.warehouse' | translate }}</th>
                 <th>{{ 'warehouseTransfers.detail.reference' | translate }}</th>
+                <th>{{ 'goodsReceipts.form.deliveryNoteNumber' | translate }}</th>
                 <th>{{ 'goodsReceipts.list.received' | translate }}</th>
+                <th>{{ 'goodsReceipts.list.batches' | translate }}</th>
+                <th>{{ 'goodsReceipts.list.openDiscrepancies' | translate }}</th>
                 <th>{{ 'common.status' | translate }}</th>
                 <th></th>
               </tr>
@@ -80,12 +125,18 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                 <td>{{ receipt.supplierName | localizedName: receipt.supplierArabicName }}</td>
                 <td>{{ receipt.warehouseName | localizedName: receipt.warehouseArabicName }}</td>
                 <td>{{ receipt.referenceNumber || '—' }}</td>
+                <td>{{ receipt.deliveryNoteNumber || '—' }}</td>
                 <td>{{ receipt.receivedAt | date: 'short' }}</td>
+                <td>{{ receipt.lineCount }}</td>
                 <td>
-                  <p-tag
-                    [severity]="receipt.status === 'Voided' ? 'danger' : 'success'"
-                    [value]="(receipt.status === 'Voided' ? 'warehouseTransfers.list.statusVoided' : 'goodsReceipts.list.statusPosted') | translate"
-                  />
+                  @if (receipt.openDiscrepancyCount > 0) {
+                    <p-tag severity="warn" [value]="receipt.openDiscrepancyCount" />
+                  } @else {
+                    —
+                  }
+                </td>
+                <td>
+                  <p-tag [severity]="severity(receipt.status)" [value]="'goodsReceipts.status.' + receipt.status | translate" />
                 </td>
                 <td (click)="$event.stopPropagation()">
                   <p-button
@@ -96,7 +147,7 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                     [label]="'goodsReceipts.list.print' | translate"
                     (onClick)="printReceipt(receipt)"
                   />
-                  @if (receipt.status === 'Posted' && permissionService.hasPermission('inventory:goods-receipts:write')) {
+                  @if (canVoid(receipt) && permissionService.hasPermission('inventory:goods-receipts:write')) {
                     <p-button
                       severity="danger"
                       [text]="true"
@@ -110,7 +161,7 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="8">
+                <td colspan="11">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">{{ 'goodsReceipts.list.emptyTitle' | translate }}</p>
@@ -169,8 +220,8 @@ import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
                     <td>{{ line.quantity }}</td>
                     <td>{{ line.bonusQuantity ?? '—' }}</td>
                     <td>{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '—' }}</td>
-                    <td>{{ 'goodsReceipts.list.notRecordedPerLine' | translate }}</td>
-                    <td>{{ 'goodsReceipts.list.notRecordedPerLine' | translate }}</td>
+                    <td>{{ line.lotNumber || '—' }}</td>
+                    <td>{{ line.expiryDate || '—' }}</td>
                   </tr>
                 }
               </tbody>
@@ -195,6 +246,12 @@ export class GoodsReceiptListPage {
 
   protected readonly receipts = signal<GoodsReceiptSummary[]>([]);
   protected readonly search = signal('');
+  protected readonly statusFilter = signal<GoodsReceiptStatus | null>(null);
+  protected readonly openDiscrepanciesOnly = signal(false);
+
+  protected readonly statusOptions = computed(() =>
+    GOODS_RECEIPT_STATUSES.map((value) => ({ value, label: this.translate.instant(`goodsReceipts.status.${value}`) })),
+  );
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
   protected readonly voidingId = signal<string | null>(null);
@@ -219,7 +276,26 @@ export class GoodsReceiptListPage {
   }
 
   protected open(receipt: GoodsReceiptSummary): void {
-    this.router.navigate(['/purchase-orders', receipt.purchaseOrderId]);
+    this.router.navigate(['/goods-receipts', receipt.id]);
+  }
+
+  protected severity(status: GoodsReceiptStatus): TagSeverity {
+    return STATUS_SEVERITY[status];
+  }
+
+  /** Inspected stock is already in circulation, so it is corrected by adjustment, not by voiding. */
+  protected canVoid(receipt: GoodsReceiptSummary): boolean {
+    return receipt.status !== 'Voided' && receipt.status !== 'Inspected';
+  }
+
+  protected onStatusFilterChange(status: GoodsReceiptStatus | null): void {
+    this.statusFilter.set(status);
+    this.load(true);
+  }
+
+  protected onOpenDiscrepanciesChange(value: boolean): void {
+    this.openDiscrepanciesOnly.set(value);
+    this.load(true);
   }
 
   protected printTitle(receipt: GoodsReceipt): string {
@@ -278,17 +354,22 @@ export class GoodsReceiptListPage {
 
     this.loading.set(true);
 
-    this.goodsReceiptService.list(this.search() || null, this.nextCursor).subscribe({
-      next: (page) => {
-        this.receipts.update((current) => [...current, ...page.items]);
-        this.nextCursor = page.nextCursor;
-        this.hasMore.set(page.hasMore);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.toastService.error(this.translate.instant('goodsReceipts.list.loadError'));
-        this.loading.set(false);
-      },
-    });
+    this.goodsReceiptService
+      .list(this.search() || null, this.nextCursor, {
+        status: this.statusFilter(),
+        withOpenDiscrepanciesOnly: this.openDiscrepanciesOnly() || null,
+      })
+      .subscribe({
+        next: (page) => {
+          this.receipts.update((current) => [...current, ...page.items]);
+          this.nextCursor = page.nextCursor;
+          this.hasMore.set(page.hasMore);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('goodsReceipts.list.loadError'));
+          this.loading.set(false);
+        },
+      });
   }
 }

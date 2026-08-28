@@ -10,6 +10,17 @@ public static class InventoryEventTypes
     public const string PurchaseOrderSubmitted = "Inventory.PurchaseOrder.Submitted.v1";
     public const string PurchaseOrderApproved = "Inventory.PurchaseOrder.Approved.v1";
     public const string GoodsReceived = "Inventory.GoodsReceipt.Received.v1";
+    public const string PartialReceiptRecorded = "Inventory.GoodsReceipt.PartiallyReceived.v1";
+    public const string ReceiptDiscrepancyDetected = "Inventory.GoodsReceipt.DiscrepancyDetected.v1";
+    public const string QualityInspectionCompleted = "Inventory.QualityInspection.Completed.v1";
+    public const string QualityAccepted = "Inventory.QualityInspection.Accepted.v1";
+    public const string QualityRejected = "Inventory.QualityInspection.Rejected.v1";
+    public const string StockQuarantined = "Inventory.Stock.Quarantined.v1";
+    public const string QuarantineReleased = "Inventory.Stock.QuarantineReleased.v1";
+    public const string SupplierReturnCompleted = "Inventory.SupplierReturn.Completed.v1";
+    public const string GoodsReceiptReadyForMatching = "Inventory.GoodsReceipt.ReadyForMatching.v1";
+    public const string StockReserved = "Inventory.Stock.Reserved.v1";
+    public const string ReservationReleased = "Inventory.Stock.ReservationReleased.v1";
     public const string StockIssued = "Inventory.Stock.Issued.v1";
     public const string StockTransferred = "Inventory.Stock.Transferred.v1";
     public const string StockLowDetected = "Inventory.Stock.LowDetected.v1";

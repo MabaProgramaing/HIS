@@ -1,5 +1,10 @@
 namespace GreenLand.Domain.Entities.Inventory;
 
+/// <summary>
+/// One received batch against one purchase-order line. A single PO line may be satisfied by several
+/// of these when a delivery arrives split across lots with different expiry dates (spec §6.7) —
+/// which is why lot/expiry/manufacturing attributes live here on the line rather than on the header.
+/// </summary>
 public sealed class GoodsReceiptLine
 {
     public Guid Id { get; private set; } = Guid.CreateVersion7();
@@ -18,12 +23,47 @@ public sealed class GoodsReceiptLine
     /// <summary>Actual per-unit cost paid for this receipt, in the item's base UOM. Optional -- not every receipt records cost.</summary>
     public decimal? UnitCost { get; private set; }
 
+    /// <summary>Batch/lot identifier for this row. Required for lot-tracked items (enforced by the handler).</summary>
+    public string? LotNumber { get; private set; }
+
+    public DateOnly? ExpiryDate { get; private set; }
+
+    public DateOnly? ManufacturingDate { get; private set; }
+
+    public Guid? ManufacturerId { get; private set; }
+
+    public string? CountryOfOrigin { get; private set; }
+
+    /// <summary>Bin/shelf this batch was put away to, when receiving records a location (spec §6.7).</summary>
+    public Guid? LocationId { get; private set; }
+
+    /// <summary>The <see cref="StockLot"/> this row resolved to, once the handler has posted the ledger entry.</summary>
+    public Guid? StockLotId { get; private set; }
+
+    /// <summary>
+    /// Status the received quantity landed in. Normally
+    /// <see cref="StockStatus.PendingInspection"/> under the received-not-available rule (spec
+    /// §6.7/§34); recorded here so a later inspection knows what to move out of.
+    /// </summary>
+    public StockStatus ReceivedIntoStatus { get; private set; } = StockStatus.PendingInspection;
+
     private GoodsReceiptLine()
     {
     }
 
     internal static GoodsReceiptLine Create(
-        Guid purchaseOrderLineId, Guid itemId, decimal quantity, decimal? bonusQuantity = null, decimal? unitCost = null)
+        Guid purchaseOrderLineId,
+        Guid itemId,
+        decimal quantity,
+        decimal? bonusQuantity = null,
+        decimal? unitCost = null,
+        string? lotNumber = null,
+        DateOnly? expiryDate = null,
+        DateOnly? manufacturingDate = null,
+        Guid? manufacturerId = null,
+        string? countryOfOrigin = null,
+        Guid? locationId = null,
+        StockStatus receivedIntoStatus = StockStatus.PendingInspection)
     {
         if (purchaseOrderLineId == Guid.Empty)
             throw new ArgumentException("Purchase order line is required.", nameof(purchaseOrderLineId));
@@ -40,13 +80,26 @@ public sealed class GoodsReceiptLine
         if (unitCost is < 0)
             throw new ArgumentOutOfRangeException(nameof(unitCost), "Unit cost cannot be negative.");
 
+        if (manufacturingDate is { } mfg && expiryDate is { } exp && mfg > exp)
+            throw new ArgumentException("Manufacturing date cannot be after the expiry date.", nameof(manufacturingDate));
+
         return new GoodsReceiptLine
         {
             PurchaseOrderLineId = purchaseOrderLineId,
             ItemId = itemId,
             Quantity = quantity,
             BonusQuantity = bonusQuantity,
-            UnitCost = unitCost
+            UnitCost = unitCost,
+            LotNumber = string.IsNullOrWhiteSpace(lotNumber) ? null : lotNumber.Trim(),
+            ExpiryDate = expiryDate,
+            ManufacturingDate = manufacturingDate,
+            ManufacturerId = manufacturerId,
+            CountryOfOrigin = string.IsNullOrWhiteSpace(countryOfOrigin) ? null : countryOfOrigin.Trim(),
+            LocationId = locationId,
+            ReceivedIntoStatus = receivedIntoStatus,
         };
     }
+
+    /// <summary>Records which stock lot this batch resolved to, once the handler has created or matched it.</summary>
+    public void AttachStockLot(Guid? stockLotId) => StockLotId = stockLotId;
 }

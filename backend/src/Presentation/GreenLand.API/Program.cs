@@ -145,6 +145,8 @@ try
 
     builder.Services.AddHostedService<GreenLand.API.Services.OutboxDispatcherHostedService>();
 
+    builder.Services.AddHostedService<GreenLand.API.Services.ReservationExpiryHostedService>();
+
     builder.Services.AddOpenTelemetry()
         .ConfigureResource(resource => resource.AddService("GreenLand.API"))
         .WithTracing(tracing => tracing

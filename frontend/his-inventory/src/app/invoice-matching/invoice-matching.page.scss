@@ -1,0 +1,87 @@
+@use '../shared/inventory-page' as page;
+
+.invoice-matching {
+  @include page.shell;
+}
+
+.invoice-matching__header {
+  @include page.page-header;
+}
+
+.invoice-matching__subtitle {
+  @include page.page-subtitle;
+}
+
+.invoice-matching__filters {
+  @include page.filter-bar;
+}
+
+.invoice-matching__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.invoice-matching__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.invoice-matching__row-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.invoice-matching__match {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  h3 {
+    margin: 0;
+    font-size: 0.9375rem;
+  }
+}
+
+.invoice-matching__totals {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.invoice-matching__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.invoice-matching__capture-target {
+  margin: 0;
+  font-weight: 600;
+}
+
+.invoice-matching__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.invoice-matching__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

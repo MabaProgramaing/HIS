@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.CreateGoodsReceipt;
 using GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.VoidGoodsReceipt;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.PostInventoryTransaction;
@@ -52,7 +53,7 @@ public class VoidGoodsReceiptCommandHandlerTests : IDisposable
     private async Task<Guid> CreateReceiptAsync(decimal quantity)
     {
         var handler = new CreateGoodsReceiptCommandHandler(
-            _fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock, _fixture.DocumentNumberGenerator);
+            _fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock, _fixture.DocumentNumberGenerator, new FakeCurrentUserService());
 
         var result = await handler.Handle(
             new CreateGoodsReceiptCommand(_purchaseOrderId, "DN-001", [new CreateGoodsReceiptLineInput(_purchaseOrderLineId, quantity)]),
@@ -102,7 +103,7 @@ public class VoidGoodsReceiptCommandHandlerTests : IDisposable
         var secondVoid = await CreateHandler().Handle(new VoidGoodsReceiptCommand(receiptId), CancellationToken.None);
 
         Assert.True(secondVoid.IsFailure);
-        Assert.Equal("GoodsReceipt.NotPosted", secondVoid.FirstError.Code);
+        Assert.Equal("GoodsReceipt.NotVoidable", secondVoid.FirstError.Code);
     }
 
     [Fact]
@@ -111,12 +112,16 @@ public class VoidGoodsReceiptCommandHandlerTests : IDisposable
         var receiptId = await CreateReceiptAsync(10m);
 
         // Issue 8 of the 10 received units elsewhere before attempting the void -- only 2 remain
-        // on hand, so reversing the full 10-unit receipt would drive the balance to -8.
-        var issueHandler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
-        var issueResult = await issueHandler.Handle(
-            new PostInventoryTransactionCommand(InventoryTransactionType.Issue, _itemId, _warehouseId, 8m, null, null, null),
-            CancellationToken.None);
-        Assert.True(issueResult.IsSuccess);
+        // on hand, so reversing the full 10-unit receipt would drive the balance to -8. Received
+        // stock sits in PendingInspection, so the issue has to come out of that bucket to be the
+        // same-bucket shortfall the void check is looking for.
+        var issue = InventoryTransaction.Create(
+            InventoryTransactionType.Issue, _itemId, _warehouseId, 8m,
+            stockStatus: StockStatus.PendingInspection);
+
+        await _fixture.UnitOfWork.Repository<InventoryTransaction>().AddAsync(issue, CancellationToken.None);
+        await StockBalanceProjector.ApplyAsync(_fixture.DbContext, issue, CancellationToken.None);
+        await _fixture.UnitOfWork.SaveChangesAsync(CancellationToken.None);
 
         _fixture.DbContext.ChangeTracker.Clear();
 
@@ -126,7 +131,7 @@ public class VoidGoodsReceiptCommandHandlerTests : IDisposable
         Assert.Equal("GoodsReceipt.VoidWouldGoNegative", result.FirstError.Code);
 
         var receipt = await _fixture.DbContext.GoodsReceipts.FirstAsync(g => g.Id == receiptId);
-        Assert.Equal(GoodsReceiptStatus.Posted, receipt.Status);
+        Assert.Equal(GoodsReceiptStatus.PendingInspection, receipt.Status);
     }
 
     [Fact]

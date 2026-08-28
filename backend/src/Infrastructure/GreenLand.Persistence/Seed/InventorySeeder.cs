@@ -178,27 +178,220 @@ public static class InventorySeeder
             // references them -- the same ordering CreateGoodsReceiptCommandHandler relies on.
             await dbContext.SaveChangesAsync(ct);
 
-            var receipt = GoodsReceipt.Create(_ => $"SEED-GRN-{grNumber++:0000}", po.Id, receivedAt, poNumber);
+            // Every third seeded delivery arrives imperfectly, so the receiving screens have
+            // realistic material to show: a batch split across two lots, a damaged carton, and a
+            // cold-chain reading that is out of range.
+            var isProblemDelivery = grNumber % 3 == 0;
+
+            var receipt = GoodsReceipt.Create(
+                _ => $"SEED-GRN-{grNumber++:0000}",
+                po.Id,
+                mainWarehouseId,
+                receivedAt,
+                poNumber,
+                deliveryNoteNumber: $"DN-{poNumber}",
+                invoiceReference: $"INV-{poNumber}",
+                packageCondition: isProblemDelivery ? PackageCondition.MinorDamage : PackageCondition.Intact,
+                packageConditionNote: isProblemDelivery ? "One carton crushed at the corner; contents checked." : null,
+                recordedTemperatureCelsius: isProblemDelivery ? 9.4m : 4.2m,
+                coldChainIntact: !isProblemDelivery);
 
             foreach (var poLine in po.Lines)
             {
                 var flags = itemsById[poLine.ItemId];
                 po.RecordReceipt(poLine.Id, poLine.OrderedQuantity);
-                receipt.AddLine(poLine.Id, poLine.ItemId, poLine.OrderedQuantity, unitCost: poLine.UnitCost);
 
-                dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
-                    InventoryTransactionType.Receipt,
-                    poLine.ItemId,
-                    mainWarehouseId,
-                    poLine.OrderedQuantity,
-                    referenceNumber: receipt.Number,
-                    lotNumber: flags.LotTrackingRequired ? $"LOT-{receivedAt:yyyyMM}-{flags.Code[^4..]}" : null,
-                    expiryDate: flags.ExpiryTrackingRequired ? expiryDate : null));
+                var lotPrefix = $"LOT-{receivedAt:yyyyMM}-{flags.Code[^4..]}";
+
+                // A problem delivery's first line arrives as two lots with different expiry dates --
+                // the multi-batch case the single-lot receiving screen could not previously record.
+                var batches = isProblemDelivery && poLine.Id == po.Lines.First().Id && poLine.OrderedQuantity >= 2
+                    ? new[]
+                    {
+                        (Quantity: Math.Floor(poLine.OrderedQuantity / 2), Suffix: "-A", Expiry: expiryDate),
+                        (Quantity: poLine.OrderedQuantity - Math.Floor(poLine.OrderedQuantity / 2), Suffix: "-B", Expiry: expiryDate.AddMonths(6)),
+                    }
+                    : [(Quantity: poLine.OrderedQuantity, Suffix: string.Empty, Expiry: expiryDate)];
+
+                foreach (var batch in batches)
+                {
+                    var lotNumber = flags.LotTrackingRequired ? lotPrefix + batch.Suffix : null;
+                    var batchExpiry = flags.ExpiryTrackingRequired ? batch.Expiry : (DateOnly?)null;
+
+                    receipt.AddLine(
+                        poLine.Id, poLine.ItemId, batch.Quantity, unitCost: poLine.UnitCost,
+                        lotNumber: lotNumber, expiryDate: batchExpiry,
+                        manufacturingDate: batchExpiry?.AddYears(-2));
+
+                    dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
+                        InventoryTransactionType.Receipt,
+                        poLine.ItemId,
+                        mainWarehouseId,
+                        batch.Quantity,
+                        referenceNumber: receipt.Number,
+                        lotNumber: lotNumber,
+                        expiryDate: batchExpiry,
+                        stockStatus: StockStatus.PendingInspection));
+                }
+            }
+
+            if (isProblemDelivery)
+            {
+                var damagedLine = receipt.Lines.First();
+
+                receipt.AddDiscrepancy(
+                    damagedLine.Id,
+                    ReceiptDiscrepancyType.DamagedGoods,
+                    "One carton crushed in transit; contents inspected and set aside.",
+                    expectedQuantity: damagedLine.Quantity,
+                    actualQuantity: damagedLine.Quantity,
+                    damagedQuantity: Math.Min(2m, damagedLine.Quantity));
+
+                receipt.AddDiscrepancy(
+                    null,
+                    ReceiptDiscrepancyType.TemperatureDeviation,
+                    "Cold-chain logger read 9.4 C on arrival, above the 2-8 C range.",
+                    recordedTemperatureCelsius: 9.4m);
             }
 
             dbContext.GoodsReceipts.Add(receipt);
             await dbContext.SaveChangesAsync(ct);
+
+            await SeedQualityOutcomeAsync(dbContext, receipt, mainWarehouseId, suppliersByCode[supplierCode], po.Id, isProblemDelivery, ct);
         }
+    }
+
+    /// <summary>
+    /// Walks each seeded receipt through quality so the module does not start with everything stuck
+    /// in PendingInspection. Clean deliveries are accepted outright; problem deliveries are partially
+    /// rejected, which leaves quarantined stock for the quarantine screen and a completed supplier
+    /// return for the returns screen.
+    /// </summary>
+    private static async Task SeedQualityOutcomeAsync(
+        ApplicationDbContext dbContext,
+        GoodsReceipt receipt,
+        Guid warehouseId,
+        Guid supplierId,
+        Guid purchaseOrderId,
+        bool isProblemDelivery,
+        CancellationToken ct)
+    {
+        var inspectedAt = receipt.ReceivedAt.AddDays(1);
+
+        // Seeded receipts have no recorded receiver, so any real user satisfies the inspector-is-not-
+        // the-receiver rule; using an existing account keeps the inspector name renderable on screen.
+        var inspectorUserId = await dbContext.AppUsers.AsNoTracking()
+            .OrderBy(u => u.Id)
+            .Select(u => (Guid?)u.Id)
+            .FirstOrDefaultAsync(ct) ?? Guid.CreateVersion7();
+
+        var inspection = QualityInspection.Create(
+            id => $"SEED-QI-{id.ToString()[^8..]}",
+            receipt.Id,
+            inspectorUserId,
+            inspectedAt,
+            isProblemDelivery ? "Damaged carton and temperature excursion assessed at inspection." : null);
+
+        foreach (var line in receipt.Lines)
+        {
+            // Reject a quarter of the first batch on a problem delivery, leave the rest clean.
+            var rejected = isProblemDelivery && line.Id == receipt.Lines.First().Id
+                ? Math.Floor(line.Quantity / 4)
+                : 0m;
+
+            inspection.AddLine(
+                line.Id, line.ItemId, line.Quantity,
+                acceptedQuantity: line.Quantity - rejected,
+                rejectedQuantity: rejected,
+                damagedQuantity: rejected,
+                temperatureDeviation: isProblemDelivery,
+                disposition: rejected > 0 ? RejectedMaterialDisposition.SupplierReturn : RejectedMaterialDisposition.Pending);
+        }
+
+        inspection.Complete(allReceiptLinesInspected: true, purchaseOrderId);
+        receipt.RecordInspection(allLinesInspected: true);
+        dbContext.QualityInspections.Add(inspection);
+
+        foreach (var line in inspection.Lines)
+        {
+            var receiptLine = receipt.Lines.First(l => l.Id == line.GoodsReceiptLineId);
+
+            AddLedgerEntry(dbContext, InventoryTransactionType.StatusChangeOut, StockStatus.PendingInspection,
+                line.AcceptedQuantity + line.RejectedQuantity, line.ItemId, warehouseId, receiptLine, inspection.Number);
+
+            if (line.AcceptedQuantity > 0)
+            {
+                AddLedgerEntry(dbContext, InventoryTransactionType.QuarantineRelease, StockStatus.Available,
+                    line.AcceptedQuantity, line.ItemId, warehouseId, receiptLine, inspection.Number);
+            }
+
+            if (line.RejectedQuantity > 0)
+            {
+                AddLedgerEntry(dbContext, InventoryTransactionType.StatusChangeIn, line.RejectedIntoStatus,
+                    line.RejectedQuantity, line.ItemId, warehouseId, receiptLine, inspection.Number);
+            }
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+
+        var rejectedLines = inspection.Lines.Where(l => l.RejectedQuantity > 0).ToList();
+
+        if (rejectedLines.Count == 0)
+            return;
+
+        var supplierReturn = SupplierReturn.Create(
+            id => $"SEED-SRN-{id.ToString()[^8..]}",
+            supplierId,
+            warehouseId,
+            SupplierReturnReason.QualityRejection,
+            receipt.Id,
+            purchaseOrderId,
+            inspection.Id,
+            referenceNumber: $"RMA-{receipt.Number}",
+            notes: "Damaged units returned against the quality rejection.");
+
+        foreach (var line in rejectedLines)
+        {
+            var receiptLine = receipt.Lines.First(l => l.Id == line.GoodsReceiptLineId);
+
+            supplierReturn.AddLine(
+                line.ItemId, line.RejectedQuantity, StockStatus.Rejected,
+                receiptLine.StockLotId, receiptLine.LotNumber, stockSerialId: null,
+                receiptLine.LocationId, receiptLine.UnitCost, "Crushed in transit.");
+
+            AddLedgerEntry(dbContext, InventoryTransactionType.Issue, StockStatus.Rejected,
+                line.RejectedQuantity, line.ItemId, warehouseId, receiptLine, supplierReturn.Number, "SUPPLIER_RETURN");
+        }
+
+        supplierReturn.Complete(inspectorUserId, inspectedAt.AddDays(1));
+        dbContext.SupplierReturns.Add(supplierReturn);
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    private static void AddLedgerEntry(
+        ApplicationDbContext dbContext,
+        InventoryTransactionType type,
+        StockStatus status,
+        decimal quantity,
+        Guid itemId,
+        Guid warehouseId,
+        GoodsReceiptLine receiptLine,
+        string reference,
+        string reasonCode = "QUALITY_INSPECTION")
+    {
+        if (quantity <= 0)
+            return;
+
+        dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
+            type, itemId, warehouseId, quantity,
+            locationId: receiptLine.LocationId,
+            referenceNumber: reference,
+            reasonCode: reasonCode,
+            lotNumber: receiptLine.LotNumber,
+            expiryDate: receiptLine.ExpiryDate,
+            stockLotId: receiptLine.StockLotId,
+            stockStatus: status));
     }
 
     private static async Task<Dictionary<string, Guid>> SeedUnitsAsync(ApplicationDbContext dbContext, CancellationToken ct)

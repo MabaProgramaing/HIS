@@ -97,6 +97,22 @@ public sealed class PurchaseOrderLine
         ReceivedQuantity += quantity;
     }
 
+    /// <summary>
+    /// Undoes a receipt when its goods receipt is voided. Distinct from rejection and return, which
+    /// record that something real happened to goods that did arrive; voiding says the receipt should
+    /// never have been booked, so the quantity is removed rather than reopened alongside it.
+    /// </summary>
+    internal void ReverseReceipt(decimal quantity)
+    {
+        if (quantity <= 0)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Reversed quantity must be positive.");
+
+        if (quantity > ReceivedQuantity - RejectedQuantity - ReturnedQuantity)
+            throw new InvalidOperationException("Cannot reverse more than the quantity still standing as received on this line.");
+
+        ReceivedQuantity -= quantity;
+    }
+
     /// <summary>Records quantity rejected at inspection, reopening that much of the line (spec §6.5).</summary>
     internal void RecordRejection(decimal quantity)
     {

@@ -33,7 +33,8 @@
     "warehouse": "Warehouse",
     "items": "Items",
     "supplier": "Supplier",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "notes": "Notes"
   },
   "cycleCounts": {
     "form": {
@@ -489,7 +490,12 @@
     "manufacturers": "Manufacturers",
     "adjustments": "Adjustments",
     "requisitions": "Requisitions",
-    "rfqs": "RFQs"
+    "rfqs": "RFQs",
+    "qualityInspections": "Quality Inspections",
+    "quarantine": "Quarantine",
+    "supplierReturns": "Supplier Returns",
+    "invoiceMatching": "Invoice Matching",
+    "reservations": "Reservations"
   },
   "goodsReceipts": {
     "list": {
@@ -504,7 +510,6 @@
       "receivedAt": "Received At",
       "receivedQty": "Received Qty",
       "bonus": "Bonus",
-      "notRecordedPerLine": "Not recorded per line",
       "printNote": "Lot number and expiry date are captured on receipt but not currently stored per goods-receipt line for retrieval here -- see doc.md for details.",
       "printTitlePrefix": "Goods Receipt",
       "printLoadError": "Failed to load goods receipt for printing.",
@@ -513,7 +518,87 @@
       "voidConfirmLabel": "Void Receipt",
       "voidedToast": "Goods receipt voided.",
       "voidError": "Failed to void goods receipt.",
-      "loadError": "Failed to load goods receipts."
+      "loadError": "Failed to load goods receipts.",
+      "batches": "Batches",
+      "openDiscrepancies": "Open issues",
+      "openDiscrepanciesOnly": "Open issues only",
+      "allStatuses": "All statuses"
+    },
+    "status": {
+      "Posted": "Posted",
+      "Voided": "Voided",
+      "PendingInspection": "Pending inspection",
+      "PartiallyInspected": "Partially inspected",
+      "Inspected": "Inspected"
+    },
+    "packageCondition": {
+      "Intact": "Intact",
+      "MinorDamage": "Minor damage",
+      "MajorDamage": "Major damage",
+      "Wet": "Wet",
+      "Opened": "Opened",
+      "TemperatureCompromised": "Temperature compromised"
+    },
+    "discrepancyType": {
+      "ShortQuantity": "Short quantity",
+      "ExcessQuantity": "Excess quantity",
+      "DamagedGoods": "Damaged goods",
+      "MissingItem": "Missing item",
+      "WrongItem": "Wrong item",
+      "PackagingIssue": "Packaging issue",
+      "TemperatureDeviation": "Temperature deviation",
+      "ExpiredOrShortDated": "Expired or short dated",
+      "DocumentationMissing": "Documentation missing"
+    },
+    "discrepancyResolution": {
+      "Pending": "Pending",
+      "AcceptedAsIs": "Accepted as is",
+      "ReturnedToSupplier": "Returned to supplier",
+      "ReplacementRequested": "Replacement requested",
+      "CreditRequested": "Credit requested",
+      "WrittenOff": "Written off",
+      "Rejected": "Rejected"
+    },
+    "form": {
+      "deliveryNoteNumber": "Delivery note number",
+      "invoiceReference": "Invoice reference",
+      "packageCondition": "Package condition",
+      "packageConditionNote": "Condition note",
+      "recordedTemperature": "Recorded temperature (°C)",
+      "coldChainIntact": "Cold chain intact",
+      "manufacturingDate": "Manufacturing date",
+      "countryOfOrigin": "Country of origin",
+      "addBatch": "Add batch",
+      "removeBatch": "Remove batch",
+      "batchTotal": "Batch total",
+      "discrepancies": "Discrepancies",
+      "addDiscrepancy": "Add discrepancy",
+      "removeDiscrepancy": "Remove",
+      "discrepancyType": "Type",
+      "expectedQuantity": "Expected",
+      "actualQuantity": "Actual",
+      "damagedQuantity": "Damaged",
+      "duplicateBatchError": "The same lot number appears twice for one order line; combine those batches into one row.",
+      "pendingInspectionHint": "Received stock is held as pending inspection and does not become available until quality inspection releases it."
+    },
+    "detail": {
+      "deliveryHeader": "Delivery",
+      "conditionHeader": "Condition and evidence",
+      "batchesHeader": "Received batches",
+      "receivedBy": "Received by",
+      "receivingLocation": "Receiving location",
+      "totalReceived": "Total received",
+      "resolution": "Resolution",
+      "resolutionNote": "Resolution note",
+      "resolve": "Resolve",
+      "resolveDialogTitle": "Resolve discrepancy",
+      "resolvedToast": "Discrepancy resolved.",
+      "resolveError": "Could not resolve the discrepancy.",
+      "noDiscrepancies": "No discrepancies were recorded for this delivery.",
+      "pendingInspectionNotice": "This stock is pending inspection and is not yet available for issue.",
+      "openDiscrepanciesNotice": "This delivery has unresolved discrepancies.",
+      "notFound": "This goods receipt was not found.",
+      "loadError": "Could not load the goods receipt."
     }
   },
   "warehouseShortages": {
@@ -1131,5 +1216,201 @@
     "actionSuccess": "Done.",
     "actionError": "The action could not be completed.",
     "loadError": "Could not load RFQs."
+  },
+  "stockStatus": {
+    "Available": "Available",
+    "Reserved": "Reserved",
+    "Quarantine": "Quarantine",
+    "PendingInspection": "Pending inspection",
+    "Damaged": "Damaged",
+    "Expired": "Expired",
+    "Rejected": "Rejected",
+    "InTransit": "In transit",
+    "RecallHold": "Recall hold"
+  },
+  "quality": {
+    "disposition": {
+      "Pending": "Pending",
+      "SupplierReturn": "Return to supplier",
+      "Disposal": "Disposal",
+      "ReworkAndReinspect": "Rework and re-inspect"
+    },
+    "outcome": {
+      "Accepted": "Accepted",
+      "PartiallyAccepted": "Partially accepted",
+      "Rejected": "Rejected",
+      "Quarantined": "Quarantined"
+    },
+    "returnReason": {
+      "QualityRejection": "Quality rejection",
+      "WrongItem": "Wrong item",
+      "Damage": "Damage",
+      "DeliveryError": "Delivery error",
+      "UnacceptableExpiry": "Unacceptable expiry",
+      "Recall": "Recall",
+      "Contractual": "Contractual"
+    },
+    "returnStatus": {
+      "Draft": "Draft",
+      "Completed": "Completed",
+      "Cancelled": "Cancelled"
+    },
+    "worklist": {
+      "subtitle": "Deliveries waiting on a quality decision. Received stock is not available until it is inspected.",
+      "awaitingBatches": "Batches awaiting",
+      "pendingQuantity": "Pending quantity",
+      "inspect": "Inspect",
+      "emptyTitle": "Nothing awaiting inspection",
+      "emptySubtitle": "Every received batch has been inspected.",
+      "loadError": "Could not load the inspection worklist."
+    },
+    "form": {
+      "title": "Record inspection",
+      "splitHint": "Accepted, rejected, and missing quantities must add up to what was received for each batch.",
+      "splitMismatch": "These quantities do not add up to the received quantity.",
+      "receivedQuantity": "Received",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "missing": "Missing",
+      "damaged": "Damaged",
+      "disposition": "Disposition",
+      "dispositionPending": "Decide later (hold in quarantine)",
+      "specificationVariance": "Specification variance",
+      "temperatureDeviation": "Temperature deviation",
+      "inspectionNotes": "Inspection notes",
+      "submit": "Record inspection",
+      "recordedToast": "Inspection recorded.",
+      "recordError": "Could not record the inspection.",
+      "loadError": "Could not load the goods receipt."
+    },
+    "quarantine": {
+      "subtitle": "Stock held out of circulation by quality inspection.",
+      "includeRejected": "Include rejected stock",
+      "release": "Release",
+      "releaseDialogTitle": "Release held stock",
+      "releaseWarning": "Releasing puts this stock back into available inventory, where it can be issued.",
+      "held": "Held",
+      "reason": "Reason",
+      "releasedToast": "Stock released.",
+      "releaseError": "Could not release the stock.",
+      "emptyTitle": "Nothing held",
+      "emptySubtitle": "No stock is currently in quarantine.",
+      "loadError": "Could not load quarantined stock."
+    },
+    "supplierReturns": {
+      "subtitle": "Stock going back to suppliers, with its delivery and inspection linkage preserved.",
+      "searchPlaceholder": "Search by return or reference number",
+      "allStatuses": "All statuses",
+      "reason": "Reason",
+      "completedAt": "Completed",
+      "complete": "Complete return",
+      "completeConfirmTitle": "Complete this return?",
+      "completeConfirmMessage": "This ships the stock out of the warehouse and cannot be undone.",
+      "completedToast": "Supplier return completed.",
+      "completeError": "Could not complete the return.",
+      "cancelConfirmTitle": "Cancel this return?",
+      "cancelConfirmMessage": "The draft return will be cancelled. No stock has moved yet.",
+      "cancelledToast": "Supplier return cancelled.",
+      "cancelError": "Could not cancel the return.",
+      "detailsHeader": "Return",
+      "linkageHeader": "Source documents",
+      "linesHeader": "Returned lines",
+      "fromStatus": "Held as",
+      "condition": "Condition",
+      "totalValue": "Total value",
+      "emptyTitle": "No supplier returns",
+      "emptySubtitle": "Nothing has been returned to a supplier yet.",
+      "notFound": "This supplier return was not found.",
+      "loadError": "Could not load supplier returns."
+    }
+  },
+  "invoiceMatching": {
+    "subtitle": "Orders whose deliveries have cleared inspection, matched against what suppliers invoiced.",
+    "varianceOnly": "Variances only",
+    "readyReceipts": "Ready receipts",
+    "ordered": "Ordered",
+    "received": "Received",
+    "accepted": "Accepted",
+    "invoiced": "Invoiced",
+    "invoices": "Invoices",
+    "invoiceNumber": "Invoice number",
+    "invoiceDate": "Invoice date",
+    "amount": "Amount",
+    "variance": "Variance",
+    "byItem": "By item",
+    "viewMatch": "View match",
+    "captureInvoice": "Capture invoice",
+    "captureDialogTitle": "Capture supplier invoice",
+    "matchDialogTitle": "Three-way match",
+    "quantityTolerance": "Quantity tolerance (0-1)",
+    "priceTolerance": "Price tolerance (0-1)",
+    "varianceNotice": "This order has invoices outside tolerance against what was accepted.",
+    "noInvoices": "No invoices have been captured against this order yet.",
+    "capturedToast": "Invoice reference captured.",
+    "captureError": "Could not capture the invoice reference.",
+    "matchLoadError": "Could not load the match data.",
+    "emptyTitle": "Nothing ready to match",
+    "emptySubtitle": "Orders appear here once their deliveries have been inspected.",
+    "loadError": "Could not load the matching worklist.",
+    "status": {
+      "Unmatched": "Not matched",
+      "Matched": "Matched",
+      "VarianceQuantity": "Quantity variance",
+      "VariancePrice": "Price variance",
+      "VarianceBoth": "Quantity and price variance"
+    }
+  },
+  "reservations": {
+    "subtitle": "Stock claimed for patients, procedures, and department requests.",
+    "tabList": "Reservations",
+    "tabCoverage": "Coverage",
+    "searchPlaceholder": "Search by reservation number",
+    "allStatuses": "All statuses",
+    "allTypes": "All types",
+    "type": "Type",
+    "strength": "Hold",
+    "strengthHint": "A hard hold withdraws the stock so nobody else can be promised it. A soft hold records intent for planning without withholding anything.",
+    "remaining": "Remaining",
+    "expiresAt": "Expires",
+    "create": "Reserve stock",
+    "createDialogTitle": "Reserve stock",
+    "createdToast": "Stock reserved.",
+    "createError": "Could not reserve the stock.",
+    "issue": "Issue",
+    "issueDialogTitle": "Issue reserved stock",
+    "issuedToast": "Reserved stock issued.",
+    "issueError": "Could not issue the reserved stock.",
+    "release": "Release",
+    "releaseConfirmTitle": "Release this reservation?",
+    "releaseConfirmMessage": "Any stock still held returns to available inventory.",
+    "releasedToast": "Reservation released.",
+    "releaseError": "Could not release the reservation.",
+    "available": "Available",
+    "hardReserved": "Hard held",
+    "softReserved": "Soft held",
+    "availableToPromise": "Available to promise",
+    "activeCount": "Active claims",
+    "emptyTitle": "No reservations",
+    "emptySubtitle": "No stock has been claimed yet.",
+    "coverageEmptyTitle": "No reservation pressure",
+    "coverageEmptySubtitle": "No item currently has an active claim against it.",
+    "loadError": "Could not load reservations.",
+    "reservationType": {
+      "Patient": "Patient",
+      "Procedure": "Procedure",
+      "DepartmentRequest": "Department request",
+      "PlannedKit": "Planned kit",
+      "EmergencyAllocation": "Emergency allocation"
+    },
+    "strengthValue": {
+      "Hard": "Hard",
+      "Soft": "Soft"
+    },
+    "statusValue": {
+      "Active": "Active",
+      "Consumed": "Consumed",
+      "Released": "Released",
+      "Expired": "Expired"
+    }
   }
 }

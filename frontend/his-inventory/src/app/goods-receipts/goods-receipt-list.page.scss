@@ -26,6 +26,13 @@
   }
 }
 
+.goods-receipt-list__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
 .goods-receipt-list__card {
   @include page.card;
   overflow: hidden;
