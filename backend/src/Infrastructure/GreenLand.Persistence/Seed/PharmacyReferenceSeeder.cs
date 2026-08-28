@@ -116,6 +116,17 @@ public static class PharmacyReferenceSeeder
                 ("PENDING-INVESTIGATION", "Referred to compliance", "أُحيل إلى الالتزام"),
                 ("THEFT-SUSPECTED", "Suspected diversion or theft", "اشتباه تحويل أو سرقة"),
             }),
+            ("reason-preparation-rejection", "Preparation Rejection Reasons", "أسباب رفض التحضير", new (string, string, string?)[]
+            {
+                ("YIELD-OUT-OF-TOLERANCE", "Yield outside tolerance", "الناتج خارج نطاق التفاوت"),
+                ("VISUAL-DEFECT", "Visual defect or particulate", "عيب ظاهري أو جسيمات"),
+                ("WRONG-INGREDIENT", "Wrong ingredient or strength", "مكوّن أو تركيز خاطئ"),
+                ("STERILITY-BREACH", "Sterility breach", "إخلال بالتعقيم"),
+                ("PROCEDURE-DEVIATION", "Procedure deviation", "انحراف عن الإجراء"),
+                ("LABEL-ERROR", "Labelling error", "خطأ في الملصق"),
+                ("EXPIRED-INGREDIENT", "Expired ingredient used", "استخدام مكوّن منتهي"),
+                ("ENVIRONMENTAL-EXCURSION", "Environmental excursion", "خروج عن الظروف البيئية"),
+            }),
             ("medication-ingredient", "Medication Ingredients", "المكونات الدوائية", new (string, string, string?)[]
             {
                 ("PARACETAMOL", "Paracetamol", "باراسيتامول"),

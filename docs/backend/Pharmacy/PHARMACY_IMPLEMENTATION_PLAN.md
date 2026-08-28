@@ -49,7 +49,7 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | 3 — Inpatient advanced | Partial fills, ward delivery, returns/waste, eMAR reconciliation | **Done** (unit-dose cycle fill deferred — see gaps) |
 | 4 — Medication safety & clinical pharmacy | CDS integration, interventions, high-alert/LASA double check, stewardship visibility | **Done** |
 | 5 — Controlled drugs | Perpetual register, shift reconciliation, discrepancies, witnessed waste/destruction | **Done** |
-| 6 — Compounding | Non-sterile, sterile/IV admixture, formula versioning, ingredient traceability | Not started |
+| 6 — Compounding | Non-sterile, sterile/IV admixture, formula versioning, ingredient traceability | **Done** |
 | 7 — Oncology/TPN | Hazardous and nutrition preparation | Not started |
 | 8 — Recalls/shortages/automation | Recall tracing, shortage alternatives, ADC/device adapters | Not started |
 | 9 — Analytics | Dashboards, KPIs, read models | Not started |
@@ -334,6 +334,66 @@ segregation of duties).
 `reason-controlled-discrepancy` is seeded with the resolutions a real register needs, including
 `THEFT-SUSPECTED` — the system does not pretend diversion never happens.
 
+## Delivered in phase 6
+
+### The recipe is versioned, and a published version never moves
+
+`CompoundingFormula` is the stable identity ("our 1% hydrocortisone cream"); what it contains and how
+it is made lives in `CompoundingFormulaVersion` (spec §33). Only the `Draft` state is editable, and
+only a `Published` one can be produced from. Publishing a new version retires the one it replaces, so
+there is never a question of which recipe to follow — and a batch made a year ago still resolves to
+the exact text it was made from.
+
+- **A version cannot be published without ingredients.** The entity refuses it; the application layer
+  supplies the fact, since it is the side that holds them.
+- **At most one base solution per version.** An admixture has one vehicle; two would be a recipe
+  nobody can follow.
+- **Ingredients are rewritten delete-then-insert with a save between**, the same shape as
+  `MedicationConcept`'s children: soft delete turns a removal into an update, so old and new rows
+  would otherwise collide inside one batch.
+
+### Making a batch is one write, and it moves real stock
+
+`RecordPreparationCommand` creates the `CompoundedPreparation`, records every
+`CompoundingIngredientUse`, and issues each ingredient lot through `IInventoryStockGateway` — the same
+port dispensing uses. Pharmacy still holds no ledger of its own. If any issue fails, the whole command
+fails and nothing is written: a preparation record whose ingredients were never taken off the shelf
+would be a lie about both (spec §51).
+
+- Each use carries the `InventoryTransactionId` that consumed it, plus the lot number and expiry
+  snapshotted **after** the issue, from the lots the gateway actually drew on.
+- `PlannedQuantity` is the scaled recipe quantity, kept beside what was actually used so a deviation
+  stays visible instead of being absorbed into the number.
+- `CompoundingIngredientUse` is indexed by `StockLotId` for the same reason `DispenseLine` is: a recall
+  on an ingredient lot has to reach the finished preparations, and from there the patients (§39).
+- Every ingredient the formula calls for must be recorded. A silently missing one is a different
+  preparation than the formula describes.
+- **Yield variance is surfaced, not blocked.** A yield outside the published tolerance needs an
+  explicit acknowledgement from the preparer; either way the variance is stored (§33).
+
+### Nobody checks their own work
+
+A batch is created `AwaitingCheck`. `CompoundedPreparation.Release` refuses a checker who is the
+preparer outright — a self-check on an IV admixture is not a check (spec §34). Releasing completes the
+compounding order; rejecting returns it to the queue and **keeps** the failed batch, because a rejected
+batch is part of the quality history. Rejection, quarantine and destruction all require a coded reason
+from `reason-preparation-rejection`.
+
+`IsDispensableOn` is the single answer to "may this go out": released, and not past its beyond-use
+date, which is computed from the version's stability rule at preparation time.
+
+### Location gating
+
+A compounding order is refused at a location that is not set up for compounding, and a hazardous
+formula is refused at one not licensed for hazardous handling (§34, §35) — nothing downstream would
+catch it otherwise.
+
+### Reference data
+
+`reason-preparation-rejection` is seeded. Inventory units of measure are readable through
+`/pharmacy/reference/units-of-measure`: an ingredient is consumed from stock, so its quantity has to be
+expressed in the unit Inventory holds it in rather than in a pharmacy-local list.
+
 ## Known gaps and deferrals
 
 - **Unit-dose cycle fill (§25).** Partial fills work, but there is no "propose the doses due in the
@@ -359,9 +419,11 @@ segregation of duties).
 
 ## What the next phases have to establish
 
-- **Compounding (phase 6).** A published formula version, ingredient lots traced into the preparation,
-  preparer/checker separation and a release gate. The dispense pipeline already carries lot
-  traceability, so the new part is the preparation record itself and its ingredient consumption
-  through the stock gateway (§33, §34).
+- **Oncology and TPN (phase 7).** Compounding already carries the hazardous type, the sterile-facility
+  gate and the ingredient traceability these need. What remains is dose-band and BSA-based verification
+  for oncology, the nutrition calculations for TPN, and the protocol/cycle context an oncology order
+  is written against (§35, §36).
 - **Recall tracing (phase 8).** `DispenseLine` is indexed by `StockLotId` precisely so "which patients
-  received this lot" is a single query (§39). The recall record and its workflow are what remain.
+  received this lot" is a single query (§39). `CompoundingIngredientUse` is indexed the same way, so a
+  recalled ingredient lot reaches the batches it went into. The recall record and its workflow are what
+  remain.

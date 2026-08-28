@@ -750,6 +750,17 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<ControlledDrugReconciliation> ControlledDrugReconciliations => Set<ControlledDrugReconciliation>();
 
     public DbSet<ControlledDrugDiscrepancy> ControlledDrugDiscrepancies => Set<ControlledDrugDiscrepancy>();
+    public DbSet<CompoundingFormula> CompoundingFormulas => Set<CompoundingFormula>();
+
+    public DbSet<CompoundingFormulaVersion> CompoundingFormulaVersions => Set<CompoundingFormulaVersion>();
+
+    public DbSet<CompoundingFormulaIngredient> CompoundingFormulaIngredients => Set<CompoundingFormulaIngredient>();
+
+    public DbSet<CompoundingOrder> CompoundingOrders => Set<CompoundingOrder>();
+
+    public DbSet<CompoundedPreparation> CompoundedPreparations => Set<CompoundedPreparation>();
+
+    public DbSet<CompoundingIngredientUse> CompoundingIngredientUses => Set<CompoundingIngredientUse>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

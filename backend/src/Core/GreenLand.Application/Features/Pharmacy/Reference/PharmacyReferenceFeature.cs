@@ -60,6 +60,7 @@ public static class PharmacyLookupCatalogs
         "reason-pharmacy-waste",
         "reason-pharmacy-return",
         "reason-controlled-discrepancy",
+        "reason-preparation-rejection",
     };
 
     public static bool IsAllowed(string? catalogCode) =>
@@ -160,5 +161,54 @@ public sealed class SearchPharmacyStaffQueryHandler(IApplicationDbContext dbCont
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<PharmacyStaffMemberDto>>(rows);
+    }
+}
+
+public sealed record PharmacyUnitOfMeasureDto(Guid Id, string Code, string Name, string? NameAr);
+
+/// <summary>
+/// Inventory units of measure, for the quantities a compounding formula is written in (spec §33).
+/// Pharmacy reads them rather than keeping its own list -- an ingredient is consumed from stock, so
+/// the unit has to be the one Inventory holds it in.
+/// </summary>
+public sealed record SearchPharmacyUnitsOfMeasureQuery(string? Search, int Limit = 20)
+    : IQuery<Result<IReadOnlyList<PharmacyUnitOfMeasureDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:medications:read";
+}
+
+public sealed class SearchPharmacyUnitsOfMeasureQueryValidator : AbstractValidator<SearchPharmacyUnitsOfMeasureQuery>
+{
+    public SearchPharmacyUnitsOfMeasureQueryValidator()
+    {
+        RuleFor(x => x.Search).MaximumLength(200);
+        RuleFor(x => x.Limit).InclusiveBetween(1, 50);
+    }
+}
+
+public sealed class SearchPharmacyUnitsOfMeasureQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<SearchPharmacyUnitsOfMeasureQuery, Result<IReadOnlyList<PharmacyUnitOfMeasureDto>>>
+{
+    public async Task<Result<IReadOnlyList<PharmacyUnitOfMeasureDto>>> Handle(
+        SearchPharmacyUnitsOfMeasureQuery request, CancellationToken cancellationToken)
+    {
+        var query = dbContext.UnitsOfMeasure.AsNoTracking().Where(u => u.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLowerInvariant();
+            query = query.Where(u =>
+                u.Code.ToLower().Contains(term)
+                || u.Name.ToLower().Contains(term)
+                || (u.ArabicName != null && u.ArabicName.ToLower().Contains(term)));
+        }
+
+        var rows = await query
+            .OrderBy(u => u.Name)
+            .Take(request.Limit)
+            .Select(u => new PharmacyUnitOfMeasureDto(u.Id, u.Code, u.Name, u.ArabicName))
+            .ToListAsync(cancellationToken);
+
+        return Result.Success<IReadOnlyList<PharmacyUnitOfMeasureDto>>(rows);
     }
 }

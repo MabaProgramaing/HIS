@@ -30,7 +30,16 @@ export type PharmacyLookupCatalog =
   | 'reason-cancellation'
   | 'reason-pharmacy-waste'
   | 'reason-pharmacy-return'
-  | 'reason-controlled-discrepancy';
+  | 'reason-controlled-discrepancy'
+  | 'reason-preparation-rejection';
+
+/** An Inventory unit of measure, for the quantities a compounding formula is written in. */
+export interface PharmacyUnitOfMeasure {
+  id: string;
+  code: string;
+  name: string;
+  nameAr: string | null;
+}
 
 @Injectable({ providedIn: 'root' })
 export class PharmacyReferenceService {
@@ -38,6 +47,13 @@ export class PharmacyReferenceService {
 
   lookup(catalog: PharmacyLookupCatalog, search: string | null = null, limit = 20): Observable<PharmacyLookupItem[]> {
     return this.apiClient.get<PharmacyLookupItem[]>(`/pharmacy/reference/lookup/${catalog}`, {
+      search: search ?? undefined,
+      limit,
+    });
+  }
+
+  unitsOfMeasure(search: string | null = null, limit = 20): Observable<PharmacyUnitOfMeasure[]> {
+    return this.apiClient.get<PharmacyUnitOfMeasure[]>('/pharmacy/reference/units-of-measure', {
       search: search ?? undefined,
       limit,
     });

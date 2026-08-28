@@ -521,7 +521,12 @@ public static class IdentitySeeder
         ("pharmacy:interventions:record", "Record a clinical pharmacy intervention and the prescriber's response."),
         ("pharmacy:controlled:read", "View the controlled-drug register, reconciliations, and discrepancies -- an enhanced-audit read (spec §47)."),
         ("pharmacy:controlled:reconcile", "Record and close a controlled-drug shift or daily count."),
-        ("pharmacy:controlled:investigate", "Own, escalate, and resolve a controlled-drug discrepancy -- deliberately separate from counting, so the counter cannot close their own variance.")
+        ("pharmacy:controlled:investigate", "Own, escalate, and resolve a controlled-drug discrepancy -- deliberately separate from counting, so the counter cannot close their own variance."),
+        ("pharmacy:compounding:read", "View compounding formulas, orders, and preparation records."),
+        ("pharmacy:compounding:author", "Draft and edit compounding formula versions."),
+        ("pharmacy:compounding:publish", "Publish or retire a compounding formula version -- only a published version may be produced from, so this is a governance grant."),
+        ("pharmacy:compounding:prepare", "Request a compounding order and record the preparation, consuming ingredient stock."),
+        ("pharmacy:compounding:release", "Perform the independent final check and release or reject a preparation -- separate from preparing, because a self-check is not a check.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

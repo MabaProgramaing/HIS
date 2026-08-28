@@ -750,6 +750,17 @@ public interface IApplicationDbContext
     DbSet<ControlledDrugReconciliation> ControlledDrugReconciliations { get; }
 
     DbSet<ControlledDrugDiscrepancy> ControlledDrugDiscrepancies { get; }
+    DbSet<CompoundingFormula> CompoundingFormulas { get; }
+
+    DbSet<CompoundingFormulaVersion> CompoundingFormulaVersions { get; }
+
+    DbSet<CompoundingFormulaIngredient> CompoundingFormulaIngredients { get; }
+
+    DbSet<CompoundingOrder> CompoundingOrders { get; }
+
+    DbSet<CompoundedPreparation> CompoundedPreparations { get; }
+
+    DbSet<CompoundingIngredientUse> CompoundingIngredientUses { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Detaches every currently tracked entity. Needed by callers that invoke more than one
