@@ -672,5 +672,11 @@ public interface IApplicationDbContext
 
     DbSet<RecordCorrectionRequest> RecordCorrectionRequests { get; }
 
+    DbSet<DrugInteractionRule> DrugInteractionRules { get; }
+
+    DbSet<AllergyCrossReactivityRule> AllergyCrossReactivityRules { get; }
+
+    DbSet<MedicationDoseRule> MedicationDoseRules { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

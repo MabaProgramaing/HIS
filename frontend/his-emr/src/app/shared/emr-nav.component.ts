@@ -43,6 +43,7 @@ export class EmrNavComponent {
     { label: 'Note Templates', icon: 'pi-book', routerLink: '/note-templates', permission: 'emr:clinical-note-templates:read' },
     { label: 'Order Sets', icon: 'pi-list-check', routerLink: '/order-sets', permission: 'emr:order-sets:manage' },
     { label: 'Reference Data', icon: 'pi-database', routerLink: '/reference-data', permission: 'emr:reference-data:read' },
+    { label: 'Decision Support', icon: 'pi-shield', routerLink: '/decision-support', permission: 'emr:decision-support:read' },
     { label: 'Wards & Beds', icon: 'pi-th-large', routerLink: '/adt-structure', permission: 'emr:adt:manage' },
   ];
 

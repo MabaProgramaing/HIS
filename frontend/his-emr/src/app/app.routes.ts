@@ -71,6 +71,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./handover/handover-board.page').then((m) => m.HandoverBoardPage),
       },
       {
+        path: 'decision-support',
+        loadComponent: () => import('./decision-support/decision-support.page').then((m) => m.DecisionSupportPage),
+      },
+      {
         path: 'record-corrections',
         loadComponent: () => import('./record-corrections/record-corrections.page').then((m) => m.RecordCorrectionsPage),
       },

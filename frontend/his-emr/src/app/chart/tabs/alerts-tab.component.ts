@@ -69,7 +69,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       <his-emr-section heading="Active alerts" [count]="loading() ? null : activeOther().length">
         <p class="alerts-tab__hint">
           Alerts are raised by decision-support rule checks reacting to clinical events — no one creates one by hand.
-          The checks use naive text and duplicate matching and do not replace pharmacist or clinician review.
+          Interaction, cross-reactivity and dose checks evaluate only the rules the pharmacy has loaded under Decision
+          Support; the absence of an alert is not clearance, and none of this replaces pharmacist or clinician review.
         </p>
 
         @if (loading() && alerts().length === 0) {

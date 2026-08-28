@@ -3045,3 +3045,63 @@ $acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
 .corrections-tab__name {
   font-weight: 600;
 }
+
+
+// --- Decision-support knowledge base (spec §61, §62) --------------------------
+
+.decision-support {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.decision-support__header h1 {
+  margin: 0;
+}
+
+// The engine checks only what is loaded here, so the limitation leads the page.
+.decision-support__warning {
+  margin: 0;
+  padding: var(--gl-space-4);
+  border-radius: var(--gl-radius);
+  border-inline-start: 3px solid var(--gl-color-warning);
+  background: color-mix(in srgb, var(--gl-color-warning) 12%, transparent);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  max-width: 80ch;
+}
+
+.decision-support__coverage,
+.decision-support__meta {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.decision-support section form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+}
+
+.decision-support__field {
+  @include forms.field-label;
+}
+
+.decision-support__form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--gl-space-3);
+}
+
+.decision-support__name {
+  font-weight: 600;
+}
+
+.decision-support__actions-col {
+  text-align: end;
+  white-space: nowrap;
+}

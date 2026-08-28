@@ -91,6 +91,8 @@ public static class IdentitySeeder
         ("emr:record-corrections:read", "View requests to correct signed records."),
         ("emr:record-corrections:write", "Request a correction to a signed record."),
         ("emr:record-corrections:review", "Approve or reject record-correction requests."),
+        ("emr:decision-support:read", "View the clinical decision-support rule base."),
+        ("emr:decision-support:manage", "Author and retire clinical decision-support rules."),
         ("emr:patients:read", "View patient demographics and search patients."),
         ("emr:patients:write", "Create and update patient demographics."),
         ("emr:encounters:read", "View clinical encounters."),

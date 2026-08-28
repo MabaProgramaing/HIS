@@ -668,6 +668,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<RecordCorrectionRequest> RecordCorrectionRequests => Set<RecordCorrectionRequest>();
 
+    public DbSet<DrugInteractionRule> DrugInteractionRules => Set<DrugInteractionRule>();
+
+    public DbSet<AllergyCrossReactivityRule> AllergyCrossReactivityRules => Set<AllergyCrossReactivityRule>();
+
+    public DbSet<MedicationDoseRule> MedicationDoseRules => Set<MedicationDoseRule>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
