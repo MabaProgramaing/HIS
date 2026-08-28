@@ -81,6 +81,16 @@ public interface IApplicationDbContext
 
     DbSet<PickingStrategyPolicy> PickingStrategyPolicies { get; }
 
+    DbSet<ProcedureTemplate> ProcedureTemplates { get; }
+
+    DbSet<ProcedureTemplateVersion> ProcedureTemplateVersions { get; }
+
+    DbSet<ProcedureBomLine> ProcedureBomLines { get; }
+
+    DbSet<LogicalKit> LogicalKits { get; }
+
+    DbSet<KitComponent> KitComponents { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

@@ -18,7 +18,7 @@
     "clearFilters": "Clear filters",
     "status": "Status",
     "name": "Name",
-    "arabicName": "Arabic Name",
+    "arabicName": "Arabic name",
     "code": "Code",
     "description": "Description",
     "createdAt": "Created At",
@@ -35,7 +35,8 @@
     "supplier": "Supplier",
     "refresh": "Refresh",
     "notes": "Notes",
-    "created": "Created"
+    "created": "Created",
+    "remove": "Remove"
   },
   "cycleCounts": {
     "form": {
@@ -500,7 +501,8 @@
     "departmentRequisitions": "Department Requisitions",
     "picking": "Picking",
     "stockTransfers": "Stock Transfers",
-    "pickingPolicies": "Picking Policies"
+    "pickingPolicies": "Picking Policies",
+    "procedureTemplates": "Procedure Templates"
   },
   "goodsReceipts": {
     "list": {
@@ -1649,6 +1651,77 @@
       "RecallBlocked": "Blocked by recall",
       "BelowMinimumShelfLife": "Below minimum shelf life",
       "NotAvailableStatus": "Not available stock"
+    }
+  },
+  "procedures": {
+    "subtitle": "The standard material list for each clinical procedure, versioned so past cases stay bound to the protocol that was in force.",
+    "searchPlaceholder": "Search by procedure code or name",
+    "includeInactive": "Include retired templates",
+    "procedureCode": "Procedure code",
+    "department": "Department",
+    "hospitalWide": "Hospital-wide",
+    "currentVersion": "In force",
+    "versions": "Versions",
+    "noPublishedVersion": "No published version",
+    "create": "New template",
+    "createDialogTitle": "New procedure template",
+    "createdToast": "Template created.",
+    "createError": "Could not create the template.",
+    "newVersion": "New version",
+    "newVersionDialogTitle": "Start a new version",
+    "versionHint": "Published versions cannot be edited. Revising a protocol means publishing a new version, which keeps past cases bound to the one they were performed under.",
+    "effectiveDate": "Effective from",
+    "effective": "effective",
+    "changeSummary": "What changed",
+    "versionAddedToast": "Draft version created.",
+    "versionError": "Could not create the version.",
+    "addLine": "Add material",
+    "addLineDialogTitle": "Add a material line",
+    "standardQuantity": "Standard quantity",
+    "range": "Allowed range",
+    "mandatory": "Mandatory",
+    "optional": "Optional",
+    "substitutes": "Substitutes",
+    "kit": "Kit",
+    "noKit": "Not a kit line",
+    "kitHint": "A kit line explodes into its components when demand is calculated, because the components are what is actually stocked.",
+    "noLines": "No materials on this version yet.",
+    "lineAddedToast": "Material added.",
+    "lineRemovedToast": "Material removed.",
+    "lineError": "Could not change the material line.",
+    "publish": "Publish",
+    "publishConfirmTitle": "Publish this version?",
+    "publishConfirmMessage": "It becomes the protocol in force and can no longer be edited.",
+    "publishedToast": "Version published.",
+    "publishError": "Could not publish the version.",
+    "demandHeader": "Material demand",
+    "caseCount": "Number of cases",
+    "calculate": "Calculate",
+    "usingVersion": "Using version",
+    "required": "Required",
+    "onShelf": "On shelf",
+    "eligible": "Usable",
+    "shortage": "Short",
+    "suggestedLot": "Suggested lot",
+    "demandError": "Could not calculate demand.",
+    "mandatoryShortageNotice": "A mandatory material is short. This case cannot be fully covered from this store.",
+    "optionalShortageNotice": "An optional material is short. The case can still go ahead.",
+    "reserve": "Reserve materials",
+    "reservedToast": "Materials reserved.",
+    "reserveError": "Could not reserve the materials.",
+    "emptyTitle": "No procedure templates",
+    "emptySubtitle": "No standard material list has been defined yet.",
+    "notFound": "This template was not found.",
+    "loadError": "Could not load procedure templates.",
+    "versionStatus": {
+      "Draft": "Draft",
+      "Published": "In force",
+      "Superseded": "Superseded"
+    },
+    "substitutePolicy": {
+      "None": "No substitute",
+      "SameCategory": "Same category",
+      "RequiresApproval": "Requires approval"
     }
   }
 }

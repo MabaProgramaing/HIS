@@ -111,6 +111,59 @@ public static class InventorySeeder
         await SeedProcurementHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedDistributionHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedPickingPoliciesAsync(dbContext, cancellationToken);
+        await SeedProcedureTemplatesAsync(dbContext, itemsByCode, cancellationToken);
+    }
+
+    /// <summary>
+    /// Seeds one kit and one published procedure template that uses it, so the demand calculator has
+    /// something real to explode: a template whose lines mix a direct material with a kit line, which
+    /// is the case that makes the exploded view worth looking at.
+    /// </summary>
+    private static async Task SeedProcedureTemplatesAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.ProcedureTemplates.AnyAsync(ct))
+            return;
+
+        var uomsByCode = await dbContext.UnitsOfMeasure.AsNoTracking()
+            .Select(u => new { u.Code, u.Id })
+            .ToDictionaryAsync(u => u.Code, u => u.Id, ct);
+
+        if (!uomsByCode.TryGetValue("EA", out var eachUomId))
+            return;
+
+        // Skip quietly if the item seeder did not create these -- a partial seed is better than a crash.
+        if (!itemsByCode.TryGetValue("ITM-GAUZE", out var gauze)
+            || !itemsByCode.TryGetValue("ITM-SYR-5ML", out var syringe)
+            || !itemsByCode.TryGetValue("ITM-GLOVE-M", out var gloves))
+        {
+            return;
+        }
+
+        var kit = LogicalKit.Create("DRESS-01", "Basic Dressing Pack", "طقم ضماد أساسي");
+        kit.AddComponent(gauze, 4m, eachUomId);
+        kit.AddComponent(gloves, 2m, eachUomId);
+
+        dbContext.LogicalKits.Add(kit);
+        await dbContext.SaveChangesAsync(ct);
+
+        var template = ProcedureTemplate.Create(
+            "WOUND-CARE", "Routine Wound Care", "العناية الروتينية بالجروح",
+            notes: "Seeded example protocol.");
+
+        var version = template.AddVersion(
+            DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-6), "Initial seeded protocol.");
+
+        // A direct material plus a kit line: the mix is what makes the exploded demand view useful.
+        version.AddLine(syringe, 1m, eachUomId);
+        version.AddLine(gauze, 2m, eachUomId, logicalKitId: kit.Id);
+
+        template.PublishVersion(version.VersionNumber);
+
+        dbContext.ProcedureTemplates.Add(template);
+        await dbContext.SaveChangesAsync(ct);
     }
 
     /// <summary>

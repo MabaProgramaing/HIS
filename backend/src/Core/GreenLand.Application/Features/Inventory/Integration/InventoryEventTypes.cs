@@ -25,6 +25,8 @@ public static class InventoryEventTypes
     public const string StockIssuedToDepartment = "Inventory.Stock.IssuedToDepartment.v1";
     public const string TransferDiscrepancyDetected = "Inventory.StockTransfer.DiscrepancyDetected.v1";
     public const string MinimumShelfLifeViolationDetected = "Inventory.Stock.MinimumShelfLifeViolation.v1";
+    public const string ProcedureMaterialDemandCalculated = "Inventory.Procedure.MaterialDemandCalculated.v1";
+    public const string ProcedureMaterialsReserved = "Inventory.Procedure.MaterialsReserved.v1";
     public const string StockIssued = "Inventory.Stock.Issued.v1";
     public const string StockTransferred = "Inventory.Stock.Transferred.v1";
     public const string StockLowDetected = "Inventory.Stock.LowDetected.v1";

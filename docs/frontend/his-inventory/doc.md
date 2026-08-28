@@ -1,6 +1,58 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 59: configurable picking strategy)_
+_Last updated: 2026-08-28 (Phase 60: procedure templates, kits, demand calculation)_
+
+- **P60 (2026-08-28): ProcedureTemplate / medical BOM + kits + demand calculation (spec §10.1, §10.3,
+  §11.1).** Opens SPEC PHASE 4 (Clinical Consumption).
+
+  **`ProcedureTemplate`** is the standard material list for a clinical procedure. Inventory does not
+  own procedures — `ProcedureCode` is a plain string referencing the EMR/OR catalogue, so this module
+  never depends on that schema (spec §3.3). **Versioning is the point of the aggregate:** published
+  versions are immutable, and `VersionInForceOn(date)` resolves the protocol that was actually in force
+  then. A case performed in March must keep resolving to the March protocol — for audit, cost analysis,
+  and answering "what should have been used" about a case months later. Publishing supersedes the
+  previous version; editing a published one is refused outright, since history is only intact if the
+  definition cannot change underneath it. Only one draft at a time, or "the next version" is ambiguous.
+
+  **`LogicalKit`** is issued as one line but stocked as components. The word *logical* is load-bearing:
+  the kit itself is never stocked, so a kit line explodes into components at demand and issue time and
+  each component keeps its own lot traceability. A kit stocked as a single SKU would lose exactly that,
+  which is unacceptable for anything implanted or expiring.
+
+  **`CalculateProcedureMaterialDemand`** explodes kits, sums the same item arriving from several
+  sources, and multiplies by case count. It reports availability **twice on purpose**:
+  `AvailableQuantity` is everything on the shelf, `EligibleQuantity` is what P59's picking service
+  would actually release once expiry, recall, quarantine and shelf-life rules apply. Shortage is
+  measured against the eligible figure — a store holding fifty expired gauze pads is short, and a
+  demand view that said otherwise would be worse than no view. Mandatory and optional shortages are
+  distinguished, because only the former stops the case.
+
+  **`ReserveProcedureMaterials`** verifies every line before holding any of them: a partially-reserved
+  theatre case is worse than none, since the surgeon believes the stock is held when only part of it
+  is. Optional components are skipped by default — reserving what the case may not use creates phantom
+  shortages elsewhere.
+
+  **Events:** `ProcedureMaterialDemandCalculated` and `ProcedureMaterialsReserved`, the latter raised
+  from the aggregate so it dispatches inside the same transaction as the holds themselves. **Migration**
+  `AddProcedureTemplatesAndKits`: five new tables, purely additive.
+  **Permissions:** `inventory:procedure-templates:read|write|publish` — publishing is separate from
+  editing, because drafting a revised protocol and putting it into clinical use are different decisions.
+  **Frontend:** template list, detail with a version editor (add/remove lines on drafts only, publish
+  action) and an inline demand calculator showing required vs on-shelf vs usable vs short per item with
+  kit provenance tagged; nav entry, En/Ar keys. **Seed data:** a dressing-pack kit and a published
+  wound-care protocol that mixes a direct material with a kit line — the case that makes the exploded
+  view worth looking at. **Tests:** 20 domain (version numbering, single-draft rule, publish
+  supersedes, immutability of published versions, min/max validation, date-based version resolution,
+  drafts excluded from "in force", kit component rules) + 11 application (multiplier arithmetic, kit
+  explosion, same-item summing across sources, shortage against eligible not on-shelf, expired stock
+  counted on-shelf but not eligible, optional shortage not flagged as mandatory, date-bound version
+  selection, no-published-version rejection, reserve-all-or-nothing, optional lines skipped). Full
+  backend suite 1118 domain + 1155 application green. Frontend build, lint, and 7 tests (incl. i18n
+  parity) green.
+
+  _`AddDomainEvent` is protected on `AuditableEntity`, so the reservation event is raised through a
+  named method on `ProcedureTemplate` rather than from the handler. That is the right shape anyway —
+  an announcement that outlived a rolled-back hold would be worse than none._
 
 - **P59 (2026-08-28): FEFO / FIFO / specific-lot picking strategy, configurable (spec §17.1, §18.2).**
   P58 shipped a hard-coded FEFO helper inside the picking feature; this replaces it with a policy-driven

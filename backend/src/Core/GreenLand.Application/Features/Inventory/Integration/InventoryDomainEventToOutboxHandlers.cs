@@ -426,6 +426,28 @@ public sealed class MinimumShelfLifeViolationToOutboxHandler(
     }
 }
 
+public sealed class ProcedureMaterialsReservedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ProcedureMaterialsReservedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ProcedureMaterialsReservedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ProcedureMaterialsReserved, "ProcedureTemplate", e.ProcedureTemplateId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["procedureCode"] = e.ProcedureCode,
+                    ["procedureReferenceId"] = e.ProcedureReferenceId?.ToString() ?? string.Empty,
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["reservedLineCount"] = e.ReservedLineCount.ToString(CultureInfo.InvariantCulture),
+                    ["totalReservedQuantity"] = e.TotalReservedQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
 public sealed class StockIssuedToOutboxHandler(
     IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
     : INotificationHandler<DomainEventNotification<StockIssuedDomainEvent>>

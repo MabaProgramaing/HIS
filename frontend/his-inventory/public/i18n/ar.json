@@ -35,7 +35,8 @@
     "supplier": "المورّد",
     "refresh": "تحديث",
     "notes": "ملاحظات",
-    "created": "أُنشئ في"
+    "created": "أُنشئ في",
+    "remove": "حذف"
   },
   "cycleCounts": {
     "form": {
@@ -500,7 +501,8 @@
     "departmentRequisitions": "طلبات الأقسام",
     "picking": "التجهيز",
     "stockTransfers": "تحويلات المخزون",
-    "pickingPolicies": "سياسات التجهيز"
+    "pickingPolicies": "سياسات التجهيز",
+    "procedureTemplates": "قوالب الإجراءات"
   },
   "goodsReceipts": {
     "list": {
@@ -1649,6 +1651,77 @@
       "RecallBlocked": "موقوف باستدعاء",
       "BelowMinimumShelfLife": "دون الحد الأدنى للصلاحية",
       "NotAvailableStatus": "مخزون غير متاح"
+    }
+  },
+  "procedures": {
+    "subtitle": "قائمة المواد القياسية لكل إجراء سريري، بإصدارات تُبقي الحالات السابقة مرتبطة بالبروتوكول الذي كان سارياً.",
+    "searchPlaceholder": "ابحث برمز الإجراء أو الاسم",
+    "includeInactive": "تضمين القوالب المتقاعدة",
+    "procedureCode": "رمز الإجراء",
+    "department": "القسم",
+    "hospitalWide": "على مستوى المستشفى",
+    "currentVersion": "الساري",
+    "versions": "الإصدارات",
+    "noPublishedVersion": "لا يوجد إصدار منشور",
+    "create": "قالب جديد",
+    "createDialogTitle": "قالب إجراء جديد",
+    "createdToast": "تم إنشاء القالب.",
+    "createError": "تعذر إنشاء القالب.",
+    "newVersion": "إصدار جديد",
+    "newVersionDialogTitle": "بدء إصدار جديد",
+    "versionHint": "لا يمكن تعديل الإصدارات المنشورة. تعديل البروتوكول يعني نشر إصدار جديد، مما يُبقي الحالات السابقة مرتبطة بما أُجريت تحته.",
+    "effectiveDate": "ساري من",
+    "effective": "ساري من",
+    "changeSummary": "ما الذي تغيّر",
+    "versionAddedToast": "تم إنشاء مسودة الإصدار.",
+    "versionError": "تعذر إنشاء الإصدار.",
+    "addLine": "إضافة مادة",
+    "addLineDialogTitle": "إضافة بند مادة",
+    "standardQuantity": "الكمية القياسية",
+    "range": "المدى المسموح",
+    "mandatory": "إلزامي",
+    "optional": "اختياري",
+    "substitutes": "البدائل",
+    "kit": "الطقم",
+    "noKit": "ليس بند طقم",
+    "kitHint": "بند الطقم يتفكك إلى مكوناته عند حساب الطلب، لأن المكونات هي ما يُخزَّن فعلياً.",
+    "noLines": "لا توجد مواد في هذا الإصدار بعد.",
+    "lineAddedToast": "تمت إضافة المادة.",
+    "lineRemovedToast": "تم حذف المادة.",
+    "lineError": "تعذر تعديل بند المادة.",
+    "publish": "نشر",
+    "publishConfirmTitle": "نشر هذا الإصدار؟",
+    "publishConfirmMessage": "سيصبح البروتوكول الساري ولن يمكن تعديله بعدها.",
+    "publishedToast": "تم نشر الإصدار.",
+    "publishError": "تعذر نشر الإصدار.",
+    "demandHeader": "الطلب على المواد",
+    "caseCount": "عدد الحالات",
+    "calculate": "احتساب",
+    "usingVersion": "باستخدام الإصدار",
+    "required": "المطلوب",
+    "onShelf": "على الرف",
+    "eligible": "القابل للاستخدام",
+    "shortage": "النقص",
+    "suggestedLot": "الدفعة المقترحة",
+    "demandError": "تعذر احتساب الطلب.",
+    "mandatoryShortageNotice": "توجد مادة إلزامية ناقصة. لا يمكن تغطية هذه الحالة بالكامل من هذا المستودع.",
+    "optionalShortageNotice": "توجد مادة اختيارية ناقصة. يمكن إجراء الحالة رغم ذلك.",
+    "reserve": "حجز المواد",
+    "reservedToast": "تم حجز المواد.",
+    "reserveError": "تعذر حجز المواد.",
+    "emptyTitle": "لا توجد قوالب إجراءات",
+    "emptySubtitle": "لم تُعرَّف أي قائمة مواد قياسية بعد.",
+    "notFound": "لم يُعثر على القالب.",
+    "loadError": "تعذر تحميل قوالب الإجراءات.",
+    "versionStatus": {
+      "Draft": "مسودة",
+      "Published": "ساري",
+      "Superseded": "مُستبدل"
+    },
+    "substitutePolicy": {
+      "None": "لا بديل",
+      "SameCategory": "نفس الفئة",
+      "RequiresApproval": "يتطلب موافقة"
     }
   }
 }
