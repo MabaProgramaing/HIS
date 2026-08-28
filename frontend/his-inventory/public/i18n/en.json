@@ -506,7 +506,8 @@
     "consumptionReport": "Consumption",
     "traceExplorer": "Trace Explorer",
     "returns": "Returns",
-    "disposals": "Disposals"
+    "disposals": "Disposals",
+    "recalls": "Recalls"
   },
   "goodsReceipts": {
     "list": {
@@ -1920,6 +1921,67 @@
       "Damaged": "Damaged",
       "Expired": "Expired",
       "RecallHold": "Recall hold"
+    }
+  },
+  "recalls": {
+    "subtitle": "Recalled batches: what is still on the shelf, and who already received it.",
+    "create": "Record notice",
+    "createDialogTitle": "Record a recall notice",
+    "createHint": "Recording the notice blocks nothing. Activating it flags the batches and pulls the remaining stock off the shelf.",
+    "searchPlaceholder": "Search by recall number or external reference",
+    "allStatuses": "All statuses",
+    "allClassifications": "All classifications",
+    "source": "Issued by",
+    "classification": "Classification",
+    "externalReference": "External reference",
+    "noticeText": "Notice text",
+    "blocked": "Blocked",
+    "activate": "Activate",
+    "close": "Close",
+    "withdraw": "Withdraw",
+    "impact": "Impact",
+    "impactDialogTitle": "Recall impact",
+    "impactHint": "Blocking stock protects the shelf. It does nothing for patients who already received the batch — those are listed below and have to be followed up clinically.",
+    "blockedLots": "Blocked batches",
+    "affectedPatients": "Patients who received this batch",
+    "noAffectedPatients": "No recorded patient consumption from these batches.",
+    "patientId": "Patient id",
+    "lotNumber": "Batch",
+    "consumedAt": "Administered",
+    "activateConfirmTitle": "Activate this recall?",
+    "activateConfirmMessage": "The affected batches will be flagged unissuable and their remaining stock moved to recall hold across every warehouse.",
+    "closeConfirmTitle": "Close this recall?",
+    "closeConfirmMessage": "Closing records that every affected unit was accounted for. It does not release the held stock.",
+    "withdrawConfirmTitle": "Withdraw this recall?",
+    "withdrawConfirmMessage": "The batches will be unflagged and the held stock returned to available.",
+    "createdToast": "Recall notice recorded.",
+    "activatedToast": "Recall activated and the affected stock blocked.",
+    "closedToast": "Recall closed.",
+    "withdrawnToast": "Recall withdrawn and the stock released.",
+    "createError": "The recall notice could not be recorded.",
+    "activateError": "The recall could not be activated.",
+    "closeError": "The recall could not be closed.",
+    "withdrawError": "The recall could not be withdrawn.",
+    "impactError": "The impact report could not be loaded.",
+    "loadError": "Recalls could not be loaded.",
+    "emptyTitle": "No recalls",
+    "emptySubtitle": "Recall notices from manufacturers, suppliers, or regulators will appear here.",
+    "sourceValue": {
+      "Manufacturer": "Manufacturer",
+      "Supplier": "Supplier",
+      "RegulatoryAuthority": "Regulatory authority",
+      "Internal": "Internal"
+    },
+    "classificationValue": {
+      "ClassI": "Class I — serious harm possible",
+      "ClassII": "Class II — temporary harm possible",
+      "ClassIII": "Class III — harm unlikely"
+    },
+    "statusValue": {
+      "Draft": "Draft",
+      "Active": "Active",
+      "Closed": "Closed",
+      "Cancelled": "Withdrawn"
     }
   }
 }

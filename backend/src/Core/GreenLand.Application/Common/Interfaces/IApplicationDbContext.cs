@@ -96,6 +96,10 @@ public interface IApplicationDbContext
     DbSet<ReturnTransaction> ReturnTransactions { get; }
     DbSet<DisposalRequest> DisposalRequests { get; }
 
+    DbSet<ProductRecall> ProductRecalls { get; }
+
+    DbSet<ProductRecallLot> ProductRecallLots { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

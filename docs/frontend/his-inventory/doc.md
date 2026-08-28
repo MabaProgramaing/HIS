@@ -1,6 +1,45 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 63: waste and disposal)_
+_Last updated: 2026-08-28 (Phase 64: recall management)_
+
+- **P64 (2026-08-28): `ProductRecall` — blocking the shelf and finding the patients (spec §21.3, §29).**
+
+  Most of the recall machinery was already here and **unreachable**: `StockLot.IsRecallBlocked`, the
+  `RecallBlockOut` / `RecallReleaseIn` ledger types, and refusal checks in picking, lot suggestion and
+  patient consumption. Nothing set the flag — only tests called `BlockForRecall()`. This phase supplies
+  the document that drives all of it, rather than adding a parallel mechanism beside it.
+
+  **A recall asks two questions and only one is about stock.** *What is still on the shelf* is answered
+  by activation: every affected lot is flagged, and each warehouse holding it moves its available
+  quantity into `RecallHold` through a paired `RecallBlockOut` / `StatusChangeIn`. The flag alone would
+  not do — it stops new issues, but the balance would still read as available to anyone looking at the
+  numbers instead of the flag. *Which patients already received it* is answered by
+  `GET /recalls/{id}/impact`, read from the consumption records — and no amount of stock blocking helps
+  a patient dosed last week, which is why that is a first-class endpoint rather than a footnote. It
+  returns **identifiers only**, never clinical content (spec §41), and excludes consumption that names
+  no patient, because an unattributable row cannot be followed up.
+
+  **A batch with nothing left on the shelf is still recorded, with zero blocked.** That is not a no-op:
+  it is the case where the whole batch already reached patients, which is exactly what the impact
+  report exists to surface.
+
+  **Withdrawal is real, closure is not release.** Manufacturers retract notices, and recalled stock is
+  *held*, never destroyed — so cancelling an active recall unflags the lots and returns the stock to
+  available. Closing does the opposite: it records that every affected unit was accounted for and
+  deliberately leaves the stock held. Destroying it is a `DisposalRequest`, with its own approval.
+
+  Naming lot ids on activation scopes the recall to the batches a notice identifies; omitting them
+  catches every lot of the item, which is the right reading of a notice that names no batch.
+
+  Backend: `ProductRecall` + `ProductRecallLot`, three domain events, EF configuration,
+  `ProductRecallFeature` (create / activate / close / cancel / get / list / impact), `RecallsController`,
+  three outbox translators, the additive `AddProductRecall` migration, and 13 application tests.
+  Frontend: `/recalls` list with status and classification filters and an impact dialog showing blocked
+  batches beside affected patients. Seeded with one active Class II recall against a real lot.
+
+  One EF trap worth recording: adding a child into the aggregate's field-backed collection leaves EF
+  tracking it as `Modified`, so `SaveChanges` UPDATEs a row that was never inserted. The new lot is
+  registered through its DbSet as well.
 
 - **P63 (2026-08-28): `DisposalRequest` — destroying stock, gated on approval (spec §21.2, §34).**
 

@@ -506,7 +506,8 @@
     "consumptionReport": "الاستهلاك",
     "traceExplorer": "متتبع التسلسل",
     "returns": "المرتجعات",
-    "disposals": "الإتلاف"
+    "disposals": "الإتلاف",
+    "recalls": "عمليات السحب"
   },
   "goodsReceipts": {
     "list": {
@@ -1920,6 +1921,67 @@
       "Damaged": "تالف",
       "Expired": "منتهي الصلاحية",
       "RecallHold": "محجوز للسحب"
+    }
+  },
+  "recalls": {
+    "subtitle": "الدفعات المسحوبة: ما تبقّى على الرف، ومن تلقّاها بالفعل.",
+    "create": "تسجيل إشعار",
+    "createDialogTitle": "تسجيل إشعار سحب",
+    "createHint": "تسجيل الإشعار لا يحجب شيئاً. التفعيل هو ما يعلّم الدفعات ويسحب المخزون المتبقي من الرف.",
+    "searchPlaceholder": "البحث برقم السحب أو المرجع الخارجي",
+    "allStatuses": "كل الحالات",
+    "allClassifications": "كل التصنيفات",
+    "source": "جهة الإصدار",
+    "classification": "التصنيف",
+    "externalReference": "المرجع الخارجي",
+    "noticeText": "نص الإشعار",
+    "blocked": "المحجوب",
+    "activate": "تفعيل",
+    "close": "إغلاق",
+    "withdraw": "سحب الإشعار",
+    "impact": "الأثر",
+    "impactDialogTitle": "أثر السحب",
+    "impactHint": "حجب المخزون يحمي الرف، ولا يفيد المرضى الذين تلقّوا الدفعة بالفعل. هؤلاء مدرجون أدناه ويجب متابعتهم سريرياً.",
+    "blockedLots": "الدفعات المحجوبة",
+    "affectedPatients": "المرضى الذين تلقّوا هذه الدفعة",
+    "noAffectedPatients": "لا يوجد استهلاك مسجّل لمريض من هذه الدفعات.",
+    "patientId": "معرّف المريض",
+    "lotNumber": "الدفعة",
+    "consumedAt": "تاريخ الإعطاء",
+    "activateConfirmTitle": "تفعيل هذا السحب؟",
+    "activateConfirmMessage": "سيتم تعليم الدفعات المتأثرة كغير قابلة للصرف ونقل مخزونها المتبقي إلى حجز السحب في كل المستودعات.",
+    "closeConfirmTitle": "إغلاق هذا السحب؟",
+    "closeConfirmMessage": "الإغلاق يوثّق أن كل وحدة متأثرة تمت تسويتها، ولا يفرج عن المخزون المحجوز.",
+    "withdrawConfirmTitle": "سحب هذا الإشعار؟",
+    "withdrawConfirmMessage": "سيُلغى تعليم الدفعات ويعود المخزون المحجوز إلى المتاح.",
+    "createdToast": "تم تسجيل إشعار السحب.",
+    "activatedToast": "تم تفعيل السحب وحجب المخزون المتأثر.",
+    "closedToast": "تم إغلاق السحب.",
+    "withdrawnToast": "تم سحب الإشعار والإفراج عن المخزون.",
+    "createError": "تعذر تسجيل إشعار السحب.",
+    "activateError": "تعذر تفعيل السحب.",
+    "closeError": "تعذر إغلاق السحب.",
+    "withdrawError": "تعذر سحب الإشعار.",
+    "impactError": "تعذر تحميل تقرير الأثر.",
+    "loadError": "تعذر تحميل عمليات السحب.",
+    "emptyTitle": "لا توجد عمليات سحب",
+    "emptySubtitle": "ستظهر هنا إشعارات السحب من المصنّعين أو الموردين أو الجهات التنظيمية.",
+    "sourceValue": {
+      "Manufacturer": "الشركة المصنّعة",
+      "Supplier": "المورد",
+      "RegulatoryAuthority": "جهة تنظيمية",
+      "Internal": "داخلي"
+    },
+    "classificationValue": {
+      "ClassI": "الفئة الأولى — احتمال ضرر جسيم",
+      "ClassII": "الفئة الثانية — احتمال ضرر مؤقت",
+      "ClassIII": "الفئة الثالثة — الضرر مستبعد"
+    },
+    "statusValue": {
+      "Draft": "مسودة",
+      "Active": "نشط",
+      "Closed": "مغلق",
+      "Cancelled": "مسحوب"
     }
   }
 }

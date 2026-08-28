@@ -100,6 +100,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<ReturnTransaction> ReturnTransactions => Set<ReturnTransaction>();
     public DbSet<DisposalRequest> DisposalRequests => Set<DisposalRequest>();
 
+    public DbSet<ProductRecall> ProductRecalls => Set<ProductRecall>();
+
+    public DbSet<ProductRecallLot> ProductRecallLots => Set<ProductRecallLot>();
+
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
 
     public DbSet<WarehouseTransfer> WarehouseTransfers => Set<WarehouseTransfer>();

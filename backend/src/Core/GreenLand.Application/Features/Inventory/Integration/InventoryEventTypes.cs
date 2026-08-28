@@ -34,6 +34,13 @@ public static class InventoryEventTypes
 
     /// <summary>Irreversible: the goods are gone. Finance write-off and waste reporting consume this.</summary>
     public const string StockDisposed = "Inventory.Stock.Disposed.v1";
+
+    /// <summary>The event clinical systems act on: a batch is recalled, and patients may have had it.</summary>
+    public const string ProductRecallActivated = "Inventory.Recall.Activated.v1";
+
+    public const string ProductRecallClosed = "Inventory.Recall.Closed.v1";
+
+    public const string ProductRecallCancelled = "Inventory.Recall.Cancelled.v1";
     public const string StockIssued = "Inventory.Stock.Issued.v1";
     public const string StockTransferred = "Inventory.Stock.Transferred.v1";
     public const string StockLowDetected = "Inventory.Stock.LowDetected.v1";

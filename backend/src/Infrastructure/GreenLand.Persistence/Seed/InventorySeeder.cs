@@ -115,6 +115,7 @@ public static class InventorySeeder
         await SeedProcedureTemplatesAsync(dbContext, itemsByCode, cancellationToken);
         await SeedReturnsAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedDisposalsAsync(dbContext, warehousesByCode, cancellationToken);
+        await SeedRecallAsync(dbContext, warehousesByCode, cancellationToken);
     }
 
     /// <summary>
@@ -166,6 +167,84 @@ public static class InventorySeeder
         template.PublishVersion(version.VersionNumber);
 
         dbContext.ProcedureTemplates.Add(template);
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds one active Class II recall against a real lot, so the recall screens open with both halves
+    /// of the problem visible: stock pulled off the shelf into RecallHold, and — where that lot already
+    /// reached a patient — a row in the impact report that no stock movement can undo.
+    /// </summary>
+    private static async Task SeedRecallAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.ProductRecalls.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("MAIN", out var mainWarehouseId))
+            return;
+
+        var holding = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.WarehouseId == mainWarehouseId
+                        && b.StockStatus == StockStatus.Available
+                        && b.StockLotId != null
+                        && b.QuantityOnHand >= 5)
+            .Select(b => new { b.ItemId, StockLotId = b.StockLotId!.Value, b.LocationId, b.QuantityOnHand })
+            .FirstOrDefaultAsync(ct);
+
+        if (holding is null)
+            return;
+
+        var lot = await dbContext.StockLots.FirstOrDefaultAsync(l => l.Id == holding.StockLotId, ct);
+        if (lot is null)
+            return;
+
+        var recall = ProductRecall.Create(
+            id => $"SEED-RCL-{id.ToString()[^8..]}",
+            holding.ItemId,
+            RecallSource.Manufacturer,
+            RecallClassification.ClassII,
+            "Manufacturer reported a packaging integrity defect affecting this batch.",
+            DateTimeOffset.UtcNow.AddDays(-4),
+            externalReference: "SEED-MFR-2026-0042",
+            noticeText: "Batch withdrawn pending investigation. Quarantine all remaining units and identify recipients.");
+
+        recall.Activate(null, DateTimeOffset.UtcNow.AddDays(-4));
+        lot.BlockForRecall();
+
+        var blockOut = InventoryTransaction.Create(
+            InventoryTransactionType.RecallBlockOut,
+            holding.ItemId, mainWarehouseId, holding.QuantityOnHand,
+            locationId: holding.LocationId,
+            referenceNumber: recall.Number,
+            reasonCode: "RECALL_BLOCK",
+            lotNumber: lot.LotNumber,
+            stockLotId: lot.Id,
+            stockStatus: StockStatus.Available);
+
+        var holdIn = InventoryTransaction.Create(
+            InventoryTransactionType.StatusChangeIn,
+            holding.ItemId, mainWarehouseId, holding.QuantityOnHand,
+            locationId: holding.LocationId,
+            referenceNumber: recall.Number,
+            reasonCode: "RECALL_BLOCK",
+            lotNumber: lot.LotNumber,
+            stockLotId: lot.Id,
+            stockStatus: StockStatus.RecallHold);
+
+        foreach (var transaction in new[] { blockOut, holdIn })
+        {
+            dbContext.InventoryTransactions.Add(transaction);
+            await StockBalanceProjector.ApplyAsync(dbContext, transaction, ct);
+        }
+
+        var affected = recall.RecordAffectedLot(lot.Id, lot.LotNumber, holding.QuantityOnHand);
+
+        dbContext.ProductRecalls.Add(recall);
+        dbContext.ProductRecallLots.Add(affected);
+
         await dbContext.SaveChangesAsync(ct);
     }
 

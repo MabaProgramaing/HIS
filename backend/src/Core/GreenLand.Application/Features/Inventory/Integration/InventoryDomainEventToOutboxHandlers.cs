@@ -657,3 +657,67 @@ public sealed class StockDisposedToOutboxHandler(
             cancellationToken);
     }
 }
+
+
+public sealed class ProductRecallActivatedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ProductRecallActivatedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ProductRecallActivatedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ProductRecallActivated, "ProductRecall", e.ProductRecallId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["source"] = e.Source,
+                    ["classification"] = e.Classification,
+                    ["reason"] = e.Reason,
+                    ["activatedAt"] = e.ActivatedAt.ToString("O", CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class ProductRecallClosedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ProductRecallClosedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ProductRecallClosedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ProductRecallClosed, "ProductRecall", e.ProductRecallId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["totalQuantityBlocked"] = e.TotalQuantityBlocked.ToString(CultureInfo.InvariantCulture),
+                    ["closedAt"] = e.ClosedAt.ToString("O", CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class ProductRecallCancelledToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ProductRecallCancelledDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ProductRecallCancelledDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ProductRecallCancelled, "ProductRecall", e.ProductRecallId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["itemId"] = e.ItemId.ToString(),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
