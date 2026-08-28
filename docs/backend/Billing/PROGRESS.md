@@ -61,7 +61,7 @@ Confirmed by direct codebase inventory:
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; no Treasury/Cash Forecasting or one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
-| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely (Write-Off only; Sale/Revaluation/Impairment/Transfer/Split/Merge not built) |
+| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value (Revaluation/Impairment/Transfer/Split/Merge still not built) |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet won't balance, Cash Flow's `BeginningCash` stays zero, and Statement of Changes in Equity shows Net Income as explicitly unclosed until Period-End Closing/Opening Balances (§116-119, §5) exist; Retained Earnings and all of §68-77's broader Reporting Engine not started |
@@ -1614,6 +1614,52 @@ touch Inventory's own write path while it's owned by another actively-developed 
 methods, Asset Sale/Revaluation/Impairment/Transfer/Split/Merge disposal types (only Write-Off),
 and Asset Categories/Depreciation Schedules as their own entities (spec §36 mentions both; this
 slice tracks everything directly on `FixedAsset` since nothing yet needs the extra indirection).
+
+## Vertical slice done end-to-end: Fixed Assets (Sale)
+
+Picked up the very first item that Fixed Assets' own "Not part of this slice" note above still had
+open: Sale, the second of §37's six disposal types (Write-Off already built; Revaluation/Impairment/
+Transfer/Split/Merge remain documented follow-ups). A brand-new `SellFixedAssetCommand` alongside
+the existing `DisposeFixedAssetCommand` -- no new domain entity, no new domain method (reuses
+`FixedAsset.MarkDisposed()`, since a sale ends in the same terminal Disposed status a write-off
+does), no migration.
+
+- **Real proceeds plus a gain-or-loss plug, not just a write-off** -- Dispose only ever debits a
+  loss (the whole remaining net book value, since nothing was received for it); Sell can go either
+  way. `gainOrLoss = SaleProceeds - NetBookValue`: positive credits the caller-chosen
+  `GainOrLossAccountId` (a gain), negative debits the same account (a loss), and exactly zero omits
+  the line entirely -- one account serves both directions rather than requiring two separate Gain/
+  Loss accounts, the simplest version that's still real double-entry. Proven algebraically and by
+  test that every branch still balances Dr = Cr: `SaleProceeds + AccumulatedDepreciation` always
+  nets to `AcquisitionCost` plus whichever side the gain/loss plug lands on.
+- **Extends, doesn't touch, Dispose** -- `DisposeFixedAssetCommand`/`Handler` are completely
+  untouched; Sell is a sibling command in its own `SellFixedAsset/` folder, reusing the exact same
+  guard-clause shape (active-asset check, active-posting-account checks, open-fiscal-period check,
+  `accumulatedDepreciation` summed from `DepreciationEntries`) with its own `FixedAssetSale` journal
+  entry `sourceType` to keep the two disposal paths distinguishable in the ledger.
+- **Verified for real**: `dotnet build` clean (0 new warnings, 0 new errors). `dotnet test` clean --
+  Domain unchanged at 1023/1023 (no new domain code), Application 1073/1073 (5 new
+  `FixedAssetSaleLifecycleTests`: proceeds-above-NBV posts a credit gain, proceeds-below-NBV posts a
+  debit loss, proceeds-exactly-at-NBV omits the gain/loss line and drops to exactly 3 JE lines,
+  re-selling an already-disposed asset is blocked, an inactive proceeds account is rejected) --
+  every test also asserts the JE's own debit/credit sums match exactly. No migration needed;
+  `has-pending-model-changes` confirmed clean. `nx run his-billing:build:production` clean --
+  extends the existing `fixed-assets` route (no restart needed, only the backend was restarted for
+  the new endpoint), adding Proceeds/Gain-or-Loss account selectors to the existing toolbar and a
+  new "Sell Asset" form card mirroring the existing "Add Commission Rule"-style scoped-to-selection
+  card pattern. Live end-to-end against the running API: created a real `6910 Gain/Loss on Disposal
+  of Assets` account, registered a real asset (12000 cost, 12-month life), ran one depreciation
+  period (NBV down to 11000), sold it for 13000 -- confirmed the exact JE (Dr Cash 13000, Dr
+  Accumulated Depreciation 1000, Cr Equipment 12000, Cr Gain/Loss 2000, balanced 14000/14000) and the
+  asset flipping to Disposed -- then reversed the JE via the existing `JournalEntriesController`
+  reverse endpoint as cleanup, confirming the 6910 account net back to zero on the Trial Balance
+  afterward. Confirmed the new Proceeds Account / Gain-or-Loss Account toolbar selectors and updated
+  page copy rendering correctly in a real browser session at `localhost:8090/billing/fixed-assets`.
+
+**Not** part of this slice: Declining/Double-Declining Balance and Units of Production depreciation
+methods, Revaluation/Impairment/Transfer/Split/Merge (the four remaining §37 disposal/adjustment
+types), and Asset Categories/Depreciation Schedules as their own entities -- unchanged from the
+original slice's own note.
 
 ## Vertical slice done end-to-end: Budget (Planning + Budget vs Actual)
 
@@ -3226,3 +3272,35 @@ closes every other item spec §19 lists.
   remaining two gaps (one-to-many bank matching, Treasury/Cash Forecasting), Purchasing (still Not
   Started), Fixed Assets'/Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once
   ownership is resolved with the team.
+
+### 2026-08-28 (continued a further time still)
+- Weighed the three real remaining candidates before picking: Cash/Bank's one-to-many bank matching
+  (extends existing 1:1 matching, real design risk to already-tested behavior), Purchasing (checked
+  spec §20-21 directly -- a full Requisition -> RFQ -> Quotation -> PO -> 3-Way-Match pipeline whose
+  Goods Receipt step needs Inventory's stock-on-hand write path, the exact thing this session keeps
+  deferring), and Fixed Assets' own Sale/Revaluation/Impairment/Transfer/Split/Merge disposal types
+  (self-contained, GL-posting on one existing aggregate, no Inventory). Took Fixed Asset Sale --
+  smallest blast radius of the three, and the natural first pick among Fixed Assets' own six
+  remaining disposal types since it's the next most-used one after Write-Off in practice.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets
+  (Sale)" above): a new `SellFixedAssetCommand`/Handler/Validator sitting alongside the untouched
+  existing `DisposeFixedAssetCommand`, a Dr/Cr gain-or-loss plug against net book value (one account
+  serves both a gain and a loss depending on the sign), a new `/fixed-assets/{id}/sell` endpoint,
+  Application test coverage proving every branch (gain/loss/exact-match) still balances, and a new
+  Sell Asset form plus Proceeds/Gain-or-Loss account selectors added to the existing Fixed Assets
+  page. No new domain method, no migration -- reuses `FixedAsset.MarkDisposed()` and the existing
+  `billing:fixed-assets:write` permission.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain unchanged 1023/1023, Application
+  1073/1073 -- 5 new). `has-pending-model-changes` confirmed clean (no schema change).
+  `nx run his-billing:build:production` clean; only the backend needed restarting (existing route,
+  no new page). Live end-to-end against the running API: registered a real asset, depreciated it
+  once (NBV 11000), sold it for 13000, confirmed the exact JE (Dr Cash 13000, Dr Accumulated
+  Depreciation 1000, Cr Equipment 12000, Cr Gain/Loss 2000, balanced 14000/14000) and the asset
+  flipping to Disposed, then reversed the JE as cleanup and confirmed the gain/loss account net back
+  to zero on the Trial Balance. Confirmed the new toolbar selectors and page copy rendering
+  correctly in a real browser session.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' own further disposal types
+  (Revaluation/Impairment/Transfer/Split/Merge), Cash/Bank's remaining two gaps (one-to-many bank
+  matching, Treasury/Cash Forecasting), Purchasing (still Not Started, blocked on Inventory for its
+  Goods Receipt step), Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership
+  is resolved with the team.

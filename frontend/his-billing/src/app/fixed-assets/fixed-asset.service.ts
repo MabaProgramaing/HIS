@@ -7,6 +7,7 @@ import {
   DisposeFixedAssetRequest,
   FixedAsset,
   RunDepreciationRequest,
+  SellFixedAssetRequest,
 } from './fixed-asset.models';
 
 @Injectable({ providedIn: 'root' })
@@ -31,5 +32,9 @@ export class FixedAssetService {
 
   dispose(fixedAssetId: string, request: DisposeFixedAssetRequest, idempotencyKey: string): Observable<{ journalEntryId: string }> {
     return this.apiClient.post<{ journalEntryId: string }>(`/billing/fixed-assets/${fixedAssetId}/dispose`, request, idempotencyKey);
+  }
+
+  sell(fixedAssetId: string, request: SellFixedAssetRequest, idempotencyKey: string): Observable<{ journalEntryId: string }> {
+    return this.apiClient.post<{ journalEntryId: string }>(`/billing/fixed-assets/${fixedAssetId}/sell`, request, idempotencyKey);
   }
 }

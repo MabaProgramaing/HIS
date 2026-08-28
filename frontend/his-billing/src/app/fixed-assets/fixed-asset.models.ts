@@ -54,3 +54,12 @@ export interface DisposeFixedAssetRequest {
   lossOnDisposalAccountId: string;
   description: string | null;
 }
+
+export interface SellFixedAssetRequest {
+  fiscalPeriodId: string;
+  disposalDate: string;
+  saleProceeds: number;
+  proceedsAccountId: string;
+  gainOrLossAccountId: string;
+  description: string | null;
+}

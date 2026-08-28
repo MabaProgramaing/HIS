@@ -3,6 +3,7 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.CreateFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.DisposeFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RunDepreciation;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.SellFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListDepreciationEntries;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListFixedAssets;
 using MediatR;
@@ -83,4 +84,21 @@ public sealed class FixedAssetsController(ISender sender) : ControllerBase
     }
 
     public sealed record DisposeFixedAssetRequest(Guid FiscalPeriodId, DateOnly DisposalDate, Guid LossOnDisposalAccountId, string? Description);
+
+    /// <summary>Sells the asset for real proceeds. Posts Dr the proceeds account, Dr Accumulated
+    /// Depreciation (if any), Cr the asset's own cost account for the full original cost, and a
+    /// gain/loss plug line for the difference between proceeds and net book value.</summary>
+    [HttpPost("{id:guid}/sell")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Sell(Guid id, [FromBody] SellFixedAssetRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new SellFixedAssetCommand(id, request.FiscalPeriodId, request.DisposalDate, request.SaleProceeds, request.ProceedsAccountId, request.GainOrLossAccountId, request.Description),
+            cancellationToken);
+        return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record SellFixedAssetRequest(Guid FiscalPeriodId, DateOnly DisposalDate, decimal SaleProceeds, Guid ProceedsAccountId, Guid GainOrLossAccountId, string? Description);
 }
