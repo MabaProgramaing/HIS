@@ -4377,6 +4377,11 @@
       "photo": "Photo",
       "other": "Other"
     },
+    "duplicates": {
+      "title": "Possible Duplicates",
+      "empty": "No duplicate candidates detected.",
+      "matchedOn": "Matched on"
+    },
     "toast": {
       "updated": "Candidate updated.",
       "created": "Candidate created.",
@@ -5036,6 +5041,11 @@
       "rehire": "Rehire",
       "deactivateRecord": "Deactivate Record",
       "activateRecord": "Activate Record",
+      "duplicates": {
+        "title": "Possible Duplicates",
+        "empty": "No duplicate employees detected.",
+        "matchedOn": "Matched on"
+      },
       "personal": {
         "title": "Personal Information",
         "submit": "Save Personal Info"

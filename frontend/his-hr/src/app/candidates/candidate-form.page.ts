@@ -14,6 +14,7 @@ import {
   CandidateDocument,
   CandidateEducation,
   CandidateEmploymentHistory,
+  DuplicateCandidate,
   GENDERS,
   RECRUITMENT_SOURCES,
 } from './candidate.models';
@@ -63,6 +64,22 @@ import { CandidateService } from './candidate.service';
               }
             </div>
           </div>
+
+          <section class="contract-form__card candidate-form__duplicates">
+            <div class="contract-form__section-title">{{ 'candidates.duplicates.title' | translate }}</div>
+            @if (duplicates().length === 0) {
+              <p class="candidate-form__empty">{{ 'candidates.duplicates.empty' | translate }}</p>
+            } @else {
+              <div class="candidate-form__list">
+                @for (candidate of duplicates(); track candidate.candidateId) {
+                  <div class="candidate-form__list-item">
+                    <span>{{ candidate.fullName }} ({{ candidate.candidateNumber }}) — {{ candidate.dateOfBirth }}</span>
+                    <span>{{ 'candidates.duplicates.matchedOn' | translate }}: {{ candidate.matchedOn.join(', ') }}</span>
+                  </div>
+                }
+              </div>
+            }
+          </section>
         }
 
         <form [formGroup]="form" (ngSubmit)="save()" class="contract-form__card">
@@ -330,6 +347,7 @@ export class CandidateFormPage {
   protected readonly education = signal<CandidateEducation[]>([]);
   protected readonly employmentHistory = signal<CandidateEmploymentHistory[]>([]);
   protected readonly documents = signal<CandidateDocument[]>([]);
+  protected readonly duplicates = signal<DuplicateCandidate[]>([]);
   protected readonly extractingCv = signal(false);
   protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);
@@ -409,6 +427,7 @@ export class CandidateFormPage {
     }
 
     this.candidateService.getById(this.candidateId).subscribe((detail) => this.applyDetail(detail));
+    this.candidateService.findDuplicates(this.candidateId).subscribe((duplicates) => this.duplicates.set(duplicates));
   }
 
   private applyDetail(detail: CandidateDetail): void {

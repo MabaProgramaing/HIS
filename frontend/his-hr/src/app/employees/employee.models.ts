@@ -198,3 +198,15 @@ export interface EmployeeCredentialCompliance {
   jobCode: string;
   requiredCredentials: CredentialComplianceItem[];
 }
+
+/** Mirrors GreenLand.Application.Features.Hr.Employees.Queries.FindDuplicateEmployees.DuplicateEmployeeDto. */
+export interface DuplicateEmployee {
+  employeeId: string;
+  employeeNumber: string;
+  fullName: string;
+  dateOfBirth: string;
+  nationalId: string | null;
+  phoneNumber: string | null;
+  score: number;
+  matchedOn: string[];
+}

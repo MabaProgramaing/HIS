@@ -135,3 +135,15 @@ export interface CreateCandidateRequest extends CandidateProfileFields {
 export interface UpdateCandidateRequest extends CandidateProfileFields {
   id: string;
 }
+
+/** Mirrors GreenLand.Application.Features.Hr.Candidates.Queries.FindDuplicateCandidates.DuplicateCandidateDto. */
+export interface DuplicateCandidate {
+  candidateId: string;
+  candidateNumber: string;
+  fullName: string;
+  dateOfBirth: string | null;
+  nationalId: string | null;
+  phone: string | null;
+  score: number;
+  matchedOn: string[];
+}
