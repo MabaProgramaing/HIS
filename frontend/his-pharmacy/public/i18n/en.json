@@ -37,7 +37,8 @@
     "formulas": "Master formulas",
     "nutritionProfiles": "Nutrition configuration",
     "shortages": "Shortage board",
-    "recalls": "Recalls"
+    "recalls": "Recalls",
+    "analytics": "Analytics"
   },
   "navGroup": {
     "overview": "Overview",
@@ -54,7 +55,27 @@
     "locations": "Service locations",
     "quickLinks": "Quick links",
     "phaseNotice": "Compounding, controlled-drug registers, returns and recalls are delivered in later phases. This release covers the medication master, formulary governance, products, service locations, the order queue, pharmacist verification and dispensing.",
-    "awaitingVerification": "Awaiting verification"
+    "awaitingVerification": "Awaiting verification",
+    "operational": "What is waiting",
+    "safety": "Safety",
+    "urgent": "urgent",
+    "oldestWaiting": "oldest waiting",
+    "clarificationsPending": "Clarifications pending",
+    "readyForDelivery": "Ready for delivery",
+    "compoundingQueue": "Compounding queue",
+    "awaitingCheck": "Batches awaiting check",
+    "shortages": "Active shortages",
+    "critical": "critical",
+    "recallFollowUps": "Open recall follow-ups",
+    "partialFills": "Partially filled orders",
+    "overrides": "High-severity alerts overridden",
+    "raised": "raised",
+    "controlledDiscrepancies": "Open controlled discrepancies",
+    "escalated": "escalated",
+    "criticalClarifications": "Critical clarifications pending",
+    "highAlertDispenses": "High-alert dispenses",
+    "stewardship": "Stewardship interventions",
+    "degradedDecisionSupport": "Verifications made while decision support was degraded"
   },
   "medications": {
     "title": "Medication master",
@@ -850,5 +871,39 @@
       "Destroyed": "Destroyed",
       "NotRetrievable": "Not retrievable"
     }
+  },
+  "analytics": {
+    "title": "Analytics",
+    "subtitle": "Turnaround, consumption and workload over a period, computed from the records the pipeline already keeps.",
+    "from": "From",
+    "to": "To",
+    "apply": "Apply",
+    "turnaround": "Turnaround",
+    "ordersReceived": "Orders received",
+    "medianVerification": "Median to verify",
+    "medianDispense": "Median to dispense",
+    "meanVerification": "Mean to verify",
+    "withinTarget": "Verified within target",
+    "minutes": "min",
+    "consumption": "Consumption",
+    "controlledOnly": "Controlled medications only",
+    "controlled": "Controlled",
+    "highAlert": "High alert",
+    "dispensed": "Dispensed",
+    "returned": "Returned",
+    "wasted": "Wasted",
+    "net": "Net",
+    "patients": "Patients",
+    "noConsumption": "Nothing was dispensed in this period.",
+    "workload": "Workload",
+    "byStaff": "By staff member",
+    "staff": "Pharmacist",
+    "verifications": "Verifications",
+    "dispenses": "Dispenses",
+    "preparations": "Preparations",
+    "interventions": "Interventions",
+    "interventionScopeHint": "Interventions are raised against a patient rather than a counter, so the period total is shown once instead of being divided between locations on a guess.",
+    "noWorkload": "No activity in this period.",
+    "loadError": "The analytics could not be loaded."
   }
 }

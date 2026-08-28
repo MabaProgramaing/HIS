@@ -530,7 +530,8 @@ public static class IdentitySeeder
         ("pharmacy:shortages:read", "View the medication shortage board and its alternatives."),
         ("pharmacy:shortages:manage", "Declare, revise and resolve a medication shortage -- a governance decision, not a stock reading."),
         ("pharmacy:recalls:read", "View which dispensed doses and compounded batches a recall reached."),
-        ("pharmacy:recalls:manage", "Trace a recall to the patients who received it and record retrieval, destruction or contact.")
+        ("pharmacy:recalls:manage", "Trace a recall to the patients who received it and record retrieval, destruction or contact."),
+        ("pharmacy:analytics:read", "View the pharmacy dashboards, turnaround, consumption and workload analytics.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

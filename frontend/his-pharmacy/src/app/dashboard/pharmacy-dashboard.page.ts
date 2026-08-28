@@ -1,31 +1,20 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
-import { FormularyService } from '../formulary/formulary.service';
-import { MedicationService } from '../medications/medication.service';
-import { LocationService } from '../locations/location.service';
-import { QueueService } from '../queue/queue.service';
+import { OperationalDashboard, SafetyDashboard } from '../analytics/analytics.models';
+import { AnalyticsService } from '../analytics/analytics.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
-import { ProductService } from '../products/product.service';
-
-interface CatalogCounts {
-  medications: number;
-  controlled: number;
-  products: number;
-  formularyRestricted: number;
-  locations: number;
-  awaitingVerification: number;
-}
 
 /**
- * The module landing page: what the pharmacy has governed, and the one operational number that
- * decides whether anyone can work today -- orders with no verification for their current version.
- * Turnaround and workload KPIs (spec §46.1) wait for the analytics phase; a tile that cannot be
- * acted on is furniture.
+ * The module landing page (spec §46.1, §46.2).
+ *
+ * Every tile is a count of work waiting, not a score for yesterday — a dashboard that reports how
+ * well last month went does not tell anyone what to pick up. The figures come from the server rather
+ * than being counted client-side out of list endpoints, because the queue is no longer small and a
+ * capped read would quietly under-report it.
  */
 @Component({
   selector: 'his-pharmacy-dashboard-page',
@@ -43,68 +32,166 @@ interface CatalogCounts {
             <h1>{{ 'dashboard.title' | translate }}</h1>
             <p class="pharmacy-dashboard__subtitle">{{ 'dashboard.subtitle' | translate }}</p>
           </div>
+          <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
         </header>
 
-        <div class="pharmacy-kpi-grid">
-          <article class="pharmacy-kpi-card pharmacy-kpi-card--warning">
-            <div class="pharmacy-kpi-card__label">
-              <span class="pharmacy-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
-              {{ 'dashboard.awaitingVerification' | translate }}
-            </div>
-            <div class="pharmacy-kpi-card__value">{{ counts().awaitingVerification }}</div>
-          </article>
+        @if (operational(); as operations) {
+          <h2 class="pharmacy-dashboard__section">{{ 'dashboard.operational' | translate }}</h2>
 
-          <article class="pharmacy-kpi-card">
-            <div class="pharmacy-kpi-card__label">
-              <span class="pharmacy-kpi-card__icon"><i class="pi pi-book" aria-hidden="true"></i></span>
-              {{ 'dashboard.medications' | translate }}
-            </div>
-            <div class="pharmacy-kpi-card__value">{{ counts().medications }}</div>
-          </article>
+          <div class="pharmacy-kpi-grid">
+            <article class="pharmacy-kpi-card pharmacy-kpi-card--warning">
+              <div class="pharmacy-kpi-card__label">
+                <span class="pharmacy-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
+                {{ 'dashboard.awaitingVerification' | translate }}
+              </div>
+              <div class="pharmacy-kpi-card__value">{{ operations.awaitingVerification }}</div>
+              @if (operations.urgentAwaitingVerification > 0) {
+                <div class="pharmacy-dashboard__meta">
+                  {{ operations.urgentAwaitingVerification }} {{ 'dashboard.urgent' | translate }}
+                  @if (operations.oldestUrgentWaitMinutes !== null) {
+                    · {{ 'dashboard.oldestWaiting' | translate }} {{ operations.oldestUrgentWaitMinutes }}
+                    {{ 'analytics.minutes' | translate }}
+                  }
+                </div>
+              }
+            </article>
 
-          <article class="pharmacy-kpi-card pharmacy-kpi-card--danger">
-            <div class="pharmacy-kpi-card__label">
-              <span class="pharmacy-kpi-card__icon"><i class="pi pi-lock" aria-hidden="true"></i></span>
-              {{ 'dashboard.controlled' | translate }}
-            </div>
-            <div class="pharmacy-kpi-card__value">{{ counts().controlled }}</div>
-          </article>
+            <article class="pharmacy-kpi-card">
+              <div class="pharmacy-kpi-card__label">
+                <span class="pharmacy-kpi-card__icon"><i class="pi pi-comments" aria-hidden="true"></i></span>
+                {{ 'dashboard.clarificationsPending' | translate }}
+              </div>
+              <div class="pharmacy-kpi-card__value">{{ operations.clarificationsPending }}</div>
+            </article>
 
-          <article class="pharmacy-kpi-card">
-            <div class="pharmacy-kpi-card__label">
-              <span class="pharmacy-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-              {{ 'dashboard.products' | translate }}
-            </div>
-            <div class="pharmacy-kpi-card__value">{{ counts().products }}</div>
-          </article>
+            <article class="pharmacy-kpi-card">
+              <div class="pharmacy-kpi-card__label">
+                <span class="pharmacy-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+                {{ 'dashboard.readyForDelivery' | translate }}
+              </div>
+              <div class="pharmacy-kpi-card__value">{{ operations.readyForDelivery }}</div>
+            </article>
 
-          <article class="pharmacy-kpi-card pharmacy-kpi-card--warning">
-            <div class="pharmacy-kpi-card__label">
-              <span class="pharmacy-kpi-card__icon"><i class="pi pi-verified" aria-hidden="true"></i></span>
-              {{ 'dashboard.restricted' | translate }}
-            </div>
-            <div class="pharmacy-kpi-card__value">{{ counts().formularyRestricted }}</div>
-          </article>
+            <article class="pharmacy-kpi-card pharmacy-kpi-card--warning">
+              <div class="pharmacy-kpi-card__label">
+                <span class="pharmacy-kpi-card__icon"><i class="pi pi-percentage" aria-hidden="true"></i></span>
+                {{ 'dashboard.compoundingQueue' | translate }}
+              </div>
+              <div class="pharmacy-kpi-card__value">{{ operations.compoundingQueue }}</div>
+              @if (operations.overdueCompounding > 0) {
+                <div class="pharmacy-dashboard__meta">
+                  {{ operations.overdueCompounding }} {{ 'compounding.overdue' | translate }}
+                </div>
+              }
+            </article>
 
-          <article class="pharmacy-kpi-card">
-            <div class="pharmacy-kpi-card__label">
-              <span class="pharmacy-kpi-card__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
-              {{ 'dashboard.locations' | translate }}
-            </div>
-            <div class="pharmacy-kpi-card__value">{{ counts().locations }}</div>
-          </article>
-        </div>
+            <article class="pharmacy-kpi-card">
+              <div class="pharmacy-kpi-card__label">
+                <span class="pharmacy-kpi-card__icon"><i class="pi pi-check-square" aria-hidden="true"></i></span>
+                {{ 'dashboard.awaitingCheck' | translate }}
+              </div>
+              <div class="pharmacy-kpi-card__value">{{ operations.preparationsAwaitingCheck }}</div>
+            </article>
 
-        <p-message severity="info" [closable]="false">{{ 'dashboard.phaseNotice' | translate }}</p-message>
+            <article class="pharmacy-kpi-card pharmacy-kpi-card--danger">
+              <div class="pharmacy-kpi-card__label">
+                <span class="pharmacy-kpi-card__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+                {{ 'dashboard.shortages' | translate }}
+              </div>
+              <div class="pharmacy-kpi-card__value">{{ operations.activeShortages }}</div>
+              @if (operations.criticalShortages > 0) {
+                <div class="pharmacy-dashboard__meta">
+                  {{ operations.criticalShortages }} {{ 'dashboard.critical' | translate }}
+                </div>
+              }
+            </article>
+
+            <article class="pharmacy-kpi-card pharmacy-kpi-card--danger">
+              <div class="pharmacy-kpi-card__label">
+                <span class="pharmacy-kpi-card__icon"><i class="pi pi-undo" aria-hidden="true"></i></span>
+                {{ 'dashboard.recallFollowUps' | translate }}
+              </div>
+              <div class="pharmacy-kpi-card__value">{{ operations.openRecallFollowUps }}</div>
+            </article>
+
+            <article class="pharmacy-kpi-card">
+              <div class="pharmacy-kpi-card__label">
+                <span class="pharmacy-kpi-card__icon"><i class="pi pi-clone" aria-hidden="true"></i></span>
+                {{ 'dashboard.partialFills' | translate }}
+              </div>
+              <div class="pharmacy-kpi-card__value">{{ operations.partiallyFilled }}</div>
+            </article>
+          </div>
+        }
+
+        @if (safety(); as safetyBoard) {
+          <h2 class="pharmacy-dashboard__section">{{ 'dashboard.safety' | translate }}</h2>
+
+          <div class="pharmacy-kpi-grid">
+            <article class="pharmacy-kpi-card pharmacy-kpi-card--danger">
+              <div class="pharmacy-kpi-card__label">{{ 'dashboard.overrides' | translate }}</div>
+              <div class="pharmacy-kpi-card__value">
+                {{ safetyBoard.highSeverityIssuesOverridden }} / {{ safetyBoard.highSeverityIssuesRaised }}
+              </div>
+            </article>
+
+            <article class="pharmacy-kpi-card pharmacy-kpi-card--success">
+              <div class="pharmacy-kpi-card__label">{{ 'interventions.acceptanceRate' | translate }}</div>
+              <div class="pharmacy-kpi-card__value">
+                @if (safetyBoard.interventionAcceptanceRate !== null) {
+                  {{ safetyBoard.interventionAcceptanceRate }}%
+                } @else {
+                  —
+                }
+              </div>
+              <div class="pharmacy-dashboard__meta">
+                {{ safetyBoard.interventionsRaised }} {{ 'dashboard.raised' | translate }}
+              </div>
+            </article>
+
+            <article class="pharmacy-kpi-card pharmacy-kpi-card--danger">
+              <div class="pharmacy-kpi-card__label">{{ 'dashboard.controlledDiscrepancies' | translate }}</div>
+              <div class="pharmacy-kpi-card__value">{{ safetyBoard.openControlledDiscrepancies }}</div>
+              @if (safetyBoard.escalatedControlledDiscrepancies > 0) {
+                <div class="pharmacy-dashboard__meta">
+                  {{ safetyBoard.escalatedControlledDiscrepancies }} {{ 'dashboard.escalated' | translate }}
+                </div>
+              }
+            </article>
+
+            <article class="pharmacy-kpi-card pharmacy-kpi-card--warning">
+              <div class="pharmacy-kpi-card__label">{{ 'dashboard.criticalClarifications' | translate }}</div>
+              <div class="pharmacy-kpi-card__value">{{ safetyBoard.criticalClarificationsPending }}</div>
+            </article>
+
+            <article class="pharmacy-kpi-card">
+              <div class="pharmacy-kpi-card__label">{{ 'dashboard.highAlertDispenses' | translate }}</div>
+              <div class="pharmacy-kpi-card__value">{{ safetyBoard.highAlertDispenses }}</div>
+            </article>
+
+            <article class="pharmacy-kpi-card">
+              <div class="pharmacy-kpi-card__label">{{ 'dashboard.stewardship' | translate }}</div>
+              <div class="pharmacy-kpi-card__value">{{ safetyBoard.stewardshipInterventions }}</div>
+            </article>
+          </div>
+
+          @if (safetyBoard.degradedDecisionSupportVerifications > 0) {
+            <p-message severity="warn" [closable]="false">
+              {{ 'dashboard.degradedDecisionSupport' | translate }}:
+              {{ safetyBoard.degradedDecisionSupportVerifications }}
+            </p-message>
+          }
+        }
 
         <section class="pharmacy-dashboard__links">
           <h2>{{ 'dashboard.quickLinks' | translate }}</h2>
           <div class="pharmacy-dashboard__link-row">
             <p-button [text]="true" icon="pi pi-list-check" [label]="'nav.queue' | translate" routerLink="/queue" />
+            <p-button [text]="true" icon="pi pi-percentage" [label]="'nav.compounding' | translate" routerLink="/compounding" />
+            <p-button [text]="true" icon="pi pi-exclamation-triangle" [label]="'nav.shortages' | translate" routerLink="/shortages" />
+            <p-button [text]="true" icon="pi pi-undo" [label]="'nav.recalls' | translate" routerLink="/recalls" />
+            <p-button [text]="true" icon="pi pi-chart-bar" [label]="'nav.analytics' | translate" routerLink="/analytics" />
             <p-button [text]="true" icon="pi pi-book" [label]="'nav.medications' | translate" routerLink="/medications" />
-            <p-button [text]="true" icon="pi pi-box" [label]="'nav.products' | translate" routerLink="/products" />
-            <p-button [text]="true" icon="pi pi-verified" [label]="'nav.formulary' | translate" routerLink="/formulary" />
-            <p-button [text]="true" icon="pi pi-building" [label]="'nav.locations' | translate" routerLink="/locations" />
           </div>
         </section>
       </div>
@@ -113,42 +200,24 @@ interface CatalogCounts {
   styleUrl: './pharmacy-dashboard.page.scss',
 })
 export class PharmacyDashboardPage {
-  private readonly medicationService = inject(MedicationService);
-  private readonly productService = inject(ProductService);
-  private readonly formularyService = inject(FormularyService);
-  private readonly locationService = inject(LocationService);
-  private readonly queueService = inject(QueueService);
+  private readonly analyticsService = inject(AnalyticsService);
 
-  protected readonly counts = signal<CatalogCounts>({
-    medications: 0,
-    controlled: 0,
-    products: 0,
-    formularyRestricted: 0,
-    locations: 0,
-    awaitingVerification: 0,
-  });
+  protected readonly operational = signal<OperationalDashboard | null>(null);
+  protected readonly safety = signal<SafetyDashboard | null>(null);
 
   constructor() {
-    // Counted from the existing list endpoints rather than a bespoke stats call: the catalog is
-    // small enough that a capped read is cheaper than another endpoint to keep in step.
-    forkJoin({
-      medications: this.medicationService.search(null, { limit: 100 }),
-      controlled: this.medicationService.search(null, { isControlled: true, limit: 100 }),
-      products: this.productService.list({ isActive: true, limit: 200 }),
-      restricted: this.formularyService.list({ status: 'Restricted' }),
-      locations: this.locationService.list({ isActive: true }),
-      awaitingVerification: this.queueService.queue({ awaitingVerificationOnly: true, limit: 500 }),
-    }).subscribe({
-      next: (result) =>
-        this.counts.set({
-          medications: result.medications.length,
-          controlled: result.controlled.length,
-          products: result.products.length,
-          formularyRestricted: result.restricted.length,
-          locations: result.locations.length,
-          awaitingVerification: result.awaitingVerification.length,
-        }),
-      error: () => undefined,
+    this.load();
+  }
+
+  protected load(): void {
+    this.analyticsService.operational().subscribe({
+      next: (dashboard) => this.operational.set(dashboard),
+      error: () => this.operational.set(null),
+    });
+
+    this.analyticsService.safety().subscribe({
+      next: (dashboard) => this.safety.set(dashboard),
+      error: () => this.safety.set(null),
     });
   }
 }

@@ -37,7 +37,8 @@
     "formulas": "التركيبات الرئيسية",
     "nutritionProfiles": "إعدادات التغذية",
     "shortages": "لوحة النقص",
-    "recalls": "الاستدعاءات"
+    "recalls": "الاستدعاءات",
+    "analytics": "التحليلات"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -54,7 +55,27 @@
     "locations": "مواقع الخدمة",
     "quickLinks": "روابط سريعة",
     "phaseNotice": "التحضير وسجلات الأدوية الخاضعة للرقابة والمرتجعات وسحب الدفعات تأتي في مراحل لاحقة. هذا الإصدار يغطي دليل الأدوية وحوكمة الدليل المعتمد والمنتجات ومواقع الخدمة وقائمة الطلبات والمراجعة الصيدلانية والصرف.",
-    "awaitingVerification": "بانتظار المراجعة"
+    "awaitingVerification": "بانتظار المراجعة",
+    "operational": "ما ينتظر الإنجاز",
+    "safety": "السلامة",
+    "urgent": "عاجل",
+    "oldestWaiting": "أقدم انتظار",
+    "clarificationsPending": "استفسارات معلّقة",
+    "readyForDelivery": "جاهز للتسليم",
+    "compoundingQueue": "قائمة التركيب",
+    "awaitingCheck": "دفعات بانتظار الفحص",
+    "shortages": "حالات نقص نشطة",
+    "critical": "حرجة",
+    "recallFollowUps": "متابعات استدعاء مفتوحة",
+    "partialFills": "أوامر مصروفة جزئياً",
+    "overrides": "تنبيهات عالية الخطورة تم تجاوزها",
+    "raised": "مُثارة",
+    "controlledDiscrepancies": "فروقات رقابية مفتوحة",
+    "escalated": "مُصعَّدة",
+    "criticalClarifications": "استفسارات حرجة معلّقة",
+    "highAlertDispenses": "صرف أدوية عالية الخطورة",
+    "stewardship": "تدخلات ترشيد المضادات",
+    "degradedDecisionSupport": "مراجعات تمت أثناء تعطّل دعم القرار"
   },
   "medications": {
     "title": "دليل الأدوية",
@@ -850,5 +871,39 @@
       "Destroyed": "مُتلَفة",
       "NotRetrievable": "غير قابلة للاسترجاع"
     }
+  },
+  "analytics": {
+    "title": "التحليلات",
+    "subtitle": "زمن الإنجاز والاستهلاك وحجم العمل خلال فترة، محسوبة من السجلات التي يحفظها النظام أصلاً.",
+    "from": "من",
+    "to": "إلى",
+    "apply": "تطبيق",
+    "turnaround": "زمن الإنجاز",
+    "ordersReceived": "الأوامر المستلمة",
+    "medianVerification": "وسيط زمن المراجعة",
+    "medianDispense": "وسيط زمن الصرف",
+    "meanVerification": "متوسط زمن المراجعة",
+    "withinTarget": "روجعت ضمن المستهدف",
+    "minutes": "دقيقة",
+    "consumption": "الاستهلاك",
+    "controlledOnly": "الأدوية الخاضعة للرقابة فقط",
+    "controlled": "خاضع للرقابة",
+    "highAlert": "عالي الخطورة",
+    "dispensed": "المصروف",
+    "returned": "المُرجَع",
+    "wasted": "المُتلَف",
+    "net": "الصافي",
+    "patients": "المرضى",
+    "noConsumption": "لم يُصرف شيء في هذه الفترة.",
+    "workload": "حجم العمل",
+    "byStaff": "حسب الموظف",
+    "staff": "الصيدلاني",
+    "verifications": "المراجعات",
+    "dispenses": "عمليات الصرف",
+    "preparations": "التحضيرات",
+    "interventions": "التدخلات",
+    "interventionScopeHint": "التدخلات تُسجَّل على المريض لا على نقطة الصرف، لذا يُعرض إجمالي الفترة مرة واحدة بدل توزيعه على المواقع بالتخمين.",
+    "noWorkload": "لا يوجد نشاط في هذه الفترة.",
+    "loadError": "تعذّر تحميل التحليلات."
   }
 }

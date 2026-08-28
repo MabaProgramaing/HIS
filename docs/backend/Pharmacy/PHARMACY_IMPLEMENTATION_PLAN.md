@@ -52,7 +52,7 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | 6 — Compounding | Non-sterile, sterile/IV admixture, formula versioning, ingredient traceability | **Done** |
 | 7 — Oncology/TPN | Hazardous and nutrition preparation | **Done** |
 | 8 — Recalls/shortages/automation | Recall tracing, shortage alternatives, ADC/device adapters | **Done** (device adapters deferred — see gaps) |
-| 9 — Analytics | Dashboards, KPIs, read models | Not started |
+| 9 — Analytics | Dashboards, KPIs, read models | **Done** |
 
 ## Delivered in phases 0–1
 
@@ -517,6 +517,56 @@ live in the data, not the code:
 `pharmacy:shortages:{read,manage}` and `pharmacy:recalls:{read,manage}` separate reading a board from
 declaring a shortage or chasing a recall.
 
+## Delivered in phase 9
+
+### No separate analytics store
+
+Every figure is computed from the records the earlier phases already keep — orders, verifications,
+dispense lines, returns, interventions, preparations, discrepancies, shortages, recall follow-ups.
+Nothing is copied into a reporting table, so nothing can fall out of step with the operational data it
+claims to describe (spec §46).
+
+### The dashboards count work, not scores
+
+`GetOperationalDashboardQuery` (§46.1) answers "what has to be picked up": orders awaiting
+verification and how long the oldest urgent one has waited, clarifications pending, batches awaiting
+their independent check, dispenses awaiting delivery, the compounding queue and how much of it is
+overdue, live shortages, and open recall follow-ups. A tile that cannot be acted on is furniture.
+
+`GetSafetyDashboardQuery` (§46.2) reports overrides of contraindicated and significant alerts,
+intervention acceptance, open and escalated controlled discrepancies, high-alert dispensing volume,
+and the verifications made while decision support was degraded. The acceptance rate is **null, not
+zero**, when nothing has been decided: an empty denominator is not a rejection.
+
+### Turnaround is reported as a median
+
+`GetTurnaroundReportQuery` (§46.4) measures from `PharmacyOrder.ReceivedAt` to the **first**
+verification and the **first** dispense — a re-verification after an amendment is a new clock, not part
+of this order's turnaround. The median is shown beside the mean because that is what a target is
+actually judged against: a handful of orders stuck behind a clarification drags an average somewhere no
+individual order ever was.
+
+### Consumption keeps returns visible
+
+`GetConsumptionReportQuery` (§46.3) reports dispensed, returned and wasted side by side rather than
+netting them away. "We issued 400" and "we issued 400 and 90 came back" describe very different months,
+and only the second is actionable. Returns are read through `PharmacyReturnLine.DispenseLineId`, which
+is what makes the question answerable at all.
+
+### A real bug the analytics found
+
+Counting dispenses as `Finalized` only would have silently omitted **every inpatient supply**: an order
+with no requested quantity never completes, so its dispenses land in `PartiallyFinalized` by design
+(§25). `DispenseStatus.IsDispensed()` now names the distinction once, and the dashboards, turnaround,
+consumption and workload reads all use it.
+
+### Workload
+
+`GetWorkloadReportQuery` groups by location by default and by staff member only when explicitly asked
+for — a per-person breakdown is a management view, not the accidental default of a workload screen.
+Interventions carry no location (they are raised against a patient, not a counter), so the period total
+is reported once rather than divided between locations on a guess.
+
 ## Known gaps and deferrals
 
 - **Unit-dose cycle fill (§25).** Partial fills work, but there is no "propose the doses due in the
@@ -545,6 +595,10 @@ declaring a shortage or chasing a recall.
 - **Parameter staleness policy (§35).** `PreparationClinicalContext.IsFreshAt` exists and takes the
   maximum age from its caller, but no configured policy supplies one yet, so a stale weight is visible
   (its measurement time is shown) rather than refused.
+- **Expiry and waste *value* (§46.3).** Quantities are reported; costing them needs prices, and
+  pharmacy does not own prices (§41). The figures belong in a Finance report over the same events.
+- **Stock cover in days (§46.3).** Needs consumption rate and lead time, both of which are Inventory
+  planning concerns; the shortage board reports on-hand and the orders it will bite instead.
 - **Device and automation adapters (§43).** Barcode scanners, label printers, ADCs, carousels and
   packaging robots are named as integrations "through adapter contracts where deployed". No adapter is
   built, because an adapter without a device contract is a guess about someone else's protocol — the
@@ -560,6 +614,6 @@ declaring a shortage or chasing a recall.
 
 ## What the next phases have to establish
 
-- **Analytics (phase 9).** Every fact the KPIs need is already recorded — verification outcomes,
-  turnaround timestamps, intervention acceptance, controlled variances, shortage cover. What remains is
-  the read models and the dashboards over them (§46).
+All nine phases are delivered. What remains is listed under **Known gaps and deferrals** above — each
+one is a deliberate stop, not an oversight, and most wait on something outside pharmacy: an EMR field,
+a device contract, a workflow routing decision, or a clinical-governance project.
