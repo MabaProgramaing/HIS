@@ -1,0 +1,44 @@
+@use '../shared/inventory-page' as page;
+
+.supplier-return-detail {
+  @include page.shell;
+}
+
+.supplier-return-detail__header {
+  @include page.page-header;
+}
+
+.supplier-return-detail__subtitle {
+  @include page.page-subtitle;
+}
+
+.supplier-return-detail__back {
+  font-size: 0.875rem;
+}
+
+.supplier-return-detail__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.supplier-return-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1rem;
+}
+
+.supplier-return-detail__meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+}

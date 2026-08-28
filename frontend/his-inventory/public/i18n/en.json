@@ -490,7 +490,10 @@
     "manufacturers": "Manufacturers",
     "adjustments": "Adjustments",
     "requisitions": "Requisitions",
-    "rfqs": "RFQs"
+    "rfqs": "RFQs",
+    "qualityInspections": "Quality Inspections",
+    "quarantine": "Quarantine",
+    "supplierReturns": "Supplier Returns"
   },
   "goodsReceipts": {
     "list": {
@@ -1222,5 +1225,101 @@
     "Rejected": "Rejected",
     "InTransit": "In transit",
     "RecallHold": "Recall hold"
+  },
+  "quality": {
+    "disposition": {
+      "Pending": "Pending",
+      "SupplierReturn": "Return to supplier",
+      "Disposal": "Disposal",
+      "ReworkAndReinspect": "Rework and re-inspect"
+    },
+    "outcome": {
+      "Accepted": "Accepted",
+      "PartiallyAccepted": "Partially accepted",
+      "Rejected": "Rejected",
+      "Quarantined": "Quarantined"
+    },
+    "returnReason": {
+      "QualityRejection": "Quality rejection",
+      "WrongItem": "Wrong item",
+      "Damage": "Damage",
+      "DeliveryError": "Delivery error",
+      "UnacceptableExpiry": "Unacceptable expiry",
+      "Recall": "Recall",
+      "Contractual": "Contractual"
+    },
+    "returnStatus": {
+      "Draft": "Draft",
+      "Completed": "Completed",
+      "Cancelled": "Cancelled"
+    },
+    "worklist": {
+      "subtitle": "Deliveries waiting on a quality decision. Received stock is not available until it is inspected.",
+      "awaitingBatches": "Batches awaiting",
+      "pendingQuantity": "Pending quantity",
+      "inspect": "Inspect",
+      "emptyTitle": "Nothing awaiting inspection",
+      "emptySubtitle": "Every received batch has been inspected.",
+      "loadError": "Could not load the inspection worklist."
+    },
+    "form": {
+      "title": "Record inspection",
+      "splitHint": "Accepted, rejected, and missing quantities must add up to what was received for each batch.",
+      "splitMismatch": "These quantities do not add up to the received quantity.",
+      "receivedQuantity": "Received",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "missing": "Missing",
+      "damaged": "Damaged",
+      "disposition": "Disposition",
+      "dispositionPending": "Decide later (hold in quarantine)",
+      "specificationVariance": "Specification variance",
+      "temperatureDeviation": "Temperature deviation",
+      "inspectionNotes": "Inspection notes",
+      "submit": "Record inspection",
+      "recordedToast": "Inspection recorded.",
+      "recordError": "Could not record the inspection.",
+      "loadError": "Could not load the goods receipt."
+    },
+    "quarantine": {
+      "subtitle": "Stock held out of circulation by quality inspection.",
+      "includeRejected": "Include rejected stock",
+      "release": "Release",
+      "releaseDialogTitle": "Release held stock",
+      "releaseWarning": "Releasing puts this stock back into available inventory, where it can be issued.",
+      "held": "Held",
+      "reason": "Reason",
+      "releasedToast": "Stock released.",
+      "releaseError": "Could not release the stock.",
+      "emptyTitle": "Nothing held",
+      "emptySubtitle": "No stock is currently in quarantine.",
+      "loadError": "Could not load quarantined stock."
+    },
+    "supplierReturns": {
+      "subtitle": "Stock going back to suppliers, with its delivery and inspection linkage preserved.",
+      "searchPlaceholder": "Search by return or reference number",
+      "allStatuses": "All statuses",
+      "reason": "Reason",
+      "completedAt": "Completed",
+      "complete": "Complete return",
+      "completeConfirmTitle": "Complete this return?",
+      "completeConfirmMessage": "This ships the stock out of the warehouse and cannot be undone.",
+      "completedToast": "Supplier return completed.",
+      "completeError": "Could not complete the return.",
+      "cancelConfirmTitle": "Cancel this return?",
+      "cancelConfirmMessage": "The draft return will be cancelled. No stock has moved yet.",
+      "cancelledToast": "Supplier return cancelled.",
+      "cancelError": "Could not cancel the return.",
+      "detailsHeader": "Return",
+      "linkageHeader": "Source documents",
+      "linesHeader": "Returned lines",
+      "fromStatus": "Held as",
+      "condition": "Condition",
+      "totalValue": "Total value",
+      "emptyTitle": "No supplier returns",
+      "emptySubtitle": "Nothing has been returned to a supplier yet.",
+      "notFound": "This supplier return was not found.",
+      "loadError": "Could not load supplier returns."
+    }
   }
 }

@@ -128,6 +128,13 @@ public sealed class InventoryTransaction : AuditableEntity
     public void RaiseStockLow(decimal availableQuantity, decimal reorderPoint) =>
         AddDomainEvent(new StockLowDetectedDomainEvent(ItemId, WarehouseId, availableQuantity, reorderPoint));
 
+    /// <summary>
+    /// Raises <see cref="QuarantineReleasedDomainEvent"/> on the inbound leg of a release, so the
+    /// event describes stock arriving back in Available rather than leaving the hold (spec §21).
+    /// </summary>
+    public void RaiseQuarantineReleased(Guid releasedByUserId) =>
+        AddDomainEvent(new QuarantineReleasedDomainEvent(ItemId, WarehouseId, StockLotId, Quantity, releasedByUserId));
+
     private static readonly HashSet<InventoryTransactionType> InboundTypes =
     [
         InventoryTransactionType.OpeningBalance, InventoryTransactionType.Receipt,

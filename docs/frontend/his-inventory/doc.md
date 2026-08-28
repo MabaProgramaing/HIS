@@ -1,6 +1,61 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 54: GoodsReceipt receiving depth)_
+_Last updated: 2026-08-28 (Phase 55: QualityInspection, quarantine, supplier returns)_
+
+- **P55 (2026-08-28): QualityInspection + Quarantine + SupplierReturn (spec §6.8, §6.9, §21, §31.2).**
+  P54 left received stock sitting in `PendingInspection` with nothing able to release it; this is the
+  phase that closes that loop. **`QualityInspection`** (+ lines) records the decision per received
+  batch: accepted / rejected / damaged / missing / extra quantities, specification-variance and
+  temperature-deviation flags, inspector notes. The domain enforces that accepted + rejected + missing
+  equals the batch's received quantity — a quantity cannot go missing between receiving and inspection
+  — and derives the line outcome rather than trusting a caller-supplied one: rejected-but-undecided
+  (or rework) is `Quarantined`, rejected-and-dispositioned is `Rejected`/`PartiallyAccepted`. That
+  distinction is the whole point of the quarantine bucket: material that may yet come back is held,
+  material that will not is not. **SoD (spec §31.2):** the receipt's `ReceivedByUserId` cannot be the
+  inspector — enforced in the handler, which is the only layer that can see both records.
+
+  **Ledger:** each inspected batch posts a paired status move — everything leaves `PendingInspection`
+  in one leg, then accepted re-enters `Available` and rejected re-enters `Quarantine`/`Rejected`.
+  Missing quantity leaves and re-enters nothing: it was never physically there, so it is written off
+  rather than moved. These are the module's first uses of the `StatusChangeOut`/`StatusChangeIn`/
+  `QuarantineRelease` types that P45–P48 had defined but nothing yet posted; `StockBalanceProjector`
+  already keyed on `(item, warehouse, location, lot, status)`, so per-status balances came for free.
+
+  **`ReleaseQuarantinedStockCommand`** is separately permissioned (`inventory:quarantine:release`) and
+  checks the requested quantity against the bucket it claims to leave. **`SupplierReturn`** (+ lines)
+  is drafted first and moves no stock until Complete, which posts one outbound entry per line **out of
+  the status that line was held in** — rejected material leaves `Rejected`/`Quarantine`, never
+  `Available` — and raises `SupplierReturnCompleted` for Finance (contract only). Every line is checked
+  before any of them moves, so a return cannot half-ship. A completed return is not cancellable: the
+  stock has physically left, so correcting it means receiving it back.
+
+  **Events:** `QualityInspectionCompleted` / `QualityAccepted` / `QualityRejected` / `StockQuarantined`
+  / `QuarantineReleased` / `SupplierReturnCompleted`, all with outbox translators and versioned types.
+  **Workflow seam:** `Integration/QuarantineRelease/QuarantineReleaseWorkflowCodes.cs` reserves the
+  approval contract. Unlike the requisition/adjustment/PO seams it is codes-only — a release is a ledger
+  movement with no request document to park in `PendingExternalApproval`, so there is nothing to
+  transition yet; the release is permission-gated today and the codes are fixed now so the platform side
+  can be configured without a later rename. **Migration** `AddQualityInspectionAndSupplierReturn`: four
+  new tables, purely additive, no columns added to existing tables. A unique index on
+  `QualityInspectionLines.GoodsReceiptLineId` enforces one decision per batch at the database level, since
+  a second line for the same batch would double the status move derived from it.
+
+  **Permissions:** `inventory:inspect:read|write`, `inventory:quarantine:release`,
+  `inventory:supplier-returns:read|write`. **Frontend:** inspector worklist (receipts with batches still
+  awaiting a decision, with an inspection dialog that mirrors the server's add-up rule client-side so the
+  mismatch shows before submitting), quarantine view with a release dialog, supplier-return list and
+  detail with complete/cancel and full source-document linkage; three nav entries, En/Ar keys.
+  **Seed data:** every seeded receipt is now walked through inspection — clean deliveries accepted
+  outright, problem deliveries partially rejected — which leaves quarantined stock and a completed
+  supplier return for those screens to show. **Tests:** 29 domain + 12 application, covering the spec's
+  "Rejected Quality" path end to end (receive → pending → reject part/all → never Available → return),
+  inspector≠receiver, the add-up rule, one-decision-per-batch, quarantine release including the
+  over-release guard, and a return that cannot ship in full moving nothing. Full backend suite 1018
+  domain + 1070 application green. Frontend build, lint, and 7 tests (incl. i18n parity) green.
+
+  _One portability fix landed here: the pending-inspection worklist ordered by `ReceivedAt` server-side,
+  which SQLite cannot do for `DateTimeOffset`. Ordering moved client-side — the worklist is a bounded set,
+  so materializing first is cheap._
 
 - **P54 (2026-08-28): GoodsReceipt rework — multi-lot receiving, condition/evidence capture,
   discrepancies, received-not-available (spec §6.7, §14.2, §34).** Receiving could previously record

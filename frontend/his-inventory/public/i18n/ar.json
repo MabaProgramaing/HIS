@@ -490,7 +490,10 @@
     "manufacturers": "الشركات المصنّعة",
     "adjustments": "التسويات",
     "requisitions": "طلبات الشراء",
-    "rfqs": "طلبات عروض الأسعار"
+    "rfqs": "طلبات عروض الأسعار",
+    "qualityInspections": "فحوصات الجودة",
+    "quarantine": "الحجر",
+    "supplierReturns": "مرتجعات الموردين"
   },
   "goodsReceipts": {
     "list": {
@@ -1222,5 +1225,101 @@
     "Rejected": "مرفوض",
     "InTransit": "قيد النقل",
     "RecallHold": "موقوف للاستدعاء"
+  },
+  "quality": {
+    "disposition": {
+      "Pending": "قيد القرار",
+      "SupplierReturn": "إرجاع للمورد",
+      "Disposal": "إتلاف",
+      "ReworkAndReinspect": "إعادة معالجة وفحص"
+    },
+    "outcome": {
+      "Accepted": "مقبول",
+      "PartiallyAccepted": "مقبول جزئياً",
+      "Rejected": "مرفوض",
+      "Quarantined": "محجوز"
+    },
+    "returnReason": {
+      "QualityRejection": "رفض الجودة",
+      "WrongItem": "صنف خاطئ",
+      "Damage": "تلف",
+      "DeliveryError": "خطأ في التسليم",
+      "UnacceptableExpiry": "صلاحية غير مقبولة",
+      "Recall": "استدعاء",
+      "Contractual": "سبب تعاقدي"
+    },
+    "returnStatus": {
+      "Draft": "مسودة",
+      "Completed": "مكتمل",
+      "Cancelled": "ملغى"
+    },
+    "worklist": {
+      "subtitle": "التسليمات بانتظار قرار الجودة. البضاعة المستلمة ليست متاحة حتى تُفحص.",
+      "awaitingBatches": "دفعات بانتظار الفحص",
+      "pendingQuantity": "الكمية المعلقة",
+      "inspect": "فحص",
+      "emptyTitle": "لا شيء بانتظار الفحص",
+      "emptySubtitle": "تم فحص كل الدفعات المستلمة.",
+      "loadError": "تعذر تحميل قائمة الفحص."
+    },
+    "form": {
+      "title": "تسجيل الفحص",
+      "splitHint": "يجب أن يساوي مجموع المقبول والمرفوض والمفقود الكمية المستلمة لكل دفعة.",
+      "splitMismatch": "هذه الكميات لا تساوي الكمية المستلمة.",
+      "receivedQuantity": "المستلم",
+      "accepted": "مقبول",
+      "rejected": "مرفوض",
+      "missing": "مفقود",
+      "damaged": "تالف",
+      "disposition": "التصرف",
+      "dispositionPending": "تأجيل القرار (حجز)",
+      "specificationVariance": "انحراف عن المواصفات",
+      "temperatureDeviation": "انحراف في درجة الحرارة",
+      "inspectionNotes": "ملاحظات الفحص",
+      "submit": "تسجيل الفحص",
+      "recordedToast": "تم تسجيل الفحص.",
+      "recordError": "تعذر تسجيل الفحص.",
+      "loadError": "تعذر تحميل سند الاستلام."
+    },
+    "quarantine": {
+      "subtitle": "البضاعة الموقوفة عن التداول بقرار فحص الجودة.",
+      "includeRejected": "تضمين البضاعة المرفوضة",
+      "release": "إفراج",
+      "releaseDialogTitle": "الإفراج عن البضاعة الموقوفة",
+      "releaseWarning": "الإفراج يعيد هذه البضاعة إلى المخزون المتاح حيث يمكن صرفها.",
+      "held": "الموقوف",
+      "reason": "السبب",
+      "releasedToast": "تم الإفراج عن البضاعة.",
+      "releaseError": "تعذر الإفراج عن البضاعة.",
+      "emptyTitle": "لا يوجد موقوف",
+      "emptySubtitle": "لا توجد بضاعة في الحجر حالياً.",
+      "loadError": "تعذر تحميل البضاعة الموقوفة."
+    },
+    "supplierReturns": {
+      "subtitle": "البضاعة العائدة للموردين مع حفظ ارتباطها بالتسليم والفحص.",
+      "searchPlaceholder": "ابحث برقم المرتجع أو المرجع",
+      "allStatuses": "كل الحالات",
+      "reason": "السبب",
+      "completedAt": "تاريخ الإكمال",
+      "complete": "إكمال المرتجع",
+      "completeConfirmTitle": "إكمال هذا المرتجع؟",
+      "completeConfirmMessage": "سيخرج هذا البضاعة من المستودع ولا يمكن التراجع عنه.",
+      "completedToast": "تم إكمال المرتجع.",
+      "completeError": "تعذر إكمال المرتجع.",
+      "cancelConfirmTitle": "إلغاء هذا المرتجع؟",
+      "cancelConfirmMessage": "سيتم إلغاء المسودة. لم تتحرك أي بضاعة بعد.",
+      "cancelledToast": "تم إلغاء المرتجع.",
+      "cancelError": "تعذر إلغاء المرتجع.",
+      "detailsHeader": "المرتجع",
+      "linkageHeader": "المستندات المصدر",
+      "linesHeader": "بنود المرتجع",
+      "fromStatus": "محجوز كـ",
+      "condition": "الحالة",
+      "totalValue": "القيمة الإجمالية",
+      "emptyTitle": "لا توجد مرتجعات",
+      "emptySubtitle": "لم يتم إرجاع أي شيء لمورد بعد.",
+      "notFound": "لم يُعثر على المرتجع.",
+      "loadError": "تعذر تحميل المرتجعات."
+    }
   }
 }
