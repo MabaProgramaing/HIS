@@ -52,6 +52,7 @@ export class InventoryNavComponent {
     { key: 'nav.warehouses', icon: 'pi-warehouse', routerLink: '/warehouses' },
     { key: 'nav.suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
     { key: 'nav.manufacturers', icon: 'pi-building', routerLink: '/manufacturers' },
+    { key: 'nav.procedureTemplates', icon: 'pi-list-check', routerLink: '/procedure-templates' },
 
     { key: 'nav.requisitions', icon: 'pi-file-edit', routerLink: '/requisitions', groupKey: 'navGroup.procurement' },
     { key: 'nav.rfqs', icon: 'pi-send', routerLink: '/rfqs' },
@@ -64,6 +65,10 @@ export class InventoryNavComponent {
     { key: 'nav.supplierReturns', icon: 'pi-replay', routerLink: '/supplier-returns' },
 
     { key: 'nav.issues', icon: 'pi-arrow-up-right', routerLink: '/issues', groupKey: 'navGroup.stockOperations' },
+    { key: 'nav.departmentRequisitions', icon: 'pi-file-import', routerLink: '/department-requisitions' },
+    { key: 'nav.picking', icon: 'pi-shopping-bag', routerLink: '/pick-lists' },
+    { key: 'nav.pickingPolicies', icon: 'pi-sort-amount-down', routerLink: '/picking-policies' },
+    { key: 'nav.stockTransfers', icon: 'pi-truck', routerLink: '/stock-transfers' },
     { key: 'nav.reservations', icon: 'pi-bookmark', routerLink: '/reservations' },
     { key: 'nav.warehouseTransfers', icon: 'pi-arrow-right-arrow-left', routerLink: '/warehouse-transfers' },
     { key: 'nav.cycleCounts', icon: 'pi-list-check', routerLink: '/cycle-counts' },

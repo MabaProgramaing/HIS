@@ -109,6 +109,269 @@ public static class InventorySeeder
 
         await SeedOpeningBalancesAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedProcurementHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+        await SeedDistributionHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+        await SeedPickingPoliciesAsync(dbContext, cancellationToken);
+        await SeedProcedureTemplatesAsync(dbContext, itemsByCode, cancellationToken);
+    }
+
+    /// <summary>
+    /// Seeds one kit and one published procedure template that uses it, so the demand calculator has
+    /// something real to explode: a template whose lines mix a direct material with a kit line, which
+    /// is the case that makes the exploded view worth looking at.
+    /// </summary>
+    private static async Task SeedProcedureTemplatesAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.ProcedureTemplates.AnyAsync(ct))
+            return;
+
+        var uomsByCode = await dbContext.UnitsOfMeasure.AsNoTracking()
+            .Select(u => new { u.Code, u.Id })
+            .ToDictionaryAsync(u => u.Code, u => u.Id, ct);
+
+        if (!uomsByCode.TryGetValue("EA", out var eachUomId))
+            return;
+
+        // Skip quietly if the item seeder did not create these -- a partial seed is better than a crash.
+        if (!itemsByCode.TryGetValue("ITM-GAUZE", out var gauze)
+            || !itemsByCode.TryGetValue("ITM-SYR-5ML", out var syringe)
+            || !itemsByCode.TryGetValue("ITM-GLOVE-M", out var gloves))
+        {
+            return;
+        }
+
+        var kit = LogicalKit.Create("DRESS-01", "Basic Dressing Pack", "طقم ضماد أساسي");
+        kit.AddComponent(gauze, 4m, eachUomId);
+        kit.AddComponent(gloves, 2m, eachUomId);
+
+        dbContext.LogicalKits.Add(kit);
+        await dbContext.SaveChangesAsync(ct);
+
+        var template = ProcedureTemplate.Create(
+            "WOUND-CARE", "Routine Wound Care", "العناية الروتينية بالجروح",
+            notes: "Seeded example protocol.");
+
+        var version = template.AddVersion(
+            DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-6), "Initial seeded protocol.");
+
+        // A direct material plus a kit line: the mix is what makes the exploded demand view useful.
+        version.AddLine(syringe, 1m, eachUomId);
+        version.AddLine(gauze, 2m, eachUomId, logicalKitId: kit.Id);
+
+        template.PublishVersion(version.VersionNumber);
+
+        dbContext.ProcedureTemplates.Add(template);
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds the picking rules a hospital would actually configure: expiry-driven categories run
+    /// first-expired-first-out with a real shelf-life floor, and non-expiring consumables run
+    /// first-in-first-out. Categories the seeder does not know about are left to the system default,
+    /// which is already FEFO.
+    /// </summary>
+    private static async Task SeedPickingPoliciesAsync(ApplicationDbContext dbContext, CancellationToken ct)
+    {
+        if (await dbContext.PickingStrategyPolicies.AnyAsync(ct))
+            return;
+
+        var categoriesByCode = await dbContext.ItemCategories.AsNoTracking()
+            .Select(c => new { c.Code, c.Id })
+            .ToDictionaryAsync(c => c.Code, c => c.Id, ct);
+
+        // (category code, strategy, minimum shelf life in days, refuse below the minimum)
+        (string Code, PickingStrategy Strategy, int? MinimumShelfLifeDays, bool Block)[] policies =
+        [
+            // Medicines going to a ward need enough life left to be finished before they expire.
+            ("MED", PickingStrategy.Fefo, 90, true),
+            // Reagents are dated but a short-dated batch is usable today, so this only flags.
+            ("LAB", PickingStrategy.Fefo, 30, false),
+            // Sterile supplies carry an expiry once packaged, and a short-dated one should not go
+            // out to theatre.
+            ("SURG", PickingStrategy.Fefo, 60, true),
+            // These do not expire in practice; oldest stock should still move first.
+            ("CONS", PickingStrategy.Fifo, null, false),
+            ("PPE", PickingStrategy.Fifo, null, false),
+        ];
+
+        foreach (var (code, strategy, minimumShelfLifeDays, block) in policies)
+        {
+            if (!categoriesByCode.TryGetValue(code, out var categoryId))
+                continue;
+
+            dbContext.PickingStrategyPolicies.Add(PickingStrategyPolicy.Create(
+                strategy, categoryId,
+                minimumShelfLifeDays: minimumShelfLifeDays,
+                blockBelowMinimumShelfLife: block,
+                notes: "Seeded default."));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds one department requisition through its whole life and one transfer that arrives short, so
+    /// the distribution screens open with real material rather than empty tables: a picked-and-issued
+    /// request sitting in transit awaiting the ward's confirmation, and a transfer with an unresolved
+    /// variance for someone to account for.
+    /// </summary>
+    private static async Task SeedDistributionHistoryAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.DepartmentRequisitions.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("MAIN", out var mainWarehouseId)
+            || !warehousesByCode.TryGetValue("PHARM", out var pharmacyWarehouseId))
+        {
+            return;
+        }
+
+        // Only seed against items the main store actually holds, so the issue does not overdraw stock
+        // that the procurement seeder never received.
+        var stocked = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.WarehouseId == mainWarehouseId && b.StockStatus == StockStatus.Available && b.QuantityOnHand >= 10)
+            .Select(b => new { b.ItemId, b.StockLotId, b.QuantityOnHand })
+            .Take(2)
+            .ToListAsync(ct);
+
+        if (stocked.Count < 2)
+            return;
+
+        var staffUserId = await dbContext.AppUsers.AsNoTracking()
+            .OrderBy(u => u.Id)
+            .Select(u => (Guid?)u.Id)
+            .FirstOrDefaultAsync(ct) ?? Guid.CreateVersion7();
+
+        // A second identity for the receiving side: custody handover means nothing if one person
+        // signs for both ends (spec §15.3).
+        var receiverUserId = Guid.CreateVersion7();
+        var requestedAt = DateTimeOffset.UtcNow.AddDays(-3);
+
+        var requisitionItem = stocked[0];
+
+        var requisition = DepartmentRequisition.Create(
+            id => $"SEED-DRQ-{id.ToString()[^8..]}",
+            pharmacyWarehouseId,
+            mainWarehouseId,
+            DepartmentRequisitionPriority.Routine,
+            DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2),
+            requestedByUserId: staffUserId,
+            notes: "Weekly pharmacy top-up.");
+
+        // Ask for more than the store can send, so the ward screens show a real backorder.
+        var requestedQuantity = requisitionItem.QuantityOnHand + 5m;
+        var issuedQuantity = requisitionItem.QuantityOnHand;
+
+        var requisitionLine = requisition.AddLine(requisitionItem.ItemId, requestedQuantity);
+        requisition.Submit();
+        requisition.RecordApprovalOutcome(approved: true);
+
+        dbContext.DepartmentRequisitions.Add(requisition);
+        await dbContext.SaveChangesAsync(ct);
+
+        var lotNumber = requisitionItem.StockLotId is { } lotId
+            ? await dbContext.StockLots.AsNoTracking().Where(l => l.Id == lotId).Select(l => l.LotNumber).FirstOrDefaultAsync(ct)
+            : null;
+
+        var pickList = PickList.Create(
+            id => $"SEED-PCK-{id.ToString()[^8..]}", requisition.Id, mainWarehouseId, staffUserId);
+
+        var pickLine = pickList.AddLine(
+            requisitionLine.Id, requisitionItem.ItemId, requestedQuantity,
+            requisitionItem.StockLotId, lotNumber);
+
+        pickList.ConfirmPick(
+            pickLine.Id, issuedQuantity, requisitionItem.StockLotId, lotNumber, null, null, null);
+        pickList.Complete(requestedAt.AddHours(2));
+
+        requisition.StartPicking();
+        requisition.RecordIssue(requisitionLine.Id, issuedQuantity);
+        requisition.MarkIssued(staffUserId, requestedAt.AddHours(2));
+
+        dbContext.PickLists.Add(pickList);
+
+        AddStatusLeg(dbContext, InventoryTransactionType.TransferInTransitOut, StockStatus.Available,
+            requisitionItem.ItemId, mainWarehouseId, issuedQuantity, requisition.Number, "DEPARTMENT_ISSUE",
+            lotNumber, requisitionItem.StockLotId);
+
+        AddStatusLeg(dbContext, InventoryTransactionType.TransferIn, StockStatus.InTransit,
+            requisitionItem.ItemId, pharmacyWarehouseId, issuedQuantity, requisition.Number, "DEPARTMENT_ISSUE",
+            lotNumber, requisitionItem.StockLotId);
+
+        await dbContext.SaveChangesAsync(ct);
+
+        // A transfer that arrives one unit short, left unresolved so the discrepancy screen has content.
+        var transferItem = stocked[1];
+        var dispatchedQuantity = 10m;
+
+        var transferLotNumber = transferItem.StockLotId is { } transferLotId
+            ? await dbContext.StockLots.AsNoTracking().Where(l => l.Id == transferLotId).Select(l => l.LotNumber).FirstOrDefaultAsync(ct)
+            : null;
+
+        var transfer = StockTransfer.Create(
+            id => $"SEED-STR-{id.ToString()[^8..]}", mainWarehouseId, pharmacyWarehouseId,
+            referenceNumber: "SEED-VAN-01", requestedByUserId: staffUserId,
+            notes: "Routine van run.");
+
+        var transferLine = transfer.AddLine(
+            transferItem.ItemId, dispatchedQuantity, transferItem.StockLotId, transferLotNumber);
+
+        transfer.Submit();
+        transfer.RecordApprovalOutcome(approved: true);
+        transfer.RecordDispatch(transferLine.Id, dispatchedQuantity);
+        transfer.MarkDispatched(staffUserId, requestedAt.AddDays(1));
+        transfer.RecordReceipt(transferLine.Id, dispatchedQuantity - 1m);
+        transfer.ConfirmReceipt(receiverUserId, requestedAt.AddDays(1).AddHours(3));
+
+        dbContext.StockTransfers.Add(transfer);
+
+        AddStatusLeg(dbContext, InventoryTransactionType.TransferInTransitOut, StockStatus.Available,
+            transferItem.ItemId, mainWarehouseId, dispatchedQuantity, transfer.Number, "TRANSFER_DISPATCH",
+            transferLotNumber, transferItem.StockLotId);
+
+        AddStatusLeg(dbContext, InventoryTransactionType.TransferIn, StockStatus.InTransit,
+            transferItem.ItemId, pharmacyWarehouseId, dispatchedQuantity, transfer.Number, "TRANSFER_DISPATCH",
+            transferLotNumber, transferItem.StockLotId);
+
+        AddStatusLeg(dbContext, InventoryTransactionType.StatusChangeOut, StockStatus.InTransit,
+            transferItem.ItemId, pharmacyWarehouseId, dispatchedQuantity - 1m, transfer.Number, "TRANSFER_RECEIPT",
+            transferLotNumber, transferItem.StockLotId);
+
+        AddStatusLeg(dbContext, InventoryTransactionType.StatusChangeIn, StockStatus.Available,
+            transferItem.ItemId, pharmacyWarehouseId, dispatchedQuantity - 1m, transfer.Number, "TRANSFER_RECEIPT",
+            transferLotNumber, transferItem.StockLotId);
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    private static void AddStatusLeg(
+        ApplicationDbContext dbContext,
+        InventoryTransactionType type,
+        StockStatus status,
+        Guid itemId,
+        Guid warehouseId,
+        decimal quantity,
+        string reference,
+        string reasonCode,
+        string? lotNumber,
+        Guid? stockLotId)
+    {
+        if (quantity <= 0)
+            return;
+
+        dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
+            type, itemId, warehouseId, quantity,
+            referenceNumber: reference,
+            reasonCode: reasonCode,
+            lotNumber: lotNumber,
+            stockLotId: stockLotId,
+            stockStatus: status));
     }
 
     /// <summary>

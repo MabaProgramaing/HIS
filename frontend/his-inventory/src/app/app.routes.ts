@@ -77,6 +77,43 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./quality/supplier-return-detail.page').then((m) => m.SupplierReturnDetailPage),
       },
       {
+        path: 'department-requisitions',
+        loadComponent: () => import('./distribution/requisition-list.page').then((m) => m.RequisitionListPage),
+      },
+      {
+        path: 'department-requisitions/:id',
+        loadComponent: () => import('./distribution/requisition-detail.page').then((m) => m.RequisitionDetailPage),
+      },
+      {
+        path: 'pick-lists',
+        loadComponent: () => import('./distribution/pick-list.page').then((m) => m.PickListPage),
+      },
+      {
+        path: 'pick-lists/:id',
+        loadComponent: () => import('./distribution/pick-list.page').then((m) => m.PickListPage),
+      },
+      {
+        path: 'procedure-templates',
+        loadComponent: () => import('./procedures/procedure-template.page').then((m) => m.ProcedureTemplatePage),
+      },
+      {
+        path: 'procedure-templates/:id',
+        loadComponent: () =>
+          import('./procedures/procedure-template-detail.page').then((m) => m.ProcedureTemplateDetailPage),
+      },
+      {
+        path: 'picking-policies',
+        loadComponent: () => import('./distribution/picking-policy.page').then((m) => m.PickingPolicyPage),
+      },
+      {
+        path: 'stock-transfers',
+        loadComponent: () => import('./distribution/transfer-list.page').then((m) => m.TransferListPage),
+      },
+      {
+        path: 'stock-transfers/:id',
+        loadComponent: () => import('./distribution/transfer-detail.page').then((m) => m.TransferDetailPage),
+      },
+      {
         path: 'reservations',
         loadComponent: () => import('./reservations/reservation-list.page').then((m) => m.ReservationListPage),
       },

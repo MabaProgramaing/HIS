@@ -71,6 +71,30 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<StockReservation> StockReservations => Set<StockReservation>();
 
+    public DbSet<DepartmentRequisition> DepartmentRequisitions => Set<DepartmentRequisition>();
+
+    public DbSet<DepartmentRequisitionLine> DepartmentRequisitionLines => Set<DepartmentRequisitionLine>();
+
+    public DbSet<PickList> PickLists => Set<PickList>();
+
+    public DbSet<PickLine> PickLines => Set<PickLine>();
+
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+
+    public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
+
+    public DbSet<PickingStrategyPolicy> PickingStrategyPolicies => Set<PickingStrategyPolicy>();
+
+    public DbSet<ProcedureTemplate> ProcedureTemplates => Set<ProcedureTemplate>();
+
+    public DbSet<ProcedureTemplateVersion> ProcedureTemplateVersions => Set<ProcedureTemplateVersion>();
+
+    public DbSet<ProcedureBomLine> ProcedureBomLines => Set<ProcedureBomLine>();
+
+    public DbSet<LogicalKit> LogicalKits => Set<LogicalKit>();
+
+    public DbSet<KitComponent> KitComponents => Set<KitComponent>();
+
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
 
     public DbSet<WarehouseTransfer> WarehouseTransfers => Set<WarehouseTransfer>();

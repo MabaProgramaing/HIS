@@ -67,6 +67,30 @@ public interface IApplicationDbContext
 
     DbSet<StockReservation> StockReservations { get; }
 
+    DbSet<DepartmentRequisition> DepartmentRequisitions { get; }
+
+    DbSet<DepartmentRequisitionLine> DepartmentRequisitionLines { get; }
+
+    DbSet<PickList> PickLists { get; }
+
+    DbSet<PickLine> PickLines { get; }
+
+    DbSet<StockTransfer> StockTransfers { get; }
+
+    DbSet<StockTransferLine> StockTransferLines { get; }
+
+    DbSet<PickingStrategyPolicy> PickingStrategyPolicies { get; }
+
+    DbSet<ProcedureTemplate> ProcedureTemplates { get; }
+
+    DbSet<ProcedureTemplateVersion> ProcedureTemplateVersions { get; }
+
+    DbSet<ProcedureBomLine> ProcedureBomLines { get; }
+
+    DbSet<LogicalKit> LogicalKits { get; }
+
+    DbSet<KitComponent> KitComponents { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }
