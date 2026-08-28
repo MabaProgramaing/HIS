@@ -1,6 +1,39 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 66: par levels and two-bin kanban)_
+_Last updated: 2026-08-28 (Phase 67: ABC/VED classification)_
+
+- **P67 (2026-08-28): ABC/VED classification (spec §25).**
+
+  Two axes that answer different questions and are assigned by entirely different means — that
+  separation *is* the feature. **ABC is computed** from what was actually consumed times what it costs.
+  **VED is a judgement a person makes**, and `ApplyAbc` never touches it: a cheap ampoule of adrenaline
+  is class C by spend and Vital by consequence, and any system that let the arithmetic overwrite the
+  clinical call would eventually let it run out. A test pins exactly that — set Vital, re-run the
+  analysis, and the item comes back `CV` with its rationale intact.
+
+  **Consumption is measured from issues, not purchases.** What left the shelf is what the hospital
+  uses; buying patterns lag or lead it. Cost comes from the most recent receipt that recorded one, and
+  items never received at a recorded cost contribute **zero** and fall into C — the honest answer rather
+  than inventing a price. Both Pareto cut-points are parameters, because 80/95 is a rule of thumb and a
+  hospital's curve is not obliged to match it.
+
+  One bug worth recording, caught by a test: classifying on the cumulative share *after* adding each
+  item pushes a single dominant item straight past every threshold into C. The cut has to be taken on
+  the share **before** the item is added, which is what makes the highest-value item class A by
+  definition.
+
+  **The combination drives counting cadence.** `SuggestedCountIntervalDays` returns 30 days for anything
+  Vital regardless of cost — the consequence of being wrong there is a stockout of something a patient
+  needs, not a variance on a report — and 180 for the CD tail. Unclassified items return null rather
+  than a guessed cadence, and have their own screen, because every downstream policy treats an unjudged
+  item as low priority and a Vital item nobody marked is silently under-protected.
+
+  Backend: `ItemClassification` with `AbcClass`/`VedClass`, EF configuration (one row per item), the
+  feature (run analysis / set VED / list / unclassified), `ClassificationController`, the additive
+  `AddItemClassification` migration, and 16 application tests. Frontend: `/classification` with
+  classified and unjudged tabs, an analysis dialog, and a VED dialog that states plainly it is asking
+  about patient consequence rather than cost. Seeded with VED judgements only — seeding ABC by hand
+  would misrepresent a figure whose entire value is that it came from real consumption.
 
 - **P66 (2026-08-28): per-warehouse par levels and two-bin kanban (spec §23).**
 

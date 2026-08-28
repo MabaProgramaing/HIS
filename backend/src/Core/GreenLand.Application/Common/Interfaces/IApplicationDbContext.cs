@@ -111,6 +111,8 @@ public interface IApplicationDbContext
 
     DbSet<KanbanBin> KanbanBins { get; }
 
+    DbSet<ItemClassification> ItemClassifications { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

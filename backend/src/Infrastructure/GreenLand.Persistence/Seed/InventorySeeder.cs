@@ -127,6 +127,7 @@ public static class InventorySeeder
         await SeedRecallAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedConsignmentAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedReplenishmentAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+        await SeedClassificationsAsync(dbContext, itemsByCode, cancellationToken);
     }
 
     /// <summary>
@@ -213,6 +214,44 @@ public static class InventorySeeder
             else
                 dbContext.StockBalances.Add(StockBalance.Create(
                     key.Item, key.Warehouse, key.Location, key.Lot, key.Status, quantity));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds VED criticality for a handful of items, chosen to show the axis that matters: cheap items
+    /// that are nonetheless vital. ABC is left for the analysis to compute -- seeding it by hand would
+    /// misrepresent a figure whose whole value is that it came from real consumption.
+    /// </summary>
+    private static async Task SeedClassificationsAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.ItemClassifications.AnyAsync(ct))
+            return;
+
+        (string Code, VedClass Ved, string Rationale)[] classifications =
+        [
+            ("ITM-INSUL", VedClass.Vital, "No substitute for an insulin-dependent inpatient; a stockout is immediately dangerous."),
+            ("ITM-GLUCOSE", VedClass.Vital, "Hypoglycaemia protocol; needed within minutes and cheap to hold."),
+            ("ITM-SCALPEL", VedClass.Essential, "Theatre lists stop without it, but alternatives exist at short notice."),
+            ("ITM-CBC-REA", VedClass.Essential, "Routine diagnostics degrade materially without reagent cover."),
+            ("ITM-GLOVE-L", VedClass.Essential, "Universal precautions; substitutable by size but not optional."),
+            ("ITM-GAUZE", VedClass.Desirable, "Widely substitutable consumable."),
+        ];
+
+        var seededAt = DateTimeOffset.UtcNow.AddMonths(-2);
+
+        foreach (var (code, ved, rationale) in classifications)
+        {
+            if (!itemsByCode.TryGetValue(code, out var itemId))
+                continue;
+
+            var classification = ItemClassification.Create(itemId);
+            classification.SetVed(ved, null, seededAt, rationale);
+            dbContext.ItemClassifications.Add(classification);
         }
 
         await dbContext.SaveChangesAsync(ct);

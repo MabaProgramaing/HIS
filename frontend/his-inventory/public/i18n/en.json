@@ -517,7 +517,8 @@
     "disposals": "Disposals",
     "recalls": "Recalls",
     "consignment": "Consignment",
-    "replenishment": "Replenishment"
+    "replenishment": "Replenishment",
+    "classification": "ABC / VED"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -2128,6 +2129,42 @@
       "InUse": "In use",
       "Empty": "Empty",
       "Replenishing": "Replenishing"
+    }
+  },
+  "classification": {
+    "subtitle": "Two axes: what an item costs to run, and what happens to a patient when it is not there.",
+    "classified": "Classifications",
+    "unclassified": "Unjudged criticality",
+    "abc": "ABC",
+    "ved": "VED",
+    "runAnalysis": "Run ABC analysis",
+    "run": "Run",
+    "setVed": "Set criticality",
+    "rationale": "Rationale",
+    "consumptionValue": "Consumption value",
+    "countEvery": "Count every",
+    "everyDays": "{{days}} days",
+    "notAnalysed": "Not analysed",
+    "notJudged": "Not judged",
+    "lastJudged": "Last judged",
+    "aThreshold": "Class A cut-off (% of value)",
+    "bThreshold": "Class B cut-off (% of value)",
+    "axesHint": "ABC is computed from what was actually consumed and refreshes whenever the analysis is re-run. VED is a judgement someone makes, and no recalculation touches it — a cheap ampoule of adrenaline is class C by spend and Vital by consequence.",
+    "analysisHint": "Consumption is measured from issues rather than purchases: what left the shelf is what the hospital uses. Items never received at a recorded cost contribute nothing rather than a guessed price.",
+    "vedHint": "Judge what happens to a patient when this item is not available — not what it costs. Spend is the other axis and is computed separately.",
+    "unclassifiedHint": "Every downstream policy treats an unjudged item as low priority, so a Vital item nobody has marked is silently under-protected.",
+    "analysisSummary": "Analysed {{items}} items: {{a}} in A, {{b}} in B, {{c}} in C. Class A accounts for {{share}}% of consumption value.",
+    "vedSavedToast": "Criticality recorded.",
+    "analysisError": "The analysis could not be run.",
+    "saveError": "The change could not be saved.",
+    "loadError": "Classifications could not be loaded.",
+    "emptyTitle": "Nothing classified yet",
+    "emptySubtitle": "Run the ABC analysis, and judge criticality for the items that matter.",
+    "allJudged": "Every active item has a criticality judgement.",
+    "vedValue": {
+      "Vital": "Vital — stockout can cost a life",
+      "Essential": "Essential — care is materially degraded",
+      "Desirable": "Desirable — an inconvenience"
     }
   }
 }
