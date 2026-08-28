@@ -258,6 +258,46 @@ public static class WorkflowDefinitionSeeder
         """;
 
     /// <summary>
+    /// HR expense claim approval: the same shape as <see cref="HrPayrollRunApprovalSteps"/> -- a genuine
+    /// 2-stage sequential chain (the claimant's own direct manager, then the Finance Approver role, the same
+    /// role Requisition's finance stage uses) -- replacing the earlier hardcoded
+    /// <see cref="Domain.Entities.Hr.ExpenseApprovalStage"/> progression driven purely by whichever employee
+    /// id the client passed in.
+    /// </summary>
+    private const string HrExpenseClaimApprovalSteps = """
+        {
+          "start": "managerReview",
+          "steps": [
+            {
+              "key": "managerReview",
+              "type": "Approval",
+              "name": "Direct manager review",
+              "taskTitle": "Approve expense claim {{claimNumber}}",
+              "assignee": { "resolver": "DirectManager", "contextKey": "employeeId" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 48,
+              "reminderAtPercent": 50,
+              "next": "financeReview"
+            },
+            {
+              "key": "financeReview",
+              "type": "Approval",
+              "name": "Finance Approver review",
+              "taskTitle": "Approve reimbursement for expense claim {{claimNumber}}",
+              "assignee": { "resolver": "Role", "roleName": "Finance Approver" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 48,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
+    /// <summary>
     /// Inventory adjustment approval (spec §24): the proposing user's supervisor (supplied by
     /// Inventory in the start context as the "proposerUserId" — the module computes the approver
     /// identity, keeping the engine out of Inventory's org tables) approves any adjustment that
@@ -358,6 +398,12 @@ public static class WorkflowDefinitionSeeder
 
         await SeedDefinitionAsync(
             dbContext, publisher.Value,
+            "hr-expense-claim-approval", "HR Expense Claim Approval", "hr", "ExpenseClaim",
+            "Routes a submitted expense claim to the claimant's own direct manager, then the Finance Approver role, before reimbursement.",
+            HrExpenseClaimApprovalSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
             "inventory-adjustment-approval", "Inventory Adjustment Approval", "inventory", "InventoryAdjustment",
             "Routes a proposed inventory adjustment to the proposer's supervisor for authorization before it is posted.",
             InventoryAdjustmentApprovalSteps, cancellationToken);
@@ -398,6 +444,7 @@ public static class WorkflowDefinitionSeeder
             ("hr", "PayrollRun", "Payroll Run"),
             ("hr", "RecruitmentRequisition", "Recruitment Requisition"),
             ("hr", "PrivilegeRequest", "Clinical Privilege Request"),
+            ("hr", "ExpenseClaim", "Expense Claim"),
             ("inventory", "PurchaseOrder", "Purchase Order"),
             ("inventory", "PurchaseRequisition", "Purchase Requisition"),
             ("inventory", "WarehouseTransfer", "Warehouse Transfer"),

@@ -1,11 +1,12 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Workflow.Integration.HrExpenseClaim;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 
 namespace GreenLand.Application.Features.Hr.ExpenseClaims.Commands.RejectExpenseClaim;
 
-public sealed class RejectExpenseClaimCommandHandler(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+public sealed class RejectExpenseClaimCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<RejectExpenseClaimCommand, Result>
 {
     public async Task<Result> Handle(RejectExpenseClaimCommand request, CancellationToken cancellationToken)
@@ -18,6 +19,11 @@ public sealed class RejectExpenseClaimCommandHandler(IUnitOfWork unitOfWork, IDa
 
         if (claim.Status != ExpenseClaimStatus.Pending || claim.CurrentStage is null)
             return Result.Failure(Error.Conflict("ExpenseClaim.NotPendingApproval", "This claim is not awaiting approval."));
+
+        if (await ExpenseClaimWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, claim.Id, cancellationToken))
+            return Result.Failure(Error.Conflict(
+                "ExpenseClaim.RoutedThroughWorkflowPlatform",
+                "This claim is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
 
         if (await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is null)
             return Result.Failure(Error.Validation("ExpenseClaim.InvalidApprover", "The specified approver does not exist."));

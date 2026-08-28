@@ -12,7 +12,8 @@ public static class HrRequisitionWorkflowCodes
     /// administrator must assign it before the platform can resolve this stage's assignee.</summary>
     public const string HrReviewerRole = "HR Officer";
 
-    /// <summary>Stage 3 (spec §11 "Finance").</summary>
+    /// <summary>Stage 3 (spec §11 "Finance"). Also reused, unchanged, as <c>HrExpenseClaimWorkflowCodes.FinanceReviewerRole</c>'s
+    /// finance stage -- one real-world Finance department role, not a bespoke one per HR entity it reviews.</summary>
     public const string FinanceReviewerRole = "Finance Approver";
 
     /// <summary>Stage 4 (spec §11 "Executive") -- the final headcount authorization before the position can

@@ -459,8 +459,12 @@ public static class IdentitySeeder
         // resolves the hiring manager's own manager from org data instead.
         ("HR Officer", "Reviews a recruitment requisition after the hiring manager's own manager approves it.",
             ["module:hr", "hr:requisitions:read", "hr:requisitions:write"]),
-        ("Finance Approver", "Approves the budget for a recruitment requisition before executive authorization.",
-            ["module:hr", "hr:requisitions:read", "hr:requisitions:write"]),
+        // One real-world Finance department role reused across every HR entity whose approval chain has a
+        // finance stage -- not a bespoke role per entity. Currently backs the requisition budget stage and
+        // the expense-claim reimbursement stage (see HrExpenseClaimWorkflowCodes.FinanceReviewerRole's doc
+        // comment); grant set grows as more finance-stage entities are migrated onto the platform.
+        ("Finance Approver", "Approves the finance stage of recruitment requisitions and expense claims.",
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write", "hr:expense-claims:read", "hr:expense-claims:write"]),
         ("Executive Approver", "Gives the final headcount authorization on a recruitment requisition before it can be published.",
             ["module:hr", "hr:requisitions:read", "hr:requisitions:write"]),
 
