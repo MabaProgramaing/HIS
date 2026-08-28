@@ -309,6 +309,21 @@ public sealed class FinalizeDispenseCommandHandler(
         if (location is null)
             return Result.Failure<Guid>(Error.Validation("Dispense.InvalidLocation", "The selected pharmacy location is not active."));
 
+        if (request.CheckedByUserId is { } checkerId)
+        {
+            if (checkerId == pharmacistId)
+            {
+                return Result.Failure<Guid>(Error.Validation(
+                    "Dispense.SelfCheck", "An independent check must be performed by a second pharmacist."));
+            }
+
+            var checkerExists = await dbContext.AppUsers.AsNoTracking()
+                .AnyAsync(u => u.Id == checkerId && u.IsActive, cancellationToken);
+
+            if (!checkerExists)
+                return Result.Failure<Guid>(Error.Validation("Dispense.InvalidChecker", "The specified checking pharmacist does not exist."));
+        }
+
         var productsResult = await LoadProductsAsync(request, order, location, cancellationToken);
         if (productsResult.IsFailure)
             return Result.Failure<Guid>(productsResult.FirstError);
@@ -455,7 +470,8 @@ public sealed class FinalizeDispenseCommandHandler(
         var products = await dbContext.MedicationProducts.AsNoTracking()
             .Where(p => productIds.Contains(p.Id) && p.IsActive)
             .Join(dbContext.MedicationConcepts.AsNoTracking(), p => p.MedicationConceptId, c => c.Id,
-                (p, c) => new ProductRow(p.Id, p.MedicationConceptId, c.Code, p.InventoryItemId, c.IsControlled, c.IsHazardous))
+                (p, c) => new ProductRow(
+                    p.Id, p.MedicationConceptId, c.Code, p.InventoryItemId, c.IsControlled, c.IsHazardous, c.IsHighAlert))
             .ToDictionaryAsync(p => p.Id, cancellationToken);
 
         foreach (var productId in productIds)
@@ -486,6 +502,16 @@ public sealed class FinalizeDispenseCommandHandler(
                     "Dispense.LocationNotAuthorizedForHazardous",
                     "This pharmacy location is not authorized to dispense hazardous medications."));
             }
+
+            // High-alert, controlled and hazardous medications need a second pharmacist to check the
+            // dispense before it leaves (spec §21, §22, §35). The entity already refuses a self-check,
+            // so requiring the field here is the whole rule.
+            if ((product.IsHighAlert || product.IsControlled || product.IsHazardous) && request.CheckedByUserId is null)
+            {
+                return Result.Failure<Dictionary<Guid, ProductRow>>(Error.Validation(
+                    "Dispense.DoubleCheckRequired",
+                    "This medication requires an independent double check by a second pharmacist."));
+            }
         }
 
         return Result.Success(products);
@@ -512,5 +538,6 @@ public sealed class FinalizeDispenseCommandHandler(
     }
 
     private sealed record ProductRow(
-        Guid Id, Guid MedicationConceptId, string MedicationCode, Guid InventoryItemId, bool IsControlled, bool IsHazardous);
+        Guid Id, Guid MedicationConceptId, string MedicationCode, Guid InventoryItemId,
+        bool IsControlled, bool IsHazardous, bool IsHighAlert);
 }

@@ -47,7 +47,7 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | 1 — Medication master & formulary | Concepts, ingredients, routes, synonyms, products, formulary decisions + restrictions, alternatives, structured search | **Done** |
 | 2 — Core dispensing | Order intake, pharmacy queue, verification, clarification, finalize dispense, Inventory issue, Billing events | **Done** |
 | 3 — Inpatient advanced | Partial fills, ward delivery, returns/waste, eMAR reconciliation | **Done** (unit-dose cycle fill deferred — see gaps) |
-| 4 — Medication safety & clinical pharmacy | CDS integration, interventions, high-alert/LASA, renal/pediatric review, stewardship | Not started |
+| 4 — Medication safety & clinical pharmacy | CDS integration, interventions, high-alert/LASA double check, stewardship visibility | **Done** |
 | 5 — Controlled drugs | Register, reconciliation, discrepancies, witnessed waste/destruction | Not started |
 | 6 — Compounding | Non-sterile, sterile/IV admixture, formula versioning, ingredient traceability | Not started |
 | 7 — Oncology/TPN | Hazardous and nutrition preparation | Not started |
@@ -165,8 +165,9 @@ not authorized for a controlled or hazardous medication.
 ### Permissions
 
 `pharmacy:orders:{read,manage}`, `pharmacy:verification:{read,perform}`,
-`pharmacy:dispensing:{read,dispense,deliver}`, `pharmacy:returns:{read,record}`. Dispensing and
-recording a return are separate from reading, because both move stock.
+`pharmacy:dispensing:{read,dispense,deliver}`, `pharmacy:returns:{read,record}`,
+`pharmacy:interventions:{read,record}`. Dispensing and recording a return are separate from reading,
+because both move stock.
 
 ### Frontend
 
@@ -225,6 +226,57 @@ pharmacy does not get to overwrite Nursing's record of what was actually given.
   pharmacy reads would have thrown under test while working on Postgres. Those now order after
   materializing, matching the existing convention in `GetIssuesListQueryHandler`.
 
+## Delivered in phase 4
+
+### Decision support: consumed, not re-implemented
+
+The EMR already owns a governed knowledge base (drug interactions, allergy cross-reactivity, dose
+rules) and raises `ClinicalAlert` rows at prescribing time. Pharmacy **reads those alerts** and maps
+them onto its own finding vocabulary rather than running the rules a second time — a second
+implementation of a clinical rule is a second opinion, and the spec wants one governed source (§17).
+
+- EMR grades alerts on three levels, pharmacy on four. `Critical → Contraindicated` and
+  `Warning → Significant`, so an imported finding still lands in the band that requires a **coded
+  override reason**.
+- Accepting a finding copies it into the pharmacist's own findings. It is never applied on their
+  behalf: consuming an alert is a clinical act.
+- `DecisionSupportUnavailable` is surfaced when the knowledge base holds no active rules at all.
+  "No findings" and "nothing could be checked" are different answers, and the spec forbids implying
+  the second is the first (§17).
+
+### High-alert, controlled and hazardous: independent double check
+
+Finalizing a dispense of a high-alert, controlled or hazardous medication is refused without a second
+pharmacist (`Dispense.DoubleCheckRequired`), and a self-check is refused separately
+(`Dispense.SelfCheck`) — the entity already forbade it, and the command now says so with a clear
+error instead of throwing. The UI mirrors the rule so the field appears before submitting.
+
+### LASA (§21)
+
+The verification context names the **other medications in the same look-alike/sound-alike group**. A
+LASA warning that does not say what the medication could be confused with is an icon, not a warning.
+
+### Clinical pharmacy interventions (§32)
+
+`ClinicalPharmacyIntervention` with typed category, severity and outcome; recommendation and
+prescriber response stay narrative because that is what they are.
+
+- **Pending is the honest default.** An unanswered recommendation is not an accepted one.
+- **A rejection must carry the prescriber's reason** — a rejection that says nothing teaches the
+  pharmacy nothing.
+- **The acceptance rate cannot be inflated.** Only interventions that reached a clinical decision
+  (accepted / accepted-with-modification / rejected) are in the numerator *or* denominator; pending,
+  withdrawn and not-applicable are in neither. With nothing decided the rate is `null`, not `0` — an
+  empty denominator is not a rejection, and the UI shows a dash.
+- **No cost-avoidance field.** The spec forbids claiming financial savings without a defined
+  methodology, so there is nowhere to put an invented number.
+
+### Stewardship visibility (§23)
+
+`AntimicrobialLevel` is surfaced on the verification screen for monitored, restricted and
+approval-required antimicrobials. Enforcement of restricted-antimicrobial authorization belongs with
+the shared workflow platform and is not implemented as a pharmacy-local approval chain.
+
 ## Known gaps and deferrals
 
 - **Unit-dose cycle fill (§25).** Partial fills work, but there is no "propose the doses due in the
@@ -241,10 +293,12 @@ pharmacy does not get to overwrite Nursing's record of what was actually given.
 - **Dispense reversal.** Returns are implemented; reversing a whole dispense as a correction
   (`Dispense.MarkReversed`) exists on the entity but has no command yet — a return covers the real
   clinical case, and a full reversal is a correction path that needs its own audit rules.
-- **Decision support.** Verification findings are the pharmacist's own judgement. The
-  `DecisionSupportDegraded` flag and the `RuleSource`/`RuleVersion` columns are in place for a real
-  knowledge source, but nothing computes interactions or dose ranges yet — the spec forbids implying
-  checks that did not run (§17), so the system says so rather than pretending.
+- **Renal and paediatric dosing review (§20).** The concept carries `RequiresRenalAdjustment` /
+  `RequiresHepaticAdjustment` and the EMR's dose rules support weight-based limits, but pharmacy does
+  not yet pull the patient's weight and renal function into the verification screen. Until it does,
+  those flags are a prompt to the pharmacist, not a calculation.
+- **Restricted-antimicrobial authorization (§23).** The level is visible; routing the authorization
+  through the shared workflow platform is not wired yet.
 
 ## What the next phases have to establish
 

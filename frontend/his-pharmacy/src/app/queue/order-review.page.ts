@@ -29,6 +29,7 @@ import {
   ReturnDisposition,
   ReturnableLine,
   PharmacyStaffMember,
+  DecisionSupportFinding,
   VerificationContext,
   VerificationIssueInput,
   VerificationIssueSeverity,
@@ -165,7 +166,19 @@ interface IssueRow {
               @if (ctx.requiresHepaticAdjustment) {
                 <p-tag severity="info" [value]="'review.hepaticAdjustment' | translate" />
               }
+              @if (ctx.antimicrobialLevel !== 'NotAntimicrobial' && ctx.antimicrobialLevel !== 'Unrestricted') {
+                <p-tag
+                  severity="warn"
+                  [value]="'medications.antimicrobialLevels.' + ctx.antimicrobialLevel | translate"
+                />
+              }
             </div>
+
+            @if (ctx.lasaSiblings.length) {
+              <p-message severity="warn" [closable]="false">
+                {{ 'review.lasaWarning' | translate }}: {{ ctx.lasaSiblings.join(', ') }}
+              </p-message>
+            }
 
             @if (ctx.activeAllergies.length) {
               <p-message severity="warn" [closable]="false">
@@ -194,6 +207,52 @@ interface IssueRow {
               <p class="review__meta">{{ 'review.unmappedHint' | translate }}</p>
             </section>
           }
+
+          <section class="review__section">
+            <h2>{{ 'decisionSupport.title' | translate }}</h2>
+
+            @if (ctx.decisionSupportUnavailable) {
+              <p-message severity="warn" [closable]="false">{{ 'decisionSupport.unavailable' | translate }}</p-message>
+            } @else if (!ctx.decisionSupportFindings.length) {
+              <p class="review__meta">{{ 'decisionSupport.noFindings' | translate }}</p>
+            } @else {
+              <p class="review__hint">{{ 'decisionSupport.hint' | translate }}</p>
+              <p-table [value]="ctx.decisionSupportFindings" dataKey="clinicalAlertId" styleClass="pharmacy-table">
+                <ng-template #header>
+                  <tr>
+                    <th>{{ 'review.issueType' | translate }}</th>
+                    <th>{{ 'review.severity' | translate }}</th>
+                    <th>{{ 'decisionSupport.message' | translate }}</th>
+                    <th>{{ 'decisionSupport.source' | translate }}</th>
+                    <th>{{ 'common.actions' | translate }}</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-finding>
+                  <tr>
+                    <td>{{ 'review.issueTypes.' + finding.issueType | translate }}</td>
+                    <td>
+                      <p-tag
+                        [severity]="severityTone(finding.severity)"
+                        [value]="'review.severities.' + finding.severity | translate"
+                      />
+                    </td>
+                    <td>
+                      {{ finding.message }}
+                      @if (finding.recommendation) {
+                        <div class="review__meta">{{ finding.recommendation }}</div>
+                      }
+                    </td>
+                    <td class="review__meta">{{ finding.ruleSource }} v{{ finding.ruleVersion }}</td>
+                    <td>
+                      @if (canVerify()) {
+                        <p-button [text]="true" [label]="'decisionSupport.accept' | translate" (onClick)="acceptFinding(finding)" />
+                      }
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </section>
 
           <section class="review__section">
             <h2>{{ 'review.verification' | translate }}</h2>
@@ -398,7 +457,30 @@ interface IssueRow {
                     [maxFractionDigits]="4"
                   />
                 </label>
+                <label class="review__field" for="dispense-checker">
+                  {{ 'review.doubleCheck' | translate }}
+                  @if (needsDoubleCheck()) {
+                    <span aria-hidden="true">*</span>
+                  }
+                  <p-autocomplete
+                    inputId="dispense-checker"
+                    [ngModel]="checker()"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="onCheckerChange($event)"
+                    [suggestions]="witnessSuggestions()"
+                    (completeMethod)="searchWitnesses($event)"
+                    [forceSelection]="true"
+                    [delay]="250"
+                    [showClear]="true"
+                    fluid
+                    optionLabel="name"
+                  />
+                </label>
               </div>
+
+              @if (needsDoubleCheck()) {
+                <p class="review__hint">{{ 'review.doubleCheckHint' | translate }}</p>
+              }
 
               @if (lots().length) {
                 <p-table [value]="lots()" dataKey="stockLotId" styleClass="pharmacy-table">
@@ -779,6 +861,17 @@ export class OrderReviewPage {
   protected readonly canReturn = computed(() => this.permissionService.hasPermission('pharmacy:returns:record'));
   protected readonly canDeliver = computed(() => this.permissionService.hasPermission('pharmacy:dispensing:deliver'));
 
+  protected readonly checker = signal<PharmacyStaffMember | null>(null);
+
+  /**
+   * Mirrors the server rule (spec §21, §22, §35): a high-alert, controlled or hazardous medication
+   * needs a second pharmacist. Shown before submitting rather than after a rejection.
+   */
+  protected readonly needsDoubleCheck = computed(() => {
+    const ctx = this.context();
+    return !!ctx && (ctx.isHighAlert || ctx.isControlled || ctx.isHazardous);
+  });
+
   protected readonly deliveryVisible = signal(false);
   protected readonly receiver = signal<PharmacyStaffMember | null>(null);
 
@@ -867,9 +960,11 @@ export class OrderReviewPage {
     return SEVERITIES.map((value) => ({ value, label: this.translate.instant(`review.severities.${value}`) }));
   });
 
-  protected readonly canSubmitDispense = computed(
-    () => !!this.selectedLocationId() && !!this.selectedProductId() && (this.quantity() ?? 0) > 0,
-  );
+  protected readonly canSubmitDispense = computed(() => {
+    const ready = !!this.selectedLocationId() && !!this.selectedProductId() && (this.quantity() ?? 0) > 0;
+
+    return ready && (!this.needsDoubleCheck() || !!this.checker());
+  });
 
   constructor() {
     this.load();
@@ -878,6 +973,42 @@ export class OrderReviewPage {
       next: (rows) => this.locations.set(rows),
       error: () => this.locations.set([]),
     });
+  }
+
+  protected severityTone(severity: VerificationIssueSeverity): 'danger' | 'warn' | 'info' | 'secondary' {
+    switch (severity) {
+      case 'Contraindicated':
+        return 'danger';
+      case 'Significant':
+        return 'warn';
+      case 'Monitor':
+        return 'info';
+      default:
+        return 'secondary';
+    }
+  }
+
+  /**
+   * Copies a knowledge-base finding into the pharmacist's own findings so it is reviewed and, if
+   * proceeded with, overridden explicitly. The alert is never auto-accepted -- consuming it is a
+   * clinical act (spec §17).
+   */
+  protected acceptFinding(finding: DecisionSupportFinding): void {
+    this.issues.update((rows) => [
+      ...rows,
+      {
+        issueType: finding.issueType,
+        severity: finding.severity,
+        detail: finding.message,
+        override: false,
+        overrideReason: null,
+        overrideNotes: '',
+      },
+    ]);
+  }
+
+  protected onCheckerChange(value: PharmacyStaffMember | string | null): void {
+    this.checker.set(typeof value === 'string' ? null : value);
   }
 
   protected requiresOverrideReason(severity: VerificationIssueSeverity): boolean {
@@ -1181,7 +1312,7 @@ export class OrderReviewPage {
           pharmacyOrderId: order.id,
           pharmacyLocationId: locationId,
           lines: [{ medicationProductId: productId, quantity, stockLotId: this.selectedLotId(), lotOverrideReasonItemId: null }],
-          checkedByUserId: null,
+          checkedByUserId: this.checker()?.id ?? null,
           notes: null,
         },
         crypto.randomUUID(),
@@ -1192,6 +1323,7 @@ export class OrderReviewPage {
           this.dispensing.set(false);
           this.quantity.set(null);
           this.selectedLotId.set(null);
+          this.checker.set(null);
           this.load();
         },
         error: (error: { message?: string }) => {

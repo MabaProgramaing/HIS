@@ -728,6 +728,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<PharmacyReturn> PharmacyReturns => Set<PharmacyReturn>();
 
     public DbSet<PharmacyReturnLine> PharmacyReturnLines => Set<PharmacyReturnLine>();
+    public DbSet<ClinicalPharmacyIntervention> ClinicalPharmacyInterventions => Set<ClinicalPharmacyIntervention>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

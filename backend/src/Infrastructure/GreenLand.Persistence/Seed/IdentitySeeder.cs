@@ -500,7 +500,9 @@ public static class IdentitySeeder
         ("pharmacy:dispensing:dispense", "Finalize a dispense -- issues stock from Inventory, so it is a distinct grant from reading dispenses."),
         ("pharmacy:dispensing:deliver", "Record the ward hand-off of a dispense."),
         ("pharmacy:returns:read", "View medication returns, waste, and what is still returnable against a dispense."),
-        ("pharmacy:returns:record", "Record a medication return -- restocks or destroys stock, so it is a distinct grant from reading returns.")
+        ("pharmacy:returns:record", "Record a medication return -- restocks or destroys stock, so it is a distinct grant from reading returns."),
+        ("pharmacy:interventions:read", "View clinical pharmacy interventions and their acceptance statistics."),
+        ("pharmacy:interventions:record", "Record a clinical pharmacy intervention and the prescriber's response.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

@@ -728,5 +728,7 @@ public interface IApplicationDbContext
     DbSet<PharmacyReturn> PharmacyReturns { get; }
 
     DbSet<PharmacyReturnLine> PharmacyReturnLines { get; }
+    DbSet<ClinicalPharmacyIntervention> ClinicalPharmacyInterventions { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

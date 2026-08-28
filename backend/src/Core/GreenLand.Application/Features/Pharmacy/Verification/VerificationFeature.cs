@@ -76,12 +76,37 @@ public sealed record VerificationContextDto(
     bool RequiresRenalAdjustment,
     bool RequiresHepaticAdjustment,
     Guid? LasaGroupItemId,
+    /// <summary>Other medications in the same look-alike/sound-alike group -- the ones this could be confused with (spec §21).</summary>
+    IReadOnlyList<string> LasaSiblings,
+    AntimicrobialRestrictionLevel AntimicrobialLevel,
     FormularyStatus? FormularyStatus,
     bool RequiresFormularyApproval,
     IReadOnlyList<string> ActiveAllergies,
     IReadOnlyList<string> OtherActiveMedications,
+    /// <summary>
+    /// Decision-support findings the EMR knowledge base already produced for this order (spec §17).
+    /// Pharmacy consumes them rather than re-implementing the rules, and carries the rule source and
+    /// version through onto any finding the pharmacist accepts.
+    /// </summary>
+    IReadOnlyList<DecisionSupportFindingDto> DecisionSupportFindings,
+    /// <summary>
+    /// True when the knowledge base holds no rules at all. Surfaced rather than hidden: the spec
+    /// forbids implying that checks succeeded when they could not run (§17).
+    /// </summary>
+    bool DecisionSupportUnavailable,
     PharmacyVerificationDto? LatestVerification,
     IReadOnlyList<PrescriberClarificationDto> OpenClarifications);
+
+/// <summary>One alert the EMR's decision-support engine raised for this order, mapped to pharmacy's finding vocabulary.</summary>
+public sealed record DecisionSupportFindingDto(
+    Guid ClinicalAlertId,
+    VerificationIssueType IssueType,
+    VerificationIssueSeverity Severity,
+    string Message,
+    string? Recommendation,
+    string RuleSource,
+    string RuleVersion,
+    bool AlreadyOverridden);
 
 public sealed record GetVerificationContextQuery(Guid PharmacyOrderId)
     : IQuery<Result<VerificationContextDto>>, IRequirePermission
@@ -115,6 +140,7 @@ public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbC
                 {
                     c.IsControlled, c.IsHighAlert, c.IsHazardous,
                     c.RequiresRenalAdjustment, c.RequiresHepaticAdjustment, c.LasaGroupItemId,
+                    c.AntimicrobialLevel,
                 })
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
@@ -149,6 +175,25 @@ public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbC
             .Take(25)
             .ToList();
 
+        // Members of the same LASA group are exactly the medications this one could be mistaken for
+        // (spec §21), so they are named rather than left as an unexplained warning icon.
+        var lasaSiblings = concept?.LasaGroupItemId is { } lasaGroup
+            ? await dbContext.MedicationConcepts.AsNoTracking()
+                .Where(c => c.LasaGroupItemId == lasaGroup && c.Id != order.MedicationConceptId && c.IsActive)
+                .Select(c => c.GenericNameEn + (c.StrengthDisplay == null ? "" : " " + c.StrengthDisplay))
+                .Take(10)
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var findings = await DecisionSupportReader.ForOrderAsync(dbContext, order, cancellationToken);
+
+        // "No findings" and "nothing could be checked" are different answers, and the pharmacist has
+        // to be able to tell them apart (spec §17).
+        var knowledgeBaseEmpty =
+            !await dbContext.DrugInteractionRules.AsNoTracking().AnyAsync(r => r.IsActive, cancellationToken)
+            && !await dbContext.AllergyCrossReactivityRules.AsNoTracking().AnyAsync(r => r.IsActive, cancellationToken)
+            && !await dbContext.MedicationDoseRules.AsNoTracking().AnyAsync(r => r.IsActive, cancellationToken);
+
         var latest = await VerificationReader.LatestForOrderAsync(dbContext, order.Id, cancellationToken);
 
         var clarifications = await VerificationReader.ClarificationsAsync(
@@ -169,13 +214,69 @@ public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbC
             concept?.RequiresRenalAdjustment ?? false,
             concept?.RequiresHepaticAdjustment ?? false,
             concept?.LasaGroupItemId,
+            lasaSiblings,
+            concept?.AntimicrobialLevel ?? AntimicrobialRestrictionLevel.NotAntimicrobial,
             formulary?.Status,
             formulary?.RequiresApproval ?? false,
             allergies,
             otherMedications,
+            findings,
+            knowledgeBaseEmpty,
             latest is null ? null : latest with { AppliesToCurrentOrderVersion = latest.OrderVersion == order.OrderVersion },
             clarifications));
     }
+}
+
+/// <summary>
+/// Reads the decision-support alerts the EMR already raised for an order and maps them onto the
+/// pharmacy finding vocabulary (spec §17). Pharmacy deliberately does not re-run the rules: the
+/// knowledge base is governed in one place, and a second implementation would be a second opinion.
+/// </summary>
+internal static class DecisionSupportReader
+{
+    internal static async Task<List<DecisionSupportFindingDto>> ForOrderAsync(
+        IApplicationDbContext dbContext, PharmacyOrder order, CancellationToken cancellationToken)
+    {
+        var alerts = await dbContext.ClinicalAlerts.AsNoTracking()
+            .Where(a => a.PatientId == order.PatientId
+                        && a.RelatedEntityType == "MedicationOrder"
+                        && a.RelatedEntityId == order.MedicationOrderId)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+
+        return alerts.Select(a => new DecisionSupportFindingDto(
+            a.Id,
+            MapIssueType(a.AlertType),
+            MapSeverity(a.Severity),
+            a.Message,
+            a.Recommendation,
+            a.Source,
+            a.RuleVersion.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            a.Status == Domain.Entities.Emr.ClinicalAlertStatus.Overridden)).ToList();
+    }
+
+    private static VerificationIssueType MapIssueType(Domain.Entities.Emr.ClinicalAlertType type) => type switch
+    {
+        Domain.Entities.Emr.ClinicalAlertType.AllergyWarning => VerificationIssueType.Allergy,
+        Domain.Entities.Emr.ClinicalAlertType.AllergyCrossReactivity => VerificationIssueType.Allergy,
+        Domain.Entities.Emr.ClinicalAlertType.DrugInteraction => VerificationIssueType.DrugInteraction,
+        Domain.Entities.Emr.ClinicalAlertType.DoseOutOfRange => VerificationIssueType.DoseOutOfRange,
+        Domain.Entities.Emr.ClinicalAlertType.DuplicateOrder => VerificationIssueType.DuplicateTherapy,
+        Domain.Entities.Emr.ClinicalAlertType.DuplicateTherapeuticClass => VerificationIssueType.DuplicateTherapy,
+        _ => VerificationIssueType.Other,
+    };
+
+    /// <summary>
+    /// The EMR grades alerts on three levels and pharmacy on four. Critical maps to Contraindicated
+    /// and Warning to Significant, so an imported finding still lands in the band that requires a
+    /// coded override reason (spec §17).
+    /// </summary>
+    private static VerificationIssueSeverity MapSeverity(Domain.Entities.Emr.ClinicalAlertSeverity severity) => severity switch
+    {
+        Domain.Entities.Emr.ClinicalAlertSeverity.Critical => VerificationIssueSeverity.Contraindicated,
+        Domain.Entities.Emr.ClinicalAlertSeverity.Warning => VerificationIssueSeverity.Significant,
+        _ => VerificationIssueSeverity.Informational,
+    };
 }
 
 internal static class VerificationReader

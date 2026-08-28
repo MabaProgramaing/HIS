@@ -139,6 +139,25 @@ export interface PrescriberClarification {
   respondedAt: string | null;
 }
 
+export type AntimicrobialRestrictionLevel =
+  | 'NotAntimicrobial'
+  | 'Unrestricted'
+  | 'Monitored'
+  | 'Restricted'
+  | 'ApprovalRequired';
+
+/** An alert the EMR knowledge base already raised, mapped to pharmacy's finding vocabulary. */
+export interface DecisionSupportFinding {
+  clinicalAlertId: string;
+  issueType: VerificationIssueType;
+  severity: VerificationIssueSeverity;
+  message: string;
+  recommendation: string | null;
+  ruleSource: string;
+  ruleVersion: string;
+  alreadyOverridden: boolean;
+}
+
 export interface VerificationContext {
   pharmacyOrderId: string;
   orderVersion: number;
@@ -154,10 +173,14 @@ export interface VerificationContext {
   requiresRenalAdjustment: boolean;
   requiresHepaticAdjustment: boolean;
   lasaGroupItemId: string | null;
+  lasaSiblings: string[];
+  antimicrobialLevel: AntimicrobialRestrictionLevel;
   formularyStatus: FormularyStatus | null;
   requiresFormularyApproval: boolean;
   activeAllergies: string[];
   otherActiveMedications: string[];
+  decisionSupportFindings: DecisionSupportFinding[];
+  decisionSupportUnavailable: boolean;
   latestVerification: PharmacyVerification | null;
   openClarifications: PrescriberClarification[];
 }
@@ -232,6 +255,84 @@ export interface Dispense {
   stockCommitError: string | null;
   reversalOfDispenseId: string | null;
   lines: DispenseLine[];
+}
+
+export type InterventionType =
+  | 'DoseAdjustment'
+  | 'RenalAdjustment'
+  | 'HepaticAdjustment'
+  | 'DrugInteraction'
+  | 'Allergy'
+  | 'DuplicateTherapy'
+  | 'TherapeuticSubstitution'
+  | 'FormularyIssue'
+  | 'AntimicrobialStewardship'
+  | 'RouteOptimization'
+  | 'DurationOfTherapy'
+  | 'MonitoringRecommendation'
+  | 'Adherence'
+  | 'MedicationReconciliation'
+  | 'IvToOralSwitch'
+  | 'Other';
+
+export type InterventionOutcome =
+  | 'Pending'
+  | 'Accepted'
+  | 'AcceptedWithModification'
+  | 'Rejected'
+  | 'NotApplicable'
+  | 'Withdrawn';
+
+export interface Intervention {
+  id: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  encounterId: string | null;
+  pharmacyOrderId: string | null;
+  medicationDisplay: string | null;
+  medicationConceptId: string | null;
+  medicationName: string | null;
+  interventionType: InterventionType;
+  severity: VerificationIssueSeverity;
+  recommendation: string;
+  pharmacistUserId: string;
+  pharmacistName: string;
+  raisedAt: string;
+  prescriberUserId: string | null;
+  prescriberName: string | null;
+  outcome: InterventionOutcome;
+  prescriberResponse: string | null;
+  respondedAt: string | null;
+  notes: string | null;
+}
+
+export interface InterventionTypeCount {
+  interventionType: InterventionType;
+  count: number;
+  accepted: number;
+}
+
+export interface InterventionStatistics {
+  total: number;
+  pending: number;
+  accepted: number;
+  rejected: number;
+  decided: number;
+  /** Null when nothing has been decided yet -- an empty denominator is not a zero percent. */
+  acceptanceRate: number | null;
+  byType: InterventionTypeCount[];
+}
+
+export interface RecordInterventionRequest {
+  patientId: string;
+  interventionType: InterventionType;
+  severity: VerificationIssueSeverity;
+  recommendation: string;
+  encounterId: string | null;
+  pharmacyOrderId: string | null;
+  medicationConceptId: string | null;
+  notes: string | null;
 }
 
 export interface FinalizeDispenseRequest {
