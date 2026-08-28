@@ -117,6 +117,10 @@ public interface IApplicationDbContext
 
     DbSet<LabelTemplate> LabelTemplates { get; }
 
+    DbSet<TemperatureReading> TemperatureReadings { get; }
+
+    DbSet<TemperatureExcursion> TemperatureExcursions { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

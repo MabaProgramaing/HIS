@@ -519,7 +519,8 @@
     "consignment": "الأمانة",
     "replenishment": "التزويد",
     "classification": "تصنيف ABC / VED",
-    "barcodes": "الرموز والملصقات"
+    "barcodes": "الرموز والملصقات",
+    "coldChain": "سلسلة التبريد"
   },
   "navSearch": {
     "placeholder": "ابحث في القائمة…",
@@ -2231,6 +2232,61 @@
       "Code128": "Code 128",
       "Gs1DataMatrix": "GS1 DataMatrix",
       "QrCode": "رمز QR"
+    }
+  },
+  "coldChain": {
+    "subtitle": "هل حافظت الثلاجة عليه، لا هل وصل بارداً فقط.",
+    "status": "الآن",
+    "excursions": "الانحرافات",
+    "readings": "القراءات",
+    "location": "الموقع",
+    "allowedRange": "المدى المسموح",
+    "latest": "الأحدث",
+    "lastRead": "آخر قراءة",
+    "temperature": "درجة الحرارة",
+    "source": "المصدر",
+    "device": "الجهاز",
+    "readAt": "وقت القراءة",
+    "peak": "الذروة",
+    "duration": "المدة",
+    "readingCount": "عدد القراءات",
+    "ongoing": "ما زال خارج المدى",
+    "outOfRange": "خارج المدى",
+    "inRange": "ضمن المدى",
+    "neverReadTag": "لم تُقرأ قط",
+    "excursionsOnly": "القراءات خارج المدى فقط",
+    "recordReading": "تسجيل قراءة",
+    "review": "تقييم المخزون",
+    "reviewDialogTitle": "تقييم المخزون بعد هذا الانحراف",
+    "recordAssessment": "تسجيل التقييم",
+    "stockIsUsable": "المخزون ما زال صالحاً للاستخدام",
+    "reviewNotes": "تقييم الثبات",
+    "byDegrees": "بمقدار {{degrees}} °م",
+    "minutes": "{{minutes}} دقيقة",
+    "hoursAndMinutes": "{{hours}} س {{minutes}} د",
+    "failingNow": "{{count}} من المواقع المراقَبة خارج المدى المسموح الآن.",
+    "neverRead": "{{count}} من المواقع المراقَبة لم تُسجَّل لها أي قراءة.",
+    "statusHint": "المواقع بلا قراءات تُدرج وتُعلَّم — الثلاجة التي لم يفحصها أحد تبدو كالسليمة تماماً إن عُرض ما قيس فقط.",
+    "recordHint": "القراءة خارج المدى تفتح انحرافاً للموقع أو تمدّه، والقراءة ضمن المدى تنهيه. لا يمكن تعديل القراءات بعد تسجيلها.",
+    "reviewHint": "بلغ هذا الموقع {{peak}} °م لمدة {{duration}}. صلاحية المخزون تعتمد على المنتج وبيانات ثبات الشركة المصنّعة — سجّل التبرير لا الحكم وحده.",
+    "readingRecordedToast": "تم تسجيل القراءة.",
+    "reviewedToast": "تم تسجيل التقييم.",
+    "saveError": "تعذر حفظ التغيير.",
+    "loadError": "تعذر تحميل بيانات سلسلة التبريد.",
+    "noLocations": "لا توجد مواقع مضبوطة الحرارة",
+    "noLocationsSubtitle": "حدد حداً أدنى أو أعلى لدرجة الحرارة على موقع تخزين لبدء مراقبته.",
+    "noExcursions": "لا توجد انحرافات مسجلة.",
+    "noReadings": "لا توجد قراءات مسجلة.",
+    "sourceValue": {
+      "Manual": "يدوي",
+      "Sensor": "حساس",
+      "ShipmentLogger": "مسجل الشحنة"
+    },
+    "excursionStatusValue": {
+      "Open": "جارٍ",
+      "UnderReview": "بانتظار التقييم",
+      "ResolvedStockUsable": "المخزون صالح",
+      "ResolvedStockCompromised": "المخزون متضرر"
     }
   }
 }

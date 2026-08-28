@@ -47,6 +47,11 @@ public static class InventoryEventTypes
 
     /// <summary>The kanban signal itself: a bin ran dry and needs refilling.</summary>
     public const string KanbanBinEmptied = "Inventory.Kanban.BinEmptied.v1";
+
+    /// <summary>Time-critical: the value of knowing a fridge has failed decays by the minute.</summary>
+    public const string TemperatureExcursionDetected = "Inventory.ColdChain.ExcursionDetected.v1";
+
+    public const string TemperatureExcursionReviewed = "Inventory.ColdChain.ExcursionReviewed.v1";
     public const string StockIssued = "Inventory.Stock.Issued.v1";
     public const string StockTransferred = "Inventory.Stock.Transferred.v1";
     public const string StockLowDetected = "Inventory.Stock.LowDetected.v1";

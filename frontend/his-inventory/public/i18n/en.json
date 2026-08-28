@@ -519,7 +519,8 @@
     "consignment": "Consignment",
     "replenishment": "Replenishment",
     "classification": "ABC / VED",
-    "barcodes": "Barcodes & Labels"
+    "barcodes": "Barcodes & Labels",
+    "coldChain": "Cold Chain"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -2231,6 +2232,61 @@
       "Code128": "Code 128",
       "Gs1DataMatrix": "GS1 DataMatrix",
       "QrCode": "QR code"
+    }
+  },
+  "coldChain": {
+    "subtitle": "Whether the fridge held it, not just whether it arrived cold.",
+    "status": "Now",
+    "excursions": "Excursions",
+    "readings": "Readings",
+    "location": "Location",
+    "allowedRange": "Allowed range",
+    "latest": "Latest",
+    "lastRead": "Last read",
+    "temperature": "Temperature",
+    "source": "Source",
+    "device": "Device",
+    "readAt": "Read at",
+    "peak": "Peak",
+    "duration": "Duration",
+    "readingCount": "Readings",
+    "ongoing": "Still out of range",
+    "outOfRange": "Out of range",
+    "inRange": "In range",
+    "neverReadTag": "Never read",
+    "excursionsOnly": "Only out-of-range readings",
+    "recordReading": "Record reading",
+    "review": "Assess stock",
+    "reviewDialogTitle": "Assess the stock after this excursion",
+    "recordAssessment": "Record assessment",
+    "stockIsUsable": "The stock remains usable",
+    "reviewNotes": "Stability assessment",
+    "byDegrees": "by {{degrees}} °C",
+    "minutes": "{{minutes}} min",
+    "hoursAndMinutes": "{{hours}} h {{minutes}} min",
+    "failingNow": "{{count}} monitored location(s) are outside their allowed range right now.",
+    "neverRead": "{{count}} monitored location(s) have never had a reading recorded.",
+    "statusHint": "Locations with no readings at all are listed and flagged — a fridge nobody has checked looks identical to a healthy one if you only show what was measured.",
+    "recordHint": "An out-of-range reading opens or extends the excursion for that location; an in-range one ends it. Readings cannot be edited afterwards.",
+    "reviewHint": "This location reached {{peak}} °C for {{duration}}. Whether the stock survived depends on the product and the manufacturer's stability data — record the reasoning, not just the verdict.",
+    "readingRecordedToast": "Reading recorded.",
+    "reviewedToast": "Assessment recorded.",
+    "saveError": "The change could not be saved.",
+    "loadError": "Cold-chain data could not be loaded.",
+    "noLocations": "No temperature-controlled locations",
+    "noLocationsSubtitle": "Set a minimum or maximum temperature on a storage location to start monitoring it.",
+    "noExcursions": "No excursions recorded.",
+    "noReadings": "No readings recorded.",
+    "sourceValue": {
+      "Manual": "Manual",
+      "Sensor": "Sensor",
+      "ShipmentLogger": "Shipment logger"
+    },
+    "excursionStatusValue": {
+      "Open": "Ongoing",
+      "UnderReview": "Awaiting assessment",
+      "ResolvedStockUsable": "Stock usable",
+      "ResolvedStockCompromised": "Stock compromised"
     }
   }
 }

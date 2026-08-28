@@ -129,6 +129,7 @@ public static class InventorySeeder
         await SeedReplenishmentAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedClassificationsAsync(dbContext, itemsByCode, cancellationToken);
         await SeedBarcodesAndLabelsAsync(dbContext, itemsByCode, cancellationToken);
+        await SeedColdChainAsync(dbContext, warehousesByCode, cancellationToken);
     }
 
     /// <summary>
@@ -216,6 +217,91 @@ public static class InventorySeeder
                 dbContext.StockBalances.Add(StockBalance.Create(
                     key.Item, key.Warehouse, key.Location, key.Lot, key.Status, quantity));
         }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds a week of readings for the cold-storage locations, including one real overnight failure
+    /// that recovered and is waiting to be assessed. A screen showing nothing but in-range readings
+    /// would not exercise the thing the feature exists for.
+    /// </summary>
+    private static async Task SeedColdChainAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.TemperatureReadings.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("COLD", out var coldWarehouseId))
+            return;
+
+        var locations = await dbContext.WarehouseLocations
+            .Where(l => l.WarehouseId == coldWarehouseId
+                        && (l.MinTemperatureCelsius != null || l.MaxTemperatureCelsius != null))
+            .ToListAsync(ct);
+
+        if (locations.Count == 0)
+        {
+            // The cold store has no ranged locations yet, so give it one to monitor.
+            var fridge = WarehouseLocation.Create(
+                coldWarehouseId, "COLD-F1", "Vaccine Fridge 1", arabicName: "ثلاجة اللقاحات 1",
+                minTemperatureCelsius: 2m, maxTemperatureCelsius: 8m);
+
+            dbContext.WarehouseLocations.Add(fridge);
+            await dbContext.SaveChangesAsync(ct);
+            locations = [fridge];
+        }
+
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var location in locations)
+        {
+            var min = location.MinTemperatureCelsius ?? 2m;
+            var max = location.MaxTemperatureCelsius ?? 8m;
+            var midpoint = (min + max) / 2m;
+
+            // Twice-daily readings for a week, drifting gently around the midpoint.
+            for (var reading = 13; reading >= 0; reading--)
+            {
+                var readingAt = now.AddHours(-12 * reading);
+                var drift = (reading % 5 - 2) * 0.4m;
+
+                dbContext.TemperatureReadings.Add(TemperatureReading.Create(
+                    coldWarehouseId, midpoint + drift, readingAt, TemperatureReadingSource.Sensor,
+                    location.Id, min, max, deviceReference: $"SEED-SENSOR-{location.Code}"));
+            }
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+
+        // One genuine overnight failure on the first location, already recovered and awaiting a
+        // stability assessment -- that pending decision is the case the review screen is for.
+        var failing = locations[0];
+        var failMin = failing.MinTemperatureCelsius ?? 2m;
+        var failMax = failing.MaxTemperatureCelsius ?? 8m;
+        var failStart = now.AddDays(-2);
+
+        var excursion = TemperatureExcursion.Open(
+            id => $"SEED-TEX-{id.ToString()[^8..]}",
+            coldWarehouseId, failing.Id, failStart,
+            peakTemperatureCelsius: failMax + 4m, failMin, failMax);
+
+        foreach (var (offsetHours, celsius) in new[] { (1, failMax + 2.5m), (2, failMax + 4m), (3, failMax + 3m) })
+        {
+            var readingAt = failStart.AddHours(offsetHours);
+
+            dbContext.TemperatureReadings.Add(TemperatureReading.Create(
+                coldWarehouseId, celsius, readingAt, TemperatureReadingSource.Sensor,
+                failing.Id, failMin, failMax, deviceReference: $"SEED-SENSOR-{failing.Code}",
+                notes: "Compressor fault reported overnight."));
+
+            excursion.RecordReading(celsius, readingAt);
+        }
+
+        excursion.Close(failStart.AddHours(4));
+        dbContext.TemperatureExcursions.Add(excursion);
 
         await dbContext.SaveChangesAsync(ct);
     }

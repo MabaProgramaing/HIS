@@ -121,6 +121,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<LabelTemplate> LabelTemplates => Set<LabelTemplate>();
 
+    public DbSet<TemperatureReading> TemperatureReadings => Set<TemperatureReading>();
+
+    public DbSet<TemperatureExcursion> TemperatureExcursions => Set<TemperatureExcursion>();
+
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
 
     public DbSet<WarehouseTransfer> WarehouseTransfers => Set<WarehouseTransfer>();

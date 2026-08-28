@@ -259,6 +259,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./barcodes/barcode.page').then((m) => m.BarcodePage),
       },
       {
+        path: 'cold-chain',
+        loadComponent: () => import('./cold-chain/cold-chain.page').then((m) => m.ColdChainPage),
+      },
+      {
         path: 'rfqs',
         loadComponent: () => import('./rfqs/rfq-list.page').then((m) => m.RfqListPage),
       },

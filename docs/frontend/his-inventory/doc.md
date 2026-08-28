@@ -1,6 +1,41 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 68: barcodes and labels)_
+_Last updated: 2026-08-28 (Phase 69: cold chain monitoring)_
+
+- **P69 (2026-08-28): cold chain monitoring (spec §27).**
+
+  Temperature was captured only as a one-off reading at the receiving dock. That tells you whether a
+  shipment arrived cold; it says nothing about whether the fridge held it afterwards, which is where
+  most cold-chain loss actually happens. `WarehouseLocation` already declared min/max temperature and
+  **nothing recorded readings against it** — this phase supplies the monitoring those limits implied.
+
+  **An excursion is an interval, not a pile of readings.** A fridge at 12 °C for six hours and one
+  touching 9 °C for ninety seconds are different events, and what matters to a vaccine is the duration
+  and the peak, not how many readings someone happened to take. So an out-of-range reading opens or
+  **extends** the excursion running for that location, an in-range reading ends it, and the peak keeps
+  the worst reading rather than the latest — in whichever direction the excursion is running, so a
+  too-cold failure tracks its minimum.
+
+  **Readings are append-only and carry their own limits.** A cold-chain record whose history can be
+  edited proves nothing to an inspector. The allowed range is frozen onto each reading, so widening a
+  location's range later cannot retroactively un-flag an excursion that happened — a test pins that.
+
+  **Whether stock survived is never inferred.** It depends on the product: some vaccines tolerate hours
+  above range, others minutes. So review takes a person, a verdict *and* a written rationale — a blank
+  reason is refused, because "it looked fine" recorded as nothing is worse than no record. Reviewing is
+  separately permissioned from recording: reading a thermometer is routine, deciding that stock which
+  sat above range is safe to give a patient is a pharmacist's call. An excursion still running cannot
+  be assessed at all.
+
+  **Locations nobody has ever read are listed and flagged**, not omitted. A fridge with no readings
+  looks identical to a healthy one if the screen only shows what was measured, and that silence is
+  precisely the failure worth surfacing.
+
+  Backend: `TemperatureReading` + `TemperatureExcursion`, two domain events, EF configuration,
+  `ColdChainFeature` (record / review / status / list), `ColdChainController`, two outbox translators,
+  the additive `AddColdChainMonitoring` migration, and 22 application tests. Frontend: `/cold-chain`
+  with now/excursions/readings tabs, failing and unread locations called out at the top. Seeded with a
+  week of sensor readings plus one real overnight compressor failure, recovered and awaiting assessment.
 
 - **P68 (2026-08-28): barcodes, GS1 parsing and label templates (spec §26).**
 
