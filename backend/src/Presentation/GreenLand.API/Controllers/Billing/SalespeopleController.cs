@@ -1,10 +1,12 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.Salespeople.Commands.CreateCommissionRule;
 using GreenLand.Application.Features.Billing.Salespeople.Commands.CreateSalesperson;
 using GreenLand.Application.Features.Billing.Salespeople.Commands.CreateSalesTarget;
 using GreenLand.Application.Features.Billing.Salespeople.Commands.SetSalespersonActive;
 using GreenLand.Application.Features.Billing.Salespeople.Queries.GetSalespersonPerformance;
 using GreenLand.Application.Features.Billing.Salespeople.Queries.GetTargetAchievement;
+using GreenLand.Application.Features.Billing.Salespeople.Queries.ListCommissionRules;
 using GreenLand.Application.Features.Billing.Salespeople.Queries.ListSalespeople;
 using GreenLand.Application.Features.Billing.Salespeople.Queries.ListSalesTargets;
 using MediatR;
@@ -100,4 +102,28 @@ public sealed class SalespeopleController(ISender sender) : ControllerBase
         var result = await sender.Send(new GetTargetAchievementQuery(id, fiscalPeriodId), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>Lists this salesperson's commission tiers, lowest threshold first.</summary>
+    [HttpGet("{id:guid}/commission-rules")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListCommissionRules(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListCommissionRulesQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Adds a commission tier: revenue at or above <c>minimumRevenue</c> uses this rate
+    /// instead of the salesperson's own flat rate, once this is their highest-qualifying tier.</summary>
+    [HttpPost("{id:guid}/commission-rules")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> CreateCommissionRule(Guid id, [FromBody] CreateCommissionRuleRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new CreateCommissionRuleCommand(id, request.MinimumRevenue, request.CommissionPercentage), cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record CreateCommissionRuleRequest(decimal MinimumRevenue, decimal CommissionPercentage);
 }

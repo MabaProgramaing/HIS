@@ -4,9 +4,10 @@ namespace GreenLand.Domain.Entities.Billing;
 
 /// <summary>A salesperson (spec §19 Sales Representatives) a <see cref="SalesInvoice"/> can be
 /// attributed to for revenue/commission reporting. Deliberately no Sales Team/Territory in this
-/// slice -- a flat list of salespeople, each with their own flat <see cref="CommissionPercentage"/>,
-/// is the simplest version of §19 that's still real; team/territory rollups and tiered/rule-based
-/// commission (§19's "Commission Rules") are documented follow-ups.</summary>
+/// slice -- a flat list of salespeople is the simplest version of §19 that's still real; team/
+/// territory rollups are a documented follow-up. <see cref="CommissionPercentage"/> is the flat
+/// rate used when a salesperson has no <see cref="CommissionRule"/>s of their own -- see that
+/// entity's remarks for how a tiered rate overrides it.</summary>
 public sealed class Salesperson : AuditableEntity
 {
     public string Code { get; private set; } = null!;

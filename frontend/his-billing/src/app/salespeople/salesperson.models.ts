@@ -48,3 +48,15 @@ export interface TargetAchievement {
   variance: number;
   achievementPercentage: number;
 }
+
+export interface CommissionRule {
+  id: string;
+  salespersonId: string;
+  minimumRevenue: number;
+  commissionPercentage: number;
+}
+
+export interface CreateCommissionRuleRequest {
+  minimumRevenue: number;
+  commissionPercentage: number;
+}

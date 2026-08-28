@@ -2,6 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
+  CommissionRule,
+  CreateCommissionRuleRequest,
   CreateSalespersonRequest,
   CreateSalesTargetRequest,
   Salesperson,
@@ -40,5 +42,13 @@ export class SalespersonService {
 
   getTargetAchievement(id: string, fiscalPeriodId: string): Observable<TargetAchievement> {
     return this.apiClient.get<TargetAchievement>(`/billing/salespeople/${id}/target-achievement`, { fiscalPeriodId });
+  }
+
+  listCommissionRules(id: string): Observable<CommissionRule[]> {
+    return this.apiClient.get<CommissionRule[]>(`/billing/salespeople/${id}/commission-rules`);
+  }
+
+  createCommissionRule(id: string, request: CreateCommissionRuleRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/billing/salespeople/${id}/commission-rules`, request, idempotencyKey);
   }
 }

@@ -56,7 +56,7 @@ Confirmed by direct codebase inventory:
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
-| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q), and Sales Team/Territory/Commission Rules (§19's other listed items) not modeled -- still a flat list of salespeople, each at one flat commission rate. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
+| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q), and Sales Team/Territory (§19's one remaining listed item) not modeled. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; no Treasury/Cash Forecasting or one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
@@ -1885,6 +1885,50 @@ Gross Profit by Salesperson (needs Inventory Valuation), and a dedicated multi-s
 multi-period achievement dashboard (achievable today by calling the same endpoint repeatedly, not
 as one response shape).
 
+## Vertical slice done end-to-end: Commission Rules
+
+Same-day continuation back into Sales -- the last of Sales Representatives' own three flagged
+follow-ups (Team/Territory, Sales Targets already done above, Commission Rules).
+
+- **Tiered, backward-compatible, additive** -- a salesperson with no `CommissionRule`s keeps using
+  their own flat `CommissionPercentage` completely unchanged; the pre-existing
+  `GetSalespersonPerformanceQueryHandlerTests` suite (untouched, not modified for this slice)
+  proves that by still passing exactly as before. Only a salesperson who actually has rules gets
+  the new tiered resolution.
+- **"Highest qualifying tier wins," reused from Price Lists rather than reinvented** -- revenue
+  qualifies for the rule with the largest `MinimumRevenue` at or below it, and that single rate
+  applies to the *whole* revenue figure, not a marginal/graduated bracket calculation. This is the
+  exact same resolution `GetItemPriceQueryHandler` already established for quantity-based price
+  tiers (spec §17-18), reused here for revenue-based commission tiers instead of inventing a new
+  rule.
+- **Purely a reporting resolution rule -- no GL posting of any kind** -- adding, listing, or
+  resolving a `CommissionRule` never touches the ledger; it only changes which rate
+  `GetSalespersonPerformanceQueryHandler` reports for a given revenue figure. Nothing to verify
+  against the Trial Balance for this one, unlike almost every other slice this session.
+- **A unique index on `(SalespersonId, MinimumRevenue)`** backstops one-rule-per-threshold at the
+  database level, the same "don't let the same thing get recorded twice" DB-level guard this
+  session keeps reusing (`DepreciationEntry`, `SalesTarget`, `BudgetLine`'s own indexes).
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1007/1007 (6 new: `CommissionRuleTests` covering `Create` validation), Application 1058/1058 (4
+  new: a full lifecycle test proving revenue above the higher of two tiers uses that tier's rate on
+  the *whole* revenue figure rather than a marginal blend, a revenue-below-lowest-threshold test
+  proving the flat-rate fallback still works, a duplicate-threshold conflict test, and an
+  inactive-salesperson rejection test) -- plus re-ran the pre-existing, unmodified
+  `GetSalespersonPerformanceQueryHandlerTests` suite to confirm zero regressions in the no-rules
+  case. Migration `AddCommissionRules` (one new table) applied to the live database;
+  `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:production`
+  clean -- extends the existing `salesperson-list-page` chunk, no new route. Live end-to-end
+  against the running API: confirmed a real salesperson's Feb revenue (650, flat 10% -> 65 flat
+  commission), added two real tiers (8% from 0, 15% from 500), and confirmed Performance
+  immediately recalculated to the 15% tier on the *whole* 650 (97.50, not a blended 8%/15% split)
+  -- also confirmed a duplicate-threshold rule was correctly rejected. Confirmed the identical
+  Commission Rules table and the updated Performance card rendering correctly together in a real
+  browser session at `localhost:8090/billing/salespeople`.
+
+**Not** part of this slice: Sales Team/Territory rollups (spec §19's one remaining item) and
+Gross Profit by Salesperson (needs Inventory Valuation) -- this closes out every other gap Sales
+Representatives' own roadmap note had open.
+
 ## Session log
 
 ### 2026-08-25
@@ -2992,3 +3036,31 @@ as one response shape).
   (Sales Team/Territory, Commission Rules), Cash/Bank's remaining two gaps (one-to-many bank
   matching, Treasury/Cash Forecasting), Purchasing (still Not Started), Fixed Assets'/Budget's/
   Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-28 (continued once more)
+- Took Commission Rules next -- the last of Sales Representatives' own three flagged follow-ups,
+  after Sales Targets earlier this same session. Reuses `GetItemPriceQueryHandler`'s own
+  "highest qualifying tier wins" resolution (already established for Price Lists) for revenue-based
+  commission tiers instead of a new rule, and is purely additive: a salesperson with no rules keeps
+  their existing flat-rate behavior completely unchanged.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Commission Rules"
+  above): `CommissionRule` domain entity, EF configuration (a unique index on
+  `(SalespersonId, MinimumRevenue)`), `CreateCommissionRule` command, `ListCommissionRules` query,
+  extended `GetSalespersonPerformanceQueryHandler` to resolve the highest-qualifying tier (falling
+  back to the flat rate), two new endpoints on the existing `SalespeopleController`, domain +
+  Application test coverage, the `AddCommissionRules` migration, and an Add/List Commission Rules
+  UI added to the existing Salespeople frontend page.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 1007/1007 -- 6 new; Application
+  1058/1058 -- 4 new), plus re-ran the pre-existing `GetSalespersonPerformanceQueryHandlerTests`
+  suite unmodified to prove zero regressions in the no-rules case. Migration applied to the live
+  database, confirmed clean via `has-pending-model-changes`. `nx run his-billing:build:production`
+  clean. Live end-to-end against the running API: confirmed a real salesperson's flat-rate
+  commission (650 revenue @ flat 10% = 65), added two real tiers (8% from 0, 15% from 500), and
+  confirmed Performance immediately recalculated to 97.50 (the 15% tier on the whole 650 revenue,
+  not a blended split) -- also confirmed a duplicate-threshold rule was correctly rejected. No GL
+  posting involved in this slice at all, so no Trial Balance check was needed. Confirmed the same
+  figures rendering correctly in a real browser session.
+- Next: no specific slice chosen yet -- candidates remain Sales Team/Territory (the one remaining
+  Sales Representatives follow-up), Cash/Bank's remaining two gaps (one-to-many bank matching,
+  Treasury/Cash Forecasting), Purchasing (still Not Started), Fixed Assets'/Budget's/Tax's own
+  flagged follow-ups, or Step 10 (Inventory) once ownership is resolved with the team.

@@ -11,7 +11,7 @@ import { TagModule } from 'primeng/tag';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { Salesperson, SalespersonPerformance, SalesTarget, TargetAchievement } from './salesperson.models';
+import { CommissionRule, Salesperson, SalespersonPerformance, SalesTarget, TargetAchievement } from './salesperson.models';
 import { SalespersonService } from './salesperson.service';
 
 @Component({
@@ -40,7 +40,7 @@ import { SalespersonService } from './salesperson.service';
         <header class="sp-page__header">
           <div>
             <h1>Salespeople</h1>
-            <p class="sp-page__subtitle">Attribute Sales Invoices to a salesperson from the Sales Invoices page, then look up revenue/commission here (spec §19). Revenue only counts invoices that have actually posted (Posted/PartiallyPaid/Paid) -- a Draft, Voided, or Cancelled invoice isn't revenue.</p>
+            <p class="sp-page__subtitle">Attribute Sales Invoices to a salesperson from the Sales Invoices page, then look up revenue/commission here (spec §19). Revenue only counts invoices that have actually posted (Posted/PartiallyPaid/Paid) -- a Draft, Voided, or Cancelled invoice isn't revenue. Commission uses a salesperson's highest-qualifying Commission Rule tier for their revenue, if they have any, otherwise their own flat Commission %.</p>
           </div>
         </header>
 
@@ -135,6 +135,49 @@ import { SalespersonService } from './salesperson.service';
             }
           </p-card>
 
+          <p-card [header]="'Add Commission Rule -- ' + selectedSalesperson()!.code">
+            <p class="sp-page__subtitle">Revenue at or above the minimum uses this rate instead of the flat rate, once this is the highest-qualifying tier -- not a marginal/graduated blend.</p>
+            <form [formGroup]="commissionRuleForm" (ngSubmit)="createCommissionRule()" class="sp-page__form">
+              <div class="sp-page__row">
+                <label class="sp-page__field">
+                  Minimum Revenue <span class="sp-page__required" aria-hidden="true">*</span>
+                  <input pInputText type="number" min="0" step="0.01" formControlName="minimumRevenue" />
+                </label>
+                <label class="sp-page__field">
+                  Commission % <span class="sp-page__required" aria-hidden="true">*</span>
+                  <input pInputText type="number" min="0" max="100" step="0.5" formControlName="commissionPercentage" />
+                </label>
+              </div>
+              <div class="sp-page__form-actions">
+                <span></span>
+                <p-button type="submit" [loading]="creatingCommissionRule()" [disabled]="commissionRuleForm.invalid" label="Add Rule" severity="secondary" />
+              </div>
+            </form>
+          </p-card>
+
+          <p-card [header]="'Commission Rules -- ' + selectedSalesperson()!.code">
+            @if (commissionRules().length === 0) {
+              <div class="sp-page__empty">
+                <p class="billing-empty__subtitle">No commission rules set -- the flat {{ selectedSalesperson()!.commissionPercentage }}% rate applies to all revenue.</p>
+              </div>
+            } @else {
+              <p-table [value]="commissionRules()" dataKey="id" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Minimum Revenue</th>
+                    <th class="sp-page__amount-col">Commission %</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-rule>
+                  <tr>
+                    <td class="sp-page__amount-col">{{ rule.minimumRevenue | number: '1.2-2' }}</td>
+                    <td class="sp-page__amount-col">{{ rule.commissionPercentage | number: '1.2-2' }}%</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+
           <p-card [header]="'Set Sales Target -- ' + selectedSalesperson()!.code">
             <form [formGroup]="targetForm" (ngSubmit)="createTarget()" class="sp-page__form">
               <div class="sp-page__row">
@@ -223,8 +266,10 @@ export class SalespersonListPage {
   protected readonly performance = signal<SalespersonPerformance | null>(null);
   protected readonly targets = signal<SalesTarget[]>([]);
   protected readonly targetAchievement = signal<TargetAchievement | null>(null);
+  protected readonly commissionRules = signal<CommissionRule[]>([]);
   protected readonly creating = signal(false);
   protected readonly creatingTarget = signal(false);
+  protected readonly creatingCommissionRule = signal(false);
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -236,6 +281,11 @@ export class SalespersonListPage {
   protected readonly targetForm = this.formBuilder.nonNullable.group({
     fiscalPeriodId: [null as string | null, Validators.required],
     targetAmount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+  });
+
+  protected readonly commissionRuleForm = this.formBuilder.nonNullable.group({
+    minimumRevenue: [null as number | null, [Validators.required, Validators.min(0)]],
+    commissionPercentage: [null as number | null, [Validators.required, Validators.min(0), Validators.max(100)]],
   });
 
   constructor() {
@@ -257,6 +307,7 @@ export class SalespersonListPage {
     this.performance.set(null);
     this.targetAchievement.set(null);
     this.loadTargets(salesperson.id);
+    this.loadCommissionRules(salesperson.id);
 
     const fiscalPeriodId = this.selectedFiscalPeriodId();
     if (fiscalPeriodId !== null) {
@@ -350,6 +401,37 @@ export class SalespersonListPage {
     });
   }
 
+  protected createCommissionRule(): void {
+    const salesperson = this.selectedSalesperson();
+
+    if (this.commissionRuleForm.invalid || salesperson === null) {
+      return;
+    }
+
+    const value = this.commissionRuleForm.getRawValue();
+    const minimumRevenue = value.minimumRevenue;
+    const commissionPercentage = value.commissionPercentage;
+
+    if (minimumRevenue === null || commissionPercentage === null) {
+      return;
+    }
+
+    this.creatingCommissionRule.set(true);
+
+    this.salespersonService.createCommissionRule(salesperson.id, { minimumRevenue, commissionPercentage }, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Commission rule added.');
+        this.commissionRuleForm.reset({ minimumRevenue: null, commissionPercentage: null });
+        this.creatingCommissionRule.set(false);
+        this.loadCommissionRules(salesperson.id);
+      },
+      error: (err) => {
+        this.toastService.error(err?.error?.detail ?? 'Failed to add commission rule.');
+        this.creatingCommissionRule.set(false);
+      },
+    });
+  }
+
   private loadPerformance(salespersonId: string, fiscalPeriodId: string): void {
     this.salespersonService.getPerformance(salespersonId, fiscalPeriodId).subscribe({
       next: (performance) => this.performance.set(performance),
@@ -359,6 +441,10 @@ export class SalespersonListPage {
 
   private loadTargets(salespersonId: string): void {
     this.salespersonService.listTargets(salespersonId).subscribe((targets) => this.targets.set(targets));
+  }
+
+  private loadCommissionRules(salespersonId: string): void {
+    this.salespersonService.listCommissionRules(salespersonId).subscribe((rules) => this.commissionRules.set(rules));
   }
 
   private loadTargetAchievement(salespersonId: string, fiscalPeriodId: string): void {

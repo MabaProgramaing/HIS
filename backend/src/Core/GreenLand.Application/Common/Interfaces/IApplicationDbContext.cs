@@ -574,6 +574,8 @@ public interface IApplicationDbContext
 
     DbSet<SalesTarget> SalesTargets { get; }
 
+    DbSet<CommissionRule> CommissionRules { get; }
+
     DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }
 
     DbSet<GreenLand.Domain.Entities.Workflow.WorkflowInstance> PlatformWorkflowInstances { get; }
