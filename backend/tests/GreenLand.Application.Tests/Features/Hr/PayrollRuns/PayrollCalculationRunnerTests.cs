@@ -71,9 +71,10 @@ public sealed class PayrollCalculationRunnerTests : IDisposable
         return employee.Id;
     }
 
-    private PayrollRun CreatePayrollRun(DateOnly start, DateOnly end)
+    private PayrollRun CreatePayrollRun(DateOnly start, DateOnly end, Guid? adjustsPayrollRunId = null)
     {
-        var run = PayrollRun.Create($"PR-{Guid.NewGuid():N}", _facilityId, PayrollRunType.Regular, start, end, null);
+        var run = PayrollRun.Create(
+            $"PR-{Guid.NewGuid():N}", _facilityId, PayrollRunType.Regular, start, end, adjustsPayrollRunId);
         _fixture.DbContext.PayrollRuns.Add(run);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -267,6 +268,112 @@ public sealed class PayrollCalculationRunnerTests : IDisposable
         var reloadedLoan = _fixture.DbContext.EmployeeLoans.AsNoTracking().Single(l => l.Id == loan.Id);
         Assert.Equal(1100.00m, reloadedLoan.Balance); // exactly one installment applied
         Assert.Equal(LoanStatus.Active, reloadedLoan.Status);
+    }
+
+    // Covers the P0 gap-analysis finding (docs/backend/HR/2026-08-28-hr-spec-gap-analysis-and-execution-plan.md)
+    // that a "retroactive"/"off-cycle" run was a label only -- the engine recomputed the full period against
+    // current data instead of calculating a delta against the run it corrects, risking silently paying a
+    // second full salary for the same period.
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_RetroactiveRunWithHigherRecalculatedAmount_PaysOnlyThePositiveDifference()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("RETRO1", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var originalRun = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        Assert.True((await CalculateAndSaveAsync(originalRun, employeeId)).Success);
+        Assert.Equal(3000m, GetPayslip(originalRun.Id, employeeId).NetPay);
+
+        // A backdated allowance is added after the original run already paid -- the retroactive run must
+        // pay only the newly-added 300, not a second 3300.
+        CreatePayrollComponent("BACKDATED-ALLOWANCE", PayrollComponentType.Earning, PayrollCalculationMethod.FixedAmount, rateValue: 300m);
+        var retroactiveRun = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31), adjustsPayrollRunId: originalRun.Id);
+
+        var result = await CalculateAndSaveAsync(retroactiveRun, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var correctionPayslip = GetPayslip(retroactiveRun.Id, employeeId);
+        Assert.Equal(300m, correctionPayslip.GrossEarnings);
+        Assert.Equal(0m, correctionPayslip.TotalDeductions);
+        Assert.Equal(300m, correctionPayslip.NetPay);
+
+        var line = Assert.Single(GetLines(correctionPayslip.Id));
+        Assert.Equal("SALARY-CORRECTION", line.ComponentCodeSnapshot);
+        Assert.Equal(PayrollComponentType.Earning, line.ComponentType);
+        Assert.Equal(300m, line.Amount);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_RetroactiveRunWithLowerRecalculatedAmount_RecoversTheOverpaymentAsADeduction()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("RETRO2", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        CreatePayrollComponent("TO-BE-REMOVED", PayrollComponentType.Earning, PayrollCalculationMethod.FixedAmount, rateValue: 500m);
+        var originalRun = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        Assert.True((await CalculateAndSaveAsync(originalRun, employeeId)).Success);
+        Assert.Equal(3500m, GetPayslip(originalRun.Id, employeeId).NetPay);
+
+        // The component that inflated the original run's pay is deactivated before the correction run --
+        // the employee was overpaid 500 and the correction must recover exactly that, as a deduction.
+        var componentToRemove = _fixture.DbContext.PayrollComponents.Single(c => c.Code == "TO-BE-REMOVED");
+        componentToRemove.Deactivate();
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var retroactiveRun = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31), adjustsPayrollRunId: originalRun.Id);
+        var result = await CalculateAndSaveAsync(retroactiveRun, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var correctionPayslip = GetPayslip(retroactiveRun.Id, employeeId);
+        Assert.Equal(0m, correctionPayslip.GrossEarnings);
+        Assert.Equal(500m, correctionPayslip.TotalDeductions);
+        Assert.Equal(-500m, correctionPayslip.NetPay);
+
+        var line = Assert.Single(GetLines(correctionPayslip.Id));
+        Assert.Equal("SALARY-CORRECTION", line.ComponentCodeSnapshot);
+        Assert.Equal(PayrollComponentType.Deduction, line.ComponentType);
+        Assert.Equal(500m, line.Amount);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_RetroactiveRunWithNoChange_ProducesNoLinesAndZeroNetPay()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("RETRO3", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var originalRun = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        Assert.True((await CalculateAndSaveAsync(originalRun, employeeId)).Success);
+
+        var retroactiveRun = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31), adjustsPayrollRunId: originalRun.Id);
+        var result = await CalculateAndSaveAsync(retroactiveRun, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var correctionPayslip = GetPayslip(retroactiveRun.Id, employeeId);
+        Assert.Equal(0m, correctionPayslip.NetPay);
+        Assert.Empty(GetLines(correctionPayslip.Id));
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_RetroactiveRun_NeverReChargesAnActiveLoanInstallment()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("RETRO4", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+
+        var loan = EmployeeLoan.Create(employeeId, LoanType.EmployeeLoan, 1200m, 0m, 12, new DateOnly(2026, 1, 1), null);
+        loan.Approve("HR Officer", DateTimeOffset.UtcNow);
+        loan.Disburse(DateTimeOffset.UtcNow);
+        _fixture.DbContext.EmployeeLoans.Add(loan);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var originalRun = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        Assert.True((await CalculateAndSaveAsync(originalRun, employeeId)).Success);
+        Assert.Equal(1100.00m, _fixture.DbContext.EmployeeLoans.AsNoTracking().Single(l => l.Id == loan.Id).Balance);
+
+        CreatePayrollComponent("BACKDATED-ALLOWANCE", PayrollComponentType.Earning, PayrollCalculationMethod.FixedAmount, rateValue: 300m);
+        var retroactiveRun = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31), adjustsPayrollRunId: originalRun.Id);
+        var result = await CalculateAndSaveAsync(retroactiveRun, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        // The loan's balance must be exactly what the original run already charged -- the correction run
+        // must not decrement it a second time for the same standing installment.
+        Assert.Equal(1100.00m, _fixture.DbContext.EmployeeLoans.AsNoTracking().Single(l => l.Id == loan.Id).Balance);
+        Assert.DoesNotContain(GetLines(GetPayslip(retroactiveRun.Id, employeeId).Id), l => l.ComponentCodeSnapshot == "LOAN");
     }
 
     public void Dispose() => _fixture.Dispose();

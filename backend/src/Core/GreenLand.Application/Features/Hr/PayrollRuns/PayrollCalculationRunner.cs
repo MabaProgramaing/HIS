@@ -230,6 +230,38 @@ public static class PayrollCalculationRunner
                 grossEarningsSoFar += amount;
         }
 
+        // A retroactive/back-pay/salary-adjustment run (spec §55/§48) pays only the DIFFERENCE against
+        // what run.AdjustsPayrollRunId already paid this employee for the same period -- never a second
+        // full salary. Collapsed into one clearly-labeled "Salary Correction" line rather than restating
+        // every individual component's own delta: a signed net-pay delta is unambiguous (positive = more
+        // owed, negative = previously overpaid and recovered as a deduction), whereas "is this specific
+        // component's delta an Earning or a Deduction" has no single correct answer in general. The full
+        // current-data recalculation above and the original payslip it's compared against both stay on
+        // file, so HR can still see the per-component breakdown behind the correction if they need it.
+        if (run.AdjustsPayrollRunId is not null)
+        {
+            var originalPayslip = await dbContext.Payslips.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.PayrollRunId == run.AdjustsPayrollRunId.Value && p.EmployeeId == employeeId, cancellationToken);
+
+            var recalculatedNetPay = lines.Where(l => l.Type == PayrollComponentType.Earning).Sum(l => l.Amount)
+                - lines.Where(l => l.Type == PayrollComponentType.Deduction).Sum(l => l.Amount);
+            var originalNetPay = originalPayslip?.NetPay ?? 0m;
+            var correctionAmount = Math.Round(recalculatedNetPay - originalNetPay, 2, MidpointRounding.AwayFromZero);
+
+            lines.Clear();
+
+            if (correctionAmount != 0)
+            {
+                lines.Add((
+                    null, "SALARY-CORRECTION",
+                    originalPayslip is null
+                        ? "Salary Correction (no original payslip on file for the adjusted run/employee)"
+                        : "Salary Correction",
+                    correctionAmount > 0 ? PayrollComponentType.Earning : PayrollComponentType.Deduction,
+                    Math.Abs(correctionAmount)));
+            }
+        }
+
         var payslipRepository = unitOfWork.Repository<Payslip>();
         var existingPayslip = await payslipRepository.FirstOrDefaultAsync(
             new PayslipByRunAndEmployeeSpec(run.Id, employeeId), cancellationToken);
@@ -277,34 +309,43 @@ public static class PayrollCalculationRunner
         // run reuses the amount already charged instead of double-decrementing a real ledger balance.
         // Ordered client-side after fetching -- SQLite (used by the Application.Tests in-memory harness)
         // does not support an ORDER BY on a DateTimeOffset column at all, unlike Npgsql in production.
-        var activeLoans = (await dbContext.EmployeeLoans.AsNoTracking()
-            .Where(l => l.EmployeeId == employeeId && l.Status == LoanStatus.Active && l.Balance > 0)
-            .ToListAsync(cancellationToken))
-            .OrderBy(l => l.CreatedAt)
-            .ToList();
-
-        var loanRepository = unitOfWork.Repository<EmployeeLoan>();
-
-        foreach (var loanSnapshot in activeLoans)
+        //
+        // Skipped entirely for a retroactive/back-pay/adjustment run (AdjustsPayrollRunId set): a loan
+        // installment is a standing monthly obligation charged whenever ordinary payroll runs for this
+        // employee, not something a correction to a *past* period's worked-time/rate figures should ever
+        // re-trigger -- doing so here would decrement the loan's real balance a second time for the same
+        // installment, since a brand-new run id never matches `previousLoanRepaymentAmounts`' own-run dedup.
+        if (run.AdjustsPayrollRunId is null)
         {
-            decimal appliedAmount;
+            var activeLoans = (await dbContext.EmployeeLoans.AsNoTracking()
+                .Where(l => l.EmployeeId == employeeId && l.Status == LoanStatus.Active && l.Balance > 0)
+                .ToListAsync(cancellationToken))
+                .OrderBy(l => l.CreatedAt)
+                .ToList();
 
-            if (previousLoanRepaymentAmounts.TryGetValue(loanSnapshot.Id, out var previousAmount))
+            var loanRepository = unitOfWork.Repository<EmployeeLoan>();
+
+            foreach (var loanSnapshot in activeLoans)
             {
-                appliedAmount = previousAmount;
+                decimal appliedAmount;
+
+                if (previousLoanRepaymentAmounts.TryGetValue(loanSnapshot.Id, out var previousAmount))
+                {
+                    appliedAmount = previousAmount;
+                }
+                else
+                {
+                    var trackedLoan = await loanRepository.GetByIdAsync(loanSnapshot.Id, cancellationToken);
+
+                    if (trackedLoan is null || trackedLoan.Status != LoanStatus.Active || trackedLoan.Balance <= 0)
+                        continue;
+
+                    appliedAmount = trackedLoan.ApplyInstallment(trackedLoan.MonthlyInstallment);
+                    loanRepository.Update(trackedLoan);
+                }
+
+                lines.Add((null, LoanRepaymentCode, $"Loan Repayment ({loanSnapshot.LoanType}) - {loanSnapshot.Id:N}", PayrollComponentType.Deduction, appliedAmount));
             }
-            else
-            {
-                var trackedLoan = await loanRepository.GetByIdAsync(loanSnapshot.Id, cancellationToken);
-
-                if (trackedLoan is null || trackedLoan.Status != LoanStatus.Active || trackedLoan.Balance <= 0)
-                    continue;
-
-                appliedAmount = trackedLoan.ApplyInstallment(trackedLoan.MonthlyInstallment);
-                loanRepository.Update(trackedLoan);
-            }
-
-            lines.Add((null, LoanRepaymentCode, $"Loan Repayment ({loanSnapshot.LoanType}) - {loanSnapshot.Id:N}", PayrollComponentType.Deduction, appliedAmount));
         }
 
         var lineRepository = unitOfWork.Repository<PayslipLine>();
