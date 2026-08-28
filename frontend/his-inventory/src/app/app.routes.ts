@@ -56,6 +56,11 @@ export const appRoutes: Route[] = [
           import('./goods-receipts/goods-receipt-list.page').then((m) => m.GoodsReceiptListPage),
       },
       {
+        path: 'goods-receipts/:id',
+        loadComponent: () =>
+          import('./goods-receipts/goods-receipt-detail.page').then((m) => m.GoodsReceiptDetailPage),
+      },
+      {
         path: 'suppliers',
         loadComponent: () => import('./suppliers/supplier-list.page').then((m) => m.SupplierListPage),
       },

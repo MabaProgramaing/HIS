@@ -33,7 +33,8 @@
     "warehouse": "المستودع",
     "items": "الأصناف",
     "supplier": "المورّد",
-    "refresh": "تحديث"
+    "refresh": "تحديث",
+    "notes": "ملاحظات"
   },
   "cycleCounts": {
     "form": {
@@ -504,7 +505,6 @@
       "receivedAt": "تاريخ الاستلام",
       "receivedQty": "الكمية المستلمة",
       "bonus": "إضافي",
-      "notRecordedPerLine": "غير مسجّل لكل سطر",
       "printNote": "يُلتقط رقم الدفعة وتاريخ الانتهاء عند الاستلام لكنهما غير مخزّنين حاليًا لكل سطر إيصال استلام بضائع لاسترجاعهما هنا -- راجع doc.md للتفاصيل.",
       "printTitlePrefix": "إيصال استلام بضائع",
       "printLoadError": "فشل تحميل إيصال استلام البضائع للطباعة.",
@@ -513,7 +513,87 @@
       "voidConfirmLabel": "إلغاء الإيصال",
       "voidedToast": "تم إلغاء إيصال استلام البضائع.",
       "voidError": "فشل إلغاء إيصال استلام البضائع.",
-      "loadError": "فشل تحميل إيصالات استلام البضائع."
+      "loadError": "فشل تحميل إيصالات استلام البضائع.",
+      "batches": "الدفعات",
+      "openDiscrepancies": "ملاحظات مفتوحة",
+      "openDiscrepanciesOnly": "ذوات الملاحظات المفتوحة فقط",
+      "allStatuses": "كل الحالات"
+    },
+    "status": {
+      "Posted": "مرحل",
+      "Voided": "ملغى",
+      "PendingInspection": "بانتظار الفحص",
+      "PartiallyInspected": "مفحوص جزئياً",
+      "Inspected": "تم الفحص"
+    },
+    "packageCondition": {
+      "Intact": "سليمة",
+      "MinorDamage": "تلف طفيف",
+      "MajorDamage": "تلف كبير",
+      "Wet": "مبللة",
+      "Opened": "مفتوحة",
+      "TemperatureCompromised": "اختلال في درجة الحرارة"
+    },
+    "discrepancyType": {
+      "ShortQuantity": "نقص في الكمية",
+      "ExcessQuantity": "زيادة في الكمية",
+      "DamagedGoods": "بضاعة تالفة",
+      "MissingItem": "صنف مفقود",
+      "WrongItem": "صنف خاطئ",
+      "PackagingIssue": "مشكلة في التغليف",
+      "TemperatureDeviation": "انحراف في درجة الحرارة",
+      "ExpiredOrShortDated": "منتهي أو قريب الانتهاء",
+      "DocumentationMissing": "مستندات ناقصة"
+    },
+    "discrepancyResolution": {
+      "Pending": "قيد المعالجة",
+      "AcceptedAsIs": "قُبل كما هو",
+      "ReturnedToSupplier": "أُعيد للمورد",
+      "ReplacementRequested": "طُلب استبدال",
+      "CreditRequested": "طُلب إشعار دائن",
+      "WrittenOff": "شُطب",
+      "Rejected": "مرفوض"
+    },
+    "form": {
+      "deliveryNoteNumber": "رقم إشعار التسليم",
+      "invoiceReference": "مرجع الفاتورة",
+      "packageCondition": "حالة التغليف",
+      "packageConditionNote": "ملاحظة على الحالة",
+      "recordedTemperature": "درجة الحرارة المسجلة (°م)",
+      "coldChainIntact": "سلسلة التبريد سليمة",
+      "manufacturingDate": "تاريخ التصنيع",
+      "countryOfOrigin": "بلد المنشأ",
+      "addBatch": "إضافة دفعة",
+      "removeBatch": "حذف الدفعة",
+      "batchTotal": "إجمالي الدفعات",
+      "discrepancies": "الملاحظات",
+      "addDiscrepancy": "إضافة ملاحظة",
+      "removeDiscrepancy": "حذف",
+      "discrepancyType": "النوع",
+      "expectedQuantity": "المتوقع",
+      "actualQuantity": "الفعلي",
+      "damagedQuantity": "التالف",
+      "duplicateBatchError": "رقم الدفعة نفسه مكرر لبند واحد؛ ادمج هذه الدفعات في سطر واحد.",
+      "pendingInspectionHint": "تُحجز البضاعة المستلمة بانتظار الفحص ولا تصبح متاحة حتى يفرج عنها فحص الجودة."
+    },
+    "detail": {
+      "deliveryHeader": "التسليم",
+      "conditionHeader": "الحالة والأدلة",
+      "batchesHeader": "الدفعات المستلمة",
+      "receivedBy": "استلمها",
+      "receivingLocation": "موقع الاستلام",
+      "totalReceived": "إجمالي المستلم",
+      "resolution": "المعالجة",
+      "resolutionNote": "ملاحظة المعالجة",
+      "resolve": "معالجة",
+      "resolveDialogTitle": "معالجة الملاحظة",
+      "resolvedToast": "تمت معالجة الملاحظة.",
+      "resolveError": "تعذرت معالجة الملاحظة.",
+      "noDiscrepancies": "لا توجد ملاحظات مسجلة على هذا التسليم.",
+      "pendingInspectionNotice": "هذه البضاعة بانتظار الفحص وليست متاحة للصرف بعد.",
+      "openDiscrepanciesNotice": "يوجد في هذا التسليم ملاحظات غير معالجة.",
+      "notFound": "لم يُعثر على سند الاستلام.",
+      "loadError": "تعذر تحميل سند الاستلام."
     }
   },
   "warehouseShortages": {
@@ -1131,5 +1211,16 @@
     "actionSuccess": "تم.",
     "actionError": "تعذّر إتمام الإجراء.",
     "loadError": "تعذّر تحميل طلبات العروض."
+  },
+  "stockStatus": {
+    "Available": "متاح",
+    "Reserved": "محجوز",
+    "Quarantine": "حجر صحي",
+    "PendingInspection": "بانتظار الفحص",
+    "Damaged": "تالف",
+    "Expired": "منتهي الصلاحية",
+    "Rejected": "مرفوض",
+    "InTransit": "قيد النقل",
+    "RecallHold": "موقوف للاستدعاء"
   }
 }

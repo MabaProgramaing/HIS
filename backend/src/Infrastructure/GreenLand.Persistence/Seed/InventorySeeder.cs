@@ -178,22 +178,80 @@ public static class InventorySeeder
             // references them -- the same ordering CreateGoodsReceiptCommandHandler relies on.
             await dbContext.SaveChangesAsync(ct);
 
-            var receipt = GoodsReceipt.Create(_ => $"SEED-GRN-{grNumber++:0000}", po.Id, receivedAt, poNumber);
+            // Every third seeded delivery arrives imperfectly, so the receiving screens have
+            // realistic material to show: a batch split across two lots, a damaged carton, and a
+            // cold-chain reading that is out of range.
+            var isProblemDelivery = grNumber % 3 == 0;
+
+            var receipt = GoodsReceipt.Create(
+                _ => $"SEED-GRN-{grNumber++:0000}",
+                po.Id,
+                mainWarehouseId,
+                receivedAt,
+                poNumber,
+                deliveryNoteNumber: $"DN-{poNumber}",
+                invoiceReference: $"INV-{poNumber}",
+                packageCondition: isProblemDelivery ? PackageCondition.MinorDamage : PackageCondition.Intact,
+                packageConditionNote: isProblemDelivery ? "One carton crushed at the corner; contents checked." : null,
+                recordedTemperatureCelsius: isProblemDelivery ? 9.4m : 4.2m,
+                coldChainIntact: !isProblemDelivery);
 
             foreach (var poLine in po.Lines)
             {
                 var flags = itemsById[poLine.ItemId];
                 po.RecordReceipt(poLine.Id, poLine.OrderedQuantity);
-                receipt.AddLine(poLine.Id, poLine.ItemId, poLine.OrderedQuantity, unitCost: poLine.UnitCost);
 
-                dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
-                    InventoryTransactionType.Receipt,
-                    poLine.ItemId,
-                    mainWarehouseId,
-                    poLine.OrderedQuantity,
-                    referenceNumber: receipt.Number,
-                    lotNumber: flags.LotTrackingRequired ? $"LOT-{receivedAt:yyyyMM}-{flags.Code[^4..]}" : null,
-                    expiryDate: flags.ExpiryTrackingRequired ? expiryDate : null));
+                var lotPrefix = $"LOT-{receivedAt:yyyyMM}-{flags.Code[^4..]}";
+
+                // A problem delivery's first line arrives as two lots with different expiry dates --
+                // the multi-batch case the single-lot receiving screen could not previously record.
+                var batches = isProblemDelivery && poLine.Id == po.Lines.First().Id && poLine.OrderedQuantity >= 2
+                    ? new[]
+                    {
+                        (Quantity: Math.Floor(poLine.OrderedQuantity / 2), Suffix: "-A", Expiry: expiryDate),
+                        (Quantity: poLine.OrderedQuantity - Math.Floor(poLine.OrderedQuantity / 2), Suffix: "-B", Expiry: expiryDate.AddMonths(6)),
+                    }
+                    : [(Quantity: poLine.OrderedQuantity, Suffix: string.Empty, Expiry: expiryDate)];
+
+                foreach (var batch in batches)
+                {
+                    var lotNumber = flags.LotTrackingRequired ? lotPrefix + batch.Suffix : null;
+                    var batchExpiry = flags.ExpiryTrackingRequired ? batch.Expiry : (DateOnly?)null;
+
+                    receipt.AddLine(
+                        poLine.Id, poLine.ItemId, batch.Quantity, unitCost: poLine.UnitCost,
+                        lotNumber: lotNumber, expiryDate: batchExpiry,
+                        manufacturingDate: batchExpiry?.AddYears(-2));
+
+                    dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
+                        InventoryTransactionType.Receipt,
+                        poLine.ItemId,
+                        mainWarehouseId,
+                        batch.Quantity,
+                        referenceNumber: receipt.Number,
+                        lotNumber: lotNumber,
+                        expiryDate: batchExpiry,
+                        stockStatus: StockStatus.PendingInspection));
+                }
+            }
+
+            if (isProblemDelivery)
+            {
+                var damagedLine = receipt.Lines.First();
+
+                receipt.AddDiscrepancy(
+                    damagedLine.Id,
+                    ReceiptDiscrepancyType.DamagedGoods,
+                    "One carton crushed in transit; contents inspected and set aside.",
+                    expectedQuantity: damagedLine.Quantity,
+                    actualQuantity: damagedLine.Quantity,
+                    damagedQuantity: Math.Min(2m, damagedLine.Quantity));
+
+                receipt.AddDiscrepancy(
+                    null,
+                    ReceiptDiscrepancyType.TemperatureDeviation,
+                    "Cold-chain logger read 9.4 C on arrival, above the 2-8 C range.",
+                    recordedTemperatureCelsius: 9.4m);
             }
 
             dbContext.GoodsReceipts.Add(receipt);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
@@ -93,6 +94,47 @@ public sealed class GoodsReceivedToOutboxHandler(
                     ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
                     ["warehouseId"] = e.WarehouseId.ToString(),
                     ["lineCount"] = e.LineCount.ToString(),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class PartialReceiptRecordedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<PartialReceiptRecordedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<PartialReceiptRecordedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.PartialReceiptRecorded, "GoodsReceipt", e.GoodsReceiptId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
+                    ["openQuantity"] = e.OpenQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class ReceiptDiscrepancyDetectedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ReceiptDiscrepancyDetectedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ReceiptDiscrepancyDetectedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ReceiptDiscrepancyDetected, "GoodsReceipt", e.GoodsReceiptId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
+                    ["discrepancyType"] = e.DiscrepancyType.ToString(),
+                    ["description"] = e.Description,
                 },
                 correlation, currentUser),
             cancellationToken);

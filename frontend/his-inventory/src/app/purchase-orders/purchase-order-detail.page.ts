@@ -10,11 +10,19 @@ import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryNavComponent } from '../shared/inventory-nav.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
+import {
+  PACKAGE_CONDITIONS,
+  PackageCondition,
+  RECEIPT_DISCREPANCY_TYPES,
+  ReceiptDiscrepancyType,
+} from './goods-receipt.models';
 import { GoodsReceiptService } from './goods-receipt.service';
 import {
   PURCHASE_ORDER_STATUS_SEVERITY,
@@ -41,6 +49,8 @@ import { PurchaseOrderService } from './purchase-order.service';
     CheckboxModule,
     DatePickerModule,
     InputTextModule,
+    MessageModule,
+    SelectModule,
     TableModule,
     TagModule,
     PrintableDocumentComponent,
@@ -145,62 +155,213 @@ import { PurchaseOrderService } from './purchase-order.service';
                 {{ 'purchaseOrders.detail.receiveGoodsHint' | translate }}
               </p>
               <form [formGroup]="receiveForm" (ngSubmit)="receiveGoods(order.id)" class="purchase-order-detail__receive-form">
-                <label class="purchase-order-detail__field" for="po-detail-reference">
-                  {{ 'warehouseTransfers.form.referenceNumber' | translate }}
-                  <input id="po-detail-reference" pInputText formControlName="referenceNumber" />
-                </label>
+                <div class="purchase-order-detail__receive-header">
+                  <label class="purchase-order-detail__field" for="po-detail-reference">
+                    {{ 'warehouseTransfers.form.referenceNumber' | translate }}
+                    <input id="po-detail-reference" pInputText formControlName="referenceNumber" />
+                  </label>
+
+                  <label class="purchase-order-detail__field" for="po-detail-delivery-note">
+                    {{ 'goodsReceipts.form.deliveryNoteNumber' | translate }}
+                    <input id="po-detail-delivery-note" pInputText formControlName="deliveryNoteNumber" />
+                  </label>
+
+                  <label class="purchase-order-detail__field" for="po-detail-invoice-ref">
+                    {{ 'goodsReceipts.form.invoiceReference' | translate }}
+                    <input id="po-detail-invoice-ref" pInputText formControlName="invoiceReference" />
+                  </label>
+
+                  <label class="purchase-order-detail__field" for="po-detail-package-condition">
+                    {{ 'goodsReceipts.form.packageCondition' | translate }}
+                    <p-select
+                      inputId="po-detail-package-condition"
+                      formControlName="packageCondition"
+                      [options]="packageConditionOptions()"
+                      optionLabel="label"
+                      optionValue="value"
+                    />
+                  </label>
+
+                  @if (receiveForm.value.packageCondition !== 'Intact') {
+                    <label class="purchase-order-detail__field" for="po-detail-condition-note">
+                      {{ 'goodsReceipts.form.packageConditionNote' | translate }}
+                      <input id="po-detail-condition-note" pInputText formControlName="packageConditionNote" />
+                    </label>
+                  }
+
+                  <label class="purchase-order-detail__field" for="po-detail-temperature">
+                    {{ 'goodsReceipts.form.recordedTemperature' | translate }}
+                    <input id="po-detail-temperature" pInputText type="number" step="0.1" formControlName="recordedTemperatureCelsius" />
+                  </label>
+
+                  <label class="purchase-order-detail__checkbox" for="po-detail-cold-chain">
+                    <p-checkbox inputId="po-detail-cold-chain" formControlName="coldChainIntact" [binary]="true" />
+                    {{ 'goodsReceipts.form.coldChainIntact' | translate }}
+                  </label>
+
+                  <label class="purchase-order-detail__field" for="po-detail-receive-notes">
+                    {{ 'common.notes' | translate }}
+                    <input id="po-detail-receive-notes" pInputText formControlName="notes" />
+                  </label>
+                </div>
 
                 <div formArrayName="lines">
                   @for (lineGroup of receiveLines.controls; track $index; let i = $index) {
                     <div [formGroupName]="i" class="purchase-order-detail__receive-line">
-                      <span>{{ remainingLines()[i].itemCode }} ({{ 'purchaseOrders.detail.remaining' | translate }}: {{ remainingLines()[i].remaining }})</span>
-
-                      <label class="purchase-order-detail__checkbox" [attr.for]="'po-detail-line-cartons-' + i">
-                        <p-checkbox [inputId]="'po-detail-line-cartons-' + i" formControlName="enterInCartons" [binary]="true" />
-                        {{ 'purchaseOrders.detail.byCarton' | translate }}
-                      </label>
-
-                      @if (lineGroup.value.enterInCartons) {
-                        <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-qty-ctn-' + i">
-                          {{ 'purchaseOrders.form.quantityCartons' | translate }}
-                          <input [id]="'po-detail-line-qty-ctn-' + i" pInputText type="number" formControlName="quantityInCartons" />
-                        </label>
-                        @if (!itemHasCartonFactor(i)) {
-                          <span class="purchase-order-detail__error">{{ 'purchaseOrders.form.noCartonFactor' | translate }}</span>
-                        }
-                      } @else {
-                        <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-qty-' + i">
-                          {{ 'common.quantity' | translate }}
-                          <input [id]="'po-detail-line-qty-' + i" pInputText type="number" formControlName="quantity" />
-                        </label>
-                      }
-
-                      <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-bonus-' + i">
-                        {{ 'purchaseOrders.form.bonusQuantity' | translate }}
-                        <input
-                          [id]="'po-detail-line-bonus-' + i"
-                          pInputText
-                          type="number"
-                          min="0"
-                          formControlName="bonusQuantity"
-                          [placeholder]="'purchaseOrders.form.bonusQuantityPlaceholder' | translate"
+                      <div class="purchase-order-detail__receive-line-header">
+                        <span>{{ remainingLines()[i].itemCode }} ({{ 'purchaseOrders.detail.remaining' | translate }}: {{ remainingLines()[i].remaining }})</span>
+                        <span class="purchase-order-detail__receive-line-total">
+                          {{ 'goodsReceipts.form.batchTotal' | translate }}: {{ batchTotal(i) | number: '1.0-4' }}
+                        </span>
+                        <p-button
+                          type="button"
+                          size="small"
+                          severity="secondary"
+                          [text]="true"
+                          [label]="'goodsReceipts.form.addBatch' | translate"
+                          (onClick)="addBatch(i)"
                         />
-                      </label>
-                      @if (lineRequiresLot(i)) {
-                        <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-lot-' + i">
-                          {{ 'purchaseOrders.detail.lotBatchNumber' | translate }} <span class="purchase-order-detail__required" aria-hidden="true">*</span>
-                          <input [id]="'po-detail-line-lot-' + i" pInputText formControlName="lotNumber" />
-                        </label>
-                      }
-                      @if (lineRequiresExpiry(i)) {
-                        <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-expiry-' + i">
-                          {{ 'issues.form.expiryDate' | translate }} <span class="purchase-order-detail__required" aria-hidden="true">*</span>
-                          <p-datepicker [inputId]="'po-detail-line-expiry-' + i" formControlName="expiryDate" dateFormat="yy-mm-dd" />
-                        </label>
-                      }
+                      </div>
+
+                      <div formArrayName="batches">
+                        @for (batchGroup of batchesFor(i).controls; track $index; let b = $index) {
+                          <div [formGroupName]="b" class="purchase-order-detail__receive-batch">
+                            <label class="purchase-order-detail__checkbox" [attr.for]="'po-detail-line-cartons-' + i + '-' + b">
+                              <p-checkbox [inputId]="'po-detail-line-cartons-' + i + '-' + b" formControlName="enterInCartons" [binary]="true" />
+                              {{ 'purchaseOrders.detail.byCarton' | translate }}
+                            </label>
+
+                            @if (batchGroup.value.enterInCartons) {
+                              <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-qty-ctn-' + i + '-' + b">
+                                {{ 'purchaseOrders.form.quantityCartons' | translate }}
+                                <input [id]="'po-detail-line-qty-ctn-' + i + '-' + b" pInputText type="number" formControlName="quantityInCartons" />
+                              </label>
+                              @if (!itemHasCartonFactor(i)) {
+                                <span class="purchase-order-detail__error">{{ 'purchaseOrders.form.noCartonFactor' | translate }}</span>
+                              }
+                            } @else {
+                              <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-qty-' + i + '-' + b">
+                                {{ 'common.quantity' | translate }}
+                                <input [id]="'po-detail-line-qty-' + i + '-' + b" pInputText type="number" formControlName="quantity" />
+                              </label>
+                            }
+
+                            <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-bonus-' + i + '-' + b">
+                              {{ 'purchaseOrders.form.bonusQuantity' | translate }}
+                              <input
+                                [id]="'po-detail-line-bonus-' + i + '-' + b"
+                                pInputText
+                                type="number"
+                                min="0"
+                                formControlName="bonusQuantity"
+                                [placeholder]="'purchaseOrders.form.bonusQuantityPlaceholder' | translate"
+                              />
+                            </label>
+
+                            <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-lot-' + i + '-' + b">
+                              {{ 'purchaseOrders.detail.lotBatchNumber' | translate }}
+                              @if (lineRequiresLot(i)) {
+                                <span class="purchase-order-detail__required" aria-hidden="true">*</span>
+                              }
+                              <input [id]="'po-detail-line-lot-' + i + '-' + b" pInputText formControlName="lotNumber" />
+                            </label>
+
+                            <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-expiry-' + i + '-' + b">
+                              {{ 'issues.form.expiryDate' | translate }}
+                              @if (lineRequiresExpiry(i)) {
+                                <span class="purchase-order-detail__required" aria-hidden="true">*</span>
+                              }
+                              <p-datepicker [inputId]="'po-detail-line-expiry-' + i + '-' + b" formControlName="expiryDate" dateFormat="yy-mm-dd" />
+                            </label>
+
+                            <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-mfg-' + i + '-' + b">
+                              {{ 'goodsReceipts.form.manufacturingDate' | translate }}
+                              <p-datepicker [inputId]="'po-detail-line-mfg-' + i + '-' + b" formControlName="manufacturingDate" dateFormat="yy-mm-dd" />
+                            </label>
+
+                            <label class="purchase-order-detail__field" [attr.for]="'po-detail-line-origin-' + i + '-' + b">
+                              {{ 'goodsReceipts.form.countryOfOrigin' | translate }}
+                              <input [id]="'po-detail-line-origin-' + i + '-' + b" pInputText formControlName="countryOfOrigin" />
+                            </label>
+
+                            @if (batchesFor(i).length > 1) {
+                              <p-button
+                                type="button"
+                                size="small"
+                                severity="danger"
+                                [text]="true"
+                                [label]="'goodsReceipts.form.removeBatch' | translate"
+                                (onClick)="removeBatch(i, b)"
+                              />
+                            }
+                          </div>
+                        }
+                      </div>
                     </div>
                   }
                 </div>
+
+                <div class="purchase-order-detail__discrepancies" formArrayName="discrepancies">
+                  <div class="purchase-order-detail__receive-line-header">
+                    <span>{{ 'goodsReceipts.form.discrepancies' | translate }}</span>
+                    <p-button
+                      type="button"
+                      size="small"
+                      severity="secondary"
+                      [text]="true"
+                      [label]="'goodsReceipts.form.addDiscrepancy' | translate"
+                      (onClick)="addDiscrepancy()"
+                    />
+                  </div>
+
+                  @for (discrepancyGroup of receiveDiscrepancies.controls; track $index; let d = $index) {
+                    <div [formGroupName]="d" class="purchase-order-detail__receive-batch">
+                      <label class="purchase-order-detail__field" [attr.for]="'po-detail-disc-type-' + d">
+                        {{ 'goodsReceipts.form.discrepancyType' | translate }}
+                        <p-select
+                          [inputId]="'po-detail-disc-type-' + d"
+                          formControlName="type"
+                          [options]="discrepancyTypeOptions()"
+                          optionLabel="label"
+                          optionValue="value"
+                        />
+                      </label>
+
+                      <label class="purchase-order-detail__field" [attr.for]="'po-detail-disc-desc-' + d">
+                        {{ 'common.description' | translate }} <span class="purchase-order-detail__required" aria-hidden="true">*</span>
+                        <input [id]="'po-detail-disc-desc-' + d" pInputText formControlName="description" />
+                      </label>
+
+                      <label class="purchase-order-detail__field" [attr.for]="'po-detail-disc-expected-' + d">
+                        {{ 'goodsReceipts.form.expectedQuantity' | translate }}
+                        <input [id]="'po-detail-disc-expected-' + d" pInputText type="number" min="0" formControlName="expectedQuantity" />
+                      </label>
+
+                      <label class="purchase-order-detail__field" [attr.for]="'po-detail-disc-actual-' + d">
+                        {{ 'goodsReceipts.form.actualQuantity' | translate }}
+                        <input [id]="'po-detail-disc-actual-' + d" pInputText type="number" min="0" formControlName="actualQuantity" />
+                      </label>
+
+                      <label class="purchase-order-detail__field" [attr.for]="'po-detail-disc-damaged-' + d">
+                        {{ 'goodsReceipts.form.damagedQuantity' | translate }}
+                        <input [id]="'po-detail-disc-damaged-' + d" pInputText type="number" min="0" formControlName="damagedQuantity" />
+                      </label>
+
+                      <p-button
+                        type="button"
+                        size="small"
+                        severity="danger"
+                        [text]="true"
+                        [label]="'goodsReceipts.form.removeDiscrepancy' | translate"
+                        (onClick)="removeDiscrepancy(d)"
+                      />
+                    </div>
+                  }
+                </div>
+
+                <p-message severity="info" [closable]="false">
+                  {{ 'goodsReceipts.form.pendingInspectionHint' | translate }}
+                </p-message>
 
                 <p-button
                   type="submit"
@@ -449,7 +610,15 @@ export class PurchaseOrderDetailPage {
 
   protected readonly receiveForm = this.formBuilder.nonNullable.group({
     referenceNumber: [''],
+    deliveryNoteNumber: [''],
+    invoiceReference: [''],
+    packageCondition: ['Intact' as PackageCondition],
+    packageConditionNote: [''],
+    recordedTemperatureCelsius: [null as number | null],
+    coldChainIntact: [null as boolean | null],
+    notes: [''],
     lines: this.formBuilder.array<ReturnType<typeof this.createReceiveLineGroup>>([]),
+    discrepancies: this.formBuilder.array<ReturnType<typeof this.createDiscrepancyGroup>>([]),
   });
 
   protected get receiveLines(): FormArray {
@@ -577,53 +746,111 @@ export class PurchaseOrderDetailPage {
     const value = this.receiveForm.getRawValue();
     const remaining = this.remainingLines();
 
-    const lines = value.lines
-      .map((line, index) => ({
-        purchaseOrderLineId: remaining[index].id,
-        quantity: line.enterInCartons ? null : line.quantity,
-        quantityInCartons: line.enterInCartons ? line.quantityInCartons : null,
-        bonusQuantity: line.bonusQuantity || null,
-        lotNumber: line.lotNumber || null,
-        expiryDate: line.expiryDate ? this.toDateOnlyString(line.expiryDate) : null,
-        index,
-      }))
-      .filter((line) => (line.quantity ?? 0) > 0 || (line.quantityInCartons ?? 0) > 0);
+    // Flatten (line, batch) into the server's line list: several batches against one ordered line
+    // are separate rows there, summed for the over-receipt check.
+    const lines = value.lines.flatMap((line, lineIndex) =>
+      line.batches
+        .map((batch) => ({
+          purchaseOrderLineId: remaining[lineIndex].id,
+          quantity: batch.enterInCartons ? null : batch.quantity,
+          quantityInCartons: batch.enterInCartons ? batch.quantityInCartons : null,
+          bonusQuantity: batch.bonusQuantity || null,
+          lotNumber: batch.lotNumber || null,
+          expiryDate: batch.expiryDate ? this.toDateOnlyString(batch.expiryDate) : null,
+          manufacturingDate: batch.manufacturingDate ? this.toDateOnlyString(batch.manufacturingDate) : null,
+          manufacturerId: null,
+          countryOfOrigin: batch.countryOfOrigin || null,
+          locationId: null,
+          unitCost: null,
+          lineIndex,
+        }))
+        .filter((batch) => (batch.quantity ?? 0) > 0 || (batch.quantityInCartons ?? 0) > 0),
+    );
 
     if (lines.length === 0) {
       this.toastService.error(this.translate.instant('purchaseOrders.detail.enterQuantityError'));
       return;
     }
 
+    const seenLots = new Set<string>();
+
     for (const line of lines) {
-      if (this.lineRequiresLot(line.index) && !line.lotNumber) {
+      if (this.lineRequiresLot(line.lineIndex) && !line.lotNumber) {
         this.toastService.error(this.translate.instant('purchaseOrders.detail.lotRequiredError'));
         return;
       }
 
-      if (this.lineRequiresExpiry(line.index) && !line.expiryDate) {
+      if (this.lineRequiresExpiry(line.lineIndex) && !line.expiryDate) {
         this.toastService.error(this.translate.instant('purchaseOrders.detail.expiryRequiredError'));
         return;
       }
 
-      if (line.quantityInCartons !== null && !this.itemHasCartonFactor(line.index)) {
+      if (line.quantityInCartons !== null && !this.itemHasCartonFactor(line.lineIndex)) {
         this.toastService.error(this.translate.instant('purchaseOrders.form.noCartonFactor'));
         return;
       }
+
+      // Catch the duplicate-lot case here so the user sees which row to fix rather than a
+      // whole-request rejection from the server.
+      if (line.lotNumber) {
+        const key = `${line.purchaseOrderLineId}|${line.lotNumber.trim().toUpperCase()}`;
+
+        if (seenLots.has(key)) {
+          this.toastService.error(this.translate.instant('goodsReceipts.form.duplicateBatchError'));
+          return;
+        }
+
+        seenLots.add(key);
+      }
     }
+
+    const discrepancies = value.discrepancies
+      .filter((discrepancy) => !!discrepancy.description.trim())
+      .map((discrepancy) => ({
+        type: discrepancy.type,
+        description: discrepancy.description.trim(),
+        lineIndex: null,
+        expectedQuantity: discrepancy.expectedQuantity,
+        actualQuantity: discrepancy.actualQuantity,
+        damagedQuantity: discrepancy.damagedQuantity,
+        recordedTemperatureCelsius: null,
+      }));
 
     this.receiving.set(true);
 
-    const requestLines = lines.map(({ purchaseOrderLineId, quantity, quantityInCartons, bonusQuantity, lotNumber, expiryDate }) => ({
-      purchaseOrderLineId,
-      quantity,
-      quantityInCartons,
-      bonusQuantity,
-      lotNumber,
-      expiryDate,
+    // lineIndex is local bookkeeping for the per-line validation above; the server does not take it.
+    const requestLines = lines.map((line) => ({
+      purchaseOrderLineId: line.purchaseOrderLineId,
+      quantity: line.quantity,
+      quantityInCartons: line.quantityInCartons,
+      bonusQuantity: line.bonusQuantity,
+      lotNumber: line.lotNumber,
+      expiryDate: line.expiryDate,
+      manufacturingDate: line.manufacturingDate,
+      manufacturerId: line.manufacturerId,
+      countryOfOrigin: line.countryOfOrigin,
+      locationId: line.locationId,
+      unitCost: line.unitCost,
     }));
 
     this.goodsReceiptService
-      .create({ purchaseOrderId, referenceNumber: value.referenceNumber || null, lines: requestLines }, crypto.randomUUID())
+      .create(
+        {
+          purchaseOrderId,
+          referenceNumber: value.referenceNumber || null,
+          lines: requestLines,
+          deliveryNoteNumber: value.deliveryNoteNumber || null,
+          invoiceReference: value.invoiceReference || null,
+          receivingLocationId: null,
+          packageCondition: value.packageCondition,
+          packageConditionNote: value.packageConditionNote || null,
+          recordedTemperatureCelsius: value.recordedTemperatureCelsius,
+          coldChainIntact: value.coldChainIntact,
+          notes: value.notes || null,
+          discrepancies,
+        },
+        crypto.randomUUID(),
+      )
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('purchaseOrders.detail.goodsReceiptConfirmedToast'));
@@ -639,14 +866,74 @@ export class PurchaseOrderDetailPage {
 
   private createReceiveLineGroup() {
     return this.formBuilder.nonNullable.group({
+      batches: this.formBuilder.array([this.createBatchGroup()]),
+    });
+  }
+
+  private createBatchGroup() {
+    return this.formBuilder.nonNullable.group({
       enterInCartons: [false],
       quantity: [0 as number | null, [Validators.min(0)]],
       quantityInCartons: [null as number | null, [Validators.min(0)]],
       bonusQuantity: [null as number | null, [Validators.min(0)]],
       lotNumber: [''],
       expiryDate: this.formBuilder.control<Date | null>(null),
+      manufacturingDate: this.formBuilder.control<Date | null>(null),
+      countryOfOrigin: [''],
     });
   }
+
+  private createDiscrepancyGroup() {
+    return this.formBuilder.nonNullable.group({
+      type: ['ShortQuantity' as ReceiptDiscrepancyType],
+      description: ['', [Validators.maxLength(1024)]],
+      expectedQuantity: [null as number | null, [Validators.min(0)]],
+      actualQuantity: [null as number | null, [Validators.min(0)]],
+      damagedQuantity: [null as number | null, [Validators.min(0)]],
+    });
+  }
+
+  protected batchesFor(lineIndex: number): FormArray {
+    return this.receiveLines.at(lineIndex).get('batches') as FormArray;
+  }
+
+  protected addBatch(lineIndex: number): void {
+    this.batchesFor(lineIndex).push(this.createBatchGroup());
+  }
+
+  protected removeBatch(lineIndex: number, batchIndex: number): void {
+    this.batchesFor(lineIndex).removeAt(batchIndex);
+  }
+
+  /** Total across a line's batches, so the user can see it against the remaining quantity. */
+  protected batchTotal(lineIndex: number): number {
+    return this.batchesFor(lineIndex).controls.reduce((sum, control) => {
+      const batch = control.value as { enterInCartons: boolean; quantity: number | null; quantityInCartons: number | null };
+      const unitsPerCarton = this.itemForLine(lineIndex)?.unitsPerCarton ?? 0;
+
+      return sum + (batch.enterInCartons ? (batch.quantityInCartons ?? 0) * unitsPerCarton : (batch.quantity ?? 0));
+    }, 0);
+  }
+
+  protected get receiveDiscrepancies(): FormArray {
+    return this.receiveForm.controls.discrepancies;
+  }
+
+  protected addDiscrepancy(): void {
+    this.receiveDiscrepancies.push(this.createDiscrepancyGroup());
+  }
+
+  protected removeDiscrepancy(index: number): void {
+    this.receiveDiscrepancies.removeAt(index);
+  }
+
+  protected readonly packageConditionOptions = computed(() =>
+    PACKAGE_CONDITIONS.map((value) => ({ value, label: this.translate.instant(`goodsReceipts.packageCondition.${value}`) })),
+  );
+
+  protected readonly discrepancyTypeOptions = computed(() =>
+    RECEIPT_DISCREPANCY_TYPES.map((value) => ({ value, label: this.translate.instant(`goodsReceipts.discrepancyType.${value}`) })),
+  );
 
   private toDateOnlyString(date: Date): string {
     const year = date.getFullYear();
@@ -732,6 +1019,14 @@ export class PurchaseOrderDetailPage {
 
   private rebuildReceiveForm(order: PurchaseOrder): void {
     this.receiveForm.controls.referenceNumber.reset('');
+    this.receiveForm.controls.deliveryNoteNumber.reset('');
+    this.receiveForm.controls.invoiceReference.reset('');
+    this.receiveForm.controls.packageCondition.reset('Intact');
+    this.receiveForm.controls.packageConditionNote.reset('');
+    this.receiveForm.controls.recordedTemperatureCelsius.reset(null);
+    this.receiveForm.controls.coldChainIntact.reset(null);
+    this.receiveForm.controls.notes.reset('');
+    this.receiveDiscrepancies.clear();
 
     const remaining = order.lines.filter(
       (line: PurchaseOrderLine) => line.receivedQuantity < line.orderedQuantity + (line.bonusQuantity ?? 0),

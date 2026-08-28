@@ -1,6 +1,55 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 53: PurchaseOrder lifecycle rework)_
+_Last updated: 2026-08-28 (Phase 54: GoodsReceipt receiving depth)_
+
+- **P54 (2026-08-28): GoodsReceipt rework — multi-lot receiving, condition/evidence capture,
+  discrepancies, received-not-available (spec §6.7, §14.2, §34).** Receiving could previously record
+  one lot per PO line and posted straight into `Available`; both are now wrong per spec. **Multi-lot:**
+  lot/expiry/manufacturing/manufacturer/country/location moved onto `GoodsReceiptLine`, so one
+  purchase-order line can be satisfied by several rows. The handler groups rows by PO line for the
+  over-receipt check (a split delivery is invisible to the PO) and posts one ledger entry per batch,
+  attaching the resolved `StockLotId` back to each line. Same lot twice on one line is rejected
+  (`GoodsReceipt.DuplicateBatch`) — it is one batch entered twice, and accepting it would double the
+  received quantity. **Received-not-available:** receipts post into `StockStatus.PendingInspection`,
+  not `Available`, and the header starts in the new `PendingInspection` status; `PartiallyInspected`/
+  `Inspected` are appended for P55 to walk via `RecordInspection`. The pre-existing `StockStatus`
+  enum, `QuarantineRelease` transaction type and per-status `StockBalance` already supported this —
+  P54 only had to stop defaulting to Available. **Header depth:** delivery-note/invoice refs,
+  warehouse (denormalized so the receipt stands alone), receiving location, receiver (from
+  `ICurrentUserService`), package condition + note, dock temperature and cold-chain flag, notes.
+  **`ReceiptDiscrepancy`** (new table): type, expected/actual/damaged quantities, temperature, with a
+  `Pending` → settled resolution path that cannot be re-settled; `ResolveReceiptDiscrepancyCommand` +
+  endpoint records the commercial outcome only (releasing stock stays inspection's job).
+
+  **Void was quietly broken by both changes and is fixed here:** its balance check keyed on item
+  alone, so it would have compared a PendingInspection reversal against Available stock; it now keys
+  on (item, status) and the reversal carries the line's lot/location/status. It also never gave the
+  quantity back to the purchase order — new `PurchaseOrder.ReverseReceipt` / `PurchaseOrderLine.ReverseReceipt`
+  (distinct from rejection/return: voiding says the receipt should not have been booked, so the
+  quantity is removed rather than reopened alongside it). A fully `Inspected` receipt can no longer be
+  voided — its stock is in circulation, so it is corrected by adjustment or supplier return.
+  Error code `GoodsReceipt.NotPosted` → `GoodsReceipt.NotVoidable`.
+
+  **Events:** `PartialReceiptRecordedDomainEvent` (raised alongside `GoodsReceived` only when the
+  order still has open quantity) and `ReceiptDiscrepancyDetectedDomainEvent`, both with outbox
+  translators + versioned event types. `[Idempotent]` was already on the create endpoint.
+  **Migration** `AddGoodsReceiptReceivingDepth`: additive, and backfills existing receipts'
+  `WarehouseId` from their purchase order before the FK is added; enum-as-string columns default to
+  real members (`Intact`, and `Available` for pre-P54 lines, which is what those historical rows
+  actually were). **Frontend:** a **GRN detail page** (closes a standing Known Gap — the list used to
+  bounce to the PO), showing delivery/condition panels, the batch table with per-lot expiry and
+  landed status, and a discrepancy table with a resolve dialog; the receive form on the PO detail
+  page is now nested (batch rows per line, add/remove, running batch total, client-side duplicate-lot
+  check) with header condition/evidence fields and a discrepancy panel; the list gains delivery-note,
+  batch-count and open-discrepancy columns plus status / open-issues filters. **Seed data:** every
+  third seeded delivery now arrives imperfectly — a line split across two lots with different
+  expiries, minor package damage, an out-of-range cold-chain reading, and two discrepancies — so the
+  new screens have realistic material. **Tests:** 33 GRN tests green (received stock is
+  PendingInspection not Available; multi-batch posts one entry per lot and closes the line; partial
+  receipt across two deliveries tracks open quantity; batches summing over the order are rejected;
+  duplicate lot rejected; discrepancy recorded; header evidence captured) plus domain coverage of
+  discrepancy resolution and the inspection/void transitions. Full backend suite 989 domain + 1058
+  application green. Frontend build, lint, and 7 tests (incl. i18n parity) green; new keys in En/Ar.
 
 - **P53 (2026-08-28): PurchaseOrder rework — full lifecycle, amendments, delivery schedules,
   supplier confirmation, open-quantity close guard (spec §6.5, §6.6, §34).** The shipped
@@ -3789,7 +3838,7 @@ limitation._
 - **Purchase Order KPI bar counts are computed from the currently-loaded page of orders, not the full dataset** — the list endpoint is cursor-paginated with no aggregate-count response. If there are more orders than fit on the first page(s) loaded, the KPI numbers under-count until "Load more" is used enough to pull in everything. A real fix would need a dedicated backend aggregate endpoint (e.g. `GET .../purchase-orders/summary`); not built this pass since it weighs a new endpoint for a stat strip against how it's actually the smallest gap here.
 - **This CRUD/filtering pass above was verified by build/lint/test only, not by viewing it in a running browser** — same dev-server limitation noted below for earlier passes. Run `nx serve his-inventory` locally and click through: edit a Category/UOM/Warehouse/Location/Supplier, search each list, filter Purchase Orders by status, browse `/goods-receipts` and `/stock-overview`.
 - **Item, PurchaseOrder, and InventoryTransaction still have no hard/soft delete** — Item and PurchaseOrder have Activate/Deactivate and a Cancel workflow respectively (by design, matching real inventory/procurement semantics where records are never truly deleted), and InventoryTransaction is an intentionally append-only ledger (Reverse, not delete, per rule 18) — none of these are bugs, just noting the "all CRUDs" request doesn't map onto every entity the same way; a ledger or a submitted PO should never be deletable.
-- **GoodsReceipt still has no dedicated detail page or Update/Cancel** — it only has List (added this session) and GetById/Create. A receipt is a record of what physically arrived; correcting a mis-receipt would need a real reversal workflow (analogous to the ledger's Reverse), not a plain Update — deliberately not built speculatively without a concrete correction scenario driving the design.
+- ~~**GoodsReceipt still has no dedicated detail page or Update/Cancel**~~ — **detail page closed by P54** (`/goods-receipts/:id`: delivery + condition panels, batch table, discrepancy table with a resolve dialog). Update/Cancel remains deliberately unbuilt: correcting a mis-receipt goes through Void (which now also reverses the purchase order's received quantity) and re-entry, not a plain Update.
 - **The PrimeNG rebuild above was verified by build/lint/test only, not by viewing it in a running browser** (same dev-server limitation as the redesign pass below). Templates follow established PrimeNG patterns consistently across all 9 screens and build/lint clean, but a real visual pass (Aura theme rendering, dark mode via `[data-theme='dark']`, `p-select`/`p-table` responsiveness on narrow screens) hasn't happened. Run `nx serve his-inventory` locally and eyeball all 9 screens before considering this fully done.
 - **The UI redesign above was verified by build/lint/test only, not by viewing it in a running browser.** `nx serve his-inventory` was attempted in this environment but didn't come up reliably in the background-job tooling available here. The templates and SCSS were reviewed carefully and follow the existing design-token system, but a real visual pass (does the tab strip look right, does RTL actually render correctly, does the two-column grid collapse sensibly on narrow screens) hasn't happened. Whoever picks this up next should run `nx serve his-inventory` locally and eyeball `/item-master-data`, `/items`, `/items/new`, and `/warehouses` before considering this "done" rather than "should build correctly."
 

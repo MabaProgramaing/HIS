@@ -33,7 +33,8 @@
     "warehouse": "Warehouse",
     "items": "Items",
     "supplier": "Supplier",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "notes": "Notes"
   },
   "cycleCounts": {
     "form": {
@@ -504,7 +505,6 @@
       "receivedAt": "Received At",
       "receivedQty": "Received Qty",
       "bonus": "Bonus",
-      "notRecordedPerLine": "Not recorded per line",
       "printNote": "Lot number and expiry date are captured on receipt but not currently stored per goods-receipt line for retrieval here -- see doc.md for details.",
       "printTitlePrefix": "Goods Receipt",
       "printLoadError": "Failed to load goods receipt for printing.",
@@ -513,7 +513,87 @@
       "voidConfirmLabel": "Void Receipt",
       "voidedToast": "Goods receipt voided.",
       "voidError": "Failed to void goods receipt.",
-      "loadError": "Failed to load goods receipts."
+      "loadError": "Failed to load goods receipts.",
+      "batches": "Batches",
+      "openDiscrepancies": "Open issues",
+      "openDiscrepanciesOnly": "Open issues only",
+      "allStatuses": "All statuses"
+    },
+    "status": {
+      "Posted": "Posted",
+      "Voided": "Voided",
+      "PendingInspection": "Pending inspection",
+      "PartiallyInspected": "Partially inspected",
+      "Inspected": "Inspected"
+    },
+    "packageCondition": {
+      "Intact": "Intact",
+      "MinorDamage": "Minor damage",
+      "MajorDamage": "Major damage",
+      "Wet": "Wet",
+      "Opened": "Opened",
+      "TemperatureCompromised": "Temperature compromised"
+    },
+    "discrepancyType": {
+      "ShortQuantity": "Short quantity",
+      "ExcessQuantity": "Excess quantity",
+      "DamagedGoods": "Damaged goods",
+      "MissingItem": "Missing item",
+      "WrongItem": "Wrong item",
+      "PackagingIssue": "Packaging issue",
+      "TemperatureDeviation": "Temperature deviation",
+      "ExpiredOrShortDated": "Expired or short dated",
+      "DocumentationMissing": "Documentation missing"
+    },
+    "discrepancyResolution": {
+      "Pending": "Pending",
+      "AcceptedAsIs": "Accepted as is",
+      "ReturnedToSupplier": "Returned to supplier",
+      "ReplacementRequested": "Replacement requested",
+      "CreditRequested": "Credit requested",
+      "WrittenOff": "Written off",
+      "Rejected": "Rejected"
+    },
+    "form": {
+      "deliveryNoteNumber": "Delivery note number",
+      "invoiceReference": "Invoice reference",
+      "packageCondition": "Package condition",
+      "packageConditionNote": "Condition note",
+      "recordedTemperature": "Recorded temperature (°C)",
+      "coldChainIntact": "Cold chain intact",
+      "manufacturingDate": "Manufacturing date",
+      "countryOfOrigin": "Country of origin",
+      "addBatch": "Add batch",
+      "removeBatch": "Remove batch",
+      "batchTotal": "Batch total",
+      "discrepancies": "Discrepancies",
+      "addDiscrepancy": "Add discrepancy",
+      "removeDiscrepancy": "Remove",
+      "discrepancyType": "Type",
+      "expectedQuantity": "Expected",
+      "actualQuantity": "Actual",
+      "damagedQuantity": "Damaged",
+      "duplicateBatchError": "The same lot number appears twice for one order line; combine those batches into one row.",
+      "pendingInspectionHint": "Received stock is held as pending inspection and does not become available until quality inspection releases it."
+    },
+    "detail": {
+      "deliveryHeader": "Delivery",
+      "conditionHeader": "Condition and evidence",
+      "batchesHeader": "Received batches",
+      "receivedBy": "Received by",
+      "receivingLocation": "Receiving location",
+      "totalReceived": "Total received",
+      "resolution": "Resolution",
+      "resolutionNote": "Resolution note",
+      "resolve": "Resolve",
+      "resolveDialogTitle": "Resolve discrepancy",
+      "resolvedToast": "Discrepancy resolved.",
+      "resolveError": "Could not resolve the discrepancy.",
+      "noDiscrepancies": "No discrepancies were recorded for this delivery.",
+      "pendingInspectionNotice": "This stock is pending inspection and is not yet available for issue.",
+      "openDiscrepanciesNotice": "This delivery has unresolved discrepancies.",
+      "notFound": "This goods receipt was not found.",
+      "loadError": "Could not load the goods receipt."
     }
   },
   "warehouseShortages": {
@@ -1131,5 +1211,16 @@
     "actionSuccess": "Done.",
     "actionError": "The action could not be completed.",
     "loadError": "Could not load RFQs."
+  },
+  "stockStatus": {
+    "Available": "Available",
+    "Reserved": "Reserved",
+    "Quarantine": "Quarantine",
+    "PendingInspection": "Pending inspection",
+    "Damaged": "Damaged",
+    "Expired": "Expired",
+    "Rejected": "Rejected",
+    "InTransit": "In transit",
+    "RecallHold": "Recall hold"
   }
 }

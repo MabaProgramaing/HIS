@@ -25,10 +25,11 @@ public sealed class VoidGoodsReceiptCommandHandler(
         if (goodsReceipt is null)
             return Result.Failure(Error.NotFound("GoodsReceipt.NotFound", $"Goods receipt '{request.Id}' was not found."));
 
-        if (goodsReceipt.Status != GoodsReceiptStatus.Posted)
-            return Result.Failure(Error.Conflict("GoodsReceipt.NotPosted", $"Cannot void a goods receipt in {goodsReceipt.Status} status."));
+        if (goodsReceipt.Status is GoodsReceiptStatus.Voided or GoodsReceiptStatus.Inspected)
+            return Result.Failure(Error.Conflict("GoodsReceipt.NotVoidable", $"Cannot void a goods receipt in {goodsReceipt.Status} status."));
 
-        var purchaseOrder = await dbContext.PurchaseOrders.AsNoTracking()
+        var purchaseOrder = await dbContext.PurchaseOrders
+            .Include(p => p.Lines)
             .FirstAsync(p => p.Id == goodsReceipt.PurchaseOrderId, cancellationToken);
 
         var warehouseId = purchaseOrder.WarehouseId;
@@ -39,15 +40,18 @@ public sealed class VoidGoodsReceiptCommandHandler(
 
         var ledgerRows = await dbContext.InventoryTransactions.AsNoTracking()
             .Where(t => t.WarehouseId == warehouseId && itemIds.Contains(t.ItemId))
-            .Select(t => new { t.ItemId, t.Type, t.Quantity })
+            .Select(t => new { t.ItemId, t.Type, t.Quantity, t.StockStatus })
             .ToListAsync(cancellationToken);
 
-        var balanceByItem = ledgerRows
-            .GroupBy(t => t.ItemId)
+        // Keyed by (item, status): received stock sits in PendingInspection, and Available stock of
+        // the same item cannot stand in for it -- reversing against the wrong bucket would drive the
+        // receipt's own bucket negative while the totals still looked healthy.
+        var balanceByItemStatus = ledgerRows
+            .GroupBy(t => (t.ItemId, t.StockStatus))
             .ToDictionary(g => g.Key, g => g.Sum(t => InventoryTransaction.IsInbound(t.Type) ? t.Quantity : -t.Quantity));
 
         var reversalQuantityByItem = goodsReceipt.Lines
-            .GroupBy(l => l.ItemId)
+            .GroupBy(l => (l.ItemId, l.ReceivedIntoStatus))
             .ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
 
         var itemCodes = await dbContext.Items.AsNoTracking()
@@ -58,9 +62,10 @@ public sealed class VoidGoodsReceiptCommandHandler(
         var shortfalls = reversalQuantityByItem
             .Select(kvp => new
             {
-                ItemId = kvp.Key,
+                ItemId = kvp.Key.ItemId,
+                Status = kvp.Key.ReceivedIntoStatus,
                 Reversal = kvp.Value,
-                OnHand = balanceByItem.GetValueOrDefault(kvp.Key, 0m)
+                OnHand = balanceByItemStatus.GetValueOrDefault(kvp.Key, 0m)
             })
             .Where(x => x.Reversal > x.OnHand)
             .ToList();
@@ -68,7 +73,7 @@ public sealed class VoidGoodsReceiptCommandHandler(
         if (shortfalls.Count > 0)
         {
             var detail = string.Join("; ", shortfalls.Select(s =>
-                $"{itemCodes[s.ItemId]}: reversing {s.Reversal}, only {s.OnHand} on hand"));
+                $"{itemCodes[s.ItemId]} ({s.Status}): reversing {s.Reversal}, only {s.OnHand} on hand"));
 
             return Result.Failure(Error.Conflict(
                 "GoodsReceipt.VoidWouldGoNegative",
@@ -81,10 +86,25 @@ public sealed class VoidGoodsReceiptCommandHandler(
         }
         catch (InvalidOperationException ex)
         {
-            return Result.Failure(Error.Conflict("GoodsReceipt.NotPosted", ex.Message));
+            return Result.Failure(Error.Conflict("GoodsReceipt.NotVoidable", ex.Message));
+        }
+
+        // Give the quantity back to the purchase order: a voided receipt never happened, so the
+        // supplier still owes what it claimed to have delivered.
+        foreach (var group in goodsReceipt.Lines.GroupBy(l => l.PurchaseOrderLineId))
+        {
+            try
+            {
+                purchaseOrder.ReverseReceipt(group.Key, group.Sum(l => l.Quantity));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Result.Failure(Error.Conflict("GoodsReceipt.VoidWouldUnderflowOrder", ex.Message));
+            }
         }
 
         unitOfWork.Repository<GoodsReceipt>().Update(goodsReceipt);
+        unitOfWork.Repository<PurchaseOrder>().Update(purchaseOrder);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         foreach (var line in goodsReceipt.Lines)
@@ -96,8 +116,13 @@ public sealed class VoidGoodsReceiptCommandHandler(
                 line.ItemId,
                 warehouseId,
                 line.Quantity,
+                locationId: line.LocationId,
                 referenceNumber: goodsReceipt.Number,
-                reasonCode: "GOODS_RECEIPT_VOID");
+                reasonCode: "GOODS_RECEIPT_VOID",
+                lotNumber: line.LotNumber,
+                expiryDate: line.ExpiryDate,
+                stockLotId: line.StockLotId,
+                stockStatus: line.ReceivedIntoStatus);
 
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(reversal, cancellationToken);
             await GreenLand.Application.Features.Inventory.Common.StockBalanceProjector.ApplyAsync(dbContext, reversal, cancellationToken);
