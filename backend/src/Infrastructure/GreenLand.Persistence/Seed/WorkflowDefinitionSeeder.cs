@@ -89,6 +89,33 @@ public static class WorkflowDefinitionSeeder
         }
         """;
 
+    /// <summary>
+    /// Purchase order approval (spec §6.5). Optional by policy — many facilities approve the
+    /// requisition and treat the resulting order as already authorized, so leaving this definition
+    /// unpublished lets orders be approved inline. The order value and currency are placed in the
+    /// start context so a future graph can branch on spend thresholds.
+    /// </summary>
+    private const string PurchaseOrderApprovalSteps = """
+        {
+          "start": "approval",
+          "steps": [
+            {
+              "key": "approval",
+              "type": "Approval",
+              "name": "Purchase order approval",
+              "taskTitle": "Approve purchase order {{number}}",
+              "assignee": { "resolver": "ContextUser", "contextKey": "submitterUserId" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 24,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
     public static async Task SeedAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
     {
         await SeedEntityTypesAsync(dbContext, cancellationToken);

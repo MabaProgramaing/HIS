@@ -73,6 +73,24 @@ public interface IApplicationDbContext
 
     DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines { get; }
 
+    DbSet<RequestForQuotation> RequestsForQuotation { get; }
+
+    DbSet<RfqLine> RfqLines { get; }
+
+    DbSet<RfqSupplierInvitation> RfqSupplierInvitations { get; }
+
+    DbSet<SupplierQuotation> SupplierQuotations { get; }
+
+    DbSet<SupplierQuotationLine> SupplierQuotationLines { get; }
+
+    DbSet<PurchaseOrderDeliverySchedule> PurchaseOrderDeliverySchedules { get; }
+
+    DbSet<PurchaseOrderAmendment> PurchaseOrderAmendments { get; }
+
+    DbSet<SupplierConfirmation> SupplierConfirmations { get; }
+
+    DbSet<SupplierConfirmationLine> SupplierConfirmationLines { get; }
+
     DbSet<StockLot> StockLots { get; }
 
     DbSet<StockSerial> StockSerials { get; }

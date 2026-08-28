@@ -32,6 +32,7 @@ export class InventoryNavComponent {
     { key: 'nav.suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
     { key: 'nav.manufacturers', icon: 'pi-building', routerLink: '/manufacturers' },
     { key: 'nav.requisitions', icon: 'pi-file-edit', routerLink: '/requisitions' },
+    { key: 'nav.rfqs', icon: 'pi-send', routerLink: '/rfqs' },
     { key: 'nav.purchaseOrders', icon: 'pi-shopping-cart', routerLink: '/purchase-orders' },
     { key: 'nav.goodsReceipts', icon: 'pi-inbox', routerLink: '/goods-receipts' },
     { key: 'nav.warehouseTransfers', icon: 'pi-arrow-right-arrow-left', routerLink: '/warehouse-transfers' },

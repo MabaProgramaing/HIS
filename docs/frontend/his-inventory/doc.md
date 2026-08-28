@@ -1,6 +1,88 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 51: PurchaseRequisition + approval-boundary + workflow integration)_
+_Last updated: 2026-08-28 (Phase 53: PurchaseOrder lifecycle rework)_
+
+- **P53 (2026-08-28): PurchaseOrder rework — full lifecycle, amendments, delivery schedules,
+  supplier confirmation, open-quantity close guard (spec §6.5, §6.6, §34).** The shipped
+  `PurchaseOrder` aggregate is **extended additively**: the six original status values keep their
+  stored numbers, and five more are appended (PendingExternalApproval, Sent, SupplierConfirmed,
+  FullyReceived, Closed), so existing rows are untouched. `PurchaseOrderLine` stays a plain class
+  (not `AuditableEntity`) as before, gaining `RejectedQuantity` / `ReturnedQuantity` (both defaulted
+  to 0 in the migration) and a computed `OpenQuantity` = receivable − received + rejected + returned:
+  rejected and returned stock was received but did not stay, so it **reopens** the line.
+  Header gains source references (`SourceRequisitionId`, `SourceQuotationId` — the P51/P52 seam),
+  commercial terms (currency, payment/delivery terms, tax and discount percentages), `SentAt`,
+  `ClosedAt`, and `ClosureExplanation`.
+  Three new supporting entities: `PurchaseOrderDeliverySchedule` (per-line instalments, requested vs
+  supplier-confirmed date, guarded so scheduled quantity cannot exceed the line), 
+  `PurchaseOrderAmendment` (**post-approval changes are numbered amendments, never a silent
+  overwrite** — spec §34; commercial terms can only change through one), and `SupplierConfirmation`
+  (+ lines) supporting partial confirmation, unavailable lines, and proposed substitutes.
+  Applying a confirmation stamps the matching schedules and raises `ShipmentDelayedDomainEvent` for
+  any confirmed date later than requested — which is also what finally gives P52's comparison grid a
+  promised date to measure reliability against.
+  `Close` refuses to close an order with open quantity unless an explanation is recorded (spec §34).
+  New workflow seam `Features/Workflow/Integration/PurchaseOrder/` (Codes + Start + Apply-outcome).
+  The definition JSON is seeded as a constant but **deliberately not published**: the spec makes PO
+  approval optional by policy, and publishing it would force every order through a workflow.
+  New permissions `inventory:purchase-orders:amend|confirm|close`.
+  Frontend: PO status union + severity/label maps extended (all three `Record<PurchaseOrderStatus,…>`
+  maps updated together), new lifecycle panel on the PO detail page showing open quantity by line,
+  delivery schedules with a Delayed tag, the amendment history, and supplier confirmations, plus
+  Send and Close actions (Close prompts for the explanation when quantity is still open).
+  Migration `AddPurchaseOrderLifecycle` (4 tables + 2 defaulted line columns + 9 header columns,
+  generated + read-back verified, not applied). Tests: `PurchaseOrderLifecycleTests` (7) — amendment
+  numbering and non-overwrite, amend-a-draft rejected, close-with-open-quantity requires an
+  explanation, close-when-fully-received does not, supplier confirmation stamps the schedule,
+  over-scheduling rejected, rejection reopens a received line.
+  _Bug found and fixed while writing those tests: appending a child to an already-tracked aggregate
+  produced a `DbUpdateConcurrencyException`. `AuditableEntity` assigns its own Id in the field
+  initializer, so EF sees a non-default key on a reachable new child and tracks it as **Modified**,
+  issuing an UPDATE against a row that does not exist. `PurchaseOrderMutation` now diffs the child
+  collections and explicitly adds the new ones. **Any later phase whose aggregate appends children
+  will hit the same trap.**_
+  _Deferred: line-level amendment of quantities/prices (only header commercial terms are amendable
+  today), and wiring `RecordRejection` / `RecordReturn` into real flows — those are P55's quality
+  inspection and supplier return._
+
+- **P52 (2026-08-28): RFQ + SupplierQuotation + comparison grid + line-level award (spec §6.3, §6.4).**
+  New `RequestForQuotation` (+ `RfqLine`, `RfqSupplierInvitation`) and `SupplierQuotation`
+  (+ `SupplierQuotationLine`) aggregates. An RFQ is built from approved-requisition lines or
+  standalone, sent to invited suppliers, and answered by quotations. **Post-send changes bump
+  `Version` instead of silently editing what suppliers were sent** (spec §6.3/§34); a quotation
+  records the `RfqVersion` it answered, so the read models expose `IsStaleVersion` and a buyer can
+  see which quotes are against superseded terms. Invitations track Invited / Responded / Declined /
+  NoResponse (closing the RFQ marks non-responders NoResponse) — the raw material for the supplier
+  responsiveness criteria in P70.
+  Quotations carry currency, a validity period, lead time, payment/delivery terms, tax and discount
+  percentages, and per-line unit price + availability. `GrossTotal`/`NetTotal` apply discount then
+  tax. **Expired quotations cannot be awarded** unless the caller both requests the exception and
+  holds `inventory:quotations:award-expired` — a second grant beyond `:award`, which is itself
+  distinct from `:write` (capture), per SoD §31.2.
+  Awarding is **line-level so sourcing can be split across suppliers**: awarding lines on one
+  quotation explicitly declines the same RFQ lines on every competing quotation with a recorded
+  reason (both awarded and non-awarded rationales are stored, spec §6.4), recomputes each
+  quotation's Awarded / PartiallyAwarded / NotAwarded status, and marks the RFQ Awarded.
+  `GetQuotationComparison` returns one row per RFQ line with one cell per supplier that quoted it —
+  price, line total, lead time, currency, expiry and stale-version flags, award state, and prior
+  trading history. **The on-time-delivery rate is deliberately null**: a purchase order carries no
+  expected-delivery date until the P53 delivery schedules land, and publishing a reliability
+  percentage with no promised date to compare against would be fabricated rather than merely
+  incomplete — only the prior-receipt count is shown.
+  Frontend: RFQ list (status filter, responses count), create form (multi-select supplier invite +
+  FormArray of lines), and a detail page carrying lines, invitations, the captured quotations, and
+  the **award comparison grid** with the cheapest available offer highlighted and a per-cell Award
+  button. Nav entry `nav.rfqs` after Requisitions. Migration `AddRfqsAndSupplierQuotations`
+  (5 tables, generated + read-back verified, not applied). Tests: `RfqAndQuotationTests` — amendment
+  versioning marks earlier quotations stale, expired-award refused without the override and allowed
+  with it, split award across two suppliers declines the losing lines, uninvited supplier rejected,
+  comparison shape. _Fixed while writing them: two assertions indexed RFQ lines positionally, but
+  both lines are created in the same tick so their time-ordered GUIDs do not reliably preserve
+  insertion order — a genuine 1-in-3 flake, now looked up by item instead and stable over 5
+  consecutive runs._
+  _Deferred: creating an RFQ directly from an approved requisition's lines in the UI (the backend
+  already accepts `SourceRequisitionId` / `SourceRequisitionLineId`), and converting an award into a
+  purchase order — that lands with the PO rework in P53._
 
 - **P51 (2026-08-27): PurchaseRequisition + approval-boundary + workflow integration seam
   (spec §6.1, §6.2, §37).** New `PurchaseRequisition` + `PurchaseRequisitionLine` entities. Header:

@@ -184,9 +184,14 @@ export class PurchaseOrderListPage {
   private readonly statusLabelKeyByValue: Record<PurchaseOrderStatus, string> = {
     Draft: 'purchaseOrders.list.statusDraft',
     Submitted: 'purchaseOrders.list.statusSubmitted',
+    PendingExternalApproval: 'purchaseOrders.list.statusPendingExternalApproval',
     Approved: 'purchaseOrders.list.statusApproved',
+    Sent: 'purchaseOrders.list.statusSent',
+    SupplierConfirmed: 'purchaseOrders.list.statusSupplierConfirmed',
     PartiallyReceived: 'purchaseOrders.list.statusPartiallyReceived',
     Received: 'purchaseOrders.list.statusReceived',
+    FullyReceived: 'purchaseOrders.list.statusFullyReceived',
+    Closed: 'purchaseOrders.list.statusClosed',
     Cancelled: 'purchaseOrders.list.statusCancelled',
   };
 

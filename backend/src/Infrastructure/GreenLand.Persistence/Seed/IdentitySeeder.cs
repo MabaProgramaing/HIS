@@ -336,6 +336,9 @@ public static class IdentitySeeder
         ("inventory:purchase-orders:read", "View purchase orders."),
         ("inventory:purchase-orders:write", "Create, submit, approve, and cancel purchase orders."),
         ("inventory:purchase-orders:update", "Edit a Draft purchase order's header and lines."),
+        ("inventory:purchase-orders:amend", "Record a post-approval amendment to a purchase order (versioned, never a silent overwrite)."),
+        ("inventory:purchase-orders:confirm", "Record a supplier's confirmation of quantities and delivery dates."),
+        ("inventory:purchase-orders:close", "Close a purchase order, including closing one with an explained open quantity."),
         ("inventory:goods-receipts:read", "View goods receipts."),
         ("inventory:goods-receipts:write", "Confirm goods receipts against purchase orders."),
         ("inventory:ledger:read", "View stock balances and the inventory transaction ledger."),
@@ -361,7 +364,13 @@ public static class IdentitySeeder
         ("inventory:requisitions:read", "View purchase requisitions."),
         ("inventory:requisitions:write", "Create, edit, and cancel draft purchase requisitions."),
         ("inventory:requisitions:submit", "Submit a purchase requisition for approval (distinct from creating it)."),
-        ("inventory:requisitions:approve", "Record the approval decision on a submitted purchase requisition (segregation of duties: not the submitter).")
+        ("inventory:requisitions:approve", "Record the approval decision on a submitted purchase requisition (segregation of duties: not the submitter)."),
+        ("inventory:rfqs:read", "View requests for quotation and their invited suppliers."),
+        ("inventory:rfqs:write", "Create, send, amend, close, and cancel requests for quotation."),
+        ("inventory:quotations:read", "View supplier quotations and the award comparison."),
+        ("inventory:quotations:write", "Capture supplier quotations against an RFQ."),
+        ("inventory:quotations:award", "Award quotation lines to suppliers (distinct from capturing them, per segregation of duties)."),
+        ("inventory:quotations:award-expired", "Award a quotation that is outside its validity period — an authorized exception.")
     ];
 
     private static readonly (string Code, string Description)[] AuditLogPermissions =
