@@ -152,6 +152,11 @@
     "workflowDefinitions": "Workflow Definitions",
     "businessRules": "Business Rules"
   },
+  "navSearch": {
+    "placeholder": "Search the menu…",
+    "noResults": "Nothing in the menu matches.",
+    "clear": "Clear search"
+  },
   "orgs": {
     "list": {
       "title": "Organizations",

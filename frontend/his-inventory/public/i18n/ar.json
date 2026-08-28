@@ -505,6 +505,11 @@
     "invoiceMatching": "مطابقة الفواتير",
     "reservations": "الحجوزات"
   },
+  "navSearch": {
+    "placeholder": "ابحث في القائمة…",
+    "noResults": "لا يوجد في القائمة ما يطابق البحث.",
+    "clear": "مسح البحث"
+  },
   "goodsReceipts": {
     "list": {
       "subtitle": "راجع البضائع المستلمة مقابل أوامر الشراء المعتمدة.",

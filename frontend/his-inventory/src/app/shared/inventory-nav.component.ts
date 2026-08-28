@@ -30,7 +30,14 @@ interface InventoryNavEntry {
   selector: 'his-inventory-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModuleNavComponent],
-  template: `<gl-module-nav [items]="items()" />`,
+  template: `
+    <gl-module-nav
+      [items]="items()"
+      [searchPlaceholder]="searchText().placeholder"
+      [noResultsLabel]="searchText().noResults"
+      [clearLabel]="searchText().clear"
+    />
+  `,
 })
 export class InventoryNavComponent {
   private readonly alertsService = inject(InventoryAlertsService);
@@ -74,6 +81,16 @@ export class InventoryNavComponent {
     { key: 'nav.activityLog', icon: 'pi-history', routerLink: '/audit-log' },
     { key: 'nav.integration', icon: 'pi-sync', routerLink: '/integration' },
   ];
+
+  protected readonly searchText = computed(() => {
+    this.translate.currentLang();
+
+    return {
+      placeholder: this.translate.instant('navSearch.placeholder'),
+      noResults: this.translate.instant('navSearch.noResults'),
+      clear: this.translate.instant('navSearch.clear'),
+    };
+  });
 
   protected readonly items = computed<ModuleNavItem[]>(() => {
     // Reading currentLang() makes this computed re-run on language switch.

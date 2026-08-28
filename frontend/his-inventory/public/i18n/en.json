@@ -505,6 +505,11 @@
     "invoiceMatching": "Invoice Matching",
     "reservations": "Reservations"
   },
+  "navSearch": {
+    "placeholder": "Search the menu…",
+    "noResults": "Nothing in the menu matches.",
+    "clear": "Clear search"
+  },
   "goodsReceipts": {
     "list": {
       "subtitle": "Review goods received against approved purchase orders.",

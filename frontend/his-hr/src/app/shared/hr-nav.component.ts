@@ -27,7 +27,14 @@ interface HrNavEntry {
   selector: 'his-hr-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModuleNavComponent],
-  template: `<gl-module-nav [items]="items()" />`,
+  template: `
+    <gl-module-nav
+      [items]="items()"
+      [searchPlaceholder]="searchText().placeholder"
+      [noResultsLabel]="searchText().noResults"
+      [clearLabel]="searchText().clear"
+    />
+  `,
 })
 export class HrNavComponent {
   private readonly authService = inject(AuthService);
@@ -187,6 +194,16 @@ export class HrNavComponent {
       permission: 'hr:business-rules:manage',
     },
   ];
+
+  protected readonly searchText = computed(() => {
+    this.translate.currentLang();
+
+    return {
+      placeholder: this.translate.instant('navSearch.placeholder'),
+      noResults: this.translate.instant('navSearch.noResults'),
+      clear: this.translate.instant('navSearch.clear'),
+    };
+  });
 
   private readonly permissions = computed(() => new Set(this.authService.currentUser()?.permissions ?? []));
 
